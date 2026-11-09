@@ -2414,5 +2414,11 @@
   "stickerVideoSoundPlay": "ستيكر فيديو، اضغط لتشغيل الصوت",
   "stickerVideoSoundMute": "ستيكر فيديو، اضغط لكتم الصوت",
   "stickerVideoLabel": "ستيكر فيديو",
-  "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر"
+  "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر",
+  "notificationPermissionCallsNote": "تحتاج المكالمات إلى الإشعارات لكي ترنّ والتطبيق مغلق.",
+  "@notificationPermissionCallsNote": {"description": "LR-11: second line of the explanation shown before the system notification prompt, under notificationPermissionBody."},
+  "notificationPermissionContinue": "متابعة",
+  "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."},
+  "notificationPermissionNotNow": "ليس الآن",
+  "@notificationPermissionNotNow": {"description": "LR-11: the explanation's button that skips the system prompt; asked again at most once a day."}
 }

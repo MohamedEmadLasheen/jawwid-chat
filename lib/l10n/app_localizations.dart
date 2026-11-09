@@ -10800,6 +10800,24 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Tap to play the sticker'**
   String get stickerVideoTapToPlay;
+
+  /// LR-11: second line of the explanation shown before the system notification prompt, under notificationPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls need notifications to ring when the app is closed.'**
+  String get notificationPermissionCallsNote;
+
+  /// LR-11: the explanation's button that goes on to the system notification prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get notificationPermissionContinue;
+
+  /// LR-11: the explanation's button that skips the system prompt; asked again at most once a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notificationPermissionNotNow;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
