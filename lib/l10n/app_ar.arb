@@ -2415,7 +2415,7 @@
   "stickerVideoSoundMute": "ستيكر فيديو، اضغط لكتم الصوت",
   "stickerVideoLabel": "ستيكر فيديو",
   "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر",
-  "notificationPermissionCallsNote": "تحتاج المكالمات إلى الإشعارات لكي ترنّ والتطبيق مغلق.",
+  "notificationPermissionCallsNote": "لتظهر الرسائل والمكالمات والتطبيق مغلق.",
   "@notificationPermissionCallsNote": {"description": "LR-11: second line of the explanation shown before the system notification prompt, under notificationPermissionBody."},
   "notificationPermissionContinue": "متابعة",
   "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."},

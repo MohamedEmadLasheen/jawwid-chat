@@ -39,6 +39,17 @@ class FakeTokens implements PushTokens {
 
   /// Make the state read itself fail (a platform error), to prove telemetry never blocks a registration.
   Object? stateThrows;
+  /// Native `register` calls: tokens without the permission prompt (LR-11).
+  int registers = 0;
+
+  /// What `register` answers: whether `start` could still show the OS prompt.
+  bool promptPossible = true;
+
+  @override
+  Future<bool> register() async {
+    registers++;
+    return promptPossible;
+  }
 
   @override
   Future<void> start() async => starts++;

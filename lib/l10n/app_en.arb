@@ -3882,7 +3882,7 @@
   "stickerVideoSoundMute": "Video sticker, tap to mute the sound",
   "stickerVideoLabel": "Video sticker",
   "stickerVideoTapToPlay": "Tap to play the sticker",
-  "notificationPermissionCallsNote": "Calls need notifications to ring when the app is closed.",
+  "notificationPermissionCallsNote": "So messages and calls appear while the app is closed.",
   "@notificationPermissionCallsNote": {"description": "LR-11: second line of the explanation shown before the system notification prompt, under notificationPermissionBody."},
   "notificationPermissionContinue": "Continue",
   "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."},
