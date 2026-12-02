@@ -95,6 +95,22 @@ export class StaffAccountsController {
     return this.accounts.revokeRole(actor, staffId, roleId, body ?? {});
   }
 
+  /**
+   * Close (anonymise) the account: the super admin only. Body: `{ reason }`. A person who still holds
+   * work (a seat, children, teachers, families, backup links) is refused with the reasons named.
+   */
+  @Requires('staff_accounts.manage')
+  @Post(':staffId/erase')
+  @HttpCode(200)
+  erase(
+    @CurrentActor() actor: Actor,
+    @CurrentAccountId() accountId: string,
+    @Param('staffId') staffId: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.accounts.erase(actor, accountId, staffId, body ?? {});
+  }
+
   /** A new first sign-in code; the old one dies. Body: `{ reason }`. Returns the code ONCE. */
   @Requires('staff_accounts.manage')
   @Post(':staffId/setup-code')

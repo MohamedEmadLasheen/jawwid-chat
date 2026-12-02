@@ -64,15 +64,19 @@ describe('PD-40 S1: creating a staff account', () => {
     expect(create(SUPER, 'finance', null)).toBe(false);
   });
 
-  it('a supervisor or manager is never placed by this route: their department comes from the organization structure (PD-8)', () => {
-    for (const tier of ['admin', 'coverage', 'manager']) expect({ tier, ok: create(SUPER, tier, OPS) }).toEqual({ tier, ok: false });
+  it('the super admin may place a supervisor at creation; a manager\'s department is set by naming them its manager (PD-8)', () => {
+    for (const tier of ['admin', 'coverage']) expect({ tier, ok: create(SUPER, tier, OPS) }).toEqual({ tier, ok: true });
+    expect(create(SUPER, 'manager', OPS)).toBe(false);
   });
 
-  it('a department manager creates a specialist in the department they run, and nothing else', () => {
-    expect(create(OPS_MANAGER, 'specialist', OPS)).toBe(true);
-    expect(create(OPS_MANAGER, 'specialist', TEACHERS)).toBe(false);
-    expect(create(OPS_MANAGER, 'specialist', null)).toBe(false);
-    for (const tier of ['admin', 'coverage', 'manager', StaffRole.SUPER_ADMIN]) {
+  it('a department manager creates a specialist or a supervisor in the department they run, and nothing else (owner 2026-12-02)', () => {
+    for (const tier of ['specialist', 'admin', 'coverage']) {
+      expect({ tier, own: create(OPS_MANAGER, tier, OPS) }).toEqual({ tier, own: true });
+      expect({ tier, other: create(OPS_MANAGER, tier, TEACHERS) }).toEqual({ tier, other: false });
+      expect({ tier, none: create(OPS_MANAGER, tier, null) }).toEqual({ tier, none: false });
+    }
+    // Never a manager, never a super admin, whatever the department.
+    for (const tier of ['manager', StaffRole.SUPER_ADMIN]) {
       expect({ tier, ok: create(OPS_MANAGER, tier, OPS) }).toEqual({ tier, ok: false });
     }
   });
@@ -100,11 +104,13 @@ describe('PD-40 S1/S2: managing a staff account', () => {
     expect(manage(SUPER, target({ staffId: SUPER.actor.actorId, role: StaffRole.SUPER_ADMIN }))).toBe(false);
   });
 
-  it('a department manager manages the specialists of the department they run -- never a supervisor, manager or another department', () => {
-    expect(manage(OPS_MANAGER, target())).toBe(true);
-    expect(manage(OPS_MANAGER, target({ departmentId: TEACHERS }))).toBe(false);
-    expect(manage(OPS_MANAGER, target({ departmentId: null }))).toBe(false);
-    for (const role of ['admin', 'coverage', 'manager', 'finance']) {
+  it('a department manager manages the specialists and supervisors of the department they run -- never a manager or another department', () => {
+    for (const role of ['specialist', 'admin', 'coverage']) {
+      expect({ role, ok: manage(OPS_MANAGER, target({ role })) }).toEqual({ role, ok: true });
+      expect({ role, other: manage(OPS_MANAGER, target({ role, departmentId: TEACHERS })) }).toEqual({ role, other: false });
+      expect({ role, none: manage(OPS_MANAGER, target({ role, departmentId: null })) }).toEqual({ role, none: false });
+    }
+    for (const role of ['manager', 'finance', 'technical', 'academic']) {
       expect({ role, ok: manage(OPS_MANAGER, target({ role })) }).toEqual({ role, ok: false });
     }
     expect(manage(OPS_MANAGER_WITHOUT_KEYS, target())).toBe(false);

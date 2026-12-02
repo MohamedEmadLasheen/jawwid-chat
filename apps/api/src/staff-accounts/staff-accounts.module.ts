@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../platform/auth/auth.module';
+import { AccountDeletionModule } from '../account-deletion/account-deletion.module';
 import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
 import { AccessRolesController, StaffAccountsController } from './staff-accounts.controller';
 import { StaffAccountsService } from './staff-accounts.service';
@@ -10,7 +11,7 @@ import { StaffAccountsService } from './staff-accounts.service';
  * code) and PermissionService.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, AccountDeletionModule],
   controllers: [StaffAccountsController, AccessRolesController],
   providers: [StaffAccountsService, { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() }],
 })
