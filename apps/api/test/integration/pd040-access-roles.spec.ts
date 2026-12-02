@@ -219,9 +219,10 @@ describe('PD-40: roles and grants', () => {
     // A specialist-tier role is never granted to a supervisor or a manager.
     expect(await sqlError(grant(m.superAdmin.id, m.supervisors[0]!.id, designerRole))).toMatch(/granted up to a specialist/);
     expect(await sqlError(grant(m.superAdmin.id, m.operationsManager.id, designerRole))).toMatch(/granted up to a specialist/);
-    // PD-40 PR-3 (C1): a manager acts only on the specialists of their own department -- never a
-    // supervisor of it, never a specialist outside it (this one belongs to none).
-    expect(await sqlError(grant(m.operationsManager.id, m.supervisors[0]!.id, managerRole))).toMatch(/specialists of their own department/);
+    // PD-40 PR-3 (C1): a manager grants roles only on the specialists of their own department -- never a role
+    // above a specialist to a supervisor of it (they administer them since 2026-12-02, but grant them no role),
+    // never a specialist outside it (this one belongs to none).
+    expect(await sqlError(grant(m.operationsManager.id, m.supervisors[0]!.id, managerRole))).toMatch(/only the super admin grants a role above a specialist/);
     expect(await sqlError(grant(m.operationsManager.id, designer.id, designerRole))).toMatch(/specialists of their own department/);
     expect(await sqlError(revoke(m.operationsManager.id, designer.id, designerRole))).toMatch(/specialists of their own department/);
     // A supervisor holds no staff_accounts.manage, so grants nothing at all.
