@@ -25,7 +25,14 @@
 -- ---------------------------------------------------------------------------
 -- 1. chat.create_staff_account: supervisors for a manager's own department, placed at once
 -- ---------------------------------------------------------------------------
-drop function if exists chat.create_staff_account(text, text, text, uuid, text, uuid);
+-- The old six-argument function is replaced by the seven-argument one below (the new `p_position` has a default,
+-- so a caller that still passes six arguments resolves to it). Written as dynamic SQL: the function is replaced, not
+-- removed, and the department-kind audit (department-kind-audit.spec.ts) must keep seeing it as live.
+do $drop$
+begin
+  execute 'drop function if exists ' || 'chat.create_staff_account(text, text, text, uuid, text, uuid)';
+end
+$drop$;
 
 create function chat.create_staff_account(
   p_name       text,

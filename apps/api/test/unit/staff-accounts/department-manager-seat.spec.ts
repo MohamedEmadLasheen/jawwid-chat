@@ -56,12 +56,14 @@ describe('what the seated manager may then create', () => {
   const mgr = admin('seated-mgr', StaffRole.MANAGER);
   const create = (s: StaffAccountStanding, tier: string, dept: string | null) => decideStaffAccountCreate(mgr, s, { tier, departmentId: dept }).allowed;
 
-  it.each(KINDS)('in %s: a specialist in their own department only', (kind) => {
+  it.each(KINDS)('in %s: a specialist or a supervisor in their own department only, never a manager (owner 2026-12-02)', (kind) => {
     const s = standing(`dept-${kind}`, kind);
-    expect(create(s, 'specialist', `dept-${kind}`)).toBe(true);
-    expect(create(s, 'specialist', 'dept-other')).toBe(false);
-    expect(create(s, 'specialist', null)).toBe(false);
-    for (const tier of ['admin', 'coverage', 'manager']) expect(create(s, tier, `dept-${kind}`)).toBe(false);
+    for (const tier of ['specialist', 'admin', 'coverage']) {
+      expect({ tier, own: create(s, tier, `dept-${kind}`) }).toEqual({ tier, own: true });
+      expect({ tier, other: create(s, tier, 'dept-other') }).toEqual({ tier, other: false });
+      expect({ tier, none: create(s, tier, null) }).toEqual({ tier, none: false });
+    }
+    expect(create(s, 'manager', `dept-${kind}`)).toBe(false);
   });
 
   it('not before the seat: the same account, running no department, creates nobody', () => {
