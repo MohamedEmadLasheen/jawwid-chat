@@ -9,6 +9,13 @@ export { useCopy, type Pair } from '@/features/organization/copy'
  * never promises more than the server does. Salary, schedule and workload are
  * named as "not here yet", never shown as zero.
  */
+/** What a refused deletion names: each thing a teacher still has open (the server's `detail.blocked`). */
+export const ERASE_BLOCKED: Record<string, Pair> = {
+  future_lessons: { en: 'lessons ahead', ar: 'حصص قادمة' },
+  assigned_learners: { en: 'students assigned', ar: 'طلاب مسندون إليه' },
+  open_payroll: { en: 'payroll open', ar: 'رواتب مفتوحة' },
+}
+
 export const T = {
   title: { en: 'Teachers', ar: 'المعلمون' },
   subtitle: {
@@ -331,6 +338,16 @@ export const T = {
   deletionStudentsAssigned: { en: '{n} students assigned', ar: 'طلاب مسندون: {n}' },
   deletionPayrollOpen: { en: 'payroll of this or last month', ar: 'رواتب هذا الشهر أو الشهر الماضي' },
   deletionNothingOpen: { en: 'Nothing is open any more.', ar: 'لم يعد شيء مفتوحًا.' },
+  eraseTeacher: { en: 'Delete account (erase personal data)', ar: 'حذف الحساب وإخفاء البيانات' },
+  eraseTeacherTitle: { en: 'Delete {name}’s account', ar: 'حذف حساب {name}' },
+  eraseTeacherHint: {
+    en: 'Their name, e-mail, phone, password, photo and profile are erased and they show as “Deleted user”. Payments, lessons already held and records stay. This cannot be undone.',
+    ar: 'يُمسح الاسم والبريد والهاتف وكلمة المرور والصورة والملف الشخصي، ويظهر باسم «مستخدم محذوف». تبقى المدفوعات والحصص السابقة والسجلات. لا يمكن التراجع.',
+  },
+  eraseTeacherBlocked: {
+    en: 'It cannot be deleted while work is open: {items}. Hand it over first.',
+    ar: 'لا يمكن الحذف والعمل مفتوح: {items}. سلّمه أولًا.',
+  },
   closeAndDelete: { en: 'Close and delete account', ar: 'إغلاق الحساب وحذفه' },
   closeAndDeleteTitle: { en: 'Close and delete {name}’s account', ar: 'إغلاق حساب {name} وحذفه' },
   closeAndDeleteHint: {

@@ -59,6 +59,26 @@ export const SA = {
     ar: 'لا تدير قسمًا، لذلك لا يمكنك إنشاء حساب.',
     en: 'You do not run a department, so you cannot create an account.',
   },
+  closeAccount: { ar: 'إغلاق الحساب وإخفاء البيانات', en: 'Close account and erase personal data' },
+  closeTitle: { ar: 'إغلاق حساب {name}', en: 'Close the account of {name}' },
+  closeExplain: {
+    ar: 'يُمسح الاسم والبريد وكلمة المرور والصورة والملف الشخصي، ويظهر صاحبه باسم «مستخدم محذوف». تبقى السجلات والمدفوعات والرسائل. لا يمكن التراجع.',
+    en: 'Their name, e-mail, password, photo and profile are erased and they show as “Deleted user”. Records, payments and messages stay. This cannot be undone.',
+  },
+  closeConfirm: { ar: 'إغلاق الحساب', en: 'Close account' },
+  closedBadge: { ar: 'مغلق', en: 'Closed' },
+  closeBlockedHead: { ar: 'لا يمكن الإغلاق قبل نقل ما بعهدته:', en: 'It cannot be closed until what they hold is handed over:' },
+  position: { ar: 'الدور داخل القسم', en: 'Role in the department' },
+  positionSupervisor: { ar: 'مشرف', en: 'Supervisor' },
+  positionBackup: { ar: 'مشرف بديل', en: 'Substitute supervisor' },
+  supervisorHint: {
+    ar: 'يُضاف إلى القسم فورًا، فتفتح له صفحات القسم عند أول دخول.',
+    en: 'They are placed in the department at once, so the department\'s pages open at their first sign-in.',
+  },
+  supervisorUnplaced: {
+    ar: 'بلا قسم: لن تفتح له أي صفحات إلا بعد وضعه في قسم من «الأقسام والبدلاء».',
+    en: 'No department: nothing opens for them until they are placed in one under “Departments & substitutes”.',
+  },
   departmentOnlySpecialist: {
     ar: 'يُحدَّد قسم المشرف أو المدير في الهيكل التنظيمي.',
     en: "A supervisor's or manager's department is set in the organization structure.",
@@ -222,6 +242,14 @@ export const NOT_SET_UP: CountForms = {
   en: ['{n} account is not set up yet: it leads the list.', '{n} accounts are not set up yet: they lead the list.'],
   ar: ['حساب واحد لم يُعَدّ بعد، وهو في أول القائمة.', 'حسابان لم يُعَدّا بعد، وهما في أول القائمة.', '{n} حسابات لم تُعَدّ بعد، وهي في أول القائمة.', '{n} حسابًا لم يُعَدّ بعد، وهي في أول القائمة.'],
 }
+
+export const CLOSE_BLOCKED: Record<string, Pair> = {
+  department_manager: { ar: 'يدير قسمًا', en: 'runs a department' },
+  supervised_children: { ar: 'يشرف على أطفال', en: 'supervises children' },
+  supervised_teachers: { ar: 'يشرف على معلمين', en: 'supervises teachers' },
+  sales_owned_families: { ar: 'مسؤول مبيعات عن أسر', en: 'owns families as Sales' },
+  backup_links: { ar: 'له روابط بديل سارية', en: 'has substitute links in force' },
+  }
 
 export const TIER: Record<string, Pair> = {
   specialist: { ar: 'متخصص', en: 'Specialist' },

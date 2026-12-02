@@ -1,3 +1,4 @@
+import { ParentCodeCopy } from './ParentCodeCopy'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -156,6 +157,7 @@ function EnteredRow({ f, canAssign, canSuggest }: { f: EnteredFamily; canAssign:
               <span className="ef-row__code">
                 <span>{tx(OP.codeWaiting)}</span>
                 {signup.code && <strong className="ef-row__code-value" dir="ltr">{signup.code}</strong>}
+                {signup.code && <ParentCodeCopy code={signup.code} />}
               </span>
             )}
           </dd>

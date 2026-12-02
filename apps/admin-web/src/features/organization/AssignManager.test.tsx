@@ -52,6 +52,8 @@ const account = (over: Partial<StaffAccount>): StaffAccount => ({
   roles: [],
   lastLoginAt: null,
   setupPending: false,
+  position: null,
+  lifecycle: 'active',
   ...over,
 })
 const ACCOUNTS: StaffAccount[] = [

@@ -290,6 +290,9 @@ export const teacherFileApi = {
   // PD-56 O-3: the teacher asked to delete their account; staff close and delete it.
   deletionRequest: (teacherId: string) =>
     api.get<TeacherDeletionRequest>(`/teacher-files/${encodeURIComponent(teacherId)}/deletion-request`),
+  /** The super admin deletes (anonymises) the teacher's account now. Open work refuses with `detail.blocked`. */
+  eraseAccount: (teacherId: string, reason: string) =>
+    api.post<{ deleted: true }>(`/teacher-files/${encodeURIComponent(teacherId)}/deletion-request/erase`, { reason, confirm: true }),
   completeDeletionRequest: (teacherId: string) =>
     api.post<{ requestId: string }>(`/teacher-files/${encodeURIComponent(teacherId)}/deletion-request/complete`, { confirm: true }),
   offboardPreview: (teacherId: string) => api.get<OffboardPreview>(`/teachers/${encodeURIComponent(teacherId)}/offboard-preview`),

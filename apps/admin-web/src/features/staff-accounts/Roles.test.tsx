@@ -72,6 +72,8 @@ const staffAccount = (over: Partial<StaffAccount>): StaffAccount => ({
   roles: [],
   lastLoginAt: null,
   setupPending: false,
+  position: null,
+  lifecycle: 'active',
   ...over,
 })
 

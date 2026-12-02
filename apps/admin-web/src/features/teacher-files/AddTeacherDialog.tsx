@@ -1,3 +1,4 @@
+import { FirstLoginGuide } from '@/features/staff-accounts/FirstLoginGuide'
 import { useCallback, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -221,11 +222,18 @@ export function FirstLoginCodeDialog({ signIn, firstLogin, onClose }: { signIn: 
           </dl>
           <p className="field__hint">{tx(T.validUntil, { when: dateTime(firstLogin.expiresAt) })}</p>
           <p className="field__hint">{tx(firstLogin.emailed ? T.emailedTo : T.notEmailed)}</p>
+          <FirstLoginGuide audience="teacher" signIn={signIn} code={firstLogin.code} />
         </>
       ) : firstLogin.alreadyIssued ? (
-        <p>{tx(T.codeAlreadyIssued, { when: dateTime(firstLogin.expiresAt) })}</p>
+        <>
+          <p>{tx(T.codeAlreadyIssued, { when: dateTime(firstLogin.expiresAt) })}</p>
+          <FirstLoginGuide audience="teacher" signIn={signIn} code={null} />
+        </>
       ) : (
-        <p>{tx(firstLogin.emailed ? T.codeEmailed : T.codeNotEmailedAskManager)}</p>
+        <>
+          <p>{tx(firstLogin.emailed ? T.codeEmailed : T.codeNotEmailedAskManager)}</p>
+          <FirstLoginGuide audience="teacher" signIn={signIn} code={null} />
+        </>
       )}
     </Dialog>
   )
