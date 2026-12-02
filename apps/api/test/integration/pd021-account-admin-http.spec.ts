@@ -262,9 +262,18 @@ describe('PD-21: who may', () => {
     const ownerAccount = await accountIdOf(m.superAdmin.subject);
     const managerAccount = await accountIdOf(m.operationsManager.subject);
 
-    for (const subject of [m.operationsManager.subject, m.salesManager.subject, m.supervisors[0]!.subject]) {
+    // A department manager administers the supervisors of their OWN department (owner 2026-12-02): the Operations manager
+    // is not refused for an Operations supervisor, but is for another department's, and everyone else still is.
+    const otherDepartmentAccount = await accountIdOf(m.teacherSupervisors[0]!.subject);
+    const own = await as(m.operationsManager.subject, 'POST', `/admin/accounts/${supervisorAccount}/password-reset`, { reason: 'try' });
+    expect({ code: own.code }).not.toEqual({ code: CommErrorCode.ACCOUNT_ADMIN_DENIED });
+    const elsewhere = await as(m.operationsManager.subject, 'POST', `/admin/accounts/${otherDepartmentAccount}/password-reset`, { reason: 'try' });
+    expect({ status: elsewhere.status, code: elsewhere.code }).toEqual({ status: 403, code: CommErrorCode.ACCOUNT_ADMIN_DENIED });
+    for (const subject of [m.salesManager.subject, m.supervisors[0]!.subject]) {
       const r = await as(subject, 'POST', `/admin/accounts/${supervisorAccount}/password-reset`, { reason: 'try' });
       expect({ subject, status: r.status, code: r.code }).toEqual({ subject, status: 403, code: CommErrorCode.ACCOUNT_ADMIN_DENIED });
+    }
+    for (const subject of [m.operationsManager.subject, m.salesManager.subject, m.supervisors[0]!.subject]) {
       const s = await as(subject, 'POST', `/admin/accounts/${ownerAccount}/suspend`, { reason: 'try' });
       expect(s.status).toBe(403);
     }
