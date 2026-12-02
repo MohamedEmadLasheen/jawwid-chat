@@ -87,6 +87,14 @@ function today(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
+/** A calendar day `n` days from the academy's today (negative: in the past), as YYYY-MM-DD. */
+function dayFromToday(n: number): string {
+  return new Date(Date.parse(`${today()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+/** An instalment already due, and one still to come: the test's meaning, whatever day it runs. */
+const PAST_DUE = dayFromToday(-30);
+const FUTURE_DUE = dayFromToday(30);
+
 function tokenOf(link: string): string {
   return link.slice(link.lastIndexOf('/') + 1);
 }
@@ -293,7 +301,7 @@ describe('PD-27 over HTTP', () => {
     const { f, supervisor } = familyOf(3);
     expect((await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' })).status).toBe(201);
     const plan = await http(supervisor.subject, 'POST', `/families/${f.id}/instalments`, {
-      label: 'Annual plan', items: [{ amountMinor: 100000, dueDate: '2026-11-01' }, { amountMinor: 50000, dueDate: '2026-12-01' }],
+      label: 'Annual plan', items: [{ amountMinor: 100000, dueDate: PAST_DUE }, { amountMinor: 50000, dueDate: FUTURE_DUE }],
       learnerId: f.children[0]!.id, lessonsIncluded: 48,
     });
     expect(plan.status).toBe(201);
@@ -301,7 +309,7 @@ describe('PD-27 over HTTP', () => {
     expect(first).toMatchObject({ amountMinor: 100000, label: 'Annual plan · 1/2', paidMinor: 0, remainingMinor: 100000, partial: false });
     expect(second.amountMinor).toBe(50000);
     expect((await http(supervisor.subject, 'POST', `/families/${f.id}/instalments`, {
-      label: 'x', items: [{ amountMinor: 1, dueDate: '2026-12-01' }, { amountMinor: 1, dueDate: '2026-11-01' }],
+      label: 'x', items: [{ amountMinor: 1, dueDate: FUTURE_DUE }, { amountMinor: 1, dueDate: PAST_DUE }],
     })).code).toBe(CommErrorCode.VALIDATION);
 
     // A supervisor records cash (PD-17 / PD-20: Operations records payments in reach).
@@ -481,7 +489,7 @@ describe('PD-27 over HTTP', () => {
     const { f, supervisor } = familyOf(17);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
     const plan = await http(supervisor.subject, 'POST', `/families/${f.id}/instalments`, {
-      label: 'Term', items: [{ amountMinor: 9000, dueDate: '2026-11-01' }, { amountMinor: 9000, dueDate: '2026-12-01' }],
+      label: 'Term', items: [{ amountMinor: 9000, dueDate: PAST_DUE }, { amountMinor: 9000, dueDate: FUTURE_DUE }],
     });
     const [first] = plan.json.instalments as any[];
     expect((await http(supervisor.subject, 'POST', `/instalments/${first.id}/payment`, { paidOn: today(), method: 'cash' })).status).toBe(201);
@@ -885,7 +893,7 @@ describe('ADMIN-001: money is recorded once per submit', () => {
     const { f, supervisor } = familyOf(23);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
     const plan = await http(supervisor.subject, 'POST', `/families/${f.id}/instalments`, {
-      label: 'Term', items: [{ amountMinor: 9000, dueDate: '2026-11-01' }, { amountMinor: 9000, dueDate: '2026-12-01' }],
+      label: 'Term', items: [{ amountMinor: 9000, dueDate: PAST_DUE }, { amountMinor: 9000, dueDate: FUTURE_DUE }],
     });
     const [first, second] = plan.json.instalments as any[];
     const keyed = { paidOn: today(), method: 'cash', paymentId: randomUUID() };
@@ -1075,7 +1083,7 @@ describe('ADMIN-001: a card refund reaches Stripe once per refundId; a manual pa
     const { f, supervisor } = familyOf(13);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
     const plan = await http(supervisor.subject, 'POST', `/families/${f.id}/instalments`, {
-      label: 'Term', items: [{ amountMinor: 9000, dueDate: '2026-11-01' }, { amountMinor: 9000, dueDate: '2026-12-01' }],
+      label: 'Term', items: [{ amountMinor: 9000, dueDate: PAST_DUE }, { amountMinor: 9000, dueDate: FUTURE_DUE }],
     });
     const [first, second] = plan.json.instalments as any[];
     const pay = (instalmentId: string, paymentId: string = randomUUID()) => http(supervisor.subject, 'POST', `/families/${f.id}/payments`, {
