@@ -8,11 +8,16 @@ import type { Actor } from './types';
  *
  *   act                              super admin                department manager                      anyone else
  *   create a specialist              any department, or none    of the department they run only        never
- *   create a supervisor / manager    yes (placed later, PD-8)   never (S1)                             never
+ *   create a supervisor (admin /     yes; a department may be   of the department they run only,      never
+ *   coverage), or a substitute       named: placed at once      placed in it at once (owner 2026-12-02,
+ *                                                               S1 narrowed)
+ *   create a manager                 yes (the seat is set in    never (S1)                             never
+ *                                    the organization structure)
  *   create a super admin             never (bootstrap CLI only, PD-5)
- *   manage an account (roles, code,  any staff but the super    the specialists of the department      never
- *   suspend, reactivate, sign out)   admin and themselves       they run, while the specialist holds
- *                                                               nothing the manager may not grant
+ *   manage an account (roles, code,  any staff but the super    the specialists AND the supervisors    never
+ *   suspend, reactivate, sign out)   admin and themselves       of the department they run, while
+ *                                                               the account holds nothing the manager
+ *                                                               may not grant
  *
  * THE LAST CONDITION (review of #212, P1): administering an account includes
  * resetting its password, so it is as good as holding what the account holds.
@@ -44,7 +49,7 @@ export interface StaffAccountTarget {
   staffId: string;
   organizationId: string;
   role: string;
-  /** chat.department_account.department_id: where a specialist belongs. */
+  /** Where the account belongs: a specialist's chat.department_account, a supervisor's chat.department_member. */
   departmentId: string | null;
   /** Every key the target holds through their roles (a specialist holds nothing else). */
   permissions: ReadonlySet<string>;
@@ -62,6 +67,9 @@ export function beyondDelegation(held: ReadonlySet<string>, standing: StaffAccou
   return [...held].filter((k) => !MAY_DELEGATE.has(k) || !standing.permissions.has(k)).sort();
 }
 
+/** The accounts a department manager may administer: their specialists and their supervisors. */
+const MANAGED_ROLES: ReadonlySet<string> = new Set(['specialist', StaffRole.ADMIN, StaffRole.COVERAGE]);
+
 const liveStaff = (actor: Actor) => actor.kind === ActorKind.STAFF && actor.isActive && !!actor.organizationId;
 
 /** A department manager, by role and relation (a stale department row admits nobody). */
@@ -78,17 +86,17 @@ export function decideStaffAccountCreate(
     return no('a staff account is a specialist, a supervisor or a manager; the super admin is never created here');
   }
   if (actor.staffRole === StaffRole.SUPER_ADMIN) {
-    // Supervisors and managers take their department from the organization
-    // structure (PD-8: department members and managers), never from here.
-    if (request.tier !== 'specialist' && request.departmentId !== null) {
-      return no("a supervisor's or manager's department is set in the organization structure");
+    // A manager takes their department from the organization structure (they are named its
+    // manager there). A supervisor may be placed at creation; a specialist belongs to one.
+    if (request.tier === 'manager' && request.departmentId !== null) {
+      return no("a manager's department is set by naming them its manager, in the organization structure");
     }
     return yes;
   }
   if (!departmentManager(actor, standing) || !standing.permissions.has('staff_accounts.create')) {
     return no('only the super admin and department managers create staff accounts');
   }
-  if (request.tier !== 'specialist') return no('only the super admin creates supervisors and managers (PD-40 S1)');
+  if (request.tier === 'manager') return no('only the super admin creates managers (PD-40 S1)');
   if (request.departmentId !== standing.managedDepartmentId) {
     return no('a manager creates accounts in the department they run only (PD-40 S1)');
   }
@@ -104,8 +112,8 @@ export function decideStaffAccountManage(actor: Actor, standing: StaffAccountSta
   if (!departmentManager(actor, standing) || !standing.permissions.has('staff_accounts.manage')) {
     return no('only the super admin and department managers manage staff accounts');
   }
-  if (target.role !== 'specialist' || target.departmentId !== standing.managedDepartmentId) {
-    return no('a manager manages the specialists of the department they run only (PD-40 S1)');
+  if (!MANAGED_ROLES.has(target.role) || target.departmentId === null || target.departmentId !== standing.managedDepartmentId) {
+    return no('a manager manages the specialists and supervisors of the department they run only (PD-40 S1)');
   }
   const beyond = beyondDelegation(target.permissions, standing);
   if (beyond.length > 0) {

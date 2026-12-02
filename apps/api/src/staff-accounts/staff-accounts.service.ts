@@ -15,6 +15,7 @@ import {
   type StaffAccountTarget,
 } from '../platform/staff-account-policy';
 import { accessRoleConflict } from './access-role-conflict';
+import { AccountDeletionService } from '../account-deletion/account-deletion.service';
 import { previewOf, reportOf, type HeldPage, type AccessPreview, type SourceRow } from './access-report';
 import { denyRefusal } from './deny-errors';
 
@@ -63,8 +64,12 @@ export interface StaffAccountDto {
   tier: string;
   /** provisioned | active | suspended | deactivated */
   status: string;
-  /** A specialist's department (chat.department_account); null for anyone else. */
+  /** Where the account belongs: a specialist's department (chat.department_account) or a supervisor's (chat.department_member); null for anyone else. */
   departmentId: string | null;
+  /** A supervisor's place in that department: the supervisor, or a substitute (backup_supervisor). Null for anyone else. */
+  position: 'supervisor' | 'backup_supervisor' | null;
+  /** The one lifecycle every staff account follows: invited (first code not used yet) -> active -> suspended -> closed (anonymised). */
+  lifecycle: 'invited' | 'active' | 'suspended' | 'closed';
   roles: StaffAccountRoleDto[];
   lastLoginAt: string | null;
   /** Provisioned, with a live first sign-in code waiting. */
@@ -106,8 +111,18 @@ interface TargetRow {
   role: string;
   status: string | null;
   department_id: string | null;
+  position: string | null;
+  closed: boolean;
   last_login_at: Date | null;
   setup_pending: boolean;
+}
+
+/** invited -> active -> suspended -> closed: the one lifecycle, from the account's status and whether it was anonymised. */
+function lifecycleOf(row: Pick<TargetRow, 'status' | 'closed'>): StaffAccountDto['lifecycle'] {
+  if (row.closed) return 'closed';
+  if (row.status === 'suspended') return 'suspended';
+  if (row.status === 'provisioned') return 'invited';
+  return row.status === 'active' ? 'active' : 'closed';
 }
 
 const MAX_ROLES = 10;
@@ -146,6 +161,7 @@ export class StaffAccountsService {
     private readonly access: PermissionService,
     private readonly resets: PasswordResetService,
     @Inject(FIRST_LOGIN_MAILER) private readonly mailer: MailSender,
+    private readonly deletion: AccountDeletionService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -166,12 +182,14 @@ export class StaffAccountsService {
       });
       ids = rows.map((r) => r.id);
     } else if (actor.staffRole === StaffRole.MANAGER && standing.managedDepartmentId) {
-      // The ones they may administer: a specialist holding more than the manager may grant is the super admin's (H5).
+      // The ones they may administer: their specialists and supervisors. One holding more than the manager may grant is the super admin's (H5).
       const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT s.id::text AS id
-          FROM chat.department_account da
-          JOIN chat.staff s ON s.id = da.staff_id
-         WHERE da.department_id = ${standing.managedDepartmentId}::uuid AND s.role = 'specialist'
+          FROM chat.staff s
+         WHERE ((s.role = 'specialist' AND EXISTS (SELECT 1 FROM chat.department_account da
+                                                    WHERE da.staff_id = s.id AND da.department_id = ${standing.managedDepartmentId}::uuid))
+             OR (s.role IN ('admin', 'coverage') AND EXISTS (SELECT 1 FROM chat.department_member dm
+                                                              WHERE dm.staff_id = s.id AND dm.department_id = ${standing.managedDepartmentId}::uuid)))
            AND chat.may_administer_staff_account(${actor.actorId}::uuid, s.id)
          ORDER BY s.name`;
       ids = rows.map((r) => r.id);
@@ -304,6 +322,8 @@ export class StaffAccountsService {
     const departmentId = body.departmentId === undefined || body.departmentId === null ? null : uuid('departmentId', body.departmentId);
     const roleIds = roleList(body.roleIds);
     const reason = text('reason', body.reason, 500);
+    const position = body.position === undefined || body.position === null ? 'supervisor' : body.position;
+    if (position !== 'supervisor' && position !== 'backup_supervisor') throw invalid('position: supervisor or backup_supervisor');
 
     const standing = await this.standing(actor);
     const decision = decideStaffAccountCreate(actor, standing, { tier, departmentId });
@@ -318,7 +338,7 @@ export class StaffAccountsService {
       created = await this.prisma.$transaction(async (tx) => {
         const rows = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT chat.create_staff_account(${name}::text, ${email}::text, ${tier}::text, ${departmentId}::uuid,
-                                           ${reason}::text, ${actor.actorId}::uuid)::text AS id`;
+                                           ${reason}::text, ${actor.actorId}::uuid, ${position}::text)::text AS id`;
         const staffId = rows[0]!.id;
         for (const roleId of roleIds) {
           await tx.$queryRaw`SELECT chat.grant_access_role(${staffId}::uuid, ${roleId}::uuid, ${reason}::text, ${actor.actorId}::uuid)`;
@@ -345,6 +365,27 @@ export class StaffAccountsService {
       signIn: email,
       firstLogin: { code: created.issued.code, expiresAt: created.issued.expiresAt.toISOString(), emailed },
     };
+  }
+
+  /**
+   * The super admin closes (anonymises) a staff account (owner 2026-12-02). Never their own, never the
+   * super admin's; the database refuses a person who still holds work, naming it. Body: `{ reason }`.
+   */
+  async erase(actor: Actor, actorAccountId: string, staffId: string, body: Record<string, unknown>): Promise<{ closed: true }> {
+    requireStaff(actor);
+    if (actor.staffRole !== StaffRole.SUPER_ADMIN) throw denied('only the super admin closes a staff account');
+    if (!isUuid(staffId)) throw notFound();
+    const reason = text('reason', body.reason, 500);
+    if (staffId === actor.actorId) throw denied('nobody closes their own account here');
+    const row = await this.row(staffId);
+    if (!row || row.organization_id !== actor.organizationId) throw notFound();
+    if (row.role === StaffRole.SUPER_ADMIN) throw denied("the super admin's account is never closed");
+    try {
+      await this.deletion.eraseStaffByAdmin(staffId, { staffId: actor.actorId, staffAccountId: actorAccountId }, reason);
+    } catch (e) {
+      throw refusal(e);
+    }
+    return { closed: true };
   }
 
   /** Body: `{ roleId, reason }`. */
@@ -585,7 +626,8 @@ export class StaffAccountsService {
   private async row(staffId: string): Promise<TargetRow | null> {
     const rows = await this.prisma.$queryRaw<TargetRow[]>`
       SELECT s.id::text AS staff_id, s.account_id::text AS account_id, s.organization_id::text AS organization_id, s.name, s.role,
-             a.status, da.department_id::text AS department_id, a.last_login_at,
+             a.status, coalesce(da.department_id, dm.department_id)::text AS department_id, dm.position AS position,
+             coalesce(a.subject LIKE 'erased:%', false) AS closed, a.last_login_at,
              (a.status = 'provisioned' AND EXISTS (
                 SELECT 1 FROM chat.password_reset_code c
                  WHERE c.account_id = a.id AND c.purpose = 'first_login'
@@ -593,6 +635,7 @@ export class StaffAccountsService {
         FROM chat.staff s
         LEFT JOIN chat.account a ON a.id = s.account_id
         LEFT JOIN chat.department_account da ON da.staff_id = s.id
+        LEFT JOIN chat.department_member dm ON dm.staff_id = s.id
        WHERE s.id = ${staffId}::uuid`;
     return rows[0] ?? null;
   }
@@ -618,6 +661,8 @@ export class StaffAccountsService {
       tier: row.role,
       status: row.status ?? 'deactivated',
       departmentId: row.department_id,
+      position: row.position === 'supervisor' || row.position === 'backup_supervisor' ? row.position : null,
+      lifecycle: lifecycleOf(row),
       roles,
       lastLoginAt: row.last_login_at?.toISOString() ?? null,
       setupPending: row.setup_pending,

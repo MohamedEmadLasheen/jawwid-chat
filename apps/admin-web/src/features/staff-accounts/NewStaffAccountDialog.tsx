@@ -14,15 +14,19 @@ import { StaffCodeSheet } from './StaffCodeSheet'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 
 const CREATABLE: CreatableTier[] = ['specialist', 'admin', 'coverage', 'manager']
+/** A department manager adds specialists and supervisors of their own department, never a manager (owner 2026-12-02). */
+const MANAGER_CREATABLE: CreatableTier[] = ['specialist', 'admin', 'coverage']
 
 /**
  * PD-40 (plan §8): a new staff account in three steps -- identity, placement,
  * roles -- then a reason and the code sheet, shown once.
  *
- * A department manager creates a specialist in the department they run: the
- * tier and the department are fixed (S1). The super admin picks the tier, and
- * a department only for a specialist (a supervisor's or manager's comes from
- * the organization structure). The roles offered are the ones the server says
+ * A department manager creates a specialist or a supervisor (or a substitute)
+ * in the department they run: the department is fixed (S1, narrowed 2026-12-02).
+ * The super admin picks the tier, and a department for anyone but a manager (a
+ * manager's seat is set in the organization structure). A supervisor is placed
+ * in the department at once, so the first sign-in opens the department's
+ * working pages. The roles offered are the ones the server says
  * this caller may grant (`grantable`) at that tier; the server decides again.
  * While the server is answering the dialog cannot be closed: closing then
  * would lose the code.
@@ -43,6 +47,8 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [form, setForm] = useState({ name: '', email: '' })
   const [tier, setTier] = useState<CreatableTier>('specialist')
+  const [position, setPosition] = useState<'supervisor' | 'backup_supervisor'>('supervisor')
+  const positionId = useId()
   const [department, setDepartment] = useState('')
   const [roleIds, setRoleIds] = useState<string[]>([])
   const [reason, setReason] = useState('')
@@ -58,8 +64,9 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
 
   const departments = structure.data?.departments ?? []
   const managed = superAdmin ? null : (departments.find((d) => d.manager?.id === staff?.id) ?? null)
-  const effectiveTier: CreatableTier = superAdmin ? tier : 'specialist'
-  const effectiveDepartment = superAdmin ? (tier === 'specialist' && department ? department : null) : (managed?.id ?? null)
+  const effectiveTier: CreatableTier = tier
+  const effectiveDepartment = superAdmin ? (tier !== 'manager' && department ? department : null) : (managed?.id ?? null)
+  const supervisorTier = effectiveTier === 'admin' || effectiveTier === 'coverage'
   const offered = (roles.data?.roles ?? []).filter((r) => r.grantable && !r.archived && roleFitsTier(r.maxTier, effectiveTier))
   // A role no longer offered (the tier changed) is never sent.
   const chosen = roleIds.filter((id) => offered.some((r) => r.id === id))
@@ -88,6 +95,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
         email: form.email.trim(),
         tier: effectiveTier,
         ...(effectiveDepartment ? { departmentId: effectiveDepartment } : {}),
+        ...(supervisorTier && effectiveDepartment ? { position } : {}),
         roleIds: chosen,
         reason: reason.trim(),
       },
@@ -152,7 +160,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
                   ))}
                 </SearchableSelect>
               </div>
-              {tier !== 'specialist' ? (
+              {tier === 'manager' ? (
                 <p className="field__hint">{tx(SA.departmentOnlySpecialist)}</p>
               ) : structure.data ? (
                 <div className="field">
@@ -180,9 +188,19 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
             <StructureRefusal error={structure.error} />
           ) : managed ? (
             <>
+              <div className="field">
+                <label className="field__label" htmlFor={tierId}>
+                  {tx(SA.tier)}
+                </label>
+                <SearchableSelect id={tierId} className="input" value={tier} onValueChange={(v) => setTier(v as CreatableTier)}>
+                  {MANAGER_CREATABLE.map((t) => (
+                    <option key={t} value={t}>
+                      {tx(TIER[t]!)}
+                    </option>
+                  ))}
+                </SearchableSelect>
+              </div>
               <dl className="sa-fixed">
-                <dt>{tx(SA.tier)}</dt>
-                <dd>{tx(TIER.specialist!)}</dd>
                 <dt>{tx(SA.department)}</dt>
                 <dd dir="auto">{managed.displayName}</dd>
               </dl>
@@ -193,6 +211,19 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
               {tx(SA.noManagedDepartment)}
             </div>
           )}
+          {supervisorTier && (superAdmin ? effectiveDepartment !== null : managed !== null) && (
+            <div className="field">
+              <label className="field__label" htmlFor={positionId}>
+                {tx(SA.position)}
+              </label>
+              <SearchableSelect id={positionId} className="input" value={position} onValueChange={(v) => setPosition(v as 'supervisor' | 'backup_supervisor')}>
+                <option value="supervisor">{tx(SA.positionSupervisor)}</option>
+                <option value="backup_supervisor">{tx(SA.positionBackup)}</option>
+              </SearchableSelect>
+              <span className="field__hint">{tx(SA.supervisorHint)}</span>
+            </div>
+          )}
+          {supervisorTier && superAdmin && effectiveDepartment === null && <p className="field__hint">{tx(SA.supervisorUnplaced)}</p>}
         </>
       )}
 

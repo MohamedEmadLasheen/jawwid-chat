@@ -17,11 +17,12 @@ import { studentPath } from '@/features/profiles/api'
 import { SupervisorColors } from '@/features/schedule/SupervisorColors'
 import { useDay } from '@/features/devices/when'
 import { fill } from '@/features/profiles/RecordHead'
-import type { BackupLink, BackupStatus, Cover, Department, DepartmentMember, LearnerAssignment, TeacherAssignment } from './api'
+import type { BackupLink, BackupStatus, Cover, Department, DepartmentKind, DepartmentMember, LearnerAssignment, TeacherAssignment } from './api'
 import { CHILDREN_WAITING, DEPARTMENT_LABEL, POSITION_LABEL, STATUS_LABEL, T, TEACHERS_WAITING, describeError, useCopy } from './copy'
 import { useAssignTeacher, useCovers, useEndCover, useExtendCover, useLearners, useStructure, useTeacherAssignments } from './hooks'
 import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
+import { AddTeamMemberDialog, RemoveTeamMemberDialog } from './TeamMemberDialogs'
 import { HandOverDialog } from './HandOverDialog'
 import { AssignSupervisorDialog, BackupActionDialog, CreateBackupDialog } from './OrgDialogs'
 import './organization.css'
@@ -122,10 +123,8 @@ export function OrganizationPage() {
               <ChildrenTab operations={operations} />
             ) : shown === 'teachers' ? (
               <TeachersTab />
-            ) : departments.length === 0 ? (
-              <EmptyState title={tx(T.noOperations)} />
             ) : (
-              departments.map((d) => <DepartmentSheet key={d.id} department={d} all={departments} />)
+              <StructureTab departments={departments} superAdmin={staff?.role === 'super_admin'} />
             )}
           </div>
         </QueryBoundary>
@@ -496,6 +495,63 @@ const STATUS_TONE: Record<BackupStatus, Tone> = {
   ended: 'outline',
 }
 
+const DEPARTMENT_KINDS: readonly DepartmentKind[] = ['operations', 'teachers', 'sales']
+
+/**
+ * The structure tab: every department that has a record, then -- for the super
+ * admin only -- a card for each kind that has none yet, to create it and name
+ * its manager in one step (POST /org/departments, the same call "Assign manager"
+ * uses). Nobody else is offered a card: the API and the database refuse them.
+ */
+function StructureTab({ departments, superAdmin }: { departments: Department[]; superAdmin: boolean }) {
+  const tx = useCopy()
+  const [creating, setCreating] = useState<DepartmentKind | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const missing = superAdmin ? DEPARTMENT_KINDS.filter((k) => !departments.some((d) => d.kind === k)) : []
+  if (departments.length === 0 && missing.length === 0) return <EmptyState title={tx(T.noOperations)} />
+  return (
+    <>
+      {notice && (
+        <p className="org-answer" role="status">
+          {notice}
+        </p>
+      )}
+      {departments.map((d) => (
+        <DepartmentSheet key={d.id} department={d} all={departments} />
+      ))}
+      {missing.map((kind) => (
+        <section key={kind} className="sheet rec-sheet org-dept" aria-labelledby={`org-missing-${kind}`}>
+          <div className="sheet__head">
+            <div className="rec-sheet__title">
+              <h2 id={`org-missing-${kind}`} className="sheet__title">{tx(DEPARTMENT_LABEL[kind])}</h2>
+            </div>
+          </div>
+          <div className="org-part">
+            <p className="rec-empty">{tx(T.noDepartmentYet)}</p>
+            <p className="org-part__none">{tx(T.noDepartmentYetHint)}</p>
+            <button type="button" className="btn btn--primary" onClick={() => setCreating(kind)}>
+              {tx(T.createDepartment)}
+            </button>
+          </div>
+        </section>
+      ))}
+      {creating && (
+        <AssignManagerDialog
+          kind={creating}
+          department={null}
+          departments={departments}
+          onClose={() => setCreating(null)}
+          onDone={(manager) => {
+            const kind = creating
+            setCreating(null)
+            setNotice(tx(T.departmentCreated, { manager, department: tx(DEPARTMENT_LABEL[kind]) }))
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 function DepartmentSheet({ department, all }: { department: Department; all: Department[] }) {
   const tx = useCopy()
   const plural = usePlural()
@@ -506,6 +562,8 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
   const [handingOver, setHandingOver] = useState<DepartmentMember | null>(null)
   const [assigningManager, setAssigningManager] = useState(false)
   const [managerNotice, setManagerNotice] = useState<string | null>(null)
+  const [addingMember, setAddingMember] = useState(false)
+  const [removing, setRemoving] = useState<DepartmentMember | null>(null)
   const canManage = staff?.role === 'super_admin' || staff?.role === 'manager'
   // Naming a department's manager is the super admin's alone (the API and the database refuse anyone else).
   const canAssignManager = staff?.role === 'super_admin'
@@ -540,6 +598,9 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
               {' '}
               <button type="button" className="btn btn--sm" onClick={() => setAssigningManager(true)}>
                 {tx(department.manager ? T.changeManager : T.assignManager)}
+              </button>{' '}
+              <button type="button" className="btn btn--sm" onClick={() => setAddingMember(true)}>
+                {tx(T.addTeamMember)}
               </button>
             </>
           )}
@@ -585,6 +646,11 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
                         <bdi>{m.name}</bdi>
                       </Link>
                       <span className="org-sub">{tx(POSITION_LABEL[m.position])}</span>
+                      {canAssignManager && (
+                        <button type="button" className="btn btn--sm" onClick={() => setRemoving(m)}>
+                          {tx(T.removeMember)}
+                        </button>
+                      )}
                       {backedBy.map((l) => (
                         <span key={l.id} className="org-backup-line">
                           <span>{fill(tx(T.backupIs), { name: <bdi>{l.backup!.name}</bdi> })}</span>
@@ -655,8 +721,30 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
       )}
 
       {creating && <CreateBackupDialog members={department.members} onClose={() => setCreating(false)} />}
+      {addingMember && (
+        <AddTeamMemberDialog
+          department={department}
+          onClose={() => setAddingMember(false)}
+          onDone={(person) => {
+            setAddingMember(false)
+            setManagerNotice(tx(T.memberAdded, { person, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+          }}
+        />
+      )}
+      {removing && (
+        <RemoveTeamMemberDialog
+          department={department}
+          member={removing}
+          onClose={() => setRemoving(null)}
+          onDone={() => {
+            setManagerNotice(tx(T.memberRemoved, { person: removing.name, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+            setRemoving(null)
+          }}
+        />
+      )}
       {assigningManager && (
         <AssignManagerDialog
+          kind={department.kind}
           department={department}
           departments={all}
           onClose={() => setAssigningManager(false)}

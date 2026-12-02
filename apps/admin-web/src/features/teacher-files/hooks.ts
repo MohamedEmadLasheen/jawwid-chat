@@ -251,3 +251,14 @@ export function useOpensTeacherFiles(): boolean {
   return staff?.role === 'super_admin' || access.data?.lessonManager === true
 }
 
+
+/** The super admin deletes (anonymises) a teacher's account now (owner 2026-12-02). */
+export function useEraseTeacherAccount(teacherId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (reason: string) => teacherFileApi.eraseAccount(teacherId, reason),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: teacherFileKeys.all })
+    },
+  })
+}

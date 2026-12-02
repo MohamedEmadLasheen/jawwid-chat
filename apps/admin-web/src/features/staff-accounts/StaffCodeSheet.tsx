@@ -5,6 +5,7 @@ import { isSuperAdmin } from '@/core/permissions/capabilities'
 import { Dialog } from '@/shared/components/Dialog'
 import type { StaffFirstLogin } from './api'
 import { SA, useCopy } from './copy'
+import { FirstLoginGuide } from './FirstLoginGuide'
 
 /**
  * The first sign-in code, PD-43's code sheet for a staff account. Shown once:
@@ -76,9 +77,13 @@ export function StaffCodeSheet({
           <p className="field__hint">
             {firstLogin.emailed ? (signIn ? tx(SA.emailedTo, { email: signIn }) : tx(SA.emailedToSignIn)) : tx(SA.notEmailed)}
           </p>
+          <FirstLoginGuide audience="staff" signIn={signIn} code={code} />
         </>
       ) : (
-        <p role="status">{tx(firstLogin.emailed ? SA.codeEmailed : SA.codeNotEmailed)}</p>
+        <>
+          <p role="status">{tx(firstLogin.emailed ? SA.codeEmailed : SA.codeNotEmailed)}</p>
+          <FirstLoginGuide audience="staff" signIn={signIn} code={null} />
+        </>
       )}
     </Dialog>
   )

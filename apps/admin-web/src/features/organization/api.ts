@@ -169,6 +169,11 @@ export const orgApi = {
    */
   setDepartmentManager: (body: { kind: DepartmentKind; displayName: string; managerId: string; reason: string }) =>
     api.post<{ id: string; managerId: string | null }>('/org/departments', body),
+  /** The super admin places a supervisor (or a substitute) in a department; a move needs the supervisor's children handed over first. */
+  setDepartmentMember: (departmentId: string, body: { staffId: string; position: Position; reason: string }) =>
+    api.post<{ staffId: string; departmentId: string; position: Position }>(`/org/departments/${encodeURIComponent(departmentId)}/members`, body),
+  removeDepartmentMember: (staffId: string, reason: string) =>
+    api.post<unknown>(`/org/department-members/${encodeURIComponent(staffId)}/remove`, { reason }),
   createBackup: (body: { primaryId: string; backupId: string; reason: string }) => api.post('/org/backups', body),
   activateBackup: (id: string, body: { reason: string; until?: string }) =>
     api.post(`/org/backups/${encodeURIComponent(id)}/activate`, body),

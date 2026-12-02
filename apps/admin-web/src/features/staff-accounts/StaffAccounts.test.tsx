@@ -70,6 +70,8 @@ function staffAccount(over: Partial<StaffAccount> = {}): StaffAccount {
     accountId: 'ac-1',
     name: 'Specialist One',
     tier: 'specialist',
+    position: null,
+    lifecycle: 'active',
     status: 'provisioned',
     departmentId: 'd-t',
     roles: [],
@@ -141,16 +143,16 @@ describe('PD-40: the Staff accounts page', () => {
     expect(within(tabs).getByRole('link', { name: 'Roles' })).toHaveAttribute('href', '/accounts/roles')
   })
 
-  it("a manager creates a specialist in their own department: tier and department are fixed", async () => {
+  it("a manager creates a specialist in their own department: the department is fixed, the tier is a specialist or a supervisor", async () => {
     on('POST', CREATE, () => created({ code: '482913', expiresAt: '2026-10-31T09:00:00Z', emailed: true }))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
     await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
     const dialog = screen.getByRole('dialog', { name: 'New staff account' })
     await identity(dialog)
 
-    expect(within(dialog).getByText('Specialist')).toBeInTheDocument()
+    // Never a manager (owner 2026-12-02); the department is the one they run, shown, never chosen.
+    expect((await optionsOf(userEvent, within(dialog).getByLabelText('Tier'))).map((o) => o.value)).toEqual(['specialist', 'admin', 'coverage'])
     expect(await within(dialog).findByText('Teachers')).toBeInTheDocument()
-    expect(within(dialog).queryByLabelText('Tier')).not.toBeInTheDocument()
     expect(within(dialog).queryByLabelText('Department')).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
 
@@ -169,7 +171,54 @@ describe('PD-40: the Staff accounts page', () => {
     })
   })
 
-  it('the super admin picks the tier, and a department only for a specialist', async () => {
+  it('a manager adds a supervisor of their own department, as a supervisor or a substitute: placed at once', async () => {
+    on('POST', CREATE, () => created({ code: '482913', expiresAt: '2026-10-31T09:00:00Z', emailed: true }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
+    const dialog = screen.getByRole('dialog', { name: 'New staff account' })
+    await identity(dialog)
+    await chooseOption(userEvent, within(dialog).getByLabelText('Tier'), 'admin')
+    expect(await within(dialog).findByText(/placed in the department at once/)).toBeInTheDocument()
+    expect((await optionsOf(userEvent, within(dialog).getByLabelText('Role in the department'))).map((o) => o.value)).toEqual(['supervisor', 'backup_supervisor'])
+    await chooseOption(userEvent, within(dialog).getByLabelText('Role in the department'), 'backup_supervisor')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'a substitute for the team')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create account' }))
+    await screen.findByRole('dialog', { name: 'First sign-in code' })
+    expect(bodyOf(calls('POST', CREATE)[0])).toEqual({
+      name: 'New Person',
+      email: 'new.person@example.test',
+      tier: 'admin',
+      departmentId: 'd-t',
+      position: 'backup_supervisor',
+      roleIds: [],
+      reason: 'a substitute for the team',
+    })
+  })
+
+  it('the code sheet says where the code goes, and copies a ready WhatsApp message', async () => {
+    const write = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    on('POST', CREATE, () => created({ code: '482913', expiresAt: '2026-10-31T09:00:00Z', emailed: true }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
+    const dialog = screen.getByRole('dialog', { name: 'New staff account' })
+    await identity(dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'help')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create account' }))
+    const sheet = await screen.findByRole('dialog', { name: 'First sign-in code' })
+    const guide = within(sheet).getByRole('region', { name: 'Where does the code go?' })
+    expect(within(guide).getByText(/Forgot your password\? Use a reset code/)).toBeInTheDocument()
+    await userEvent.click(within(guide).getByRole('button', { name: 'Copy WhatsApp message' }))
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+    const message = String(write.mock.calls[0]![0])
+    expect(message).toContain('482913')
+    expect(message).toContain('new.person@example.test')
+    expect(message).toContain('نسيت كلمة المرور؟ استخدم رمز إعادة التعيين')
+  })
+
+  it('the super admin picks the tier, and a department for anyone but a manager', async () => {
     on('POST', CREATE, () => created({ code: '482913', expiresAt: '2026-10-31T09:00:00Z', emailed: true }))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/accounts/staff' })
     await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
@@ -179,6 +228,8 @@ describe('PD-40: the Staff accounts page', () => {
     const tier = within(dialog).getByLabelText('Tier')
     expect((await optionsOf(userEvent, tier)).map((o) => o.value)).toEqual(['specialist', 'admin', 'coverage', 'manager'])
     await chooseOption(userEvent, await within(dialog).findByLabelText('Department'), 'd-o')
+    await chooseOption(userEvent, tier, 'admin')
+    expect(within(dialog).getByLabelText('Department')).toBeInTheDocument() // a supervisor may be placed at creation
     await chooseOption(userEvent, tier, 'manager')
     expect(within(dialog).queryByLabelText('Department')).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
@@ -633,5 +684,77 @@ describe('PD-40: review of #239', () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
     const row = (await screen.findByRole('button', { name: 'Specialist One' })).closest('tr')!
     expect(within(row).getByText('Suspended')).toBeInTheDocument()
+  })
+})
+
+
+describe('one lifecycle: invited, active, suspended, closed', () => {
+  const open = async (who: ReturnType<typeof makeStaff>) => {
+    on('GET', /\/admin\/staff-accounts\/st-1$/, () => json(staffAccount({ status: 'active', setupPending: false, lifecycle: 'active' })))
+    renderWithProviders(<AppRoutes />, { staff: who, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Specialist One' }))
+    const detail = await screen.findByRole('region', { name: 'Specialist One' })
+    await userEvent.click(await within(detail).findByRole('button', { name: 'More actions: Specialist One' }))
+    return detail
+  }
+
+  it('the super admin may close (anonymise) an account; a department manager is not offered it', async () => {
+    expect(within(await open(superAdmin)).getByRole('menuitem', { name: 'Close account and erase personal data' })).toBeInTheDocument()
+  })
+
+  it('a manager is never offered it', async () => {
+    on('GET', /\/admin\/staff-accounts\/st-1$/, () => json(staffAccount({ status: 'active', setupPending: false, lifecycle: 'active' })))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Specialist One' }))
+    const detail = await screen.findByRole('region', { name: 'Specialist One' })
+    // The "more" menu may not even exist for a manager; either way the close action is nowhere.
+    const more = within(detail).queryByRole('button', { name: 'More actions: Specialist One' })
+    if (more) await userEvent.click(more)
+    expect(within(detail).queryByRole('menuitem', { name: 'Close account and erase personal data' })).not.toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: 'Close account and erase personal data' })).not.toBeInTheDocument()
+  })
+
+  it('closing asks for a reason, sends it, and says what is erased and what stays', async () => {
+    on('POST', /\/admin\/staff-accounts\/st-1\/erase$/, () => json({ closed: true }))
+    const detail = await open(superAdmin)
+    await userEvent.click(within(detail).getByRole('menuitem', { name: 'Close account and erase personal data' }))
+    const dialog = screen.getByRole('dialog', { name: 'Close the account of Specialist One' })
+    expect(within(dialog).getByText(/Deleted user/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close account' }))
+    expect(calls('POST', /\/erase$/)).toHaveLength(0) // a reason is required
+    await userEvent.type(within(dialog).getByRole('textbox'), 'left the academy')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close account' }))
+    await waitFor(() => expect(calls('POST', /\/erase$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/erase$/)[0])).toEqual({ reason: 'left the academy' })
+  })
+
+  it('a person who still holds work is refused with each thing named, and the dialog stays open', async () => {
+    on('POST', /\/admin\/staff-accounts\/st-1\/erase$/, () =>
+      json({ error: { code: 'COMM.STAFF_ACCOUNT_CONFLICT', message: 'this person still holds work: hand it over first', detail: { blocked: ['department_manager', 'supervised_children'] } } }, 409),
+    )
+    const detail = await open(superAdmin)
+    await userEvent.click(within(detail).getByRole('menuitem', { name: 'Close account and erase personal data' }))
+    const dialog = screen.getByRole('dialog', { name: 'Close the account of Specialist One' })
+    await userEvent.type(within(dialog).getByRole('textbox'), 'left the academy')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close account' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('runs a department')
+    expect(alert).toHaveTextContent('supervises children')
+    expect(screen.getByRole('dialog', { name: 'Close the account of Specialist One' })).toBeInTheDocument()
+  })
+
+  it('a closed account says so and offers no action; a supervisor shows their role in the department', async () => {
+    on('GET', /\/admin\/staff-accounts$/, () =>
+      json({ accounts: [staffAccount({ name: 'Closed Person', staffId: 'st-9', status: 'deactivated', lifecycle: 'closed', setupPending: false })] }),
+    )
+    on('GET', /\/admin\/staff-accounts\/st-9$/, () => json(staffAccount({ name: 'Closed Person', staffId: 'st-9', status: 'deactivated', lifecycle: 'closed', setupPending: false })))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Closed Person' }))
+    const detail = await screen.findByRole('region', { name: 'Closed Person' })
+    expect(within(detail).getByText('Closed')).toBeInTheDocument()
+    const more = within(detail).queryByRole('button', { name: 'More actions: Closed Person' })
+    if (more) await userEvent.click(more)
+    expect(within(detail).queryByRole('menuitem', { name: 'Close account and erase personal data' })).not.toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: 'Close account and erase personal data' })).not.toBeInTheDocument()
   })
 })

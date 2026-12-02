@@ -1,3 +1,4 @@
+import { ParentCodeCopy } from '@/features/intake/ParentCodeCopy'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -192,6 +193,7 @@ export function NewStudentSetup({
               {signup.code}
             </strong>
             <span className="rq-note">{tx(NS.codeValid)}</span>
+            <ParentCodeCopy code={signup.code} />
             <button
               type="button"
               className="btn btn--sm btn--ghost"

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-617 routes.
+619 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -48,6 +48,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/admin/staff-accounts/:staffId/denies` | staff_accounts.view | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.denies` |
 | POST | `/api/v1/admin/staff-accounts/:staffId/denies` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.deny` |
 | POST | `/api/v1/admin/staff-accounts/:staffId/denies/:denyId/lift` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.liftDeny` |
+| POST | `/api/v1/admin/staff-accounts/:staffId/erase` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.erase` |
 | POST | `/api/v1/admin/staff-accounts/:staffId/roles` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.grant` |
 | POST | `/api/v1/admin/staff-accounts/:staffId/roles/:roleId/revoke` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.revoke` |
 | POST | `/api/v1/admin/staff-accounts/:staffId/setup-code` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.setupCode` |
@@ -527,6 +528,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/teacher-files/:teacherId` | teacher_files.view | `teacher-file/teacher-file.controller.ts#TeacherFileController.detail` |
 | GET | `/api/v1/teacher-files/:teacherId/deletion-request` | teacher_files.view | `teacher-file/teacher-deletion-request.controller.ts#TeacherDeletionRequestController.read` |
 | POST | `/api/v1/teacher-files/:teacherId/deletion-request/complete` | teachers.offboard | `teacher-file/teacher-deletion-request.controller.ts#TeacherDeletionRequestController.complete` |
+| POST | `/api/v1/teacher-files/:teacherId/deletion-request/erase` | teachers.offboard | `teacher-file/teacher-deletion-request.controller.ts#TeacherDeletionRequestController.erase` |
 | POST | `/api/v1/teacher-files/:teacherId/entries` | teacher_supervision.record | teacher_attendance.record | teacher_attendance.decide | `teacher-file/teacher-file.controller.ts#TeacherFileController.addEntry` |
 | GET | `/api/v1/teacher-files/:teacherId/finance` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.finance` |
 | POST | `/api/v1/teacher-files/:teacherId/finance/adjustments` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.addAdjustment` |

@@ -1,0 +1,67 @@
+# People provisioning: adding, placing, suspending and closing people
+
+Owner decisions, 2026-12-02. This amends PD-40 S1 (account creation) and adds the staff close (anonymise) action.
+The Admin Web and the API implement it; the database enforces it (the SQL functions are the only writers).
+
+## The model in one paragraph
+
+A person's powers come from **two facts that are set together**: their tier (`chat.staff.role`) and their
+**placement** in a department. A manager is `chat.department.manager_id`; a supervisor, a Sales member or a substitute
+is a `chat.department_member` row. A supervisor with no placement holds nothing, which is why a supervisor added
+without one saw an empty page. **"Add person" now makes the account, the placement and the first-login code in one
+transaction**, so the first sign-in opens the department's working pages.
+
+## Who adds whom
+
+| Role | Adds | Where | Scope |
+|---|---|---|---|
+| Super admin | managers, supervisors (a department may be named), specialists, substitutes; creates departments and names each manager; places existing supervisors | Staff accounts → New account; Organization → Departments & substitutes | the whole organization |
+| Department manager (Operations, Sales, Teachers) | specialists, supervisors, substitutes of **their own department**; never a manager | Staff accounts → New account | the department they run, fixed |
+| Teachers manager / Teachers supervisor | teachers | Teachers → Add teacher | supervisor: for themself or none |
+| Operations supervisor, Sales member | families, children | Families → Add family | their own families |
+| Operations manager, Sales manager | families, on behalf of one of their own team | Families → Add family | their department's team |
+
+Never: a manager creating a manager or reaching another department; anyone creating the super admin; a supervisor
+creating accounts. The API's policy (`staff-account-policy.ts`) decides first; `chat.create_staff_account` and
+`chat.may_administer_staff_account` decide again.
+
+## First-login codes: where each person types theirs
+
+| Person | Receives | Enters it |
+|---|---|---|
+| Staff (manager, supervisor, substitute, specialist) | the code shown once to whoever added them, and e-mailed | this Admin Web: "Forgot your password? Use a reset code" |
+| Teacher | the same | the Jawwid app, sign-in screen: "Forgot your password? I have the first sign-in code or a reset code". **Not** "Create parent account" |
+| Parent | a 6-digit sign-up code relayed by their supervisor on WhatsApp (no sender is connected; e-mail delivery waits for a later app release) | the Jawwid app: "Create parent account", with the same e-mail the family was entered with |
+
+The code sheets say this and offer a **Copy WhatsApp message** button with the code filled in. The minimum password
+length stays **4 characters for everyone** (owner decision 2026-10-27, re-confirmed 2026-12-02).
+
+## One lifecycle
+
+`invited` (first code not used yet) → `active` → `suspended` → `closed`.
+
+- **Suspend / reactivate.** The super admin any staff account but their own and the super admin's; a manager the
+  specialists and supervisors of their own department; Operations the parents; Teachers the teachers.
+- **Close (anonymise).** The super admin only. Personal data goes (name becomes "Deleted user", e-mail freed for reuse,
+  password, photo, profile, devices, department placement, role grants); the account and staff rows, payments, the audit
+  trail and sent messages stay. A person who still holds work is refused with each thing named: a department seat
+  (`department_manager`), children (`supervised_children`), teachers (`supervised_teachers`), families as Sales owner
+  (`sales_owned_families`), backup links in force (`backup_links`). Hand those over first.
+  - Staff: `POST /admin/staff-accounts/:staffId/erase` → `chat.erase_staff_account`.
+  - Teachers: `POST /teacher-files/:teacherId/deletion-request/erase`, the same gate as the teacher's own deletion
+    (lessons ahead, students assigned, payroll open).
+  - Parents and teachers keep deleting their own account in the app (PD-56, store compliance), unchanged.
+- The super admin's own account can never be closed, and nobody closes their own.
+
+## Files
+
+- Migration `supabase/migrations/20261202100000_chat_people_provisioning.sql` (forward-only; the previous API still
+  works against it because the new function's extra argument has a default).
+- API: `platform/staff-account-policy.ts`, `staff-accounts/*`, `account-deletion/account-deletion.service.ts`,
+  `teacher-file/teacher-deletion-request.controller.ts`.
+- Admin Web: `features/organization` (department cards, manager, team members), `features/staff-accounts` (tier and
+  position, lifecycle, close, code guide), `features/teacher-files` (delete account, code guide),
+  `features/intake` and `features/trials` (copy the parent's WhatsApp message).
+- Tests: `test/unit/staff-accounts/staff-account-policy.spec.ts`, `test/integration/pd040-staff-accounts.spec.ts`,
+  and the end-to-end `test/integration/people-provisioning-e2e.spec.ts`, which walks the whole flow from an empty
+  organization.

@@ -360,7 +360,7 @@ describe('PD-23: an administrator ends an account\'s sessions', () => {
     expect((await call(own.accessToken, 'GET', '/me')).status).toBe(401);
   });
 
-  it('follows the PD-21 rule: parents and teachers never; staff accounts only by the super admin; never the super admin', async () => {
+  it('follows the PD-21 rule: parents and teachers never; staff accounts only by the super admin or the manager of their own department; never the super admin', async () => {
     const target = await accountIdOf(m.families[8]!.parent.subject);
     for (const subject of [m.families[0]!.parent.subject, m.teachers[0]!.subject]) {
       const token = (await login(subject, ios)).accessToken;
@@ -375,9 +375,12 @@ describe('PD-23: an administrator ends an account\'s sessions', () => {
     }
 
     const supervisorAccount = await accountIdOf(m.supervisors[1]!.subject);
+    const otherDepartmentAccount = await accountIdOf(m.teacherSupervisors[0]!.subject);
     const ownerAccount = await accountIdOf(m.superAdmin.subject);
     const manager = (await login(m.operationsManager.subject, web)).accessToken;
-    expect((await call(manager, 'GET', `/admin/accounts/${supervisorAccount}/sessions`)).code).toBe(CommErrorCode.ACCOUNT_ADMIN_DENIED);
+    // A manager reaches the supervisors of their OWN department (owner 2026-12-02), never another department's.
+    expect((await call(manager, 'GET', `/admin/accounts/${supervisorAccount}/sessions`)).status).toBe(200);
+    expect((await call(manager, 'GET', `/admin/accounts/${otherDepartmentAccount}/sessions`)).code).toBe(CommErrorCode.ACCOUNT_ADMIN_DENIED);
     const owner = (await login(m.superAdmin.subject, web)).accessToken;
     expect((await call(owner, 'GET', `/admin/accounts/${supervisorAccount}/sessions`)).status).toBe(200);
     expect((await call(owner, 'POST', `/admin/accounts/${ownerAccount}/sessions/revoke-all`, { reason: 'x' })).code).toBe(

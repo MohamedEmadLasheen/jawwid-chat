@@ -455,15 +455,17 @@ describe('PD-40 S1/S2: a department manager', () => {
     // Creation keeps the owner's rule: the creator sees the code once (the subset holds by construction).
     expect(r.json.firstLogin.code).toMatch(/^[0-9]{6}$/);
     ownSpecialist = { staffId: r.json.account.staffId, accountId: r.json.account.accountId };
-    // The specialists of their department only (the super admin placed another there earlier in this file).
+    // The specialists and the supervisors of their department only (the super admin placed another there earlier in this file).
     const list = await as(m.operationsManager.subject, 'GET', '/admin/staff-accounts');
     const listed = list.json.accounts as Array<{ staffId: string; tier: string; departmentId: string | null }>;
     expect(listed.map((a) => a.staffId)).toContain(ownSpecialist.staffId);
-    expect(listed.filter((a) => a.tier !== 'specialist' || a.departmentId !== opsDept)).toEqual([]);
+    expect(listed.filter((a) => !['specialist', 'admin', 'coverage'].includes(a.tier) || a.departmentId !== opsDept)).toEqual([]);
   });
 
-  it('never creates a supervisor, a manager, or anyone outside their department -- and a refused create leaves nothing behind', async () => {
-    for (const [tier, departmentId] of [['admin', opsDept], ['manager', opsDept], ['specialist', teachersDept], ['specialist', null]] as const) {
+  it('never creates a manager, or anyone outside their department -- and a refused create leaves nothing behind', async () => {
+    for (const [tier, departmentId] of [
+      ['manager', opsDept], ['specialist', teachersDept], ['specialist', null], ['admin', teachersDept], ['coverage', null],
+    ] as const) {
       const address = email('refused');
       const r = await as(m.operationsManager.subject, 'POST', '/admin/staff-accounts', { name: 'x', email: address, tier, departmentId, reason: 'spec' });
       expect({ tier, departmentId, status: r.status, code: r.code }).toEqual({ tier, departmentId, status: 403, code: CommErrorCode.STAFF_ACCOUNT_DENIED });
@@ -474,9 +476,10 @@ describe('PD-40 S1/S2: a department manager', () => {
   it('the database refuses the same creates when asked directly (S2)', async () => {
     const direct = (tier: string, departmentId: string | null) =>
       g.prisma.$queryRaw`SELECT chat.create_staff_account('x', ${email('sql')}::text, ${tier}::text, ${departmentId}::uuid, 'direct', ${m.operationsManager.id}::uuid)`;
-    await expect(direct('admin', opsDept)).rejects.toThrow(/only the super admin creates supervisors and managers/);
-    await expect(direct('coverage', opsDept)).rejects.toThrow(/only the super admin creates supervisors and managers/);
-    await expect(direct('manager', opsDept)).rejects.toThrow(/only the super admin creates supervisors and managers/);
+    // A manager adds supervisors for their own department (owner 2026-12-02) -- never a manager, never elsewhere.
+    await expect(direct('manager', opsDept)).rejects.toThrow(/only the super admin creates managers/);
+    await expect(direct('admin', teachersDept)).rejects.toThrow(/creates accounts in the department they run only/);
+    await expect(direct('coverage', null)).rejects.toThrow(/creates accounts in the department they run only/);
     await expect(direct('specialist', teachersDept)).rejects.toThrow(/creates accounts in the department they run only/);
     await expect(direct('specialist', otherOrgDept)).rejects.toThrow(/creates accounts in the department they run only/);
     await expect(direct('specialist', null)).rejects.toThrow(/creates accounts in the department they run only/);
@@ -503,10 +506,14 @@ describe('PD-40 S1/S2: a department manager', () => {
     await expect(
       g.prisma.$queryRaw`SELECT chat.grant_access_role(${ownSpecialist.staffId}::uuid, ${supervisory}::uuid, 'direct', ${m.operationsManager.id}::uuid)`,
     ).rejects.toThrow(/only the super admin grants a role above a specialist/);
-    // And never to a supervisor of their department, even a role made for supervisors (C1).
+    // A supervisor of their department is theirs to administer now (owner 2026-12-02), but never to grant a
+    // role: a role made for supervisors is the super admin's (C1), and a specialist role does not reach a supervisor.
     await expect(
       g.prisma.$queryRaw`SELECT chat.grant_access_role(${m.supervisors[0]!.id}::uuid, ${supervisory}::uuid, 'direct', ${m.operationsManager.id}::uuid)`,
-    ).rejects.toThrow(/a manager changes the access of the specialists of their own department only/);
+    ).rejects.toThrow(/only the super admin grants a role above a specialist/);
+    await expect(
+      g.prisma.$queryRaw`SELECT chat.grant_access_role(${m.supervisors[0]!.id}::uuid, ${readOnlyRole}::uuid, 'direct', ${m.operationsManager.id}::uuid)`,
+    ).rejects.toThrow(/may be granted up to a specialist, not to a supervisor/);
   });
 
   it("refuses a role edit that would widen a manager's grant past H5, naming the grant; narrowing is fine (P2)", async () => {
@@ -534,7 +541,9 @@ describe('PD-40 S1/S2: a department manager', () => {
     const otherAccount = other.json.account.accountId as string;
     expect((await as(m.operationsManager.subject, 'GET', `/admin/staff-accounts/${otherId}`)).status).toBe(404);
     expect((await as(m.operationsManager.subject, 'POST', `/admin/staff-accounts/${otherId}/setup-code`, { reason: 'x' })).status).toBe(404);
-    expect((await as(m.operationsManager.subject, 'GET', `/admin/staff-accounts/${m.supervisors[0]!.id}`)).status).toBe(404);
+    // Their own department's supervisor is theirs (owner 2026-12-02); another department's is not.
+    expect((await as(m.operationsManager.subject, 'GET', `/admin/staff-accounts/${m.supervisors[0]!.id}`)).status).toBe(200);
+    expect((await as(m.operationsManager.subject, 'GET', `/admin/staff-accounts/${m.teacherSupervisors[0]!.id}`)).status).toBe(404);
     const suspend = await as(m.operationsManager.subject, 'POST', `/admin/accounts/${otherAccount}/suspend`, { reason: 'x' });
     expect({ status: suspend.status, code: suspend.code }).toEqual({ status: 403, code: CommErrorCode.ACCOUNT_ADMIN_DENIED });
 

@@ -4,7 +4,7 @@ import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { LoadingState } from '@/shared/components/States'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { useStaffAccounts } from '@/features/staff-accounts/hooks'
-import type { Department } from './api'
+import type { Department, DepartmentKind } from './api'
 import { DEPARTMENT_LABEL, T, describeError, useCopy } from './copy'
 import { useSetDepartmentManager } from './hooks'
 
@@ -18,14 +18,22 @@ const ELIGIBLE_STATUS = new Set(['active', 'provisioned'])
  * server and the database decide again: super admin only, a reason, an audit
  * entry. Once the account is the department's manager it holds the legacy
  * manager bundle for that department, which includes creating staff accounts.
+ *
+ * With `department` null the dialog CREATES the department of that `kind` (it has
+ * no record yet) and names its manager in the same request: the API's upsert
+ * creates the row when the kind is new. The name is editable, Arabic by default.
+ * The request always carries a manager, so it can never clear one.
  */
 export function AssignManagerDialog({
+  kind,
   department,
   departments,
   onClose,
   onDone,
 }: {
-  department: Department
+  kind: DepartmentKind
+  /** The department to change, or null to create the one of this kind. */
+  department: Department | null
   departments: Department[]
   onClose: () => void
   onDone: (managerName: string) => void
@@ -35,30 +43,32 @@ export function AssignManagerDialog({
   const id = useId()
   const accounts = useStaffAccounts()
   const assign = useSetDepartmentManager()
+  const creating = department === null
+  const [displayName, setDisplayName] = useState(DEPARTMENT_LABEL[kind].ar)
   const [managerId, setManagerId] = useState('')
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
 
   const runsElsewhere = new Set(
-    departments.filter((d) => d.id !== department.id && d.manager).map((d) => d.manager!.id),
+    departments.filter((d) => d.id !== department?.id && d.manager).map((d) => d.manager!.id),
   )
   const candidates = (accounts.data?.accounts ?? []).filter(
-    (a) => a.tier === 'manager' && ELIGIBLE_STATUS.has(a.status) && a.staffId !== department.manager?.id,
+    (a) => a.tier === 'manager' && ELIGIBLE_STATUS.has(a.status) && a.staffId !== department?.manager?.id,
   )
-  const name = tx(DEPARTMENT_LABEL[department.kind])
+  const name = tx(DEPARTMENT_LABEL[kind])
 
   const save = () => {
     setTouched(true)
-    if (!managerId || !reason.trim() || assign.isPending) return
+    if (!managerId || !reason.trim() || (creating && !displayName.trim()) || assign.isPending) return
     assign.mutate(
-      { kind: department.kind, displayName: department.displayName, managerId, reason: reason.trim() },
+      { kind, displayName: creating ? displayName.trim() : department.displayName, managerId, reason: reason.trim() },
       { onSuccess: () => onDone(candidates.find((c) => c.staffId === managerId)?.name ?? '') },
     )
   }
 
   return (
     <Dialog
-      title={tx(T.assignManagerTitle, { name })}
+      title={tx(creating ? T.createDepartmentTitle : T.assignManagerTitle, { name })}
       onClose={() => {
         if (!assign.isPending) onClose()
       }}
@@ -72,7 +82,22 @@ export function AssignManagerDialog({
       }
     >
       <p className="ts-muted">{tx(T.assignManagerHint)}</p>
-      {department.manager && (
+      {creating && (
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}-name`}>{tx(T.departmentName)}</label>
+          <input
+            id={`${id}-name`}
+            className="input"
+            dir="auto"
+            maxLength={120}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            aria-invalid={touched && !displayName.trim()}
+          />
+          {touched && !displayName.trim() && <span className="field__error">{tx(T.required)}</span>}
+        </div>
+      )}
+      {department?.manager && (
         <p>
           {tx(T.manager)}: <strong dir="auto">{department.manager.name}</strong>
         </p>

@@ -14,6 +14,9 @@ export const ACCOUNT_DELETED_REASON = 'account deleted by its holder';
 export const DELETION_WRONG_PASSWORD = 'account_deletion_wrong_password';
 
 /** The session revocation reason when a deletion request is completed (staff or the deadline). */
+/** The session revocation reason when an administrator closes a staff or teacher account. */
+export const STAFF_CLOSED_REASON = 'account closed by an administrator';
+
 export const REQUEST_COMPLETED_REASON = 'account deleted on its holder\'s request';
 
 /** PD-56 O-3: a teacher's deletion request, as the holder and staff read it. */
@@ -120,6 +123,52 @@ export class AccountDeletionService {
         const text = String((e as Error)?.message ?? '');
         if (/this deletion request is (completed|cancelled)|not due yet/.test(text)) {
           throw new CommError(CommErrorCode.TEACHER_FILE_CONFLICT, 'this deletion request is no longer pending', 409);
+        }
+        throw e;
+      });
+      return row!.r;
+    });
+  }
+
+  /**
+   * The super admin closes (anonymises) a staff account: chat.erase_staff_account. The caller (the
+   * staff-accounts service) has checked who may; the function checks again and names what the person
+   * still holds when it refuses (a seat, children, teachers, families, backup links).
+   */
+  async eraseStaffByAdmin(staffId: string, admin: { staffId: string; staffAccountId: string }, reason: string): Promise<Erasure> {
+    const [target] = await this.prisma.$queryRaw<Array<{ account_id: string | null }>>`
+      SELECT account_id::text FROM chat.staff WHERE id = ${staffId}::uuid`;
+    if (!target?.account_id) throw new CommError(CommErrorCode.STAFF_ACCOUNT_NOT_FOUND, 'no such staff account');
+    return this.run(target.account_id, STAFF_CLOSED_REASON, { revokedBy: admin.staffAccountId, actorId: admin.staffId }, async (tx) => {
+      const [row] = await tx.$queryRaw<Array<{ r: Erasure }>>`
+        SELECT chat.erase_staff_account(${staffId}::uuid, ${reason}::text, ${admin.staffId}::uuid) AS r`.catch((e: unknown) => {
+        const text = String((e as Error)?.message ?? '');
+        const blocked = /STAFF_ERASURE_BLOCKED: ([a-z_,]+)/.exec(text);
+        if (blocked) {
+          throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'this person still holds work: hand it over first', 409, { blocked: blocked[1]!.split(',') });
+        }
+        throw e;
+      });
+      return row!.r;
+    });
+  }
+
+  /**
+   * The super admin deletes (anonymises) a teacher's account without waiting for their request. The same
+   * gate as the teacher's own deletion: a teacher with a lesson, a student or payroll open is refused,
+   * every reason named -- the work is handed over first.
+   */
+  async eraseTeacherByAdmin(teacherId: string, admin: { staffId: string; staffAccountId: string | null }, reason: string): Promise<Erasure> {
+    const [target] = await this.prisma.$queryRaw<Array<{ account_id: string | null }>>`
+      SELECT account_id::text FROM chat.teacher WHERE id = ${teacherId}::uuid`;
+    if (!target?.account_id) throw new CommError(CommErrorCode.TEACHER_FILE_NOT_FOUND, 'no such teacher');
+    return this.run(target.account_id, STAFF_CLOSED_REASON, { revokedBy: admin.staffAccountId ?? target.account_id, actorId: admin.staffId }, async (tx) => {
+      const [row] = await tx.$queryRaw<Array<{ r: Erasure }>>`
+        SELECT chat.erase_account(${target.account_id}::uuid, ${reason}::text, '{}'::text[]) AS r`.catch((e: unknown) => {
+        const text = String((e as Error)?.message ?? '');
+        const blocked = /TEACHER_DELETION_BLOCKED: ([A-Za-z_,]+)/.exec(text);
+        if (blocked) {
+          throw new CommError(CommErrorCode.TEACHER_FILE_CONFLICT, 'this teacher still has work open: hand it over first', 409, { blocked: blocked[1]!.split(',') });
         }
         throw e;
       });

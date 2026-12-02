@@ -51,6 +51,20 @@ export function useSetDepartmentManager() {
   return useMutation({ mutationFn: orgApi.setDepartmentManager, onSuccess: done })
 }
 
+export function useSetDepartmentMember() {
+  const done = useInvalidateOrg()
+  return useMutation({
+    mutationFn: (v: { departmentId: string; staffId: string; position: 'supervisor' | 'backup_supervisor'; reason: string }) =>
+      orgApi.setDepartmentMember(v.departmentId, { staffId: v.staffId, position: v.position, reason: v.reason }),
+    onSuccess: done,
+  })
+}
+
+export function useRemoveDepartmentMember() {
+  const done = useInvalidateOrg()
+  return useMutation({ mutationFn: (v: { staffId: string; reason: string }) => orgApi.removeDepartmentMember(v.staffId, v.reason), onSuccess: done })
+}
+
 export type BackupAction = 'activate' | 'deactivate' | 'end'
 
 export function useBackupAction() {

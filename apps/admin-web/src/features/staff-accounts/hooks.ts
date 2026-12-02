@@ -70,6 +70,10 @@ export function useRevokeRole() {
   return useInvalidating((v: { staffId: string; roleId: string; reason: string }) => staffAccountsApi.revoke(v.staffId, v.roleId, v.reason), true)
 }
 
+export function useEraseStaffAccount() {
+  return useInvalidating((v: { staffId: string; reason: string }) => staffAccountsApi.erase(v.staffId, v.reason))
+}
+
 export function useSetupCode() {
   return useInvalidating((v: { staffId: string; reason: string }) => staffAccountsApi.setupCode(v.staffId, v.reason))
 }

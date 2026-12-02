@@ -31,8 +31,12 @@ export interface StaffAccount {
   name: string
   tier: string
   status: string
-  /** A specialist's department; null for anyone else. */
+  /** Where the account belongs: a specialist's or a supervisor's department; null for anyone else. */
   departmentId: string | null
+  /** A supervisor's place in it: the supervisor, or a substitute. Null for anyone else. */
+  position: 'supervisor' | 'backup_supervisor' | null
+  /** One lifecycle for every account: invited -> active -> suspended -> closed (anonymised). */
+  lifecycle: 'invited' | 'active' | 'suspended' | 'closed'
   roles: StaffAccountRole[]
   lastLoginAt: string | null
   /** Provisioned, with a live first sign-in code waiting. */
@@ -60,6 +64,8 @@ export interface NewStaffAccount {
   email: string
   tier: CreatableTier
   departmentId?: string
+  /** For a supervisor placed in a department: the supervisor, or a substitute. */
+  position?: 'supervisor' | 'backup_supervisor'
   roleIds: string[]
   reason: string
 }
@@ -198,6 +204,8 @@ export const staffAccountsApi = {
   grant: (staffId: string, roleId: string, reason: string) => api.post<StaffAccount>(`${path(staffId)}/roles`, { roleId, reason }),
   revoke: (staffId: string, roleId: string, reason: string) =>
     api.post<StaffAccount>(`${path(staffId)}/roles/${encodeURIComponent(roleId)}/revoke`, { reason }),
+  /** The super admin closes (anonymises) the account. A person who still holds work is refused (409) with `detail.blocked`. */
+  erase: (staffId: string, reason: string) => api.post<{ closed: true }>(`${path(staffId)}/erase`, { reason }),
   setupCode: (staffId: string, reason: string) => api.post<{ firstLogin: StaffFirstLogin }>(`${path(staffId)}/setup-code`, { reason }),
 
   roles: () => api.get<{ roles: AccessRole[] }>('/admin/access-roles'),

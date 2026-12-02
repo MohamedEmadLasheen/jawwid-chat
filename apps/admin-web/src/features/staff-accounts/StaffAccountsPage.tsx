@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
+import { ApiError } from '@/core/api/errors'
 import { holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { Avatar } from '@/shared/components/Avatar'
 import { Badge } from '@/shared/components/Badge'
@@ -20,10 +21,10 @@ import { A } from '@/features/accounts/copy'
 import { Fact } from '@/features/profiles/RecordParts'
 import { useWhen } from '@/features/devices/when'
 import { roleFitsTier, staffAccountKeys, type AccessRole, type StaffAccount, type StaffAccountRole, type StaffFirstLogin } from './api'
-import { NOT_SET_UP, SA, STATUS, TIER, localized, pageLabel, useCopy } from './copy'
+import { CLOSE_BLOCKED, NOT_SET_UP, SA, STATUS, TIER, localized, pageLabel, useCopy } from './copy'
 import { countWords } from '@/features/instalments/copy'
 import type { Deny, HeldKey } from './api'
-import { useAccessPreview, useAccessRoles, useAccessView, useDeny, useDenies, useGrantRole, useLiftDeny, useRevokeRole, useSetupCode, useStaffAccount, useStaffAccounts } from './hooks'
+import { useAccessPreview, useAccessRoles, useAccessView, useDeny, useDenies, useGrantRole, useLiftDeny, useRevokeRole, useEraseStaffAccount, useSetupCode, useStaffAccount, useStaffAccounts } from './hooks'
 import { useAccountsTabs } from './AccountsTabs'
 import { ListDetail, Part, rowOpens, useOpenItem, useShown } from './ListDetail'
 import { NewStaffAccountDialog } from './NewStaffAccountDialog'
@@ -41,6 +42,7 @@ type Pending =
   | { act: 'setup'; account: StaffAccount }
   | { act: 'code'; firstLogin: StaffFirstLogin }
   | { act: 'status'; account: StaffAccount; inner: AccountPending }
+  | { act: 'close'; account: StaffAccount }
 
 /**
  * PD-40 PR-5 (plan §8): staff accounts, a tab of the Accounts page, for
@@ -233,6 +235,7 @@ export function StaffAccountsPage() {
                   onRevoke={(account, role) => setPending({ act: 'revoke', account, role })}
                   onSetupCode={(account) => setPending({ act: 'setup', account })}
                   onStatus={(account, inner) => setPending({ act: 'status', account, inner })}
+                  onClose={(account) => setPending({ act: 'close', account })}
                 />
               )
             }
@@ -247,6 +250,7 @@ export function StaffAccountsPage() {
       {pending?.act === 'setup' && (
         <SetupCodeDialog account={pending.account} onIssued={(firstLogin) => setPending({ act: 'code', firstLogin })} onClose={closeAll} />
       )}
+      {pending?.act === 'close' && <CloseAccountDialog account={pending.account} onDone={closeAll} />}
       {pending?.act === 'code' && <StaffCodeSheet signIn={null} firstLogin={pending.firstLogin} onClose={closeAll} />}
       {pending?.act === 'status' && (
         <AccountActionDialogs
@@ -276,6 +280,7 @@ export function StaffAccountsPage() {
 function StaffState({ account: a, inList = false }: { account: StaffAccount; inList?: boolean }) {
   const tx = useCopy()
   const status = tx(STATUS[a.status] ?? { ar: a.status, en: a.status })
+  if (a.lifecycle === 'closed') return <span className="acct-state"><Badge tone="outline">{tx(SA.closedBadge)}</Badge></span>
   if (inList && a.status === 'active' && !a.setupPending) return null
   return (
     <span className="acct-state">
@@ -304,6 +309,7 @@ function StaffAccountPane({
   onRevoke,
   onSetupCode,
   onStatus,
+  onClose,
 }: {
   account: StaffAccount
   departmentName: string | undefined
@@ -311,6 +317,7 @@ function StaffAccountPane({
   onRevoke: (account: StaffAccount, role: StaffAccountRole) => void
   onSetupCode: (account: StaffAccount) => void
   onStatus: (account: StaffAccount, inner: AccountPending) => void
+  onClose: (account: StaffAccount) => void
 }) {
   const tx = useCopy()
   const { locale, dateTime, number } = useI18n()
@@ -342,9 +349,13 @@ function StaffAccountPane({
     ...(canManage && account.status === 'provisioned' && account.accountId !== ''
       ? [{ key: 'setup', label: tx(SA.sendNewCode), icon: 'mail' as const, onSelect: () => onSetupCode(account) }]
       : []),
-    ...allowed.filter((a) => !a.danger),
+    ...(account.lifecycle === 'closed' ? [] : allowed.filter((a) => !a.danger)),
     profile,
-    ...allowed.filter((a) => a.danger),
+    ...(account.lifecycle === 'closed' ? [] : allowed.filter((a) => a.danger)),
+    // The super admin alone closes (anonymises) an account; the server and the database decide again.
+    ...(staff !== null && isSuperAdmin(staff.role) && account.lifecycle !== 'closed'
+      ? [{ key: 'close', label: tx(SA.closeAccount), icon: 'trash' as const, danger: true, onSelect: () => onClose(account) }]
+      : []),
   ]
 
   return (
@@ -370,6 +381,11 @@ function StaffAccountPane({
         <Fact icon="organization" label={tx(SA.department)}>
           {account.departmentId ? <bdi>{departmentName ?? '…'}</bdi> : <span className="rec-missing">{tx(SA.noDepartment)}</span>}
         </Fact>
+        {account.position && (
+          <Fact icon="staff" label={tx(SA.position)}>
+            {tx(account.position === 'backup_supervisor' ? SA.positionBackup : SA.positionSupervisor)}
+          </Fact>
+        )}
         <Fact icon="clock" label={tx(SA.lastLogin)}>
           {account.lastLoginAt ? <time dateTime={account.lastLoginAt} title={dateTime(account.lastLoginAt)}>{when(account.lastLoginAt, { start: true })}</time> : <span className="rec-missing">{tx(SA.never)}</span>}
         </Fact>
@@ -453,6 +469,48 @@ function RoleChangeDialog({
       error={localized(mutation.error)}
       extra={<p>{tx(act === 'grant' ? SA.grantExplain : SA.revokeExplain, { name: account.name })}</p>}
       onConfirm={(reason) => mutation.mutate({ staffId: account.staffId, roleId: role.id, reason }, { onSuccess: onDone })}
+      onClose={onDone}
+    />
+  )
+}
+
+/** What a refused close names: every thing the person still holds, from the server's `detail.blocked`. */
+function blockedOf(error: unknown): string[] {
+  const detail = error instanceof ApiError ? (error.detail as { blocked?: unknown } | undefined) : undefined
+  return Array.isArray(detail?.blocked) ? (detail.blocked as unknown[]).filter((k): k is string => typeof k === 'string') : []
+}
+
+/**
+ * The super admin closes (anonymises) an account: personal data goes, records stay. A person who still holds
+ * work is refused, and the dialog names each thing so it can be handed over first.
+ */
+function CloseAccountDialog({ account, onDone }: { account: StaffAccount; onDone: () => void }) {
+  const tx = useCopy()
+  const erase = useEraseStaffAccount()
+  const blocked = blockedOf(erase.error)
+  return (
+    <ReasonDialog
+      title={tx(SA.closeTitle, { name: account.name })}
+      label={tx(SA.reason)}
+      confirmLabel={tx(SA.closeConfirm)}
+      isPending={erase.isPending}
+      error={blocked.length > 0 ? null : localized(erase.error)}
+      extra={
+        <>
+          <p>{tx(SA.closeExplain)}</p>
+          {blocked.length > 0 && (
+            <div className="banner banner--danger" role="alert">
+              <p>{tx(SA.closeBlockedHead)}</p>
+              <ul>
+                {blocked.map((k) => (
+                  <li key={k}>{tx(CLOSE_BLOCKED[k] ?? { ar: k, en: k })}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      }
+      onConfirm={(reason) => erase.mutate({ staffId: account.staffId, reason }, { onSuccess: onDone })}
       onClose={onDone}
     />
   )

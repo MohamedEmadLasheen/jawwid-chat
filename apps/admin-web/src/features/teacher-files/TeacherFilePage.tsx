@@ -1,3 +1,4 @@
+import { EraseTeacherButton } from './EraseTeacher'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -144,6 +145,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
           {callout && <RecordCallout callout={callout} />}
           {/* PD-56 O-3: the teacher asked to delete their account (shown only while pending), offboarded or not. */}
           <DeletionRequestBanner teacherId={data.teacher.id} name={data.teacher.name} />
+          <EraseTeacherButton teacherId={data.teacher.id} name={data.teacher.name} />
           <div className="mast__tabs">
             <FilterChips<FileTab> variant="tabs" label={tx(T.fileSections)} value={tab} onChange={setTab} options={tabOptions} />
           </div>

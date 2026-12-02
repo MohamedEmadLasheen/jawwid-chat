@@ -184,3 +184,8 @@ html[lang='ar'] .md-pane__title { line-height: 1.45; }
 .sa-code dt { color: var(--ink-muted); }
 .sa-code dd { margin: 0; }
 .sa-code__value { font-family: var(--font-head); font-size: var(--fs-2xl); font-weight: 600; letter-spacing: 0.2em; font-variant-numeric: tabular-nums lining-nums; user-select: all; }
+
+/* Where the first-login code goes: the steps and the WhatsApp copy button. */
+.sa-guide { margin-block-start: var(--space-4); padding-block-start: var(--space-3); border-block-start: 1px solid var(--line-2); }
+.sa-guide__title { margin: 0 0 var(--space-2); font-size: var(--fs-sm); font-weight: 600; }
+.sa-guide__steps { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); font-size: var(--fs-sm); line-height: 1.6; }
