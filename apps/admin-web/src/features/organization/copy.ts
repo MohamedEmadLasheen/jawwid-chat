@@ -100,6 +100,21 @@ export const T = {
   // Structure
   manager: { en: 'Manager', ar: 'المدير' },
   noManager: { en: 'No manager yet', ar: 'لا يوجد مدير بعد' },
+  assignManager: { en: 'Assign manager', ar: 'تعيين المدير' },
+  changeManager: { en: 'Change manager', ar: 'تغيير المدير' },
+  assignManagerTitle: { en: 'Department manager — {name}', ar: 'مدير القسم — {name}' },
+  assignManagerHint: {
+    en: 'The manager can then add specialists to this department from Staff accounts. A manager runs one department only.',
+    ar: 'بعد التعيين يقدر المدير يضيف متخصصين لهذا القسم من «حسابات الموظفين». المدير يدير قسمًا واحدًا فقط.',
+  },
+  newManager: { en: 'Manager', ar: 'المدير' },
+  noEligibleManagers: {
+    en: 'No manager accounts to choose from. Create one first under Staff accounts, with the tier Manager.',
+    ar: 'لا توجد حسابات مديرين للاختيار منها. أنشئ حسابًا أولًا من «حسابات الموظفين» بالمستوى «مدير».',
+  },
+  managesAnother: { en: 'runs another department', ar: 'يدير قسمًا آخر' },
+  setupPendingTag: { en: 'setup pending', ar: 'بانتظار الإعداد' },
+  managerAssigned: { en: '{manager} is now the manager of {department}.', ar: 'تم تعيين {manager} مديرًا لـ {department}.' },
   members: { en: 'Team', ar: 'الفريق' },
   personName: { en: 'Name', ar: 'الاسم' },
   position: { en: 'Position', ar: 'الدور' },

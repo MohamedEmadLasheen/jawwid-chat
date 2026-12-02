@@ -21,6 +21,7 @@ import type { BackupLink, BackupStatus, Cover, Department, DepartmentMember, Lea
 import { CHILDREN_WAITING, DEPARTMENT_LABEL, POSITION_LABEL, STATUS_LABEL, T, TEACHERS_WAITING, describeError, useCopy } from './copy'
 import { useAssignTeacher, useCovers, useEndCover, useExtendCover, useLearners, useStructure, useTeacherAssignments } from './hooks'
 import type { BackupAction } from './hooks'
+import { AssignManagerDialog } from './AssignManagerDialog'
 import { HandOverDialog } from './HandOverDialog'
 import { AssignSupervisorDialog, BackupActionDialog, CreateBackupDialog } from './OrgDialogs'
 import './organization.css'
@@ -124,7 +125,7 @@ export function OrganizationPage() {
             ) : departments.length === 0 ? (
               <EmptyState title={tx(T.noOperations)} />
             ) : (
-              departments.map((d) => <DepartmentSheet key={d.id} department={d} />)
+              departments.map((d) => <DepartmentSheet key={d.id} department={d} all={departments} />)
             )}
           </div>
         </QueryBoundary>
@@ -495,7 +496,7 @@ const STATUS_TONE: Record<BackupStatus, Tone> = {
   ended: 'outline',
 }
 
-function DepartmentSheet({ department }: { department: Department }) {
+function DepartmentSheet({ department, all }: { department: Department; all: Department[] }) {
   const tx = useCopy()
   const plural = usePlural()
   const { number } = useI18n()
@@ -503,7 +504,11 @@ function DepartmentSheet({ department }: { department: Department }) {
   const [creating, setCreating] = useState(false)
   const [acting, setActing] = useState<{ link: BackupLink; action: BackupAction } | null>(null)
   const [handingOver, setHandingOver] = useState<DepartmentMember | null>(null)
+  const [assigningManager, setAssigningManager] = useState(false)
+  const [managerNotice, setManagerNotice] = useState<string | null>(null)
   const canManage = staff?.role === 'super_admin' || staff?.role === 'manager'
+  // Naming a department's manager is the super admin's alone (the API and the database refuse anyone else).
+  const canAssignManager = staff?.role === 'super_admin'
   const operations = department.kind === 'operations'
   // PD-33: who is away and who is covering, for the Operations team.
   const covers = useCovers(operations).data?.covers ?? []
@@ -530,8 +535,21 @@ function DepartmentSheet({ department }: { department: Department }) {
           ) : (
             tx(T.noManager)
           )}
+          {canAssignManager && (
+            <>
+              {' '}
+              <button type="button" className="btn btn--sm" onClick={() => setAssigningManager(true)}>
+                {tx(department.manager ? T.changeManager : T.assignManager)}
+              </button>
+            </>
+          )}
         </span>
       </div>
+      {managerNotice && (
+        <p className="org-answer" role="status">
+          {managerNotice}
+        </p>
+      )}
 
       {department.members.length === 0 ? (
         <p className="rec-empty">{tx(T.noMembers)}</p>
@@ -637,6 +655,17 @@ function DepartmentSheet({ department }: { department: Department }) {
       )}
 
       {creating && <CreateBackupDialog members={department.members} onClose={() => setCreating(false)} />}
+      {assigningManager && (
+        <AssignManagerDialog
+          department={department}
+          departments={all}
+          onClose={() => setAssigningManager(false)}
+          onDone={(manager) => {
+            setAssigningManager(false)
+            setManagerNotice(tx(T.managerAssigned, { manager, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+          }}
+        />
+      )}
       {acting && <BackupActionDialog link={acting.link} action={acting.action} onClose={() => setActing(null)} />}
       {handingOver && (
         <HandOverDialog supervisor={{ id: handingOver.id, name: handingOver.name }} onClose={() => setHandingOver(null)} />

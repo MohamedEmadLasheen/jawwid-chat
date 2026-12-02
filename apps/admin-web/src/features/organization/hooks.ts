@@ -45,6 +45,12 @@ export function useAssignSupervisor() {
   })
 }
 
+/** The super admin's: name or change a department's manager. */
+export function useSetDepartmentManager() {
+  const done = useInvalidateOrg()
+  return useMutation({ mutationFn: orgApi.setDepartmentManager, onSuccess: done })
+}
+
 export type BackupAction = 'activate' | 'deactivate' | 'end'
 
 export function useBackupAction() {

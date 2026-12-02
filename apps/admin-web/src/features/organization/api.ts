@@ -162,6 +162,13 @@ export const orgApi = {
   /** PD-24: a student or family group, with all its children, moves to another supervisor. */
   transferGroup: (conversationId: string, body: { supervisorId: string; reason: string }) =>
     api.post<TransferResult>(`/org/conversations/${encodeURIComponent(conversationId)}/supervisor`, body),
+  /**
+   * The super admin names (or changes) a department's manager. The same
+   * upsert the API already has: it takes the department's kind and name again,
+   * so the caller passes the ones on screen; the name is never changed here.
+   */
+  setDepartmentManager: (body: { kind: DepartmentKind; displayName: string; managerId: string; reason: string }) =>
+    api.post<{ id: string; managerId: string | null }>('/org/departments', body),
   createBackup: (body: { primaryId: string; backupId: string; reason: string }) => api.post('/org/backups', body),
   activateBackup: (id: string, body: { reason: string; until?: string }) =>
     api.post(`/org/backups/${encodeURIComponent(id)}/activate`, body),
