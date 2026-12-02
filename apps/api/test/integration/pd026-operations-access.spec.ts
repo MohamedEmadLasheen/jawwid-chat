@@ -407,17 +407,18 @@ describe('8. the scope\'s time bound (P2-3): a lesson ties its teacher for chat.
 
 describe('9. leave allowance is the Teachers department\'s (P1-1): absent for Operations, at the server', () => {
   it('overview, one teacher\'s leave, and a request\'s balance', async () => {
+    // The leave's own year, not the current one: a month out can be next January, and the read defaults to this year.
     const n = offsetInOneYear(today, 30, 0, 1);
     const year = Number(plusDays(today, n).slice(0, 4)); // the leave's own year
     await leave.setAllowance(tmgrId, s.teacherId, { year, days: 21 });
     const req = await leave.request(s.teacherId, { firstDay: plusDays(today, n), lastDay: plusDays(today, n + 1), reason: 'family' });
 
-    const mine = (await leave.overview(ops())).teachers.find((t) => t.id === s.teacherId);
+    const mine = (await leave.overview(ops(), String(year))).teachers.find((t) => t.id === s.teacherId);
     expect(mine).toBeDefined();
     for (const field of ['allowance', 'used', 'balance']) expect(mine).not.toHaveProperty(field);
     expect(mine).toMatchObject({ id: s.teacherId, pendingRequests: 1 });
 
-    const one = await leave.teacherLeave(ops(), s.teacherId);
+    const one = await leave.teacherLeave(ops(), s.teacherId, String(year));
     for (const field of ['allowance', 'used', 'balance', 'allowanceHistory']) expect(one).not.toHaveProperty(field);
     expect(one.requests.map((r) => r.id)).toEqual([req.request.id]);
 
@@ -426,8 +427,8 @@ describe('9. leave allowance is the Teachers department\'s (P1-1): absent for Op
     expect(JSON.parse(JSON.stringify(listed))).not.toHaveProperty('balance');
 
     // The Teachers department reads them as before.
-    expect((await leave.overview(tsupId)).teachers.find((t) => t.id === s.teacherId)).toMatchObject({ allowance: 21, used: 0, balance: 21 });
-    expect(await leave.teacherLeave(tsupId, s.teacherId)).toMatchObject({ allowance: 21, allowanceHistory: [expect.objectContaining({ days: 21 })] });
+    expect((await leave.overview(tsupId, String(year))).teachers.find((t) => t.id === s.teacherId)).toMatchObject({ allowance: 21, used: 0, balance: 21 });
+    expect(await leave.teacherLeave(tsupId, s.teacherId, String(year))).toMatchObject({ allowance: 21, allowanceHistory: [expect.objectContaining({ days: 21 })] });
     expect((await leave.list(tsupId, { state: 'requested' })).requests[0].balance).toBe(21);
   });
 });
