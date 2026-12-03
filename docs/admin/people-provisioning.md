@@ -65,3 +65,42 @@ length stays **4 characters for everyone** (owner decision 2026-10-27, re-confir
 - Tests: `test/unit/staff-accounts/staff-account-policy.spec.ts`, `test/integration/pd040-staff-accounts.spec.ts`,
   and the end-to-end `test/integration/people-provisioning-e2e.spec.ts`, which walks the whole flow from an empty
   organization.
+
+## The manager runs the department (owner, 2026-12-02, the manager phase)
+
+A regular manager runs his department with **no super admin step**. The super admin only creates the manager and names
+him the department's manager; everything after is the manager and his people.
+
+| The manager can | How | Limit |
+|---|---|---|
+| Add supervisors, substitutes, specialists | Staff accounts → New account | his own department; never a manager |
+| Have them working at once | the account is placed, **reports to him** (`chat.staff_reporting_line`), and holds the department's powers | a person added before this release gets a line by the migration's backfill |
+| Edit a team member's job title and introduction | Profile | his reporting line |
+| Give tasks, including to a specialist | Tasks | his own team (`chat.work_task_standing` reads `department_member` and `department_account`) |
+| Reassign families, one by one or a whole group | Organization → Children | his own supervisors |
+| Hand a supervisor's whole book to one or two colleagues, for a while or for good, with the open tasks | Organization → Departments → ⋯ → "Hand over the whole book" | same department; a group of siblings goes to one colleague; Operations |
+| (Substitute) add a family on the night shift | Families → Add family | she enters it as herself: it is hers; never on behalf of another supervisor |
+| Take a temporary handover back | Organization → "Handovers in force" → Take back | children that moved on since stay where they are |
+| Suspend, reactivate, issue a reset code | Staff accounts | his own department's specialists and supervisors |
+
+A **supervisor** can hand over **her own** book (night shift, leave) to one or two colleagues of her department from her
+home banner ("Hand over my children"), and take it back herself; her manager sees it. She never hands over anyone
+else's, never across departments, and does not move tasks or the family owner (the manager's).
+
+Rules kept in the database: a child may be supervised by a supervisor **or a substitute** of Operations
+(`chat.guard_learner_supervision`); a supervisor's own handover and take-back pass the assigner guard only for her own
+children, to a colleague of her department, with the handover on record
+(`chat.may_hand_over_own_book`); every handover is in `chat.book_handover` (what, to whom, until when) and in the audit
+trail (`book.handed_over`, `book.handover_taken_back`).
+
+Still the super admin's alone: creating managers, role definitions and per-person denies, cross-department moves,
+closing (anonymising) accounts, naming a department's manager, and any power across departments.
+
+**Not done, and why.** (1) The delegable set (the ~11 keys a manager may grant a specialist) is unchanged: a key becomes
+delegable only after its service rule is verified for a specialist who holds no children. (2) Teachers supervisors assign
+teachers one by one (`POST /org/teachers/:teacherId/supervisor`); the book handover is Operations'. (3) A temporary
+handover is taken back by hand; nothing returns by itself on the due date.
+
+Tests: `apps/api/test/integration/manager-runs-department-e2e.spec.ts` (4 supervisors × 50 families, 2 substitutes, a
+specialist, whole/split/shared/self handovers, take-backs, privacy, suspend/reactivate) and
+`apps/admin-web/src/features/organization/BookHandover.test.tsx`.

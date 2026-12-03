@@ -824,7 +824,7 @@ export class FamilyIntakeService {
              chat.is_operations_manager(s.id, s.organization_id) AS ops_manager,
              chat.sales_department_role(s.id) AS sales,
              EXISTS (SELECT 1 FROM chat.department_member m JOIN chat.department d ON d.id = m.department_id
-                      WHERE m.staff_id = s.id AND d.kind = 'operations' AND m.position = 'supervisor') AS ops_supervisor,
+                      WHERE m.staff_id = s.id AND d.kind = 'operations' AND m.position IN ('supervisor', 'backup_supervisor')) AS ops_supervisor,
              chat.can_grant_subscription_exception(s.id) AS grantor
         FROM chat.staff s
        WHERE s.id = ${actor.actorId}::uuid AND s.organization_id = ${actor.organizationId}::uuid

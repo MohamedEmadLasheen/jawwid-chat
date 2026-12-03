@@ -190,6 +190,8 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /org/backups/:id/activate': 'organization setup by staff; not content families see',
   'POST /org/backups/:id/deactivate': 'organization setup by staff; not content families see',
   'POST /org/backups/:id/end': 'organization setup by staff; not content families see',
+  'POST /org/handovers': 'organization work by staff (a book handed to colleagues); not content families see',
+  'POST /org/handovers/:id/take-back': 'organization work by staff (a book taken back); not content families see',
   'POST /org/conversations/:conversationId/supervisor': 'organization setup by staff; not content families see',
   'POST /org/covers': 'organization setup by staff; not content families see',
   'POST /org/covers/:id/end': 'organization setup by staff; not content families see',

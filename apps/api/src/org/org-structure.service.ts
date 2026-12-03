@@ -590,7 +590,13 @@ export class OrgStructureService {
    * Who: the super admin, or the Operations manager who runs both the old and
    * the new supervisor (AuthorizationService.canAssignSupervision, per child).
    */
-  async transferLearners(actorOrId: Actor | string, seeds: readonly string[], body: { supervisorId?: unknown; reason?: unknown }) {
+  async transferLearners(
+    actorOrId: Actor | string,
+    seeds: readonly string[],
+    body: { supervisorId?: unknown; reason?: unknown },
+    // BookHandoverService decides who may hand a book over (a manager, or a supervisor their own) before it calls.
+    opts: { authorised?: boolean; skipOwner?: boolean } = {},
+  ) {
     const actor = typeof actorOrId === 'string' ? await this.conversations.requireActor(actorOrId) : actorOrId;
     const org = this.requireOrg(actor);
     const supervisorId = requireUuid('supervisorId', body.supervisorId);
@@ -619,7 +625,7 @@ export class OrgStructureService {
     const now = new Date();
     const actsForNew = await this.authz.actsFor(actor, supervisorId, now);
     const currents = [...new Set(unit.map((l) => l.supervisor_id))];
-    for (const current of currents) {
+    for (const current of opts.authorised ? [] : currents) {
       const decision = this.authz.canAssignSupervision(actor, {
         organizationId: org,
         actsForNew,
@@ -666,7 +672,7 @@ export class OrgStructureService {
         const directs = await this.conversations.transferFamilyDirects(tx, familyId, oldIds, supervisorId, actor.actorId);
         evictions.push(...directs.evictions);
         directChats += directs.transferred;
-        await this.followFamilyRecords(tx, actor, org, familyId, oldIds, supervisorId, reason, billingBefore.get(familyId) ?? null);
+        await this.followFamilyRecords(tx, actor, org, familyId, oldIds, supervisorId, reason, billingBefore.get(familyId) ?? null, opts.skipOwner === true);
       }
       return { evictions, groups, directChats };
     });
@@ -694,6 +700,8 @@ export class OrgStructureService {
     supervisorId: string,
     reason: string,
     billingBefore: string | null,
+    // A supervisor handing over their own book leaves the family's owner (workload) where it is: only the manager moves that.
+    skipOwner = false,
   ): Promise<void> {
     const stillHasChild = async (staffId: string) =>
       (await tx.$queryRaw<Array<{ ok: boolean }>>`SELECT chat.supervises_a_child_of(${staffId}::uuid, ${familyId}::uuid) AS ok`)[0]?.ok === true;
@@ -716,7 +724,7 @@ export class OrgStructureService {
       }
     }
 
-    const family = await tx.family.findUnique({ where: { id: familyId }, select: { ownerId: true } });
+    const family = skipOwner ? null : await tx.family.findUnique({ where: { id: familyId }, select: { ownerId: true } });
     if (family && family.ownerId !== supervisorId && oldIds.includes(family.ownerId) && !(await stillHasChild(family.ownerId))) {
       const newOwner = await tx.staff.findUnique({ where: { id: supervisorId }, select: { role: true } });
       if (newOwner && (newOwner.role === StaffRole.ADMIN || newOwner.role === StaffRole.COVERAGE)) {

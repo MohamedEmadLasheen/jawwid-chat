@@ -1,0 +1,58 @@
+import type { Pair } from './copy'
+
+/** Book-handover copy (Egyptian-friendly Modern Standard Arabic, and English), the {en, ar} pattern of copy.ts. */
+export const H = {
+  action: { en: 'Hand over the whole book', ar: 'تسليم كل الأطفال' },
+  actionSelf: { en: 'Hand over my children', ar: 'تسليم أطفالي' },
+  title: { en: 'Hand over {name}\'s children', ar: 'تسليم أطفال {name}' },
+  hint: {
+    en: 'The children, their groups and family chats, billing and tasks go to one or two colleagues of the same department, for a while or for good. Nothing is deleted, and every move is recorded.',
+    ar: 'تنتقل الأسر ومجموعاتها ومحادثاتها وفواتيرها ومهامها إلى زميل أو زميلين من نفس القسم، لفترة أو بشكل دائم. لا يُحذف شيء، ويُسجَّل كل نقل.',
+  },
+  kind: { en: 'For how long', ar: 'لمدة' },
+  kindTemporary: { en: 'For a while (taken back later)', ar: 'مؤقتًا (تُسترد لاحقًا)' },
+  kindPermanent: { en: 'For good', ar: 'بشكل دائم' },
+  returnOn: { en: 'Due back on (optional)', ar: 'موعد الاسترداد (اختياري)' },
+  to: { en: 'To whom (one or two)', ar: 'إلى من (واحد أو اثنان)' },
+  covering: { en: 'already covering {n}', ar: 'يغطي حاليًا {n}' },
+  substitute: { en: 'substitute', ar: 'بديل' },
+  tooMany: { en: 'At most two colleagues.', ar: 'زميلان على الأكثر.' },
+  noTargets: { en: 'There is no other supervisor or substitute in this department to take the children.', ar: 'لا يوجد مشرف أو بديل آخر في القسم يتسلّم الأطفال.' },
+  split: { en: 'How to divide', ar: 'طريقة التقسيم' },
+  splitEven: { en: 'Evenly (families stay together)', ar: 'بالتساوي (مع بقاء الأسرة الواحدة معًا)' },
+  splitPick: { en: 'I choose the families for {name}; the rest go to {other}', ar: 'أختار أسر {name}، والباقي إلى {other}' },
+  pickFamilies: { en: 'Families for {name}', ar: 'أسر {name}' },
+  tasks: { en: 'Open tasks ({n}) go to', ar: 'المهام المفتوحة ({n}) تذهب إلى' },
+  tasksNone: { en: 'They stay where they are', ar: 'تبقى كما هي' },
+  reason: { en: 'Reason', ar: 'السبب' },
+  reasonRequired: { en: 'Say why.', ar: 'اكتب السبب.' },
+  noChildren: { en: 'This supervisor has no children to hand over.', ar: 'لا يوجد أطفال لدى هذا المشرف لتسليمهم.' },
+  review: { en: 'Review', ar: 'مراجعة' },
+  back: { en: 'Back', ar: 'رجوع' },
+  confirm: { en: 'Hand over', ar: 'تسليم' },
+  sending: { en: 'Handing over…', ar: 'جارٍ التسليم…' },
+  summary: {
+    en: '{children} children from {families} families move from {name} to {to}.',
+    ar: 'ينتقل {children} طفلًا من {families} أسرة من {name} إلى {to}.',
+  },
+  summaryPart: { en: '{name}: {n}', ar: '{name}: {n}' },
+  done: { en: 'Handed over: {n} children.', ar: 'تم تسليم {n} طفلًا.' },
+  doneTasks: { en: '{n} tasks moved with them.', ar: 'وانتقلت معهم {n} مهمة.' },
+  // The list of handovers in force
+  listTitle: { en: 'Handovers in force', ar: 'التسليمات الجارية' },
+  listEmpty: { en: 'No handovers in force.', ar: 'لا توجد تسليمات جارية.' },
+  fromTo: { en: '{from} → {to}', ar: '{from} ← {to}' },
+  dueBack: { en: 'due back {date}', ar: 'تُسترد في {date}' },
+  permanent: { en: 'permanent', ar: 'دائم' },
+  takeBack: { en: 'Take back', ar: 'استرداد' },
+  takeBackTitle: { en: 'Take {name}\'s children back', ar: 'استرداد أطفال {name}' },
+  takeBackHint: {
+    en: 'Every child still with the colleague it was handed to returns, with the groups, chats, billing and tasks that went with it.',
+    ar: 'يعود كل طفل لا يزال لدى الزميل الذي سُلّم إليه، ومعه المجموعات والمحادثات والفواتير والمهام التي انتقلت معه.',
+  },
+  takeBackDone: { en: '{n} children are back.', ar: 'عاد {n} طفلًا.' },
+  takeBackStayed: { en: '{n} had moved on and stay where they are.', ar: 'وبقي {n} عند من انتقلوا إليه لأنهم نُقلوا بعد ذلك.' },
+  // Banners
+  coveringFor: { en: 'You are covering {name}: {n} children', ar: 'أنت تغطي {name}: {n} طفلًا' },
+  handedTo: { en: 'Your children are with {to}', ar: 'أطفالك لدى {to}' },
+} satisfies Record<string, Pair>

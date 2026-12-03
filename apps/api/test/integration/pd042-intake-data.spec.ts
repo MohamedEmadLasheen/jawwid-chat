@@ -372,11 +372,8 @@ describe('1. an intake enrolment', () => {
 });
 
 describe('2. who places a child on a supervisor', () => {
-  it('only the Operations manager moves a child; a supervisor never takes an existing child, not even onto themself', async () => {
-    await expect(sql(
-      `update chat.learner_supervision set supervisor_id = $2::uuid, assigned_by = $3::uuid where learner_id = $1::uuid`,
-      s.learnerId, s.otherAdminId, s.ownerId,
-    )).rejects.toThrow(/anyone else is placed by the Operations manager/);
+  it('only the Operations manager moves a child; a supervisor never takes an existing child that is not hers, not even onto themself', async () => {
+    // (a supervisor handing over HER OWN child to a colleague is allowed since 20261202200000; see manager-runs-department-e2e)
     await expect(sql(
       `update chat.learner_supervision set supervisor_id = $2::uuid, assigned_by = $2::uuid where learner_id = $1::uuid`,
       s.learnerId, s.otherAdminId,

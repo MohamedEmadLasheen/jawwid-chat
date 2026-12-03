@@ -24,6 +24,9 @@ import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
 import { AddTeamMemberDialog, RemoveTeamMemberDialog } from './TeamMemberDialogs'
 import { HandOverDialog } from './HandOverDialog'
+import { BookHandoverDialog } from './BookHandoverDialog'
+import { HandoversPanel } from './HandoversPanel'
+import { H } from './handoverCopy'
 import { AssignSupervisorDialog, BackupActionDialog, CreateBackupDialog } from './OrgDialogs'
 import './organization.css'
 
@@ -560,6 +563,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
   const [creating, setCreating] = useState(false)
   const [acting, setActing] = useState<{ link: BackupLink; action: BackupAction } | null>(null)
   const [handingOver, setHandingOver] = useState<DepartmentMember | null>(null)
+  const [handingBook, setHandingBook] = useState<DepartmentMember | null>(null)
   const [assigningManager, setAssigningManager] = useState(false)
   const [managerNotice, setManagerNotice] = useState<string | null>(null)
   const [addingMember, setAddingMember] = useState(false)
@@ -680,7 +684,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
                 )}
                 {operations && (
                   <td className="cell-actions">
-                    <CoverControl member={m} covers={covers} canManage={canManage} onHandOver={() => setHandingOver(m)} />
+                    <CoverControl member={m} covers={covers} canManage={canManage} onHandOver={() => setHandingOver(m)} onHandBook={() => setHandingBook(m)} />
                   </td>
                 )}
               </tr>
@@ -712,6 +716,8 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
           )}
         </div>
       )}
+
+      {operations && canManage && <HandoversPanel />}
 
       {/* PD-38: each supervisor's schedule color. */}
       {operations && (
@@ -757,6 +763,9 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
       {acting && <BackupActionDialog link={acting.link} action={acting.action} onClose={() => setActing(null)} />}
       {handingOver && (
         <HandOverDialog supervisor={{ id: handingOver.id, name: handingOver.name }} onClose={() => setHandingOver(null)} />
+      )}
+      {handingBook && (
+        <BookHandoverDialog supervisor={{ id: handingBook.id, name: handingBook.name }} onClose={() => setHandingBook(null)} />
       )}
     </section>
   )
@@ -813,12 +822,15 @@ function CoverControl({
   covers,
   canManage,
   onHandOver,
+  onHandBook,
   menuOnly = false,
 }: {
   member: DepartmentMember
   covers: Cover[]
   canManage: boolean
   onHandOver: () => void
+  /** Hand the whole book to one or two colleagues, for a while or for good (the structure tab). */
+  onHandBook?: () => void
   menuOnly?: boolean
 }) {
   const tx = useCopy()
@@ -828,6 +840,10 @@ function CoverControl({
   const error = extend.error ?? end.error
   const { away, covering } = coverOf(member, covers)
   const busy = extend.isPending || end.isPending
+  const bookAction: Array<MenuItem & { name?: string }> =
+    onHandBook && canManage && member.isActive && member.learnerCount > 0
+      ? [{ key: 'handbook', label: tx(H.action), icon: 'swap' as const, name: `${tx(H.action)} — ${member.name}`, onSelect: onHandBook }]
+      : []
   const actions: Array<MenuItem & { name?: string }> = away
     ? [
         ...(away.canExtend ? [{ key: 'extend', label: tx(T.extend), icon: 'timer' as const, onSelect: () => { if (!busy) extend.mutate(away.id) } }] : []),
@@ -836,6 +852,7 @@ function CoverControl({
     : covering.length === 0 && canManage && member.position === 'supervisor' && member.isActive
       ? [{ key: 'handover', label: tx(T.handOver), icon: 'swap' as const, name: `${tx(T.handOver)} — ${member.name}`, onSelect: onHandOver }]
       : []
+  actions.push(...bookAction)
   const [first, ...rest] = actions
   if (!first && !error) return null
   return (

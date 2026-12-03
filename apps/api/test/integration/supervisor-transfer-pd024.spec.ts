@@ -118,12 +118,12 @@ describe('1. who may change a group\'s supervisor', () => {
     expect(await seated(group.conversationId, 'staff')).toEqual([group.supervisorId]);
   });
 
-  it('a reason is required, and the new supervisor must be an Operations primary supervisor', async () => {
+  it('a reason is required, and the new supervisor must be in Operations', async () => {
     const f = sameSupervisorFamilies(3)[0]!;
     const group = f.groups[0]!;
     expect(await code(org.transferGroup(m.operationsManager.id, group.conversationId, { supervisorId: otherSupervisor(group.supervisorId) })))
       .toBe(CommErrorCode.VALIDATION);
-    expect(await code(org.transferGroup(m.superAdmin.id, group.conversationId, { supervisorId: m.backups[0]!.id, reason: 'not a primary' })))
+    expect(await code(org.transferGroup(m.superAdmin.id, group.conversationId, { supervisorId: m.teacherSupervisors[0]!.id, reason: 'not in Operations' })))
       .toBe(CommErrorCode.ORG_STRUCTURE_INVALID);
     expect(await code(org.transferGroup(m.superAdmin.id, f.directs[0]!.conversationId, { supervisorId: otherSupervisor(group.supervisorId), reason: 'a 1:1 has no children' })))
       .toBe(CommErrorCode.VALIDATION);

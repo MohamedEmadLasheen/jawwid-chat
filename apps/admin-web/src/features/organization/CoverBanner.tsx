@@ -6,6 +6,11 @@ import type { Cover } from './api'
 import { T, describeError, useCopy } from './copy'
 import { useEndCover, useExtendCover, useMyCover } from './hooks'
 import { HandOverDialog } from './HandOverDialog'
+import { BookHandoverDialog } from './BookHandoverDialog'
+import { TakeBackDialog } from './HandoversPanel'
+import { H } from './handoverCopy'
+import { useMyHandovers } from './handoverHooks'
+import type { HandoverView } from './handoverApi'
 import './organization.css'
 
 /** Extend (one tap: the same window again) and End cover now, as this viewer may. */
@@ -50,6 +55,9 @@ export function MyCoverBanner() {
   const enabled = !!staff && (staff.role === 'admin' || staff.role === 'coverage')
   const mine = useMyCover(enabled)
   const [handingOver, setHandingOver] = useState(false)
+  const [handingBook, setHandingBook] = useState(false)
+  const [takingBack, setTakingBack] = useState<HandoverView | null>(null)
+  const handovers = useMyHandovers(enabled).data
   if (!enabled || !mine.data || !staff) return null
   const { away, covering, canHandOver } = mine.data
 
@@ -79,9 +87,36 @@ export function MyCoverBanner() {
             <CoverActions cover={c} />
           </div>
         ))}
+      {handovers?.handedOver.map((h) => (
+        <div key={h.id} className="banner banner--info cover-banner" role="status">
+          <span dir="auto">{tx(H.handedTo, { to: h.to.map((t) => `${t.toName} (${t.children})`).join(tx({ en: ', ', ar: '، ' })) })}</span>
+          {h.kind === 'temporary' && (
+            <button type="button" className="btn btn--sm" onClick={() => setTakingBack(h)}>
+              {tx(H.takeBack)}
+            </button>
+          )}
+        </div>
+      ))}
+      {handovers?.covering.map((h) => (
+        <div key={h.id} className="banner banner--info cover-banner" role="status">
+          <span dir="auto">
+            {tx(H.coveringFor, { name: h.fromName, n: h.to.find((t) => t.toStaffId === staff.id)?.children ?? h.children })}
+            {h.returnOn ? ` — ${tx(H.dueBack, { date: date(h.returnOn) })}` : ''}
+          </span>
+        </div>
+      ))}
+      {canHandOver && !away && handovers && handovers.handedOver.length === 0 && staff.role === 'admin' && (
+        <div className="cover-banner cover-banner--quiet">
+          <button type="button" className="btn btn--sm" onClick={() => setHandingBook(true)}>
+            {tx(H.actionSelf)}
+          </button>
+        </div>
+      )}
       {handingOver && (
         <HandOverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingOver(false)} />
       )}
+      {handingBook && <BookHandoverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingBook(false)} />}
+      {takingBack && <TakeBackDialog handover={takingBack} onClose={() => setTakingBack(null)} />}
     </>
   )
 }

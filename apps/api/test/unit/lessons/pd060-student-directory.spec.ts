@@ -70,7 +70,7 @@ describe('parseStudentsQuery', () => {
 type Actor = { kind: string; staffRole?: string; isActive: boolean; organizationId: string | null; actorId: string };
 const staff = (staffRole: string, extra: Partial<Actor> = {}): Actor => ({ kind: 'staff', staffRole, isActive: true, organizationId: ORG, actorId: SUP, ...extra });
 
-function build(actor: Actor, opts: { department?: boolean; all?: boolean; scopeTeachers?: string[]; supervised?: string[] } = {}) {
+function build(actor: Actor, opts: { department?: boolean; all?: boolean; scopeTeachers?: string[]; supervised?: string[]; operations?: boolean } = {}) {
   const calls: Record<string, Array<Record<string, unknown>>> = {};
   const rec = (name: string, rows: unknown) => (args: Record<string, unknown>) => {
     (calls[name] ??= []).push(args);
@@ -82,6 +82,7 @@ function build(actor: Actor, opts: { department?: boolean; all?: boolean; scopeT
   ];
   const prisma = {
     learner: { count: rec('count', 2), findMany: (a: Record<string, unknown>) => rec('learner', 'select' in a && (a.select as Record<string, unknown>).family ? learnerRows : learnerRows.map((r) => ({ id: r.id, teacherId: r.teacherId })))(a) },
+    departmentMember: { findFirst: () => Promise.resolve(opts.operations ? { staffId: SUP } : null) },
     learnerSuspension: { findMany: rec('suspension', [{ learnerId: L2, kind: 'temporary', returnOn: new Date('2026-12-01T00:00:00Z') }]) },
     learnerScheduleSlot: { groupBy: rec('slots', [{ learnerId: L1, _count: { _all: 3 } }]) },
     learnerSupervision: { findMany: rec('supervision', [{ learnerId: L1, supervisorId: SUP }]) },
@@ -114,8 +115,13 @@ describe('StudentDirectoryService: who may list', () => {
     expect(await code(build({ kind: 'contact', isActive: true, organizationId: ORG, actorId: T1 }).svc.list(T1, {}))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(build(staff('admin', { isActive: false }), { department: true }).svc.list(SUP, {}))).toBe(CommErrorCode.LESSON_DENIED);
   });
-  it('refuses staff outside the Teachers department who supervise nobody (Sales, Operations)', async () => {
+  it('refuses staff outside the Teachers department who supervise nobody and are not in Operations (Sales)', async () => {
     expect(await code(build(staff('admin'), { department: false, supervised: [] }).svc.list(SUP, {}))).toBe(CommErrorCode.LESSON_DENIED);
+  });
+  it('an Operations supervisor or substitute with no children yet sees an empty list, not a refusal', async () => {
+    for (const role of ['admin', 'coverage'] as const) {
+      expect(await code(build(staff(role), { department: false, supervised: [], operations: true }).svc.list(SUP, {}))).toBe('ok');
+    }
   });
   it('allows the super admin, the Teachers department, and a supervisor of at least one child', async () => {
     expect(await code(build(staff('super_admin')).svc.list(SUP, {}))).toBe('ok');

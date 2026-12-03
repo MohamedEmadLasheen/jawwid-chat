@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-619 routes.
+624 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -410,6 +410,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/org/departments` | org.departments | `org/org-structure.controller.ts#OrgStructureController.upsertDepartment` |
 | POST | `/api/v1/org/departments/:departmentId/members` | org.departments | `org/org-structure.controller.ts#OrgStructureController.setDepartmentMember` |
 | GET | `/api/v1/org/group-candidates` | chat.manage | `org/org-structure.controller.ts#OrgStructureController.groupCandidates` |
+| GET | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.list` |
+| POST | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.start` |
+| POST | `/api/v1/org/handovers/:id/take-back` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.takeBack` |
+| GET | `/api/v1/org/handovers/book` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.book` |
+| GET | `/api/v1/org/handovers/mine` | self-service | `org/book-handover.controller.ts#BookHandoverController.mine` |
 | GET | `/api/v1/org/learners` | org.view | `org/org-structure.controller.ts#OrgStructureController.learners` |
 | POST | `/api/v1/org/learners/:learnerId/supervisor` | org.manage | `org/org-structure.controller.ts#OrgStructureController.assignSupervisor` |
 | POST | `/api/v1/org/staff/:id/calendar-color` | schedule.manage | `calendar/calendar.controller.ts#CalendarController.setColor` |
