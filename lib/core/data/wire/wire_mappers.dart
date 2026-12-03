@@ -192,6 +192,9 @@ abstract final class WireMappers {
       final name = _nonEmpty(entry['displayName']);
       if (name != null) others.add(name);
     }
+    // A private chat the viewer is not in (the owner seeing a supervisor's chat with a parent) names its
+    // TWO people as a pair, "A ↔ B", never as a comma list that reads like a group of members.
+    if (others.length == 2 && json['type'] == 'direct') return others.join(' ↔ ');
     return others.join(', ');
   }
 

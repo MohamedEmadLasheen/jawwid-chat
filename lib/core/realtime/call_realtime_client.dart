@@ -138,6 +138,17 @@ class CallRealtimeClient {
     }
   }
 
+  /// Replaces a connection that is not delivering: one stuck in `connecting`, or a socket the OS
+  /// killed while the app was in the background. A fresh socket is made; the subscriptions are asked
+  /// again on `connected` as on any reconnect.
+  Future<void> restart() async {
+    if (_disposed || _connecting) return;
+    if (_state == CallRealtimeState.connected || _state == CallRealtimeState.connecting) {
+      _setState(CallRealtimeState.disconnected);
+    }
+    await connect();
+  }
+
   /// Subscribe to a conversation's call events.
   ///
   /// The server authorizes this. A refusal comes back as `ok: false` with a
@@ -260,7 +271,9 @@ class CallRealtimeClient {
       if (_disposed) return;
       final result = await _subscribeOnce(conversationId);
       if (!result.ok) {
-        _wanted.remove(conversationId);
+        // Only an explicit refusal ends the wish. A timeout is a bad moment, not an answer: the
+        // conversation stays wanted and is asked again on the next reconnect.
+        if (result.code != 'COMM.SUBSCRIBE_TIMEOUT') _wanted.remove(conversationId);
         _log.warn(
           'realtime: resubscribe refused',
           data: {'code': result.code},

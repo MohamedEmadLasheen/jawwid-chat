@@ -23,6 +23,7 @@ import '../../conversations/application/open_direct_controller.dart';
 import '../../lessons/presentation/child_progress_card.dart';
 import '../../lessons/presentation/group_children_section.dart';
 import '../../materials/presentation/child_materials_entry.dart';
+import '../../messages/presentation/chat_screen_route.dart' show conversationRouteProvider;
 import '../../moderation/application/direct_counterpart.dart';
 import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/block_actions.dart';
@@ -306,6 +307,10 @@ class ProfileBody extends ConsumerWidget {
       // badge and ordering are computed from it. Refreshing is not cosmetic: the
       // new channel would otherwise be missing from Chats until the next load.
       ref.invalidate(conversationsControllerProvider);
+      // A cached or errored copy of this id (from an earlier look at the contact) must not be what the
+      // chat opens with: the chat reads its conversation afresh, so it renders its composer.
+      ref.invalidate(conversationRouteProvider(conversation.id));
+      ref.invalidate(conversationProfileProvider(conversation.id));
       if (context.mounted) {
         unawaited(GoRouter.of(context).push(Routes.conversation(conversation.id)));
       }

@@ -251,7 +251,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     // LR-39: the full-screen board learns when a page (a call) opens over it.
     observers: [...crashReportingObservers(), orientationObserver],
     refreshListenable: notifier,
-    redirect: (context, state) => _redirect(ref, state.matchedLocation),
+    redirect: (context, state) {
+      // A notification tap on Android arrives as `jawwid-push://open/chat%3A<id>` (the intent data only
+      // keeps the pending intents apart). It is not a route; the tap itself is routed by the push bridge.
+      if (state.uri.scheme == 'jawwid-push') return Routes.splash;
+      return _redirect(ref, state.matchedLocation);
+    },
     routes: [
       GoRoute(
         path: Routes.splash,

@@ -62,6 +62,11 @@ void main() {
       expect(WireMappers.conversationTitle(withAdmin, viewerActorId: 'c_1'), 'QA Admin A');
     });
 
+    test('a private chat the viewer is not in reads as a pair, never as a comma list of members', () {
+      final direct = {'type': 'direct', 'title': null, 'members': [parent, admin]};
+      expect(WireMappers.conversationTitle(direct, viewerActorId: 'owner_1'), 'QA Parent A ↔ QA Admin A');
+    });
+
     test('members without a name are skipped; nobody else named reads as empty, never invented', () {
       expect(
         WireMappers.conversationTitle(

@@ -1078,6 +1078,18 @@ void main() {
       expect(s.outcome, isNull);
     });
 
+    test('a ring whose end was never delivered is replaced by the next call (second ring after a missed one)', () async {
+      final c = await ready();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_8', initiatorName: 'Mrs. Fatima'));
+      await settle();
+      expect(stateOf(c).callId, 'call_8');
+      // call.ended for call_8 never arrives (the socket was down); the next call rings anyway.
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Mrs. Fatima'));
+      await settle();
+      expect(stateOf(c).phase, CallUiPhase.incomingRinging);
+      expect(stateOf(c).callId, 'call_9');
+    });
+
     test('never interrupts a live call or a failure that holds a callId',
         () async {
       final live = await liveOutgoing();

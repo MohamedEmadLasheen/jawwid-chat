@@ -746,7 +746,10 @@ class CallController extends Notifier<CallUiState> {
         // last one ended gives way to the new ring instead of silently
         // swallowing it. Anything that may still exist on the server (a failure
         // with a callId included) is never interrupted.
-        if (state.isPresent && !_isOver) return;
+        // A ring for ANOTHER call replaces a stale unanswered ring: the old one can only be a ring whose
+        // end was never delivered, and keeping it would swallow this call.
+        final staleRing = state.phase == CallUiPhase.incomingRinging && state.callId != callId;
+        if (state.isPresent && !_isOver && !staleRing) return;
         if (state.isPresent) unawaited(_teardownMedia());
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,
@@ -841,7 +844,8 @@ class CallController extends Notifier<CallUiState> {
         // NO PEER NAME. The push payload carries none (B-3 is a separate
         // authorization), and inventing one here would put a guess on a lock
         // screen. The realtime event supersedes this state when it lands.
-        if (state.isPresent) return;
+        final staleNativeRing = state.phase == CallUiPhase.incomingRinging && state.callId != action.callId;
+        if (state.isPresent && !_isOver && !staleNativeRing) return;
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,
           callId: action.callId,
