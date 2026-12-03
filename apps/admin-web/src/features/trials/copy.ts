@@ -74,6 +74,18 @@ export const TR = {
     en: 'This teacher has no free time in the coming weeks (or no working hours recorded).',
     ar: 'لا يوجد وقت فارغ لدى هذا المعلم في الأسابيع القادمة (أو لم تُسجّل ساعات عمله).',
   },
+  noSlotsNoHours: {
+    en: "This teacher has no working hours recorded, so there is nothing to book. Set them under Teachers > Schedules (Working hours), then come back.",
+    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم، فلا وقت متاح للحجز. حدّدها من المعلمون > الجداول (ساعات العمل) ثم عُد.',
+  },
+  noSlotsBookedUp: {
+    en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.',
+    ar: 'هذا المعلم محجوز بالكامل خلال الأسبوعين القادمين. أقرب أوقات متاحة: {times}.',
+  },
+  noSlotsOther: {
+    en: 'This teacher has working hours but no free time in the next three months (days off or a lesson length too long for any gap).',
+    ar: 'لدى المعلم ساعات عمل لكن لا وقت متاح خلال ثلاثة أشهر (إجازات أو مدة أطول من أي فترة فارغة).',
+  },
   chooseTeacherFirst: { en: 'Choose the teacher first', ar: 'اختر المعلم أولًا' },
   enterLengthFirst: { en: 'Enter the length first', ar: 'اكتب المدة أولًا' },
   students: { en: 'Students', ar: 'الطلاب' },

@@ -153,7 +153,16 @@ export class TrialService {
     const duration = durationMinutes === undefined ? 30 : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 120) throw invalid('durationMinutes: 15 to 120');
     const slots = await this.scheduling.freeSlots(teacher.id, duration);
-    return { teacherId: teacher.id, durationMinutes: duration, slots: slots.map((d) => d.toISOString()) };
+    if (slots.length > 0) {
+      return { teacherId: teacher.id, durationMinutes: duration, slots: slots.map((d) => d.toISOString()), reason: null, later: [] as string[] };
+    }
+    // Nothing in the coming weeks: say exactly why, and show the next real times beyond the window.
+    const [{ hours }] = await this.prisma.$queryRaw<Array<{ hours: bigint }>>`
+      SELECT count(*)::bigint AS hours FROM chat.teacher_availability WHERE teacher_id = ${teacher.id}::uuid`;
+    const now = Date.now();
+    const later = Number(hours) === 0 ? [] : await this.scheduling.freeSlots(teacher.id, duration, this.prisma, { from: new Date(now + 14 * 86_400_000), to: new Date(now + 90 * 86_400_000) });
+    const reason = Number(hours) === 0 ? 'no_hours' : later.length > 0 ? 'booked_up' : 'no_free_time';
+    return { teacherId: teacher.id, durationMinutes: duration, slots: [] as string[], reason, later: later.slice(0, 6).map((d) => d.toISOString()) };
   }
 
   /**

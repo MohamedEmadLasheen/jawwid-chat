@@ -418,6 +418,7 @@ export const T = {
   stepGoEdit: { en: 'Edit details', ar: 'تعديل البيانات' },
   stepGoPay: { en: 'Open pay details', ar: 'فتح بيانات الأجر' },
   stepGoLeave: { en: 'Open Leave', ar: 'فتح الإجازات' },
+  stepGoHours: { en: 'Set working hours', ar: 'تحديد ساعات العمل' },
   stepGoSchedule: { en: 'Open Schedule', ar: 'فتح الجدول' },
   stepSignedInHow: { en: 'Done when the teacher signs in with the first-login code (⋯ menu)', ar: 'يكتمل حين تسجّل المعلمة الدخول برمز أول دخول (قائمة ⋯)' },
   stepProfileHow: { en: 'The teacher fills this in the Jawwid app', ar: 'تملؤه المعلمة في تطبيق جواد' },

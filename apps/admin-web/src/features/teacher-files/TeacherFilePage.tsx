@@ -374,8 +374,10 @@ function SetupStepAction({ step, file, onEdit, onTab }: { step: keyof TeacherSet
     case 'leaveAllowance':
       return go(tx(T.stepGoLeave), () => onTab('leave'))
     case 'shift':
-    case 'availability':
       return go(tx(T.stepGoSchedule), () => onTab('schedule'))
+    case 'availability':
+      // The working-hours editor lives on Teachers > Schedules; trial booking and weekly times read it.
+      return <Link className="btn btn--sm" to="/teachers/schedules">{tx(T.stepGoHours)}</Link>
     case 'signedIn':
       return <span className="tf-setup__state">{tx(T.stepSignedInHow)}</span>
     case 'profile':
