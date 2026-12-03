@@ -82,7 +82,18 @@ export class StudentDirectoryService {
     const superAdmin = actor.staffRole === StaffRole.SUPER_ADMIN;
     const department = superAdmin || (await this.lessons.isManager(actor));
     const supervised = await this.lessons.supervisedLearnerIds(actor, new Date());
-    if (!department && supervised.length === 0) throw deny();
+    // An Operations supervisor or substitute who supervises nobody yet (just added, or between books) sees an empty list,
+    // not a refusal: the page is theirs by their place, and fills when children are handed to them or they cover someone.
+    // Sales and the rest who supervise nobody are still refused.
+    if (!department && supervised.length === 0) {
+      const operations =
+        (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE) &&
+        (await this.prisma.departmentMember.findFirst({
+          where: { staffId: actor.actorId, department: { kind: 'operations', organizationId: actor.organizationId } },
+          select: { staffId: true },
+        })) !== null;
+      if (!operations) throw deny();
+    }
 
     // The accessible set: exactly the learnerFor 'manager' | 'supervisor' standings.
     const access: Prisma.LearnerWhereInput[] = [];
@@ -90,7 +101,7 @@ export class StudentDirectoryService {
       const scope = superAdmin ? { all: true, teacherIds: new Set<string>() } : await this.lessons.teacherScope.scopeOf(actor);
       access.push(scope.all ? {} : { teacherId: { in: [...scope.teacherIds] } });
     }
-    if (supervised.length > 0) access.push({ id: { in: supervised } });
+    if (supervised.length > 0 || access.length === 0) access.push({ id: { in: supervised } });
     const accessible: Prisma.LearnerWhereInput = { organizationId: org, OR: access };
 
     const and: Prisma.LearnerWhereInput[] = [accessible];
