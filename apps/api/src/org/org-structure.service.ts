@@ -511,9 +511,11 @@ export class OrgStructureService {
       );
       // PD-24: the family's 1:1, billing and owner follow when the old
       // supervisor has none of the family's children left.
-      if (current) {
-        const directs = await this.conversations.transferFamilyDirects(tx, learner.familyId, [current.supervisorId], supervisorId, actor.actorId);
+      {
+        const directs = await this.conversations.transferFamilyDirects(tx, learner.familyId, current ? [current.supervisorId] : [], supervisorId, actor.actorId);
         removed.push(...directs.evictions);
+      }
+      if (current) {
         await this.followFamilyRecords(tx, actor, org, learner.familyId, [current.supervisorId], supervisorId, reason, billingBefore);
       }
       await this.audit.audit(tx, {

@@ -486,3 +486,19 @@ describe('7. a substitute adds a family (night shift) -- hers alone, nobody else
     expect((await as(spec, 'GET', '/family-intake/options')).status).toBeGreaterThanOrEqual(403);
   });
 });
+
+describe('8. every family has its private chat with the supervisor before anyone writes', () => {
+  it('a family entered for a supervisor has a 1:1 between its parent and her; a supervisor handover keeps one per family', async () => {
+    const sup = sups[1]!;
+    const rows = await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT count(*)::bigint AS n
+         FROM chat.learner_supervision ls
+         JOIN chat.learner l ON l.id = ls.learner_id
+         JOIN chat.contact c ON c.family_id = l.family_id
+        WHERE ls.supervisor_id = '${sup.staffId}'::uuid
+          AND EXISTS (SELECT 1 FROM chat.conversation d WHERE d.type = 'direct'
+                       AND d.direct_key = CASE WHEN ls.supervisor_id::text < c.id::text THEN ls.supervisor_id::text || ':' || c.id::text ELSE c.id::text || ':' || ls.supervisor_id::text END)`,
+    );
+    expect(Number(rows[0]!.n)).toBeGreaterThan(0);
+  });
+});

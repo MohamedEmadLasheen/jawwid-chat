@@ -210,6 +210,8 @@ export class FamilyIntakeService {
 
     if (created.replay) return created.result;
     const schedules = await this.schedule(s, created.learners);
+    // The family's private chat with its supervisor exists before anyone writes (owner, 2026-12-03).
+    if (owner.supervisorId) await this.conversations.ensureDirects(owner.supervisorId, [created.contactId]);
     return {
       enrolmentId: created.enrolmentId,
       familyId: created.familyId,
