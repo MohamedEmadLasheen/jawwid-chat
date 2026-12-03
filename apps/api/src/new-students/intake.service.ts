@@ -515,6 +515,8 @@ export class FamilyIntakeService {
       return waiting;
     });
     const group = await this.joinGroup(s, family.id, placed);
+    // The supervisor's private chat with each parent exists before anyone writes (owner, 2026-12-03).
+    await this.conversations.ensureFamilyDirects(supervisorId, family.id);
     return { familyId: family.id, supervisorId, learnerIds: placed, group };
   }
 

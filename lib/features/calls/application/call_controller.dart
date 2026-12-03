@@ -386,7 +386,11 @@ class CallController extends Notifier<CallUiState> {
     required bool isGroup,
   }) async {
     final calls = _calls;
-    if (calls == null || state.isPresent) return;
+    if (calls == null) return;
+    // A finished call is not a call: a screen that only says how the last one ended gives way
+    // to a new one, so a second call to the same group is placed instead of silently ignored.
+    if (state.isPresent && !_isOver) return;
+    if (state.isPresent) await _teardownMedia();
 
     state = CallUiState(
       phase: CallUiPhase.starting,

@@ -201,7 +201,11 @@ class MessagesController extends Notifier<MessagesState> {
   bool get _alive => ref.mounted;
 
   Future<void> loadInitial() async {
-    state = state.copyWith(isLoadingInitial: true, clearInitialError: true);
+    // A thread that already shows messages (sent, queued or failed) is never replaced by a
+    // spinner or an error view while it reloads: the bubbles stay and the reload runs behind
+    // them. Only an empty thread shows the loading or error state.
+    final hasContent = !state.log.isEmpty;
+    state = state.copyWith(isLoadingInitial: !hasContent, clearInitialError: true);
 
     try {
       final page = await _messages.history(conversationId);
@@ -216,9 +220,12 @@ class MessagesController extends Notifier<MessagesState> {
       );
     } catch (error) {
       if (!_alive) return;
+      final mapped = ErrorMapper.map(error);
       state = state.copyWith(
         isLoadingInitial: false,
-        initialError: ErrorMapper.map(error),
+        // With messages on screen a failed reload is "offline", not a replacement of the thread.
+        initialError: hasContent ? null : mapped,
+        isOffline: hasContent ? mapped.kind == AppErrorKind.network : null,
       );
     }
   }

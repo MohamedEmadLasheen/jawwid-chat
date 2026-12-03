@@ -14,6 +14,7 @@
  *
  * Synthetic people only. Local/CI database only.
  */
+import { ConversationService } from '@communication/conversations/conversation.service';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type Redis from 'ioredis';
@@ -500,6 +501,29 @@ describe('8. every family has its private chat with the supervisor before anyone
                        AND d.direct_key = CASE WHEN ls.supervisor_id::text < c.id::text THEN ls.supervisor_id::text || ':' || c.id::text ELSE c.id::text || ':' || ls.supervisor_id::text END)`,
     );
     expect(Number(rows[0]!.n)).toBeGreaterThan(0);
+  });
+});
+
+describe('8b. wherever a supervisor is first seated, the family gets its private chat', () => {
+  it('ensureFamilyDirects opens the missing 1:1 for each messaging parent, and is a no-op the second time', async () => {
+    const sup = sups[2]!;
+    const supId = sup.staffId!;
+    const fam = await g.prisma.$queryRawUnsafe<Array<{ family_id: string; contact_id: string }>>(
+      `SELECT l.family_id::text AS family_id, c.id::text AS contact_id
+         FROM chat.learner_supervision ls
+         JOIN chat.learner l ON l.id = ls.learner_id
+         JOIN chat.contact c ON c.family_id = l.family_id AND c.is_active AND c.can_message
+        WHERE ls.supervisor_id = '${supId}'::uuid LIMIT 1`,
+    );
+    expect(fam.length).toBe(1);
+    const { family_id: familyId, contact_id: contactId } = fam[0]!;
+    const key = ConversationService.directKey(supId, contactId);
+    await g.prisma.$executeRawUnsafe(`DELETE FROM chat.conversation WHERE direct_key = '${key}'`);
+
+    expect(await g.conversations.ensureFamilyDirects(supId, familyId)).toBe(1);
+    const row = await g.prisma.conversation.findUnique({ where: { directKey: key }, select: { id: true } });
+    expect(row).not.toBeNull();
+    expect(await g.conversations.ensureFamilyDirects(supId, familyId)).toBe(0);
   });
 });
 

@@ -363,6 +363,8 @@ export class NewStudentEnrolmentService {
       }),
     );
 
+    // The supervisor's private chat with the parent exists before anyone writes (owner, 2026-12-03).
+    await this.conversations.ensureFamilyDirects(supervisorId, created.familyId);
     const schedules = await this.scheduleFromForm(actor, trialId, created.learners);
     return { familyId: created.familyId, learnerIds: created.learners.map((l) => l.id), schedules };
   }

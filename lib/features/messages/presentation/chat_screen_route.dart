@@ -25,7 +25,7 @@ import 'system_message_text.dart' show coverDay;
 /// So it is dropped with the session ([principalIdProvider]'s invariant: listen and
 /// invalidate without reload, never watch) and read again for whoever signs in.
 final conversationRouteProvider =
-    FutureProvider.family<Conversation, String>((ref, conversationId) {
+    FutureProvider.autoDispose.family<Conversation, String>((ref, conversationId) {
   ref.listen(principalIdProvider, (previous, next) {
     if (previous != next) ref.invalidateSelf(asReload: false);
   });
@@ -66,10 +66,10 @@ class ChatScreenRoute extends ConsumerWidget {
               return JawwidErrorView(
                 title: message.title,
                 body: message.body,
-                retryLabel: message.canRetry ? l10n.retryAction : null,
-                onRetry: message.canRetry
-                    ? () => ref.invalidate(conversationRouteProvider(conversationId))
-                    : null,
+                // Always offered: a chat that was refused a moment ago (left, removed, re-added)
+                // may open now, and "no way back in" is worse than one more try.
+                retryLabel: l10n.retryAction,
+                onRetry: () => ref.invalidate(conversationRouteProvider(conversationId)),
               );
             },
           ),

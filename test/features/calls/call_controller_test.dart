@@ -475,6 +475,27 @@ void main() {
 
   // =======================================================================
   group('A8b. terminal events are idempotent and order-free', () {
+    test('a second call to the same group is placed once the first has ended (it must not be ignored)', () async {
+      final container = await liveOutgoing();
+      socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered', durationSeconds: 5));
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.ended);
+
+      await controllerOf(container).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: true);
+
+      expect(calls.startCalls, ['conv_1', 'conv_1'], reason: 'the second start reached the server');
+      expect(stateOf(container).phase, isNot(CallUiPhase.ended));
+    });
+
+    test('a call that is still going is NOT replaced by a second start', () async {
+      final container = await liveOutgoing();
+
+      await controllerOf(container).start(conversationId: 'conv_2', peerLabel: 'Other', isGroup: false);
+
+      expect(calls.startCalls, ['conv_1']);
+      expect(stateOf(container).phase, CallUiPhase.live);
+    });
+
     test('declined then ended settles once', () async {
       final container = await liveOutgoing();
 

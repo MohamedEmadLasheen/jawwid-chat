@@ -15,6 +15,9 @@ class _RecordingMessageRepository implements MessageRepository {
 
   AppError? failWith;
   int failuresRemaining = 0;
+
+  /// When set, reading the history fails with this.
+  AppError? historyFailure;
   int _sequence = 0;
 
   /// Every voice note this repository was asked to upload, so a test can prove
@@ -28,8 +31,11 @@ class _RecordingMessageRepository implements MessageRepository {
     String conversationId, {
     String? beforeCursor,
     int limit = 30,
-  }) async =>
-      Page(items: List.of(history_), hasMore: false);
+  }) async {
+    final failure = historyFailure;
+    if (failure != null) throw failure;
+    return Page(items: List.of(history_), hasMore: false);
+  }
 
   @override
   Future<List<Message>> since(
@@ -376,6 +382,30 @@ void main() {
   });
 
   group('history and resync', () {
+    test('a failed reload never replaces a thread that shows messages with an error or a spinner', () async {
+      final c = controller();
+      await settle();
+      repository.failuresRemaining = 1;
+      final clientId = c.send('مرحبا');
+      await settle();
+      expect(read().log.byClientId(clientId)?.deliveryState, DeliveryState.failed);
+
+      repository.historyFailure = const AppError(AppErrorKind.network);
+      await c.loadInitial();
+
+      expect(read().initialError, isNull, reason: 'the bubbles stay, an error view must not hide them');
+      expect(read().isLoadingInitial, isFalse);
+      expect(read().log.byClientId(clientId), isNotNull);
+      expect(read().isOffline, isTrue);
+    });
+
+    test('an EMPTY thread whose first load fails still shows the error', () async {
+      repository.historyFailure = const AppError(AppErrorKind.network);
+      controller();
+      await settle();
+      expect(read().initialError, isNotNull);
+    });
+
     test('loads the first page into the log', () async {
       repository.history_.add(
         Message(
