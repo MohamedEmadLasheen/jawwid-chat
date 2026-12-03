@@ -10,7 +10,9 @@ import { Menu, type MenuItem } from '@/shared/components/Menu'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { RecordCallout, RecordHighlights, RecordIdentity, useRecordCallout, type FileTab } from './RecordHead'
 import { QueryBoundary } from '@/shared/components/States'
-import type { Complaint, EntryBrief, TeacherFile, TeacherHistoryEvent } from './api'
+import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { useAssignTeacher, useTeacherAssignments } from '@/features/organization/hooks'
+import type { Complaint, EntryBrief, TeacherFile, TeacherHistoryEvent, TeacherSetup } from './api'
 import { HISTORY_ACTION, T, useCopy } from './copy'
 import { useCalendarDate } from './calendar'
 import { Refusal, isTeacherFileRefusal } from './Refusal'
@@ -173,7 +175,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
             </span>
           </div>
         )}
-        <FileSections tab={tab} file={data} links={links} onEdit={() => setEditing(true)} onAdd={setIntent} />
+        <FileSections tab={tab} file={data} links={links} onEdit={() => setEditing(true)} onAdd={setIntent} onTab={setTab} />
         {editing && <EditPersonalDialog file={data} onClose={() => setEditing(false)} />}
         {intent && <AddEntryDialog teacherId={data.teacher.id} intent={intent} onClose={() => setIntent(null)} />}
       </div>
@@ -188,12 +190,14 @@ function FileSections({
   links,
   onEdit,
   onAdd,
+  onTab,
 }: {
   tab: FileTab
   file: TeacherFile
   links?: TeacherWorkLinks
   onEdit: () => void
   onAdd: (i: EntryIntent) => void
+  onTab: (t: FileTab) => void
 }) {
   const payroll = usePayroll(file)
   // RQA-F1: one month for the monthly figures and the lesson reports they count.
@@ -203,12 +207,12 @@ function FileSections({
       {tab === 'overview' && (
         <div className="split split--wide-aside tf-file">
           <div className="tf-file__main">
-            <SetupChecklist file={file} />
+            <SetupChecklist file={file} onEdit={onEdit} onTab={onTab} />
             <Monthly file={file} onAdd={onAdd} links={links} month={month} onMonth={setMonth} />
           </div>
           <aside className="tf-file__side">
             <Personal file={file} onEdit={onEdit} />
-            <EmploymentSection file={file} payroll={payroll} onEdit={onEdit} />
+            <div id="tf-employment-anchor"><EmploymentSection file={file} payroll={payroll} onEdit={onEdit} /></div>
           </aside>
         </div>
       )}
@@ -295,7 +299,7 @@ const SETUP_STEPS = [
 ] as const
 
 /** PD-43: what is still to set up for an active teacher, read live; gone once everything is done. */
-function SetupChecklist({ file }: { file: TeacherFile }) {
+function SetupChecklist({ file, onEdit, onTab }: { file: TeacherFile; onEdit: () => void; onTab: (t: FileTab) => void }) {
   const tx = useCopy()
   const { number, locale } = useI18n()
   const setup = file.setup
@@ -315,6 +319,7 @@ function SetupChecklist({ file }: { file: TeacherFile }) {
             <Icon name={setup[key] ? 'checkCircle' : 'circle'} size={18} />
             <span className="tf-setup__label">{tx(label)}</span>
             <span className="sr-only">{tx(setup[key] ? T.done : T.stepNotDone)}</span>
+            {!setup[key] && <SetupStepAction step={key} file={file} onEdit={onEdit} onTab={onTab} />}
           </li>
         ))}
       </ul>
@@ -325,6 +330,59 @@ function SetupChecklist({ file }: { file: TeacherFile }) {
       )}
     </Section>
   )
+}
+
+/**
+ * Each open step says how to finish it, where the person is: the supervisor is picked right here (the
+ * Teachers manager and the super admin); the rest open the place where they are set.
+ */
+function SetupStepAction({ step, file, onEdit, onTab }: { step: keyof TeacherSetup; file: TeacherFile; onEdit: () => void; onTab: (t: FileTab) => void }) {
+  const tx = useCopy()
+  const assignments = useTeacherAssignments(step === 'supervisor')
+  const assign = useAssignTeacher()
+  const toEmployment = () => document.getElementById('tf-employment-anchor')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  const go = (label: string, fn: () => void) => (
+    <button type="button" className="btn btn--sm" onClick={fn}>
+      {label}
+    </button>
+  )
+  switch (step) {
+    case 'supervisor': {
+      const supervisors = assignments.data?.supervisors
+      if (!supervisors) return <span className="tf-setup__state">{tx(T.stepSupervisorAsk)}</span>
+      return (
+        <SearchableSelect
+          clearable={false}
+          className="select"
+          aria-label={tx(T.stepSupervisorPick)}
+          value=""
+          disabled={assign.isPending}
+          onValueChange={(v) => v && assign.mutate({ teacherId: file.teacher.id, supervisorId: v })}
+        >
+          <option value="">{tx(T.stepSupervisorPick)}</option>
+          {supervisors.map((x) => (
+            <option key={x.id} value={x.id}>{x.name}</option>
+          ))}
+        </SearchableSelect>
+      )
+    }
+    case 'contact':
+      return file.access.canEditPersonal ? go(tx(T.stepGoEdit), onEdit) : null
+    case 'payTerms':
+    case 'payoutAccount':
+      return go(tx(T.stepGoPay), toEmployment)
+    case 'leaveAllowance':
+      return go(tx(T.stepGoLeave), () => onTab('leave'))
+    case 'shift':
+    case 'availability':
+      return go(tx(T.stepGoSchedule), () => onTab('schedule'))
+    case 'signedIn':
+      return <span className="tf-setup__state">{tx(T.stepSignedInHow)}</span>
+    case 'profile':
+      return <span className="tf-setup__state">{tx(T.stepProfileHow)}</span>
+    default:
+      return null
+  }
 }
 
 /** PD-43: added, sign-in, supervisor, offboarded, reactivated -- newest first, with who and why. */
