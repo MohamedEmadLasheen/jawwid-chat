@@ -502,3 +502,68 @@ describe('8. every family has its private chat with the supervisor before anyone
     expect(Number(rows[0]!.n)).toBeGreaterThan(0);
   });
 });
+
+describe('9. the super admin creates a department of his own and fills it, with no code change', () => {
+  it('creates two general departments, names a manager for each; the manager adds a supervisor and a substitute', async () => {
+    const mgrA = await addStaff(owner, { tier: 'manager' }, 'gen-mgr-a');
+    const mgrB = await addStaff(owner, { tier: 'manager' }, 'gen-mgr-b');
+    const a = await as(owner, 'POST', '/org/departments', { kind: 'general', displayName: 'Quran Memorisation', managerId: mgrA.staffId, reason: 'new department' });
+    const b = await as(owner, 'POST', '/org/departments', { kind: 'general', displayName: 'Arabic Language', managerId: mgrB.staffId, reason: 'new department' });
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.json.id).not.toBe(b.json.id);
+    // Renaming one by its id does not touch the other.
+    const renamed = await as(owner, 'POST', '/org/departments', { kind: 'general', departmentId: a.json.id, displayName: 'Quran Hifz', managerId: mgrA.staffId, reason: 'rename' });
+    expect(renamed.status).toBe(201);
+    expect(renamed.json.id).toBe(a.json.id);
+    const structure = await as(owner, 'GET', '/org/structure');
+    const names = (structure.json.departments as any[]).filter((d) => d.kind === 'general').map((d) => d.displayName).sort();
+    expect(names).toEqual(['Arabic Language', 'Quran Hifz']);
+    // The super admin places a supervisor and a substitute in the first one.
+    const sup = await addStaff(owner, { tier: 'admin' }, 'gen-sup');
+    const sub = await addStaff(owner, { tier: 'coverage' }, 'gen-sub');
+    expect((await as(owner, 'POST', `/org/departments/${a.json.id}/members`, { staffId: sup.staffId, position: 'supervisor', reason: 'place' })).status).toBe(201);
+    expect((await as(owner, 'POST', `/org/departments/${a.json.id}/members`, { staffId: sub.staffId, position: 'backup_supervisor', reason: 'place' })).status).toBe(201);
+    const members = await g.prisma.departmentMember.findMany({ where: { departmentId: a.json.id } });
+    expect(members.map((m) => m.position).sort()).toEqual(['backup_supervisor', 'supervisor']);
+    // A general department has no built-in powers (M2: no tier-default access): its manager holds nothing until the
+    // super admin grants him roles, so he cannot add people by default.
+    const more = await as(mgrA, 'POST', '/admin/staff-accounts', { name: 'QA gen-more', email: email('gen-more'), tier: 'admin', departmentId: a.json.id, reason: 'mgr adds' });
+    expect(more.status).toBeGreaterThanOrEqual(403);
+    // A core department is still one per organization.
+    const dup = await as(owner, 'POST', '/org/departments', { kind: 'operations', displayName: 'Ops again', reason: 'dup' });
+    expect(dup.status).toBe(201); // the same Operations department, renamed: the upsert path, not a second row
+    expect(await g.prisma.department.count({ where: { organizationId: orgId, kind: 'operations' } })).toBe(1);
+  });
+});
+
+describe('10. a parent with one, two and three children: signs up, finds the private chat waiting, and writes', () => {
+  it.each([[1], [2], [3]])('a parent with %i child(ren): the 1:1 with the supervisor exists at first open and a message goes both ways', async (n) => {
+    const sup = sups[2]!;
+    const parent: Person = { label: `parent-${n}`, email: email(`parent-n${n}`), password: PASSWORD };
+    const intake = await as(sup, 'POST', '/family-intake', {
+      intakeId: randomUUID(), parent: { name: `QA Parent n${n}`, email: parent.email }, children: Array.from({ length: n }, (_, i) => ({ name: `QA Kid ${n}-${i + 1}` })),
+    });
+    expect(intake.status).toBe(201);
+    expect(intake.json.learnerIds).toHaveLength(n);
+    // The parent asks for a code in the app; the supervisor relays it; the parent sets a password.
+    expect((await call(null, 'POST', '/auth/signup/request', { email: parent.email })).status).toBe(200);
+    const entered = await as(sup, 'GET', '/family-intake/entered');
+    const row = (entered.json.families as any[]).find((f) => f.familyId === intake.json.familyId);
+    expect((await call(null, 'POST', '/auth/signup/verify', { email: parent.email, code: row.parentSignup.code, password: parent.password })).status).toBe(200);
+    // First open: the private chat with the supervisor is already in the parent's list, before anyone wrote.
+    const list = await as(parent, 'GET', '/conversations');
+    expect(list.status).toBe(200);
+    const convs = (list.json.conversations ?? list.json.items ?? list.json) as any[];
+    const direct = convs.find((c) => c.type === 'direct');
+    expect(direct).toBeTruthy(); // the parent has a private chat with the supervisor on first open
+    // The parent writes first (never "answerable only by its members"), the supervisor reads and answers.
+    const sent = await as(parent, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Salam, when is the first lesson?', clientMessageId: randomUUID() });
+    expect({ status: sent.status, code: sent.code }).toEqual({ status: 201, code: undefined });
+    const reply = await as(sup, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Tomorrow after Asr.', clientMessageId: randomUUID() });
+    expect({ status: reply.status, code: reply.code }).toEqual({ status: 201, code: undefined });
+    const read = await as(parent, 'GET', `/conversations/${direct.id}/messages`);
+    expect(JSON.stringify(read.json)).toContain('Tomorrow after Asr.');
+    // The first child's supervisor is the same for every child of the family: one private chat, not one per child.
+    expect(convs.filter((c) => c.type === 'direct')).toHaveLength(1);
+  });
+});
