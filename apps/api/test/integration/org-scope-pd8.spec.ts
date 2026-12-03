@@ -600,14 +600,16 @@ describe('4b. reassignment over HTTP: access follows the child, at once', () => 
     expect((await g.prisma.learnerSupervision.findUniqueOrThrow({ where: { learnerId: child.id } })).supervisorId).toBe(child.supervisorId);
   });
 
-  it('a child cannot be given to someone who is not an Operations supervisor', async () => {
+  it('a child cannot be given to someone who is not in Operations', async () => {
     const child = m.families[0].children[0];
     const byManager = await http(m.operationsManager.subject, 'POST', `/org/learners/${child.id}/supervisor`, {
       supervisorId: m.teacherSupervisors[0].id, reason: 'wrong department',
     });
     expect([byManager.status, byManager.code]).toEqual([403, CommErrorCode.ORG_STRUCTURE_DENIED]);
+    // Manager phase (2026-12-02): a substitute of Operations MAY hold children (a book can be handed to one); the
+    // Teachers supervisor is still refused by the database, even for the super admin.
     const bySuper = await http(m.superAdmin.subject, 'POST', `/org/learners/${child.id}/supervisor`, {
-      supervisorId: m.backups[0].id, reason: 'a backup is not a primary supervisor',
+      supervisorId: m.teacherSupervisors[0].id, reason: 'wrong department',
     });
     expect([bySuper.status, bySuper.code]).toEqual([409, CommErrorCode.ORG_STRUCTURE_INVALID]);
   });
