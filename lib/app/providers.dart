@@ -122,6 +122,11 @@ final supervisionRepositoryProvider = Provider<SupervisionRepository>((ref) {
   return const NoSupervisionRepository();
 });
 
+/// A teacher's own working hours. A harmless default: a build without the server shows none and saves nothing.
+final teacherHoursRepositoryProvider = Provider<TeacherHoursRepository>((ref) {
+  return const NoTeacherHoursRepository();
+});
+
 /// PD-37: Message info and the delivery cursor. A harmless default: a build
 /// without the routes offers no Message info and reports no delivery.
 final receiptRepositoryProvider = Provider<ReceiptRepository>((ref) {

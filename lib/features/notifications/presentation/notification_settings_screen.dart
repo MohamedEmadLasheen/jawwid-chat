@@ -31,8 +31,9 @@ class NotificationSettingsScreen extends ConsumerWidget {
           return JawwidErrorView(
             title: message.title,
             body: message.body,
-            retryLabel: message.canRetry ? l10n.retryAction : null,
-            onRetry: message.canRetry ? () => ref.invalidate(notificationSettingsProvider) : null,
+            // Always offered: the screen must never be a dead end.
+            retryLabel: l10n.retryAction,
+            onRetry: () => ref.invalidate(notificationSettingsProvider),
           );
         },
         data: (settings) => _SettingsList(settings: settings),
@@ -143,17 +144,27 @@ class _SettingsList extends ConsumerWidget {
             ListTile(
               key: ValueKey('notification-settings-category-${c.category}'),
               title: Text(_categoryName(l10n, c.category)),
-              subtitle: Text(l10n.notificationSettingsLocked),
+              // WHY it cannot be changed here, and WHERE the phone controls it.
+              subtitle: Text(l10n.notificationSettingsLockedWhy),
+              isThreeLine: true,
               trailing: Icon(Icons.check_circle, color: tokens.colorTextSecondary),
             )
           else
-          SwitchListTile(
-            key: ValueKey('notification-settings-category-${c.category}'),
-            title: Text(_categoryName(l10n, c.category)),
-            subtitle: c.locked ? Text(l10n.notificationSettingsLocked) : null,
-            value: c.locked || c.push,
-            onChanged: c.locked ? null : (on) => apply(() => controller.change(categories: {c.category: on})),
+            SwitchListTile(
+              key: ValueKey('notification-settings-category-${c.category}'),
+              title: Text(_categoryName(l10n, c.category)),
+              subtitle: c.category == 'call' ? Text(l10n.notificationSettingsCallsHint) : null,
+              value: c.push,
+              onChanged: (on) => apply(() => controller.change(categories: {c.category: on})),
+            ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing4, Spacing.spacing5, 0),
+          child: Text(
+            key: const ValueKey('notification-settings-os-note'),
+            l10n.notificationSettingsOsNote,
+            style: TextStyle(color: tokens.colorTextSecondary),
           ),
+        ),
       ],
     );
   }

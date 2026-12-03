@@ -19,11 +19,11 @@ typedef ParentSignupResult = ({String email, String password});
 
 /// PD-16: a parent whose child the academy enrolled creates their account.
 ///
-/// Two steps: the e-mail they gave the academy -> a 6-digit code (sent to them on WhatsApp
-/// by their supervisor for now) and the password they choose. On success the screen pops
-/// with the credentials and the sign-in screen signs in through the ordinary path, so a
-/// sign-up never holds tokens of its own. The server answers the first step the same way
-/// for any e-mail, so this screen never says whether an address is known.
+/// ONE screen, one button: the e-mail they gave the academy, the 6-digit code issued when the academy
+/// registered them (sent to their e-mail; staff can read it out too), the password they choose, the ticks, and
+/// "Create account". On success the screen pops with the credentials and the sign-in screen signs in through the
+/// ordinary path, so a sign-up never holds tokens of its own. "Send me a new code" asks again; the server answers
+/// that the same way for any e-mail, so this screen never says whether an address is known.
 class ParentSignupScreen extends ConsumerStatefulWidget {
   const ParentSignupScreen({super.key});
 
@@ -44,7 +44,7 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  bool _codeAsked = false;
+  bool _codeResent = false;
   bool _busy = false;
   bool _tried = false;
   // PD-48: the lesson-audio notice, ticked before the account is finished (required).
@@ -115,7 +115,10 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
 
   Future<void> _askCode() async {
     final l10n = L10n.of(context);
-    setState(() => _tried = true);
+    setState(() {
+      _tried = true;
+      _codeResent = false;
+    });
     if (!_emailRe.hasMatch(_email.text.trim())) return;
     setState(() {
       _busy = true;
@@ -126,7 +129,7 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _codeAsked = true;
+        _codeResent = true;
         _tried = false;
       });
     } catch (e) {
@@ -141,7 +144,10 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
   Future<void> _finish() async {
     final l10n = L10n.of(context);
     setState(() => _tried = true);
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(_code.text.trim()) || _password.text.length < kPasswordMinLength || _password.text != _confirm.text) {
+    if (!_emailRe.hasMatch(_email.text.trim()) ||
+        !RegExp(r'^[0-9]{6}$').hasMatch(_code.text.trim()) ||
+        _password.text.length < kPasswordMinLength ||
+        _password.text != _confirm.text) {
       return;
     }
     if (kLessonAudioNoticeLive && !_noticeTicked) return;
@@ -216,10 +222,10 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
-    final emailInvalid = _tried && !_codeAsked && !_emailRe.hasMatch(_email.text.trim());
-    final codeInvalid = _tried && _codeAsked && !RegExp(r'^[0-9]{6}$').hasMatch(_code.text.trim());
-    final passwordShort = _tried && _codeAsked && _password.text.length < kPasswordMinLength;
-    final passwordsDiffer = _tried && _codeAsked && !passwordShort && _password.text != _confirm.text;
+    final emailInvalid = _tried && !_emailRe.hasMatch(_email.text.trim());
+    final codeInvalid = _tried && !RegExp(r'^[0-9]{6}$').hasMatch(_code.text.trim());
+    final passwordShort = _tried && _password.text.length < kPasswordMinLength;
+    final passwordsDiffer = _tried && !passwordShort && _password.text != _confirm.text;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.signupTitle)),
@@ -232,12 +238,12 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(_codeAsked ? l10n.signupCodeSent : l10n.signupEmailIntro, style: theme.textTheme.bodyMedium),
+                  Text(l10n.signupOneScreenIntro, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: Spacing.spacing5),
                   TextField(
                     key: const ValueKey('signup-email'),
                     controller: _email,
-                    enabled: !_busy && !_codeAsked,
+                    enabled: !_busy,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     textDirection: TextDirection.ltr,
@@ -246,7 +252,7 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
                       errorText: emailInvalid ? l10n.signupEmailInvalid : null,
                     ),
                   ),
-                  if (_codeAsked) ...[
+                  ...[
                     const SizedBox(height: Spacing.spacing4),
                     TextField(
                       key: const ValueKey('signup-code'),
@@ -340,17 +346,21 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
                   const SizedBox(height: Spacing.spacing6),
                   FilledButton(
                     key: const ValueKey('signup-submit'),
-                    onPressed: _busy ? null : (_codeAsked ? _finish : _askCode),
+                    onPressed: _busy ? null : _finish,
                     child: _busy
                         ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_codeAsked ? l10n.signupFinish : l10n.signupSendCode),
+                        : Text(l10n.signupFinish),
                   ),
-                  if (_codeAsked)
-                    TextButton(
-                      key: const ValueKey('signup-new-code'),
-                      onPressed: _busy ? null : _askCode,
-                      child: Text(l10n.signupNewCode),
+                  if (_codeResent)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Spacing.spacing3),
+                      child: Text(l10n.signupCodeResent, key: const ValueKey('signup-code-resent'), style: theme.textTheme.bodySmall),
                     ),
+                  TextButton(
+                    key: const ValueKey('signup-new-code'),
+                    onPressed: _busy ? null : _askCode,
+                    child: Text(l10n.signupNewCode),
+                  ),
                   // PD-56: the privacy policy and the terms, before the account exists.
                   const LegalLinksRow(),
                 ],

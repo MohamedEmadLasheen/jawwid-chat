@@ -62,11 +62,18 @@ final pushOpensProvider = Provider<PushOpens>((ref) {
 /// for the previous account. Even if it were opened, the screen re-reads the item through
 /// the new account's own routes and finds nothing of another family's.
 class PushOpenCoordinator {
-  PushOpenCoordinator(this._container);
+  PushOpenCoordinator(this._container, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
+
+  final DateTime Function() _now;
 
   final ProviderContainer _container;
   PushOpen? _pending;
+  DateTime? _pendingAt;
   StreamSubscription<PushOpen>? _sub;
+
+  /// A tap older than this when the app is finally ready is stale (the person has moved on, or the system
+  /// re-delivered it): it is dropped, never replayed. A cold start restoring the session takes seconds, not minutes.
+  static const staleAfter = Duration(minutes: 2);
   ProviderSubscription<AuthState>? _auth;
 
   void start() {
@@ -87,6 +94,7 @@ class PushOpenCoordinator {
   void _onOpen(PushOpen open) {
     if (open.isCall) return;
     _pending = open;
+    _pendingAt = _now();
     _flush(_container.read(authControllerProvider));
   }
 
@@ -94,9 +102,13 @@ class PushOpenCoordinator {
     final open = _pending;
     // The stored session is still being restored (or retried): wait for it.
     if (open == null || auth is AuthUnknown || auth is AuthUnreachable) return;
+    final at = _pendingAt;
     _pending = null;
+    _pendingAt = null;
     // Signed out, or someone signing in by hand: not the session the push was for.
     if (auth is! AuthAuthenticated) return;
+    // Stale: not replayed when the app is merely reopened.
+    if (at != null && _now().difference(at) > staleAfter) return;
 
     final id = open.notificationId;
     if (id != null) unawaited(_recordOpened(id));
@@ -126,6 +138,9 @@ class PushOpenCoordinator {
   static const _maxFramesOnSplash = 120;
 
   void _go(GoRouter router, String route) {
+    // Already there (the system may have delivered the same place a moment ago): never stack it twice.
+    final here = router.routerDelegate.currentConfiguration;
+    if (here.isNotEmpty && here.last.matchedLocation == route) return;
     if (isShellTab(route)) {
       router.go(route);
     } else {

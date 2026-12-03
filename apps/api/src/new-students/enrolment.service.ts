@@ -11,6 +11,7 @@ import { ConversationService, isUuid } from '../communication/conversations/conv
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { LessonService } from '../lessons/lesson.service';
 import { SchedulingService } from '../lessons/scheduling.service';
+import { SignupCodeIssuer } from './signup-code-issuer';
 import { normalizeEmail, signupWrongCodes } from '../platform/auth/parent-signup.service';
 import { subjectHash } from '../platform/auth/subject-hash';
 import { PaymentLedger } from '../billing/payment-ledger.service';
@@ -62,6 +63,7 @@ export class NewStudentEnrolmentService {
     // PD-27: what the trial's family paid before Assign moves onto the family.
     // Optional only for suites that build this service by hand.
     @Optional() private readonly payments?: PaymentLedger,
+    @Optional() private readonly signupCodes?: SignupCodeIssuer,
   ) {}
 
   /**
@@ -359,12 +361,15 @@ export class NewStudentEnrolmentService {
           after: { trialId, supervisorId, learnerIds: learners.map((l) => l.id), contactId: contact.id },
           reason: 'enrolled from New Students',
         });
-        return { familyId: family.id, learners };
+        return { familyId: family.id, accountId: account.id, learners };
       }),
     );
 
     // The supervisor's private chat with the parent exists before anyone writes (owner, 2026-12-03).
     await this.conversations.ensureFamilyDirects(supervisorId, created.familyId);
+    // The parent's sign-up code is issued now, with the registration (owner, 2026-12-04), and e-mailed.
+    const signIn = normalizeEmail(form.parent.email ?? '');
+    if (signIn) await this.signupCodes?.issueAndSend({ id: created.accountId, organizationId: org }, signIn);
     const schedules = await this.scheduleFromForm(actor, trialId, created.learners);
     return { familyId: created.familyId, learnerIds: created.learners.map((l) => l.id), schedules };
   }
@@ -509,17 +514,25 @@ export class NewStudentEnrolmentService {
   /** The children's weekly times, from the form, where the teacher is free (best effort; the answer says which were not). */
   private async scheduleFromForm(actor: Actor, trialId: string, learners: Array<{ id: string; child: PresentedForm['children'][number] }>) {
     const duration = await this.trialMinutes(trialId);
-    const schedules: Array<{ learnerId: string; set: boolean; reason: string | null }> = [];
+    const schedules: Array<{ learnerId: string; set: boolean; reason: string | null; kept: boolean }> = [];
     for (const { id, child } of learners) {
+      const slots = child.schedule.map((s) => ({ weekday: s.weekday, startMinute: minuteOf(s.time), durationMinutes: duration }));
       try {
         const learner = await this.prisma.learner.findUniqueOrThrow({ where: { id } });
-        const slots = child.schedule.map((s) => ({ weekday: s.weekday, startMinute: minuteOf(s.time), durationMinutes: duration }));
         await this.scheduling.applySchedule(actor, learner, slots, null, null);
-        schedules.push({ learnerId: id, set: true, reason: null });
+        schedules.push({ learnerId: id, set: true, reason: null, kept: false });
       } catch (e) {
         const reason = e instanceof CommError ? e.message : 'the weekly times could not be set';
         this.log.warn(`learner ${id}: weekly times not set: ${reason}`);
-        schedules.push({ learnerId: id, set: false, reason });
+        // Never lost: the times stay on the child as a request, shown to staff, and are set as soon as the teacher's
+        // hours make them possible (SchedulingService.applyRequestedTimes).
+        let kept = false;
+        if (slots.length > 0) {
+          kept = await this.scheduling
+            .saveRequestedTimes({ id, organizationId: actor.organizationId as string }, actor.actorId, slots, reason)
+            .then(() => true, () => false);
+        }
+        schedules.push({ learnerId: id, set: false, reason, kept });
       }
     }
     return schedules;

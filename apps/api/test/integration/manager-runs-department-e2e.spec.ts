@@ -569,10 +569,13 @@ describe('10. a parent with one, two and three children: signs up, finds the pri
     });
     expect(intake.status).toBe(201);
     expect(intake.json.learnerIds).toHaveLength(n);
-    // The parent asks for a code in the app; the supervisor relays it; the parent sets a password.
-    expect((await call(null, 'POST', '/auth/signup/request', { email: parent.email })).status).toBe(200);
+    // The sign-up code was issued WITH the registration (nobody asked for it): e-mailed to the parent and shown to the
+    // supervisor, the same code. The parent signs up in one step with it.
     const entered = await as(sup, 'GET', '/family-intake/entered');
     const row = (entered.json.families as any[]).find((f) => f.familyId === intake.json.familyId);
+    expect(row.parentSignup.state).toBe('code_waiting');
+    expect(row.parentSignup.code).toMatch(/^[0-9]{6}$/);
+    expect(mailedCode(parent.email)).toBe(row.parentSignup.code);
     expect((await call(null, 'POST', '/auth/signup/verify', { email: parent.email, code: row.parentSignup.code, password: parent.password })).status).toBe(200);
     // First open: the private chat with the supervisor is already in the parent's list, before anyone wrote.
     const list = await as(parent, 'GET', '/conversations');

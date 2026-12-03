@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
+import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
@@ -52,6 +53,26 @@ class ChatScreenRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final conversation = ref.watch(conversationRouteProvider(conversationId));
+    // A chat that does not exist, or that this account may not open (a stale notification, a link meant for
+    // someone else, a group left): go home and say so, rather than stranding the person on an error page.
+    ref.listen(conversationRouteProvider(conversationId), (previous, next) {
+      final error = next.error;
+      if (!next.hasError || error == null) return;
+      final kind = asAppErrorOf(error).kind;
+      if (kind != AppErrorKind.notFound && kind != AppErrorKind.forbidden) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final router = GoRouter.of(context);
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        // Back to where the person was when there is a page under this one; the chat list when this was the way in.
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go(Routes.chats);
+        }
+        messenger?.showSnackBar(SnackBar(content: Text(l10n.chatUnavailable)));
+      });
+    });
 
     return switch (conversation) {
       AsyncLoading() => Scaffold(

@@ -8,7 +8,7 @@ import { SlotPicker, type LockReason } from '@/shared/components/SlotPicker'
 import type { Pair } from './copy'
 import { newSubmitKey } from '@/core/submit-key'
 import { opsApi, type BlockedOccurrence, type LessonDto, type MoveRefusal } from './opsApi'
-import { O, describeOpsError, fill, formatMinutes } from './opsCopy'
+import { O, describeOpsError, fill, formatMinutes, noTimesText } from './opsCopy'
 import { useBlockedSlots, useFreeSlots, useMoveSlots, useOp, useUpcomingLessons } from './opsHooks'
 import './teachers.css'
 
@@ -36,6 +36,7 @@ function PickOne({
   slots,
   locked,
   loading,
+  emptyText,
   from,
   minutes,
   saveLabel,
@@ -47,6 +48,8 @@ function PickOne({
   slots: string[]
   locked: LockReason
   loading: boolean
+  /** Why nothing is offered, when the server said (no working hours, booked up ...). */
+  emptyText?: string
   /** The current start, for a move's "previous → new". */
   from?: string
   minutes: number
@@ -86,7 +89,7 @@ function PickOne({
 
   return (
     <>
-      <SlotPicker slots={slots} value={chosen} onChange={(iso) => { setPick(iso); setTaken(false) }} label={tx(O.freeTime)} locked={locked} loading={loading} />
+      <SlotPicker slots={slots} value={chosen} onChange={(iso) => { setPick(iso); setTaken(false) }} label={tx(O.freeTime)} locked={locked} loading={loading} emptyText={emptyText} />
       {chosen && (
         <p className="ts-summary" data-testid="pick-summary">
           <strong>
@@ -124,6 +127,7 @@ export function AddLessonDialog({
   onClose: () => void
 }) {
   const tx = useTx()
+  const { locale } = useI18n()
   const base = useId()
   const [minutesText, setMinutesText] = useState(String(defaultMinutes))
   const minutes = Number(minutesText)
@@ -164,6 +168,7 @@ export function AddLessonDialog({
         <PickOne
           slots={q.data?.slots ?? []}
           locked={q.data?.locked ?? null}
+          emptyText={noTimesText(q.data?.reason, q.data?.later, tx, (iso) => when(iso, locale))}
           loading={minutesOk && q.isLoading}
           minutes={minutes}
           saveLabel={tx(O.addLessonSave)}

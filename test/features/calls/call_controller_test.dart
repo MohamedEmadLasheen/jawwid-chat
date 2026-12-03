@@ -1111,6 +1111,23 @@ void main() {
       expect(stateOf(c).callId, 'call_9');
     });
 
+    test('a ring that fails while JOINING (the accept is refused) never blocks the next ring', () async {
+      final container = await ready();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_g1', conversationId: 'conv_group', isGroup: true, initiatorName: 'Jawwid'));
+      await settle();
+      calls.acceptError = refusal(WireErrors.teacherParentNotAuthorized);
+      await controllerOf(container).accept();
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.failed);
+      expect(stateOf(container).callId, 'call_g1', reason: 'the failed join still names its call');
+
+      calls.acceptError = null;
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_g2', conversationId: 'conv_group', isGroup: true, initiatorName: 'Jawwid'));
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.incomingRinging, reason: 'the second ring rings');
+      expect(stateOf(container).callId, 'call_g2');
+    });
+
     test('never interrupts a live call or a failure that holds a callId',
         () async {
       final live = await liveOutgoing();

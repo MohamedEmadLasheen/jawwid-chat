@@ -230,6 +230,8 @@ export class WorkPatternService {
         });
       }),
     );
+    // Bookable hours changed with the shift: weekly times waiting for hours are set now.
+    if (availability) await this.scheduling.applyRequestedTimes(teacher.id);
     return this.pattern(actorId, teacher.id);
   }
 

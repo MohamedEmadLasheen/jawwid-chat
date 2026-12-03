@@ -271,7 +271,7 @@ class FakeNotificationsRepository implements NotificationsRepository {
       CategorySetting(category: 'lesson', push: true, locked: true),
       CategorySetting(category: 'payment', push: true, locked: true),
       CategorySetting(category: 'conversation', push: true, locked: false),
-      CategorySetting(category: 'call', push: true, locked: true),
+      CategorySetting(category: 'call', push: true, locked: false),
       CategorySetting(category: 'announcement', push: true, locked: false),
     ],
   );

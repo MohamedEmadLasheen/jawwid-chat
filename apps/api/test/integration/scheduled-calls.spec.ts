@@ -10,7 +10,7 @@
 import { CommErrorCode } from '@platform/errors';
 import { PrismaAuditService } from '@platform/audit.service';
 import { CardPoster } from '../../src/supervision/card-poster';
-import { ScheduledCallService } from '../../src/scheduled-calls/scheduled-call.service';
+import { RING_WINDOW_MS, ScheduledCallService } from '../../src/scheduled-calls/scheduled-call.service';
 import { Scenario, buildGraph, legacyTeacherParentDirect, seed, truncate } from './harness';
 
 jest.setTimeout(60_000);
@@ -243,6 +243,71 @@ describe('Join starts the call, or takes a seat in the live one', () => {
 });
 
 // =========================================================================
+describe('a scheduled call RINGS at its start time (worker sweep, 2026-12-04)', () => {
+  /** A call whose time has come: its start moved into the recent past (the API refuses to create one in the past). */
+  async function due(startedAgoMs = 5_000) {
+    const { group, row } = await groupCall(inMinutes(30));
+    // The record is never edited by the service; bring its time forward directly.
+    await g.prisma.$executeRawUnsafe(`alter table chat.scheduled_call disable trigger scheduled_call_is_coherent`);
+    await g.prisma.$executeRawUnsafe(
+      `update chat.scheduled_call set starts_at = now() - interval '${Math.round(startedAgoMs / 1000)} seconds' where id = '${row.id}'::uuid`,
+    );
+    await g.prisma.$executeRawUnsafe(`alter table chat.scheduled_call enable trigger scheduled_call_is_coherent`);
+    return { group, row };
+  }
+
+  it('rings once: a call exists, started by its creator, ringing the other members; a second sweep rings nothing', async () => {
+    const { group, row } = await due();
+    expect(await scheduled.ringDue()).toBe(1);
+
+    const call = await g.prisma.call.findFirstOrThrow({ where: { conversationId: group.id }, include: { participants: true } });
+    expect(call.initiatorId).toBe(s.ownerId);
+    expect(call.status).toBe('ringing');
+    expect(call.participants.map((p) => p.actorId)).toEqual(expect.arrayContaining([s.parentId]));
+    expect((await g.prisma.scheduledCall.findUniqueOrThrow({ where: { id: row.id } })).callId).toBe(call.id);
+    // The ring is the ordinary one: an incoming-call event for the other members.
+    expect(await g.prisma.outboxEvent.count({ where: { type: 'call.incoming' } })).toBeGreaterThanOrEqual(1);
+
+    expect(await scheduled.ringDue()).toBe(0);
+    expect(await g.prisma.call.count({ where: { conversationId: group.id } })).toBe(1);
+  });
+
+  it('the creator taking their seat afterwards joins THAT call, not a second one', async () => {
+    const { group, row } = await due();
+    await scheduled.ringDue();
+    const call = await g.prisma.call.findFirstOrThrow({ where: { conversationId: group.id } });
+    const joined = await scheduled.join(s.ownerId, row.id);
+    expect(joined).toMatchObject({ callId: call.id, mode: 'started' });
+    expect(await g.prisma.call.count({ where: { conversationId: group.id } })).toBe(1);
+  });
+
+  it('a call that has not come due, a cancelled one, one already started by a Join, and one long past all ring nothing', async () => {
+    const notYet = await groupCall(inMinutes(30));
+    expect(await scheduled.ringDue()).toBe(0);
+
+    const cancelled = await due();
+    await scheduled.cancel(s.ownerId, cancelled.row.id);
+    expect(await scheduled.ringDue()).toBe(0);
+
+    const joinedFirst = await due();
+    await scheduled.join(s.ownerId, joinedFirst.row.id); // a member started it themselves first
+    const before = await g.prisma.call.count();
+    expect(await scheduled.ringDue()).toBe(0);
+    expect(await g.prisma.call.count()).toBe(before);
+
+    const stale = await due(RING_WINDOW_MS + 60_000);
+    expect(await scheduled.ringDue()).toBe(0);
+    expect((await g.prisma.scheduledCall.findUniqueOrThrow({ where: { id: stale.row.id } })).callId).toBeNull();
+    expect(notYet.row.id).toBeDefined();
+  });
+
+  it('a call link (no time) is never rung by the sweep', async () => {
+    const group = await g.conversations.ensureStudentGroup(s.learnerId);
+    await scheduled.create(s.ownerId, { conversationId: group.id, kind: 'link', title: 'Open room' });
+    expect(await scheduled.ringDue()).toBe(0);
+  });
+});
+
 describe('cancel', () => {
   it('only the creator cancels; it posts a cancellation card and closes Join', async () => {
     const { group, row } = await groupCall(inMinutes(30));

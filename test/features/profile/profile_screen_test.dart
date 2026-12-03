@@ -354,6 +354,23 @@ void main() {
     });
   });
 
+  group('teacher working hours: the entry is the teacher\'s alone', () {
+    testWidgets('a teacher finds My working hours in Settings', (tester) async {
+      await tester.pumpWidget(harness(role: UserRole.teacher, child: const SettingsScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('settings-my-hours')), findsOneWidget);
+      expect(find.text('My working hours'), findsOneWidget);
+    });
+
+    testWidgets('a parent and Sales do not see it -- absent, not disabled', (tester) async {
+      for (final role in [UserRole.parent, UserRole.sales]) {
+        await tester.pumpWidget(harness(role: role, child: const SettingsScreen()));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('settings-my-hours')), findsNothing, reason: '$role');
+      }
+    });
+  });
+
   group('PD-20: Settings for Sales', () {
     testWidgets('labelled Sales, with no parent, teacher or photo rows', (tester) async {
       await tester.pumpWidget(harness(role: UserRole.sales, child: const SettingsScreen()));

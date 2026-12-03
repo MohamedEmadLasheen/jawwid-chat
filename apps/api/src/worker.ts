@@ -7,6 +7,7 @@ import { StorySweeper } from './communication/stories/story-sweeper.service';
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
 import { LifecycleService } from './lessons/lifecycle.service';
+import { ScheduledCallService } from './scheduled-calls/scheduled-call.service';
 import { NotificationService } from './communication/notifications/notification.service';
 import { NotificationPipeline } from './communication/notifications/notification-pipeline.service';
 import { readBuildInfo } from './infra/build-info';
@@ -203,6 +204,8 @@ const DEPARTMENT_ROOM_SWEEP_MS = 5 * 60_000;
  * departed teacher's boards go. Days-long deadlines: hourly is plenty.
  */
 const WHITEBOARD_SWEEP_MS = 60 * 60_000;
+/** A scheduled call rings within this of its start time. */
+const SCHEDULED_CALL_RING_MS = 15_000;
 
 /**
  * PD-59: the Sales lead retention purge (12 months after the last meaningful activity). OFF unless
@@ -270,6 +273,7 @@ async function bootstrap(): Promise<void> {
   const covers = app.get(SupervisorCoverService);
   const familyAccess = app.get(FamilyAccessService);
   const mentions = app.get(MentionService);
+  const scheduledCalls = app.get(ScheduledCallService);
   const subscriptions = app.get(SubscriptionEffects);
   const seats = app.get(ConversationSeatService);
   const cases = app.get(SupervisionCaseService);
@@ -345,6 +349,7 @@ async function bootstrap(): Promise<void> {
   let lastTaskIssues = 0;
   let nextRoomSweep = 0;
   let nextWhiteboardSweep = 0;
+  let nextScheduledCallRing = 0;
   let nextLeadRetention = 0;
 
   // PD-30: the subscription sweep's own loop (see SUBSCRIPTION_SWEEP_MS).
@@ -701,6 +706,17 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextWhiteboardSweep = Date.now() + WHITEBOARD_SWEEP_MS;
+      }
+    }
+
+    // A scheduled call rings at its start time (it is not only a card in the chat).
+    if (Date.now() >= nextScheduledCallRing) {
+      try {
+        await scheduledCalls.ringDue();
+      } catch (e) {
+        report(log, 'scheduled call ring', 'scheduledCalls.ringDue', e);
+      } finally {
+        nextScheduledCallRing = Date.now() + SCHEDULED_CALL_RING_MS;
       }
     }
 

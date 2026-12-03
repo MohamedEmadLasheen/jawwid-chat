@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../data/draft_store.dart';
+import '../data/pending_message_store.dart';
 
 /// Where drafts are kept. In memory by default (tests, fixture builds); the
 /// signed-in app keeps them in the phone's secure storage (bootstrap).
 final draftStoreProvider = Provider<DraftStore>((ref) => InMemoryDraftStore());
+
+/// Where UNSENT text messages are kept so they survive the app being killed. In memory by default; the signed-in app
+/// keeps them in the phone's secure storage (bootstrap).
+final pendingMessageStoreProvider = Provider<PendingMessageStore>((ref) => InMemoryPendingMessageStore());
 
 /// PD-37: the unsent message of each conversation, for the person signed in.
 ///

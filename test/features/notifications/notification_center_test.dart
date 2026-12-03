@@ -226,9 +226,21 @@ void main() {
       final lesson = find.byKey(const ValueKey('notification-settings-category-lesson'));
       expect(tester.widget(lesson), isA<ListTile>());
       expect(find.descendant(of: lesson, matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      // A row that cannot be changed says WHY and where the phone controls it.
+      expect(find.descendant(of: lesson, matching: find.textContaining('notification settings for Jawwid')), findsOneWidget);
       final call = find.byKey(const ValueKey('notification-settings-category-call'));
       await tester.scrollUntilVisible(call, 200);
-      expect(tester.widget(call), isA<ListTile>(), reason: 'Calls is always on, shown as such');
+      expect(tester.widget(call), isA<SwitchListTile>(), reason: 'Calls is the person\'s choice: a real switch');
+      expect(find.descendant(of: call, matching: find.textContaining('Calls still ring while the app is open')), findsOneWidget);
+      await tester.tap(call);
+      await tester.pumpAndSettle();
+      expect((await repository.settings()).categories.firstWhere((c) => c.category == 'call').push, isFalse,
+          reason: 'switching calls off is saved');
+      await tester.tap(call);
+      await tester.pumpAndSettle();
+      expect((await repository.settings()).categories.firstWhere((c) => c.category == 'call').push, isTrue);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-os-note')), 200);
+      expect(find.textContaining('Settings > Notifications > Jawwid'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('notification-settings-category-conversation')));
       await tester.pumpAndSettle();

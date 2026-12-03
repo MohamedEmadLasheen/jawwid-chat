@@ -5640,4 +5640,67 @@ class L10nEn extends L10n {
   @override
   String get billingReviewModeTransferNotice =>
       'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.';
+
+  @override
+  String get myHoursTitle => 'My working hours';
+
+  @override
+  String get myHoursIntro =>
+      'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.';
+
+  @override
+  String get myHoursEmpty =>
+      'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.';
+
+  @override
+  String myHoursZone(String zone) {
+    return 'Times are in $zone.';
+  }
+
+  @override
+  String get myHoursAdd => 'Add hours';
+
+  @override
+  String get myHoursRemove => 'Remove';
+
+  @override
+  String get myHoursPickStart => 'From';
+
+  @override
+  String get myHoursPickEnd => 'Until';
+
+  @override
+  String get myHoursSave => 'Save my hours';
+
+  @override
+  String get myHoursSaved => 'Your working hours are saved.';
+
+  @override
+  String get myHoursEndAfterStart => 'The end must be after the start.';
+
+  @override
+  String get myHoursOverlap => 'Two of your hours overlap on the same day.';
+
+  @override
+  String get chatUnavailable => 'That chat is no longer available.';
+
+  @override
+  String get notificationSettingsLockedWhy =>
+      'Always on here: this carries things you need to act on. To silence it, use your phone\'s notification settings for Jawwid.';
+
+  @override
+  String get notificationSettingsCallsHint =>
+      'Ring and missed-call notifications when Jawwid is closed. Calls still ring while the app is open.';
+
+  @override
+  String get notificationSettingsOsNote =>
+      'Your phone has the last word: if notifications are off for Jawwid in your phone\'s Settings, none of these reach you, whatever is chosen here. Open Settings > Notifications > Jawwid on your phone.';
+
+  @override
+  String get signupOneScreenIntro =>
+      'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.';
+
+  @override
+  String get signupCodeResent =>
+      'A new code is on its way to your e-mail. Your supervisor can also give it to you.';
 }

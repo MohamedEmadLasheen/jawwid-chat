@@ -250,6 +250,34 @@ describe('Schedules › Lessons (move one lesson)', () => {
   })
 })
 
+describe('Schedules › a picker is never silently empty (teacher working hours)', () => {
+  it('adding a lesson for a teacher with no working hours says so, and where to set them', async () => {
+    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
+      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
+    )
+    const dialog = await openRow('Add a lesson')
+    expect(await within(dialog).findByText(/no working hours recorded/i)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('a fully booked teacher lists the next real free times', async () => {
+    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
+      json({ durationMinutes: 30, timezone: 'Africa/Cairo', slots: [], locked: null, reason: 'booked_up', later: ['2026-11-20T16:00:00Z'] }),
+    )
+    const dialog = await openRow('Add a lesson')
+    expect(await within(dialog).findByText(/fully booked for the next two weeks/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Fri 20 Nov 18:00/)).toBeInTheDocument()
+  })
+
+  it('the weekly-time dialog shows the times asked for at registration that are still waiting for hours', async () => {
+    on('GET', /\/learners\/k-1\/schedule-options$/, () =>
+      json({ ...OPTIONS, reason: 'no_hours', requestedTimes: [{ weekday: 2, start: '17:00', durationMinutes: 30 }] }),
+    )
+    const dialog = await openRow('Edit times')
+    expect(await within(dialog).findByTestId('requested-times-waiting')).toHaveTextContent('Tue 17:00')
+  })
+})
+
 describe('Schedules › Add a lesson', () => {
   it('books one extra lesson at a free chip, with the length kept from the weekly times', async () => {
     on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>

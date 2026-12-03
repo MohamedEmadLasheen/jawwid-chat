@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { SignupCodeIssuer } from './signup-code-issuer';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE } from '../platform/tokens';
@@ -85,6 +86,7 @@ export class FamilyIntakeService {
     private readonly lessons: LessonService,
     private readonly scheduling: SchedulingService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Optional() private readonly signupCodes?: SignupCodeIssuer,
   ) {}
 
   /** What the form needs: who the caller enters as, who they may enter for, the teachers. */
@@ -205,13 +207,15 @@ export class FamilyIntakeService {
           after: { supervisorId: owner.supervisorId, learnerIds: learners.map((l) => l.id) }, reason: 'entered by hand (PD-42)',
         });
       }
-      return { replay: false as const, enrolmentId: input.intakeId, familyId, contactId: contact.id, learners };
+      return { replay: false as const, enrolmentId: input.intakeId, familyId, contactId: contact.id, accountId: account?.id ?? null, learners };
     });
 
     if (created.replay) return created.result;
     const schedules = await this.schedule(s, created.learners);
     // The family's private chat with its supervisor exists before anyone writes (owner, 2026-12-03).
     if (owner.supervisorId) await this.conversations.ensureDirects(owner.supervisorId, [created.contactId]);
+    // The parent's sign-up code is issued now, with the registration (owner, 2026-12-04), and e-mailed.
+    if (created.accountId && input.parent.email) await this.signupCodes?.issueAndSend({ id: created.accountId, organizationId: s.org }, input.parent.email);
     return {
       enrolmentId: created.enrolmentId,
       familyId: created.familyId,
@@ -356,6 +360,8 @@ export class FamilyIntakeService {
       });
       return account.id;
     });
+    // A parent entered without an e-mail gets their sign-up code the moment one is recorded.
+    await this.signupCodes?.issueAndSend({ id: accountId, organizationId: s.org }, email);
     return { familyId: family.id, contactId: family.contactId, accountId };
   }
 
@@ -952,18 +958,20 @@ export class FamilyIntakeService {
 
   /** The weekly times, after the transaction, where the teacher is free (best effort, as PD-16). */
   private async schedule(s: Standing, learners: Array<{ id: string; child: IntakeChild }>) {
-    const out: Array<{ learnerId: string; set: boolean; reason: string | null }> = [];
+    const out: Array<{ learnerId: string; set: boolean; reason: string | null; kept: boolean }> = [];
     for (const { id, child } of learners) {
       if (child.schedule.length === 0) continue;
+      const slots = child.schedule.map((x) => ({ weekday: x.weekday, startMinute: minuteOf(x.time), durationMinutes: child.durationMinutes }));
       try {
         const learner = await this.prisma.learner.findUniqueOrThrow({ where: { id } });
-        const slots = child.schedule.map((x) => ({ weekday: x.weekday, startMinute: minuteOf(x.time), durationMinutes: child.durationMinutes }));
         await this.scheduling.applySchedule(s.actor, learner, slots, null, null);
-        out.push({ learnerId: id, set: true, reason: null });
+        out.push({ learnerId: id, set: true, reason: null, kept: false });
       } catch (e) {
         const reason = e instanceof CommError ? e.message : 'the weekly times could not be set';
         this.log.warn(`learner ${id}: weekly times not set: ${reason}`);
-        out.push({ learnerId: id, set: false, reason });
+        // Never lost: kept on the child, and set as soon as the teacher's hours make them possible.
+        const kept = await this.scheduling.saveRequestedTimes({ id, organizationId: s.org }, s.actor.actorId, slots, reason).then(() => true, () => false);
+        out.push({ learnerId: id, set: false, reason, kept });
       }
     }
     return out;
