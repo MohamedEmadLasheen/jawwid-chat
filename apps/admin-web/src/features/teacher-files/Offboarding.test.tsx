@@ -320,3 +320,24 @@ describe('Unsupervised, for the super admin', () => {
     expect(await screen.findByRole('link', { name: 'Assign supervisor' })).toHaveAttribute('href', '/admin/teams?tab=teachers')
   })
 })
+
+describe('the set-up checklist says how to finish each open step', () => {
+  it('the Teachers manager picks the supervisor right on the checklist; other steps open their place', async () => {
+    const user = userEvent.setup()
+    on('GET', /\/teacher-files\/t-1$/, () => json(file({ setup: { ...SETUP, supervisor: false, missing: 8 } })))
+    on('GET', /\/org\/teacher-assignments$/, () =>
+      json({ strictScope: false, unassigned: 1, teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, supervisor: null, assignedAt: null }], supervisors: [{ id: 's-1', name: 'Sara Supervisor' }] }),
+    )
+    on('POST', /\/org\/teachers\/t-1\/supervisor$/, () => json({ teacherId: 't-1', supervisorId: 's-1' }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files/t-1' })
+    const card = await screen.findByRole('region', { name: 'Set-up checklist' })
+    const row = within(card).getByText('Supervisor').closest('li')!
+    await user.click(await within(row).findByRole('combobox', { name: 'Assign a supervisor' }))
+    await user.click(await screen.findByRole('option', { name: 'Sara Supervisor' }))
+    await waitFor(() => expect(calls('POST', /\/org\/teachers\/t-1\/supervisor$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/org\/teachers\/t-1\/supervisor$/)[0]!)).toMatchObject({ supervisorId: 's-1' })
+    // The leave allowance step opens the Leave tab.
+    await user.click(within(within(card).getByText('Leave allowance for this year').closest('li')!).getByRole('button', { name: 'Open Leave' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Leave/, pressed: true })).toBeInTheDocument())
+  })
+})

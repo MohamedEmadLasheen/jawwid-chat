@@ -114,6 +114,7 @@ export const T = {
   },
   managesAnother: { en: 'runs another department', ar: 'يدير قسمًا آخر' },
   setupPendingTag: { en: 'setup pending', ar: 'بانتظار الإعداد' },
+  newDepartment: { en: 'New department', ar: 'قسم جديد' },
   createDepartment: { en: 'Create department and assign manager', ar: 'إنشاء القسم وتعيين المدير' },
   createDepartmentTitle: { en: 'New department — {name}', ar: 'قسم جديد — {name}' },
   departmentName: { en: 'Department name', ar: 'اسم القسم' },
@@ -249,7 +250,12 @@ export const DEPARTMENT_LABEL: Record<DepartmentKind, Pair> = {
   operations: { en: 'Operations', ar: 'العمليات' },
   teachers: { en: 'Teachers', ar: 'المعلمون' },
   sales: { en: 'Sales', ar: 'المبيعات' },
+  general: { en: 'Department', ar: 'قسم' },
 }
+
+/** A department's name: a core kind in the language of the screen, a department of the super admin's own by the name he gave it. */
+export const departmentName = (tx: (p: Pair) => string, d: { kind: DepartmentKind; displayName: string }): string =>
+  d.kind === 'general' ? d.displayName : tx(DEPARTMENT_LABEL[d.kind])
 
 export const POSITION_LABEL: Record<Position, Pair> = {
   supervisor: { en: 'Supervisor', ar: 'مشرف' },

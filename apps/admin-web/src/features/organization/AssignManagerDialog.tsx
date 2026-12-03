@@ -36,7 +36,7 @@ export function AssignManagerDialog({
   department: Department | null
   departments: Department[]
   onClose: () => void
-  onDone: (managerName: string) => void
+  onDone: (managerName: string, departmentName?: string) => void
 }) {
   const tx = useCopy()
   const { locale } = useI18n()
@@ -44,7 +44,7 @@ export function AssignManagerDialog({
   const accounts = useStaffAccounts()
   const assign = useSetDepartmentManager()
   const creating = department === null
-  const [displayName, setDisplayName] = useState(DEPARTMENT_LABEL[kind].ar)
+  const [displayName, setDisplayName] = useState(kind === 'general' ? '' : DEPARTMENT_LABEL[kind].ar)
   const [managerId, setManagerId] = useState('')
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
@@ -55,14 +55,20 @@ export function AssignManagerDialog({
   const candidates = (accounts.data?.accounts ?? []).filter(
     (a) => a.tier === 'manager' && ELIGIBLE_STATUS.has(a.status) && a.staffId !== department?.manager?.id,
   )
-  const name = tx(DEPARTMENT_LABEL[kind])
+  const name = kind === 'general' ? (department?.displayName ?? tx(T.newDepartment)) : tx(DEPARTMENT_LABEL[kind])
 
   const save = () => {
     setTouched(true)
     if (!managerId || !reason.trim() || (creating && !displayName.trim()) || assign.isPending) return
     assign.mutate(
-      { kind, displayName: creating ? displayName.trim() : department.displayName, managerId, reason: reason.trim() },
-      { onSuccess: () => onDone(candidates.find((c) => c.staffId === managerId)?.name ?? '') },
+      {
+        kind,
+        displayName: creating ? displayName.trim() : department.displayName,
+        managerId,
+        reason: reason.trim(),
+        ...(kind === 'general' && department ? { departmentId: department.id } : {}),
+      },
+      { onSuccess: () => onDone(candidates.find((c) => c.staffId === managerId)?.name ?? '', creating ? displayName.trim() : department.displayName) },
     )
   }
 

@@ -137,6 +137,16 @@ class _SettingsList extends ConsumerWidget {
           child: Text(l10n.notificationSettingsCategoriesBody, style: TextStyle(color: tokens.colorTextSecondary)),
         ),
         for (final c in settings.categories)
+          // A locked category (calls, lessons, payments, tasks, system) is always on: it reads as "on", not as a
+          // greyed-out switch that looks broken.
+          if (c.locked)
+            ListTile(
+              key: ValueKey('notification-settings-category-${c.category}'),
+              title: Text(_categoryName(l10n, c.category)),
+              subtitle: Text(l10n.notificationSettingsLocked),
+              trailing: Icon(Icons.check_circle, color: tokens.colorTextSecondary),
+            )
+          else
           SwitchListTile(
             key: ValueKey('notification-settings-category-${c.category}'),
             title: Text(_categoryName(l10n, c.category)),
