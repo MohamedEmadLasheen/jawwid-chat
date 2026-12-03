@@ -701,7 +701,12 @@ function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: 
                 onChange={setSlot}
                 label={tx(TR.time)}
                 loading={slots.isLoading}
-                emptyText={tx(TR.noSlots)}
+                emptyText={
+                  slots.data?.reason === 'no_hours' ? tx(TR.noSlotsNoHours)
+                  : slots.data?.reason === 'booked_up' ? tx(TR.noSlotsBookedUp).replace('{times}', (slots.data.later ?? []).map(timeLabel).join(' · '))
+                  : slots.data?.reason === 'no_free_time' ? tx(TR.noSlotsOther)
+                  : tx(TR.noSlots)
+                }
                 formatTime={timeLabel}
               />
             )}

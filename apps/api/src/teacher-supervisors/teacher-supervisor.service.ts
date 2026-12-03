@@ -193,6 +193,9 @@ export class TeacherSupervisorService implements OnModuleInit, OnApplicationBoot
       for (const id of changed.reseated) this.revocation.leaveConversation([changed.previous], id);
       await this.revocation.confirmRevoked();
     }
+    // The private chat between the teacher and her supervisor exists once she is assigned -- the
+    // supervisor is a MEMBER of it, so replying never depends on who wrote first.
+    if (supervisorId) await this.conversations.ensureDirects(supervisorId, [teacher.id]);
     return { teacherId: teacher.id, supervisorId };
   }
 

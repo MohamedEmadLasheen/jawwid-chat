@@ -222,9 +222,13 @@ void main() {
     testWidgets('settings: an operational kind is always on; a chat can be switched off', (tester) async {
       await pump(tester, const NotificationSettingsScreen());
       await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-category-conversation')), 200);
-      final lesson = tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-settings-category-lesson')));
-      expect(lesson.value, isTrue);
-      expect(lesson.onChanged, isNull);
+      // An always-on kind is not a greyed-out switch (it looked broken): it says "Always on" with a tick.
+      final lesson = find.byKey(const ValueKey('notification-settings-category-lesson'));
+      expect(tester.widget(lesson), isA<ListTile>());
+      expect(find.descendant(of: lesson, matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      final call = find.byKey(const ValueKey('notification-settings-category-call'));
+      await tester.scrollUntilVisible(call, 200);
+      expect(tester.widget(call), isA<ListTile>(), reason: 'Calls is always on, shown as such');
 
       await tester.tap(find.byKey(const ValueKey('notification-settings-category-conversation')));
       await tester.pumpAndSettle();

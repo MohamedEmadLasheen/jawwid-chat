@@ -41,6 +41,7 @@ class RealtimeKeeper {
     required CallRealtimeClient client,
     required TokenProvider tokens,
     this.firstWait = const Duration(seconds: 2),
+    this.connectingWait = const Duration(seconds: 15),
     this.longestWait = const Duration(seconds: 60),
     Random? random,
   })  : _client = client,
@@ -51,6 +52,9 @@ class RealtimeKeeper {
   final TokenProvider _tokens;
   final Random _random;
   final Duration firstWait;
+
+  /// How long a connection may stay `connecting` before it is replaced.
+  final Duration connectingWait;
   final Duration longestWait;
 
   StreamSubscription<CallRealtimeState>? _states;
@@ -58,6 +62,8 @@ class RealtimeKeeper {
   int _attempts = 0;
   bool _paused = false;
   bool _trying = false;
+  Timer? _stuck;
+  DateTime? _pausedAt;
   bool _disposed = false;
 
   /// The wait before try [attempt] (0-based): doubling from [first], at most
@@ -87,8 +93,14 @@ class RealtimeKeeper {
         _attempts = 0;
         _cancel();
       case CallRealtimeState.connecting:
+        // In hand -- unless it never finishes: a connection stuck here is replaced.
+        _cancel();
+        _stuck = Timer(connectingWait, () {
+          _stuck = null;
+          if (!_disposed && !_paused && _client.state == CallRealtimeState.connecting) unawaited(_client.restart());
+        });
       case CallRealtimeState.idle:
-        // In hand, or not started: nothing to add.
+        // Not started: nothing to add.
         _cancel();
       case CallRealtimeState.unauthorized:
       case CallRealtimeState.disconnected:
@@ -130,6 +142,7 @@ class RealtimeKeeper {
   /// The app went to the background: nothing runs there.
   void pause() {
     _paused = true;
+    _pausedAt = DateTime.now();
     _cancel();
   }
 
@@ -138,12 +151,21 @@ class RealtimeKeeper {
     if (_disposed) return;
     _paused = false;
     _cancel();
-    if (_down) unawaited(_try());
+    final away = _pausedAt == null ? Duration.zero : DateTime.now().difference(_pausedAt!);
+    _pausedAt = null;
+    if (_down) {
+      unawaited(_try());
+    } else if (away >= const Duration(seconds: 30) || _client.state == CallRealtimeState.connecting) {
+      // Back after a while, "connected" may be a socket the system closed in the background.
+      unawaited(_client.restart());
+    }
   }
 
   void _cancel() {
     _timer?.cancel();
     _timer = null;
+    _stuck?.cancel();
+    _stuck = null;
   }
 
   void dispose() {

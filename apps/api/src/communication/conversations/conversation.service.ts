@@ -1044,7 +1044,7 @@ export class ConversationService {
     const ordered = [...learners].sort((a, b) => request.learnerIds.indexOf(a.id) - request.learnerIds.indexOf(b.id));
     const title = request.title ?? familyGroupTitle(teachers.map((t) => t.name), ordered.map((l) => l.name));
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await this.assertActorLive(tx, actor);
       const conv = await tx.conversation.create({
         data: {
@@ -1094,6 +1094,28 @@ export class ConversationService {
       });
       return conv;
     });
+    // Every parent in the group has a 1:1 with the supervisor before anyone writes (owner, 2026-12-03).
+    await this.ensureDirects(supervisorId, contacts.map((c) => c.id));
+    return created;
+  }
+
+  /**
+   * Opens (idempotently, by direct_key) the 1:1 between one staff member and each given contact. Never
+   * throws: a pair the policy refuses is skipped, and the caller's own work stands.
+   */
+  async ensureDirects(staffId: string, contactIds: readonly string[]): Promise<number> {
+    let opened = 0;
+    for (const contactId of contactIds) {
+      try {
+        const key = ConversationService.directKey(staffId, contactId);
+        if (await this.prisma.conversation.findUnique({ where: { directKey: key }, select: { id: true } })) continue;
+        await this.getOrCreateDirect(staffId, contactId);
+        opened += 1;
+      } catch {
+        /* refused by policy or already racing: the pair simply has no 1:1 yet */
+      }
+    }
+    return opened;
   }
 
   /**
@@ -1341,7 +1363,6 @@ export class ConversationService {
     const newcomer = await tx.staff.findUnique({ where: { id: newSupervisorId }, select: { name: true, organizationId: true } });
     const contacts = await tx.contact.findMany({ where: { familyId, isActive: true }, select: { id: true } });
     for (const contact of contacts) {
-      let hadOld = false;
       for (const oldId of oldSupervisorIds) {
         if (oldId === newSupervisorId) continue;
         const direct = await tx.conversation.findUnique({
@@ -1349,7 +1370,6 @@ export class ConversationService {
           select: { id: true, archivedAt: true },
         });
         if (!direct || direct.archivedAt) continue;
-        hadOld = true;
         const stillTheirs = (
           await tx.$queryRaw<Array<{ ok: boolean }>>`
             SELECT chat.supervises_a_child_of(${oldId}::uuid, ${familyId}::uuid) AS ok`
@@ -1388,7 +1408,8 @@ export class ConversationService {
         evictions.push({ conversationId: direct.id, removed });
         transferred += 1;
       }
-      if (!hadOld || !newcomer) continue;
+      // A first assignment opens the family's 1:1 too: it exists before anyone writes (owner, 2026-12-03).
+      if (!newcomer) continue;
       const key = ConversationService.directKey(contact.id, newSupervisorId);
       if (await tx.conversation.findUnique({ where: { directKey: key }, select: { id: true } })) continue;
       const conv = await tx.conversation.create({

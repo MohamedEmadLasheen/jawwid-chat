@@ -104,3 +104,18 @@ handover is taken back by hand; nothing returns by itself on the due date.
 Tests: `apps/api/test/integration/manager-runs-department-e2e.spec.ts` (4 supervisors × 50 families, 2 substitutes, a
 specialist, whole/split/shared/self handovers, take-backs, privacy, suspend/reactivate) and
 `apps/admin-web/src/features/organization/BookHandover.test.tsx`.
+
+## Departments of the super admin's own (2026-12-03)
+
+Organization -> Structure -> **New department** (super admin only): any name, a manager, then supervisors and
+substitutes placed from the department's sheet. The department's kind is stored as `general:<slug>`
+(migration `20261203100000`); any number may exist. It has **no built-in workflow and no tier-default access**
+(the M2 rule, `chat.is_core_department_kind`): its manager and people hold only what the super admin grants them as
+roles. A manager of such a department therefore cannot add accounts by default; whether he should is the owner's decision.
+The cover / backup link and the book handover remain Operations' (PD-33).
+
+## Private chats exist before anyone writes (2026-12-03)
+
+The 1:1 between a supervisor and each messaging parent is opened with the relationship: first supervisor assignment,
+family intake, family group, a teacher's supervisor assignment (`ConversationService.ensureDirects`, idempotent by
+`direct_key`). Families set up before this release: `node dist/cli/direct-chats-backfill.js` (dry run) then `--apply`.

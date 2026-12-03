@@ -176,6 +176,24 @@ void main() {
     expect(tokens.refreshes, 0);
   });
 
+  test('a connection stuck in "connecting" is replaced after a while, without leaving the screen', () async {
+    keeper.dispose();
+    keeper = RealtimeKeeper(
+      client: client,
+      tokens: tokens,
+      firstWait: const Duration(milliseconds: 10),
+      longestWait: const Duration(milliseconds: 40),
+      connectingWait: const Duration(milliseconds: 40),
+      random: Random(7),
+    )..start();
+    socket.moveTo(RealtimeSocketState.disconnected);
+    socket.moveTo(RealtimeSocketState.connecting);
+    await _run(5);
+    expect(socket.connects, hasLength(1));
+    await _until(() => socket.connects.length == 2);
+    expect(socket.connects, hasLength(2), reason: 'the stuck connection was replaced by a fresh one');
+  });
+
   test('a reconnect with no call active leaves call state alone: no call event, nothing delivered twice', () async {
     final events = <CallEvent>[];
     client.events.listen(events.add);
