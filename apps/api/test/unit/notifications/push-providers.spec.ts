@@ -176,6 +176,18 @@ describe('APNs', () => {
     expect(aps.alert).toEqual({ title: 'Incoming call', body: 'Call from teacher_c' });
   });
 
+  it('a message alert carries its conversation as the thread id, so iOS stacks one chat per group', async () => {
+    const transport = apnsTransport({ sent: [{ device: 'd' }] });
+    const provider = new ApnsPushProvider(apnsConfig, transport as never);
+
+    await provider.send(
+      message({ platform: 'ios', data: { eventType: 'message_published', notificationId: 'n', conversationId: 'conv-7' } }),
+    );
+
+    const aps = (transport.calls[0]!.notification as { aps: Record<string, unknown> }).aps;
+    expect(aps['thread-id']).toBe('conv-7');
+  });
+
   for (const reason of [
     'BadDeviceToken',
     'Unregistered',

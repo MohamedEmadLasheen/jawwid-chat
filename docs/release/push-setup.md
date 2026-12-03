@@ -89,7 +89,7 @@ The two ids differ (`jawwid_chat` and `jawwidChat`), so don't copy one platform'
 |---|---|
 | `aps-environment` in `ios/Runner/Runner.entitlements` (Debug, Profile) | `development` |
 | `aps-environment` in `ios/Runner/RunnerRelease.entitlements` (Release) | `production` |
-| `UIBackgroundModes` in `Info.plist` | `voip`, `remote-notification`, `audio` |
+| `UIBackgroundModes` in `Info.plist` | `voip`, `audio` (no `remote-notification`: iOS alert pushes need no background mode; LR-24) |
 | Installed provisioning profile | "iOS Team Provisioning Profile: com.jawwid.jawwidChat", team `KX683HAR3Y`, `aps-environment = development`, expires 2027-10-17, includes the owner's iPhone 16 Pro Max |
 | Signing identities on this Mac | 2 valid "Apple Development" identities |
 
@@ -146,3 +146,29 @@ Also check the parent's Arabic (family language `ar`) and English wording.
 - Put any of them in `qa.env`, `compose.yml`, a brief, a log or a chat message.
 - Grant the FCM service account more than the one role.
 - Point a development build at `APNS_PRODUCTION=true`.
+
+## 5. Where each credential lives (2026-12-03: Firebase and the APNs key exist)
+
+None of these files is ever committed (`.gitignore` covers each). Keep the originals in a folder outside the
+repository (the owner's Mac: `~/.jawwid-secrets/`, mode 700, files 600).
+
+| File | Goes | How |
+|---|---|---|
+| `google-services.json` (Android app `com.jawwid.jawwid_chat`) | `android/app/google-services.json` for local builds | ignored by git. Release CI gets it from the `store-release` environment secret `GOOGLE_SERVICES_JSON_BASE64` (`base64 < google-services.json`) |
+| `GoogleService-Info.plist` (iOS `com.jawwid.jawwidChat`) | `ios/Runner/GoogleService-Info.plist` | ignored by git. iOS push goes **straight through APNs**; the app has no Firebase SDK on iOS, so the plist is not read today. It is there for a later Firebase iOS feature |
+| Firebase Admin service-account key (`jawwid-firebase-adminsdk-*.json`) | server env `FCM_SERVICE_ACCOUNT_JSON` (the whole JSON, as a secret) and `FCM_PROJECT_ID` (variable: the `project_id`) | GitHub Environments `staging` and `production` -> `.do/app.*.yaml` -> the `api` and `worker` services |
+| APNs key `AuthKey_<KEYID>.p8` | server env `APNS_PRIVATE_KEY` (the PEM text, as a secret), plus variables `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` | the same environments. `APNS_PRODUCTION` is fixed by the workflows (`false` staging, `true` production) |
+
+Set them from the key files without printing them (run in Terminal, once per environment):
+
+```
+gh secret set FCM_SERVICE_ACCOUNT_JSON --env production < ~/.jawwid-secrets/fcm-service-account.json
+gh secret set APNS_PRIVATE_KEY --env production < ~/.jawwid-secrets/AuthKey_<KEYID>.p8
+gh variable set FCM_PROJECT_ID --env production --body '<project_id>'
+gh variable set APNS_KEY_ID --env production --body '<KEYID>'
+gh variable set APNS_TEAM_ID --env production --body 'KX683HAR3Y'
+gh variable set APNS_BUNDLE_ID --env production --body 'com.jawwid.jawwidChat'
+```
+
+A production API refuses to start with either transport missing, so set all seven before the next deploy. Leave
+`APNS_VOIP_ENABLED` unset until an iPhone call ring is verified.

@@ -96,6 +96,9 @@ export class ApnsPushProvider implements PushProvider {
       notification.alert = { title: message.title, body: message.body };
       notification.sound = 'default';
       notification.payload = { ...message.data };
+      // One stack per conversation on the lock screen: iOS groups banners by thread id.
+      const thread = message.data.conversationId;
+      if (typeof thread === 'string' && thread.length > 0) notification.threadId = thread;
     }
 
     let responses;
