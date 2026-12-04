@@ -82,6 +82,8 @@ export function useOp<TArgs>(fn: (args: TArgs) => Promise<unknown>) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: opsKeys.all })
       void qc.invalidateQueries({ queryKey: ['stats'] })
+      // Working hours saved here feed the trial picker too: never keep an empty answer cached from before.
+      void qc.invalidateQueries({ queryKey: ['trials', 'slots'] })
     },
   })
 }

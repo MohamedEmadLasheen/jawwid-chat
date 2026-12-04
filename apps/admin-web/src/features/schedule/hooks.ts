@@ -112,6 +112,8 @@ export function useSetWorkPattern(teacherId: string) {
       qc.setQueryData(calendarKeys.patterns(teacherId), data)
       void qc.invalidateQueries({ queryKey: calendarKeys.all })
       void qc.invalidateQueries({ queryKey: ['lessons-ops'] })
+      // Bookable hours may have changed: the trial picker must not keep an empty answer it cached.
+      void qc.invalidateQueries({ queryKey: ['trials', 'slots'] })
     },
   })
 }

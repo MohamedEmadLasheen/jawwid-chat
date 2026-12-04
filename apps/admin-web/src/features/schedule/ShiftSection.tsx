@@ -138,7 +138,8 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
         category,
         timezone,
         validFrom,
-        ...(shift ? { windows, applyToAvailability: apply && startsToday } : {}),
+        // A future shift sends no choice: the server also makes it the bookable hours when the teacher has none yet.
+        ...(shift ? { windows, ...(startsToday ? { applyToAvailability: apply } : {}) } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       },
       { onSuccess: onClose, onError: (e) => setProblem(describeScheduleError(e, locale)) },

@@ -217,8 +217,8 @@ export const S = {
     ar: 'تعرض أدوات حجز الحصص التجريبية والتعويضية والنقل أوقات الحجز. اتركه مفعّلًا ما لم يُحجز المعلم خارج الشيفت.',
   },
   applyLater: {
-    en: 'Bookable hours change at once: set them on the first day of this shift (Schedules tab).',
-    ar: 'تتغير أوقات الحجز فورًا: اضبطها في أول يوم من هذا الشيفت (تبويب الجداول).',
+    en: 'Bookable hours change at once, so for a teacher who already has hours they are set on the first day of this shift (Schedules tab). A teacher with no bookable hours yet gets this shift as their bookable hours now.',
+    ar: 'تتغير أوقات الحجز فورًا، لذا فهي تُضبط في أول يوم من هذا الشيفت للمعلم الذي لديه أوقات بالفعل (تبويب الجداول). أما المعلم الذي ليست لديه أوقات حجز بعد فيصبح هذا الشيفت أوقات حجزه الآن.',
   },
   reason: { en: 'Reason (optional)', ar: 'السبب (اختياري)' },
   save: { en: 'Save', ar: 'حفظ' },

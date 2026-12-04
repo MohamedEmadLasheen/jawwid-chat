@@ -49,6 +49,7 @@ import { StaffProfileModule } from '../../src/staff-profile/staff-profile.module
 import { TeacherSupervisorModule } from '../../src/teacher-supervisors/teacher-supervisor.module';
 import { buildGraph, truncate } from './harness';
 import { LessonService } from '../../src/lessons/lesson.service';
+import { CalendarModule } from '../../src/calendar/calendar.module';
 import { ScheduledCallService } from '../../src/scheduled-calls/scheduled-call.service';
 import { addLesson } from './lesson-fixture';
 
@@ -182,7 +183,7 @@ beforeAll(async () => {
     imports: [
       PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
       WhiteboardModule, BillingModule, ScheduledCallModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
-      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, TeacherSupervisorModule,
+      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, TeacherSupervisorModule, CalendarModule,
     ],
   })
     .overrideProvider(FIRST_LOGIN_MAILER)
@@ -462,5 +463,87 @@ describe('5. the managers: Teachers, Sales, Operations and Marketing each run th
     expect((await as(owner, 'POST', `/org/departments/${dept.marketing}/members`, { staffId: marketingSup.staffId, position: 'supervisor', reason: 'journeys' })).status).toBe(201);
     const structure = await as(owner, 'GET', '/org/structure');
     expect((structure.json.departments as any[]).some((d) => d.displayName === 'Marketing' && d.kind === 'general')).toBe(true);
+  });
+});
+
+describe('6. THE TRIAL PICKER shows real bookable times for hours entered by every means, and says so when there are none', () => {
+  /** Slots the Sales picker offers for a teacher; and the first of them is accepted when the trial is SAVED. */
+  async function pickerOffersAndSaves(teacher: Person, label: string) {
+    const picker = await as(salesMember, 'GET', `/trials/slots?teacherId=${teacher.id}&durationMinutes=30`);
+    expect({ label, status: picker.status }).toEqual({ label, status: 200 });
+    expect({ label, reason: picker.json.reason }).toEqual({ label, reason: null });
+    const slots = picker.json.slots as string[];
+    expect({ label, offered: slots.length > 0 }).toEqual({ label, offered: true });
+    // What the picker offered is accepted by the save (the other half of "the picker showed it unavailable").
+    const booked = await as(salesMember, 'POST', '/trials', { students: [{ name: `QA Trial ${label}` }], teacherId: teacher.id, startsAt: slots[0], durationMinutes: 30 });
+    expect({ label, status: booked.status, code: booked.code }).toEqual({ label, status: 201, code: undefined });
+  }
+  const none = async (label: string) => {
+    const t = await newTeacher(label, null);
+    const picker = await as(salesMember, 'GET', `/trials/slots?teacherId=${t.id}&durationMinutes=30`);
+    expect(picker.json.slots).toEqual([]);
+    expect(picker.json.reason).toBe('no_hours');
+    return t;
+  };
+
+  it('a teacher with NO hours: the picker says there are no hours (never a silent empty list)', async () => {
+    await none('picker-none');
+  });
+
+  it('hours entered by the TEACHER in Settings', async () => {
+    await pickerOffersAndSaves(await newTeacher('picker-self', ALL_WEEK), 'teacher');
+  });
+
+  it.each([['Teachers supervisor'], ['Teachers manager'], ['super admin']])('hours entered in Admin Web by the %s', async (who) => {
+    const t = await none(`picker-${who.replace(/\s/g, '-')}`);
+    const by = who === 'Teachers supervisor' ? teachersSup : who === 'Teachers manager' ? teachersMgr : owner;
+    const saved = await as(by, 'POST', `/teachers/${t.id}/availability`, { timezone: 'Africa/Cairo', windows: ALL_WEEK });
+    expect({ who, status: saved.status, code: saved.code }).toEqual({ who, status: 201, code: undefined });
+    await pickerOffersAndSaves(t, who);
+  });
+
+  it('a FIRST shift starting on a later day also becomes the bookable hours (it used to leave the picker empty)', async () => {
+    const t = await none('picker-future-shift');
+    const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const set = await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later });
+    expect({ status: set.status, code: set.code }).toEqual({ status: 201, code: undefined });
+    await pickerOffersAndSaves(t, 'first shift, later start');
+  });
+
+  it('a later shift does NOT replace hours the teacher already has (they change on its first day)', async () => {
+    const t = await newTeacher('picker-keeps-hours', [{ weekday: 2, start: '10:00', end: '12:00' }]);
+    const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    expect((await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later })).status).toBe(201);
+    expect((await as(teachersMgr, 'GET', `/teachers/${t.id}/availability`)).json.windows).toEqual([{ weekday: 2, start: '10:00', end: '12:00' }]);
+  });
+});
+
+describe('7. THE REPORT BUTTON: who is offered it, and that it files a real report', () => {
+  it('the lesson\'s teacher is offered "report" once the lesson has started; the parent never is; filing it removes the offer', async () => {
+    const teacher = await newTeacher('report-teacher', ALL_WEEK);
+    const { parent, learnerIds } = await registerAndSignUp(opsSup, 'report-parent', ['QA Report Kid'], teacher);
+    const start = new Date(Date.now() - 2 * 3_600_000);
+    const lesson = await addLesson({ prisma: g.prisma, conversations: g.conversations }, lessonSvc(), owner.staffId!, {
+      learnerId: learnerIds[0]!, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 30 * 60_000).toISOString(),
+    });
+    const offered = async (who: Person) => {
+      const r = await as(who, 'GET', `/lessons/${lesson.id}`);
+      return { status: r.status, acts: (r.json.acts ?? []) as string[] };
+    };
+
+    // The teacher's schedule row carries the button because the server offers the report.
+    const mine = await as(teacher, 'GET', '/lessons');
+    expect(mine.status).toBe(200);
+    expect((mine.json.lessons as any[]).find((l) => l.id === lesson.id)?.acts).toContain('report');
+    expect(await offered(teacher)).toMatchObject({ status: 200, acts: expect.arrayContaining(['report']) });
+    // The family is shown no report button.
+    const family = await offered(parent);
+    expect(family.acts).not.toContain('report');
+
+    // Tapping it files a real report, which the family then reads; afterwards nothing is owed.
+    const filed = await as(teacher, 'POST', `/lessons/${lesson.id}/report`, { covered: 'Surat al-Ikhlas', homework: 'revise', note: 'private note' });
+    expect({ status: filed.status, code: filed.code }).toEqual({ status: 201, code: undefined });
+    expect((await offered(teacher)).acts).not.toContain('report');
+    expect(await g.prisma.lessonReport.count({ where: { lessonId: lesson.id } })).toBe(1);
   });
 });
