@@ -66,13 +66,20 @@ async function superAdmin(): Promise<string> {
 }
 
 describe('D1 -- whoever starts a call must be on it (no phantom calls)', () => {
-  it('the department manager, an ACTIVE backup and the super admin may read and send in the 1:1, but not start a call in it', async () => {
+  it('the ACTIVE backup reads and sends in the 1:1; the manager and the super admin read it only; none may start a call in it', async () => {
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const owner = await superAdmin();
     for (const staff of [s.managerId, s.otherAdminId, owner]) {
-      // In scope: they may read and write...
-      const sent = await g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() });
-      expect(sent.moderation).toBe('published');
+      // In scope: the ACTIVE backup reads and writes (it covers). The manager and the super admin READ a private chat between
+      // two other people but never write into it (owner, 2026-12-05).
+      if (staff === s.otherAdminId) {
+        const sent = await g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() });
+        expect(sent.moderation).toBe('published');
+      } else {
+        await expect(
+          g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() }),
+        ).rejects.toMatchObject({ code: CommErrorCode.NOT_CONVERSATION_MEMBER });
+      }
       // ...but a call they are not on is refused, and nothing is created or rung.
       const before = await footprint();
       expect(await refusal(g.calls.start(direct, staff))).toEqual({ code: CommErrorCode.NOT_CONVERSATION_MEMBER, status: 403 });

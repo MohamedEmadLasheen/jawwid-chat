@@ -51,10 +51,10 @@ describe('staff replies are gated on the PD-8 scope basis (on_duty() decides not
     expect((await authz.canSend(admin('x'), conversation(), member(admin('x')), internal, NOW)).allowed).toBe(false);
   });
 
-  it('a department manager may act on their department', async () => {
+  it('a department manager may act on their department (in a group; a private direct chat is read, never written)', async () => {
     const authz = authzWithOnDuty('someone-else');
-    const d = await authz.canSend(manager(), conversation(), null, customer, NOW);
-    expect(d.allowed).toBe(true);
+    expect((await authz.canSend(manager(), studentGroup(), null, customer, NOW)).allowed).toBe(true);
+    expect((await authz.canSend(manager(), conversation(), null, customer, NOW)).allowed).toBe(false);
   });
 
   it('stickiness grants nothing: the admin who last replied keeps the conversation only while in scope', async () => {

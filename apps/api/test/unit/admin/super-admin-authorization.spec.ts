@@ -23,6 +23,7 @@ import {
   authzWithOnDuty,
   authzWithScope,
   conversation,
+  studentGroup,
   financeStaff,
   manager,
   parent,
@@ -97,10 +98,18 @@ describe('super_admin takes part in conversations (PD-8, owner decision 2026-10-
     expect(authz.canOpenDirect(superAdmin(), parent(), false).allowed).toBe(false);
   });
 
-  it('sends as a step-in, attributed ASSIST', async () => {
+  it('sends as a step-in, attributed ASSIST (in a group)', async () => {
     const scoped = authzWithScope({ 'super-1': StaffAccessBasis.SUPER_ADMIN });
-    const d = await scoped.canSend(superAdmin(), conversation(), null, { visibility: 'customer' }, new Date());
+    const d = await scoped.canSend(superAdmin(), studentGroup(), null, { visibility: 'customer' }, new Date());
     expect(d.allowed).toBe(true);
     if (d.allowed) expect(d.onBehalfMode).toBe('assist');
+  });
+
+  it('reads a private direct chat between two other people but is refused when it writes in it (2026-12-05)', async () => {
+    const scoped = authzWithScope({ 'super-1': StaffAccessBasis.SUPER_ADMIN });
+    expect(scoped.canRead(superAdmin(), conversation(), null, true).allowed).toBe(true);
+    const d = await scoped.canSend(superAdmin(), conversation(), null, { visibility: 'customer' }, new Date());
+    expect(d.allowed).toBe(false);
+    if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
   });
 });
