@@ -56,7 +56,8 @@ abstract final class ChatFeed {
   static bool _passes(Conversation conversation, ChatFilter filter) =>
       switch (filter) {
         ChatFilter.all => true,
-        ChatFilter.unread => conversation.hasUnread,
+        // Other people's private chats are not the viewer's to answer: they never count as unread for them.
+        ChatFilter.unread => conversation.hasUnread && !conversation.isObserved,
         ChatFilter.groups => conversation.kind == ConversationKind.studentGroup,
         ChatFilter.favorites => conversation.isPinned,
         ChatFilter.starred => false,

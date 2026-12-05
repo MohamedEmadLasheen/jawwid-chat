@@ -5703,4 +5703,28 @@ class L10nEn extends L10n {
   @override
   String get signupCodeResent =>
       'A new code is on its way to your e-mail. Your supervisor can also give it to you.';
+
+  @override
+  String get conversationObservedTag =>
+      'Read only · someone else\'s private chat';
+
+  @override
+  String get conversationObservedBanner =>
+      'You are reading this private chat. It is not yours: only its two members can write in it.';
+
+  @override
+  String get messageNotMember =>
+      'Not sent: only the members of this private chat can write in it';
+
+  @override
+  String get reportNoneOwed =>
+      'No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).';
+
+  @override
+  String get groupChildRequestedWaiting =>
+      'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.';
+
+  @override
+  String get notificationSettingsOpenPhone =>
+      'Open this app\'s notification settings on your phone';
 }

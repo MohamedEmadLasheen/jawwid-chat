@@ -175,6 +175,27 @@ abstract final class WireMappers {
   /// title, so before this every direct row (Parent<->Admin, Teacher<->Admin, a PD-6-era
   /// Teacher<->Parent one) rendered as an empty name with a "?" avatar. Empty only when
   /// the payload names nobody else -- the viewer is excluded by actor id.
+  /// A direct conversation whose members the server listed and the viewer is NOT among: the viewer reads someone else's
+  /// private chat (the owner, a manager). Never true for a group, and never when the members were not listed (then it is
+  /// unknown, and the chat is treated as the viewer's own, as before).
+  static bool isObservedDirect(Map<String, Object?> json, String viewerActorId) {
+    if (json['type'] != 'direct' || viewerActorId.isEmpty) return false;
+    final members = json['members'];
+    if (members is! List || members.isEmpty) return false;
+    return !members.any((m) => m is Map && m['actorId'] == viewerActorId);
+  }
+
+  /// "A ↔ B": the two people of a chat the viewer only reads, whatever title the server gave it.
+  static String observedTitle(Map<String, Object?> json) {
+    final names = <String>[];
+    for (final entry in (json['members'] as List)) {
+      if (entry is! Map) continue;
+      final name = _nonEmpty(entry['displayName']);
+      if (name != null) names.add(name);
+    }
+    return names.isEmpty ? (_nonEmpty(json['title']) ?? '') : names.join(' ↔ ');
+  }
+
   static String conversationTitle(
     Map<String, Object?> json, {
     String viewerActorId = '',
@@ -275,6 +296,7 @@ abstract final class WireMappers {
 
     final kind = conversationKind(json['type'] as String?, members: json['members']);
     final learnerRef = WireMappers.learner(json['learner']);
+    final observed = isObservedDirect(json, viewerActorId);
 
     return Conversation(
       id: json['id']! as String,
@@ -286,7 +308,7 @@ abstract final class WireMappers {
           // The group's picture: its one child's photo -- family groups too,
           // which link their child without naming a learner on the row.
           : _nonEmpty(json['avatarUrl']) ?? learnerRef?.avatarUrl,
-      title: conversationTitle(json, viewerActorId: viewerActorId),
+      title: observed ? observedTitle(json) : conversationTitle(json, viewerActorId: viewerActorId),
       // Both from the DTO. They used to be parameters this mapper's caller had
       // to supply, because the payload carried neither — which meant the child
       // sections and the unread badge worked against fixtures and were blank
@@ -321,7 +343,8 @@ abstract final class WireMappers {
       // with CONVERSATION_ARCHIVED. So is a direct teacher<->parent conversation: PD-7
       // (2026-10-14) forbids that channel again, and one left over from the PD-6 window is
       // history -- the backend refuses every send into it with BR1_TEACHER_PARENT_DIRECT.
-      isReadOnly: archivedAt != null || kind == ConversationKind.teacherParentDirect,
+      isReadOnly: archivedAt != null || kind == ConversationKind.teacherParentDirect || observed,
+      isObserved: observed,
       isTeacherSupervision: json['type'] == Wire.conversationTeacherSupervision,
       isTrialGroup: json['type'] == Wire.conversationTrialGroup,
       // Sales sees every teacher's trial group; the server's title (the teacher's name)

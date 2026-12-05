@@ -13,7 +13,23 @@ export const isGroup = (c: Pick<ChatConversation, 'type'>) => c.type !== 'direct
  * else its kind. A title the server gave is shown as given; a name composed
  * here joins the people with the UI language's own separator.
  */
+/**
+ * A private (1:1) chat the viewer READS but is not a member of -- the owner or a manager seeing a supervisor's chat with a
+ * parent. It is not "my conversation": it is listed apart, named "A ↔ B", and has no composer. Unknown (members not
+ * listed) is never observed.
+ */
+export function isObserved(c: Pick<ChatConversation, 'type' | 'members'>, selfId: string | undefined): boolean {
+  if (c.type !== 'direct' || !selfId) return false
+  const members = c.members ?? []
+  return members.length > 0 && !members.some((m) => m.actorId === selfId)
+}
+
 export function conversationName(c: ChatConversation, selfId: string | undefined, copy: ChatCopy): string {
+  // Someone else's private chat names its TWO people as a pair, whatever title the server gave it.
+  if (isObserved(c, selfId)) {
+    const names = (c.members ?? []).map((m) => m.displayName).filter(Boolean)
+    if (names.length > 0) return names.join(' ↔ ')
+  }
   if (c.title) return c.title
   if (c.learner?.name) return c.learner.name
   const others = (c.members ?? []).filter((m) => m.actorId !== selfId && m.displayName)

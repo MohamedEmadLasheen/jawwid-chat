@@ -82,7 +82,6 @@ abstract final class WireErrors {
   /// (PD-6 had deprecated it from 2026-09-23 to 2026-10-14.)
   static const br1TeacherParentDirect = 'COMM.BR1_TEACHER_PARENT_DIRECT';
 
-  static const notConversationMember = 'COMM.NOT_CONVERSATION_MEMBER';
   static const contactCannotMessage = 'COMM.CONTACT_CANNOT_MESSAGE';
   static const memberIsSilent = 'COMM.MEMBER_IS_SILENT';
   static const actorInactive = 'COMM.ACTOR_INACTIVE';
@@ -97,6 +96,7 @@ abstract final class WireErrors {
   /// refusal of THESE words: the person changes them, the client never re-sends them as
   /// they are. The message never names the word.
   static const contentNotAllowed = 'COMM.CONTENT_NOT_ALLOWED';
+  static const notConversationMember = 'COMM.NOT_CONVERSATION_MEMBER';
 
   // Stories. All four are final states or standing refusals, never transient, so the client
   // must not retry any of them -- it refetches the feed instead, which is a different

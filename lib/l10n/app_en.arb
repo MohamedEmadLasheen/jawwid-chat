@@ -3758,5 +3758,11 @@
   "notificationSettingsCallsHint": "Ring and missed-call notifications when Jawwid is closed. Calls still ring while the app is open.",
   "notificationSettingsOsNote": "Your phone has the last word: if notifications are off for Jawwid in your phone's Settings, none of these reach you, whatever is chosen here. Open Settings > Notifications > Jawwid on your phone.",
   "signupOneScreenIntro": "Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.",
-  "signupCodeResent": "A new code is on its way to your e-mail. Your supervisor can also give it to you."
+  "signupCodeResent": "A new code is on its way to your e-mail. Your supervisor can also give it to you.",
+  "conversationObservedTag": "Read only · someone else's private chat",
+  "conversationObservedBanner": "You are reading this private chat. It is not yours: only its two members can write in it.",
+  "messageNotMember": "Not sent: only the members of this private chat can write in it",
+  "reportNoneOwed": "No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).",
+  "groupChildRequestedWaiting": "Requested at registration. They are confirmed as soon as the teacher's working hours fit them.",
+  "notificationSettingsOpenPhone": "Open this app's notification settings on your phone"
 }

@@ -540,6 +540,8 @@ class _StatusLine extends StatelessWidget {
       // LD-12: a caption the content filter refused fails identically on a retry, so the
       // bubble says why and offers only Discard.
       final refused = message.failureCode == WireErrors.contentNotAllowed;
+      // A private chat the sender is not a member of: it will fail identically on a retry, and says so plainly.
+      final notMember = message.failureCode == WireErrors.notConversationMember;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -547,11 +549,11 @@ class _StatusLine extends StatelessWidget {
           const SizedBox(width: Spacing.spacing2),
           Flexible(
             child: Text(
-              refused ? l10n.messageContentNotAllowed : l10n.messageStateFailed,
+              refused ? l10n.messageContentNotAllowed : notMember ? l10n.messageNotMember : l10n.messageStateFailed,
               style: muted?.copyWith(color: theme.colorScheme.error),
             ),
           ),
-          if (onRetry != null && !refused) ...[
+          if (onRetry != null && !refused && !notMember) ...[
             const SizedBox(width: Spacing.spacing3),
             _InlineAction(label: l10n.messageRetry, onPressed: onRetry!),
           ],

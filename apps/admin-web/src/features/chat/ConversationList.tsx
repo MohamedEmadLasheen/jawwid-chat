@@ -15,7 +15,7 @@ import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced
 import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
-import { ConversationAvatar, conversationName, isGroup, isMuted, previewParts, toneOfKind } from './chatView'
+import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { asksViewer, groupQueue, isUnseenSummons, waitTone, waitedFor } from './queue'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
@@ -89,15 +89,19 @@ export function ConversationList({
   const hits = textSearch ? found.data?.hits ?? [] : []
   const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations])
 
-  const archived = named.filter((c) => c.viewerState?.archived)
+  // Other people's private chats that this viewer only reads are not their conversations: they never feed the tabs or
+  // the "needs a reply" queue, and are listed apart, last.
+  const observed = named.filter((c) => isObserved(c, staff?.id))
+  const own = named.filter((c) => !isObserved(c, staff?.id))
+  const archived = own.filter((c) => c.viewerState?.archived)
   // PD-35: groups a teacher supervisor joined to support sit under their own
   // filter, so they never crowd the main list.
-  const joined = named.filter((c) => !c.viewerState?.archived && c.viewerState?.seat?.reason === SUPERVISION_SEAT)
-  const active = named.filter((c) => !c.viewerState?.archived && c.viewerState?.seat?.reason !== SUPERVISION_SEAT)
+  const joined = own.filter((c) => !c.viewerState?.archived && c.viewerState?.seat?.reason === SUPERVISION_SEAT)
+  const active = own.filter((c) => !c.viewerState?.archived && c.viewerState?.seat?.reason !== SUPERVISION_SEAT)
   // PD-44: exactly what the Dashboard's waiting tile counts -- the server's
   // waiting_on_jawwid, not closed -- across the whole list, this viewer's own
   // archive and joined groups included, so the tile and this view agree.
-  const waiting = named.filter((c) => c.state === 'waiting_on_jawwid' && c.archivedAt === null)
+  const waiting = own.filter((c) => c.state === 'waiting_on_jawwid' && c.archivedAt === null)
   const inView = (v: View) =>
     v === 'waiting' ? waiting
     : v === 'archived' ? archived
@@ -115,7 +119,7 @@ export function ConversationList({
   // unread, then the rest by recency. The tabs filter within this grouping.
   // A summons asks this viewer to act, so it sits with what is owed an answer.
   const sections = groupQueue(inView(view), rank, asksViewer)
-  const rows = sections.flatMap((s) => s.rows)
+  const rows = [...sections.flatMap((s) => s.rows), ...(view === 'all' ? observed : [])]
   // One quiet section alone needs no heading: it is simply the list.
   const headed = sections.length > 1 || (sections.length === 1 && sections[0]!.key !== 'rest')
 
@@ -176,7 +180,8 @@ export function ConversationList({
         ) : rows.length === 0 ? (
           !textSearch && <EmptyState compact icon="search" title={copy.noMatches} />
         ) : (
-          sections.map((s) => (
+          <>
+          {sections.map((s) => (
             <section key={s.key} className={`cw-sec cw-sec--${s.key}`}>
               {headed && (
                 <h2 className="cw-sec__title">
@@ -200,7 +205,29 @@ export function ConversationList({
                 ))}
               </ul>
             </section>
-          ))
+          ))}
+          {view === 'all' && observed.length > 0 && (
+            <section className="cw-sec cw-sec--observed" data-testid="observed-section">
+              <h2 className="cw-sec__title">
+                {copy.section.observed}
+                <span className="count count--quiet">{number(observed.length)}</span>
+              </h2>
+              <ul className="conv-list" aria-label={copy.section.observed}>
+                {observed.map((c) => (
+                  <ConversationRow
+                    key={c.id}
+                    c={c}
+                    selected={c.id === selectedId}
+                    onSelect={() => onSelect(c.id)}
+                    selfId={staff?.id}
+                    locale={locale}
+                    onLabel={() => setLabelling(c.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+          </>
         )}
         {textSearch && (
           <section className="cw-hits" aria-label={copy.searchMessages}>
@@ -303,6 +330,9 @@ function ConversationRow({
               <bdi className="cw-line">{name}</bdi>
             </span>
             {isTrialGroup(c) && <TrialBadge />}
+            {isObserved(c, selfId) && (
+              <span className="cw-row__mark" data-testid="observed-tag" title={copy.observedTag}>{copy.observedTag}</span>
+            )}
             {/* Owed an answer: how long it has waited is the row's one emphasised fact (grey, then amber, then red). */}
             {c.needsReply ? (
               <span

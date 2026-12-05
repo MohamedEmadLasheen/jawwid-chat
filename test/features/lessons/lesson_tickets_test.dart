@@ -194,6 +194,46 @@ void main() {
       expect((picked as TicketChoice).ticket.lessonId, 'l1');
     });
 
+    // 2026-12-05: "the teacher account has no report entry" in a lesson group's "+" menu. The entry is ALWAYS there for a
+    // teacher: a real report when a lesson is owed one, otherwise itself, saying why nothing can be written yet.
+    testWidgets('a teacher\'s menu ALWAYS has the lesson report entry; with nothing owed it says why', (tester) async {
+      ComposerChoice? picked;
+      final changeTime = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k1');
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => picked = await showComposerMenu(context, tickets: [changeTime], offerReportEntry: true),
+          child: const Text('+'),
+        ),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsOneWidget);
+      expect(find.text('Write lesson report'), findsOneWidget);
+      expect(find.textContaining('No lesson is owed a report right now'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ticket-report-none-owed')));
+      await tester.pumpAndSettle();
+      expect(picked, isA<NoReportOwedChoice>());
+    });
+
+    testWidgets('with a lesson owed a report the real report ticket is offered, not the placeholder', (tester) async {
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: [report], offerReportEntry: true), child: const Text('+')),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsNothing);
+      expect(find.text('Write lesson report'), findsOneWidget);
+    });
+
+    testWidgets('a parent (no report entry) and a non-lesson chat see no placeholder', (tester) async {
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: const []), child: const Text('+')),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsNothing);
+    });
+
     testWidgets('other lessons still owed a report are one link to the Schedule', (tester) async {
       ComposerChoice? picked;
       await tester.pumpWidget(app(Builder(
@@ -726,6 +766,23 @@ void main() {
       expect(find.descendant(of: first, matching: find.text('12 lessons')), findsOneWidget);
       expect(find.descendant(of: second, matching: find.text('8 lessons')), findsOneWidget);
       expect(find.descendant(of: second, matching: find.text('No regular times yet')), findsOneWidget);
+    });
+
+    // 2026-12-05: "No regular times yet" although the times were chosen when the student was registered.
+    testWidgets('times asked for at registration show as REQUESTED, never as "no regular times yet"', (tester) async {
+      final repo = _RecordingLessons()
+        ..children = const [
+          GroupChild(id: 'k1', name: 'learner_l', requestedTimes: [GroupChildSlot(weekday: 2, start: '17:00', durationMinutes: 30)]),
+          GroupChild(id: 'k2', name: 'learner_m'),
+        ];
+      await tester.pumpWidget(app(const SingleChildScrollView(child: GroupChildrenSection(conversationId: 'c1')), lessons: repo));
+      await tester.pumpAndSettle();
+      final asked = find.byKey(const ValueKey('group-child-k1'));
+      expect(find.descendant(of: asked, matching: find.text('Tuesday · 17:00 · 30 min')), findsOneWidget);
+      expect(find.descendant(of: asked, matching: find.textContaining('Requested at registration')), findsOneWidget);
+      expect(find.descendant(of: asked, matching: find.text('No regular times yet')), findsNothing);
+      // A child who asked for nothing still says so.
+      expect(find.descendant(of: find.byKey(const ValueKey('group-child-k2')), matching: find.text('No regular times yet')), findsOneWidget);
     });
 
     // A family group (PD-15) names NO single learner: its children come from

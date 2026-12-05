@@ -9786,6 +9786,42 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'A new code is on its way to your e-mail. Your supervisor can also give it to you.'**
   String get signupCodeResent;
+
+  /// No description provided for @conversationObservedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only · someone else\'s private chat'**
+  String get conversationObservedTag;
+
+  /// No description provided for @conversationObservedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You are reading this private chat. It is not yours: only its two members can write in it.'**
+  String get conversationObservedBanner;
+
+  /// No description provided for @messageNotMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: only the members of this private chat can write in it'**
+  String get messageNotMember;
+
+  /// No description provided for @reportNoneOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).'**
+  String get reportNoneOwed;
+
+  /// No description provided for @groupChildRequestedWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.'**
+  String get groupChildRequestedWaiting;
+
+  /// No description provided for @notificationSettingsOpenPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this app\'s notification settings on your phone'**
+  String get notificationSettingsOpenPhone;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

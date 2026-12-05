@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/errors/error_presenter.dart';
+import '../../../core/push/phone_notification_settings.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
@@ -81,6 +82,13 @@ class _SettingsList extends ConsumerWidget {
           ));
     }
 
+    // The phone's own notification settings: where the last word is. Says where to go when it cannot be opened.
+    Future<void> openPhoneSettings() async {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final opened = await ref.read(phoneNotificationSettingsProvider).open();
+      if (!opened) messenger?.showSnackBar(SnackBar(content: Text(l10n.notificationSettingsOsNote)));
+    }
+
     String clock(int minute) =>
         formatClockTime(context, TimeOfDay(hour: minute ~/ 60, minute: minute % 60));
 
@@ -148,6 +156,8 @@ class _SettingsList extends ConsumerWidget {
               subtitle: Text(l10n.notificationSettingsLockedWhy),
               isThreeLine: true,
               trailing: Icon(Icons.check_circle, color: tokens.colorTextSecondary),
+              // Tapping it goes to where it CAN be changed: the phone's own notification settings.
+              onTap: openPhoneSettings,
             )
           else
             SwitchListTile(
@@ -164,6 +174,13 @@ class _SettingsList extends ConsumerWidget {
             l10n.notificationSettingsOsNote,
             style: TextStyle(color: tokens.colorTextSecondary),
           ),
+        ),
+        ListTile(
+          key: const ValueKey('notification-settings-open-phone'),
+          leading: const Icon(Icons.settings_outlined),
+          title: Text(l10n.notificationSettingsOpenPhone),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: openPhoneSettings,
         ),
       ],
     );

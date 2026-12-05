@@ -141,7 +141,9 @@ class ChatScreenRoute extends ConsumerWidget {
           // the child. `go`, not `push`: Subscriptions is a tab, not a page over this.
           onOpenSubscriptions: (childId) => context.go(Routes.subscriptionsFor(childId)),
           // PD-20: Sales sees every trial group but must join one to take part in it.
-          banner: value.isTrialGroup
+          banner: value.isObserved
+              ? _ObservedBanner(key: const ValueKey('observed-banner'), text: l10n.conversationObservedBanner)
+              : value.isTrialGroup
               ? TrialGroupJoinBanner(
                   conversationId: conversationId,
                   onJoined: () => ref.invalidate(conversationRouteProvider(conversationId)),
@@ -149,5 +151,29 @@ class ChatScreenRoute extends ConsumerWidget {
               : null,
         ),
     };
+  }
+}
+
+/// The strip above a private chat the viewer only reads: whose it is, and that they cannot write in it.
+class _ObservedBanner extends StatelessWidget {
+  const _ObservedBanner({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      color: theme.colorScheme.tertiaryContainer,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.visibility_outlined, size: 18, color: theme.colorScheme.onTertiaryContainer),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onTertiaryContainer))),
+        ],
+      ),
+    );
   }
 }

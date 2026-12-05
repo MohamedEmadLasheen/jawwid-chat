@@ -171,3 +171,27 @@ Whoever saves last wins (hours are replaced as a whole); the row records the wri
   student, two teachers, a supervisor and the Teachers, Sales, Operations and Marketing managers from the first sign-in to a
   chat, a lesson and its report, a payment and a ringing call. There is no gender concept in the data, so the "man" and
   "woman" teachers differ only by name; an adult student is a family of one in which the adult is both contact and learner.
+
+## Private chats: read by oversight, written only by their members (owner, 2026-12-05)
+
+- **A private (1:1) chat between two other people is READ by the owner (and the manager of its supervisor), never written
+  by them.** The server refuses a send into a direct conversation by anyone who is not a party to it and is only an
+  observer (`NOT_CONVERSATION_MEMBER`, `AuthorizationService.canSend`). Members write in their own names; the supervisor's
+  active cover (PD-33) and a seated colleague are unchanged. Groups are unchanged: the owner may still step into a group
+  in their own name.
+- **It is not presented as the observer's own conversation.** Admin Web and the app list it in its own section, last,
+  tagged "Read only", named "A ↔ B" (never by the server's composed title), never counted as unread or as awaiting their
+  reply; opened, it has a banner and no composer; every message keeps its own author's name. A failed send says why
+  ("only the members of this private chat can write in it") and offers no retry.
+- **Kept on purpose:** a teacher and a parent never get a private chat with each other (BR-1 / PD-7); they meet in the
+  student group. The parent's private chat is with the supervisor; the teacher's is with the supervisor too. Staff-to-staff
+  direct chats are not part of the MVP (use internal notes); the only staff private chats are supervisor↔teacher.
+- **Private chats exist as soon as the people are in a group together:** the supervisor↔parent chat (family intake,
+  enrolment, group creation, supervisor assignment) and the supervisor↔teacher chat (when the teacher is added to the
+  group). `direct-chats-backfill` repairs older families.
+- **Live updates banner (Admin Web):** "not connected to live updates" appears only after the connection has stayed down for
+  five seconds, never as a flash when a page opens or a tab wakes.
+- **A teacher's "+" menu in a lesson group always has "Write lesson report"**: the real report when a lesson is owed one,
+  otherwise the entry says no lesson is owed one yet.
+- **Notification settings open the phone's own notification settings** (a locked row and a button), because the phone has
+  the last word; Calls is a real switch.

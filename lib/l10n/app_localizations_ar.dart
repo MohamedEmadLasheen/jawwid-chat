@@ -5789,4 +5789,28 @@ class L10nAr extends L10n {
   @override
   String get signupCodeResent =>
       'رمز جديد في طريقه إلى بريدك الإلكتروني. ويمكن للمشرف أن يعطيك إياه أيضًا.';
+
+  @override
+  String get conversationObservedTag =>
+      'للقراءة فقط · محادثة خاصة بين شخصين آخرين';
+
+  @override
+  String get conversationObservedBanner =>
+      'أنت تقرأ هذه المحادثة الخاصة وهي ليست لك: وحدهما عضواها يمكنهما الكتابة فيها.';
+
+  @override
+  String get messageNotMember =>
+      'لم تُرسل: وحدهم أعضاء هذه المحادثة الخاصة يمكنهم الكتابة فيها';
+
+  @override
+  String get reportNoneOwed =>
+      'لا توجد حصة تنتظر تقريرًا الآن. بعد أن تبدأ الحصة يمكنك كتابة تقريرها من هنا (ومن جدولك).';
+
+  @override
+  String get groupChildRequestedWaiting =>
+      'مطلوبة عند التسجيل. تُثبَّت فور أن تناسبها ساعات عمل المعلم.';
+
+  @override
+  String get notificationSettingsOpenPhone =>
+      'افتح إعدادات إشعارات هذا التطبيق في هاتفك';
 }

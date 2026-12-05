@@ -1096,6 +1096,8 @@ export class ConversationService {
     });
     // Every parent in the group has a 1:1 with the supervisor before anyone writes (owner, 2026-12-03).
     await this.ensureDirects(supervisorId, contacts.map((c) => c.id));
+    // ... and with each teacher of the group: the teacher has the supervisor's private chat as soon as they are in it.
+    await this.ensureDirects(supervisorId, teachers.map((t) => t.id));
     return created;
   }
 
@@ -1233,6 +1235,8 @@ export class ConversationService {
         });
       }
     });
+    // A teacher who has just joined the group has the supervisor's private chat from that moment.
+    await this.ensureDirects(supervisorId, teachers.map((t) => t.id));
     return { conversationId, added: joining.map((l) => l.id) };
   }
 

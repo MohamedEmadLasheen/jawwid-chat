@@ -78,9 +78,11 @@ export class EnrollmentService implements OnModuleInit {
     const supervisedSet = new Set(supervised);
     // PD-30: the package is the subscription running now, from the ledger;
     // PD-15's typed package size only for a child with no ledger yet.
-    const [ledger, today] = await Promise.all([
+    const [ledger, today, requested] = await Promise.all([
       this.prisma.learnerSubscription.findMany({ where: { learnerId: { in: ids } } }),
       academyToday(this.prisma),
+      // The weekly times typed at registration that are still waiting for the teacher's hours: never shown as "no times".
+      this.prisma.learnerRequestedTime.findMany({ where: { learnerId: { in: ids } }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] }),
     ]);
     const currentSubscription = (learnerId: string) =>
       currentOf(standingInOrder(ledger.filter((r) => r.learnerId === learnerId)), today);
@@ -108,6 +110,9 @@ export class EnrollmentService implements OnModuleInit {
           schedule: slots
             .filter((s) => s.learnerId === l.id)
             .map((s) => slotDto(s, now)),
+          requestedTimes: requested
+            .filter((r) => r.learnerId === l.id)
+            .map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes })),
           canEdit: this.authz.canRecordLessonAct(actor, standing, 'manage_enrollment').allowed,
         };
       }),

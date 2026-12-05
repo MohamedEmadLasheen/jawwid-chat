@@ -11,6 +11,7 @@ import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/core/realtime/chat_signal.dart';
 import 'package:jawwid_chat/core/storage/secure_token_store.dart';
 import 'package:jawwid_chat/design/theme.dart';
+import 'package:jawwid_chat/core/push/phone_notification_settings.dart';
 import 'package:jawwid_chat/features/notifications/application/notification_center_controller.dart';
 import 'package:jawwid_chat/features/notifications/data/notifications_repository.dart';
 import 'package:jawwid_chat/features/notifications/domain/inbox.dart';
@@ -111,6 +112,7 @@ void main() {
     late FakeNotificationsRepository repository;
     late FakeBackend backend;
     late ProviderContainer container;
+    late _FakePhoneSettings phone;
 
     setUp(() async {
       repository = FakeNotificationsRepository(
@@ -147,6 +149,7 @@ void main() {
         ),
         notificationsRepositoryProvider.overrideWithValue(repository),
         notificationsClockProvider.overrideWithValue(() => now),
+        phoneNotificationSettingsProvider.overrideWithValue(phone = _FakePhoneSettings()),
       ]);
       await container.read(authControllerProvider.notifier).signIn(username: 'u', password: 'p');
     });
@@ -248,6 +251,26 @@ void main() {
       expect(settings.categories.firstWhere((c) => c.category == 'conversation').push, isFalse);
     });
 
+    // 2026-12-05: "tapping it does not open the settings screen". A row that cannot be changed here, and the button,
+    // open the PHONE's own notification settings -- and when the phone cannot, the screen says where to go.
+    testWidgets('settings: a locked row and the button open the phone\'s notification settings; if it cannot, it says where', (tester) async {
+      await pump(tester, const NotificationSettingsScreen());
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-category-lesson')), 200);
+      await tester.tap(find.byKey(const ValueKey('notification-settings-category-lesson')));
+      await tester.pumpAndSettle();
+      expect(phone.opened, 1);
+
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-open-phone')), 200);
+      await tester.tap(find.byKey(const ValueKey('notification-settings-open-phone')));
+      await tester.pumpAndSettle();
+      expect(phone.opened, 2);
+
+      phone.result = false;
+      await tester.tap(find.byKey(const ValueKey('notification-settings-open-phone')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Settings > Notifications > Jawwid'), findsWidgets);
+    });
+
     testWidgets('settings: names on the lock screen can be turned on', (tester) async {
       await pump(tester, const NotificationSettingsScreen());
       await tester.tap(find.byKey(const ValueKey('notification-settings-names')));
@@ -255,4 +278,15 @@ void main() {
       expect((await repository.settings()).showPreviews, isTrue);
     });
   });
+}
+
+class _FakePhoneSettings implements PhoneNotificationSettings {
+  int opened = 0;
+  bool result = true;
+
+  @override
+  Future<bool> open() async {
+    opened++;
+    return result;
+  }
 }

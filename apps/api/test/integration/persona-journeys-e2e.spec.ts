@@ -394,6 +394,11 @@ describe('2. parents: three children, two children, one child', () => {
     expect(intake.json.schedules[0]).toMatchObject({ learnerId, set: false, kept: true });
     expect(await g.prisma.learnerScheduleSlot.count({ where: { learnerId, validTo: null } })).toBe(0);
     expect(await g.prisma.learnerRequestedTime.count({ where: { learnerId } })).toBe(1);
+    // The group's info says what was ASKED FOR ("requested"), never "no fixed times".
+    const group = await g.conversations.ensureStudentGroup(learnerId, opsSup.staffId!);
+    const before = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
+    expect(before.schedule).toEqual([]);
+    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30 }]);
 
     // The teacher enters their hours: the kept time becomes the child's regular time, by itself.
     const saved = await as(lateTeacher, 'POST', '/teachers/me/availability', { timezone: 'Africa/Cairo', windows: ALL_WEEK });
@@ -402,6 +407,9 @@ describe('2. parents: three children, two children, one child', () => {
     const slot = await g.prisma.learnerScheduleSlot.findFirstOrThrow({ where: { learnerId, validTo: null } });
     expect({ weekday: slot.weekday, startMinute: slot.startMinute }).toEqual({ weekday: 2, startMinute: 17 * 60 });
     expect(await g.prisma.learnerRequestedTime.count({ where: { learnerId } })).toBe(0);
+    const after = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
+    expect(after.schedule).toHaveLength(1);
+    expect(after.requestedTimes).toEqual([]);
   });
 });
 
@@ -545,5 +553,33 @@ describe('7. THE REPORT BUTTON: who is offered it, and that it files a real repo
     expect({ status: filed.status, code: filed.code }).toEqual({ status: 201, code: undefined });
     expect((await offered(teacher)).acts).not.toContain('report');
     expect(await g.prisma.lessonReport.count({ where: { lessonId: lesson.id } })).toBe(1);
+  });
+});
+
+describe('8. private chats exist AS SOON AS the people are in a group together (nothing appears "late")', () => {
+  it('the family group puts a private chat with the supervisor in the parent\'s AND the teacher\'s list at once; both can type in it', async () => {
+    const teacher = await newTeacher('direct-teacher', ALL_WEEK);
+    const { parent, learnerIds, contactId } = await registerAndSignUp(opsSup, 'direct-parent', ['QA Direct Kid'], teacher);
+    // The group is created with the parent and the teacher in it.
+    const group = await g.conversations.createFamilyGroup(opsSup.staffId!, { learnerIds, contactIds: [contactId], teacherIds: [teacher.id!] });
+    expect(group.id).toBeTruthy();
+
+    const directOf = async (who: Person) => {
+      const list = await as(who, 'GET', '/conversations');
+      expect(list.status).toBe(200);
+      const items = (list.json.conversations ?? list.json.items ?? list.json) as any[];
+      return items.find((c) => c.type === 'direct');
+    };
+    const parentsDirect = await directOf(parent);
+    const teachersDirect = await directOf(teacher);
+    expect(parentsDirect).toBeTruthy();
+    expect(teachersDirect).toBeTruthy();
+    // Each is ready to type in, as themselves.
+    const fromParent = await as(parent, 'POST', `/conversations/${parentsDirect.id}/messages`, { type: 'text', body: 'Salam', clientMessageId: randomUUID() });
+    expect({ status: fromParent.status, code: fromParent.code }).toEqual({ status: 201, code: undefined });
+    const fromTeacher = await as(teacher, 'POST', `/conversations/${teachersDirect.id}/messages`, { type: 'text', body: 'About the lessons', clientMessageId: randomUUID() });
+    expect({ status: fromTeacher.status, code: fromTeacher.code }).toEqual({ status: 201, code: undefined });
+    // The teacher and the parent never get a private chat with each other (BR-1/PD-7 stays): the group is where they meet.
+    expect(await g.prisma.conversation.count({ where: { type: 'direct', members: { some: { actorId: teacher.id! } }, AND: [{ members: { some: { actorId: contactId } } }] } })).toBe(0);
   });
 });
