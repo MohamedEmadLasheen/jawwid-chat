@@ -254,16 +254,16 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
   /** A supervisor's chat with a parent: the viewer (ADMIN, staff_a) is NOT a member. */
   const OTHERS = conv('d1', {
     type: 'direct',
-    title: 'زينب، Rehab — محادثة مباشرة',
+    title: 'QA Supervisor، QA Parent — محادثة مباشرة',
     members: [
-      { actorId: 'sup-1', actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'Rehab' },
-      { actorId: 'parent-9', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'أسماء' },
+      { actorId: 'sup-1', actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'QA Supervisor' },
+      { actorId: 'parent-9', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'QA Parent' },
     ],
   })
 
   it('is named as a pair, never by the server\'s title, and is read only by definition', () => {
     const copy = chatCopy.en as ChatCopy
-    expect(conversationName(OTHERS, 'staff_a', copy)).toBe('Rehab ↔ أسماء')
+    expect(conversationName(OTHERS, 'staff_a', copy)).toBe('QA Supervisor ↔ QA Parent')
     // The viewer\'s OWN direct chat keeps its normal name.
     const mine = conv('d2', { type: 'direct', title: null, members: WITH_PARENT.members })
     expect(conversationName(mine, 'staff_a', copy)).toBe('Parent One')
@@ -273,7 +273,7 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
     stubApi([conv('c1', { title: 'My group', unreadCount: 1 }), { ...OTHERS, unreadCount: 7 }])
     renderChat()
     const section = await screen.findByTestId('observed-section')
-    expect(within(section).getByText('Rehab ↔ أسماء')).toBeInTheDocument()
+    expect(within(section).getByText('QA Supervisor ↔ QA Parent')).toBeInTheDocument()
     expect(within(section).getByTestId('observed-tag')).toHaveTextContent('Read only')
     expect(within(section).getByRole('heading')).toHaveTextContent("Other people's private chats (read only)")
     // It never leaks into the viewer's own list or counts.

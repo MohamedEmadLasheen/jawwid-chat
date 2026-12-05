@@ -22,13 +22,13 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 /// Someone else's private chat that the owner or a manager may READ is not "my conversation": listed apart, named
 /// "A ↔ B", opened read-only with a banner, and never counted as theirs to answer.
 void main() {
-  Map<String, Object?> wire({required List<String> memberIds, String title = 'زينب، Rehab — محادثة مباشرة', String type = 'direct'}) => {
+  Map<String, Object?> wire({required List<String> memberIds, String title = 'QA Supervisor، QA Parent — محادثة مباشرة', String type = 'direct'}) => {
         'id': 'd1',
         'type': type,
         'title': title,
         'lastActivityAt': '2026-12-05T10:00:00Z',
         'members': [
-          for (final id in memberIds) {'actorId': id, 'displayName': id == 's1' ? 'Rehab' : id == 'p1' ? 'أسماء' : 'Owner'},
+          for (final id in memberIds) {'actorId': id, 'displayName': id == 's1' ? 'QA Supervisor' : id == 'p1' ? 'QA Parent' : 'Owner'},
         ],
       };
 
@@ -37,7 +37,7 @@ void main() {
       final c = WireMappers.conversation(wire(memberIds: ['s1', 'p1']), viewerRole: UserRole.sales, viewerActorId: 'owner');
       expect(c.isObserved, isTrue);
       expect(c.isReadOnly, isTrue);
-      expect(c.title, 'Rehab ↔ أسماء');
+      expect(c.title, 'QA Supervisor ↔ QA Parent');
     });
 
     test('the viewer\'s OWN direct chat is not observed, and is writable', () {
@@ -96,7 +96,7 @@ void main() {
       );
 
   testWidgets('a row says it is read only and someone else\'s', (tester) async {
-    final c = Conversation(id: 'd1', kind: ConversationKind.adminDirect, title: 'Rehab ↔ أسماء', updatedAt: DateTime(2026, 12, 5), isObserved: true, isReadOnly: true, lastMessagePreview: 'hello');
+    final c = Conversation(id: 'd1', kind: ConversationKind.adminDirect, title: 'QA Supervisor ↔ QA Parent', updatedAt: DateTime(2026, 12, 5), isObserved: true, isReadOnly: true, lastMessagePreview: 'hello');
     await tester.pumpWidget(app(ConversationTile(conversation: c, now: DateTime(2026, 12, 5, 12), onTap: () {})));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('conversation-observed-tag')), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     addTearDown(backend.dispose);
     final base = backend.listConversations().first;
     final observed = Conversation(
-      id: base.id, kind: ConversationKind.adminDirect, title: 'Rehab ↔ أسماء', updatedAt: base.updatedAt, isObserved: true, isReadOnly: true,
+      id: base.id, kind: ConversationKind.adminDirect, title: 'QA Supervisor ↔ QA Parent', updatedAt: base.updatedAt, isObserved: true, isReadOnly: true,
     );
     await tester.pumpWidget(app(
       ChatScreenRoute(conversationId: base.id),
@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('observed-banner')), findsOneWidget);
     expect(find.textContaining('only its two members can write'), findsOneWidget);
-    expect(find.text('Rehab ↔ أسماء'), findsWidgets);
+    expect(find.text('QA Supervisor ↔ QA Parent'), findsWidgets);
   });
 
   // 2026-12-05: "a direct chat opens as a contact-info card instead of a conversation, with no composer". A direct chat
@@ -131,7 +131,7 @@ void main() {
     final backend = FakeBackend(role: UserRole.teacher);
     addTearDown(backend.dispose);
     final base = backend.listConversations().first;
-    final own = Conversation(id: base.id, kind: ConversationKind.adminDirect, title: 'Rehab', updatedAt: base.updatedAt);
+    final own = Conversation(id: base.id, kind: ConversationKind.adminDirect, title: 'QA Supervisor', updatedAt: base.updatedAt);
     await tester.pumpWidget(app(
       ChatScreenRoute(conversationId: base.id),
       role: UserRole.teacher,
@@ -146,7 +146,7 @@ void main() {
     expect(find.byType(MessageComposer), findsOneWidget);
     expect(find.byKey(const ValueKey('observed-banner')), findsNothing);
     expect(find.text('Contact information'), findsNothing);
-    expect(find.text('Rehab'), findsWidgets);
+    expect(find.text('QA Supervisor'), findsWidgets);
   });
 }
 
