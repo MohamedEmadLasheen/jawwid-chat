@@ -64,7 +64,7 @@ void main() {
     );
   }
 
-  testWidgets('e-mail, then the relayed code and a password; success hands the credentials back', (tester) async {
+  testWidgets('ONE screen: e-mail, code, password and ticks together; one button; success hands the credentials back', (tester) async {
     final repo = _RecordingSignup();
     ParentSignupResult? result;
     await tester.pumpWidget(app(
@@ -78,18 +78,19 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
+    // Everything is there at once: no "get my code" step before it.
+    for (final key in ['signup-email', 'signup-code', 'signup-password', 'signup-confirm', 'signup-submit']) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    expect(find.text('Get my code'), findsNothing);
+
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'not-an-email');
     await submit(tester);
     await tester.pump();
     expect(find.text('Enter a valid e-mail address.'), findsOneWidget);
-    expect(repo.requested, isEmpty);
+    expect(repo.verified, isEmpty);
 
     await tester.enterText(find.byKey(const ValueKey('signup-email')), ' parent@example.test ');
-    await submit(tester);
-    await tester.pumpAndSettle();
-    expect(repo.requested, ['parent@example.test']);
-    expect(find.textContaining('on WhatsApp'), findsOneWidget);
-
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
     await tick(tester);
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
@@ -98,6 +99,7 @@ void main() {
     await tester.pump();
     expect(find.text('The passwords do not match.'), findsOneWidget);
     expect(repo.verified, isEmpty);
+    expect(repo.requested, isEmpty, reason: 'nothing had to be requested: the code was issued at registration');
 
     await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'long-password-1');
     await submit(tester);
@@ -106,13 +108,22 @@ void main() {
     expect(result, (email: 'parent@example.test', password: 'long-password-1'));
   });
 
+  testWidgets('"send me a new code" asks again, and says it is on its way', (tester) async {
+    final repo = _RecordingSignup();
+    await tester.pumpWidget(app(const ParentSignupScreen(), repo));
+    await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
+    await tester.ensureVisible(find.byKey(const ValueKey('signup-new-code')));
+    await tester.tap(find.byKey(const ValueKey('signup-new-code')));
+    await tester.pumpAndSettle();
+    expect(repo.requested, ['parent@example.test']);
+    expect(find.byKey(const ValueKey('signup-code-resent')), findsOneWidget);
+  });
+
   // Owner decision 2026-10-27: a password may be as short as 4 characters, for every account.
   testWidgets('a 3-character password is refused locally; a 4-character one is sent', (tester) async {
     final repo = _RecordingSignup();
     await tester.pumpWidget(app(const ParentSignupScreen(), repo));
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-    await submit(tester);
-    await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
     await tick(tester);
@@ -134,8 +145,6 @@ void main() {
     final repo = _RecordingSignup(refuseVerifyWith: 'AUTH.SIGNUP_CODE_INVALID');
     await tester.pumpWidget(app(const ParentSignupScreen(), repo, locale: const Locale('ar')));
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-    await submit(tester);
-    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '000000');
     await tick(tester);
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
@@ -145,7 +154,7 @@ void main() {
     expect(find.text('هذا الرمز غير صالح أو انتهت صلاحيته. اطلب رمزًا جديدًا.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('signup-new-code')));
     await tester.pumpAndSettle();
-    expect(repo.requested, hasLength(2));
+    expect(repo.requested, hasLength(1), reason: 'only the new-code ask: the first code was issued at registration');
   });
 
   // PD-16 amendment: after 10 wrong codes in 24 h the server answers 403
@@ -161,8 +170,6 @@ void main() {
       final repo = _RecordingSignup(refuseVerifyWith: 'AUTH.SIGNUP_LOCKED', refuseKind: AppErrorKind.forbidden);
       await tester.pumpWidget(app(const ParentSignupScreen(), repo, locale: locale));
       await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-      await submit(tester);
-      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('signup-code')), '000000');
       await tick(tester);
       await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
@@ -193,8 +200,6 @@ void main() {
 
     noLessonAudio();
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-    await submit(tester);
-    await tester.pumpAndSettle();
     noLessonAudio();
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
@@ -208,8 +213,6 @@ void main() {
   testWidgets('Phase 2: the Arabic sign-up has no lesson-audio text either', (tester) async {
     await tester.pumpWidget(app(const ParentSignupScreen(), _RecordingSignup(), locale: const Locale('ar')));
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-    await submit(tester);
-    await tester.pumpAndSettle();
     expect(find.textContaining('صوت', skipOffstage: false), findsNothing);
     expect(find.textContaining('الدروس', skipOffstage: false), findsNothing);
   });
@@ -234,8 +237,6 @@ void main() {
     Future<void> toCodeStep(WidgetTester tester, _RecordingSignup repo, {Locale locale = const Locale('en')}) async {
       await tester.pumpWidget(app(const ParentSignupScreen(), repo, locale: locale));
       await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
-      await submit(tester);
-      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
       await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
       await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'long-password-1');

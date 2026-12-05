@@ -101,13 +101,23 @@ export interface ScheduleOptions {
   locked: Locked
   current: Array<{ weekday: number; start: string; durationMinutes: number; nextStartsAt: string }>
   options: Array<{ weekday: number; start: string; nextStartsAt: string; except: string[] }>
+  /** Why there is nothing to choose (the teacher has no hours, is booked up, ...). Absent from older servers. */
+  reason?: NoTimesReason | null
+  /** Weekly times typed at registration, still waiting for the teacher's hours. */
+  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number }>
 }
+
+/** Why a picker is empty: the server says exactly, so staff never face a silent empty list. */
+export type NoTimesReason = 'no_teacher' | 'no_hours' | 'booked_up' | 'no_free_time' | 'locked'
 
 export interface FreeSlots {
   durationMinutes: number
   timezone: string
   slots: string[]
   locked?: Locked
+  reason?: NoTimesReason | null
+  /** The next real free times beyond the booking window (ISO), when the teacher is booked up. */
+  later?: string[]
 }
 
 export interface TeacherCandidate {

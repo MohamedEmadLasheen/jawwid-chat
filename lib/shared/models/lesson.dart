@@ -366,6 +366,7 @@ class GroupChild {
     this.teacherId,
     this.teacherName,
     this.schedule = const [],
+    this.requestedTimes = const [],
   });
 
   final String id;
@@ -379,6 +380,10 @@ class GroupChild {
   final String? teacherId;
   final String? teacherName;
   final List<GroupChildSlot> schedule;
+
+  /// The weekly times asked for at registration that are not regular times yet (the teacher has no hours that fit):
+  /// saved, shown as "requested", and set by themselves once the teacher's hours allow.
+  final List<GroupChildSlot> requestedTimes;
 }
 
 /// A child's regular weekly time, in the teacher's zone: ISO [weekday] 1..7, [start] 'HH:MM'.

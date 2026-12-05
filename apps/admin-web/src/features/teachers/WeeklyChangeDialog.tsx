@@ -6,7 +6,7 @@ import { QueryBoundary } from '@/shared/components/States'
 import { LockedNotice, WeeklySlotPicker, weeklyKey, type WeeklyOption } from '@/shared/components/SlotPicker'
 import type { Pair } from './copy'
 import { opsApi, type ScheduleOptions } from './opsApi'
-import { O, arrow, describeOpsError, fill } from './opsCopy'
+import { O, arrow, describeOpsError, fill, noTimesText } from './opsCopy'
 import { useOp, useScheduleOptions } from './opsHooks'
 import './teachers.css'
 
@@ -129,6 +129,11 @@ function WeeklyEditor({
   const summary = weeklySummary(rows, from || today, locale)
   const blocked = !changed || pending || newSet.length === 0 || !!data.locked || !from
 
+  const WEEKDAY = locale === 'ar'
+    ? ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+    : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const waitingTimes = (data.requestedTimes ?? []).map((r) => `${WEEKDAY[r.weekday - 1] ?? r.weekday} ${r.start}`)
+
   /** The options a row may take: free, and not another row's time. */
   const optionsFor = (row: Row) => {
     const taken = new Set(rows.filter((r) => r.id !== row.id && !r.removed).map((r) => (r.next ?? r.original) && weeklyKey((r.next ?? r.original)!)))
@@ -157,6 +162,11 @@ function WeeklyEditor({
   return (
     <>
       <p className="ts-muted">{tx(O.weeklyHint)}</p>
+      {waitingTimes.length > 0 && (
+        <div className="banner banner--info" role="status" data-testid="requested-times-waiting">
+          {tx(O.requestedWaiting).replace('{times}', waitingTimes.join(' · '))}
+        </div>
+      )}
       <h3 className="ts-subtitle">{tx(O.currentTimes)}</h3>
       {rows.length === 0 && <p className="ts-muted">{tx(O.noWeeklyTimes)}</p>}
       <ul className="ts-weekly">
@@ -211,6 +221,7 @@ function WeeklyEditor({
                     setEditing(null)
                   }}
                   label={tx(r.original ? O.pickReplacement : O.pickNewTime)}
+                  emptyText={noTimesText(data.reason, undefined, tx, (iso) => iso)}
                 />
               )}
             </li>

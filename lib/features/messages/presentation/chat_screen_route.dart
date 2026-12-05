@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
+import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
@@ -25,7 +26,7 @@ import 'system_message_text.dart' show coverDay;
 /// So it is dropped with the session ([principalIdProvider]'s invariant: listen and
 /// invalidate without reload, never watch) and read again for whoever signs in.
 final conversationRouteProvider =
-    FutureProvider.family<Conversation, String>((ref, conversationId) {
+    FutureProvider.autoDispose.family<Conversation, String>((ref, conversationId) {
   ref.listen(principalIdProvider, (previous, next) {
     if (previous != next) ref.invalidateSelf(asReload: false);
   });
@@ -52,6 +53,26 @@ class ChatScreenRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final conversation = ref.watch(conversationRouteProvider(conversationId));
+    // A chat that does not exist, or that this account may not open (a stale notification, a link meant for
+    // someone else, a group left): go home and say so, rather than stranding the person on an error page.
+    ref.listen(conversationRouteProvider(conversationId), (previous, next) {
+      final error = next.error;
+      if (!next.hasError || error == null) return;
+      final kind = asAppErrorOf(error).kind;
+      if (kind != AppErrorKind.notFound && kind != AppErrorKind.forbidden) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final router = GoRouter.of(context);
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        // Back to where the person was when there is a page under this one; the chat list when this was the way in.
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go(Routes.chats);
+        }
+        messenger?.showSnackBar(SnackBar(content: Text(l10n.chatUnavailable)));
+      });
+    });
 
     return switch (conversation) {
       AsyncLoading() => Scaffold(
@@ -66,10 +87,10 @@ class ChatScreenRoute extends ConsumerWidget {
               return JawwidErrorView(
                 title: message.title,
                 body: message.body,
-                retryLabel: message.canRetry ? l10n.retryAction : null,
-                onRetry: message.canRetry
-                    ? () => ref.invalidate(conversationRouteProvider(conversationId))
-                    : null,
+                // Always offered: a chat that was refused a moment ago (left, removed, re-added)
+                // may open now, and "no way back in" is worse than one more try.
+                retryLabel: l10n.retryAction,
+                onRetry: () => ref.invalidate(conversationRouteProvider(conversationId)),
               );
             },
           ),
@@ -120,7 +141,9 @@ class ChatScreenRoute extends ConsumerWidget {
           // the child. `go`, not `push`: Subscriptions is a tab, not a page over this.
           onOpenSubscriptions: (childId) => context.go(Routes.subscriptionsFor(childId)),
           // PD-20: Sales sees every trial group but must join one to take part in it.
-          banner: value.isTrialGroup
+          banner: value.isObserved
+              ? _ObservedBanner(key: const ValueKey('observed-banner'), text: l10n.conversationObservedBanner)
+              : value.isTrialGroup
               ? TrialGroupJoinBanner(
                   conversationId: conversationId,
                   onJoined: () => ref.invalidate(conversationRouteProvider(conversationId)),
@@ -128,5 +151,29 @@ class ChatScreenRoute extends ConsumerWidget {
               : null,
         ),
     };
+  }
+}
+
+/// The strip above a private chat the viewer only reads: whose it is, and that they cannot write in it.
+class _ObservedBanner extends StatelessWidget {
+  const _ObservedBanner({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      color: theme.colorScheme.tertiaryContainer,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.visibility_outlined, size: 18, color: theme.colorScheme.onTertiaryContainer),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onTertiaryContainer))),
+        ],
+      ),
+    );
   }
 }

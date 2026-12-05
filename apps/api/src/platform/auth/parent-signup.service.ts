@@ -1,6 +1,6 @@
 import { PARENT_NOTICES, acknowledgeParentNotice } from '../../lesson-audio/parent-notices';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { AUDIT_SERVICE } from '../tokens';
 import type { AuditService } from '../audit.service';
@@ -9,6 +9,7 @@ import { hashPassword } from './password';
 import { isPasswordLengthAcceptable } from './password-policy';
 import { subjectHash } from './subject-hash';
 import { LegalService } from '../../legal/legal.service';
+import { FIRST_LOGIN_MAILER, sendWithin, type MailSender } from '../../account-recovery/recovery-delivery';
 
 /** Wrong tries before a code is spent and a new one must be asked for. */
 export const SIGNUP_CODE_TRIES = 5;
@@ -22,6 +23,59 @@ export const SIGNUP_WRONG_CODES_PER_DAY = 10;
 const WRONG_CODES_KEY = 'signup.wrong_codes_per_day';
 const DAY_MS = 24 * 3_600_000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * Issues the parent's sign-up code: any earlier live code is superseded and a new 6-digit one is stored (hashed, and in
+ * plain text only while live, for the staff who may read it out). The ONE place a code is made, whether the parent asked
+ * for it ({@link ParentSignupService.request}) or the academy issued it when it registered the family
+ * ({@link SignupCodeIssuer}). Returns the code, for the e-mail.
+ */
+export async function issueSignupCode(
+  prisma: Pick<PrismaService, '$transaction'>,
+  account: { id: string; organizationId: string },
+): Promise<string> {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await prisma.$transaction(async (tx) => {
+    await tx.parentSignupCode.updateMany({
+      where: { accountId: account.id, usedAt: null, supersededAt: null },
+      data: { supersededAt: new Date(), relayCode: null },
+    });
+    await tx.parentSignupCode.create({
+      data: {
+        organizationId: account.organizationId,
+        accountId: account.id,
+        codeHash: codeHash(account.id, code),
+        relayCode: code,
+        delivery: 'relay',
+        // PD-32: no time expiry.
+      },
+    });
+  });
+  return code;
+}
+
+/** The message that carries the code: Arabic first, then English; the code alone on its line (never in the subject). */
+export function parentSignupMail(code: string, signIn: string): { subject: string; text: string } {
+  return {
+    subject: 'رمز إنشاء حسابك في جوّد | Your Jawwid sign-up code',
+    text: [
+      'سجّلتك الأكاديمية في جوّد. لإنشاء حسابك افتح التطبيق، واختر «إنشاء حساب ولي الأمر»، ثم أدخل بريدك والرمز وكلمة المرور التي تختارها:',
+      '',
+      `البريد: ${signIn}`,
+      'الرمز:',
+      code,
+      '',
+      'لا تشارك هذا الرمز مع أحد.',
+      '',
+      '---',
+      '',
+      'The academy has registered you on Jawwid. To create your account, open the app, tap "Create parent account", and enter your e-mail, this code and the password you choose:',
+      `E-mail: ${signIn}`,
+      `Code: ${code}`,
+      'Never share this code with anyone.',
+    ].join('\n'),
+  };
+}
 
 /**
  * PD-16: a parent whose account Chat created at enrolment sets their own
@@ -65,7 +119,15 @@ export class ParentSignupService {
     private readonly prisma: PrismaService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly legal: LegalService,
+    @Optional() @Inject(FIRST_LOGIN_MAILER) private readonly mailer?: MailSender,
   ) {}
+
+  /** The code to the parent's own e-mail, when the channel is configured. Best effort: staff can read it out either way. */
+  private async emailCode(email: string, code: string): Promise<void> {
+    if (!this.mailer) return;
+    const sent = await sendWithin(this.mailer, email, parentSignupMail(code, email), 8_000);
+    if (!sent.sent) this.log.warn(`sign-up code e-mail not sent (${sent.failure})`);
+  }
 
   async request(rawEmail: string): Promise<{ ok: true; delivery: 'relay' }> {
     const email = normalizeEmail(rawEmail);
@@ -79,23 +141,9 @@ export class ParentSignupService {
     });
     if (recent >= CODES_PER_HOUR) return { ok: true, delivery: 'relay' };
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.parentSignupCode.updateMany({
-        where: { accountId: account.id, usedAt: null, supersededAt: null },
-        data: { supersededAt: new Date(), relayCode: null },
-      });
-      await tx.parentSignupCode.create({
-        data: {
-          organizationId: account.organizationId,
-          accountId: account.id,
-          codeHash: codeHash(account.id, code),
-          relayCode: code,
-          delivery: 'relay',
-          // PD-32: no time expiry.
-        },
-      });
-    });
+    const code = await issueSignupCode(this.prisma, account);
+    // Sent AFTER the answer is decided, never awaited: a slow provider must not tell an outsider that an account exists.
+    void this.emailCode(email as string, code);
     return { ok: true, delivery: 'relay' };
   }
 

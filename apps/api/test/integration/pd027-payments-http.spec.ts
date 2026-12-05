@@ -447,11 +447,20 @@ describe('PD-27 over HTTP', () => {
     const req = (await http(m.salesManager.subject, 'POST', `/families/${f.id}/payment-requests`, {
       purpose: 'subscription', label: 'Monthly', amountMinor: 30000,
     })).json.request;
+    const kid = f.children[0]!.id;
+    const credits = (standingOnly = false) =>
+      g.prisma.learnerSubscription.findMany({ where: { learnerId: kid, source: 'payment', ...(standingOnly ? { voidedAt: null } : {}) } });
     const cash = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 30000, paidOn: today(), requestId: req.id,
+      method: 'cash', amountMinor: 30000, paidOn: today(), requestId: req.id, learnerId: kid,
     });
     expect(cash.json.requests.find((r: any) => r.id === req.id).status).toBe('paid');
     const payment = cash.json.payments.find((p: any) => p.requestId === req.id);
+    // PAYING OPENS SESSIONS on every path (2026-12-04): this request carried no lessons package, and the cash payment
+    // still opened the child's next month (at least four lessons), once.
+    const opened = await credits(true);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.lessonsIncluded).toBeGreaterThanOrEqual(4);
+    expect(opened[0]!.paymentId).toBe(payment.id);
     // A teacher never; the recorder who made the mistake voids it (PD-17's rule).
     expect((await http(familyOf(6).teacher.subject, 'POST', `/payments/${payment.id}/void`, { reason: 'x' })).code).toBe(CommErrorCode.BILLING_DENIED);
     const voided = await http(m.salesManager.subject, 'POST', `/payments/${payment.id}/void`, { reason: 'wrong family' });
@@ -459,6 +468,9 @@ describe('PD-27 over HTTP', () => {
     expect(voided.json.payments.find((p: any) => p.id === payment.id).voided).toMatchObject({ reason: 'wrong family' });
     expect(voided.json.invoices.find((i: any) => i.id === payment.invoice.id).status).toBe('void');
     expect(voided.json.requests.find((r: any) => r.id === req.id)).toMatchObject({ status: 'open', remainingMinor: 30000 });
+    // Voiding the payment takes its lessons back.
+    expect(await credits(true)).toHaveLength(0);
+    expect(await credits()).toHaveLength(1);
     // The parent never sees the voided payment or its invoice.
     const mine = await http(f.parent.subject, 'GET', '/me/billing');
     expect(mine.json.invoices.find((i: any) => i.id === payment.invoice.id)).toBeUndefined();

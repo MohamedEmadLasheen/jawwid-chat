@@ -502,7 +502,7 @@ describe('the shift, in the Teacher File', () => {
     expect(body.windows[0]).toEqual({ weekday: 6, start: '14:00', end: '18:00' })
   })
 
-  it('a shift starting later cannot carry the bookable hours: the choice is not offered, and not sent', async () => {
+  it('a shift starting later offers no choice and sends none: the server decides (it applies only for a teacher with no bookable hours yet)', async () => {
     on('GET', /\/teachers\/t-1\/work-pattern$/, () => json(PATTERNS))
     on('POST', /\/teachers\/t-1\/work-pattern$/, () => json(PATTERNS, 201))
     renderWithProviders(<ShiftSection teacherId="t-1" />, { staff: manager })
@@ -517,7 +517,9 @@ describe('the shift, in the Teacher File', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit)?.method === 'POST')).toBe(true))
     const [, init] = fetchMock.mock.calls.find(([, i]) => (i as RequestInit)?.method === 'POST')!
-    expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ validFrom: '2026-12-01', applyToAvailability: false })
+    const sent = JSON.parse(String((init as RequestInit).body))
+    expect(sent).toMatchObject({ validFrom: '2026-12-01' })
+    expect(sent).not.toHaveProperty('applyToAvailability')
   })
 
   it('a refusal is shown in words, and nothing else changes', async () => {

@@ -69,3 +69,12 @@ npm-debug.log*
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Push credentials (never committed). The server reads them from environment variables / a secret
+# file outside the repo; see docs/release/push-setup.md.
+/ios/Runner/GoogleService-Info.plist
+jawwid-firebase-adminsdk-*.json
+*-firebase-adminsdk-*.json
+AuthKey_*.p8
+*.p8
+service-account*.json

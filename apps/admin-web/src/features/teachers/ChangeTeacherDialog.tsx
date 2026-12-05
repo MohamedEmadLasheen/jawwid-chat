@@ -8,7 +8,7 @@ import { QueryBoundary } from '@/shared/components/States'
 import { LockedNotice, WeeklySlotPicker, weeklyKey, type WeeklyOption } from '@/shared/components/SlotPicker'
 import type { Pair } from './copy'
 import { opsApi, opsKeys, type TeacherCandidate, type TransferPreview, type TransferReason } from './opsApi'
-import { O, TRANSFER_REASON, arrow, describeOpsError, fill, formatDay } from './opsCopy'
+import { O, TRANSFER_REASON, arrow, describeOpsError, fill, formatDay, noTimesText } from './opsCopy'
 import { useOp, useScheduleOptions, useTeacherCandidates } from './opsHooks'
 import { weeklyLabel } from './WeeklyChangeDialog'
 import { readinessNote } from '@/features/teacher-files/readiness'
@@ -360,6 +360,7 @@ function LearnerPreview({
                     options={(options.data?.options ?? []).filter((o) => !usedBy(i).has(weeklyKey(o)))}
                     value={choice ?? null}
                     locked={options.data?.locked ?? null}
+                    emptyText={noTimesText(options.data?.reason, undefined, tx, (iso) => iso)}
                     onChange={(o) => {
                       setPicked((p) => ({ ...p, [i]: o }))
                       const nextBusy = l.slots.findIndex((x, j) => j !== i && !x.free && !picked[j])

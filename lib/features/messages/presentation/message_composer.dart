@@ -551,6 +551,12 @@ class AttachmentChoice extends ComposerChoice {
   final AttachmentSource source;
 }
 
+/// The teacher's "Lesson report" entry when NO lesson is owed one right now: it is still there (so it is never "missing
+/// from the app"), and says why nothing can be written yet.
+class NoReportOwedChoice extends ComposerChoice {
+  const NoReportOwedChoice();
+}
+
 class TicketChoice extends ComposerChoice {
   const TicketChoice(this.ticket);
   final LessonTicket ticket;
@@ -638,8 +644,11 @@ Future<ComposerChoice?> showComposerMenu(
   List<LessonTicket> moreLessons = const [],
   List<SupervisionTicketKind> supervisionTickets = const [],
   List<TrialTicket> trialTickets = const [],
+  // A teacher in a lesson group always sees the report entry, even when no lesson is owed one yet.
+  bool offerReportEntry = false,
 }) {
-  if (tickets.isEmpty && supervisionTickets.isEmpty && trialTickets.isEmpty) {
+  final showReportNone = offerReportEntry && !tickets.any((t) => t.kind == LessonTicketKind.report);
+  if (tickets.isEmpty && supervisionTickets.isEmpty && trialTickets.isEmpty && !showReportNone) {
     return showAttachmentMenu(context).then((s) => s == null ? null : AttachmentChoice(s));
   }
   return showModalBottomSheet<ComposerChoice>(
@@ -720,7 +729,7 @@ Future<ComposerChoice?> showComposerMenu(
                     onTap: () => pick(TrialChoice(t)),
                   ),
               ],
-              if (tickets.isNotEmpty) ...[
+              if (tickets.isNotEmpty || showReportNone) ...[
               const Divider(),
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing2, Spacing.spacing5, Spacing.spacing1),
@@ -729,6 +738,14 @@ Future<ComposerChoice?> showComposerMenu(
                   style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
                 ),
               ),
+              if (showReportNone)
+                ListTile(
+                  key: const ValueKey('ticket-report-none-owed'),
+                  leading: Icon(lessonTicketIcon(LessonTicketKind.report)),
+                  title: Text(l10n.ticketWriteReport),
+                  subtitle: Text(l10n.reportNoneOwed),
+                  onTap: () => pick(const NoReportOwedChoice()),
+                ),
               for (final t in tickets)
                 ListTile(
                   key: ValueKey('ticket-${t.kind.name}-${t.lessonId ?? t.learnerId}'),

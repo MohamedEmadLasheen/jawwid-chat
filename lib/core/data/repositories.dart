@@ -1,3 +1,4 @@
+import '../../features/lessons/domain/working_hours.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
 import '../../shared/models/legal.dart';
@@ -1429,4 +1430,24 @@ class NoTaskRepository implements TaskRepository {
 
   @override
   Future<void> comment(String id, String body) => throw UnsupportedError('no task server in this build');
+}
+
+/// A teacher's OWN working hours: read them, and replace them as a whole. Every method is one endpoint; the server
+/// decides who may write and tells the caller why it refused.
+abstract interface class TeacherHoursRepository {
+  Future<WorkingHours> mine();
+  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows});
+}
+
+/// A build without the server: no hours to show, and nothing can be saved, so a fixture schedule can never be mistaken
+/// for the teacher's real one.
+class NoTeacherHoursRepository implements TeacherHoursRepository {
+  const NoTeacherHoursRepository();
+
+  @override
+  Future<WorkingHours> mine() async => const WorkingHours(timezone: null, windows: []);
+
+  @override
+  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows}) =>
+      throw UnsupportedError('no teacher-hours server in this build');
 }

@@ -549,7 +549,13 @@ class MemberTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: identity),
+          // Tapping the person opens their private chat when one may be offered, the same as the
+          // chat icon: a row that only shows data and does nothing reads as "no way to write".
+          Expanded(
+            child: (onMessage != null && !isOpening)
+                ? InkWell(onTap: onMessage, child: identity)
+                : identity,
+          ),
           if (onReport != null)
             IconButton(
               key: ValueKey('member-report-${member.id}'),

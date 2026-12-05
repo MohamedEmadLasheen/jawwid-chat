@@ -26,6 +26,7 @@ import '../core/data/http/http_sales_payments_repository.dart';
 import '../core/data/http/http_story_repository.dart';
 import '../core/data/http/http_supervision_repository.dart';
 import '../core/data/http/http_task_repository.dart';
+import '../core/data/http/http_teacher_hours_repository.dart';
 import '../core/data/http/http_teacher_profile_repository.dart';
 import '../core/data/http/http_trial_repository.dart';
 import '../core/errors/app_error.dart';
@@ -57,6 +58,7 @@ import '../features/messages/data/draft_store.dart';
 import '../features/messages/data/mention_repository.dart';
 import '../features/messages/data/message_marks_repository.dart';
 import '../features/messages/data/message_search_repository.dart';
+import '../features/messages/data/pending_message_store.dart';
 import '../features/messages/data/receipt_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
@@ -184,6 +186,7 @@ List<Override> _httpOverrides() {
 
   client = buildApiClient(config: config, tokens: tokens, onTermsNotAccepted: legal.refused);
   final drafts = platformDraftStore();
+  final pendingMessages = platformPendingMessageStore();
 
   // LR-46 follow-up: a sign-out made offline is ended on the server later (app start,
   // connectivity back, backoff, before a new sign-in). Phone only: the PD-28 browser portal
@@ -237,6 +240,9 @@ List<Override> _httpOverrides() {
     supervisionRepositoryProvider.overrideWithValue(
       HttpSupervisionRepository(client: client),
     ),
+    teacherHoursRepositoryProvider.overrideWithValue(
+      HttpTeacherHoursRepository(client: client),
+    ),
     messageMarksRepositoryProvider.overrideWithValue(
       HttpMessageMarksRepository(client: client, viewerActorId: session.actorId),
     ),
@@ -246,6 +252,7 @@ List<Override> _httpOverrides() {
     viewerActorIdProvider.overrideWithValue(session.actorId),
     // PD-37: unsent drafts stay on this device, in its secure storage; sign-out deletes them.
     draftStoreProvider.overrideWithValue(drafts),
+    pendingMessageStoreProvider.overrideWithValue(pendingMessages),
     profilePhotoRepositoryProvider.overrideWithValue(
       HttpProfilePhotoRepository(client: client),
     ),
@@ -392,7 +399,7 @@ List<Override> _httpOverrides() {
         // Nothing a person left unsent survives their sign-out on a shared
         // device: PD-37 chat drafts, and PD-39 board drafts (a teacher's
         // unsaved pages). Both run even if one fails.
-        clearLocalData: () => Future.wait([drafts.clearAll(), platformBoardDraftStore().clearAll()]),
+        clearLocalData: () => Future.wait([drafts.clearAll(), pendingMessages.clearAll(), platformBoardDraftStore().clearAll()]),
         // The transport layer needs the principal too: ownership is decided by actor id and
         // approval policy by role. Before this existed, `actorId()` returned '' and `role()`
         // silently defaulted to parent, so a signed-in teacher saw their own messages as

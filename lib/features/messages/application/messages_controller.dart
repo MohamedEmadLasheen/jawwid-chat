@@ -14,8 +14,10 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/message.dart';
 import '../../../shared/utils/app_clock.dart';
+import '../data/pending_message_store.dart';
 import '../domain/message_log.dart';
 import '../domain/outbox.dart';
+import 'drafts_controller.dart' show pendingMessageStoreProvider;
 
 /// LD-12 / MG-3: a text the server's content filter refused, handed back for the
 /// composer to put in the box again. [seq] is new on every refusal, so the same words
@@ -121,6 +123,67 @@ class MessagesController extends Notifier<MessagesState> {
   /// original body rather than reconstructing it.
   final _pendingBodies = <String, OutgoingMessage>{};
 
+  /// Unsent TEXT, kept on this device per account so it survives the app being killed (see [PendingMessageStore]).
+  late PendingMessageStore _pending;
+  String? _principal;
+
+  void _persist(OutgoingMessage outgoing, DateTime at) {
+    final who = _principal;
+    if (who == null || outgoing.kind != MessageKind.text || outgoing.needsUpload || outgoing.body.trim().isEmpty) return;
+    unawaited(_pending
+        .add(
+          who,
+          PendingText(
+            clientMessageId: outgoing.clientMessageId,
+            conversationId: conversationId,
+            body: outgoing.body,
+            createdAt: at,
+            replyToMessageId: outgoing.replyToMessageId,
+          ),
+        )
+        .catchError((Object _) {}));
+  }
+
+  void _forget(String clientMessageId) {
+    final who = _principal;
+    if (who == null) return;
+    unawaited(_pending.remove(who, clientMessageId).catchError((Object _) {}));
+  }
+
+  Future<void> _restorePending() async {
+    final who = _principal;
+    if (who == null) return;
+    try {
+      final saved = await _pending.forConversation(who, conversationId);
+      if (!_alive) return;
+      for (final p in saved) {
+        if (_pendingBodies.containsKey(p.clientMessageId)) continue;
+        final echo = Message(
+          clientMessageId: p.clientMessageId,
+          conversationId: conversationId,
+          kind: MessageKind.text,
+          body: p.body,
+          createdAt: p.createdAt,
+          deliveryState: DeliveryState.queued,
+          isMine: true,
+        );
+        _enqueue(
+          echo: echo,
+          outgoing: OutgoingMessage(
+            clientMessageId: p.clientMessageId,
+            conversationId: conversationId,
+            kind: MessageKind.text,
+            body: p.body,
+            replyToMessageId: p.replyToMessageId,
+          ),
+          now: p.createdAt,
+        );
+      }
+    } catch (_) {
+      // Never in the way of opening the chat.
+    }
+  }
+
   /// Temp recordings still owned by the outbox, so a sent or abandoned voice note
   /// does not leave audio in the cache directory.
   final _pendingVoiceFiles = <String, String>{};
@@ -181,6 +244,8 @@ class MessagesController extends Notifier<MessagesState> {
     _pendingAttachmentFiles.clear();
 
     _messages = ref.read(messageRepositoryProvider);
+    _pending = ref.read(pendingMessageStoreProvider);
+    _principal = ref.read(principalIdProvider);
 
     ref.onDispose(() {
       _drainTimer?.cancel();
@@ -190,6 +255,9 @@ class MessagesController extends Notifier<MessagesState> {
     // Kick the first page off without blocking the first frame; the screen renders its
     // loading state meanwhile.
     scheduleMicrotask(loadInitial);
+    // Text typed before the app was killed (or while offline) is sent now: same client ids, so a message that did
+    // arrive is not delivered twice.
+    scheduleMicrotask(_restorePending);
     return MessagesState(log: MessageLog.empty(), isLoadingInitial: true);
   }
 
@@ -201,7 +269,11 @@ class MessagesController extends Notifier<MessagesState> {
   bool get _alive => ref.mounted;
 
   Future<void> loadInitial() async {
-    state = state.copyWith(isLoadingInitial: true, clearInitialError: true);
+    // A thread that already shows messages (sent, queued or failed) is never replaced by a
+    // spinner or an error view while it reloads: the bubbles stay and the reload runs behind
+    // them. Only an empty thread shows the loading or error state.
+    final hasContent = !state.log.isEmpty;
+    state = state.copyWith(isLoadingInitial: !hasContent, clearInitialError: true);
 
     try {
       final page = await _messages.history(conversationId);
@@ -216,9 +288,12 @@ class MessagesController extends Notifier<MessagesState> {
       );
     } catch (error) {
       if (!_alive) return;
+      final mapped = ErrorMapper.map(error);
       state = state.copyWith(
         isLoadingInitial: false,
-        initialError: ErrorMapper.map(error),
+        // With messages on screen a failed reload is "offline", not a replacement of the thread.
+        initialError: hasContent ? null : mapped,
+        isOffline: hasContent ? mapped.kind == AppErrorKind.network : null,
       );
     }
   }
@@ -408,6 +483,7 @@ class MessagesController extends Notifier<MessagesState> {
       ),
     );
     _pendingBodies[outgoing.clientMessageId] = outgoing;
+    _persist(outgoing, now);
 
     unawaited(drain());
   }
@@ -479,6 +555,7 @@ class MessagesController extends Notifier<MessagesState> {
 
       _outbox.markSent(entry.clientMessageId);
       _pendingBodies.remove(entry.clientMessageId);
+      _forget(entry.clientMessageId);
       _discardRecording(entry.clientMessageId);
 
       if (!_alive) return;
@@ -498,6 +575,7 @@ class MessagesController extends Notifier<MessagesState> {
       if (failure.code == WireErrors.contentNotAllowed && outgoing.kind == MessageKind.text) {
         _outbox.discard(entry.clientMessageId);
         _pendingBodies.remove(entry.clientMessageId);
+        _forget(entry.clientMessageId);
         state = state.copyWith(
           log: state.log.removeLocal(entry.clientMessageId),
           contentRefusal: ContentRefusal(++_refusals, outgoing.body),
@@ -595,6 +673,7 @@ class MessagesController extends Notifier<MessagesState> {
   void discard(String clientMessageId) {
     _outbox.discard(clientMessageId);
     _pendingBodies.remove(clientMessageId);
+    _forget(clientMessageId);
     _discardRecording(clientMessageId);
     state = state.copyWith(log: state.log.removeLocal(clientMessageId));
     unawaited(drain());

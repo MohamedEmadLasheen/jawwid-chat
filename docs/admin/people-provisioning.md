@@ -119,3 +119,79 @@ The cover / backup link and the book handover remain Operations' (PD-33).
 The 1:1 between a supervisor and each messaging parent is opened with the relationship: first supervisor assignment,
 family intake, family group, a teacher's supervisor assignment (`ConversationService.ensureDirects`, idempotent by
 `direct_key`). Families set up before this release: `node dist/cli/direct-chats-backfill.js` (dry run) then `--apply`.
+
+## Teacher working hours (owner, 2026-12-04)
+
+Every lesson and trial lesson is booked **only inside a teacher's working hours** (`chat.teacher_availability`); a
+teacher with none has no free time, so nothing can be booked with them.
+
+| Who | Enters hours | Where |
+|---|---|---|
+| The teacher, for themself | `POST /teachers/me/availability` | Jawwid app: Settings → **My working hours** (teacher accounts only) |
+| The teacher's Teachers supervisor, the Teachers manager, the super admin | `POST /teachers/:id/availability` | Admin Web: Teachers → Schedules → Working hours |
+
+Whoever saves last wins (hours are replaced as a whole); the row records the writer (`created_by` staff, or
+`created_by_teacher` = the teacher themself, which the database allows only for their own hours).
+
+- **Times typed at registration are kept.** If setting a child's weekly times fails (no hours yet, or the time is not
+  free) they are saved in `chat.learner_requested_time` with the reason, shown in the child's weekly-time dialog, and
+  **set automatically the moment the teacher's hours make them possible** (saving hours, or a shift applied today).
+- **A picker is never silently empty.** `GET /trials/slots`, `GET /learners/:id/free-slots` and
+  `GET /learners/:id/schedule-options` return a `reason` (`no_hours`, `booked_up`, `no_free_time`, `locked`,
+  `no_teacher`) and, when booked up, the next real free times (`later`); Admin Web says it in words.
+- Migration `20261204100000_chat_teacher_hours_self_and_requested_times.sql`; rollback
+  `db/rollback/20261204100000_chat_teacher_hours_self_and_requested_times.down.sql` (refuses while a teacher-written
+  window exists). Tests: `apps/api/test/integration/teacher-hours.spec.ts`, `test/features/lessons/my_hours_test.dart`,
+  `Pd31Scheduling.test.tsx`.
+
+## Everything a family needs to start (owner, 2026-12-04)
+
+- **Parent sign-up is one screen.** The parent's sign-up code is **issued when the academy registers the family** (family
+  intake, New Students enrolment, or the moment a missing sign-in e-mail is recorded), e-mailed to the parent when the
+  mail channel is configured, and shown to the staff who may read it out (the family card): it never arrives by e-mail
+  only. The app screen takes e-mail, code, password and the ticks, with one button; "send me a new code" issues a new one.
+- **A recorded payment opens the child's sessions, on every path** (`PaymentLedger.record`): bank transfer or cash
+  entered by hand, a card payment, a request with no package. A payment that opens no package of its own opens **the
+  child's next month: four weeks of their regular weekly times, at least four lessons**. A partial payment buys none
+  until the request or instalment is paid in full; a payment for something other than lessons buys none; several children
+  and none named: nothing is guessed (audited as `payment.sessions_not_opened`). Voiding the payment takes the lessons back.
+  Migration `20261204110000`. **Not changed:** `SUBSCRIPTION_LOCK_ENFORCED` stays off in production, because Core's recurring
+  card charges are invisible to Chat's ledger and enforcing it would lock families that did pay. Card payments record
+  themselves once cards are unpaused (`billing.card_paused`) and the Stripe keys are set.
+- **A scheduled call rings at its start time.** The worker starts it for its creator (`ScheduledCallService.ringDue`, every
+  15 s, for ten minutes after the start), so every other member's phone rings as for any call; the creator takes their seat
+  with Join, which returns the call they started.
+- **Calls are the person's choice in Notification settings** (a real switch; off = no ring push to a closed app). Lessons,
+  payments, tasks and system notices stay always-on, and the row says why and where the phone controls it.
+- **A tapped notification** lands in the right chat (cold start, background, open); Android no longer hands the router any
+  link; an unknown or stale chat goes back with "That chat is no longer available"; a tap older than two minutes is not replayed.
+- **Unsent text survives the app being killed** (kept on the phone, per account, and sent when the app returns, under the
+  same client message id so a message that did arrive is not delivered twice). Photos, files and voice notes are not kept.
+- **Tests:** `apps/api/test/integration/persona-journeys-e2e.spec.ts` walks a parent with three, two and one child, an adult
+  student, two teachers, a supervisor and the Teachers, Sales, Operations and Marketing managers from the first sign-in to a
+  chat, a lesson and its report, a payment and a ringing call. There is no gender concept in the data, so the "man" and
+  "woman" teachers differ only by name; an adult student is a family of one in which the adult is both contact and learner.
+
+## Private chats: read by oversight, written only by their members (owner, 2026-12-05)
+
+- **A private (1:1) chat between two other people is READ by the owner (and the manager of its supervisor), never written
+  by them.** The server refuses a send into a direct conversation by anyone who is not a party to it and is only an
+  observer (`NOT_CONVERSATION_MEMBER`, `AuthorizationService.canSend`). Members write in their own names; the supervisor's
+  active cover (PD-33) and a seated colleague are unchanged. Groups are unchanged: the owner may still step into a group
+  in their own name.
+- **It is not presented as the observer's own conversation.** Admin Web and the app list it in its own section, last,
+  tagged "Read only", named "A ↔ B" (never by the server's composed title), never counted as unread or as awaiting their
+  reply; opened, it has a banner and no composer; every message keeps its own author's name. A failed send says why
+  ("only the members of this private chat can write in it") and offers no retry.
+- **Kept on purpose:** a teacher and a parent never get a private chat with each other (BR-1 / PD-7); they meet in the
+  student group. The parent's private chat is with the supervisor; the teacher's is with the supervisor too. Staff-to-staff
+  direct chats are not part of the MVP (use internal notes); the only staff private chats are supervisor↔teacher.
+- **Private chats exist as soon as the people are in a group together:** the supervisor↔parent chat (family intake,
+  enrolment, group creation, supervisor assignment) and the supervisor↔teacher chat (when the teacher is added to the
+  group). `direct-chats-backfill` repairs older families.
+- **Live updates banner (Admin Web):** "not connected to live updates" appears only after the connection has stayed down for
+  five seconds, never as a flash when a page opens or a tab wakes.
+- **A teacher's "+" menu in a lesson group always has "Write lesson report"**: the real report when a lesson is owed one,
+  otherwise the entry says no lesson is owed one yet.
+- **Notification settings open the phone's own notification settings** (a locked row and a button), because the phone has
+  the last word; Calls is a real switch.

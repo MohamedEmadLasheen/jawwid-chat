@@ -180,9 +180,9 @@ describe('legitimate access must survive the fail-closed fix', () => {
     if (d.allowed) expect(d.onBehalfMode).toBe(OnBehalfMode.OWNER);
   });
 
-  it('their department manager may still act on the family, recorded as a step-in', async () => {
+  it('their department manager may still act on the family\'s GROUP, recorded as a step-in', async () => {
     const d = await scoped().canSend(
-      staff(MANAGER, StaffRole.MANAGER), conv, null,
+      staff(MANAGER, StaffRole.MANAGER), { ...(conv as object), type: ConversationType.STUDENT_GROUP } as never, null,
       { visibility: Visibility.CUSTOMER }, NOW, OWNER,
     );
     expect(d.allowed).toBe(true);

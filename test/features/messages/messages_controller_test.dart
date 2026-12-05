@@ -5,7 +5,9 @@ import 'package:jawwid_chat/core/data/http/attachment_uploader.dart' show Upload
 import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/data/wire/wire_vocab.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
+import 'package:jawwid_chat/features/messages/application/drafts_controller.dart' show pendingMessageStoreProvider;
 import 'package:jawwid_chat/features/messages/application/messages_controller.dart';
+import 'package:jawwid_chat/features/messages/data/pending_message_store.dart';
 import 'package:jawwid_chat/shared/models/message.dart';
 
 /// A repository that records what it was asked to send and can be told to fail.
@@ -15,6 +17,9 @@ class _RecordingMessageRepository implements MessageRepository {
 
   AppError? failWith;
   int failuresRemaining = 0;
+
+  /// When set, reading the history fails with this.
+  AppError? historyFailure;
   int _sequence = 0;
 
   /// Every voice note this repository was asked to upload, so a test can prove
@@ -28,8 +33,11 @@ class _RecordingMessageRepository implements MessageRepository {
     String conversationId, {
     String? beforeCursor,
     int limit = 30,
-  }) async =>
-      Page(items: List.of(history_), hasMore: false);
+  }) async {
+    final failure = historyFailure;
+    if (failure != null) throw failure;
+    return Page(items: List.of(history_), hasMore: false);
+  }
 
   @override
   Future<List<Message>> since(
@@ -260,6 +268,100 @@ void main() {
     });
   });
 
+  group('an unsent message survives the app being killed (2026-12-04)', () {
+    ProviderContainer app(PendingMessageStore store, _RecordingMessageRepository repo, {String? principal = 'parent-1'}) =>
+        ProviderContainer(overrides: [
+          messageRepositoryProvider.overrideWithValue(repo),
+          pendingMessageStoreProvider.overrideWithValue(store),
+          principalIdProvider.overrideWithValue(principal),
+        ]);
+
+    test('typed offline, the app killed, the app reopened: it is sent once, with the same client id, and forgotten', () async {
+      final store = InMemoryPendingMessageStore();
+      final offline = _RecordingMessageRepository()..failuresRemaining = 1000;
+      var first = app(store, offline);
+      final c1 = first.read(messagesControllerProvider('c1').notifier);
+      await settle();
+      final id = c1.send('Salam, I will be late');
+      await settle();
+      expect(first.read(messagesControllerProvider('c1')).log.byClientId(id)?.deliveryState, isNot(DeliveryState.sent));
+      expect((await store.forConversation('parent-1', 'c1')).map((p) => p.clientMessageId), [id], reason: 'kept on the device');
+      first.dispose(); // the app is killed
+
+      final online = _RecordingMessageRepository();
+      final second = app(store, online);
+      addTearDown(second.dispose);
+      second.read(messagesControllerProvider('c1'));
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(online.sent.map((m) => m.clientMessageId), [id], reason: 'sent when the app is back, under the SAME client id');
+      expect(online.sent.single.body, 'Salam, I will be late');
+      expect(second.read(messagesControllerProvider('c1')).log.byClientId(id), isNotNull);
+      expect(await store.forConversation('parent-1', 'c1'), isEmpty, reason: 'once confirmed it is forgotten');
+    });
+
+    test('a message confirmed in this session is not kept', () async {
+      final store = InMemoryPendingMessageStore();
+      final c = app(store, _RecordingMessageRepository());
+      addTearDown(c.dispose);
+      final ctl = c.read(messagesControllerProvider('c1').notifier);
+      await settle();
+      ctl.send('hello');
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(await store.forConversation('parent-1', 'c1'), isEmpty);
+    });
+
+    test('a discarded message is forgotten and never comes back', () async {
+      final store = InMemoryPendingMessageStore();
+      final offline = _RecordingMessageRepository()..failuresRemaining = 1000;
+      final c = app(store, offline);
+      final ctl = c.read(messagesControllerProvider('c1').notifier);
+      await settle();
+      final id = ctl.send('never mind');
+      await settle();
+      ctl.discard(id);
+      await settle();
+      expect(await store.forConversation('parent-1', 'c1'), isEmpty);
+      c.dispose();
+
+      final online = _RecordingMessageRepository();
+      final again = app(store, online);
+      addTearDown(again.dispose);
+      again.read(messagesControllerProvider('c1'));
+      await settle();
+      expect(online.sent, isEmpty);
+    });
+
+    test('another account on the same phone never sends it (kept per account)', () async {
+      final store = InMemoryPendingMessageStore();
+      final offline = _RecordingMessageRepository()..failuresRemaining = 1000;
+      final mine = app(store, offline);
+      mine.read(messagesControllerProvider('c1').notifier).send('private to the first account');
+      await settle();
+      mine.dispose();
+
+      final online = _RecordingMessageRepository();
+      final other = app(store, online, principal: 'parent-2');
+      addTearDown(other.dispose);
+      other.read(messagesControllerProvider('c1'));
+      await settle();
+      expect(online.sent, isEmpty);
+    });
+
+    test('another conversation\'s unsent text is not sent into this one', () async {
+      final store = InMemoryPendingMessageStore();
+      await store.add('parent-1', PendingText(clientMessageId: 'x1', conversationId: 'c2', body: 'for c2', createdAt: DateTime.utc(2026, 12, 4)));
+      final online = _RecordingMessageRepository();
+      final c = app(store, online);
+      addTearDown(c.dispose);
+      c.read(messagesControllerProvider('c1'));
+      await settle();
+      expect(online.sent, isEmpty);
+    });
+  });
+
   group('failure handling', () {
     test('a network failure marks the message failed and flags offline', () async {
       final c = controller();
@@ -376,6 +478,30 @@ void main() {
   });
 
   group('history and resync', () {
+    test('a failed reload never replaces a thread that shows messages with an error or a spinner', () async {
+      final c = controller();
+      await settle();
+      repository.failuresRemaining = 1;
+      final clientId = c.send('مرحبا');
+      await settle();
+      expect(read().log.byClientId(clientId)?.deliveryState, DeliveryState.failed);
+
+      repository.historyFailure = const AppError(AppErrorKind.network);
+      await c.loadInitial();
+
+      expect(read().initialError, isNull, reason: 'the bubbles stay, an error view must not hide them');
+      expect(read().isLoadingInitial, isFalse);
+      expect(read().log.byClientId(clientId), isNotNull);
+      expect(read().isOffline, isTrue);
+    });
+
+    test('an EMPTY thread whose first load fails still shows the error', () async {
+      repository.historyFailure = const AppError(AppErrorKind.network);
+      controller();
+      await settle();
+      expect(read().initialError, isNotNull);
+    });
+
     test('loads the first page into the log', () async {
       repository.history_.add(
         Message(

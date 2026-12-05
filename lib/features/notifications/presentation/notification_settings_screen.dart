@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/errors/error_presenter.dart';
+import '../../../core/push/phone_notification_settings.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
@@ -31,8 +32,9 @@ class NotificationSettingsScreen extends ConsumerWidget {
           return JawwidErrorView(
             title: message.title,
             body: message.body,
-            retryLabel: message.canRetry ? l10n.retryAction : null,
-            onRetry: message.canRetry ? () => ref.invalidate(notificationSettingsProvider) : null,
+            // Always offered: the screen must never be a dead end.
+            retryLabel: l10n.retryAction,
+            onRetry: () => ref.invalidate(notificationSettingsProvider),
           );
         },
         data: (settings) => _SettingsList(settings: settings),
@@ -78,6 +80,13 @@ class _SettingsList extends ConsumerWidget {
             quietStartMinute: start ? value : settings.quietStartMinute,
             quietEndMinute: start ? settings.quietEndMinute : value,
           ));
+    }
+
+    // The phone's own notification settings: where the last word is. Says where to go when it cannot be opened.
+    Future<void> openPhoneSettings() async {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final opened = await ref.read(phoneNotificationSettingsProvider).open();
+      if (!opened) messenger?.showSnackBar(SnackBar(content: Text(l10n.notificationSettingsOsNote)));
     }
 
     String clock(int minute) =>
@@ -143,17 +152,36 @@ class _SettingsList extends ConsumerWidget {
             ListTile(
               key: ValueKey('notification-settings-category-${c.category}'),
               title: Text(_categoryName(l10n, c.category)),
-              subtitle: Text(l10n.notificationSettingsLocked),
+              // WHY it cannot be changed here, and WHERE the phone controls it.
+              subtitle: Text(l10n.notificationSettingsLockedWhy),
+              isThreeLine: true,
               trailing: Icon(Icons.check_circle, color: tokens.colorTextSecondary),
+              // Tapping it goes to where it CAN be changed: the phone's own notification settings.
+              onTap: openPhoneSettings,
             )
           else
-          SwitchListTile(
-            key: ValueKey('notification-settings-category-${c.category}'),
-            title: Text(_categoryName(l10n, c.category)),
-            subtitle: c.locked ? Text(l10n.notificationSettingsLocked) : null,
-            value: c.locked || c.push,
-            onChanged: c.locked ? null : (on) => apply(() => controller.change(categories: {c.category: on})),
+            SwitchListTile(
+              key: ValueKey('notification-settings-category-${c.category}'),
+              title: Text(_categoryName(l10n, c.category)),
+              subtitle: c.category == 'call' ? Text(l10n.notificationSettingsCallsHint) : null,
+              value: c.push,
+              onChanged: (on) => apply(() => controller.change(categories: {c.category: on})),
+            ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing4, Spacing.spacing5, 0),
+          child: Text(
+            key: const ValueKey('notification-settings-os-note'),
+            l10n.notificationSettingsOsNote,
+            style: TextStyle(color: tokens.colorTextSecondary),
           ),
+        ),
+        ListTile(
+          key: const ValueKey('notification-settings-open-phone'),
+          leading: const Icon(Icons.settings_outlined),
+          title: Text(l10n.notificationSettingsOpenPhone),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: openPhoneSettings,
+        ),
       ],
     );
   }

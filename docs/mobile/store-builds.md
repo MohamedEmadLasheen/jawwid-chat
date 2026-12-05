@@ -127,7 +127,7 @@ sentry-cli debug-files upload --org ORG --project PROJECT \
   foreground-service or exact-alarm permission, so no Play permission declaration
   form is needed.
 - Every native library is 16 KB page aligned (Play's requirement for target SDK 35+).
-- Push notifications are not in this build line: Android FCM, the call ring, and
+- (Superseded: push is in the build line, see docs/release/push-setup.md.) Earlier note: Android FCM, the call ring, and
   notification display and taps are PRs #408, #411 and #449. When #408 lands:
   - a release build needs `android/app/google-services.json` (its Gradle guard
     refuses to build without it);

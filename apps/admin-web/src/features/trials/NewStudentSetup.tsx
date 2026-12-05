@@ -52,13 +52,13 @@ const S: Record<string, Pair> = {
     ar: 'اطلب من ولي الأمر تنزيل التطبيق واختيار «ولي أمر جديد» ببريده الإلكتروني.',
   },
   codeWaiting: {
-    en: 'The parent asked for a code. Send it to them on WhatsApp:',
-    ar: 'طلب ولي الأمر رمزًا. أرسله إليه عبر واتساب:',
+    en: 'The sign-up code was issued with the registration and e-mailed to the parent. If it did not arrive, give them this code:',
+    ar: 'صدر رمز إنشاء الحساب عند التسجيل وأُرسل إلى بريد ولي الأمر. إن لم يصله فأعطه هذا الرمز:',
   },
   signedUp: { en: 'Signed up', ar: 'أنشأ حسابه' },
   timesNotSet: {
-    en: 'Assigned. Some weekly lesson times could not be set from the form; the Teachers department sets them in Schedules:',
-    ar: 'تم التعيين. تعذّر ضبط بعض مواعيد الحصص الأسبوعية من النموذج؛ يضبطها قسم المعلمين من صفحة الجداول:',
+    en: 'Assigned. Some weekly lesson times could not be set yet. They are saved, and are set automatically as soon as the teacher has working hours that fit (or the Teachers department sets them in Schedules):',
+    ar: 'تم التعيين. تعذّر ضبط بعض مواعيد الحصص الأسبوعية الآن. هي محفوظة وستُضبط تلقائيًا فور أن يكون لدى المعلم ساعات عمل مناسبة (أو يضبطها قسم المعلمين من صفحة الجداول):',
   },
 }
 

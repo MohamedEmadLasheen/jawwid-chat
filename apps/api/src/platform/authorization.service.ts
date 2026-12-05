@@ -561,13 +561,29 @@ export class AuthorizationService {
     // this check such a non-member could SEND into a 1:1 between two other
     // people. This reads nothing the caller sent: `membership` is the server's
     // own chat.conversation_member row.
+    // A party to a direct conversation is a live member, or (healing a missing member row) listed among its live
+    // members. The authority is the server's own rows, never the request.
+    const party =
+      (membership !== null && membership.leftAt === null) || liveMembers.some((m) => m.actorId === actor.actorId);
     if (conv.type === ConversationType.DIRECT && conv.familyId === null) {
-      if (membership !== null && membership.leftAt === null) {
+      if (party) {
         return allow(OnBehalfMode.OWNER, Moderation.PUBLISHED);
       }
       return deny(
         CommErrorCode.NOT_CONVERSATION_MEMBER,
         'a direct staff conversation is answerable only by its members',
+      );
+    }
+
+    // A PRIVATE conversation between two other people is READ, never written, by whoever oversees it (owner,
+    // 2026-12-05). A manager or the super admin may read a supervisor's chat with a parent, but a message they sent
+    // there would reach both people as if it belonged to the conversation: nobody may speak into a private chat they
+    // are not a party to. Whoever works the thread (its members, the supervisor's ACTIVE COVER (PD-33), a seated
+    // colleague) keeps writing in their own name; only the observers -- a department manager and the super admin -- read.
+    if (conv.type === ConversationType.DIRECT && !party && (basis === StaffAccessBasis.MANAGER || basis === StaffAccessBasis.SUPER_ADMIN)) {
+      return deny(
+        CommErrorCode.NOT_CONVERSATION_MEMBER,
+        'you can read this private conversation, but only its members can write in it',
       );
     }
 

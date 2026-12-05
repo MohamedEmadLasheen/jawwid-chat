@@ -1096,6 +1096,8 @@ export class ConversationService {
     });
     // Every parent in the group has a 1:1 with the supervisor before anyone writes (owner, 2026-12-03).
     await this.ensureDirects(supervisorId, contacts.map((c) => c.id));
+    // ... and with each teacher of the group: the teacher has the supervisor's private chat as soon as they are in it.
+    await this.ensureDirects(supervisorId, teachers.map((t) => t.id));
     return created;
   }
 
@@ -1103,6 +1105,15 @@ export class ConversationService {
    * Opens (idempotently, by direct_key) the 1:1 between one staff member and each given contact. Never
    * throws: a pair the policy refuses is skipped, and the caller's own work stands.
    */
+  /** Every messaging parent of the family gets the 1:1 with [staffId]; used wherever a supervisor is first seated. */
+  async ensureFamilyDirects(staffId: string, familyId: string): Promise<number> {
+    const contacts = await this.prisma.contact.findMany({
+      where: { familyId, isActive: true, canMessage: true },
+      select: { id: true },
+    });
+    return this.ensureDirects(staffId, contacts.map((c) => c.id));
+  }
+
   async ensureDirects(staffId: string, contactIds: readonly string[]): Promise<number> {
     let opened = 0;
     for (const contactId of contactIds) {
@@ -1224,6 +1235,8 @@ export class ConversationService {
         });
       }
     });
+    // A teacher who has just joined the group has the supervisor's private chat from that moment.
+    await this.ensureDirects(supervisorId, teachers.map((t) => t.id));
     return { conversationId, added: joining.map((l) => l.id) };
   }
 

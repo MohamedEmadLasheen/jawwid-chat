@@ -16,6 +16,7 @@ import '../features/conversations/application/realtime_keeper.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
+import '../features/lessons/presentation/my_hours_screen.dart';
 import '../features/lessons/presentation/teacher_schedule_screen.dart';
 import '../features/materials/presentation/child_materials_screen.dart';
 import '../features/messages/presentation/chat_screen_route.dart';
@@ -95,6 +96,7 @@ abstract final class Routes {
 
   /// PD-12: a teacher's own leave balance and requests.
   static const myLeave = '/settings/leave';
+  static const myHours = '/settings/hours';
 
   /// PD-39: the teacher's Boards tab, and one board full screen.
   static const boards = '/boards';
@@ -252,9 +254,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     observers: [...crashReportingObservers(), orientationObserver],
     refreshListenable: notifier,
     redirect: (context, state) {
-      // A notification tap on Android arrives as `jawwid-push://open/chat%3A<id>` (the intent data only
-      // keeps the pending intents apart). It is not a route; the tap itself is routed by the push bridge.
-      if (state.uri.scheme == 'jawwid-push') return Routes.splash;
+      // A notification tap on Android used to arrive as `jawwid-push://open/chat%3A<id>` (older builds, or an
+      // intent the system re-delivers). It is not a page: it is turned into the place it names, and anything it
+      // does not name well goes home -- never the error page.
+      if (state.uri.scheme == 'jawwid-push') return pushLinkLocation(state.uri);
       return _redirect(ref, state.matchedLocation);
     },
     routes: [
@@ -370,6 +373,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.myLeave,
         pageBuilder: (context, state) => _page(state, const MyLeaveScreen()),
+      ),
+      GoRoute(
+        path: Routes.myHours,
+        pageBuilder: (context, state) => _page(state, const MyHoursScreen()),
       ),
       GoRoute(
         path: Routes.starred,
@@ -576,7 +583,7 @@ String? _redirect(Ref ref, String location) {
   if (location == Routes.myProfile && role != UserRole.parent) return Routes.chats;
   // PD-32: a feedback item is the parent's own; nobody else has one to open.
   if (location.startsWith('${Routes.feedbackPrefix}/') && role != UserRole.parent) return Routes.chats;
-  if ((location == Routes.teacherProfile || location == Routes.myLeave) && role != UserRole.teacher) {
+  if ((location == Routes.teacherProfile || location == Routes.myLeave || location == Routes.myHours) && role != UserRole.teacher) {
     return Routes.chats;
   }
 
@@ -651,3 +658,14 @@ class _AuthRefresh extends ChangeNotifier {
     super.dispose();
   }
 }
+
+
+/// Where a `jawwid-push://...` location goes: the start page, which sends the person home.
+///
+/// Android no longer hands the router such a link at all (the notification's intent carries no data). One that still
+/// arrives (an older build, an intent the system re-delivers) is never a page, and must never be turned into a route
+/// here: opening a chat from a redirect would stack a second page over the one the push bridge opens (a duplicate
+/// page key). The tap itself is routed, once, by the push bridge (`PushOpenCoordinator`), which only ever puts an
+/// id-shaped conversation id into a route.
+@visibleForTesting
+String pushLinkLocation(Uri uri) => Routes.splash;

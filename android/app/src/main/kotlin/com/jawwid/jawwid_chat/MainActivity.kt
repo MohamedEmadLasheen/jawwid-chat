@@ -133,6 +133,18 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    /** Opens this app's notification settings in the phone's Settings. True when a settings screen opened. */
+    private fun openPhoneNotificationSettings(): Boolean {
+        // minSdk is 26: the per-app notification page exists on every supported phone.
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         attached = this
@@ -155,6 +167,10 @@ class MainActivity : FlutterFragmentActivity() {
                 "clearDelivered" -> {
                     JawwidPush.clearMessages(applicationContext)
                     result.success(null)
+                }
+                // The phone's own notification settings for this app (the screen that has the last word).
+                "openNotificationSettings" -> {
+                    result.success(openPhoneNotificationSettings())
                 }
                 else -> result.notImplemented()
             }

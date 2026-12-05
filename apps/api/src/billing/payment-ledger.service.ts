@@ -300,7 +300,85 @@ export class PaymentLedger {
       this.log.warn(`payment ${payment.id} recorded beyond what was owed (${overpayment.why}); flagged for a refund or a credit`);
     }
 
+    // Paying opens the child's sessions, whichever way the money came (owner, 2026-12-04).
+    await this.openSessions(tx, input, payment, request, instalment);
+
     return { payment, invoice, settledInstalmentId, overpayment };
+  }
+
+  /**
+   * A payment that opens no package of its own opens the child's NEXT MONTH of sessions.
+   *
+   * The credit exists already for a request that carries `lessons_included` (a database trigger) and for an
+   * instalment plan with its own package; this covers everything else -- bank transfer and cash entered by hand, a card
+   * payment of a request with no package, a payment with no request. It is credited here, in the ONE place every
+   * payment path goes through, so no path can forget it.
+   *
+   * THE RULE (the simplest that lets a family use the app): a month is four weeks of the child's regular weekly
+   * times (at least four lessons). The child is the one the payment, its request or its instalment names, or the only
+   * child of the family; with several children and none named nothing is guessed (the audit trail says so). A payment
+   * for something other than lessons (a book, a fee) buys none. A partial payment of a request or an instalment buys
+   * none until it is paid in full. Voiding the payment voids the credit (chat.payment_voids_its_lessons).
+   */
+  private async openSessions(tx: Tx, input: RecordPaymentInput, payment: Payment, request: PaymentRequest | null, instalment: FamilyInstalment | null) {
+    const familyId = payment.familyId;
+    if (!familyId) return; // a trial's payment waits for its family (attachTrial)
+    if (request && request.lessonsIncluded !== null) return; // the request's own package (trigger)
+    if (request && request.purpose !== 'subscription' && request.purpose !== 'renewal') return; // not for lessons
+    if (instalment?.lessonSubscriptionId) return; // the instalment plan's own package
+    // A request or instalment must be paid in full by now; a free-standing payment opens at once.
+    if (request && !(await this.isPaid(tx, 'request', request.id))) return;
+    if (instalment && !(await this.isPaid(tx, 'instalment', instalment.id))) return;
+
+    const learners = await tx.learner.findMany({ where: { familyId }, select: { id: true } });
+    const learnerId = payment.learnerId ?? request?.learnerId ?? instalment?.learnerId ?? (learners.length === 1 ? learners[0]!.id : null);
+    if (!learnerId || !learners.some((l) => l.id === learnerId)) {
+      await this.audit.audit(tx, {
+        actorId: input.auditActorId ?? undefined,
+        action: 'payment.sessions_not_opened',
+        entity: 'payment',
+        entityId: payment.id,
+        after: { paymentId: payment.id, why: 'several children and none named' },
+        reason: 'name the child to open their sessions',
+      });
+      return;
+    }
+    const weekly = await tx.learnerScheduleSlot.count({ where: { learnerId, validTo: null } });
+    const lessons = Math.max(4, weekly * 4);
+    try {
+      await tx.learnerSubscription.create({
+        data: {
+          organizationId: payment.organizationId,
+          learnerId,
+          familyId,
+          planMonths: 1,
+          lessonsIncluded: lessons,
+          startsOn: payment.paidOn,
+          source: 'payment',
+          paymentId: payment.id,
+        },
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002') return; // already credited (a retry)
+      throw e;
+    }
+    await this.audit.audit(tx, {
+      actorId: input.auditActorId ?? undefined,
+      action: 'payment.sessions_opened',
+      entity: 'payment',
+      entityId: payment.id,
+      after: { paymentId: payment.id, learnerId, lessonsIncluded: lessons },
+      reason: 'a payment opens the next month of sessions',
+    });
+  }
+
+  private async isPaid(tx: Tx, kind: 'request' | 'instalment', id: string): Promise<boolean> {
+    if (kind === 'request') {
+      const r = await tx.paymentRequest.findUnique({ where: { id }, select: { paidAt: true } });
+      return !!r?.paidAt;
+    }
+    const i = await tx.familyInstalment.findUnique({ where: { id }, select: { paidOn: true, voidedAt: true } });
+    return !!i?.paidOn && !i.voidedAt;
   }
 
   /**

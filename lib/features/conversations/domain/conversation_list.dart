@@ -9,7 +9,7 @@ class ConversationSection {
     this.learner,
   });
 
-  /// Stable identifier: `'primary'`, `'staff'`, `'groups'` (groups about no single child,
+  /// Stable identifier: `'primary'`, `'staff'`, `'observed'` (other people's private chats, read only), `'groups'` (groups about no single child,
   /// PD-8) or `'learner:<id>'`. The visible heading is
   /// resolved through localisation at render time, never stored here (§46).
   final String key;
@@ -39,14 +39,20 @@ abstract final class ConversationListBuilder {
     final visible = conversations
         .where((c) => includeArchived || !c.isArchived)
         .toList(growable: false);
+    // Private chats between two OTHER people that the viewer may read (the owner, a manager) are not their
+    // conversations: they are listed apart, last, under their own heading.
+    final mine = visible.where((c) => !c.isObserved).toList(growable: false);
+    final observed = visible.where((c) => c.isObserved).toList()..sort(_byRecency);
 
-    return switch (role) {
-      UserRole.parent => _buildForParent(visible),
-      UserRole.teacher => _buildForTeacher(visible),
+    final sections = switch (role) {
+      UserRole.parent => _buildForParent(mine),
+      UserRole.teacher => _buildForTeacher(mine),
       // PD-20: Sales reads like a teacher -- groups (the trial groups, any group they
       // supervise) first, then their 1:1s. Never by child: Sales sees many families.
-      UserRole.sales => _buildForTeacher(visible),
+      UserRole.sales => _buildForTeacher(mine),
     };
+    if (observed.isEmpty) return sections;
+    return List.unmodifiable([...sections, ConversationSection(key: 'observed', conversations: observed)]);
   }
 
   static List<ConversationSection> _buildForParent(List<Conversation> all) {

@@ -123,7 +123,17 @@ class _ChildCard extends StatelessWidget {
           row(
             l10n.groupChildSchedule,
             child.schedule.isEmpty
-                ? text(l10n.groupChildNoSchedule)
+                ? (child.requestedTimes.isEmpty
+                    ? text(l10n.groupChildNoSchedule)
+                    // Asked for at registration and not confirmed yet: said so, never "no times".
+                    : Column(
+                        key: ValueKey('group-child-requested-${child.id}'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final s in child.requestedTimes) text('${weekday(s.weekday)} · ${s.start} · ${l10n.groupChildMinutes(s.durationMinutes)}'),
+                          Text(l10n.groupChildRequestedWaiting, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                        ],
+                      ))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
