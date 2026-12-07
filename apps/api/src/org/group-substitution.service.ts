@@ -40,20 +40,26 @@ export class GroupSubstitutionService {
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
   ) {}
 
-  private async authority(actorId: string, conversationId: string): Promise<{ actor: Actor; organizationId: string }> {
+  /**
+   * 'admin': the super admin or the group's manager (any substitution of the group). 'self': the supervisor who runs
+   * this group (PD-8 `responsible`/`member`), for THEIR OWN shift in THIS group only.
+   */
+  private async authority(actorId: string, conversationId: string): Promise<{ actor: Actor; organizationId: string; scope: 'admin' | 'self' }> {
     const actor = await this.conversations.requireActor(actorId);
     if (actor.kind !== 'staff' || !actor.organizationId) throw denied('only staff set up a substitution');
     if (!isUuid(conversationId)) throw invalid('choose a group');
     const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { organizationId: true, type: true } });
     if (!conv || conv.organizationId !== actor.organizationId) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'group not found', 404);
-    if (actor.staffRole !== StaffRole.SUPER_ADMIN) {
-      const rows = await this.prisma.$queryRaw<Array<{ basis: string | null }>>`
-        SELECT chat.staff_conversation_access(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS basis`;
-      if (actor.staffRole !== StaffRole.MANAGER || rows[0]?.basis !== 'manager') {
-        throw denied('only the super admin, or the manager of this group\'s department, sets up a substitution');
-      }
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return { actor, organizationId: actor.organizationId, scope: 'admin' };
+    const rows = await this.prisma.$queryRaw<Array<{ basis: string | null }>>`
+      SELECT chat.staff_conversation_access(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS basis`;
+    const basis = rows[0]?.basis;
+    if (actor.staffRole === StaffRole.MANAGER && basis === 'manager') return { actor, organizationId: actor.organizationId, scope: 'admin' };
+    // The covered supervisor: the one who runs this group, not a substitute, backup or seat holder.
+    if (actor.staffRole === StaffRole.ADMIN && (basis === 'responsible' || basis === 'member')) {
+      return { actor, organizationId: actor.organizationId, scope: 'self' };
     }
-    return { actor, organizationId: actor.organizationId };
+    throw denied('only the super admin, the manager of this group\'s department, or the supervisor of this group sets up a substitution');
   }
 
   private async names(ids: string[]): Promise<Map<string, string>> {
@@ -86,10 +92,15 @@ export class GroupSubstitutionService {
   async list(actorId: string, q: { conversationId?: string }): Promise<GroupSubstitutionDto[]> {
     const actor = await this.conversations.requireActor(actorId);
     if (actor.kind !== 'staff' || !actor.organizationId) throw denied('only staff see substitutions');
-    if (q.conversationId) await this.authority(actorId, q.conversationId);
+    let own = false;
+    if (q.conversationId) own = (await this.authority(actorId, q.conversationId)).scope === 'self';
     else if (actor.staffRole !== StaffRole.SUPER_ADMIN) throw denied('choose a group');
     const rows = await this.prisma.groupSubstitution.findMany({
-      where: { organizationId: actor.organizationId, ...(q.conversationId ? { conversationId: q.conversationId } : {}) },
+      where: {
+        organizationId: actor.organizationId,
+        ...(q.conversationId ? { conversationId: q.conversationId } : {}),
+        ...(own ? { mainStaffId: actor.actorId } : {}),
+      },
       orderBy: { startsAt: 'desc' },
       take: 200,
     });
@@ -98,7 +109,7 @@ export class GroupSubstitutionService {
 
   /** Who can stand in, and who a group's supervisor is: the dialog's two pickers. */
   async candidates(actorId: string, conversationId: string): Promise<{ supervisors: Array<{ id: string; name: string }>; substitutes: Array<{ id: string; name: string }> }> {
-    const { organizationId } = await this.authority(actorId, conversationId);
+    const { organizationId, scope, actor } = await this.authority(actorId, conversationId);
     const staff = await this.prisma.staff.findMany({
       where: { organizationId, isActive: true, leftAt: null, role: { in: ['admin', 'coverage'] } },
       select: { id: true, name: true },
@@ -109,13 +120,17 @@ export class GroupSubstitutionService {
        WHERE s.organization_id = ${organizationId}::uuid AND s.is_active AND s.left_at IS NULL
          AND chat.staff_conversation_access(s.id, ${conversationId}::uuid, now()) IN ('responsible', 'member')`;
     const runIds = new Set(runs.map((r) => r.id));
-    return { supervisors: staff.filter((s) => runIds.has(s.id)), substitutes: staff };
+    // The covered supervisor offers only herself; she may name any colleague as the substitute.
+    const supervisors = staff.filter((s) => runIds.has(s.id) && (scope === 'admin' || s.id === actor.actorId));
+    return { supervisors, substitutes: staff.filter((s) => s.id !== actor.actorId || scope === 'admin') };
   }
 
   async start(actorId: string, body: Record<string, unknown>): Promise<GroupSubstitutionDto> {
     const conversationId = String(body.conversationId ?? '');
-    const { actor, organizationId } = await this.authority(actorId, conversationId);
+    const { actor, organizationId, scope } = await this.authority(actorId, conversationId);
     const mainStaffId = String(body.mainStaffId ?? '');
+    // Her own shift only: a supervisor cannot hand over somebody else's.
+    if (scope === 'self' && mainStaffId !== actor.actorId) throw denied('you can hand over your own shift only');
     const substituteStaffId = String(body.substituteStaffId ?? '');
     const startsAt = new Date(String(body.startsAt ?? ''));
     const endsAt = new Date(String(body.endsAt ?? ''));
@@ -160,7 +175,8 @@ export class GroupSubstitutionService {
     if (!isUuid(id)) throw invalid('unknown substitution');
     const found = await this.prisma.groupSubstitution.findUnique({ where: { id } });
     if (!found) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'substitution not found', 404);
-    const { actor } = await this.authority(actorId, found.conversationId);
+    const { actor, scope } = await this.authority(actorId, found.conversationId);
+    if (scope === 'self' && found.mainStaffId !== actor.actorId) throw denied('you can end your own substitution only');
     if (found.endedAt) return (await this.toDtos([found]))[0]!;
     const row = await this.prisma.$transaction(async (tx) => {
       const ended = await tx.groupSubstitution.update({ where: { id }, data: { endedAt: new Date(), endedBy: actor.actorId } });

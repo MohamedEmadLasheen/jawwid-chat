@@ -75,7 +75,7 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {tab === 'family' && !family.pending && <FamilyTab parent={family.parent} billing={family.billing} />}
 
       {tab === 'conversation' && <>
-      {lessonGroup && (staff?.role === 'super_admin' || staff?.role === 'manager') && <SubstituteSender conversationId={c.id} />}
+      {lessonGroup && (staff?.role === 'super_admin' || staff?.role === 'manager' || staff?.role === 'admin') && <SubstituteSender conversationId={c.id} />}
       <section className="dp-section">
         <div className="cw-info__members-head">
           <h3 className="dp-section__title">{copy.members}</h3>

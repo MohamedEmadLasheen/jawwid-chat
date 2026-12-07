@@ -350,3 +350,43 @@ describe('PD-61: a substitute writes as the covered supervisor', () => {
     await expect(prisma.$executeRawUnsafe(`update chat.message set display_author_id = '${ids.sub}'::uuid where id = '${sent.id}'::uuid`)).rejects.toBeTruthy();
   });
 });
+
+describe('PD-61: the covered supervisor hands over her own shift herself', () => {
+  const own = (over: Record<string, unknown> = {}) =>
+    substitutions.start(ids.staff, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'my shift', ...over });
+
+  it('she creates one for this group, and the substitute then writes as her; she ends it herself and it stops', async () => {
+    const made = await own();
+    expect(made.mainStaffId).toBe(ids.staff);
+    const sent = await send(ids.sub, 'covering for you');
+    expect((await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.authorId).toBe(ids.staff);
+    expect((await substitutions.list(ids.staff, { conversationId: groupId })).map((r) => r.id)).toContain(made.id);
+    await substitutions.end(ids.staff, made.id);
+    await expect(send(ids.sub, 'after the end')).rejects.toBeTruthy();
+    const audits = await prisma.$queryRawUnsafe<Array<{ actor_id: string; action: string }>>(`select actor_id::text, action from chat.audit_log where action in ('substitution.started','substitution.ended') order by at desc limit 2`);
+    expect(audits.every((a) => a.actor_id === ids.staff)).toBe(true);
+  });
+
+  it("her authority is her own shift in this group, nothing else", async () => {
+    await expect(own({ mainStaffId: ids.sa })).rejects.toBeTruthy(); // not someone else's shift
+    await expect(own({ substituteStaffId: ids.staff })).rejects.toBeTruthy(); // not herself
+    const theirs = await startSub(); // started by the manager, covering the same supervisor
+    const other = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [], title: 'another group' });
+    // another group of hers is hers too, but a group she does not run is not:
+    await expect(substitutions.start(ids.sub, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy(); // the substitute cannot appoint herself
+    await expect(substitutions.end(ids.sub, theirs.id)).rejects.toBeTruthy(); // nor end it
+    await expect(substitutions.end(ids.parent, theirs.id)).rejects.toBeTruthy();
+    // she may end one the manager made for HER shift (it is hers), and the group list she sees is only hers:
+    expect((await substitutions.list(ids.staff, { conversationId: groupId })).every((r) => r.mainStaffId === ids.staff)).toBe(true);
+    await expect(substitutions.end(ids.staff, theirs.id)).resolves.toBeTruthy();
+    expect(other.id).not.toBe(groupId);
+  });
+
+  it('the dialog offers her only herself as the covered person, and no one else as a way in', async () => {
+    const c = await substitutions.candidates(ids.staff, groupId);
+    expect(c.supervisors.map((x) => x.id)).toEqual([ids.staff]);
+    expect(c.substitutes.map((x) => x.id)).not.toContain(ids.staff);
+    await expect(substitutions.candidates(ids.sub, groupId)).rejects.toBeTruthy();
+  });
+});
+

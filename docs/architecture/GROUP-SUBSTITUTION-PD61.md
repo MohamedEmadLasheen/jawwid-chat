@@ -27,7 +27,7 @@ authorized to parents through her messages; the covered supervisor's is.
 **Notifications.** A live substitute is in the push audience (a parent's reply reaches her and the covered supervisor).
 
 **Admin.** `GET/POST /org/group-substitutions`, `GET .../candidates`, `POST .../:id/end` (`org.manage`; super admin, or
-the manager of the group's department). Audit: `substitution.started`, `substitution.ended` with a reason. Admin Web:
+the manager of the group's department, or the group's own supervisor for their own shift only). Audit: `substitution.started`, `substitution.ended` with a reason. Admin Web:
 "Substitute sender" in the group's info panel; the thread shows "Sent by <name> as a substitute" to staff.
 
 **Not covered / decided.** Calls are untouched. A parent who blocked the covered supervisor does not see substituted
