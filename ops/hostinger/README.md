@@ -237,3 +237,41 @@ machine, or a restore of a large database (the archive is 2.4 MB).
 system. The passphrase that decrypts it is in `/srv/jawwid/.env` on that same disk. If the box were lost today, the data,
 every archive and the passphrase would be lost together; there is no off-box copy yet (the B2 upload is still a TODO in
 `bin/backup.sh`).
+
+---
+
+# Phase 6: the production data is on the box (2026-12-07)
+
+A point-in-time copy of the DigitalOcean `jawwid_chat` (taken 2026-12-07 10:41:44 UTC). DigitalOcean was only read from
+(`pg_dump`); nothing there was changed. No DNS, `APP_ENV` or push.
+
+1. **`/srv/jawwid/.env.remote`** (mode 600) held a bare `postgresql://` URI for `doadmin` on the DigitalOcean cluster
+   (port 25060, `sslmode=require`) pointing at `defaultdb`. Only the database name was changed, to `jawwid_chat`.
+   The connection worked from this box (the cluster already allows its address): PostgreSQL 17.12. There is no `users`
+   table; the accounts table is `chat.account` (14 rows).
+2. **Worker stopped** (`docker compose stop worker`; policy `unless-stopped` keeps a manually stopped container down).
+   Do **not** run `docker compose --profile app up -d` without `--no-deps api`, because that would start it. While it is
+   stopped, nothing sends push, e-mail or reminders.
+3. **Dump:** `pg_dump -Fc` of the remote, piped through `openssl enc` (never plaintext on disk) to
+   `/srv/jawwid/backups/remote-jawwid_chat-20261207T104144Z.dump.enc` (3,619,440 bytes). `pg_restore -l` lists 4139
+   entries, extensions `btree_gist` and `pg_trgm`, schema `chat`, every object owned by `doadmin`.
+4. **Restore:** into a new database `jawwid_chat_import` (owner `jawwid_app`) with
+   `pg_restore --no-owner --role=jawwid_app --exit-on-error` (exit 0; the grants to `authenticated`, `service_role` and
+   `chat_app` applied because those roles already exist). Verified against the remote, then swapped in by renaming:
+   the api was stopped, `jawwid_chat` became `jawwid_chat_seed_old` (the seed state, kept as a rollback) and
+   `jawwid_chat_import` became `jawwid_chat`; `search_path = chat, public` was set again for `jawwid_app` on it; the api
+   was started again (not the worker).
+5. **Comparison, remote against local, after the swap:** 223 tables in `chat` on both; 14,406 rows on both; 110 tables
+   with rows on both; every table's count identical. Accounts 14, contacts 6, staff 10, teachers 2, learners 7,
+   families 5, conversations 18, messages 51.
+6. **The app connects:** `jawwid_app` (not superuser) reads `chat.account` and the 192-row migration ledger; the api
+   is healthy and `/health/ready` returns 200 through Caddy.
+
+Things to know:
+- The box now holds real personal data. The api is reachable at `https://srv2248720.hstgr.cloud` with `APP_ENV=staging`
+  and **invented** JWT secrets, so existing sessions from production do not validate here, but real credentials would.
+  Stop the api (`docker compose --profile app stop api`) if the box should not serve until cutover.
+- The 6-hourly backup now encrypts real data, on the same disk as before (still no off-box copy).
+- `jawwid_chat_seed_old` (25 MB, seed state only) can be dropped when no longer wanted.
+- `.env.remote` keeps a production credential on this disk; delete it when the import is final.
+- The copy goes stale as soon as production takes writes; a cutover needs a fresh dump after a write freeze.
