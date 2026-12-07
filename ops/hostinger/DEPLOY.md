@@ -80,34 +80,35 @@ The box sees it within about 3 minutes, builds (about 4 to 6 minutes in all), an
 - A dry run, a build-only run and a refusal at the gates record nothing (no skip list entry, no failure marker).
 - `NOTIFY_CMD` (optional, in `deploy.env`) is called on success, failure and rollback; untested.
 
-## 7. State of this box today
+## 7. State of this box today (2026-12-07, 16:50 UTC)
 
-- Installed and tested **without deploying anything**: scripts, tools, units (timer disabled), the compose file (the new `JAWWID_*_IMAGE` and `release.env` hooks render
-  to the **identical** effective configuration, so nothing was recreated), `deploy.sh --adopt 195fea11...` (records the running commit and keeps its images as `:<sha>`).
-- Tested: `status`, refusals (no branch, not adopted, no previous, malformed / unknown / off-main shas), `--dry-run`, `--build-only` of an older main commit
-  (both images built in 85 s with `--reuse-portal`, running containers and `:local` images unchanged, then cleaned up).
-- **Not tested** (it would have been a deploy): the migrate, switch, smoke, automatic restore and rollback paths, the Flutter portal build inside `deploy.sh`,
-  and the timer. The first real deploy is their first run. Do it with a harmless commit and watch `journalctl -fu jawwid-deploy`.
-- `release.env` does not exist yet, so the live `/health` still reports `commit: unknown`; the first deploy fixes that.
+- **The timer is enabled** (`jawwid-deploy.timer`, every 3 minutes). Its first tick found no `production` branch and did nothing.
+- **A real deploy was run by hand and proved the path:** `deploy.sh --sha 0fc225da...` (main after PR #652): preflight, backup (local + bucket), migrate (none pending),
+  Flutter portal build, both images, switch, smoke test 12/12, live `/health` reporting the commit; 181 s. All six containers came back (api, admin-web, Postgres,
+  Redis healthy; worker and Caddy running with 0 restarts; Caddy untouched), api and admin 200. State: `current` = that commit, `previous` = `195fea11`, rollback images kept.
+- **The first attempt failed in the build phase, before the switch, and left the running stack untouched** (container ids, images, backups identical): the Flutter container
+  could not resolve the worktree's `.git` file. Fixed in `tools/build-teacher-web.sh` (the main repo's `.git` is mounted read-only at the same path); that fix is on the box and in
+  a local commit that still has to reach `main` by pull request (section 8). The retry needed `--force` only because the failed attempt had put the commit on the skip list.
+- **Tested earlier, no deploy:** `status`, refusals, `--dry-run`, `--build-only`, `--adopt`, the `rm_tree` guard.
+- **Still never run:** a deploy with pending migrations, the automatic restore after a failed switch or smoke test, `--rollback`, and a deploy started by the timer itself.
+  The first deploy that is not a no-op will be the timer's first real one.
 
 ## 8. What a human still has to do
 
-**In GitHub** (nothing here needs a secret or a variable):
-1. Create the `production` branch **at the commit that runs now** so the first tick is a no-op:
-   `git push origin 195fea11151b09d4e5da261528d11ae98e2122e4:refs/heads/production`
-2. Protect `production` with a ruleset (like `main-protection`): restrict who can update it to you, block deletion. Whoever can move that branch decides what runs as root on this box
-   (the box still refuses anything not on `main`).
-3. Merge `ops/hostinger-provision` into `main` by pull request, so the box tooling is versioned with the code. Until then `/srv/jawwid/bin` is the only copy of the scripts
-   that runs; after a merge, copy changed scripts to the box by hand (the deploy does not update itself).
-4. Disable the workflows that target DigitalOcean so nobody runs them by mistake (they fail at the DigitalOcean credentials now that the app is archived):
-   Deploy production, Deploy staging, Daily database backup, Weekly database backup, Database firewall audit, Production terms configuration, Review cohort,
-   Object storage versioning: `gh workflow disable "<name>"`. Keep CI, LiveKit probe, Release store builds.
-5. Later, if you want: delete the secrets and variables that only the old path used (`DIGITALOCEAN_*`, `GHCR_PULL_CREDENTIALS`, the production `DATABASE_URL`,
-   `BACKUP_*`, `DATABASE_CLUSTER_ID`, ...). Nothing in the new design reads them.
+**Done:** PR #652 merged (`0fc225da`, CI green); the seven workflows that targeted DigitalOcean disabled (Deploy production, Deploy staging, Daily database backup, Database firewall
+audit, Production terms configuration, Review cohort, Object storage versioning; Weekly database backup was already disabled; CI, LiveKit probe, Release store builds and the old Release
+readiness are left alone); the timer is enabled.
 
-**On the box:** `systemctl enable --now jawwid-deploy.timer` when you are ready (optionally `cp /srv/jawwid/systemd/deploy.env.example /srv/jawwid/deploy.env`).
+**Still open (these were refused by the permission classifier, so they need you):**
+1. Create the `production` branch at the commit that runs now (a no-op for the box):
+   `git push origin 0fc225da9cc6415bed423869b81ef72007784466:refs/heads/production`
+2. Protect it (Settings, Rules, Rulesets: a branch ruleset on `production`): block deletion, block force pushes, restrict updates to repository admins (bypass: the Repository admin role).
+   Until then **whoever can push to the repository can move it**, and the box deploys whatever it points at if that commit is on `main`. With the timer enabled, creating the branch at any other
+   `main` commit starts a deploy within 3 minutes.
+3. Get the portal-build fix into `main`: `ops/hostinger/tools/build-teacher-web.sh` and the `DEPLOY.md` / `README.md` updates (local branch `ops/fix-portal-build-worktree`); the box already has the fix.
+4. Later, if you want: delete the secrets and variables that only the old path used (`DIGITALOCEAN_*`, `GHCR_PULL_CREDENTIALS`, the production `DATABASE_URL`, `BACKUP_*`, `DATABASE_CLUSTER_ID`, ...).
 
-**GitHub repository secrets or variables the new design needs: none.** (The deploy key is a repository *deploy key*, already added read-only, not a secret.)
+**GitHub repository secrets or variables the new design needs: none.**
 
 ## 9. Limits
 

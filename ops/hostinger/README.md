@@ -632,3 +632,18 @@ The earlier key (and the retries over 13:29 to 14:06 UTC: eight attempts and one
 - Not done on purpose: no second APNs request from the live container, and nothing revoked in the Apple or Firebase consoles.
 - Still on this disk: `.env.fromdo` holds the **old** APNs key id (the production key from DigitalOcean) and the old FCM key. A boolean check of every `.env*` file shows the new key id only in
   `.env`, and the old key id only in `.env.fromdo`. The old keys are the owner's to revoke.
+
+---
+
+# Phase 19: merged, the deploy path proven, the timer enabled (2026-12-07, 16:26 to 16:50 UTC)
+
+- **Merge:** PR #652 merged by a regular merge commit `0fc225da9cc6415bed423869b81ef72007784466` (parents `195fea11` and `5e20c53a`), 24 files, all under `ops/hostinger/`. A push to
+  `main` runs only `ci.yml` (`contents: read`, no secrets, no deploy, no registry login; its `doctl` use is an offline `--schema-only` spec validation). The push-triggered run `47866455776`:
+  success, 15 jobs.
+- **Workflows disabled** (they target App Platform, the destroyed database or Spaces): Deploy production, Deploy staging, Daily database backup, Database firewall audit, Production terms
+  configuration, Review cohort, Object storage versioning. Already disabled: Weekly database backup. Left active: CI, LiveKit probe, Release store builds, Release readiness (an old workflow that exists only on two stale branches).
+- **Refused by the permission classifier, not done:** creating the `production` branch, and creating a ruleset to protect it (and so no protection was changed). Commands in `DEPLOY.md` section 8.
+- **Manual deploy of `0fc225da`:** attempt 1 failed in the build phase (the worktree's `.git` is not visible inside the Flutter container) and changed nothing running; the fix mounts the main
+  repo's `.git` read-only at the same path. Attempt 2 (`--force`, the commit was on the skip list) succeeded in 181 s: smoke 12/12, `/health` reports the commit, six containers back,
+  api and admin 200, 12 local archives and 5 bucket archives (nothing deleted; the pre-deploy backup is new), `current` = `0fc225da`, `previous` = `195fea11`.
+- **Timer enabled** at 16:47 UTC; the first tick: `no 'production' branch on origin: nothing to deploy`, exit 0.
