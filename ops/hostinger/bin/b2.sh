@@ -2,6 +2,7 @@
 # Reads the Backblaze bucket from the bucket side, with the credentials in /srv/jawwid/.env (never printed).
 #   b2.sh ls                     list objects: size, time, key
 #   b2.sh get <key> <dest-dir>   download one object (key as listed, e.g. postgres/jawwid_chat-<stamp>.dump.enc)
+#   b2.sh put <file> <key>       upload one file
 set -euo pipefail
 ENV_FILE="${JAWWID_ENV_FILE:-/srv/jawwid/.env}"
 set -a; . "$ENV_FILE"; set +a
@@ -18,5 +19,7 @@ case "${1:-}" in
   ls)  "${RC[@]}" "$IMG" lsl "b2s3:$B2_BUCKET" ;;
   get) key="${2:?usage: b2.sh get <key> <dest-dir>}"; dest="${3:?usage: b2.sh get <key> <dest-dir>}"; mkdir -p "$dest"
        "${RC[@]}" -v "$(readlink -f "$dest"):/out" "$IMG" copyto "b2s3:$B2_BUCKET/$key" "/out/$(basename "$key")" ;;
-  *)   echo "usage: b2.sh ls | b2.sh get <key> <dest-dir>" >&2; exit 2 ;;
+  put) file="${2:?usage: b2.sh put <file> <key>}"; key="${3:?usage: b2.sh put <file> <key>}"
+       "${RC[@]}" -v "$(dirname "$(readlink -f "$file")"):/in:ro" "$IMG" copyto "/in/$(basename "$file")" "b2s3:$B2_BUCKET/$key" >/dev/null 2>&1 ;;
+  *)   echo "usage: b2.sh ls | get <key> <dest-dir> | put <file> <key>" >&2; exit 2 ;;
 esac

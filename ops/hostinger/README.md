@@ -459,3 +459,22 @@ them a `+`). Both were checked by length and character class only, merged into `
   on a too-strict character check before it changed anything; its archive is local-only. So are the archives from before the
   upload existed and `remote-jawwid_chat-20261207T104144Z.dump.enc` (the DigitalOcean import), which holds real data and was
   never uploaded. Local copies are pruned after 7 days; the bucket's retention is whatever its lifecycle rules say.
+
+---
+
+# Phase 12: cutover prepared (2026-12-07)
+
+Nothing changed for users: no DNS change, no DigitalOcean change (one read-only query), api and database untouched, worker stopped.
+The Caddy reload that staged the api block was measured: 60 of 60 probe requests to the hstgr name returned 200 across it.
+
+- `Caddyfile`: new block `api.chat.jawwid.com` (`tls internal`, same proxy and header settings as the hstgr block); `admin.chat.jawwid.com`
+  already existed with `tls internal`. Both names answer through Caddy with `curl --resolve` (api `/health/ready` 200, admin `/healthz` 200),
+  with certificates from `Caddy Local Authority` and no ACME activity.
+- Switching to real certificates is deleting two lines: **32** (api block) and **50** (admin block) of `/srv/jawwid/Caddyfile`, `tls internal`.
+  Proven on a throwaway copy: it validates and adapts with no internal issuer left. Because Caddy bind-mounts the single file, the edit must keep
+  the inode (see CUTOVER.md section 3).
+- DigitalOcean reachable from this box with the `.env.fromdo` credentials: database `jawwid_chat`, `chat.account` = 14, direct port 25060,
+  read-only session.
+- `CUTOVER.md` (also at `/srv/jawwid/CUTOVER.md`) plus scripts `bin/do-psql.sh` (read-only by default), `bin/cutover-dump.sh`, `bin/cutover-restore.sh`,
+  `bin/cutover-certs.sh`, `bin/counts.sql`, and `b2.sh put`. Tested: `cutover-dump.sh --check`; `cutover-certs.sh` refuses while DNS is still on
+  DigitalOcean and leaves the Caddyfile and its inode untouched; `do-psql.sh` refuses a write. Not run: the dump, the restore/swap, the freeze.

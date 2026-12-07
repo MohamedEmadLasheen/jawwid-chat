@@ -1,7 +1,6 @@
-# TLS front door for the api. Lives at /srv/jawwid/Caddyfile.
-# A real Let's Encrypt certificate is obtained automatically for the hostname below
-# (HTTP-01 on port 80). There is deliberately NO `tls internal` and no fallback to a
-# self-signed certificate: if issuance fails, Caddy logs the ACME error and serves nothing.
+# TLS front door. Lives at /srv/jawwid/Caddyfile.
+# srv2248720.hstgr.cloud has a real Let's Encrypt certificate (HTTP-01 on port 80, no fallback to a self-signed one).
+# api.chat.jawwid.com and admin.chat.jawwid.com are staged with `tls internal` until DNS moves (CUTOVER.md).
 {
 	# HTTP/3 needs 443/udp, which ufw does not open, so it stays off.
 	servers {
@@ -21,6 +20,23 @@ srv2248720.hstgr.cloud {
 
 	# reverse_proxy adds `Via: 1.1 Caddy` to every response, which is how a client can see
 	# the request came through this proxy.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+# The api under its real name. Staged for the cutover (CUTOVER.md): `tls internal` keeps Let's Encrypt out of it while DNS
+# still points at DigitalOcean. Identical to the hstgr block otherwise. When DNS has moved, delete the `tls internal` line.
+api.chat.jawwid.com {
+	tls internal
+	encode zstd gzip
+
+	reverse_proxy api:3000 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
