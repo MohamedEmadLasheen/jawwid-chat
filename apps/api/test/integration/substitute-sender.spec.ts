@@ -398,3 +398,38 @@ describe('PD-61: the covered supervisor hands over her own shift herself', () =>
   });
 });
 
+describe('PD-61: management speaks as management, never under a supervisor\'s name', () => {
+  it('the super admin and the department manager speak in a group that has a parent and a teacher: open chat, their own names, no mask', async () => {
+    const group = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [ids.teacher], title: 'with a teacher' });
+    await startSub(); // a live substitution in the OTHER group changes nothing here
+    for (const [who, name] of [['sa', 'sa_p37'], ['manager', 'manager_p37']] as const) {
+      const sent = await messages.send({ conversationId: group.id, senderId: ids[who], body: `from ${who}` });
+      for (const viewer of [ids.parent, ids.teacher]) {
+        const seen = (await messages.list({ conversationId: group.id, actorId: viewer, after: String(Number(sent.seq) - 1) })).messages.find((m) => m.id === sent.id)!;
+        expect(seen.authorId).toBe(ids[who]); // their own id
+        expect(seen.authorDisplayName).toBe(name); // their own name
+        expect(seen.onBehalfMode).toBe('assist'); // stepping in, audited
+        expect(seen.sentBy ?? null).toBeNull();
+      }
+      expect((await prisma.message.findUniqueOrThrow({ where: { id: sent.id } })).displayAuthorId).toBeNull();
+    }
+  });
+
+  it('even inside a group with a LIVE substitution, and even if the substitute was promoted to manager meanwhile, a manager is not masked', async () => {
+    await startSub();
+    await prisma.$executeRawUnsafe(`update chat.staff set role = 'manager' where id = '${ids.sub}'::uuid`).catch(() => undefined);
+    const role = (await prisma.staff.findUniqueOrThrow({ where: { id: ids.sub } })).role;
+    try {
+      // A manager outside this department has no standing in the group: refused. Were it allowed, it is never masked.
+      const outcome = await send(ids.sub, 'as a manager now').then((m) => m, () => null);
+      if (outcome) expect((await prisma.message.findUniqueOrThrow({ where: { id: outcome.id } })).displayAuthorId).toBeNull();
+      expect(role).toBe('manager');
+    } finally {
+      await prisma.$executeRawUnsafe(`update chat.staff set role = 'admin' where id = '${ids.sub}'::uuid`).catch(() => undefined);
+    }
+    // And the super admin / manager already holding standing in the group, with a live substitution: still themselves.
+    const sent = await send(ids.manager, 'the department head speaks');
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: sent.id } })).displayAuthorId).toBeNull();
+  });
+});
+

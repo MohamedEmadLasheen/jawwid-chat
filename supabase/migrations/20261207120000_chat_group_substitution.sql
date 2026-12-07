@@ -64,7 +64,11 @@ revoke all on function chat.guard_group_substitution() from public;
 -- The covered supervisor of this group for this substitute right now, or null.
 create or replace function chat.active_substitution(p_substitute uuid, p_conversation uuid, p_at timestamptz default now())
 returns uuid language sql stable as $$
+  -- Only a supervisor-side substitute is ever masked: management (a manager, the super admin) speaks as itself even
+  -- if it was a substitute when the row was made and was promoted since.
   select gs.main_staff_id from chat.group_substitution gs
+    join chat.staff s on s.id = gs.substitute_staff_id and s.is_active and s.left_at is null
+                     and s.role in ('admin', 'coverage')
    where gs.substitute_staff_id = p_substitute and gs.conversation_id = p_conversation
      and gs.ended_at is null and gs.starts_at <= p_at and p_at < gs.ends_at
    order by gs.starts_at desc limit 1
