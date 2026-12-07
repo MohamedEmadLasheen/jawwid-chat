@@ -541,6 +541,48 @@ export class ConversationService {
    * never produces a conversation. Duplicate creation is impossible: direct_key
    * is unique, and a lost race re-reads rather than trusting our own check.
    */
+  /**
+   * PD-61 part 2: is this a staff pair in which one side is a live substitute supervisor? (A group substitution she
+   * holds right now, as the substitute.) The only thing that opens staff-to-staff directs.
+   */
+  async staffDirectOpen(a: Actor, b: Actor): Promise<boolean> {
+    if (a.kind !== ActorKind.STAFF || b.kind !== ActorKind.STAFF) return false;
+    const rows = await this.prisma.$queryRaw<Array<{ n: number }>>`
+      SELECT count(*)::int AS n FROM chat.group_substitution gs
+        JOIN chat.staff s ON s.id = gs.substitute_staff_id AND s.is_active AND s.left_at IS NULL AND s.role IN ('admin', 'coverage')
+       WHERE gs.substitute_staff_id = ANY(${[a.actorId, b.actorId]}::uuid[])
+         AND gs.ended_at IS NULL AND gs.starts_at <= now() AND now() < gs.ends_at`;
+    return (rows[0]?.n ?? 0) > 0;
+  }
+
+  /**
+   * PD-61 part 2: who a live substitute supervisor may start a private conversation with -- the active teachers and the
+   * active conversation staff of her organization (never herself). Empty for everyone else: the picker is guidance,
+   * and getOrCreateDirect re-decides every pair.
+   */
+  async directCandidatesFor(actorId: string): Promise<Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }>> {
+    const actor = await this.requireActor(actorId);
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || !(await this.staffDirectOpen(actor, actor))) return [];
+    const [staff, teachers] = await Promise.all([
+      this.prisma.staff.findMany({
+        where: { organizationId: actor.organizationId, isActive: true, leftAt: null, id: { not: actor.actorId }, role: { in: ['admin', 'coverage', 'manager', 'super_admin'] } },
+        select: { id: true, name: true, role: true },
+        orderBy: { name: 'asc' },
+        take: 500,
+      }),
+      this.prisma.teacher.findMany({
+        where: { organizationId: actor.organizationId, isActive: true },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+        take: 500,
+      }),
+    ]);
+    return [
+      ...staff.map((x) => ({ id: x.id, kind: 'staff' as const, displayName: x.name, staffRole: x.role })),
+      ...teachers.map((x) => ({ id: x.id, kind: 'teacher' as const, displayName: x.name, staffRole: null })),
+    ];
+  }
+
   async getOrCreateDirect(requesterId: string, otherId: string): Promise<Conversation> {
     // `otherId` is the one id here that comes straight from a request body.
     if (!isUuid(otherId)) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
@@ -555,7 +597,13 @@ export class ConversationService {
     const staffSide = pair ? (a.actorId === pair.staffId ? a : b) : null;
     const reaches = pair && staffSide ? await this.authz.reachesFamily(staffSide, pair.familyId, new Date()) : false;
     // PD-57: a person the other side blocked does not open (or reopen) the channel.
-    const decision = this.authz.canOpenDirect(a, b, reaches, await hasBlocked(this.prisma, b.actorId, a.actorId));
+    const decision = this.authz.canOpenDirect(
+      a,
+      b,
+      reaches,
+      await hasBlocked(this.prisma, b.actorId, a.actorId),
+      await this.staffDirectOpen(a, b),
+    );
     if (!decision.allowed) {
       // Another organization's actor is answered exactly as `requireActor`
       // answers an unknown one: same code, same status, same message.

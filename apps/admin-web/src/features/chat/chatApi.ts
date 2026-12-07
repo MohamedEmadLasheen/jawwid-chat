@@ -378,6 +378,8 @@ export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
   /** Get or create the 1:1 with another actor; the server decides whether the pair may talk. */
+  /** PD-61: who a live substitute supervisor may start a private chat with; empty for everyone else. */
+  directCandidates: () => api.get<{ people: Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }> }>('/conversations/direct-candidates'),
   openDirect: (withActorId: string) => api.post<ChatConversation>('/conversations/direct', { withActorId }),
   /** Newest page first (`before` walks back); never `after` here -- see useThread. */
   messages: (id: string, before?: string, limit = 50) =>

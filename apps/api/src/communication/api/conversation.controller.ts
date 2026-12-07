@@ -119,6 +119,13 @@ export class ConversationController {
    * COMM.BR1_TEACHER_PARENT_DIRECT, whatever their relationship. `withActorId`
    * selects the other party; it asserts nothing about them.
    */
+  /** PD-61 part 2: the picker of a live substitute supervisor (empty for everyone else). */
+  @Requires('chat.use')
+  @Get('direct-candidates')
+  async directCandidates(@ActorId() actorId: string) {
+    return { people: await this.conversations.directCandidatesFor(actorId) };
+  }
+
   @Requires('chat.use')
   @RequiresLegal()
   @Post('direct')

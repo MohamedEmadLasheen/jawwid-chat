@@ -272,6 +272,12 @@ export class AuthorizationService {
      * be blocked at all.
      */
     blockedByOther = false,
+    /**
+     * PD-61 part 2: one of the two staff sides is an ACTIVE substitute supervisor (a live chat.group_substitution as
+     * the substitute), who may hold private conversations with other staff under her own name. Resolved by the
+     * caller; defaults to false, so every other staff pair stays closed (STAFF_STAFF_DISABLED).
+     */
+    staffDirectOpen = false,
   ): Decision {
     // Tenant first (RT-030). A direct conversation is filed under its two
     // participants' organization, so they must share one -- and an actor in
@@ -306,6 +312,15 @@ export class AuthorizationService {
         CommErrorCode.TEACHER_TEACHER_DISABLED,
         'teacher-to-teacher direct messaging is disabled',
       );
+    }
+    if (kinds === 'staff+staff' && staffDirectOpen) {
+      // Both sides must still be staff who take part in conversations; BR-3 family charge is not in play (no family).
+      if (!isConversationStaff(a) || !isConversationStaff(b)) {
+        return deny(CommErrorCode.ROLE_CANNOT_MESSAGE_FAMILY, 'this role may not take part in conversations');
+      }
+      return blockedByOther
+        ? deny(CommErrorCode.DIRECT_BLOCKED, 'this person is not available for a direct conversation')
+        : allow();
     }
     if (kinds === 'staff+staff') {
       return deny(
