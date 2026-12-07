@@ -153,4 +153,29 @@ Production also sets, per `deploy-production.yml`, things this box does not have
 1. Replace the table above with real values, and set `APP_ENV=production`.
 2. The Quran dataset and the Terms (PD-58) are not loaded: they come with a real data restore.
 3. The backup passphrase is still only on this box, and the B2 upload is still a TODO (phase 1, items 1 and 2).
-4. TLS proxy and DNS when you decide to move traffic.
+4. DNS for the real hostnames when you decide to move traffic (phase 3 covers TLS for `srv2248720.hstgr.cloud` only).
+
+---
+
+# Phase 3: TLS in front of the api (2026-12-07)
+
+No DNS change (Hostinger already points `srv2248720.hstgr.cloud` at the box: A `179.67.235.110`,
+AAAA `2a02:4780:7e:61dc::1`), no DigitalOcean, `APP_ENV` unchanged (`staging`), ufw unchanged.
+
+- **Caddy** (`caddy:2-alpine`, container `jawwid-caddy`, profile `app`) added to `docker-compose.yml`. It is the only
+  published service: `80:80` and `443:443` over TCP. 443/udp (HTTP/3) is **not** published, because ufw does not open it
+  and Docker would otherwise bypass ufw; the `Caddyfile` turns HTTP/3 off.
+- **`Caddyfile`** (copied to `/srv/jawwid/Caddyfile`): `reverse_proxy api:3000` with `X-Real-IP` and `X-Forwarded-Proto`
+  set explicitly (Caddy also sets `X-Forwarded-For` and `X-Forwarded-Host` by default), gzip/zstd, HSTS, no `Server` header.
+  There is no `tls internal`: if issuance fails nothing is served, never a self-signed certificate.
+- **The api has no host port any more** (`expose: 3000` only). It is reachable only through Caddy on the compose network.
+  Verified from outside: `nc -z 179.67.235.110 3000` fails. Postgres stays on `127.0.0.1:5432`.
+- **Certificate:** Let's Encrypt, obtained by HTTP-01 on first start (`certificate obtained successfully`).
+  Subject `CN=srv2248720.hstgr.cloud`, SAN the same, issuer `C=US, O=Let's Encrypt, CN=YE2`, valid
+  2026-12-07 08:54:01 GMT to **2027-03-07 08:54:00 GMT**, chain verification return code 0. It is stored in the
+  `caddy-data` volume and renews automatically; do not delete that volume.
+- **Verified with curl** (no `-k`, certificate verified): `/health/live`, `/health/ready`, `/health` all `HTTP/2 200` with
+  `via: 1.1 Caddy`. `http://` answers `308` to `https://`.
+- **Not verified on the wire:** that the api receives the forwarding headers. It is Caddy's documented behaviour plus the
+  two explicit `header_up` lines. `TRUSTED_PROXY_HOPS` is still unset, so the api reads no forwarded header yet; it has to
+  be measured with the proxy in place before cutover (`docs/infrastructure/production-runbook.md` §1d), with Caddy as one hop.

@@ -1,0 +1,28 @@
+# TLS front door for the api. Lives at /srv/jawwid/Caddyfile.
+# A real Let's Encrypt certificate is obtained automatically for the hostname below
+# (HTTP-01 on port 80). There is deliberately NO `tls internal` and no fallback to a
+# self-signed certificate: if issuance fails, Caddy logs the ACME error and serves nothing.
+{
+	# HTTP/3 needs 443/udp, which ufw does not open, so it stays off.
+	servers {
+		protocols h1 h2
+	}
+}
+
+srv2248720.hstgr.cloud {
+	encode zstd gzip
+
+	reverse_proxy api:3000 {
+		# Caddy already sets X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Host for
+		# an untrusted client; these two make the shape explicit.
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	# reverse_proxy adds `Via: 1.1 Caddy` to every response, which is how a client can see
+	# the request came through this proxy.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

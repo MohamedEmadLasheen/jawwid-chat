@@ -11,9 +11,8 @@
 # Redis (REDIS_URL is required; /health/ready checks it; BullMQ and token
 # revocation use it), so a small `redis` service is included. Nothing else is.
 #
-# Nothing is published to the internet. Postgres listens on 127.0.0.1 only; the api
-# on 127.0.0.1:3000 for a TLS reverse proxy to be added later (80/443 are open in
-# ufw but nothing listens there yet).
+# Only caddy is published (80 and 443 over TCP). Postgres listens on 127.0.0.1 only and the
+# api has no host port at all: it is reachable only through caddy, on the compose network.
 
 name: jawwid
 
@@ -90,8 +89,9 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    ports:
-      - "127.0.0.1:3000:3000"
+    # No `ports:` on purpose: the api is reachable only on the compose network, through caddy.
+    expose:
+      - "3000"
     logging:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
@@ -118,6 +118,28 @@ services:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: jawwid-caddy
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    # 80 and 443 over TCP only, exactly what ufw allows. 443/udp (HTTP/3) is not published.
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate and ACME account live here: losing it means re-issuing, and Let's Encrypt rate-limits that.
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
 volumes:
   postgres-data:
   redis-data:
+  caddy-data:
+  caddy-config:
