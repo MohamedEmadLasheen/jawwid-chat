@@ -26,3 +26,16 @@ srv2248720.hstgr.cloud {
 		-Server
 	}
 }
+
+# The Admin Web. Until DNS for this name points at the box, Caddy signs it with its own internal CA ("tls internal"),
+# so no public certificate (Let's Encrypt) is requested yet. When DNS has moved, delete the `tls internal` line and
+# reload: Caddy then obtains a real certificate by itself.
+admin.chat.jawwid.com {
+	tls internal
+	encode zstd gzip
+
+	reverse_proxy admin-web:8080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

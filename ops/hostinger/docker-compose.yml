@@ -118,6 +118,39 @@ services:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
 
+  # The Admin Web (Vite bundle + the PD-28 teacher portal under /teacher/ + the legal pages), served by nginx.
+  # Built the way deploy-production.yml builds it: the bundle has the production URLs compiled in. The teacher
+  # portal is a Flutter web build that must exist in apps/admin-web/teacher-web/ before this build (see the README,
+  # phase 9). Listens on 8080 inside the compose network only; caddy reaches it as admin-web:8080.
+  admin-web:
+    build:
+      context: ${JAWWID_REPO_DIR:-/srv/jawwid/app}/apps/admin-web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: https://api.chat.jawwid.com/api/v1
+        VITE_REALTIME_URL: wss://api.chat.jawwid.com
+        VITE_APP_ENV: production
+        # Pass the full commit when building: ADMIN_WEB_GIT_COMMIT=$(git -C /srv/jawwid/app rev-parse HEAD) docker compose ... build admin-web
+        VITE_GIT_COMMIT: ${ADMIN_WEB_GIT_COMMIT:-unknown}
+    image: jawwid-admin-web:local
+    container_name: jawwid-admin-web
+    profiles: ["app"]
+    restart: unless-stopped
+    # No env_file: nothing secret goes into this container. These only widen its Content-Security-Policy
+    # (apps/admin-web/infra-nginx/default.conf.template); values as in .do/app.production.yaml.
+    environment:
+      API_ORIGIN: https://api.chat.jawwid.com
+      REALTIME_ORIGIN: wss://api.chat.jawwid.com
+      LIVEKIT_ORIGIN: ${LIVEKIT_URL:-}
+      STORAGE_ORIGIN: ${STORAGE_ENDPOINT:-}
+      MATERIALS_FRAME_ORIGINS: ${MATERIALS_FRAME_ORIGINS:-}
+      NGINX_PORT: "8080"
+    expose:
+      - "8080"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
   caddy:
     image: caddy:2-alpine
     container_name: jawwid-caddy
@@ -125,6 +158,7 @@ services:
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }
+      admin-web: { condition: service_healthy }
     # 80 and 443 over TCP only, exactly what ufw allows. 443/udp (HTTP/3) is not published.
     ports:
       - "80:80"

@@ -363,3 +363,53 @@ Hostnames in the config: `CORS_ALLOWED_ORIGINS=https://admin.chat.jawwid.com`,
    Caddy is the single proxy (a CDN in front would make it 2).
 11. **Exposure now:** with production JWT secrets and the production database, the api here accepts real logins at
    `https://srv2248720.hstgr.cloud`; writes made here (sessions, audit rows) never reach production.
+
+---
+
+# Phase 9: the Admin Web runs on the box (2026-12-07)
+
+No DNS, database, DigitalOcean or worker change. Same commit as the api (`195fea1`).
+
+**What it is.** `apps/admin-web`: a Vite/React bundle served by `nginx:1.27-alpine`, plus the PD-28 **teacher web portal** (a
+Flutter web build under `/teacher/`) and the committed legal pages under `/legal/`. The bundle has the production URLs
+compiled in (`VITE_API_BASE_URL`, `VITE_REALTIME_URL`), exactly as `deploy-production.yml` builds it, so the image is
+production-specific. The teacher portal must exist in `apps/admin-web/teacher-web/` before the image build.
+
+**Compose.** New service `admin-web` (image `jawwid-admin-web:local`, profile `app`, `expose: 8080`, no host port, no
+`env_file`: nothing secret goes into it). `caddy` now waits for it to be healthy.
+
+**Caddy.** New block `admin.chat.jawwid.com` with `tls internal` and `reverse_proxy admin-web:8080`; the api block and the
+`srv2248720.hstgr.cloud` block are unchanged. With `tls internal` no public certificate is requested: the log shows the
+local CA issuing it and no ACME client activity. Internal certificates last 12 hours and renew by themselves. When DNS has
+moved, delete the `tls internal` line and reload Caddy to get a real Let's Encrypt certificate.
+
+| Variable | Used for | Value / source |
+|---|---|---|
+| `VITE_API_BASE_URL` (build arg) | compiled into the bundle | `https://api.chat.jawwid.com/api/v1` (repo variable `PRODUCTION_API_BASE_URL` + `/api/v1`) |
+| `VITE_REALTIME_URL` (build arg) | compiled into the bundle | `wss://api.chat.jawwid.com` (repo variable `PRODUCTION_REALTIME_URL`) |
+| `VITE_APP_ENV` (build arg) | compiled in | `production` |
+| `VITE_GIT_COMMIT` (build arg) | compiled in | the commit: `ADMIN_WEB_GIT_COMMIT=$(git -C /srv/jawwid/app rev-parse HEAD)` when building |
+| `API_ORIGIN` | CSP `frame-src`/`connect-src` | `https://api.chat.jawwid.com` |
+| `REALTIME_ORIGIN` | CSP `connect-src` | `wss://api.chat.jawwid.com` |
+| `LIVEKIT_ORIGIN` | CSP `connect-src` | `LIVEKIT_URL` from `/srv/jawwid/.env` (production variable `LIVEKIT_URL`) |
+| `STORAGE_ORIGIN` | CSP `img-src`/`media-src`/`connect-src` | `STORAGE_ENDPOINT` from `/srv/jawwid/.env` (DigitalOcean Spaces) |
+| `MATERIALS_FRAME_ORIGINS` | CSP `frame-src` | `MATERIALS_FRAME_ORIGINS` (not set in production: empty) |
+| `NGINX_PORT` | nginx listen port | `8080` |
+
+None of these is a secret; the build args end up in the browser bundle by design.
+
+**Rebuild procedure.** `tools/build-teacher-web.sh` (Flutter 3.47.2 in a throwaway container), then
+`ADMIN_WEB_GIT_COMMIT=$(git -C /srv/jawwid/app rev-parse HEAD) docker compose --profile app build admin-web`, then
+`docker compose --profile app up -d --no-deps admin-web`.
+
+**Proof (through Caddy, hstgr name with `Host: admin.chat.jawwid.com`):** `HTTP/2 200`, `via: 1.1 Caddy`,
+`<title>Jawwid Chat — Operations</title>`, `Content-Security-Policy` naming the api, LiveKit and Spaces origins.
+With `--resolve admin.chat.jawwid.com:443:<box> -k`: `/` 200, `/healthz` 200, `/teacher/` 200 (the Flutter portal),
+`/legal/` 200; the certificate is issued by `Caddy Local Authority - ECC Intermediate`. Unknown paths return the SPA's
+`index.html` (200) by design.
+
+**Cost.** Teacher portal build 137 s (Dart compile 65 s), admin-web image 46 s. Disk 8.1 G -> 9.0 G used (87 G free); the
+image is 146 MB, the teacher portal 44 MB; Docker build cache is 3.6 GB (2.4 GB reclaimable with `docker builder prune`);
+`/srv/jawwid/app/build` (52 MB) and `.dart_tool` (81 MB) are Flutter leftovers, git-ignored and deletable. Memory: the
+whole stack uses 1.19 GB (admin-web 3 MB, api 166 MB, postgres 129 MB, redis 4 MB, caddy 12 MB). The Flutter build was
+capped at 4 GB; its peak was not sampled.
