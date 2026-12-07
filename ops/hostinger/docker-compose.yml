@@ -11,6 +11,9 @@
 # Redis (REDIS_URL is required; /health/ready checks it; BullMQ and token
 # revocation use it), so a small `redis` service is included. Nothing else is.
 #
+# Releases: bin/deploy.sh builds `jawwid-api:<sha>` and `jawwid-admin-web:<sha>` (JAWWID_API_IMAGE / JAWWID_ADMIN_IMAGE override the
+# image names for the build only), then retags them as `:local`, which is what these services run. See DEPLOY.md.
+#
 # Only caddy is published (80 and 443 over TCP). Postgres listens on 127.0.0.1 only and the
 # api has no host port at all: it is reachable only through caddy, on the compose network.
 
@@ -75,12 +78,15 @@ services:
     build:
       context: ${JAWWID_REPO_DIR:-/srv/jawwid/app}/apps/api
       dockerfile: Dockerfile
-    image: jawwid-api:local
+    image: ${JAWWID_API_IMAGE:-jawwid-api:local}
     container_name: jawwid-api
     profiles: ["app"]
     restart: unless-stopped
     command: ["node", "dist/main.js"]
-    env_file: .env
+    env_file:
+      - .env
+      - path: release.env   # written by bin/deploy.sh: GIT_COMMIT, BUILD_VERSION, BUILD_TIME
+        required: false
     environment:
       # Overrides: the database and Redis are the sibling containers.
       DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-jawwid_chat}?schema=public
@@ -97,7 +103,7 @@ services:
       options: { max-size: "20m", max-file: "5" }
 
   worker:
-    image: jawwid-api:local
+    image: ${JAWWID_API_IMAGE:-jawwid-api:local}
     container_name: jawwid-worker
     profiles: ["app"]
     restart: unless-stopped
@@ -108,7 +114,10 @@ services:
     # exits on a fatal error and `restart: unless-stopped` brings it back.
     healthcheck:
       disable: true
-    env_file: .env
+    env_file:
+      - .env
+      - path: release.env
+        required: false
     environment:
       DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-jawwid_chat}?schema=public
       REDIS_URL: redis://redis:6379
@@ -132,7 +141,7 @@ services:
         VITE_APP_ENV: production
         # Pass the full commit when building: ADMIN_WEB_GIT_COMMIT=$(git -C /srv/jawwid/app rev-parse HEAD) docker compose ... build admin-web
         VITE_GIT_COMMIT: ${ADMIN_WEB_GIT_COMMIT:-unknown}
-    image: jawwid-admin-web:local
+    image: ${JAWWID_ADMIN_IMAGE:-jawwid-admin-web:local}
     container_name: jawwid-admin-web
     profiles: ["app"]
     restart: unless-stopped

@@ -584,3 +584,34 @@ The new credentials were proven against Apple and Google **from the files, befor
 
 Where the old, exposed keys still are: `.env` (old APNs key), `.env.fromdo` (old APNs and old FCM keys, plus every other production secret).
 Not done on purpose: nothing was revoked or deleted in the Apple or Firebase consoles.
+
+---
+
+# Phase 17: a pull-based deploy replaces the DigitalOcean App Platform path (2026-12-07; staged, timer NOT enabled)
+
+Full description, operation, rollback and the list of human steps: `DEPLOY.md`. Nothing was deployed in this phase.
+
+**The old path** (read from `.github/workflows`, 11 files): `deploy-staging.yml` (manual: builds the images to GHCR, records the api image digest, deploys to
+App Platform with `doctl`) and `deploy-production.yml` (manual, `production` environment approval: tag must be on main and match a staging-recorded digest, rebuilds the
+Admin Web with the production URLs, opens the runner on the DigitalOcean database firewall, backs up, migrates, loads the Quran text, releases with `doctl`, smoke
+test) both target App Platform, the managed database and Spaces; so do `backup-daily` (DigitalOcean firewall API + database), `backup-weekly` (Spaces),
+`db-firewall-audit`, `production-terms-config`, `review-cohort` and `storage-versioning`. `ci.yml` only validates the `.do/*.yaml` specs offline.
+`livekit-probe` and `release-store-builds` do not touch DigitalOcean.
+
+**The new path:** a systemd timer on this box runs `bin/deploy.sh` every 3 minutes: fetch (read-only deploy key) -> the head of the `production` branch must be on
+`main` -> build both images as `:<sha>` from a `git worktree` -> backup -> migrate (only if pending) -> retag `:local`, write `release.env`, recreate -> smoke test +
+live commit check -> record; an automatic restore of the previous images on any failure after the switch; `--rollback`, `--dry-run`, `--build-only`, `--adopt`, `status`.
+No secret and no variable is needed in GitHub.
+
+**Changed:** `docker-compose.yml` (image names overridable through `JAWWID_API_IMAGE` / `JAWWID_ADMIN_IMAGE`, `release.env` as an optional env file; the
+effective configuration is **identical** for all six services, verified by hash, so nothing was recreated), `tools/build-teacher-web.sh` (`REPO_DIR`),
+`bin/backup.sh` and `bin/cutover-dump.sh` (guarded deletes). **New:** `bin/deploy.sh`, `bin/deploy-migrate.sh`, `systemd/jawwid-deploy.{service,timer}`,
+`deploy.env.example`, `DEPLOY.md`.
+
+**Deletes:** the only recursive delete anywhere is `rm_tree` in `deploy.sh` (refuses empty, `..`, anything not strictly inside `$RELEASES`, aborts on an empty
+`RELEASES`); all other `rm` calls use a literal path or `${var:?}`. Tested with hostile inputs in a scratch directory.
+
+**Tested, nothing deployed:** shellcheck clean; `status`; refusals; `--adopt` (records `195fea11...`, keeps its images as `:<sha>`); `--dry-run`; the gates with real
+commits (malformed, unknown, on a branch but not on main, an older main commit); `--build-only` of main~3 (85 s, running containers and images unchanged, cleaned up).
+A bug found by the test and fixed: a gate refusal used to be written to the skip list, and a dry run used to record state. **Not tested:** migrate, switch, smoke,
+the automatic restore, rollback, the Flutter step inside `deploy.sh`, the timer.

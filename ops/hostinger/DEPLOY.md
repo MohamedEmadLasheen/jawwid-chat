@@ -1,0 +1,117 @@
+# Deploying to this box (replaces the DigitalOcean App Platform path)
+
+Written 2026-12-07. Lives at `/srv/jawwid/DEPLOY.md` (copy in the repo: `ops/hostinger/DEPLOY.md`).
+Scripts: `bin/deploy.sh`, `bin/deploy-migrate.sh`, `tools/build-teacher-web.sh`, units `systemd/jawwid-deploy.{service,timer}`,
+optional settings `deploy.env`. All of it is staged on the box and **the timer is NOT enabled**: nothing deploys until you enable it.
+
+## 1. The idea
+
+The box **pulls**. A systemd timer runs `bin/deploy.sh` every 3 minutes. It reads the head of the **`production` branch** on GitHub (read-only, with the
+deploy key that is already on the box) and, if it is a new commit that is on `main`, it builds that commit here and switches to it. GitHub never
+connects to the box, so the box needs no inbound access beyond 22/80/443, and GitHub needs **no secret and no variable** for this.
+
+**To deploy:** move `production` to a commit on `main` (section 4). **To roll back:** `bin/deploy.sh --rollback` (section 5).
+
+## 2. What a deploy does, in order
+
+| # | Phase | What | If it fails |
+|---|---|---|---|
+| 1 | fetch + gates | `git fetch` main and `production`; the target must be a full sha, known, and **an ancestor of `origin/main`** (main requires a reviewed pull request, code-owner review and 7 passing checks, with no bypass); it must not be the current commit nor on the skip list | nothing happens, nothing is recorded |
+| 2 | preflight | docker up, Postgres and Redis healthy, at least 8 GB free | nothing was touched |
+| 3 | build | a `git worktree` of the commit in `/srv/jawwid/releases/<sha>`; the teacher portal (Flutter web, ~2 min); `docker compose build api admin-web` as `jawwid-api:<sha>` and `jawwid-admin-web:<sha>` (the production URLs are compiled in, as before) | the running stack is untouched; the commit goes on the skip list |
+| 4 | backup | `bin/backup.sh`: encrypted dump, local and in the bucket (an upload failure aborts) | untouched; skip list |
+| 5 | migrate | `bin/deploy-migrate.sh`: only if migrations are pending, the app role is made SUPERUSER for the run and always reverted; `apply.sh`, then the pinned Quran loader | the running api is still the old one (migrations are forward-only, the old code keeps working: CUTOVER.md); skip list |
+| 6 | switch | retag `:local` to the new images, write `release.env` (`GIT_COMMIT`, `BUILD_VERSION`, `BUILD_TIME`), recreate `api` and `admin-web` (and `worker` **only if it is running**: a stopped worker stays stopped), wait healthy | the previous images and `release.env` are put back automatically |
+| 7 | smoke | `scripts/infra/smoke.sh` of that commit against the public URLs (health, headers, CORS, Admin Web and teacher portal) **and** `/health` must report the target commit | previous images put back automatically; skip list |
+| 8 | record | `deploy/current`, `deploy/previous`, `deploy/history.log`; old releases, images, build cache (older than 7 days) and logs pruned | |
+
+A failure after step 6 restores the previous release by itself and exits non-zero (the unit shows as failed). A commit that failed is never retried by the timer
+(no build loop): move `production` to another commit, or `deploy.sh --force`.
+
+Downtime: the api and admin web are recreated in step 6, a few seconds. The build in step 3 competes for CPU with the live stack for about 1.5 minutes
+(about 4 minutes with the portal build); that is the price of having no registry and no secret.
+
+## 3. Why this design
+
+- **Pull, not push.** A push deploy needs a GitHub-to-box credential (an SSH key or a token in GitHub) and an open door. The box already has a read-only deploy key.
+- **`production` branch, not `main`.** Every deploy applies migrations to the live database; the old workflow was deliberately manual ("someone decides, recorded against a
+  specific commit"). Moving the `production` branch is that decision, visible in GitHub. Want every merge to deploy? Put `DEPLOY_REF=main` in `/srv/jawwid/deploy.env`.
+- **Build on the box.** No registry, no pull credential, no dependence on the staging workflow (which has never run: its environment has no credentials). Cost: the CPU
+  spike above and no prebuilt, reusable image.
+- **Reuse, not rewrite:** the same Dockerfiles, `scripts/db/apply.sh`, `load-quran.sh`, `scripts/infra/smoke.sh`, and the box's existing `backup.sh`.
+- **Smallest state:** four files in `/srv/jawwid/deploy/` (`current`, `previous`, `skip`, `history.log`), plus `release.env` and one worktree per kept release.
+
+## 4. Everyday use (on the box, as root)
+
+```
+/srv/jawwid/bin/deploy.sh status                 # branch head, main, current/previous, skip list, what the live api reports, timer, last failure
+/srv/jawwid/bin/deploy.sh --dry-run              # decide and print only; changes nothing, not even the skip list
+/srv/jawwid/bin/deploy.sh                        # what the timer runs
+/srv/jawwid/bin/deploy.sh --sha <40-hex>         # deploy exactly that commit (must be on main)
+/srv/jawwid/bin/deploy.sh --build-only --sha <40-hex> [--reuse-portal]   # build the images only; nothing running is touched
+journalctl -u jawwid-deploy.service -n 50 --no-pager; ls /srv/jawwid/deploy/logs     # what happened
+```
+
+**Deploy a commit (from anywhere with push rights):**
+```
+git fetch origin main && git push origin <full-sha-on-main>:refs/heads/production
+```
+The box sees it within about 3 minutes, builds (about 4 to 6 minutes in all), and the history line appears in `deploy.sh status`.
+
+## 5. Rollback
+
+- **Fast (previous release, no rebuild):** `/srv/jawwid/bin/deploy.sh --rollback`. It retags the kept `:<previous-sha>` images, restores that release's build identity,
+  recreates the services, runs the smoke test, makes it `current`, and puts the bad commit on the skip list so the timer does not redeploy it. If the images are gone it
+  rebuilds from the commit (`--reuse-portal`). **Then also move `production` back** to the commit that now runs, or the branch still names the bad one
+  (harmless: it stays on the skip list, but `status` and the failing unit will keep saying so): `git push --force origin <good-sha>:refs/heads/production`.
+- **To any older commit on main:** `deploy.sh --sha <sha>`, or move `production` to it.
+- **Database:** nothing is undone. Migrations are forward-only and the previous code keeps working against them; for the rare destructive migration use the pre-deploy
+  backup (the dump written in step 4, in `/srv/jawwid/backups` and the bucket) and `bin/cutover-restore.sh`.
+- **If the new release is not healthy and the automatic restore fails too:** `docker compose --profile app ps`, `docker logs jawwid-api`, then
+  `deploy.sh --rollback`, and as a last resort `docker tag jawwid-api:<sha> jawwid-api:local` (and `jawwid-admin-web`) followed by `docker compose --profile app up -d --no-deps api admin-web`.
+
+## 6. Safeguards in the scripts
+
+- Only commits on `main` deploy; the box fetches with a **read-only** deploy key; no secret is added to the box.
+- One deploy at a time (`flock`); a deploy never starts on a broken stack or a full disk.
+- **Deletes are guarded.** The only recursive delete is `rm_tree`, which refuses an empty argument, `..`, and any path that is not strictly inside `$RELEASES`
+  (tested: empty, `/`, the dir itself, a same-prefix sibling, `..` escapes, `$HOME`, an unset or empty `RELEASES` all refused or aborted; the one valid call worked).
+  Release directories are only candidates if their name is a 40-hex sha. Every other `rm` uses `${var:?}` or a literal path.
+- A dry run, a build-only run and a refusal at the gates record nothing (no skip list entry, no failure marker).
+- `NOTIFY_CMD` (optional, in `deploy.env`) is called on success, failure and rollback; untested.
+
+## 7. State of this box today
+
+- Installed and tested **without deploying anything**: scripts, tools, units (timer disabled), the compose file (the new `JAWWID_*_IMAGE` and `release.env` hooks render
+  to the **identical** effective configuration, so nothing was recreated), `deploy.sh --adopt 195fea11...` (records the running commit and keeps its images as `:<sha>`).
+- Tested: `status`, refusals (no branch, not adopted, no previous, malformed / unknown / off-main shas), `--dry-run`, `--build-only` of an older main commit
+  (both images built in 85 s with `--reuse-portal`, running containers and `:local` images unchanged, then cleaned up).
+- **Not tested** (it would have been a deploy): the migrate, switch, smoke, automatic restore and rollback paths, the Flutter portal build inside `deploy.sh`,
+  and the timer. The first real deploy is their first run. Do it with a harmless commit and watch `journalctl -fu jawwid-deploy`.
+- `release.env` does not exist yet, so the live `/health` still reports `commit: unknown`; the first deploy fixes that.
+
+## 8. What a human still has to do
+
+**In GitHub** (nothing here needs a secret or a variable):
+1. Create the `production` branch **at the commit that runs now** so the first tick is a no-op:
+   `git push origin 195fea11151b09d4e5da261528d11ae98e2122e4:refs/heads/production`
+2. Protect `production` with a ruleset (like `main-protection`): restrict who can update it to you, block deletion. Whoever can move that branch decides what runs as root on this box
+   (the box still refuses anything not on `main`).
+3. Merge `ops/hostinger-provision` into `main` by pull request, so the box tooling is versioned with the code. Until then `/srv/jawwid/bin` is the only copy of the scripts
+   that runs; after a merge, copy changed scripts to the box by hand (the deploy does not update itself).
+4. Disable the workflows that target DigitalOcean so nobody runs them by mistake (they fail at the DigitalOcean credentials now that the app is archived):
+   Deploy production, Deploy staging, Daily database backup, Weekly database backup, Database firewall audit, Production terms configuration, Review cohort,
+   Object storage versioning: `gh workflow disable "<name>"`. Keep CI, LiveKit probe, Release store builds.
+5. Later, if you want: delete the secrets and variables that only the old path used (`DIGITALOCEAN_*`, `GHCR_PULL_CREDENTIALS`, the production `DATABASE_URL`,
+   `BACKUP_*`, `DATABASE_CLUSTER_ID`, ...). Nothing in the new design reads them.
+
+**On the box:** `systemctl enable --now jawwid-deploy.timer` when you are ready (optionally `cp /srv/jawwid/systemd/deploy.env.example /srv/jawwid/deploy.env`).
+
+**GitHub repository secrets or variables the new design needs: none.** (The deploy key is a repository *deploy key*, already added read-only, not a secret.)
+
+## 9. Limits
+
+- One server, no failover: a bad deploy that also breaks the automatic restore means an outage until you act.
+- Building on the production host spikes CPU and memory for a minute or two.
+- The tooling lives in `/srv/jawwid` (copied from `ops/hostinger`), not in the release it deploys, so it is not versioned by a deploy.
+- Review accounts (`review-cohort`), the one-off terms SQL and Spaces versioning were workflows that ran against the DigitalOcean database/bucket; they have no replacement here yet.

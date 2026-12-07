@@ -14,7 +14,7 @@ mkdir -p "$OUT"; chmod 700 "$OUT"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 final="$OUT/jawwid_chat-$stamp.dump.enc"
 tmp="$final.partial"
-trap 'rm -f "$tmp"' EXIT
+trap 'rm -f -- "${tmp:?}"' EXIT
 # pipefail: a failed pg_dump fails the run instead of leaving an empty "backup".
 docker exec -i jawwid-postgres pg_dump -U postgres -d "${POSTGRES_DB:-jawwid_chat}" -Fc \
   | BACKUP_PASS="$BACKUP_ENCRYPTION_PASSPHRASE" openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASS > "$tmp"
@@ -24,7 +24,7 @@ mv "$tmp" "$final"; chmod 600 "$final"
 sha256sum "$final" | awk '{print $1}' > "$final.sha256"
 echo "backup: wrote $final ($size bytes)"
 # Prune: anything older than $KEEP_DAYS days (local copies only; keep the bucket's own lifecycle rules for the rest).
-find "$OUT" -maxdepth 1 -type f \( -name 'jawwid_chat-*.dump.enc' -o -name 'jawwid_chat-*.dump.enc.sha256' \) -mtime +"$KEEP_DAYS" -delete
+find "${OUT:?}" -maxdepth 1 -type f \( -name 'jawwid_chat-*.dump.enc' -o -name 'jawwid_chat-*.dump.enc.sha256' \) -mtime +"$KEEP_DAYS" -delete
 
 # ---------------------------------------------------------------------------
 # Off-box copy: Backblaze B2 through its S3-compatible API, with rclone in a throwaway container.
