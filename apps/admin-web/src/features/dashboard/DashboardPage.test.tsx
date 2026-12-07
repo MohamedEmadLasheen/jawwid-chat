@@ -301,20 +301,19 @@ describe('the manager Dashboard', () => {
     expect(link(/Teacher credentials to review/)).toHaveAttribute('href', '/teacher-profiles')
   })
 
-  it('shows the Organization section: children and teachers without a supervisor, covers under way (PR-7)', async () => {
+  it('shows the Organization section: children without a supervisor, covers under way (PR-7)', async () => {
     routes['/dashboard/structure'] = () =>
       json({
         generatedAt: NOW,
-        tiles: [tile('learners.unsupervised', 2), tile('teachers.unsupervised', 3), tile('covers.active', 1)],
+        tiles: [tile('learners.unsupervised', 2), tile('covers.active', 1)],
       })
     open(makeStaff({ id: 'staff_mgr', role: 'manager', permissions: ['org.view', 'org.covers'] }))
     const section = await screen.findByRole('region', { name: 'Organization' })
     const children = await within(section).findByRole('link', { name: /Children without a supervisor/ })
     expect(children).toHaveAttribute('href', '/organization?tab=children&filter=unassigned')
     expect(children).toHaveClass('dash-tile--alert')
-    const teachers = within(section).getByRole('link', { name: /Teachers without a supervisor/ })
-    expect(teachers).toHaveAttribute('href', '/organization?tab=teachers')
-    expect(teachers).toHaveClass('dash-tile--alert')
+    // A teacher has no single supervisor: there is no such tile.
+    expect(within(section).queryByRole('link', { name: /Teachers without a supervisor/ })).not.toBeInTheDocument()
     const away = within(section).getByRole('link', { name: /Supervisors away, covered by a backup/ })
     expect(away).toHaveAttribute('href', '/organization?tab=structure')
     expect(away).not.toHaveClass('dash-tile--alert')

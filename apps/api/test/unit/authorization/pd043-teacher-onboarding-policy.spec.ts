@@ -20,9 +20,9 @@ const staff = (role: string, over: Partial<Actor> = {}): Actor => ({
   staffRole: role as Actor['staffRole'], organizationId: ORG, ...over,
 });
 
-const OWNER = { canCreate: true, supervisorChoice: 'any', canOffboard: true, canReactivate: true };
-const MANAGER = { canCreate: true, supervisorChoice: 'any', canOffboard: true, canReactivate: false };
-const SUPERVISOR = { canCreate: true, supervisorChoice: 'self_or_none', canOffboard: false, canReactivate: false };
+const OWNER = { canCreate: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: true };
+const MANAGER = { canCreate: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: false };
+const SUPERVISOR = { canCreate: true, seesFirstLoginCode: false, canOffboard: false, canReactivate: false };
 
 const RELATIONS: TeachersDepartmentRole[] = ['manager', 'member', null];
 
@@ -31,11 +31,11 @@ describe('PD-43 adding and offboarding teachers', () => {
     for (const rel of RELATIONS) expect(decideTeacherOnboarding(staff(StaffRole.SUPER_ADMIN), rel)).toEqual(OWNER);
   });
 
-  it('the Teachers manager adds with any supervisor or none, and offboards', () => {
+  it('the Teachers manager adds, sees the first sign-in code, and offboards', () => {
     expect(decideTeacherOnboarding(staff(StaffRole.MANAGER), 'manager')).toEqual(MANAGER);
   });
 
-  it.each([StaffRole.ADMIN, StaffRole.COVERAGE])('a Teachers-department %s adds a teacher for themselves or with no supervisor, and never offboards', (role) => {
+  it.each([StaffRole.ADMIN, StaffRole.COVERAGE])('a Teachers-department %s adds a teacher (a teacher has no single supervisor), sees no first sign-in code, and never offboards', (role) => {
     expect(decideTeacherOnboarding(staff(role), 'member')).toEqual(SUPERVISOR);
   });
 

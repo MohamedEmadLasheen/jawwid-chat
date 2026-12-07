@@ -35,23 +35,6 @@ export const T = {
   listComma: { en: ', ', ar: '، ' },
   tabChildren: { en: 'Children & supervisors', ar: 'الأطفال والمشرفون' },
   tabStructure: { en: 'Departments & backups', ar: 'الأقسام والبدلاء' },
-  // PD-35: teachers and their supervisors.
-  tabTeachers: { en: 'Teachers & supervisors', ar: 'المعلمون والمشرفون' },
-  teachersUnassigned: { en: '{n} teachers have no supervisor', ar: '{n} من المعلمين بلا مشرف' },
-  teachersAllAssigned: { en: 'Every teacher has a supervisor.', ar: 'لكل معلم مشرف.' },
-  scopeOff: {
-    en: 'Teacher supervisors currently work on every teacher. Once each teacher has a supervisor, the owner can switch them to their own teachers only.',
-    ar: 'يعمل مشرفو المعلمين حاليًا على جميع المعلمين. بعد إسناد مشرف لكل معلم، يمكن للمالك قصرهم على معلميهم فقط.',
-  },
-  scopeOn: {
-    en: 'Each teacher supervisor works on their own teachers only; you see every teacher.',
-    ar: 'يعمل كل مشرف على معلميه فقط؛ وأنت ترى جميع المعلمين.',
-  },
-  teacherSupervisor: { en: 'Teacher supervisor', ar: 'مشرف المعلم' },
-  noTeacherSupervisor: { en: 'No supervisor', ar: 'بلا مشرف' },
-  formerSupervisor: { en: 'Former supervisor: {name}', ar: 'المشرف السابق: {name}' },
-  noTeachers: { en: 'No teachers to show.', ar: 'لا يوجد معلمون للعرض.' },
-  inactiveTeacher: { en: 'Inactive', ar: 'غير نشط' },
 
   // Children
   search: { en: 'Search a child or a family', ar: 'ابحث عن طفل أو أسرة' },
@@ -241,11 +224,6 @@ export const CHILDREN_WAITING: CountForms = {
   en: ['{n} child has no supervisor', '{n} children have no supervisor'],
   ar: ['طفل واحد بلا مشرف', 'طفلان بلا مشرف', '{n} أطفال بلا مشرف', '{n} طفلًا بلا مشرف'],
 }
-export const TEACHERS_WAITING: CountForms = {
-  en: ['{n} teacher has no supervisor', '{n} teachers have no supervisor'],
-  ar: ['معلم واحد بلا مشرف', 'معلمان بلا مشرف', '{n} معلمين بلا مشرف', '{n} معلمًا بلا مشرف'],
-}
-
 export const DEPARTMENT_LABEL: Record<DepartmentKind, Pair> = {
   operations: { en: 'Operations', ar: 'العمليات' },
   teachers: { en: 'Teachers', ar: 'المعلمون' },

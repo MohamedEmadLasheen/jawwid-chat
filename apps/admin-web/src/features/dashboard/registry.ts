@@ -295,18 +295,12 @@ export const TILES: Readonly<Record<string, TileSpec>> = {
     backlog: true,
     href: () => '/teacher-profiles',
   },
-  // PD-44 PR-7: the Organization page's Children and Teachers tabs, and the Structure tab's covers.
+  // PD-44 PR-7: the Organization page's Children tab, and the Structure tab's covers.
   'learners.unsupervised': {
     label: { en: 'Children without a supervisor', ar: 'أطفال بلا مشرف' },
     icon: 'users',
     backlog: true,
     href: () => '/organization?tab=children&filter=unassigned',
-  },
-  'teachers.unsupervised': {
-    label: { en: 'Teachers without a supervisor', ar: 'معلمون بلا مشرف' },
-    icon: 'academy',
-    backlog: true,
-    href: () => '/organization?tab=teachers',
   },
   'covers.active': {
     label: { en: 'Supervisors away, covered by a backup', ar: 'مشرفون في إجازة يغطيهم البديل' },

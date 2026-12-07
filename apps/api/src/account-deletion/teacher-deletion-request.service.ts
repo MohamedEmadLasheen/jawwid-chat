@@ -235,15 +235,14 @@ export class TeacherDeletionRequestService {
     return marked > 0;
   }
 
-  /** The task's assignee as it stands, the Teachers manager (else the super admin), the teacher's supervisor. Once each. */
+  /** The task's assignee as it stands, the Teachers manager (else the super admin). Once each. */
   private async reminderRecipients(requestId: string, organizationId: string, teacherId: string): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
       SELECT coalesce(t.assignee_staff_id, t.assignee_teacher_id)::text AS id
         FROM chat.work_task t
        WHERE t.organization_id = ${organizationId}::uuid AND t.source_key = ${`teacher_deletion_request:${requestId}`}
          AND t.state IN ('open', 'awaiting_decision')
-      UNION ALL SELECT chat.work_task_teachers_manager(${organizationId}::uuid)::text
-      UNION ALL SELECT chat.work_task_teacher_supervisor(${teacherId}::uuid)::text`;
+      UNION ALL SELECT chat.work_task_teachers_manager(${organizationId}::uuid)::text`;
     return [...new Set(rows.map((x) => x.id).filter((x): x is string => !!x))].sort();
   }
 

@@ -9,7 +9,7 @@
  *                                      whose outcome the viewer may see, by outcome
  *               lessons.needs_outcome  GET /lessons/needs-action: overdue + awaitingClose
  *               lessons.rulings_open   GET /lessons/needs-action: rulings
- *   scope     the calendar's own scope (academy, a strict Teachers supervisor's
+ *   scope     the calendar's own scope (academy, a Teachers member's
  *             teachers, an Operations supervisor's own children); the outcome
  *             queue only for the Teachers department and the super admin
  *   absent    a tile outside the caller's basis is left out, never sent as 0
@@ -163,16 +163,12 @@ async function expectParity(actorId: string, queue: boolean) {
   }
 }
 
-const strict = (on: boolean) =>
-  g.prisma.$executeRaw`UPDATE chat.config SET value = ${JSON.stringify(on)}::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-
 // ---------------------------------------------------------------------------
 
 beforeAll(async () => {
   await g.prisma.$connect();
 });
 afterAll(async () => {
-  await strict(false);
   await truncate(g.prisma);
   await g.prisma.$executeRawUnsafe(`delete from chat.organization where slug like 'pd044l-%'`).catch(() => undefined);
   await g.prisma.$disconnect();
@@ -180,7 +176,6 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncate(g.prisma);
   await g.prisma.$executeRawUnsafe(`delete from chat.organization where slug like 'pd044l-%'`).catch(() => undefined);
-  await strict(false);
   s = await seed(g.prisma);
   [tmgr, tsup, sa, sa2, finance, org2, learnerN] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await g.prisma.$executeRawUnsafe(
@@ -202,11 +197,6 @@ beforeEach(async () => {
   await g.prisma.$executeRawUnsafe(
     `insert into chat.department_member (staff_id, organization_id, department_id, position) values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsup, dept,
-  );
-  // tsup supervises teacher_c only; teacher_d (newTeacherId) is someone else's under strict scope.
-  await g.prisma.$executeRawUnsafe(
-    `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-    s.teacherId, tsup,
   );
   await g.prisma.$transaction([
     g.prisma.$executeRawUnsafe(`select set_config('chat.syncing_assignment', 'on', true)`),
@@ -271,15 +261,14 @@ describe('GET /dashboard/lessons -- today and the outcome queue', () => {
     expect(TODAY_KEYS.reduce((n, k) => n + (tileOf(t, k)?.count ?? 0), 0)).toBe(8);
   });
 
-  it('narrows to a strict Teachers supervisor\'s teachers, as the Schedule does', async () => {
-    await strict(true);
+  it('gives a Teachers department member every teacher\'s lessons, as the Schedule does', async () => {
     await expectParity(tsup, true);
     await expectParity(tmgr, true);
     const mine = await calendar.dashboardCounts(tsup);
     const all = await calendar.dashboardCounts(tmgr);
     const total = (tiles: DashboardTile[]) => TODAY_KEYS.reduce((n, k) => n + (tileOf(tiles, k)?.count ?? 0), 0);
-    // teacher_d's lesson is not tsup's.
-    expect(total(mine)).toBe(total(all) - 1);
+    // A teacher has no single supervisor: the member sees teacher_d's lesson too.
+    expect(total(mine)).toBe(total(all));
   });
 
   it('counts for an Operations supervisor only the lessons the Schedule names to them', async () => {

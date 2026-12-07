@@ -65,16 +65,9 @@ export class PresencePolicy {
          WHERE s.organization_id = ${org}::uuid
            AND s.is_active AND s.left_at IS NULL
            AND (s.role = ${StaffRole.SUPER_ADMIN} OR ${teachersDepartmentSql('s.id', org)})`;
-      // PD-35: off, the department works on every teacher; on, each viewer only
-      // on their own -- asked of the one service every Teachers gate asks.
-      // The switch once, up front; then ONE scopeOf per candidate viewer (each
-      // is a different person, so that is the floor) -- not covers(), which
-      // would re-read the switch for each.
-      const viewers = (await this.teacherScope.strict())
-        ? await asyncFilter(candidates, async (v) =>
-            scopeCovers(await this.teacherScope.scopeOf(staffActor(v.id, v.role, org)), subject.actorId))
-        : candidates;
-      return split(viewers, (v) => !v.hide);
+      // A teacher has no single supervisor: the whole Teachers department (and the
+      // super admin) sees whether she is online.
+      return split(candidates, (v) => !v.hide);
     }
 
     return none;
@@ -120,24 +113,6 @@ export class PresencePolicy {
     }
     return out;
   }
-}
-
-/** A staff member as TeacherScopeService reads one (it needs only these fields). */
-function staffActor(actorId: string, role: string, organizationId: string): Actor {
-  return {
-    actorId,
-    kind: ActorKind.STAFF,
-    staffRole: role as Actor['staffRole'],
-    organizationId,
-    isActive: true,
-    displayName: '',
-    locale: 'ar',
-  } as Actor;
-}
-
-async function asyncFilter<T>(rows: T[], keep: (row: T) => Promise<boolean>): Promise<T[]> {
-  const verdicts = await Promise.all(rows.map(keep));
-  return rows.filter((_, i) => verdicts[i]);
 }
 
 function split<T extends { id: string }>(rows: T[], lastSeen: (row: T) => boolean): PresenceAudience {

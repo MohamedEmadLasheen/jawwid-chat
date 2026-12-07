@@ -19,7 +19,7 @@ export class TeacherOnboardingController {
     private readonly files: TeacherFileService,
   ) {}
 
-  /** { id, name, email, phone?, joinedOn?, teachingMarket?, supervisorId?: uuid | 'self' | null, note? } */
+  /** { id, name, email, phone?, joinedOn?, teachingMarket?, note? } */
   @Requires('teachers.create')
   @Post()
   @Header('Cache-Control', 'no-store')

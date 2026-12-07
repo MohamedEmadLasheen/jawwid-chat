@@ -18,9 +18,8 @@ export interface Party {
  *
  *   staff     the departments they manage (department.manager_id) or belong
  *             to (department_member)
- *   teacher   the departments of the teacher's PD-35 supervisor
- *             (chat.teacher_supervisor_assignment), else the organization's
- *             `teachers` department
+ *   teacher   the organization's `teachers` department (a teacher has no
+ *             single supervisor)
  *   contact   the departments of the PD-8 supervisors of the family's
  *             children (chat.learner_supervision), else the `operations`
  *             department
@@ -43,11 +42,8 @@ async function departmentsFor(db: Db, party: Party): Promise<string[]> {
     case 'teacher': {
       const teacher = await db.teacher.findUnique({ where: { id: party.id }, select: { organizationId: true } });
       if (!teacher) return [];
-      const rows = await db.$queryRaw<Array<{ supervisor_id: string }>>`
-        SELECT supervisor_id::text AS supervisor_id FROM chat.teacher_supervisor_assignment
-         WHERE teacher_id = ${party.id}::uuid AND organization_id = ${teacher.organizationId}::uuid`;
-      const found = await staffDepartments(db, rows.map((r) => r.supervisor_id));
-      return found.length ? found : departmentOfKind(db, teacher.organizationId, 'teachers');
+      // A teacher has no single supervisor: her reports go to the Teachers department.
+      return departmentOfKind(db, teacher.organizationId, 'teachers');
     }
     case 'contact': {
       const contact = await db.contact.findUnique({ where: { id: party.id }, select: { organizationId: true, familyId: true } });

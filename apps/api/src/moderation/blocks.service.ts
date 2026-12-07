@@ -196,8 +196,7 @@ export class BlocksService {
    *            all the family's learners) -> each supervisor's department's
    *            manager (department_member -> department.manager_id), across
    *            departments, deduplicated
-   *   teacher  the teacher's PD-35 supervisor(s) (chat.teacher_supervisor_assignment)
-   *            -> their department's manager
+   *   teacher  the Teachers department's manager (a teacher has no single supervisor)
    *
    * Live, active staff only. A blocked person who is one of them is left out and
    * every Super Admin is told in their place; nobody at all -> every Super Admin.
@@ -218,11 +217,16 @@ export class BlocksService {
           SELECT DISTINCT ls.supervisor_id::text AS id
             FROM chat.learner l JOIN chat.learner_supervision ls ON ls.learner_id = l.id
            WHERE l.family_id = ${contact.familyId}::uuid AND l.organization_id = ${organizationId}::uuid`
-      : await db.$queryRaw<Array<{ id: string }>>`
-          SELECT DISTINCT supervisor_id::text AS id FROM chat.teacher_supervisor_assignment
-           WHERE teacher_id = ${blocker.id}::uuid AND organization_id = ${organizationId}::uuid`;
+      : [];
     const ids = supervisors.map((s) => s.id);
-    const managers = ids.length === 0 ? [] : (await db.$queryRaw<Array<{ id: string }>>`
+    // A teacher has no single supervisor: the Teachers department's manager is told.
+    const teachersManagers = blocker.kind === 'teacher'
+      ? (await db.$queryRaw<Array<{ id: string }>>`
+          SELECT DISTINCT d.manager_id::text AS id
+            FROM chat.department d JOIN chat.staff s ON s.id = d.manager_id AND s.is_active AND s.left_at IS NULL
+           WHERE d.kind = 'teachers' AND d.organization_id = ${organizationId}::uuid`).map((r) => r.id)
+      : [];
+    const managers = blocker.kind === 'teacher' ? teachersManagers : ids.length === 0 ? [] : (await db.$queryRaw<Array<{ id: string }>>`
       SELECT DISTINCT d.manager_id::text AS id
         FROM chat.department_member dm
         JOIN chat.department d ON d.id = dm.department_id AND d.organization_id = ${organizationId}::uuid

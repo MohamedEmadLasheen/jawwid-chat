@@ -352,16 +352,16 @@ describe('Change teacher', () => {
     on('GET', /\/teachers\/candidates$/, () =>
       json({
         teachers: [
-          { id: 't-2', name: 'Teacher Two', isActive: true, away: null, readiness: { setupIncomplete: true, notSignedIn: true, noSupervisor: true, loginSuspended: false } },
-          { id: 't-5', name: 'Teacher Five', isActive: true, away: null, readiness: { setupIncomplete: false, notSignedIn: false, noSupervisor: false, loginSuspended: true } },
-          { id: 't-6', name: 'Teacher Six', isActive: true, away: null, readiness: { setupIncomplete: false, notSignedIn: false, noSupervisor: false, loginSuspended: false } },
+          { id: 't-2', name: 'Teacher Two', isActive: true, away: null, readiness: { setupIncomplete: true, notSignedIn: true, loginSuspended: false } },
+          { id: 't-5', name: 'Teacher Five', isActive: true, away: null, readiness: { setupIncomplete: false, notSignedIn: false, loginSuspended: true } },
+          { id: 't-6', name: 'Teacher Six', isActive: true, away: null, readiness: { setupIncomplete: false, notSignedIn: false, loginSuspended: false } },
         ],
       }),
     )
     renderWithProviders(<ChangeTeacherDialog target={{ kind: 'learner', id: 'k-1', name: 'Child Alpha' }} onClose={() => undefined} onDone={() => undefined} />)
     const two = await screen.findByRole('radio', { name: /^Teacher Two/ })
     expect(two).toBeEnabled()
-    expect(two.closest('label')!).toHaveTextContent('Setup incomplete · Not signed in yet · No supervisor')
+    expect(two.closest('label')!).toHaveTextContent('Setup incomplete · Not signed in yet')
     const five = screen.getByRole('radio', { name: /^Teacher Five/ })
     expect(five).toBeEnabled()
     expect(five.closest('label')!).toHaveTextContent('Login suspended')

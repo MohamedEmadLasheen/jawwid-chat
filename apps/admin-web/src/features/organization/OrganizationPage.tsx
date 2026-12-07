@@ -17,9 +17,9 @@ import { studentPath } from '@/features/profiles/api'
 import { SupervisorColors } from '@/features/schedule/SupervisorColors'
 import { useDay } from '@/features/devices/when'
 import { fill } from '@/features/profiles/RecordHead'
-import type { BackupLink, BackupStatus, Cover, Department, DepartmentKind, DepartmentMember, LearnerAssignment, TeacherAssignment } from './api'
-import { CHILDREN_WAITING, DEPARTMENT_LABEL, departmentName, POSITION_LABEL, STATUS_LABEL, T, TEACHERS_WAITING, describeError, useCopy } from './copy'
-import { useAssignTeacher, useCovers, useEndCover, useExtendCover, useLearners, useStructure, useTeacherAssignments } from './hooks'
+import type { BackupLink, BackupStatus, Cover, Department, DepartmentKind, DepartmentMember, LearnerAssignment } from './api'
+import { CHILDREN_WAITING, DEPARTMENT_LABEL, departmentName, POSITION_LABEL, STATUS_LABEL, T, describeError, useCopy } from './copy'
+import { useCovers, useEndCover, useExtendCover, useLearners, useStructure } from './hooks'
 import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
 import { AddTeamMemberDialog, RemoveTeamMemberDialog } from './TeamMemberDialogs'
@@ -30,8 +30,8 @@ import { H } from './handoverCopy'
 import { AssignSupervisorDialog, BackupActionDialog, CreateBackupDialog } from './OrgDialogs'
 import './organization.css'
 
-type Tab = 'children' | 'teachers' | 'structure'
-const TABS: readonly Tab[] = ['children', 'teachers', 'structure']
+type Tab = 'children' | 'structure'
+const TABS: readonly Tab[] = ['children', 'structure']
 
 /** A staff member's profile: every staff person on this page leads to it. */
 const profilePath = (staffId: string) => `/profile/${encodeURIComponent(staffId)}`
@@ -55,12 +55,9 @@ export function OrganizationPage() {
   const structure = useStructure()
   const departments = structure.data?.departments ?? []
   const operations = departments.find((d) => d.kind === 'operations') ?? null
-  // PD-35: the Teachers Manager and the super admin assign teachers to supervisors.
-  const teachersDept = departments.find((d) => d.kind === 'teachers') ?? null
-  const assignsTeachers = !!teachersDept && !!staff && (staff.role === 'super_admin' || teachersDept.manager?.id === staff.id)
-  // ?tab=teachers: Teacher Files' "Assign supervisor" shortcut (PD-43 §3.7) lands on that tab.
+  // A teacher has no single supervisor, so there is no teachers tab: only a learner or a family has one.
   // PD-44: the tab lives in the URL, read on every render, so a Dashboard tile
-  // (?tab=children&filter=unassigned, ?tab=teachers, ?tab=structure) moves it too.
+  // (?tab=children&filter=unassigned, ?tab=structure) moves it too.
   const [params, setParams] = useSearchParams()
   const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'children'
   const setTab = (next: Tab) =>
@@ -70,21 +67,15 @@ export function OrganizationPage() {
       p.delete('filter')
       return p
     }, { replace: true })
-  const shown: Tab =
-    tab === 'children' ? (operations ? 'children' : assignsTeachers ? 'teachers' : 'structure')
-    : tab === 'teachers' ? (assignsTeachers ? 'teachers' : 'structure')
-    : 'structure'
+  const shown: Tab = tab === 'children' && operations ? 'children' : 'structure'
   // What still waits for a supervisor is said on the tab that settles it. Each list is the one its tab shows.
   const learners = useLearners(!!operations)
-  const teachers = useTeacherAssignments(assignsTeachers)
   const waiting = {
     children: learners.data ? learners.data.learners.filter((l) => !l.supervisor).length : 0,
-    teachers: teachers.data?.unassigned ?? 0,
     structure: 0,
   }
   const tabs: Array<{ key: Tab; label: string; waiting: string }> = [
     ...(operations ? [{ key: 'children' as const, label: tx(T.tabChildren), waiting: countWords(waiting.children, CHILDREN_WAITING, locale) }] : []),
-    ...(assignsTeachers ? [{ key: 'teachers' as const, label: tx(T.tabTeachers), waiting: countWords(waiting.teachers, TEACHERS_WAITING, locale) }] : []),
     { key: 'structure', label: tx(T.tabStructure), waiting: '' },
   ]
 
@@ -124,8 +115,6 @@ export function OrganizationPage() {
           <div role="tabpanel" id={`org-panel-${shown}`} aria-labelledby={`org-tab-${shown}`} className="org-panel">
             {shown === 'children' && operations ? (
               <ChildrenTab operations={operations} />
-            ) : shown === 'teachers' ? (
-              <TeachersTab />
             ) : (
               <StructureTab departments={departments} superAdmin={staff?.role === 'super_admin'} />
             )}
@@ -150,144 +139,6 @@ function GroupHead({ columns, who, count, children }: { columns: number; who: Re
         </span>
       </th>
     </tr>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// PD-35: teachers & their supervisors
-// ---------------------------------------------------------------------------
-
-interface TeacherGroup {
-  key: string
-  kind: 'unassigned' | 'supervisor' | 'inactive'
-  supervisor: { id: string; name: string } | null
-  rows: TeacherAssignment[]
-}
-
-/** A supervisor who was deactivated or left the department supervises no one. */
-const liveSupervisor = (t: TeacherAssignment) => (t.supervisor && t.supervisor.isActive !== false ? t.supervisor : null)
-
-function TeachersTab() {
-  const tx = useCopy()
-  const plural = usePlural()
-  const { locale } = useI18n()
-  const data = useTeacherAssignments(true)
-  const assign = useAssignTeacher()
-  const view = data.data
-
-  // Under each supervisor, with whoever has none first; a teacher who no longer teaches and has none comes last.
-  const groups = useMemo<TeacherGroup[]>(() => {
-    if (!view) return []
-    const unassigned: TeacherAssignment[] = []
-    const inactive: TeacherAssignment[] = []
-    const bySupervisor = new Map<string, TeacherGroup>(
-      view.supervisors.map((s) => [s.id, { key: s.id, kind: 'supervisor' as const, supervisor: s, rows: [] }]),
-    )
-    for (const t of view.teachers) {
-      const live = liveSupervisor(t)
-      if (!live) {
-        ;(t.isActive ? unassigned : inactive).push(t)
-        continue
-      }
-      const group = bySupervisor.get(live.id) ?? { key: live.id, kind: 'supervisor' as const, supervisor: live, rows: [] }
-      group.rows.push(t)
-      bySupervisor.set(live.id, group)
-    }
-    return [
-      ...(unassigned.length > 0 ? [{ key: '__none', kind: 'unassigned' as const, supervisor: null, rows: unassigned }] : []),
-      ...bySupervisor.values(),
-      ...(inactive.length > 0 ? [{ key: '__inactive', kind: 'inactive' as const, supervisor: null, rows: inactive }] : []),
-    ]
-  }, [view])
-
-  return (
-    <QueryBoundary isLoading={data.isLoading} error={data.error} onRetry={() => void data.refetch()}>
-      {view && (
-        <section className="sheet dir-sheet org-sheet" aria-label={tx(T.tabTeachers)}>
-          {/* The answer first, the sheet's first line; then the rule the supervisors work under, quietly. */}
-          <p className="org-answer" role="status">
-            {view.unassigned > 0 ? `${countWords(view.unassigned, TEACHERS_WAITING, locale)}.` : tx(T.teachersAllAssigned)}
-          </p>
-          <div className="sheet-bar org-bar">
-            <p className="org-rule">{tx(view.strictScope ? T.scopeOn : T.scopeOff)}</p>
-            <span className="dir-count">{plural(PLURAL.teachers, view.teachers.length)}</span>
-          </div>
-          {assign.error && <p className="field__error org-error" role="alert">{describeError(assign.error, locale)}</p>}
-          {view.teachers.length === 0 ? (
-            <EmptyState title={tx(T.noTeachers)} />
-          ) : (
-            <table className="dir-table dir-table--grouped org-table org-table--teachers">
-              <thead>
-                <tr>
-                  <th scope="col">{tx(T.teacher)}</th>
-                  <th scope="col">{tx(T.teacherSupervisor)}</th>
-                </tr>
-              </thead>
-              {groups.map((g) => (
-                <tbody key={g.key} className={g.kind === 'unassigned' ? 'dir-group dir-group--unplaced' : 'dir-group'}>
-                  <GroupHead
-                    columns={2}
-                    count={plural(PLURAL.teachers, g.rows.length)}
-                    who={
-                      g.supervisor ? (
-                        <>
-                          <span className="dir-group__label">{tx(T.supervisor)}</span>
-                          <Link to={profilePath(g.supervisor.id)} className="org-person">
-                            <bdi>{g.supervisor.name}</bdi>
-                          </Link>
-                        </>
-                      ) : g.kind === 'unassigned' ? (
-                        <span>{tx(T.unassigned)}</span>
-                      ) : (
-                        <span className="dir-group__label">{tx(T.inactiveTeacher)}</span>
-                      )
-                    }
-                  />
-                  {g.rows.map((t) => {
-                    const live = liveSupervisor(t)
-                    return (
-                      <tr key={t.id} className="dir-row">
-                        <td className="dir-cell-who">
-                          <span className="dir-who">
-                            <Avatar name={t.name} seed={t.id} />
-                            <span className="dir-who__text">
-                              <span className="org-name">
-                                <strong className="dir-name">
-                                  <bdi>{t.name}</bdi>
-                                </strong>
-                                {!t.isActive && <Badge tone="neutral">{tx(T.inactiveTeacher)}</Badge>}
-                              </span>
-                              {t.supervisor && !live && (
-                                <span className="org-sub">{tx(T.formerSupervisor, { name: t.supervisor.name })}</span>
-                              )}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="org-cell-pick">
-                          <SearchableSelect
-                            clearable={false}
-                            className="select"
-                            aria-label={tx(T.assignTitle, { name: t.name })}
-                            value={live?.id ?? ''}
-                            disabled={assign.isPending}
-                            onValueChange={(v) => assign.mutate({ teacherId: t.id, supervisorId: v || null })}
-                          >
-                            <option value="">{tx(T.noTeacherSupervisor)}</option>
-                            {view.supervisors.map((s) => (
-                              <option key={s.id} value={s.id}>{s.name}</option>
-                            ))}
-                          </SearchableSelect>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              ))}
-            </table>
-          )}
-        </section>
-      )}
-    </QueryBoundary>
   )
 }
 

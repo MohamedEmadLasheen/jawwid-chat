@@ -77,13 +77,11 @@ beforeAll(async () => {
   await g.prisma.$connect();
 });
 afterAll(async () => {
-  await g.prisma.$executeRaw`UPDATE chat.config SET value = 'false'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
   await truncate(g.prisma);
   await g.prisma.$disconnect();
 });
 beforeEach(async () => {
   await truncate(g.prisma);
-  await g.prisma.$executeRaw`UPDATE chat.config SET value = 'false'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
   slot = 0;
   s = await seed(g.prisma);
   g.coverage.onDutyId = s.ownerId;
@@ -100,10 +98,6 @@ beforeEach(async () => {
     `insert into chat.department_member (staff_id, organization_id, department_id, position) values
        ($1::uuid, chat.default_organization_id(), $3::uuid, 'supervisor'), ($2::uuid, chat.default_organization_id(), $3::uuid, 'supervisor')`,
     tsupA, tsupB, dept,
-  );
-  await g.prisma.$executeRawUnsafe(
-    `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-    s.teacherId, tsupA,
   );
 });
 
@@ -156,17 +150,14 @@ describe('3. withdraw and the list', () => {
     const id = await lesson(-HOUR);
     await lessons.report(s.teacherId, id, REPORT);
     const asked = await corrections.request(s.ownerId, id, { reason: 'please check the rating' });
-    // Neither the asker nor a manager of the lesson: the teacher, and (switch off) nobody else is refused.
+    // Neither the asker nor a manager of the lesson: the teacher is refused.
     expect(await code(corrections.withdraw(s.teacherId, asked.id))).toBe(CommErrorCode.LESSON_DENIED);
 
-    // The Operations supervisor of the child, the teacher's supervisor and the manager see it.
-    for (const who of [s.ownerId, tsupA, tmgr]) {
+    // The Operations supervisor of the child, every member of the Teachers department (a teacher has no
+    // single supervisor) and the manager see it.
+    for (const who of [s.ownerId, tsupA, tsupB, tmgr]) {
       expect((await corrections.list(who, {})).requests.map((r) => r.id)).toEqual([asked.id]);
     }
-    // With the switch on, a supervisor of other teachers does not.
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'true'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-    expect((await corrections.list(tsupB, {})).requests).toEqual([]);
-    expect(await code(corrections.request(tsupB, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
 
     expect(await corrections.withdraw(s.ownerId, asked.id)).toMatchObject({ status: 'withdrawn' });
     expect(await code(corrections.withdraw(s.ownerId, asked.id))).toBe(CommErrorCode.LESSON_STATE);
@@ -202,9 +193,8 @@ describe('4. evaluations', () => {
     expect(view.evaluations.find((e) => e.id === evaluationId)?.superseded).toBe(true);
     expect(view.evaluations.find((e) => e.id === again.evaluationId)?.supersedesId).toBe(evaluationId);
 
-    // With the switch on, a supervisor of other teachers reads none of it.
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'true'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-    expect(await code(evaluations.forTeacher(tsupB, s.teacherId))).toBe(CommErrorCode.TEACHER_FILE_NOT_FOUND);
+    // Any other member of the Teachers department reads it too: a teacher has no single supervisor.
+    expect((await evaluations.forTeacher(tsupB, s.teacherId)).evaluations.map((e) => e.id)).toContain(evaluationId);
   });
 });
 

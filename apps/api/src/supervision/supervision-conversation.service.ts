@@ -252,8 +252,6 @@ export class SupervisionConversationService {
          AND s.is_active AND s.left_at IS NULL
          AND s.role IN ('admin', 'coverage', 'manager')
          AND chat.teachers_department_role(s.id) IS NOT NULL
-         -- PD-35: with the switch on, the teacher's own supervisor and the Teachers Manager.
-         AND (NOT chat.teacher_scope_strict() OR chat.staff_teacher_scope(s.id, ${teacherId}::uuid) IN ('self', 'manager'))
        ORDER BY s.id`;
     const wanted = new Set(staff.map((s) => s.id));
     const added: string[] = [];

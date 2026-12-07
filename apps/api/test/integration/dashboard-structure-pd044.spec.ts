@@ -6,7 +6,6 @@
  *             person at the same instant:
  *               learners.unsupervised  the Children tab, filter "Not assigned"
  *                                      (GET /org/learners, 2000 rows, then the filter)
- *               teachers.unsupervised  the Teachers tab's banner (GET /org/teacher-assignments)
  *               covers.active          the "covered by" badges on the Structure tab
  *                                      (GET /org/covers?active=true, status active)
  *   absent    a tile comes only to whom the page shows its tab: the Children
@@ -27,7 +26,6 @@ import { TeacherScopeService } from '@platform/teacher-scope';
 import { SeatPolicyRegistry } from '@communication/seats/seat-policy';
 import { OrgStructureService } from '../../src/org/org-structure.service';
 import { SupervisorCoverService } from '../../src/org/supervisor-cover.service';
-import { TeacherSupervisorService } from '../../src/teacher-supervisors/teacher-supervisor.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
 import { CardPoster } from '../../src/supervision/card-poster';
 import { TrialGroupService } from '../../src/lessons/trial-group.service';
@@ -45,12 +43,11 @@ const cards = new CardPoster(g.conversations, g.outbox, audit);
 const trialGroups = new TrialGroupService(g.prisma, g.authz, g.conversations, g.outbox, cards, g.config, audit);
 const org = new OrgStructureService(g.prisma, g.authz, g.conversations, audit);
 const covers = new SupervisorCoverService(g.prisma, g.authz, g.conversations, g.notifications, g.config, audit);
-const supervisors = new TeacherSupervisorService(g.prisma, g.conversations, new SeatPolicyRegistry(), scope, supervisionChats, trialGroups, audit);
 
 jest.setTimeout(120_000);
 
 const HOUR = 3_600_000;
-const KEYS = ['learners.unsupervised', 'teachers.unsupervised', 'covers.active'] as const;
+const KEYS = ['learners.unsupervised', 'covers.active'] as const;
 
 let s: Scenario;
 let tmgr: string;
@@ -73,7 +70,6 @@ const tileOf = (tiles: DashboardTile[], key: string) => tiles.find((t) => t.key 
 const keys = (tiles: DashboardTile[]) => tiles.map((t) => t.key).sort();
 const all = async (actorId: string) => [
   ...(await org.dashboardCounts(actorId)),
-  ...(await supervisors.dashboardCounts(actorId)),
   ...(await covers.dashboardCounts(actorId)),
 ];
 
@@ -102,7 +98,7 @@ async function teacher(name: string): Promise<string> {
 /**
  * What the Organization page shows this person -- only the tabs it shows them:
  * Children and the Structure tab's covers with an Operations department in
- * view, Teachers to whom assigns teachers.
+ * view. A teacher has no single supervisor, so there is no Teachers tab.
  */
 async function pages(actorId: string) {
   const out: Record<string, number | undefined> = {};
@@ -115,11 +111,6 @@ async function pages(actorId: string) {
   if (operations) {
     out['learners.unsupervised'] = (await org.learners(actorId, { unassigned: true })).learners.length;
     out['covers.active'] = (await covers.list(actorId, { active: 'true' })).covers.filter((c) => c.status === 'active').length;
-  }
-  try {
-    out['teachers.unsupervised'] = (await supervisors.assignments(actorId)).unassigned;
-  } catch (e) {
-    if (!(e instanceof CommError)) throw e;
   }
   return out;
 }
@@ -171,12 +162,10 @@ beforeEach(async () => {
 
 // ---------------------------------------------------------------------------
 
-describe('GET /dashboard/structure -- children and teachers without a supervisor, covers under way', () => {
+describe('GET /dashboard/structure -- children without a supervisor, covers under way', () => {
   beforeEach(async () => {
     // family_z: two children nobody supervises (family_x's two are admin_a's).
     await unsupervisedFamily(2);
-    // teacher_c is tsup_a's; teacher_d and teacher_e are nobody's.
-    await supervisors.assign(tmgr, s.teacherId, { supervisorId: tsup });
     // admin_a is away now, covered by obak_c; admin_b's cover starts in two days (scheduled, not counted).
     await covers.start(s.managerId, { supervisorId: s.ownerId, backupId: obak, until: new Date(Date.now() + 4 * HOUR).toISOString() });
     await covers.start(s.managerId, {
@@ -195,19 +184,12 @@ describe('GET /dashboard/structure -- children and teachers without a supervisor
     const ops = await all(s.managerId);
     expect(keys(ops)).toEqual(['covers.active', 'learners.unsupervised']);
     expect([tileOf(ops, 'learners.unsupervised')?.count, tileOf(ops, 'covers.active')?.count]).toEqual([2, 1]);
-    const teachers = await all(tmgr);
-    expect(keys(teachers)).toEqual(['teachers.unsupervised']);
-    const unassigned = (await supervisors.assignments(tmgr)).unassigned;
-    expect(tileOf(teachers, 'teachers.unsupervised')?.count).toBe(unassigned);
+    // The Teachers manager has no tile here: teachers have no single supervisor.
+    expect(keys(await all(tmgr))).toEqual([]);
     expect(keys(await all(superId))).toEqual([...KEYS].sort());
   });
 
-  it('follows the facts: an assignment and a new teacher move the teachers tile, a supervised child leaves the children tile', async () => {
-    const before = tileOf(await all(tmgr), 'teachers.unsupervised')!.count;
-    await teacher('teacher_n');
-    expect(tileOf(await all(tmgr), 'teachers.unsupervised')?.count).toBe(before + 1);
-    await supervisors.assign(tmgr, s.newTeacherId, { supervisorId: tsup });
-    expect(tileOf(await all(tmgr), 'teachers.unsupervised')?.count).toBe(before);
+  it('follows the facts: a supervised child leaves the children tile', async () => {
     const [child] = (await org.learners(s.managerId, { unassigned: true })).learners;
     await exec(
       `insert into chat.learner_supervision (learner_id, organization_id, supervisor_id, assigned_by)
@@ -223,7 +205,6 @@ describe('GET /dashboard/structure -- children and teachers without a supervisor
     expect(await all(s.ownerId)).toEqual([]);
     expect(await all(tsup)).toEqual([]);
     expect(await code(org.dashboardCounts(s.parentId))).toBe(CommErrorCode.ORG_STRUCTURE_DENIED);
-    expect(await code(supervisors.dashboardCounts(s.parentId))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
     expect(await code(covers.dashboardCounts(s.parentId))).toBe(CommErrorCode.ORG_STRUCTURE_DENIED);
     expect((await all(superId)).every((t) => t.capped === false)).toBe(true);
   });
