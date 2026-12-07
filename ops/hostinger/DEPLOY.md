@@ -116,3 +116,28 @@ readiness are left alone); the timer is enabled.
 - Building on the production host spikes CPU and memory for a minute or two.
 - The tooling lives in `/srv/jawwid` (copied from `ops/hostinger`), not in the release it deploys, so it is not versioned by a deploy.
 - Review accounts (`review-cohort`), the one-off terms SQL and Spaces versioning were workflows that ran against the DigitalOcean database/bucket; they have no replacement here yet.
+
+## 10. Backup failure alert (healthchecks.io, free plan)
+
+`bin/backup.sh` (the 6-hourly timer and the pre-deploy backup) reads an optional `HEALTHCHECK_URL` from `/srv/jawwid/.env`. A run that ends well pings that URL; a run that fails for
+any reason (including an early one such as a bad passphrase or an upload error) pings `<URL>/fail`. healthchecks.io e-mails you when a ping reports a failure **and** when an expected ping
+never arrives (the box is down, the timer stopped): the second case is the one a script cannot report by itself. A ping that cannot be sent never fails the backup, and the URL is never printed.
+Without a URL the run prints `HEALTHCHECK_URL is not set` and nothing alerts.
+
+**What the owner does (nothing here needs a card):**
+1. Open https://healthchecks.io, click **Sign Up**, enter your e-mail address and confirm the sign-in link they send. Use the free **Hobby** plan.
+2. In the project (the default one is fine) click **Add Check**. Name: `Jawwid backup (6-hourly)`.
+3. Schedule: **Simple**, Period **6 hours**, Grace Time **1 hour**. (The timer runs at 00, 06, 12 and 18 UTC, plus a random delay of up to 2 minutes; the backup takes seconds.)
+4. Make sure the **Email** integration for your address is switched on for this check (the check's page, section Integrations; the e-mail integration exists by default).
+5. On the check's page copy the **Ping URL**: `https://hc-ping.com/<uuid>`.
+6. On the box, as root, add the URL to the one config file (no restart, no reload: `backup.sh` reads `.env` on every run). Typing it with `read` keeps it out of the shell history:
+   ```
+   read -r U; printf "\nHEALTHCHECK_URL='%s'\n" "$U" >> /srv/jawwid/.env; unset U
+   ```
+   Keep `/srv/jawwid/.env` at mode 600. Treat the URL as a mild secret: anyone who has it can send a fake "success". It is picked up by the next encrypted config archive automatically.
+7. Prove it: `systemctl start jawwid-backup.service` and watch the check turn green (**Up**) within seconds. To see an alert e-mail: `. /srv/jawwid/.env; curl -fsS -m 10 "$HEALTHCHECK_URL/fail"` (the check goes **Down** and you are e-mailed), then
+   `systemctl start jawwid-backup.service` again to recover it (a second e-mail says it is up).
+
+**What alerts and when:** a failed backup, immediately (the `/fail` ping); no backup at all, about 7 hours after the last good one (period 6 h + grace 1 h). Tested on 2026-12-07 on the box with a local stand-in
+for the service: a normal backup sent one success ping, a failing one sent one `/fail` ping and wrote nothing; with the endpoint unreachable the backup still exits with its own status. The real service has not been exercised
+(the check does not exist yet).

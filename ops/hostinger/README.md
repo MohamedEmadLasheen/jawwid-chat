@@ -661,3 +661,15 @@ Proof (run through the live timer's own service): both archives written and uplo
 decrypted to a file **byte-identical to the live `.env`** (5,472 bytes, same sha256, 59 variables); a wrong passphrase gives `bad decrypt`; the decrypted scratch copy was shredded.
 `/srv/jawwid/backups/RECOVERY.md` (on the box only, never in git, no secret in it: every `.env` value was checked against the note) now explains the config archive and how to decrypt and restore it.
 The off-box copy of the passphrase is the only way into the config archive, because the passphrase is also written inside `.env`.
+
+---
+
+# Phase 21: a backup-failure alert, box side done (2026-12-07, 17:42 UTC)
+
+`bin/backup.sh` now reads an optional `HEALTHCHECK_URL` (a healthchecks.io ping URL) from `/srv/jawwid/.env`: success pings it, failure pings `<URL>/fail`, set up before anything can fail so
+an early failure is reported too; one `finish()` EXIT handler replaces the old cleanup trap (it still removes partial files, with guarded deletes). A ping that cannot be sent never changes the backup's exit status, and neither the URL
+nor the host is ever printed (checked for an unreachable host, a name that does not resolve and a refused TLS port). No account or check was created; the owner's browser steps and the one line that goes into `.env` are in `DEPLOY.md` section 10.
+
+Tests: the script's real functions against a local stub (success, failure, exit code preserved, trailing slash, endpoint unreachable, no URL set); then on the box a real backup with the stub URL (one success ping, archives written and
+uploaded as usual) and a deliberately failing run with a placeholder passphrase (one `/fail` ping, nothing written). The script on the box was replaced (previous copy: `bin/backup.sh.pre-alert`); until the URL is added each run prints
+`HEALTHCHECK_URL is not set`. Local branch `ops/backup-alert`, stacked on PR #654 (`ops/config-backup`), not pushed.
