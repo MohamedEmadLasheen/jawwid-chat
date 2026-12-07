@@ -57,20 +57,45 @@ export class RealtimeRelay implements OnModuleDestroy {
       // no eviction message ever reached this node.
       if (envelope.target === 'room') {
         for (const id of envelope.ids) {
-          void this.gateway.deliverToConversationLocally(id, envelope.event, envelope.payload);
+          void this.deliver(envelope.event, () => this.gateway.deliverToConversationLocally(id, envelope.event, envelope.payload));
         }
       } else if (envelope.target === 'room-audience') {
         // PD-37: part of the room, after the same checks.
         for (const id of envelope.ids) {
-          void this.gateway.deliverToConversationLocally(id, envelope.event, envelope.payload, undefined, envelope.audience);
+          void this.deliver(envelope.event, () => this.gateway.deliverToConversationLocally(id, envelope.event, envelope.payload, undefined, envelope.audience));
         }
       } else {
-        void this.gateway.deliverToActorsLocally(envelope.ids, envelope.event, envelope.payload);
+        void this.deliver(envelope.event, () => this.gateway.deliverToActorsLocally(envelope.ids, envelope.event, envelope.payload));
       }
     });
 
     await this.subscriber.subscribe(realtimeChannel());
     this.log.log(`relaying worker realtime events from ${realtimeChannel()}`);
+  }
+
+  /**
+   * The worker has already marked the outbox row PUBLISHED by the time this
+   * runs (a Redis PUBLISH that reached this relay is its whole contract), so a
+   * delivery that throws here -- a delivery-lock timeout under write contention,
+   * a database blip -- would lose the event for good: nothing retries it, and the
+   * parent's app only catches up when the NEXT message.created arrives ("my
+   * message showed up together with the next one"). So a failure is retried a
+   * few times, quickly, and only then reported. A refusal by RT-009 is not a
+   * failure (it returns normally), so a revoked socket is never retried into.
+   */
+  private async deliver(event: string, attempt: () => Promise<void>): Promise<void> {
+    const waits = [0, 250, 1_000, 3_000];
+    for (let i = 0; i < waits.length; i++) {
+      if (waits[i] > 0) await new Promise((r) => setTimeout(r, waits[i]));
+      try {
+        await attempt();
+        return;
+      } catch (e) {
+        if (i === waits.length - 1) {
+          this.log.error(`realtime ${event}: delivery failed after ${waits.length} attempts (${e instanceof Error ? e.name : 'unknown'}); clients catch up on their next event`);
+        }
+      }
+    }
   }
 
   async onModuleDestroy(): Promise<void> {
