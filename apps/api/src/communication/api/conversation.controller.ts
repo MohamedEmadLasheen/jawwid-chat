@@ -96,7 +96,7 @@ export class ConversationController {
           // clients built before it.
           viewerRequiresApproval: false,
           viewerState: withMention(viewerState(states.get(c.id), c.id, actor.actorId, seats?.get(c.id)), mentions.get(c.id)),
-          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!) : null,
+          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId) : null,
           learnerAvatarUrl: c.learner
             ? signAvatar('learner', c.learner.id, c.id, actor.actorId, c.learner.avatarObjectKey)
             : null,
@@ -221,7 +221,7 @@ export class ConversationController {
         viewerState(states.get(conversation.id), conversation.id, actor.actorId, seats?.get(conversation.id)),
         mentions.get(conversation.id),
       ),
-      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!) : null,
+      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId) : null,
       learnerAvatarUrl: conversation.learner
         ? signAvatar('learner', conversation.learner.id, conversation.id, actor.actorId, conversation.learner.avatarObjectKey)
         : null,

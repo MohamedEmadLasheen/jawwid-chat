@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-624 routes.
+628 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -410,6 +410,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/org/departments` | org.departments | `org/org-structure.controller.ts#OrgStructureController.upsertDepartment` |
 | POST | `/api/v1/org/departments/:departmentId/members` | org.departments | `org/org-structure.controller.ts#OrgStructureController.setDepartmentMember` |
 | GET | `/api/v1/org/group-candidates` | chat.manage | `org/org-structure.controller.ts#OrgStructureController.groupCandidates` |
+| GET | `/api/v1/org/group-substitutions` | org.manage | `org/group-substitution.controller.ts#GroupSubstitutionController.list` |
+| POST | `/api/v1/org/group-substitutions` | org.manage | `org/group-substitution.controller.ts#GroupSubstitutionController.start` |
+| POST | `/api/v1/org/group-substitutions/:id/end` | org.manage | `org/group-substitution.controller.ts#GroupSubstitutionController.end` |
+| GET | `/api/v1/org/group-substitutions/candidates` | org.manage | `org/group-substitution.controller.ts#GroupSubstitutionController.candidates` |
 | GET | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.list` |
 | POST | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.start` |
 | POST | `/api/v1/org/handovers/:id/take-back` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.takeBack` |

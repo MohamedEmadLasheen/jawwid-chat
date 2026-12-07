@@ -170,12 +170,14 @@ export class MessageService {
    * silently conflate.
    */
   private async authorsFor(
-    rows: ReadonlyArray<Pick<Message, 'authorId' | 'authorType'>>,
+    rows: ReadonlyArray<Pick<Message, 'authorId' | 'authorType'> & { displayAuthorId?: string | null }>,
   ): Promise<ResolvedActors> {
     const refs: ActorRef[] = [];
     for (const row of rows) {
       const ref = messageAuthorRef(row);
       if (ref) refs.push(ref);
+      // PD-61: who the parents see in place of a substitute.
+      if (row.displayAuthorId) refs.push({ actorId: row.displayAuthorId, actorKind: 'staff' } as ActorRef);
     }
     return this.identity.resolveActors(refs);
   }
@@ -428,12 +430,22 @@ export class MessageService {
             (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
         );
 
+        // PD-61: a substitute writes under the covered supervisor's name, for what parents can read. The
+        // live row decides, under this transaction's snapshot -- never the client. author_id stays the real
+        // sender; an internal note is staff-only and keeps her own name.
+        let displayAuthorId: string | null = null;
+        if (actor.kind === ActorKind.STAFF && visibility === Visibility.CUSTOMER) {
+          const sub = await tx.$queryRaw<Array<{ id: string | null }>>`
+            SELECT chat.active_substitution(${actor.actorId}::uuid, ${conv.id}::uuid, now()) AS id`;
+          displayAuthorId = sub[0]?.id ?? null;
+        }
         const message = await tx.message.create({
           data: {
             organizationId,
             conversationId: conv.id,
             authorType: actor.kind,
             authorId: actor.kind === ActorKind.SYSTEM ? null : actor.actorId,
+            displayAuthorId,
             onBehalfMode,
             type,
             body: input.body ?? null,
@@ -510,6 +522,7 @@ export class MessageService {
           seq: seq.toString(),
           authorKind: message.authorType,
           authorId: message.authorId,
+          ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
           type: message.type,
           visibility: message.visibility,
           moderation: message.moderation,
@@ -560,6 +573,7 @@ export class MessageService {
         await this.authorsFor([created]),
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
+        actor.kind === ActorKind.STAFF,
       );
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
@@ -598,6 +612,7 @@ export class MessageService {
       await this.authorsFor([found]),
       (author) => signActorAvatar(author, conversationId, authorId),
       await this.receiptViewFor(authorId, [found]),
+      true, // the author of a replayed send is the viewer; a staff sender may see sentBy
     );
   }
 
@@ -688,7 +703,7 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
     const nextBefore =
@@ -1348,7 +1363,7 @@ export class MessageService {
     const authors = await this.authorsFor(rows);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
   }
@@ -2003,6 +2018,7 @@ export class MessageService {
       await this.authorsFor([updated]),
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
+      actor.kind === ActorKind.STAFF,
     );
   }
 }

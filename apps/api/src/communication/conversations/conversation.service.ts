@@ -657,6 +657,19 @@ export class ConversationService {
    * messaging contacts, the assigned teacher, and the family's primary owner.
    * A partial unique index guarantees one live group per learner.
    */
+  /**
+   * PD-61: who a staff member's typing indicator names in this conversation. A substitute is shown as the
+   * supervisor she is covering (the same rule as her messages); everyone else as themselves (null).
+   */
+  async typingIdentityFor(actorId: string, conversationId: string): Promise<{ actorId: string; displayName: string } | null> {
+    const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
+      SELECT chat.active_substitution(${actorId}::uuid, ${conversationId}::uuid, now()) AS id`.catch(() => []);
+    const main = rows[0]?.id;
+    if (!main) return null;
+    const staff = await this.prisma.staff.findUnique({ where: { id: main }, select: { id: true, name: true } });
+    return staff ? { actorId: staff.id, displayName: staff.name } : null;
+  }
+
   async ensureStudentGroup(learnerId: string, actorId?: string): Promise<Conversation> {
     const actor = await this.provisioningActor(actorId);
     const learner = await this.prisma.learner.findUnique({

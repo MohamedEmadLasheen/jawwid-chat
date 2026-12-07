@@ -13,6 +13,7 @@ type Db = Pick<PrismaService, '$queryRaw'>;
  *     presence, never charge);
  *   - plus each open seat's holder, but only while
  *     chat.staff_conversation_access still holds for them (PD-35 P2-3);
+ *   - plus each live substitute of the group (PD-61);
  *   - never the author;
  *   - an away supervisor is replaced by the backup covering for them, once
  *     per person (PD-33);
@@ -40,7 +41,19 @@ export async function messageAudience(
       FROM chat.conversation_seat st
      WHERE st.conversation_id = ${conversationId}::uuid AND st.left_at IS NULL
        AND chat.staff_conversation_access(st.staff_id, st.conversation_id, now()) IS NOT NULL`;
-  const reachable = [...live.filter((m) => !m.seat_row).map((m) => m.actor_id), ...seats.map((s) => s.staff_id)];
+  // PD-61: a substitute hears the group while her window runs (a parent's reply reaches her as well as the
+  // covered supervisor, who stays a member).
+  const substitutes = await db.$queryRaw<Array<{ staff_id: string }>>`
+    SELECT DISTINCT gs.substitute_staff_id::text AS staff_id
+      FROM chat.group_substitution gs
+     WHERE gs.conversation_id = ${conversationId}::uuid AND gs.ended_at IS NULL
+       AND gs.starts_at <= now() AND now() < gs.ends_at
+       AND chat.staff_conversation_access(gs.substitute_staff_id, gs.conversation_id, now()) IS NOT NULL`;
+  const reachable = [
+    ...live.filter((m) => !m.seat_row).map((m) => m.actor_id),
+    ...seats.map((s) => s.staff_id),
+    ...substitutes.map((s) => s.staff_id),
+  ];
   // The author first: their own seat is never pushed -- nor remapped, so an
   // away supervisor's own message does not push the backup covering for them.
   const recipients = [...new Set(reachable)].filter((id) => id !== authorId);

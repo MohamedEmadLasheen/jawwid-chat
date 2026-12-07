@@ -1161,6 +1161,13 @@ function MessageItem({
               {copy.sentBySupport}
             </span>
           )}
+          {/* PD-61: a substitute wrote this under the covered supervisor's name; an admin sees who really did. */}
+          {m.sentBy && (
+            <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
+              <Icon name="info" size={12} />
+              {copy.sentBySubstitute(m.sentBy.name ?? '')}
+            </span>
+          )}
           {side === 'internal' && (
             <span className="bubble__flag" title={copy.internal}>
               <Icon name="lock" size={14} />

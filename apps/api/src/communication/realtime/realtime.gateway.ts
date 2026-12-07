@@ -940,11 +940,17 @@ export class RealtimeGateway
     await this.deliverToConversation(
       conversationId,
       CommEvent.TYPING_STARTED,
-      { conversationId, actorId: actor.actorId, displayName: actor.displayName },
+      { conversationId, ...(await this.typingNames(actor, conversationId)) },
       exceptSocketId,
       { countableOnly: true },
     );
     return { ok: true };
+  }
+
+  /** PD-61: a substitute's typing names the supervisor she covers; everyone else's names themselves. */
+  private async typingNames(actor: Actor, conversationId: string): Promise<{ actorId: string; displayName: string }> {
+    const covered = actor.kind === ActorKind.STAFF ? await this.conversations.typingIdentityFor(actor.actorId, conversationId) : null;
+    return covered ?? { actorId: actor.actorId, displayName: actor.displayName };
   }
 
   /**
@@ -967,7 +973,7 @@ export class RealtimeGateway
     await this.deliverToConversation(
       conversationId,
       CommEvent.TYPING_STOPPED,
-      { conversationId, actorId: actor.actorId, displayName: actor.displayName },
+      { conversationId, ...(await this.typingNames(actor, conversationId)) },
       exceptSocketId,
       { countableOnly: true },
     );

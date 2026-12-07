@@ -291,6 +291,8 @@ model Message {
   authorType   String  @map("author_type")
   authorId     String? @map("author_id") @db.Uuid
   onBehalfMode String? @map("on_behalf_mode")
+  /// PD-61: the covered supervisor a substitute wrote as. author_id stays the REAL sender.
+  displayAuthorId String? @map("display_author_id") @db.Uuid
 
   type       String  @default("text")
   body       String?
@@ -1303,6 +1305,25 @@ model FamilyAccessGrant {
 /// PD-33: a supervisor away, their backup covering for a window. Access is the
 /// backup link's activation; this row is the event, the routing input and the
 /// history (20261026130000).
+/// PD-61: a substitute supervisor writes in one group as the covered supervisor, for a date range.
+model GroupSubstitution {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  conversationId     String    @map("conversation_id") @db.Uuid
+  mainStaffId        String    @map("main_staff_id") @db.Uuid
+  substituteStaffId  String    @map("substitute_staff_id") @db.Uuid
+  startsAt           DateTime  @map("starts_at") @db.Timestamptz
+  endsAt             DateTime  @map("ends_at") @db.Timestamptz
+  reason             String
+  createdBy          String    @map("created_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  endedAt            DateTime? @map("ended_at") @db.Timestamptz
+  endedBy            String?   @map("ended_by") @db.Uuid
+
+  @@map("group_substitution")
+  @@schema("chat")
+}
+
 model SupervisorCover {
   id               String    @id @default(uuid()) @db.Uuid
   organizationId   String    @map("organization_id") @db.Uuid

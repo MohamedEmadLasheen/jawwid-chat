@@ -225,6 +225,11 @@ export interface ChatMessage {
    * author. Shown to everyone as "Sent by support".
    */
   sentBySupport?: boolean
+  /**
+   * PD-61: who REALLY wrote it, when someone substituted for the named author. Staff only: the server sends it
+   * to no parent or teacher. The author fields name the covered supervisor.
+   */
+  sentBy?: { id: string; name: string | null } | null
   /** PD-36: the "@..." chips in `body`. */
   mentions?: ChatMention[]
   /** PD-36: this viewer is one of the people mentioned. */
