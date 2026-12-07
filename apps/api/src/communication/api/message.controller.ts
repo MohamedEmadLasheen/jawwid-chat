@@ -58,6 +58,8 @@ export class MessageController {
       clientMessageId?: string;
       replyToMessageId?: string;
       requestedMode?: string;
+      /** PD-61: 'supervisor' = under the responsible supervisor's name (management and supervisors only). */
+      speakAs?: 'self' | 'supervisor';
       /** PD-36: `[{ start, length, actorId } | { start, length, role }]`, validated by MentionService. */
       mentions?: unknown;
       attachments?: Array<{
@@ -86,6 +88,7 @@ export class MessageController {
       clientMessageId: body.clientMessageId,
       replyToMessageId: body.replyToMessageId,
       requestedMode: body.requestedMode,
+      speakAs: body.speakAs === 'supervisor' ? 'supervisor' : undefined,
       attachments: body.attachments,
       mentions: body.mentions,
     });

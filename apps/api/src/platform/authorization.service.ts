@@ -1503,6 +1503,23 @@ export class AuthorizationService {
   }
 
   /**
+   * PD-61 part 1: may this actor choose, per message, to be shown under the name of the supervisor responsible for
+   * the group? A permission of exactly these roles -- the super admin, a manager (an operations manager or an
+   * operations department manager) and a supervisor -- and of nobody else: a teacher, a parent, a substitute
+   * (always shown as the covered supervisor, never by choice) and every other staff role are refused. Whether the
+   * actor may write in the group at all is canSend's decision, taken before this.
+   */
+  canSpeakAsSupervisor(actor: Actor): Decision {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive) {
+      return deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
+    }
+    const role = actor.staffRole;
+    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || role === StaffRole.ADMIN
+      ? allow()
+      : deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
+  }
+
+  /**
    * PD-33: starting, extending or ending a supervisor's cover. The supervisor
    * themself, the manager of their department, or the super admin -- and, to
    * END it only, the backup who is covering. `actsForPrimary` is

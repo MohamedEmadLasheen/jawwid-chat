@@ -81,6 +81,11 @@ export interface SendMessageInput {
   /** Only assist / escalation are honoured; owner vs coverage is derived. */
   requestedMode?: string;
   /**
+   * PD-61 part 1: 'supervisor' = be shown under the name of the supervisor responsible for this group (a permission of
+   * management and supervisors, per message); absent or 'self' = the sender's own name (the default).
+   */
+  speakAs?: 'self' | 'supervisor';
+  /**
    * SERVER-ONLY: set by forward() after it authorized the source. The send
    * route never passes it, so a client cannot claim a message is a forward.
    */
@@ -438,6 +443,20 @@ export class MessageService {
           const sub = await tx.$queryRaw<Array<{ id: string | null }>>`
             SELECT chat.active_substitution(${actor.actorId}::uuid, ${conv.id}::uuid, now()) AS id`;
           displayAuthorId = sub[0]?.id ?? null;
+          // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
+          // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
+          if (!displayAuthorId && input.speakAs === 'supervisor') {
+            const may = this.authz.canSpeakAsSupervisor(actor);
+            if (!may.allowed) throw new CommError(may.code, may.reason);
+            const resp = await tx.$queryRaw<Array<{ id: string | null }>>`
+              SELECT chat.conversation_responsible_supervisor(${conv.id}::uuid)::text AS id`;
+            const target = resp[0]?.id ?? null;
+            if (!target) throw new CommError(CommErrorCode.VALIDATION, 'this conversation has no responsible supervisor to speak as', 409);
+            // Speaking "as the supervisor" while being her is just speaking.
+            if (target !== actor.actorId) displayAuthorId = target;
+          }
+        } else if (input.speakAs === 'supervisor') {
+          throw new CommError(CommErrorCode.VALIDATION, 'an internal note is always under your own name', 409);
         }
         const message = await tx.message.create({
           data: {
