@@ -557,3 +557,30 @@ No DNS change, Caddy certificates not switched (both blocks still `tls internal`
 Renewal is Caddy's job (about 30 days before expiry); the certificates and the ACME account live in the `caddy-data` volume.
 Still to do by hand (CUTOVER.md 2.7): sign in on the Admin Web, the teacher portal and a phone; a push; a Stripe test webhook; a LiveKit call;
 a reset-code e-mail. Still open: the temporary APNs/FCM values, the backup passphrase off this box, and the DigitalOcean database and Spaces bucket.
+
+---
+
+# Phase 16: push credentials rotated -- FCM done, APNs rejected by Apple (2026-12-07, 12:55 to 13:07 UTC)
+
+Variable names (code: `push.provider.selector.ts`; `.env` has the same): APNs `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`,
+`APNS_PRIVATE_KEY`, `APNS_PRODUCTION`; FCM `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON`. Both groups are read by the api and the worker.
+
+The new credentials were proven against Apple and Google **from the files, before `.env` was touched**, so a bad key could not break live push.
+
+- **FCM: passed.** OAuth2 token for the new service account: HTTP 200 (Bearer, 3599 s). One `messages:send` with `validate_only: true` (topic target, nothing
+  delivered): HTTP 200 with a message name; the control with a garbage token: 401 UNAUTHENTICATED. `FCM_SERVICE_ACCOUNT_JSON` was replaced
+  (compact one-line JSON, new `private_key_id`); `FCM_PROJECT_ID` is unchanged (`jawwid`). Round trip through compose's parser: only that variable changed.
+  api and worker were recreated (`up -d --force-recreate --no-deps api worker`): both healthy/running, 0 restarts, startup
+  `push delivery: apns+fcm`, only the two expected warnings, `/health/ready` 200. The same OAuth plus `validate_only` check was then repeated **from inside the
+  running api container with its own environment**: HTTP 200 both times. `.fcm.json` deleted.
+- **APNs: failed, so NOT installed.** APNs has no token endpoint, so the proof is an authenticated request with a made-up device token
+  (`/3/device/<random>`): a good key gets `400 BadDeviceToken`, a bad one `403 InvalidProviderToken`. The new key, key id and team id got
+  **`403 InvalidProviderToken` on both `api.push.apple.com` and `api.sandbox.push.apple.com`**, the same as a deliberately wrong key-id control.
+  The harness is sound: the key currently in `.env` gets `400 BadDeviceToken` on production and `403 BadEnvironmentKeyInToken` on sandbox
+  (a production-only key). Ruled out: the new `.p8` is not the old key, key id and team id are not swapped, the new `.p8` does not pair with the old key id.
+  Valid on their face: 257-byte PEM, parses as EC P-256; key id and team id 10 alphanumerics; the team id equals the current one.
+  So the key id does not belong to this `.p8`, or the key lacks the APNs service, or it belongs to another team or was deleted: check in Apple Developer > Keys.
+  The APNs values in `.env` are therefore still the OLD temporary ones, and `.apns.p8`, `.apns-key-id`, `.apns-team-id` were kept.
+
+Where the old, exposed keys still are: `.env` (old APNs key), `.env.fromdo` (old APNs and old FCM keys, plus every other production secret).
+Not done on purpose: nothing was revoked or deleted in the Apple or Firebase consoles.
