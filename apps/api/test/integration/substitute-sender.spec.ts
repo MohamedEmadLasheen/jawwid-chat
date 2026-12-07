@@ -73,6 +73,11 @@ const RUN = randomUUID().slice(0, 8);
 const ORG = '00000000-0000-0000-0000-000000000001';
 const GRACE_MS = 150;
 
+// The relay tests need Redis. CI maps it to 6410 and sets no REDIS_URL for this job (realtime-delivery.spec.ts does the
+// same): the spec names the endpoint itself and restores the environment afterwards.
+const RELAY_REDIS_URL = process.env.REALTIME_TEST_REDIS_URL ?? 'redis://localhost:6410';
+const inheritedRedisUrl = process.env.REDIS_URL;
+
 const prisma = new PrismaService();
 const identity = new PrismaIdentityService(prisma);
 const audit = new PrismaAuditService();
@@ -150,6 +155,7 @@ async function as(who: 'staff' | 'sa' | 'sub' | 'manager' | 'parent' | 'parent2'
 }
 
 beforeAll(async () => {
+  process.env.REDIS_URL = RELAY_REDIS_URL;
   await prisma.$connect();
   await truncate(prisma);
   const exec = (sql: string) => prisma.$executeRawUnsafe(sql);
@@ -231,6 +237,8 @@ afterEach(async () => {
   await prisma.$executeRawUnsafe(`delete from chat.group_substitution`).catch(() => undefined);
 });
 afterAll(async () => {
+  if (inheritedRedisUrl === undefined) delete process.env.REDIS_URL;
+  else process.env.REDIS_URL = inheritedRedisUrl;
   await gateway?.onModuleDestroy();
   await new Promise<void>((r) => io?.close(() => r()));
   await prisma.$disconnect();
