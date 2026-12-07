@@ -275,3 +275,45 @@ Things to know:
 - `jawwid_chat_seed_old` (25 MB, seed state only) can be dropped when no longer wanted.
 - `.env.remote` keeps a production credential on this disk; delete it when the import is final.
 - The copy goes stale as soon as production takes writes; a cutover needs a fresh dump after a write freeze.
+
+---
+
+# Phase 7: the DigitalOcean api environment is on the box (2026-12-07)
+
+How the environment was moved without printing a value: `tools/receive-once.js` runs for one request in a locked-down
+container (`--read-only --cap-drop ALL`, on the compose network, no published port). A temporary Caddy route sent one random
+path (256-bit token) to it; the DigitalOcean console POSTed `JSON.stringify(process.env)` with node's `fetch`; the receiver
+wrote `/srv/jawwid/.env.fromdo` (mode 600), answered 200 and exited. It was tested first with a throwaway token and dummy
+data. Afterwards the container, the route, the token file and the Caddyfile backup were removed, and
+`sha256(/srv/jawwid/Caddyfile)` equals the committed `ops/hostinger/Caddyfile` again. No value was printed or logged at any
+point; every report below is names only.
+
+**Received:** 68 variables, all strings. 18 of them are shell/container state of the DigitalOcean console (`HOME`, `HOSTNAME`,
+`PATH`, `PWD`, `SHLVL`, `TERM`, `_`, `LS_COLORS`, `NODE_VERSION`, `YARN_VERSION` and the 8 `KUBERNETES_*`) and were **not**
+carried: copying `PATH`, `HOME` or `HOSTNAME` would override the image's own values.
+
+**New `/srv/jawwid/.env`** (mode 600; the previous one is `.env.pre-production.bak`), checked by a round trip through
+docker compose's own `env_file` parser (57/57 values identical):
+
+| | Names |
+|---|---|
+| Changed | `DATABASE_URL` (now this box's `postgres` container), and the seven emptied on purpose: `APNS_BUNDLE_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, `APNS_PRODUCTION`, `APNS_TEAM_ID`, `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` |
+| Set as requested | `APP_ENV=production` (already production in the received env), `TRUSTED_PROXY_HOPS=1` (it was not set on DigitalOcean) |
+| Unchanged | `REDIS_URL` (`redis://redis:6379`; DigitalOcean also runs its cache as a component named `redis`) and 38 others |
+| Dropped as requested | `BUILD_TIME`, `BUILD_VERSION`, `GIT_COMMIT` |
+| Added (this box only, needed by compose and `backup.sh`) | `POSTGRES_DB`, `POSTGRES_PASSWORD`, `APP_DB_USER`, `APP_DB_PASSWORD`, `BACKUP_ENCRYPTION_PASSPHRASE`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `JAWWID_REPO_DIR` |
+
+**Still pointing at DigitalOcean:** `STORAGE_ENDPOINT` (Spaces; with its `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`,
+`STORAGE_SECRET_KEY` it is the production bucket). `DATABASE_URL` pointed at the managed database and was replaced.
+`CORS_ALLOWED_ORIGINS`, `MEDIA_PUBLIC_BASE_URL` and `PAYMENT_LINK_BASE_URL` use `jawwid.com` hostnames that still resolve to
+DigitalOcean until DNS moves (`RECOVERY_MAIL_FROM` is only a sender address on that domain).
+
+**Not started:** neither the api nor the worker. Two things to know before they are:
+1. With `APP_ENV=production` the api and worker **refuse to start** until both APNs and FCM are configured (`push.provider.selector.ts`).
+2. The file holds the **live** `STRIPE_*`, `SMTP_URL`, `LIVEKIT_*`, `SENTRY_DSN` and the production Spaces bucket. A worker
+   here, next to DigitalOcean's own, would act on this stale copy of the data (reminders, e-mail, rings, storage cleanup).
+   Keep the worker stopped until cutover and until DigitalOcean's is stopped. The JWT secrets now equal production's, so
+   production sessions would validate against this copy.
+
+Secrets still on this disk (all mode 600): `.env.fromdo`, `.env.pre-production.bak`, `.env.phase1.bak`,
+`.env.pre-proxyhops.bak`, `.env.remote`. Delete what is no longer needed.
