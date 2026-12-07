@@ -478,3 +478,27 @@ The Caddy reload that staged the api block was measured: 60 of 60 probe requests
 - `CUTOVER.md` (also at `/srv/jawwid/CUTOVER.md`) plus scripts `bin/do-psql.sh` (read-only by default), `bin/cutover-dump.sh`, `bin/cutover-restore.sh`,
   `bin/cutover-certs.sh`, `bin/counts.sql`, and `b2.sh put`. Tested: `cutover-dump.sh --check`; `cutover-certs.sh` refuses while DNS is still on
   DigitalOcean and leaves the Caddyfile and its inode untouched; `do-psql.sh` refuses a write. Not run: the dump, the restore/swap, the freeze.
+
+---
+
+# Phase 13: part 2 of the cutover executed through the restore and worker start (2026-12-07, 12:23 to 12:25 UTC)
+
+DigitalOcean was in maintenance mode (idle: 7 idle connections, no row changes over 15 s; its worker still running, accepted by the
+owner). No DNS change, no Caddy certificate change, nothing stopped on DigitalOcean.
+
+1. **Final dump** (`bin/cutover-dump.sh`): `/srv/jawwid/backups/final-do-20261207T122327Z.dump.enc`, **3,619,728 bytes**, mode 600,
+   sha256 `5fbbede217dddb7f8a41d7c8aaad3b6e0617ae4907e7fb26d0c94ea42f4e95d6` (equals the recorded `.sha256`). The script wrote the archive
+   but then exited 1 in its own verification step (`pg_restore -l` reading a pipe prints `error writing output file`): a script bug, fixed
+   afterwards by listing from a file. The archive was verified by hand (`PGDMP`, 4143 TOC entries, 223 tables, 223 table-data entries) and
+   copied to the bucket by hand: `postgres/final-do-20261207T122327Z.dump.enc` (3,619,728 bytes, bucket-side listing).
+2. **Restore** (`bin/cutover-restore.sh`): `pg_restore` ok into `jawwid_chat_import`; all 223 table counts identical to DigitalOcean
+   (14,410 rows); swap done; api healthy on the restored data. Previous database kept as `jawwid_chat_pre_cutover_20261207t122420z`
+   (PostgreSQL folded the name to lowercase; the rollback commands work unquoted). `jawwid_chat_seed_old` is still there too.
+3. **Both sides:** `chat.account` 14 / 14; base tables in `chat` 223 / 223 (223 / 223 in all non-system schemas); rows in all chat tables 14,410 / 14,410;
+   migrations 192 / 192; PostgreSQL 17.12 both. The live data grew by 4 rows since the 10:41 import.
+4. **Worker started** 12:24:58 UTC (`docker compose --profile app up -d --no-deps worker`): running, 0 restarts, log
+   `Jawwid Chat worker started [env=production commit=unknown poll=1000ms batch=100 callSweep=5000ms]`, PD-58 documents in force, Quran dataset
+   verified (6236 ayat), 2 Postgres sessions and 1 Redis client from the worker; only the two expected warnings (iOS VoIP gated off, Core webhook unconfigured).
+
+**Two workers are now running against two copies of the data** (DigitalOcean's and this box's), as the owner accepted. Anything either sends
+or changes from now on is not in the other copy, so DNS cannot move without a fresh dump after DigitalOcean's worker is stopped.
