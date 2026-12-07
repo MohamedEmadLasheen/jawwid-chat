@@ -74,7 +74,7 @@ services:
 
   api:
     build:
-      context: ${JAWWID_REPO_DIR:-/srv/jawwid/repo}/apps/api
+      context: ${JAWWID_REPO_DIR:-/srv/jawwid/app}/apps/api
       dockerfile: Dockerfile
     image: jawwid-api:local
     container_name: jawwid-api
@@ -103,6 +103,11 @@ services:
     restart: unless-stopped
     # The same image as the api, a different command (ADR-004).
     command: ["node", "dist/worker.js"]
+    # The image's HEALTHCHECK probes http://127.0.0.1:3000/health/live, which the
+    # worker does not serve, so it would be reported unhealthy forever. The worker
+    # exits on a fatal error and `restart: unless-stopped` brings it back.
+    healthcheck:
+      disable: true
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-jawwid_chat}?schema=public
