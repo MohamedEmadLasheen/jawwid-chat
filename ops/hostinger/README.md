@@ -647,3 +647,17 @@ The earlier key (and the retries over 13:29 to 14:06 UTC: eight attempts and one
   repo's `.git` read-only at the same path. Attempt 2 (`--force`, the commit was on the skip list) succeeded in 181 s: smoke 12/12, `/health` reports the commit, six containers back,
   api and admin 200, 12 local archives and 5 bucket archives (nothing deleted; the pre-deploy backup is new), `current` = `0fc225da`, `previous` = `195fea11`.
 - **Timer enabled** at 16:47 UTC; the first tick: `no 'production' branch on origin: nothing to deploy`, exit 0.
+
+---
+
+# Phase 20: the config (`.env`) is in the encrypted backup set (2026-12-07, 17:28 UTC)
+
+A fresh machine needs `/srv/jawwid/.env` and it was in no backup. `bin/backup.sh` (the one script behind the 6-hourly timer and the pre-deploy backup, which `deploy.sh` calls) now
+also writes `jawwid_env-<UTC stamp>.env.enc`: the real `/srv/jawwid/.env` through the **same single `encrypt()` function** as the database dump (AES-256-CBC, PBKDF2, 600000 iterations,
+salted, `BACKUP_ENCRYPTION_PASSPHRASE`), with a `.sha256`, kept 7 days locally and uploaded to the bucket under `config/`. A test run with `JAWWID_ENV_FILE` set never archives a stand-in.
+Either upload failing makes the unit fail loudly, after both local archives are written. The previous script is kept on the box as `bin/backup.sh.pre-config-backup`.
+
+Proof (run through the live timer's own service): both archives written and uploaded, each verified by listing the bucket; the config archive fetched **back from the bucket**
+decrypted to a file **byte-identical to the live `.env`** (5,472 bytes, same sha256, 59 variables); a wrong passphrase gives `bad decrypt`; the decrypted scratch copy was shredded.
+`/srv/jawwid/backups/RECOVERY.md` (on the box only, never in git, no secret in it: every `.env` value was checked against the note) now explains the config archive and how to decrypt and restore it.
+The off-box copy of the passphrase is the only way into the config archive, because the passphrase is also written inside `.env`.
