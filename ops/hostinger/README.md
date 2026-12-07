@@ -176,6 +176,40 @@ AAAA `2a02:4780:7e:61dc::1`), no DigitalOcean, `APP_ENV` unchanged (`staging`), 
   `caddy-data` volume and renews automatically; do not delete that volume.
 - **Verified with curl** (no `-k`, certificate verified): `/health/live`, `/health/ready`, `/health` all `HTTP/2 200` with
   `via: 1.1 Caddy`. `http://` answers `308` to `https://`.
-- **Not verified on the wire:** that the api receives the forwarding headers. It is Caddy's documented behaviour plus the
-  two explicit `header_up` lines. `TRUSTED_PROXY_HOPS` is still unset, so the api reads no forwarded header yet; it has to
-  be measured with the proxy in place before cutover (`docs/infrastructure/production-runbook.md` §1d), with Caddy as one hop.
+- Phase 4 (below) later measured the forwarding on the wire and set `TRUSTED_PROXY_HOPS=1`.
+
+---
+
+# Phase 4: the api sees the real client address (2026-12-07)
+
+No DNS, DigitalOcean, `APP_ENV` or database change by hand.
+
+| | Before | After |
+|---|---|---|
+| `.env` | no `TRUSTED_PROXY_HOPS` (backup: `/srv/jawwid/.env.pre-proxyhops.bak`) | `TRUSTED_PROXY_HOPS=1` |
+| api container env | `<unset>` | `1` |
+| api boot log | `warn TrustedProxy: TRUSTED_PROXY_HOPS is not set ... login source-IP rate limit is DISABLED` | `info TrustedProxy: trust proxy = 1; login source-IP rate limit enabled` |
+| Redis `ratelimit:login:*` keys | 0 | one `ip` key per source address |
+
+The api was recreated with `docker compose --profile app up -d --force-recreate --no-deps api` (a plain `restart` does not
+re-read `env_file`). The worker was not recreated: the setting only matters to the HTTP server.
+
+**How the client address was proven.** The api never logs addresses. The login limiter keys its source budget as
+`ratelimit:login:ip:` plus the first 32 hex of `sha256(address)` (`login-rate-limit.ts`, `rateLimitKey`), so the keys can be
+matched against the hash of each candidate address.
+
+| Request (POST /api/v1/auth/login, unknown user, HTTPS to the hostname) | Key found | Equals sha256 of |
+|---|---|---|
+| from the Mac (`curl -4`) | `ratelimit:login:ip:3b2ae49b...` | the Mac's public IPv4 (as the box sees it in `SSH_CLIENT`) |
+| from the box itself | `ratelimit:login:ip:245c0ffc...` | `172.18.0.1`, the Docker bridge gateway: the box resolves its own name to `127.0.1.1` and Docker's userland proxy forwards it, so this is local traffic, not a real client |
+| (absent) | none | Caddy's own container address `172.18.0.6`, which would be the only key if `trust proxy` were wrong |
+
+Two distinct sources, neither of them Caddy. A third request with a forged `X-Forwarded-For: 1.2.3.4` from the Mac was
+ignored: the Mac's counter went to 2 and no key for `1.2.3.4` appeared (Caddy replaces the header from an untrusted client).
+
+**Limiter active.** Evidence: the boot log line above, and each source key is created with value 1 (then 2) and TTL about
+900 s (15 minutes). **Not exercised:** the refusal at 30 attempts per source. Reaching it needs 30 login attempts, each of
+which makes the api write a failed-login audit row, so it was left to the unit and integration tests.
+
+Side effect to know about: the four test logins (unknown users `proxycheck-*`) made the api write failed-login audit rows
+in `chat.audit_log`, and left four Redis keys that expire within 15 minutes. `/health/ready` is still 200 through Caddy.
