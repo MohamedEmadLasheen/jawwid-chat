@@ -413,3 +413,29 @@ image is 146 MB, the teacher portal 44 MB; Docker build cache is 3.6 GB (2.4 GB 
 `/srv/jawwid/app/build` (52 MB) and `.dart_tool` (81 MB) are Flutter leftovers, git-ignored and deletable. Memory: the
 whole stack uses 1.19 GB (admin-web 3 MB, api 166 MB, postgres 129 MB, redis 4 MB, caddy 12 MB). The Flutter build was
 capped at 4 GB; its peak was not sampled.
+
+---
+
+# Phase 10: Backblaze backups, prepared (2026-12-07) -- NOT finished: no usable credentials
+
+**Blocked on the key files.** `/srv/jawwid/.b2-key-id` does not exist; `/srv/jawwid/.b2-app-key` (mode 600) is 112 bytes of
+what looks like pasted text (11 spaces, 12 word-like tokens, no `K003...` prefix), not an application key; and
+`/srv/jawwid/.env.b2` (not mentioned in the task) has a `B2_KEY_ID` of 31 characters (an application key is 31, a key ID is
+25) and an empty `B2_APPLICATION_KEY`. None of them was merged. Nothing was printed.
+
+Done without credentials:
+- `.env` now has `B2_BUCKET='jawwid-chat-backups'`, `B2_REGION='eu-central-003'`,
+  `B2_ENDPOINT='https://s3.eu-central-003.backblazeb2.com'`; `B2_KEY_ID` and `B2_APPLICATION_KEY` are still `CHANGE_ME`.
+- `bin/backup.sh` finished (the TODO is gone): after the local archive and its `.sha256` it uploads both to
+  `<bucket>/postgres/` with rclone (`rclone/rclone:1`) in a throwaway container, credentials passed by variable name only,
+  then lists the object from the bucket side and requires the listed size to equal the local size. A placeholder, an upload
+  error or a size mismatch exits 1 *after* the local archive is safe, so the systemd unit fails visibly.
+  It is **staged as `/srv/jawwid/bin/backup.sh.new`; the live `backup.sh` (and so the timer) is unchanged.**
+- `bin/b2.sh ls | get <key> <dir>` reads the bucket from the bucket side.
+- Tested: with placeholders the script writes the local archive and exits 1 with a clear message; with *fake* credentials it
+  reaches the real endpoint, gets `403 InvalidAccessKeyId: Malformed Access Key Id` from B2 and exits 1. So the endpoint, TLS and
+  region are right; only valid credentials are missing.
+
+To finish: put the real key ID (25 characters, starts with `003`) and application key (31 characters, starts with `K003`) in
+`.env` as `B2_KEY_ID` and `B2_APPLICATION_KEY`, then `mv /srv/jawwid/bin/backup.sh.new /srv/jawwid/bin/backup.sh`,
+`systemctl start jawwid-backup.service`, `/srv/jawwid/bin/b2.sh ls`, and restore-check the downloaded object.
