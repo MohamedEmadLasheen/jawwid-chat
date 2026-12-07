@@ -416,7 +416,7 @@ capped at 4 GB; its peak was not sampled.
 
 ---
 
-# Phase 10: Backblaze backups, prepared (2026-12-07) -- NOT finished: no usable credentials
+# Phase 10: Backblaze backups, prepared (2026-12-07) -- finished in phase 11 below
 
 **Blocked on the key files.** `/srv/jawwid/.b2-key-id` does not exist; `/srv/jawwid/.b2-app-key` (mode 600) is 112 bytes of
 what looks like pasted text (11 spaces, 12 word-like tokens, no `K003...` prefix), not an application key; and
@@ -439,3 +439,23 @@ Done without credentials:
 To finish: put the real key ID (25 characters, starts with `003`) and application key (31 characters, starts with `K003`) in
 `.env` as `B2_KEY_ID` and `B2_APPLICATION_KEY`, then `mv /srv/jawwid/bin/backup.sh.new /srv/jawwid/bin/backup.sh`,
 `systemctl start jawwid-backup.service`, `/srv/jawwid/bin/b2.sh ls`, and restore-check the downloaded object.
+
+---
+
+# Phase 11: Backblaze backups work end to end (2026-12-07)
+
+The credentials were corrected (`.b2-key-id` 25 characters starting `003`; `.b2-app-key` 31 characters starting `K003`, one of
+them a `+`). Both were checked by length and character class only, merged into `/srv/jawwid/.env` as `B2_KEY_ID` and
+`B2_APPLICATION_KEY` (no other line changed; nothing printed), and then deleted (`shred -u`).
+
+- `bin/backup.sh.new` became `bin/backup.sh` (the phase 1 script is `bin/backup.sh.phase1.bak`); the timer was restarted.
+  `OnCalendar=*-*-* 00/6:00:00`, the unit runs `/srv/jawwid/bin/backup.sh`, so every 6-hourly run now uploads too.
+- One run through the systemd service: `jawwid-chat-backups/postgres/jawwid_chat-20261207T120745Z.dump.enc`, **3,633,600 bytes**,
+  plus its `.sha256` (65 bytes). A separate `bin/b2.sh ls` (bucket side) lists the same name and size.
+- Downloaded back from the bucket into a scratch directory: the sha256 of the downloaded copy, the sha256 stored in the bucket
+  and the sha256 of the local archive are identical (`4700d4ba...ef289b`). Decrypted, `pg_restore -l` exits 0 (4144 TOC
+  entries, database `jawwid_chat`); its **223 tables** are the same set as the live database's. Scratch copy removed.
+- An earlier run in this phase (12:07:21 UTC) failed loudly with "B2_KEY_ID is not configured" because my first merge aborted
+  on a too-strict character check before it changed anything; its archive is local-only. So are the archives from before the
+  upload existed and `remote-jawwid_chat-20261207T104144Z.dump.enc` (the DigitalOcean import), which holds real data and was
+  never uploaded. Local copies are pruned after 7 days; the bucket's retention is whatever its lifecycle rules say.
