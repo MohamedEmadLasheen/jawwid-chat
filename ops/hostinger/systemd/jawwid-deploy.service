@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the production branch to this box (pull-based)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jawwid/bin/deploy.sh
+# A deploy builds two images and may take a while; the lock inside deploy.sh stops two runs from overlapping.
+TimeoutStartSec=45min
+Nice=10

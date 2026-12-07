@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypted Jawwid Chat database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jawwid/bin/backup.sh
+Nice=10
