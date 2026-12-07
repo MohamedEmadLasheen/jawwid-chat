@@ -502,3 +502,30 @@ owner). No DNS change, no Caddy certificate change, nothing stopped on DigitalOc
 
 **Two workers are now running against two copies of the data** (DigitalOcean's and this box's), as the owner accepted. Anything either sends
 or changes from now on is not in the other copy, so DNS cannot move without a fresh dump after DigitalOcean's worker is stopped.
+
+---
+
+# Phase 14: the final dump, after DigitalOcean was archived (2026-12-07, 12:40 to 12:44 UTC)
+
+Two earlier attempts the same day stopped before the dump, because the app was still live: `doctl` showed the deployment `6d66b95d`
+ACTIVE with 1 instance of every component, the public api answered 200 (commit `74333d1f`, 32 h uptime) and 7 sessions were still connected.
+
+**Confirmed stopped at 12:40 to 12:42 UTC:**
+- the new deployment `4b40641a`, cause "app spec updated, app archived", went ACTIVE at 12:40:06; all three public hostnames answer **503** with
+  DigitalOcean's archived-app page;
+- database sessions 7, then 5, then **0** from 12:40:59 and for the next 100+ seconds; the change counter (inserts+updates+deletes) flat at 35,934
+  for 60 s, and again 30 s apart after the restore; no prepared transactions; one active replication slot (DigitalOcean's own, not an app).
+- DigitalOcean took 5 more rows between my 12:32 check and the archive (`audit_log` +2, `outbox_event` +2, `session` +1: a sign-in at 12:38:51).
+- Remaining DigitalOcean resources: the managed database `db-pgsql-nyc3-58796` (online), the archived app record, and the Spaces bucket
+  still used by `STORAGE_ENDPOINT` (not listable with `doctl`).
+
+**Final dump:** `/srv/jawwid/backups/final-do-20261207T124252Z.dump.enc`, 3,619,984 bytes, sha256
+`b2069fe0be7127fb631f37de21935f202257f64de7bafe48bd4ad4a47ed579ea` (equals the recorded file), 4139 TOC entries, copied to the bucket
+(`postgres/final-do-20261207T124252Z.dump.enc`, same size). The fixed `cutover-dump.sh` ran clean (exit 0).
+
+**Restore:** the worker here was stopped for the swap only (so its sessions could not race the rename) and restarted right after;
+`cutover-restore.sh`: `pg_restore` ok, all 223 table counts identical to DigitalOcean (14,415 rows), swap done, api healthy;
+previous database kept as `jawwid_chat_pre_cutover_20261207t124319z` (the 12:24 one is still there too, and `jawwid_chat_seed_old`).
+Side by side: `chat.account` 14/14, tables 223/223, rows 14,415/14,415, `audit_log` 1,051/1,051, `session` 489/489,
+`outbox_event` 435/435, newest `audit_log.at` equal, migrations 192/192. The worker restarted at 12:43:31 (0 restarts).
+No DNS change, Caddy certificates not switched (both blocks still `tls internal`). **Next in CUTOVER.md: 2.5 (DNS) and 2.6 (certificates).**
