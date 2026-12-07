@@ -529,3 +529,31 @@ previous database kept as `jawwid_chat_pre_cutover_20261207t124319z` (the 12:24 
 Side by side: `chat.account` 14/14, tables 223/223, rows 14,415/14,415, `audit_log` 1,051/1,051, `session` 489/489,
 `outbox_event` 435/435, newest `audit_log.at` equal, migrations 192/192. The worker restarted at 12:43:31 (0 restarts).
 No DNS change, Caddy certificates not switched (both blocks still `tls internal`). **Next in CUTOVER.md: 2.5 (DNS) and 2.6 (certificates).**
+
+---
+
+# Phase 15: real certificates, DNS has moved (2026-12-07, 12:49 to 12:51 UTC)
+
+1. **DNS confirmed from the box** (Cloudflare and Google resolvers over DoH, plus the box's own resolver): `api.chat.jawwid.com` and
+   `admin.chat.jawwid.com` are **A `179.67.235.110`**, TTL 300, no AAAA, no CNAME, nothing pointing at DigitalOcean.
+2. `bin/cutover-certs.sh`: DNS check passed, the two `tls internal` lines were removed (inode-preserving: `Caddyfile` inode 772801 before
+   and after; the diff against `Caddyfile.before-real-certs` is exactly those two lines), Caddy reloaded in place (container not restarted).
+3. **Issued on the first attempt, about 11 s, no ACME error** (HTTP-01):
+
+   | | api.chat.jawwid.com | admin.chat.jawwid.com |
+   |---|---|---|
+   | issuer | `C=US, O=Let's Encrypt, CN=YE1` | `C=US, O=Let's Encrypt, CN=YE1` |
+   | subject / SAN | `CN=api.chat.jawwid.com` | `CN=admin.chat.jawwid.com` |
+   | serial | `054CCD25A6544E3DDB48D8949EBA5F375D40` | `05D3163154776E82F90FA2149D2C2BA4F962` |
+   | valid | 2026-12-07 11:51:26 to 2027-03-07 11:51:25 GMT | same |
+   | chain verify | return code 0 | return code 0 |
+
+4. From the Mac, default trust store, no `-k`: `https://api.chat.jawwid.com/health/ready` **HTTP/2 200** (`via: 1.1 Caddy`, environment production,
+   database/redis/revocations up); `https://admin.chat.jawwid.com/healthz` **HTTP/2 200** (`ok`). Also: http -> https 308, the legal endpoint
+   answers, `/teacher/`, `/legal/` and `/` 200, a CORS preflight from the admin origin allows it.
+5. After the reload: api healthy (0 restarts, 0 error lines), worker running since 12:43:31 (0 restarts, 0 error lines, 2 Postgres sessions,
+   1 Redis client), caddy 0 restarts, `srv2248720.hstgr.cloud` still 200.
+
+Renewal is Caddy's job (about 30 days before expiry); the certificates and the ACME account live in the `caddy-data` volume.
+Still to do by hand (CUTOVER.md 2.7): sign in on the Admin Web, the teacher portal and a phone; a push; a Stripe test webhook; a LiveKit call;
+a reset-code e-mail. Still open: the temporary APNs/FCM values, the backup passphrase off this box, and the DigitalOcean database and Spaces bucket.
