@@ -161,6 +161,18 @@ describe('APNs', () => {
       expect(call.notification.rawPayload).toEqual(message().data);
     });
 
+  it('a VoIP push expires with the ring, so a phone that was off never shows a ghost call minutes later', async () => {
+    const transport = apnsTransport({ sent: [{ device: 'd' }] });
+    const provider = new ApnsPushProvider(apnsConfig, transport as never);
+    const before = Math.floor(Date.now() / 1000);
+
+    await provider.send(message({ isVoip: true, platform: 'ios' }));
+
+    const expiry = transport.calls[0].notification.expiry as number;
+    expect(expiry).toBeGreaterThanOrEqual(before + 45);
+    expect(expiry).toBeLessThanOrEqual(before + 47);
+  });
+
   it('an ordinary push uses the plain topic and carries the alert', async () => {
     const transport = apnsTransport({ sent: [{ device: 'd' }] });
     const provider = new ApnsPushProvider(apnsConfig, transport as never);

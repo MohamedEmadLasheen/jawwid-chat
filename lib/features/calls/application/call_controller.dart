@@ -9,6 +9,7 @@ import '../../../core/call_media/media_room.dart';
 import '../../../core/call_media/microphone_permission.dart';
 import '../../../core/call_native/call_native_providers.dart';
 import '../../../core/call_native/call_presentation.dart';
+import '../../../core/call_ring/call_ringtone.dart';
 import '../../../core/data/repositories.dart';
 import '../../../core/data/wire/wire_vocab.dart';
 import '../../../core/errors/app_error.dart';
@@ -254,6 +255,9 @@ class CallController extends Notifier<CallUiState> {
   CallPresentation? _native;
   StreamSubscription<NativeCallAction>? _nativeSub;
 
+  /// THE IN-APP RING (see [CallRingDriver]): presentation only, it reads the phase.
+  CallRingDriver? _ring;
+
   /// Calls this device has asked the native layer to take off the screen, so a
   /// second terminal event does not ask again. Bounded by one call at a time.
   final _dismissed = <String>{};
@@ -336,7 +340,20 @@ class CallController extends Notifier<CallUiState> {
     _nativeSub = _native?.actions().listen(_onNativeAction);
     unawaited(_native?.start());
 
+    // The in-app ringtone follows the phase. Registered before anything can
+    // change the state, so no ring is ever missed; `ref.onDispose` ends it.
+    final ring = _ring = CallRingDriver(
+      ringtone: ref.watch(callRingtoneProvider),
+      grace: ref.read(callRingGraceProvider),
+    );
+    listenSelf((previous, next) => ring.onPhase(
+          ringing: next.phase == CallUiPhase.incomingRinging,
+          wasRinging: previous?.phase == CallUiPhase.incomingRinging && previous?.callId == next.callId,
+          callId: next.callId,
+        ));
+
     ref.onDispose(() {
+      _ring?.dispose();
       _rejoiner.stop();
       // LR-74: a sign-out or user switch mid-call must not leave the
       // ongoing-call service (and its notification) running for a call this
@@ -841,6 +858,9 @@ class CallController extends Notifier<CallUiState> {
         // NO PEER NAME. The push payload carries none (B-3 is a separate
         // authorization), and inventing one here would put a guess on a lock
         // screen. The realtime event supersedes this state when it lands.
+        //
+        // CallKit now owns the ring: the in-app one stays off for this call.
+        _ring?.systemPresents(action.callId);
         if (state.isPresent) return;
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,

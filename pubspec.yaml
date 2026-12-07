@@ -164,6 +164,8 @@ flutter:
     - assets/sounds/reward_encouragement.wav
     - assets/sounds/reward_applause.wav
     - assets/sounds/reward_celebration.wav
+    # Calls: the in-app ringtone -- our own, made by scripts/assets/make_call_ring.py, CC0 1.0.
+    - assets/sounds/call_ring.wav
 
     # Shipped so the font licence travels with the binary that uses it, and so
     # `LicenseRegistry` (see `lib/main.dart`) can surface it in the app's own
