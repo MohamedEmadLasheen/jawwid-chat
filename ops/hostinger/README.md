@@ -213,3 +213,27 @@ which makes the api write a failed-login audit row, so it was left to the unit a
 
 Side effect to know about: the four test logins (unknown users `proxycheck-*`) made the api write failed-login audit rows
 in `chat.audit_log`, and left four Redis keys that expire within 15 minutes. `/health/ready` is still 200 through Caddy.
+
+---
+
+# Phase 5: backup and restore proven (2026-12-07)
+
+Run once, on the server, against the empty-but-migrated `jawwid_chat`. No change to the real database.
+
+1. `bin/backup.sh` wrote `/srv/jawwid/backups/jawwid_chat-20261207T095904Z.dump.enc`, 2,476,672 bytes, 09:59:05 UTC. Its
+   `.sha256` matched the file (`3d613462...`).
+2. `restore-check.sh` decrypted it and listed 4145 TOC entries (database `jawwid_chat`, gzip). The archive was then
+   decrypted in a pipe into `pg_restore --exit-on-error` against a new database `jawwid_restore_check`: exit 0.
+3. Compared with the live database: **223 base tables in schema `chat` in both, and every one of the 223 row counts
+   identical** (5010 rows in total, 20 non-empty tables: config, geo, permissions, templates, quran_surah and the
+   migration ledger). The backup is a `pg_dump` snapshot taken while the api and worker were running; nothing wrote in the
+   seconds between the backup and the count.
+4. `drop database jawwid_restore_check`, then `pg_database` shows 0 rows for it.
+
+What this does **not** prove: data fidelity beyond row counts (no checksum of the contents), a restore onto a different
+machine, or a restore of a large database (the archive is 2.4 MB).
+
+**Where the archive lives:** `/srv/jawwid/backups/` on `/dev/sda1` (ext4), the same single disk as Postgres and the
+system. The passphrase that decrypts it is in `/srv/jawwid/.env` on that same disk. If the box were lost today, the data,
+every archive and the passphrase would be lost together; there is no off-box copy yet (the B2 upload is still a TODO in
+`bin/backup.sh`).
