@@ -1138,8 +1138,22 @@ export class MessageService {
   // Reactions
   // -------------------------------------------------------------------
 
+  /**
+   * PD-61: a reaction or a pin is attributed to its real actor in every member's view, so a live substitute (who is
+   * shown as the covered supervisor) may not make one in the group she covers -- it would name the second person.
+   */
+  private async assertNotMaskedActor(actor: Actor, conversationId: string): Promise<void> {
+    if (actor.kind !== ActorKind.STAFF) return;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
+      SELECT chat.active_substitution(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS id`;
+    if (rows[0]?.id) {
+      throw new CommError(CommErrorCode.VALIDATION, 'while you substitute in this group you write as the supervisor; reactions and pins are not available', 409);
+    }
+  }
+
   async react(messageId: string, actorId: string, emoji: string): Promise<void> {
     const { actor, message } = await this.loadForActor(messageId, actorId);
+    await this.assertNotMaskedActor(actor, message.conversationId!);
     // PD-7: a reaction is a signal from one side to the other; a direct
     // teacher<->parent conversation accepts none. (Removing one's own earlier
     // reaction, `unreact`, stays allowed: it sends nothing new.)
@@ -1242,6 +1256,7 @@ export class MessageService {
    */
   async pin(messageId: string, actorId: string): Promise<void> {
     const { actor, message, conv } = await this.loadForActor(messageId, actorId);
+    await this.assertNotMaskedActor(actor, conv.id);
     if (message.deletedForAll || message.moderation !== Moderation.PUBLISHED || message.type === MessageType.SYSTEM) {
       throw new CommError(CommErrorCode.VALIDATION, 'only a published message can be pinned', 400);
     }

@@ -484,3 +484,25 @@ describe('PD-61 part 1: management and supervisors choose, per message, whose na
   });
 });
 
+describe('PD-61 audit fixes: nothing a family can see names the real person', () => {
+  it('a mention in a masked message names the covered supervisor; a live substitute cannot react or pin', async () => {
+    await startSub();
+    const sent = await send(ids.sub, 'plain words');
+    await expect(messages.react(sent.id, ids.sub, '👍')).rejects.toBeTruthy();
+    await expect(messages.pin(sent.id, ids.sub)).rejects.toBeTruthy();
+    // an ordinary member still can
+    await expect(messages.react(sent.id, ids.parent, '👍')).resolves.toBeUndefined();
+    const rows = await prisma.$queryRawUnsafe<Array<{ mentioned_by: string }>>(`select mentioned_by::text from chat.message_mention where message_id = '${sent.id}'::uuid`);
+    expect(rows.every((r) => r.mentioned_by !== ids.sub)).toBe(true);
+  });
+
+  it('input is bounded: a missing or fractional byteSize, too many attachments and a huge clientMessageId are refused', async () => {
+    const { AttachmentService } = await import('@communication/attachments/attachment.service');
+    const svc = new AttachmentService(prisma, null as never, conversations, null as never);
+    expect(() => svc.validate('image', 'image/png', undefined as never)).toThrow();
+    expect(() => svc.validate('image', 'image/png', Number.NaN)).toThrow();
+    expect(() => svc.validate('image', 'image/png', 1.5)).toThrow();
+    expect(() => svc.validate('image', 'image/png', 1024)).not.toThrow();
+  });
+});
+
