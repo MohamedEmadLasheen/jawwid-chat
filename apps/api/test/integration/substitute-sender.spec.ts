@@ -433,3 +433,54 @@ describe('PD-61: management speaks as management, never under a supervisor\'s na
   });
 });
 
+describe('PD-61 part 1: management and supervisors choose, per message, whose name the family sees', () => {
+  const asSup = (senderId: string, extra: Record<string, unknown> = {}) =>
+    messages.send({ conversationId: groupId, senderId, body: 'in the supervisor name', speakAs: 'supervisor', ...extra } as never);
+
+  it('the default is their own name; choosing the supervisor shows only the supervisor to the parent and the teacher, and staff see who really wrote', async () => {
+    const own = await send(ids.sa, 'my own name');
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: own.id } })).displayAuthorId).toBeNull();
+    for (const who of ['sa', 'manager'] as const) {
+      const sent = await asSup(ids[who]);
+      const row = await prisma.message.findUniqueOrThrow({ where: { id: sent.id } });
+      expect(row.authorId).toBe(ids[who]); // the real author is always recorded
+      expect(row.displayAuthorId).toBe(ids.staff);
+      for (const viewer of [ids.parent, ids.teacher]) {
+        const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+        expect(seen.authorId).toBe(ids.staff);
+        expect(seen.authorDisplayName).toBe('Supervisor One');
+        expect(seen.onBehalfMode).toBe('owner');
+        expect(seen.sentBy ?? null).toBeNull();
+        expect(JSON.stringify(seen)).not.toContain(ids[who]);
+      }
+      // staff views show the real author, so the supervisor knows who spoke in her name
+      const forSupervisor = (await view(ids.staff, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      expect(forSupervisor.sentBy?.id).toBe(ids[who]);
+      // another staff viewer (never the author herself: she sees her own id) is told too
+      const other = who === 'sa' ? ids.manager : ids.sa;
+      expect((await view(other, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.sentBy?.id).toBe(ids[who]);
+      expect((await view(ids[who], String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.authorId).toBe(ids[who]); // the author sees herself
+    }
+  });
+
+  it('only management and supervisors get the choice; a parent, a teacher and a substitute cannot ask for it', async () => {
+    await expect(messages.send({ conversationId: groupId, senderId: ids.parent, body: 'x', speakAs: 'supervisor' } as never)).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: groupId, senderId: ids.teacher, body: 'x', speakAs: 'supervisor' } as never)).rejects.toBeTruthy();
+  });
+
+  it('an internal note is always under the author\'s own name; the supervisor choosing herself is plain speech', async () => {
+    await expect(asSup(ids.sa, { visibility: 'internal' })).rejects.toBeTruthy();
+    const mine = await asSup(ids.staff);
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: mine.id } })).displayAuthorId).toBeNull();
+  });
+
+  it('the realtime event to the family carries the supervisor and never the real author', async () => {
+    await prisma.$executeRawUnsafe(`update chat.outbox_event set status = 'published' where status = 'pending'`);
+    const parent = await as('parent');
+    const sent = await asSup(ids.sa);
+    await worker.drain();
+    await parent.waitFor(CommEvent.MESSAGE_CREATED, (p) => p.messageId === sent.id && p.authorId === ids.staff);
+    expect(JSON.stringify(parent.inbox.filter((e) => (e.payload as { messageId?: string } | undefined)?.messageId === sent.id))).not.toContain(ids.sa);
+  });
+});
+

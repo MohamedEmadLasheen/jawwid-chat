@@ -320,6 +320,11 @@ export interface ConversationDto {
    */
   cover?: ConversationCoverDto | null;
   /**
+   * PD-61 part 1, staff viewers only: the responsible supervisor this viewer may choose to be shown as, per message
+   * (null/absent = no choice offered). Parents and teachers never receive it.
+   */
+  speakAs?: { supervisorId: string; supervisorName: string } | null;
+  /**
    * PD-36: people asked to step in who are not members -- the top of Group
    * Info, "Mentioned -- waiting". Computed by the detail route only.
    */
@@ -481,6 +486,7 @@ export function toConversationDto(
     labels?: Array<{ id: string; name: string; color: string }>;
     /** PD-33: the live cover, or null; omitted when not computed. */
     cover?: ConversationCoverDto | null;
+    speakAs?: { supervisorId: string; supervisorName: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
   },
@@ -522,6 +528,7 @@ export function toConversationDto(
     avatarUrl: c.type === 'direct' ? undefined : (extra?.avatarUrl ?? null),
     ...(extra?.labels ? { labels: extra.labels } : {}),
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
+    ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };
 }

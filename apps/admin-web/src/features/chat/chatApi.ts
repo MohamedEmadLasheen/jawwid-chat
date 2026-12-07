@@ -144,6 +144,8 @@ export interface ChatConversation {
   labels?: ChatLabel[]
   /** PD-33: the supervisor here is away and this backup covers until `until`; null when nobody covers. */
   cover?: ChatCover | null
+  /** PD-61: the responsible supervisor this viewer may choose to be shown as, per message; absent = no choice. */
+  speakAs?: { supervisorId: string; supervisorName: string } | null
   /** PD-36: people asked to step in who are not members (detail route). */
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */
@@ -295,6 +297,8 @@ export interface SendInput {
   attachments?: UploadedAttachment[]
   /** PD-36: the "@..." spans in `body`. */
   mentions?: SendMention[]
+  /** PD-61: be shown under the responsible supervisor's name for this message (default: the sender's own). */
+  speakAs?: 'supervisor'
 }
 
 /** PD-36: one "@..." in the text being sent: a person, or (parents only) a role. */
@@ -392,6 +396,7 @@ export const chatApi = {
       ...(input.replyToMessageId ? { replyToMessageId: input.replyToMessageId } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+      ...(input.speakAs ? { speakAs: input.speakAs } : {}),
     })
   },
   upload,

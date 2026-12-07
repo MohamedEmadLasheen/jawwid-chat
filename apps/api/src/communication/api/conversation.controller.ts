@@ -78,6 +78,7 @@ export class ConversationController {
     ]);
     // The viewer's PRIVATE labels (staff only); families never get the field.
     const labels = actor.kind === 'staff' && this.tools ? await this.tools.labelsFor(actor.actorId, ids) : null;
+    const speakAs = actor.kind === 'staff' ? await this.conversations.speakAsOptions(actor, ids) : new Map<string, { supervisorId: string; supervisorName: string }>();
 
     // Search narrows the caller's own list -- it never widens it. A row matches
     // on its title, its child's name, or a member's display name.
@@ -105,6 +106,7 @@ export class ConversationController {
             : null,
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
+          speakAs: speakAs.get(c.id) ?? null,
         }),
       ),
     };
@@ -228,6 +230,7 @@ export class ConversationController {
       avatarUrl: child ? signAvatar('learner', child.id, conversation.id, actor.actorId, child.avatarObjectKey) : null,
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
+      speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
       ...(this.mentions ? { summoned } : {}),
     });
     return { ...dto, paymentLock };

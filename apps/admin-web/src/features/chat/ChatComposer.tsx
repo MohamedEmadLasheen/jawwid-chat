@@ -18,6 +18,8 @@ export interface ComposerSend {
   files: File[]
   /** PD-36: the "@..." spans in `body`, found at send time. */
   mentions: SendMention[]
+  /** PD-61: 'supervisor' = shown under the responsible supervisor's name, for this message only. */
+  speakAs?: 'supervisor'
 }
 
 /** One row of the @ list: a person, or (never for staff, but drawn if offered) a role. */
@@ -60,8 +62,11 @@ export function ChatComposer({
   onSaveEdit,
   onCancelEdit,
   extraItems = [],
+  speakAsName = null,
 }: {
   onSend: (input: ComposerSend) => void
+  /** PD-61: the supervisor this viewer may choose to be shown as (management and supervisors); null = no choice. */
+  speakAsName?: string | null
   /** Editing one of the viewer's messages: the box holds its text, Enter saves. */
   editing?: EditTarget | null
   onSaveEdit?: (body: string) => void
@@ -85,6 +90,8 @@ export function ChatComposer({
   const [files, setFiles] = useState<File[]>([])
   const [visibility, setVisibility] = useState<'customer' | 'internal'>('customer')
   const isInternal = visibility === 'internal'
+  // PD-61: per message, never sticky: every message starts under the sender's own name.
+  const [asSupervisor, setAsSupervisor] = useState(false)
   // PD-37: "typing…" reaches every seated member -- the family too -- so an
   // internal note (staff only) and an edit announce nothing.
   const typing = useTypingSignal(conversationId)
@@ -223,7 +230,8 @@ export function ChatComposer({
     }
     const text = body.trim()
     typing.stop()
-    onSend({ body: text, visibility, files, mentions: spansFor(text, picked) })
+    onSend({ body: text, visibility, files, mentions: spansFor(text, picked), ...(asSupervisor && speakAsName && !isInternal ? { speakAs: 'supervisor' as const } : {}) })
+    setAsSupervisor(false)
     setBody('')
     setFiles([])
     setPicked([])
@@ -278,6 +286,17 @@ export function ChatComposer({
             {copy.internal}
           </button>
         </div>
+          {/* PD-61: whose name the family sees on THIS message. Own name unless chosen; shown for customer messages only. */}
+          {speakAsName && !isInternal && !editing && (
+            <div className="cw-composer__modes" role="group" aria-label={copy.speakAsLabel}>
+              <button type="button" className="cw-mode" aria-pressed={!asSupervisor} onClick={() => setAsSupervisor(false)}>
+                {copy.speakAsSelf}
+              </button>
+              <button type="button" className="cw-mode" aria-pressed={asSupervisor} onClick={() => setAsSupervisor(true)}>
+                {copy.speakAsSupervisor(speakAsName)}
+              </button>
+            </div>
+          )}
           {/* Said in words too, beside the switch: the gold paper alone must not carry it. */}
           {isInternal && (
             <span className="cw-composer__flag">

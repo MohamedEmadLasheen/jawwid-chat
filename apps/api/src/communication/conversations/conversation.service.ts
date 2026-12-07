@@ -670,6 +670,25 @@ export class ConversationService {
     return staff ? { actorId: staff.id, displayName: staff.name } : null;
   }
 
+  /**
+   * PD-61 part 1: for each of these conversations, the responsible supervisor a management or supervisor viewer may
+   * choose to be shown as -- one batch. Empty for anyone without that permission, for non-groups, and where the viewer
+   * IS the supervisor (nothing to choose).
+   */
+  async speakAsOptions(actor: Actor, conversationIds: readonly string[]): Promise<Map<string, { supervisorId: string; supervisorName: string }>> {
+    const out = new Map<string, { supervisorId: string; supervisorName: string }>();
+    if (conversationIds.length === 0 || !this.authz.canSpeakAsSupervisor(actor).allowed) return out;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; sup: string | null }>>`
+      SELECT c.id::text AS id, chat.conversation_responsible_supervisor(c.id)::text AS sup
+        FROM chat.conversation c
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
+    const sups = [...new Set(rows.map((r) => r.sup).filter((x): x is string => !!x && x !== actor.actorId))];
+    if (sups.length === 0) return out;
+    const names = new Map((await this.prisma.staff.findMany({ where: { id: { in: sups } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+    for (const r of rows) if (r.sup && names.has(r.sup)) out.set(r.id, { supervisorId: r.sup, supervisorName: names.get(r.sup)! });
+    return out;
+  }
+
   async ensureStudentGroup(learnerId: string, actorId?: string): Promise<Conversation> {
     const actor = await this.provisioningActor(actorId);
     const learner = await this.prisma.learner.findUnique({

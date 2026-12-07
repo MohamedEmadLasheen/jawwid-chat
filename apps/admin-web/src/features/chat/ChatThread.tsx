@@ -95,6 +95,8 @@ interface PendingSend {
   replyToMessageId?: string
   /** PD-36: the "@..." spans in `body`. */
   mentions?: SendMention[]
+  /** PD-61: shown under the responsible supervisor's name, for this message only. */
+  speakAs?: 'supervisor'
   /** Uploaded once; a retry re-sends the message without uploading again. */
   uploaded?: UploadedAttachment[]
   status: 'sending' | 'failed'
@@ -453,6 +455,7 @@ export function ChatThread({
         replyToMessageId: p.replyToMessageId,
         attachments: uploaded,
         mentions: p.mentions,
+        speakAs: p.speakAs,
       })
     },
     onSuccess: async (saved, p) => {
@@ -490,6 +493,7 @@ export function ChatThread({
       files: input.files,
       replyToMessageId: reply?.messageId,
       mentions: input.mentions,
+      speakAs: input.speakAs,
       status: 'sending',
     }
     setReply(null)
@@ -889,6 +893,7 @@ export function ChatThread({
             ...lessonCards.items,
           ]}
           onSend={submit}
+          speakAsName={conv?.speakAs?.supervisorName ?? null}
           reply={reply}
           onCancelReply={() => setReply(null)}
           editing={editing}
