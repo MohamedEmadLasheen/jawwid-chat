@@ -4,12 +4,31 @@
 #   2. the config:    /srv/jawwid/.env | encrypt         -> /srv/jawwid/backups/jawwid_env-<stamp>.env.enc    -> bucket config/
 # Both use the SAME encrypt() below (AES-256-CBC, PBKDF2, 600000 iterations, salted) and the SAME passphrase, which comes from
 # /srv/jawwid/.env and is never printed or put on a command line. A fresh machine needs the config archive: .env is in no other backup.
+# Alert (optional): if .env has HEALTHCHECK_URL (a healthchecks.io ping URL), a run that ends well pings it and a run that fails pings <URL>/fail.
+# healthchecks.io e-mails when a ping is reported as failed AND when an expected ping never arrives (box down, timer stopped). See DEPLOY.md.
 set -euo pipefail
 ROOT=/srv/jawwid
 OUT="$ROOT/backups"
 KEEP_DAYS=7
 ENV_FILE="${JAWWID_ENV_FILE:-$ROOT/.env}"
 set -a; . "$ENV_FILE"; set +a
+
+# --- alert. Set up first, so that even an early failure (a missing passphrase, a bad config) is reported. Never prints the URL.
+HC_URL="${HEALTHCHECK_URL:-}"
+hc() {   # hc "" = success, hc /fail = failure. A ping that cannot be sent never fails the backup itself.
+  [ -n "$HC_URL" ] || return 0
+  curl -fsS -m 10 --retry 3 --retry-delay 2 -o /dev/null "${HC_URL%/}$1" 2>/dev/null || echo "backup: could not send the alert ping (the backup itself is unaffected)" >&2
+}
+finish() {   # one EXIT handler: remove partial files, then report the outcome. tmp / env_tmp may not exist yet on an early failure.
+  local rc=$?
+  if [ -n "${tmp:-}" ]; then rm -f -- "$tmp"; fi
+  if [ -n "${env_tmp:-}" ]; then rm -f -- "$env_tmp"; fi
+  if [ "$rc" = 0 ]; then hc ""; else hc "/fail"; fi
+  exit "$rc"
+}
+trap finish EXIT
+[ -n "$HC_URL" ] || echo "backup: HEALTHCHECK_URL is not set in .env: nothing will alert if a backup fails or stops" >&2
+
 : "${BACKUP_ENCRYPTION_PASSPHRASE:?not set in .env}"
 [ "$BACKUP_ENCRYPTION_PASSPHRASE" != "CHANGE_ME" ] || { echo "backup: BACKUP_ENCRYPTION_PASSPHRASE is still a placeholder" >&2; exit 1; }
 mkdir -p "${OUT:?}"; chmod 700 "$OUT"
@@ -20,7 +39,7 @@ encrypt() { BACKUP_PASS="$BACKUP_ENCRYPTION_PASSPHRASE" openssl enc -aes-256-cbc
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 final="$OUT/jawwid_chat-$stamp.dump.enc"; tmp="$final.partial"
 env_final="$OUT/jawwid_env-$stamp.env.enc"; env_tmp="$env_final.partial"
-trap 'rm -f -- "${tmp:?}" "${env_tmp:?}"' EXIT
+# (the EXIT handler, finish(), is set above: it removes these partial files and sends the alert ping)
 
 # --- 1. the database. pipefail: a failed pg_dump fails the run instead of leaving an empty "backup".
 docker exec -i jawwid-postgres pg_dump -U postgres -d "${POSTGRES_DB:-jawwid_chat}" -Fc | encrypt > "$tmp"
