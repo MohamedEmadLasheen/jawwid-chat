@@ -627,8 +627,8 @@ The earlier key (and the retries over 13:29 to 14:06 UTC: eight attempts and one
   made-up device token: **`HTTP 400 BadDeviceToken`** (a bad key would have been `403 InvalidProviderToken`). No device was addressed, nothing was delivered.
 - **Install:** `APNS_KEY_ID` and `APNS_PRIVATE_KEY` replaced in `/srv/jawwid/.env`; round trip through compose's parser: only those two changed, team id, bundle id,
   `APNS_PRODUCTION`, `FCM_*` and every other variable untouched. api and worker recreated: healthy / running, 0 restarts, `push delivery: apns+fcm`, containers hold the
-  new key (boolean check), `/health/ready` 200. The api log has 8 `401` warnings from one client one second long, 6 s after the recreate (an expired access token), unrelated.
+  new key (boolean check), `/health/ready` 200. The api log has 8 `401` warnings from a single client within one second, 6 s after the recreate (an app or browser reconnecting with an expired access token); unrelated to push.
 - `.apns.p8`, `.apns-key-id` and `.apns-team-id` deleted (`shred -u`).
 - Not done on purpose: no second APNs request from the live container, and nothing revoked in the Apple or Firebase consoles.
-- Still on this disk: `.env.fromdo` holds the **old** APNs key (the production key from DigitalOcean) and the old FCM key; `.env` and the `.env.*.bak` files do not hold the new keys' predecessors
-  except where listed by `m4`-style boolean checks. The old keys are the owner's to revoke.
+- Still on this disk: `.env.fromdo` holds the **old** APNs key id (the production key from DigitalOcean) and the old FCM key. A boolean check of every `.env*` file shows the new key id only in
+  `.env`, and the old key id only in `.env.fromdo`. The old keys are the owner's to revoke.
