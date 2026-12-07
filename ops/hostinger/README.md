@@ -317,3 +317,49 @@ DigitalOcean until DNS moves (`RECOVERY_MAIL_FROM` is only a sender address on t
 
 Secrets still on this disk (all mode 600): `.env.fromdo`, `.env.pre-production.bak`, `.env.phase1.bak`,
 `.env.pre-proxyhops.bak`, `.env.remote`. Delete what is no longer needed.
+
+---
+
+# Phase 8: the production stack runs, api only (2026-12-07)
+
+1. The seven `APNS_*` / `FCM_*` values were restored into `/srv/jawwid/.env` from `.env.fromdo` (temporary, they are being
+   rotated). Round trip through compose's parser: exactly those seven changed, each equal to the received value, nothing else
+   differed. Backup of the file before: `.env.pre-push.bak`.
+2. `docker compose --profile app up -d --no-deps api`. The worker stays stopped (`Exited (0)`).
+3. `jawwid-api`: healthy, 0 restarts, `APP_ENV=production`, `TRUSTED_PROXY_HOPS=1`. `https://srv2248720.hstgr.cloud/health/ready`
+   returns 200 through Caddy (database, redis, revocations up); `/health` reports `environment: production`,
+   `version`/`commit` `unknown` (the `BUILD_*` and `GIT_COMMIT` variables were dropped on purpose).
+4. **Imported data is read through the public URL, with no login:** `GET /api/v1/auth/signup/legal` returns
+   `terms_family` v1.0 with its admin.chat.jawwid.com URLs, byte-identical to what the live production api returns. On the
+   seed copy that configuration row was missing (the worker warned `legal.current.terms_family is missing`).
+5. Startup log (warn/error): iOS VoIP gated off (`APNS_VOIP_ENABLED` unset, expected), Core webhook unconfigured (the same as
+   production). The chat schema still has 223 tables / 14,406 rows.
+
+Hostnames in the config: `CORS_ALLOWED_ORIGINS=https://admin.chat.jawwid.com`,
+`MEDIA_PUBLIC_BASE_URL=https://api.chat.jawwid.com/api/v1`, `PAYMENT_LINK_BASE_URL=https://api.chat.jawwid.com/api/v1`.
+
+## What would break at cutover (found by reading the config, not by testing)
+
+1. **No certificate for the real names.** Caddy serves only `srv2248720.hstgr.cloud`. `api.chat.jawwid.com` needs a Caddy site
+   block; Let's Encrypt HTTP-01 works only after DNS points here, so there is a short window without a valid certificate
+   (or pre-issue with DNS-01, which needs a DNS provider token).
+2. **The Admin Web is not on this box.** DigitalOcean runs `admin-web` as its own component (port 8080) and the legal and
+   CORS URLs point at `admin.chat.jawwid.com`. `apps/admin-web/Dockerfile` exists, but nothing here builds or serves it.
+   If DNS for that name stays on DigitalOcean, the CORS value is still right; if it moves, it needs a container and a site.
+3. **The worker.** Not running. Without it, the outbox (push, realtime fan-out), reminders, scheduled-call rings and e-mail do
+   not happen. It must not run beside DigitalOcean's, so cutover is: stop DigitalOcean's worker and api, take a fresh dump,
+   restore, then start both here.
+4. **The data is a copy from 2026-12-07 10:41 UTC** and production keeps writing. A cutover needs a write freeze, a fresh
+   `pg_dump` and a restore (the import procedure is in phase 6).
+5. **Storage stays on DigitalOcean Spaces** (`STORAGE_ENDPOINT` and keys). It works from here, but it is the live production
+   bucket: anything the api writes during testing lands in it.
+6. **No CI/CD to this box.** `deploy-production.yml` deploys to App Platform. Here an update is `git pull`, `docker compose
+   build api`, `up -d`, by hand; there is no rollback image, no migration step and no smoke test.
+7. **Third-party callbacks.** Stripe, LiveKit and any Core callback are registered against production URLs; they follow the
+   hostname, so they work after DNS moves and not before. `CORE_WEBHOOK_SECRET(S)` is unset here and on DigitalOcean.
+8. **Backups** are only on this disk (no point-in-time recovery, no off-box copy), where DigitalOcean's managed database had both.
+9. **Build metadata** is `unknown` (Sentry releases, `/health`) until `GIT_COMMIT`, `BUILD_VERSION` and `BUILD_TIME` are set.
+10. **DNS details:** the hostname has both A and AAAA records; both must change. `TRUSTED_PROXY_HOPS=1` stays right only while
+   Caddy is the single proxy (a CDN in front would make it 2).
+11. **Exposure now:** with production JWT secrets and the production database, the api here accepts real logins at
+   `https://srv2248720.hstgr.cloud`; writes made here (sessions, audit rows) never reach production.
