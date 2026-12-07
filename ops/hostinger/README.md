@@ -615,3 +615,20 @@ effective configuration is **identical** for all six services, verified by hash,
 commits (malformed, unknown, on a branch but not on main, an older main commit); `--build-only` of main~3 (85 s, running containers and images unchanged, cleaned up).
 A bug found by the test and fixed: a gate refusal used to be written to the skip list, and a dry run used to record state. **Not tested:** migrate, switch, smoke,
 the automatic restore, rollback, the Flutter step inside `deploy.sh`, the timer.
+
+---
+
+# Phase 18: the new APNs key works and is installed (2026-12-07, 14:19 to 14:21 UTC)
+
+The earlier key (and the retries over 13:29 to 14:06 UTC: eight attempts and one more, every one `403 InvalidProviderToken`) was revoked in Apple's console and a fresh key
+(Key ID `R6KN788VJ5`, same team) was written to `.apns.p8` and `.apns-key-id`.
+
+- **Proof (exactly one request, 14:19:26 UTC):** a fresh provider token (ES256, kid = the new key id, iss = the team id) to `api.push.apple.com`, topic `com.jawwid.jawwidChat`,
+  made-up device token: **`HTTP 400 BadDeviceToken`** (a bad key would have been `403 InvalidProviderToken`). No device was addressed, nothing was delivered.
+- **Install:** `APNS_KEY_ID` and `APNS_PRIVATE_KEY` replaced in `/srv/jawwid/.env`; round trip through compose's parser: only those two changed, team id, bundle id,
+  `APNS_PRODUCTION`, `FCM_*` and every other variable untouched. api and worker recreated: healthy / running, 0 restarts, `push delivery: apns+fcm`, containers hold the
+  new key (boolean check), `/health/ready` 200. The api log has 8 `401` warnings from one client one second long, 6 s after the recreate (an expired access token), unrelated.
+- `.apns.p8`, `.apns-key-id` and `.apns-team-id` deleted (`shred -u`).
+- Not done on purpose: no second APNs request from the live container, and nothing revoked in the Apple or Firebase consoles.
+- Still on this disk: `.env.fromdo` holds the **old** APNs key (the production key from DigitalOcean) and the old FCM key; `.env` and the `.env.*.bak` files do not hold the new keys' predecessors
+  except where listed by `m4`-style boolean checks. The old keys are the owner's to revoke.
