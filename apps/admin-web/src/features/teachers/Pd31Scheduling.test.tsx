@@ -276,6 +276,33 @@ describe('Schedules › a picker is never silently empty (teacher working hours)
     const dialog = await openRow('Edit times')
     expect(await within(dialog).findByTestId('requested-times-waiting')).toHaveTextContent('Tue 17:00')
   })
+
+  it('says why the waiting times are not set yet, with what to do', async () => {
+    on('GET', /\/learners\/k-1\/schedule-options$/, () =>
+      json({
+        ...OPTIONS,
+        reason: 'no_hours',
+        requestedTimes: [
+          { weekday: 2, start: '17:00', durationMinutes: 30, reason: 'this teacher has no working hours yet: set her availability, or give her a work pattern (a shift or hourly) that is in force today' },
+          { weekday: 3, start: '17:00', durationMinutes: 30, reason: 'this teacher has no working hours yet: set her availability, or give her a work pattern (a shift or hourly) that is in force today' },
+        ],
+      }),
+    )
+    const dialog = await openRow('Edit times')
+    const why = await within(dialog).findByTestId('requested-times-reason')
+    // The same reason for two times is said once.
+    expect(why).toHaveTextContent(/no working hours yet: set her availability, or give her a work pattern/)
+    expect(why.textContent?.match(/no working hours yet/g)).toHaveLength(1)
+  })
+
+  it('names both ways out when there are no hours at all: a work pattern or working hours', async () => {
+    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
+      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
+    )
+    const dialog = await openRow('Add a lesson')
+    expect(await within(dialog).findByText(/no work pattern in force/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Give her a work pattern/i)).toBeInTheDocument()
+  })
 })
 
 describe('Schedules › Add a lesson', () => {

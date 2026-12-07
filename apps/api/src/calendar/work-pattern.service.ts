@@ -234,8 +234,10 @@ export class WorkPatternService {
         });
       }),
     );
-    // Bookable hours changed with the shift: weekly times waiting for hours are set now.
-    if (availability) await this.scheduling.applyRequestedTimes(teacher.id);
+    // A pattern in force makes the teacher schedulable (chat.teacher_bookable_windows), whether it also wrote her
+    // availability or not: the weekly times that were waiting for hours are set now. A pattern that only begins
+    // later changes nothing today, and applyRequestedTimes then keeps each request with its reason.
+    await this.scheduling.applyRequestedTimes(teacher.id);
     return this.pattern(actorId, teacher.id);
   }
 

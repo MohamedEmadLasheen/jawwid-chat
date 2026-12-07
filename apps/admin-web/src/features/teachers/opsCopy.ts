@@ -170,14 +170,15 @@ export const O = {
   addLessonTitle: { en: 'Add a lesson — {name}', ar: 'إضافة حصة — {name}' },
   addLessonHint: { en: "One extra lesson at one of the teacher's free times. Weekly times are not changed.", ar: 'حصة إضافية واحدة في أحد أوقات المعلم المتاحة. لا تتغيّر المواعيد الأسبوعية.' },
   freeTime: { en: 'Free time', ar: 'الوقت المتاح' },
+  requestedWhy: { en: 'Why they are not set yet:', ar: 'سبب عدم تثبيتها بعد:' },
   requestedWaiting: {
     en: 'Times asked for at registration are saved and will be set as soon as the teacher has working hours that fit: {times}.',
     ar: 'الأوقات المطلوبة عند التسجيل محفوظة وسيتم تثبيتها فور أن يكون لدى المعلم ساعات عمل مناسبة: {times}.',
   },
   noTimesNoTeacher: { en: 'This child has no teacher yet, so there are no times to offer. Assign a teacher first.', ar: 'ليس لهذا الطفل معلم بعد، فلا أوقات لعرضها. عيّن معلمًا أولًا.' },
   noTimesNoHours: {
-    en: "This teacher has no working hours recorded, so there is nothing to book. Set them under Teachers > Schedules (Working hours), or ask the teacher to enter them in the app.",
-    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم، فلا وقت متاح للحجز. حدّدها من المعلمون > الجداول (ساعات العمل) أو اطلب من المعلم إدخالها من التطبيق.',
+    en: "This teacher has no working hours recorded and no work pattern in force, so there is nothing to book. Give her a work pattern (a shift or hourly) or set her working hours under Teachers > Schedules, or ask the teacher to enter them in the app.",
+    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم ولا يوجد نمط عمل ساري، فلا وقت متاح للحجز. حدّد له نمط عمل (دوام أو بالساعة) أو ساعات عمل من المعلمون > الجداول، أو اطلب من المعلم إدخالها من التطبيق.',
   },
   noTimesBookedUp: { en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.', ar: 'هذا المعلم محجوز بالكامل خلال الأسبوعين القادمين. أقرب أوقات متاحة: {times}.' },
   noTimesOther: {

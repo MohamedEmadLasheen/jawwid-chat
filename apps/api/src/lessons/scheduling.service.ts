@@ -57,6 +57,13 @@ const MOVE_REFUSALS: Readonly<Record<MoveRefusal, string>> = {
 type MoveWindow = { from: Date; to: Date };
 const DAY_MS = 86_400_000;
 
+/**
+ * What staff read when a teacher cannot be given a weekly time because she has no hours at all: no availability
+ * windows and no work pattern in force today. It names both ways out, in the words Admin uses.
+ */
+export const NO_HOURS_MESSAGE =
+  "this teacher has no working hours yet: set her availability, or give her a work pattern (a shift or hourly) that is in force today";
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAKEUP_ACTIONS: ReadonlySet<string> = new Set(Object.values(MakeupAction));
@@ -221,7 +228,7 @@ export class SchedulingService {
    */
   async explainNoFreeTime(teacherId: string, durationMinutes: number): Promise<{ reason: 'no_hours' | 'booked_up' | 'no_free_time'; later: string[] }> {
     const [{ hours }] = await this.prisma.$queryRaw<Array<{ hours: bigint }>>`
-      SELECT count(*)::bigint AS hours FROM chat.teacher_availability WHERE teacher_id = ${teacherId}::uuid`;
+      SELECT count(*)::bigint AS hours FROM chat.teacher_bookable_windows(${teacherId}::uuid)`;
     if (Number(hours) === 0) return { reason: 'no_hours', later: [] };
     const now = Date.now();
     const later = await this.freeSlots(teacherId, durationMinutes, this.prisma, { from: new Date(now + 14 * DAY_MS), to: new Date(now + 90 * DAY_MS) });
@@ -501,7 +508,7 @@ export class SchedulingService {
       // Weekly times typed at registration that are still waiting for the teacher's hours (or a free time).
       requestedTimes: (
         await this.prisma.learnerRequestedTime.findMany({ where: { learnerId: learner.id }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] })
-      ).map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes })),
+      ).map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
       current,
       options: rows.map((r) => ({
         weekday: r.weekday,
@@ -646,11 +653,11 @@ export class SchedulingService {
     await this.assertOwed(lesson, MAKEUP_CAUSES);
     const duration = minutesBetween(lesson.startsAt, lesson.endsAt);
     const slots = await this.freeSlots(lesson.teacherId, duration);
-    const tz = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: lesson.teacherId }, select: { timezone: true } });
+    const tz = await this.zoneOfTeacher(lesson.teacherId);
     return {
       lessonId: lesson.id,
       durationMinutes: duration,
-      timezone: tz?.timezone ?? null,
+      timezone: tz,
       slots: slots.map((d) => d.toISOString()),
     };
   }
@@ -785,13 +792,13 @@ export class SchedulingService {
     this.requireAct(actor, standing, 'move_lesson');
     const duration = minutesBetween(lesson.startsAt, lesson.endsAt);
     const check = await this.moveCheck(actor, lesson);
-    const tz = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: lesson.teacherId }, select: { timezone: true } });
+    const tz = await this.zoneOfTeacher(lesson.teacherId);
     const slots = check.locked || check.refusal ? [] : await this.freeSlots(lesson.teacherId, duration, this.prisma, await this.moveWindow(lesson));
     return {
       lessonId: lesson.id,
       startsAt: lesson.startsAt.toISOString(),
       durationMinutes: duration,
-      timezone: tz?.timezone ?? null,
+      timezone: tz,
       slots: slots.map((d) => d.toISOString()),
       locked: check.locked,
       refusal: check.refusal,
@@ -934,11 +941,11 @@ export class SchedulingService {
     if (!Number.isInteger(duration) || duration < 15 || duration > 240) throw invalid('durationMinutes: 15 to 240');
     const locked = await this.lockOf(learner.id);
     if (!learner.teacherId) return { durationMinutes: duration, timezone: null, slots: [], locked, reason: 'no_teacher' as const, later: [] as string[] };
-    const tz = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: learner.teacherId }, select: { timezone: true } });
+    const tz = await this.zoneOfTeacher(learner.teacherId);
     const slots = locked ? [] : await this.freeSlots(learner.teacherId, duration);
     // Nothing offered: say why (paused for payment, no working hours, fully booked, nothing in three months).
     const why = slots.length > 0 ? null : locked ? { reason: 'locked' as const, later: [] as string[] } : await this.explainNoFreeTime(learner.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz?.timezone ?? null, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
+    return { durationMinutes: duration, timezone: tz, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
   }
 
   // ------------------------------------------------------------------
@@ -993,9 +1000,9 @@ export class SchedulingService {
   async blockedSlots(actorId: string, id: string) {
     const { row } = await this.openBlocked(actorId, id);
     const duration = minutesBetween(row.startsAt, row.endsAt);
-    const tz = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: row.teacherId }, select: { timezone: true } });
+    const tz = await this.zoneOfTeacher(row.teacherId);
     const slots = await this.freeSlots(row.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz?.timezone ?? null, slots: slots.map((d) => d.toISOString()) };
+    return { durationMinutes: duration, timezone: tz, slots: slots.map((d) => d.toISOString()) };
   }
 
   /** Give the blocked weekly lesson another time: a one-off lesson, and the entry is resolved. */
@@ -1108,7 +1115,7 @@ export class SchedulingService {
       const duration = await this.currentDuration(r.learnerId);
       const asked = (r.slots as Array<{ weekday: number; start: string }>).map((x) => ({ weekday: x.weekday, startMinute: minuteField(x.start, 'slots.start') }));
       const current = await this.currentSlots(r.learnerId);
-      const tz = teacherId ? (await this.prisma.teacherAvailability.findFirst({ where: { teacherId }, select: { timezone: true } }))?.timezone ?? null : null;
+      const tz = teacherId ? await this.zoneOfTeacher(teacherId) : null;
       const next = tz ? await this.nextStarts(tz, asked) : new Map<string, Date>();
       const requested = [];
       for (const a of asked) {
@@ -1466,9 +1473,31 @@ export class SchedulingService {
     }
     for (const s of slots) {
       if (!(await this.isFree(teacherId, learnerId, s, db))) {
-        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher`);
+        const why = await this.whyNotFree(teacherId, learnerId, s, db);
+        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: ${why}`);
       }
     }
+  }
+
+  /**
+   * Why one weekly time is not free, in a phrase staff can act on: outside her working hours, already held by
+   * another child of hers, or (inside her hours, nobody in the way) not a time she can start a lesson at.
+   */
+  private async whyNotFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'>): Promise<string> {
+    const [r] = await db.$queryRaw<Array<{ inside: boolean; taken: boolean }>>`
+      SELECT EXISTS (
+               SELECT 1 FROM chat.teacher_bookable_windows(${teacherId}::uuid) w
+                WHERE w.weekday = ${s.weekday} AND w.start_minute <= ${s.startMinute}
+                  AND w.end_minute >= ${s.startMinute + s.durationMinutes}) AS inside,
+             EXISTS (
+               SELECT 1 FROM chat.learner_schedule_slot x
+                WHERE x.teacher_id = ${teacherId}::uuid AND x.learner_id IS DISTINCT FROM ${learnerId}::uuid
+                  AND (x.valid_to IS NULL OR x.valid_to > current_date) AND x.weekday = ${s.weekday}
+                  AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
+                      && int4range(${s.startMinute}::int, ${s.startMinute + s.durationMinutes}::int)) AS taken`;
+    if (!r?.inside) return 'it is outside her working hours';
+    if (r.taken) return 'it is already taken by another child of hers';
+    return 'it is not a time she can start a lesson at';
   }
 
   /** One weekly time is free for the teacher (this learner's own times excepted). */
@@ -1481,18 +1510,29 @@ export class SchedulingService {
     return rows[0]?.ok === true;
   }
 
-  /** The teacher's availability zone; a weekly time is meaningless without it. */
+  /**
+   * The zone a weekly time is set in: the zone of the teacher's bookable windows (chat.teacher_bookable_windows: her
+   * availability windows, else the shift of her work pattern, else -- an hourly pattern -- the pattern's own zone).
+   * A weekly time is meaningless without one, so with none the refusal says exactly what to set.
+   */
   async teacherZone(teacherId: string): Promise<string> {
-    const tzRow = await this.prisma.teacherAvailability.findFirst({ where: { teacherId }, select: { timezone: true } });
-    if (!tzRow) throw stateError('set the teacher\'s availability first');
-    return tzRow.timezone;
+    const [row] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`
+      SELECT min(b.timezone) AS zone FROM chat.teacher_bookable_windows(${teacherId}::uuid) b`;
+    if (!row?.zone) throw stateError(NO_HOURS_MESSAGE);
+    return row.zone;
+  }
+
+  /** The zone a teacher's pickers and dates are shown in (chat.teacher_zone), or null when she has no hours at all. */
+  async zoneOfTeacher(teacherId: string): Promise<string | null> {
+    const [row] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS zone`;
+    return row?.zone ?? null;
   }
 
   /** Today's date in the teacher's zone (the academy's when they have none). */
   async teacherToday(teacherId: string): Promise<string> {
     const rows = await this.prisma.$queryRaw<Array<{ d: string }>>`
       SELECT to_char((now() AT TIME ZONE coalesce(
-               (SELECT a.timezone FROM chat.teacher_availability a WHERE a.teacher_id = ${teacherId}::uuid LIMIT 1),
+               chat.teacher_zone(${teacherId}::uuid),
                'Africa/Cairo'))::date, 'YYYY-MM-DD') AS d`;
     return rows[0].d;
   }

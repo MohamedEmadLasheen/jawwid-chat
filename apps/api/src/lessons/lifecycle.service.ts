@@ -624,9 +624,7 @@ export class LifecycleService {
       WITH s AS (
         SELECT s.id, s.return_on, s.return_notified_at,
                (now() AT TIME ZONE coalesce(
-                  (SELECT a.timezone FROM chat.teacher_availability a
-                     JOIN chat.learner l ON l.teacher_id = a.teacher_id
-                    WHERE l.id = s.learner_id LIMIT 1),
+                  (SELECT chat.teacher_zone(l.teacher_id) FROM chat.learner l WHERE l.id = s.learner_id),
                   ${DEFAULT_ZONE}))::date AS today
           FROM chat.learner_suspension s
          WHERE s.status = 'active' AND s.kind = 'temporary'
@@ -735,8 +733,8 @@ export class LifecycleService {
   /** The zone a learner's dates are read in: their teacher's. */
   private async zoneOf(learner: Learner): Promise<string> {
     if (!learner.teacherId) return DEFAULT_ZONE;
-    const row = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: learner.teacherId }, select: { timezone: true } });
-    return row?.timezone ?? DEFAULT_ZONE;
+    const [row] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`SELECT chat.teacher_zone(${learner.teacherId}::uuid) AS zone`;
+    return row?.zone ?? DEFAULT_ZONE;
   }
 
   private async localToday(zone: string): Promise<string> {
@@ -799,8 +797,8 @@ export class LifecycleService {
   private async zonesFor(learnerId: string, toTeacherId: string): Promise<{ from: string; to: string } | null> {
     const slot = await this.prisma.learnerScheduleSlot.findFirst({ where: { learnerId, validTo: null }, select: { timezone: true } });
     if (!slot) return null;
-    const to = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: toTeacherId }, select: { timezone: true } });
-    return to ? { from: slot.timezone, to: to.timezone } : null;
+    const [to] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`SELECT chat.teacher_zone(${toTeacherId}::uuid) AS zone`;
+    return to?.zone ? { from: slot.timezone, to: to.zone } : null;
   }
 
   private async futureOpenLessonIds(learnerId: string): Promise<string[]> {

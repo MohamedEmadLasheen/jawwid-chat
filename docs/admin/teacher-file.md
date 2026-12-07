@@ -305,7 +305,7 @@ There is no `is_active`/`left_at` check on `chat.teacher`: PD-38 reads an inacti
 
 ### The set-up checklist
 
-`GET /teacher-files/:id` carries `setup`: `signedIn`, `supervisor`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (hourly teachers count as having it), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
+`GET /teacher-files/:id` carries `setup`: `signedIn`, `supervisor`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (true exactly when a weekly time can be set -- `chat.teacher_bookable_windows`, 20261207130000: her availability windows if she has any, else the shift windows of the pattern in force, else, for an hourly pattern, every day all day in the pattern's zone), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
 
 ### On the Admin Web
 

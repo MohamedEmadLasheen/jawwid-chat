@@ -228,6 +228,7 @@ describe('a teacher with neither windows nor a pattern in force', () => {
 });
 
 describe('the set-up checklist tells the truth: availability is true exactly when a weekly time can be set', () => {
+  // The probe, Monday 12:30, lies inside every scenario that can schedule at all (the shift runs 12:00-19:00).
   const cases: Array<[string, () => Promise<void>, boolean]> = [
     ['nothing set', async () => undefined, false],
     ['an hourly pattern in force', async () => hourlyPattern(), true],
@@ -236,7 +237,7 @@ describe('the set-up checklist tells the truth: availability is true exactly whe
     [
       'availability windows only',
       async () => {
-        await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '12:00' }] });
+        await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '12:00', end: '14:00' }] });
       },
       true,
     ],
@@ -245,7 +246,7 @@ describe('the set-up checklist tells the truth: availability is true exactly whe
   it.each(cases)('%s', async (_name, arrange, expected) => {
     await arrange();
     expect((await setupState()).availability).toBe(expected);
-    const attempt = scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '10:30'));
+    const attempt = scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '12:30'));
     if (expected) {
       expect((await attempt).slots).toHaveLength(1);
     } else {

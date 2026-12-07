@@ -103,8 +103,8 @@ export interface ScheduleOptions {
   options: Array<{ weekday: number; start: string; nextStartsAt: string; except: string[] }>
   /** Why there is nothing to choose (the teacher has no hours, is booked up, ...). Absent from older servers. */
   reason?: NoTimesReason | null
-  /** Weekly times typed at registration, still waiting for the teacher's hours. */
-  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number }>
+  /** Weekly times typed at registration, still waiting for the teacher's hours; `reason` is why each is not set yet. */
+  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number; reason?: string | null }>
 }
 
 /** Why a picker is empty: the server says exactly, so staff never face a silent empty list. */
