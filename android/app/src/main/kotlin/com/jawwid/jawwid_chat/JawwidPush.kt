@@ -1,14 +1,19 @@
 package com.jawwid.jawwid_chat
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -38,7 +43,23 @@ import org.json.JSONObject
  * CallKitBridge already speaks (lib/core/call_native/call_presentation.dart).
  */
 object JawwidPush {
-    const val CHANNEL_CALLS = "jawwid_calls"
+    /**
+     * THE RING. A channel's sound is fixed when it is first created and cannot be
+     * changed afterwards, and the original `jawwid_calls` channel was created with
+     * Android's default NOTIFICATION sound (a single chime, usage "notification"),
+     * which many phones play silently or once. Calls could not be made to ring by
+     * editing it, so the ring lives on new channels and the legacy one is deleted
+     * ([ensureChannels]).
+     */
+    const val CHANNEL_CALLS = "jawwid_calls_ring"
+
+    /**
+     * The same heads-up, with no sound and no vibration: used while the app is in
+     * front, where Flutter plays the in-app ringtone ([showIncomingCall]) and a second
+     * sound from the notification would be a double ring.
+     */
+    const val CHANNEL_CALLS_QUIET = "jawwid_calls_quiet"
+    private const val LEGACY_CHANNEL_CALLS = "jawwid_calls"
     const val CHANNEL_MESSAGES = "jawwid_messages"
 
     const val ACTION_ANSWER = "com.jawwid.jawwid_chat.ANSWER_CALL"
@@ -110,9 +131,32 @@ object JawwidPush {
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        // The legacy channel carries the default chime and the person's old mute choices;
+        // deleting it is what lets the ring below take effect on an upgraded install.
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_calls_description)
+                // The phone's own RINGTONE, played as a ringtone (usage RINGTONE: follows the
+                // ring volume and the ringer mode, not the notification volume).
+                setSound(
+                    ringtoneUri(context),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                enableVibration(true)
+                vibrationPattern = RING_VIBRATION
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_CALLS_QUIET, context.getString(R.string.channel_calls_quiet), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_calls_quiet_description)
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
         manager.createNotificationChannel(
@@ -121,6 +165,21 @@ object JawwidPush {
             },
         )
     }
+
+    /**
+     * Notification ids whose ring must repeat (FLAG_INSISTENT): the ringtone loops
+     * until the notification is cancelled or times out. Set on the built notification
+     * because the compat builder has no public setter for it.
+     */
+    private val insistent: MutableSet<Int> = java.util.Collections.synchronizedSet(mutableSetOf())
+
+    private val RING_VIBRATION = longArrayOf(0, 1000, 1000)
+
+    /** The ringtone the person chose, else the default one, else the notification sound: never none. */
+    private fun ringtoneUri(context: Context): Uri =
+        RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            ?: Settings.System.DEFAULT_NOTIFICATION_URI
 
     private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
         val caller = Person.Builder()
@@ -139,7 +198,11 @@ object JawwidPush {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_CALLS)
+        // IN FRONT: the app rings itself (Flutter's in-app ringtone) and this is a silent
+        // heads-up. Anywhere else (background, screen locked, app closed) the system rings:
+        // the ringtone channel, repeating until answered, declined or timed out.
+        val rings = !inForeground
+        val builder = NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(caller.name)
             .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
@@ -162,13 +225,18 @@ object JawwidPush {
             // Lock screen (#408 review): the caller's name is not shown to whoever
             // holds the phone; the public version says only "Incoming call".
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(context, CHANNEL_CALLS, R.string.call_incoming))
+            .setPublicVersion(publicVersion(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET, R.string.call_incoming))
+            // A ring repeats until it is dealt with. Without FLAG_INSISTENT the ringtone
+            // plays once through and the phone then sits silent on the lock screen.
+            .setSilent(!rings)
 
         if (!canUseFullScreenIntent(context)) {
             android.util.Log.i(TAG, "ring $callId: full-screen intent not allowed; heads-up only")
         }
         val id = notificationId(callId)
         val startedAt = SystemClock.elapsedRealtime()
+        // Repeats until answered, declined or timed out; see [insistent].
+        if (rings) insistent.add(id) else insistent.remove(id)
         if (notify(context, id, builder)) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
     }
 
@@ -223,10 +291,13 @@ object JawwidPush {
      * read, or the person switched the calls channel off (nothing could show), it
      * counts as active: a check that cannot see must not re-alert.
      */
+    private fun callChannelsOff(manager: NotificationManager): Boolean =
+        listOf(CHANNEL_CALLS, CHANNEL_CALLS_QUIET).all { manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE }
+
     private fun isRingActive(context: Context, id: Int): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return true
         return try {
-            if (manager.getNotificationChannel(CHANNEL_CALLS)?.importance == NotificationManager.IMPORTANCE_NONE) return true
+            if (callChannelsOff(manager)) return true
             manager.activeNotifications.any { it.id == id && it.tag == null }
         } catch (e: RuntimeException) {
             true
@@ -298,6 +369,7 @@ object JawwidPush {
     /** Sign-out (PD-32): this app's notifications leave the tray, a ringing call's included. */
     fun clearMessages(context: Context) {
         settled.clearAll() // LR-79: no ring check re-posts one
+        insistent.clear()
         NotificationManagerCompat.from(context).cancelAll()
     }
 
@@ -318,7 +390,9 @@ object JawwidPush {
             return false
         }
         return try {
-            manager.notify(id, builder.build())
+            val built = builder.build()
+            if (insistent.contains(id)) built.flags = built.flags or Notification.FLAG_INSISTENT
+            manager.notify(id, built)
             android.util.Log.i(TAG, "notification $id posted")
             true
         } catch (e: SecurityException) {
@@ -336,6 +410,7 @@ object JawwidPush {
     fun cancelCall(context: Context, callId: String) {
         // LR-79: marked before the cancel, so a ring check that runs next never re-posts it.
         settled.markSettled(callId)
+        insistent.remove(notificationId(callId))
         NotificationManagerCompat.from(context).cancel(notificationId(callId))
     }
 
