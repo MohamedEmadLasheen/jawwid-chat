@@ -114,3 +114,23 @@ describe('an hourly teacher with shift hours set', () => {
     expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '11:00')))).code).toBe(CommErrorCode.LESSON_STATE);
   });
 });
+
+describe('every offered time carries the family\'s own zone, so it can be shown in it', () => {
+  beforeEach(async () => {
+    await patterns.setPattern(tmgrId, s.teacherId, { category: 'hourly', timezone: TZ, validFrom: await academyDay() });
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.actor_time_zone (actor_id, organization_id, time_zone, automatic) values ($1::uuid, chat.default_organization_id(), 'Asia/Riyadh', false)`,
+      s.parentId,
+    );
+  });
+
+  it('free one-off times and weekly options', async () => {
+    expect((await scheduling.learnerFreeSlots(tsupId, s.learnerId)).familyTimeZone).toBe('Asia/Riyadh');
+    expect((await scheduling.scheduleOptions(tsupId, s.learnerId)).familyTimeZone).toBe('Asia/Riyadh');
+  });
+
+  it('is null when the family has no zone yet', async () => {
+    await g.prisma.$executeRawUnsafe(`delete from chat.actor_time_zone`);
+    expect((await scheduling.learnerFreeSlots(tsupId, s.learnerId)).familyTimeZone).toBeNull();
+  });
+});

@@ -47,7 +47,7 @@ export function ShiftSection({ teacherId }: { teacherId: string }) {
                 <strong>{tx(CATEGORY_LABEL[current.category])}</strong>{' '}
                 <span className="tf-muted">{tx(S.shiftSince, { date: fmt(current.validFrom) })}</span>
               </p>
-              {current.category === 'hourly' ? <p className="tf-muted">{tx(S.shiftHourly)}</p> : <Windows windows={current.windows} zone={current.timezone} />}
+              {current.category === 'hourly' && current.windows.length === 0 ? <p className="tf-muted">{tx(S.shiftHourly)}</p> : <Windows windows={current.windows} zone={current.timezone} />}
               {earlier.length > 0 && (
                 <details>
                   <summary>{tx(S.shiftHistory)}</summary>
@@ -109,13 +109,16 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
   const [validFrom, setValidFrom] = useState(data.today ?? academyToday())
   const [timezone, setTimezone] = useState(current?.timezone ?? ACADEMY_ZONE)
   const [rows, setRows] = useState<Rows>(() =>
-    current && current.category !== 'hourly' ? rowsFrom(current.windows) : rowsFromDefault(data.defaults.full_shift),
+    current && current.windows.length > 0 ? rowsFrom(current.windows) : rowsFromDefault(data.defaults.full_shift),
   )
   const [apply, setApply] = useState(true)
   const [reason, setReason] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const save = useSetWorkPattern(teacherId)
-  const shift = category !== 'hourly'
+  // An hourly teacher may also have shift hours: they bound her bookable hours; none means every day, all day.
+  const [limit, setLimit] = useState(current?.category === 'hourly' && current.windows.length > 0)
+  const isShiftCategory = category !== 'hourly'
+  const shift = isShiftCategory || limit
   // Bookable hours change at once, so only a shift starting today carries them.
   const startsToday = validFrom === (data.today ?? academyToday())
   /** The category's default shift (a part shift's for part, otherwise the full one). */
@@ -139,7 +142,7 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
         timezone,
         validFrom,
         // A future shift sends no choice: the server also makes it the bookable hours when the teacher has none yet.
-        ...(shift ? { windows, ...(startsToday ? { applyToAvailability: apply } : {}) } : {}),
+        ...(shift ? { windows, ...(isShiftCategory && startsToday ? { applyToAvailability: apply } : {}) } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       },
       { onSuccess: onClose, onError: (e) => setProblem(describeScheduleError(e, locale)) },
@@ -210,7 +213,13 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
       ) : (
         <p className="sc-hint">{tx(S.shiftHourly)}</p>
       )}
-      {shift && startsToday && (
+      {!isShiftCategory && (
+        <label className="sc-check field">
+          <input type="checkbox" checked={limit} onChange={(e) => setLimit(e.target.checked)} />
+          <span>{tx(S.hourlyLimit)}</span>
+        </label>
+      )}
+      {isShiftCategory && startsToday && (
         <label className="sc-check field">
           <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
           <span>
@@ -219,7 +228,7 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
           </span>
         </label>
       )}
-      {shift && !startsToday && <p className="field__hint">{tx(S.applyLater)}</p>}
+      {isShiftCategory && !startsToday && <p className="field__hint">{tx(S.applyLater)}</p>}
       <label className="field">
         <span className="field__label">{tx(S.reason)}</span>
         <textarea className="textarea" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />

@@ -23,7 +23,7 @@ import {
   RulingKind,
 } from '../communication/contracts/vocab';
 import { localDate, readerClockShifts, weeklyStartsAround } from '../platform/time-zone';
-import { zonesOf } from '../platform/time-zone.service';
+import { familyZonesOf, zonesOf } from '../platform/time-zone.service';
 import {
   LESSON_INCLUDE,
   cardKey,
@@ -495,13 +495,15 @@ export class SchedulingService {
     const locked = await this.lockOf(learner.id);
     const duration = await this.currentDuration(learner.id);
     const current = await this.currentSlots(learner.id);
-    if (!forTeacher) return { timezone: null, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
+    const familyTimeZone = await this.familyZoneOfLearner(learner.id);
+    if (!forTeacher) return { timezone: null, familyTimeZone, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
     const step = Number(await this.config.get('lesson.slot_step_minutes'));
     const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id);
     const except = await this.weeklyExceptions(forTeacher, duration, step, learner.id);
     const reason = rows.length > 0 ? null : locked ? ('locked' as const) : (await this.explainNoFreeTime(forTeacher, duration)).reason;
     return {
       timezone: rows[0]?.timezone ?? null,
+      familyTimeZone,
       durationMinutes: duration,
       locked,
       reason,
@@ -658,6 +660,7 @@ export class SchedulingService {
       lessonId: lesson.id,
       durationMinutes: duration,
       timezone: tz,
+      familyTimeZone: await this.familyZoneOfLearner(lesson.learnerId),
       slots: slots.map((d) => d.toISOString()),
     };
   }
@@ -799,6 +802,7 @@ export class SchedulingService {
       startsAt: lesson.startsAt.toISOString(),
       durationMinutes: duration,
       timezone: tz,
+      familyTimeZone: await this.familyZoneOfLearner(lesson.learnerId),
       slots: slots.map((d) => d.toISOString()),
       locked: check.locked,
       refusal: check.refusal,
@@ -940,12 +944,13 @@ export class SchedulingService {
     const duration = durationMinutes === undefined ? await this.currentDuration(learner.id) : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 240) throw invalid('durationMinutes: 15 to 240');
     const locked = await this.lockOf(learner.id);
-    if (!learner.teacherId) return { durationMinutes: duration, timezone: null, slots: [], locked, reason: 'no_teacher' as const, later: [] as string[] };
+    const familyTimeZone = await this.familyZoneOfLearner(learner.id);
+    if (!learner.teacherId) return { durationMinutes: duration, timezone: null, familyTimeZone, slots: [], locked, reason: 'no_teacher' as const, later: [] as string[] };
     const tz = await this.zoneOfTeacher(learner.teacherId);
     const slots = locked ? [] : await this.freeSlots(learner.teacherId, duration);
     // Nothing offered: say why (paused for payment, no working hours, fully booked, nothing in three months).
     const why = slots.length > 0 ? null : locked ? { reason: 'locked' as const, later: [] as string[] } : await this.explainNoFreeTime(learner.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
+    return { durationMinutes: duration, timezone: tz, familyTimeZone, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
   }
 
   // ------------------------------------------------------------------
@@ -1002,7 +1007,15 @@ export class SchedulingService {
     const duration = minutesBetween(row.startsAt, row.endsAt);
     const tz = await this.zoneOfTeacher(row.teacherId);
     const slots = await this.freeSlots(row.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz, slots: slots.map((d) => d.toISOString()) };
+    return { durationMinutes: duration, timezone: tz, familyTimeZone: await this.familyZoneOfLearner(row.learnerId), slots: slots.map((d) => d.toISOString()) };
+  }
+
+  /** The zone the learner's family lives in (its parents' latest), so every offered time can be shown in it. Null when unknown. */
+  private async familyZoneOfLearner(learnerId: string | null | undefined): Promise<string | null> {
+    if (!learnerId) return null;
+    const l = await this.prisma.learner.findUnique({ where: { id: learnerId }, select: { familyId: true } });
+    if (!l) return null;
+    return (await familyZonesOf(this.prisma, [l.familyId])).get(l.familyId) ?? null;
   }
 
   /** Give the blocked weekly lesson another time: a one-off lesson, and the entry is resolved. */

@@ -167,7 +167,8 @@ export class WorkPatternService {
         ? defaultWindows(await this.config.get(`schedule.shift.${category as 'full_shift' | 'part_shift'}`))
         : parseWindows(body.windows);
     } else if (body.windows !== undefined && body.windows !== null && !(Array.isArray(body.windows) && body.windows.length === 0)) {
-      throw invalid('windows: an hourly teacher\'s working hours are their availability');
+      // An hourly teacher MAY have shift hours: they bound her bookable hours. None: every day, all day.
+      windows = parseWindows(body.windows);
     }
     if (body.applyToAvailability !== undefined && typeof body.applyToAvailability !== 'boolean') {
       throw invalid('applyToAvailability: true or false');

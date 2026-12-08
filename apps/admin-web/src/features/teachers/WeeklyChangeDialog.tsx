@@ -223,6 +223,7 @@ function WeeklyEditor({
               {editing === r.id && s !== 'removed' && (
                 <WeeklySlotPicker
                   options={optionsFor(r)}
+                  familyZone={data.familyTimeZone}
                   value={r.next ?? (r.original ? { weekday: r.original.weekday, start: r.original.start } : null)}
                   onChange={(o) => {
                     set(r.id, { next: o })

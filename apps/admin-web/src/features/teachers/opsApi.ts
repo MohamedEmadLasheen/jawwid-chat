@@ -89,6 +89,7 @@ export interface MoveSlots {
   startsAt: string
   durationMinutes: number
   timezone: string
+  familyTimeZone?: string | null
   slots: string[]
   locked: Locked
   refusal: MoveRefusal | null
@@ -97,6 +98,7 @@ export interface MoveSlots {
 
 export interface ScheduleOptions {
   timezone: string
+  familyTimeZone?: string | null
   durationMinutes: number
   locked: Locked
   current: Array<{ weekday: number; start: string; durationMinutes: number; nextStartsAt: string }>
@@ -113,6 +115,8 @@ export type NoTimesReason = 'no_teacher' | 'no_hours' | 'booked_up' | 'no_free_t
 export interface FreeSlots {
   durationMinutes: number
   timezone: string
+  /** The family's own zone, when known: each time is also shown on its clock. */
+  familyTimeZone?: string | null
   slots: string[]
   locked?: Locked
   reason?: NoTimesReason | null
