@@ -233,11 +233,51 @@ object JawwidPush {
         if (!canUseFullScreenIntent(context)) {
             android.util.Log.i(TAG, "ring $callId: full-screen intent not allowed; heads-up only")
         }
+        logRingReadiness(context, callId, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
         val id = notificationId(callId)
         val startedAt = SystemClock.elapsedRealtime()
         // Repeats until answered, declined or timed out; see [insistent].
         if (rings) insistent.add(id) else insistent.remove(id)
         if (notify(context, id, builder)) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
+    }
+
+    /**
+     * WHY A RING MIGHT BE SILENT, in one log line per ring (`adb logcat -s JawwidPush`).
+     * A ring that plays nothing has a handful of causes that live on the phone, not in the
+     * code: the ringer is on silent or vibrate, the ring volume is zero, Do Not Disturb is
+     * filtering calls, or the channel was muted or lost its sound. Each is read here, so a
+     * silent ring on a real device names its own cause. Reads only; nothing is changed, no
+     * permission is needed, and the call id is the only identifier written.
+     */
+    private fun logRingReadiness(context: Context, callId: String, channelId: String) {
+        try {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager?.getNotificationChannel(channelId) else null
+            val ringer = when (audio?.ringerMode) {
+                android.media.AudioManager.RINGER_MODE_NORMAL -> "normal"
+                android.media.AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+                android.media.AudioManager.RINGER_MODE_SILENT -> "SILENT"
+                else -> "unknown"
+            }
+            val filter = when (manager?.currentInterruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_ALL -> "all"
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "PRIORITY-only"
+                NotificationManager.INTERRUPTION_FILTER_ALARMS -> "ALARMS-only"
+                NotificationManager.INTERRUPTION_FILTER_NONE -> "NONE"
+                else -> "unknown"
+            }
+            val ringVolume = audio?.let { "${it.getStreamVolume(android.media.AudioManager.STREAM_RING)}/${it.getStreamMaxVolume(android.media.AudioManager.STREAM_RING)}" } ?: "?"
+            android.util.Log.i(
+                TAG,
+                "ring $callId readiness: channel=$channelId importance=${channel?.importance} hasSound=${channel?.sound != null} " +
+                    "vibrates=${channel?.shouldVibrate()} ringer=$ringer ringVolume=$ringVolume dnd=$filter " +
+                    "notificationsOn=${NotificationManagerCompat.from(context).areNotificationsEnabled()} " +
+                    "fullScreenOk=${canUseFullScreenIntent(context)} inForeground=$inForeground",
+            )
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "ring $callId readiness unreadable", e)
+        }
     }
 
     /**
