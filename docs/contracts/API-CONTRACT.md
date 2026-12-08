@@ -639,7 +639,7 @@ FamilyAssignmentDto { id: string /* audit_log.id as string */, familyId, fromSta
 **GET /conversations/:conversationId/messages**
 - Auth: required. Permission: `messages.read`. Scope: `canRead`.
 - Query: `before?: string(seq)`, `after?: string(seq)`, `limit?: number`. `after` → ascending; otherwise descending. Limit capped at `communication.page_size_max`.
-- Response: `{ messages: MessageDto[], nextBefore: string|null }`. Visibility filter (single place, `visibilityFilter`): contacts/teachers never see `internal`; nobody sees their own `deleted for me` rows; `pending` visible only to the author and family-facing staff; `rejected` only to the author. Attachment `url`/`thumbnailUrl` are minted per read for THIS reader (link expiry `STORAGE_SIGNED_URL_TTL_SECONDS`, default 300 s) and point at `GET /media/attachments/:id` (RT-037) — never at the storage bucket. A message `deletedForAll` has `body: null, attachments: []`.
+- Response: `{ messages: MessageDto[], nextBefore: string|null }`. Visibility filter (single place, `visibilityFilter`): contacts/teachers never see `internal`; nobody sees their own `deleted for me` rows; `pending` visible only to the author and family-facing staff; `rejected` only to the author. Attachment `url`/`thumbnailUrl` are minted per read for THIS reader (link expiry `STORAGE_SIGNED_URL_TTL_SECONDS`, default 3600 s, the maximum) and point at `GET /media/attachments/:id` (RT-037) — never at the storage bucket. A message `deletedForAll` has `body: null, attachments: []`.
 - Errors: `COMM.CONVERSATION_NOT_FOUND` 404 · `COMM.NOT_CONVERSATION_MEMBER` 403 · `COMM.ROLE_CANNOT_MESSAGE_FAMILY` 403.
 - Audit / Realtime: none.
 

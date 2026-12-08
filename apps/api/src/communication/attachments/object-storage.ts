@@ -174,7 +174,7 @@ export class SignedLocalObjectStorage implements ObjectStorage {
 
   constructor(config: LocalStorageUrlConfig = {}) {
     this.base = config.publicBaseUrl ?? resolveLocalPublicBaseUrl().value;
-    this.ttl = config.signedUrlTtlSeconds ?? Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 300);
+    this.ttl = config.signedUrlTtlSeconds ?? Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 3600);
   }
 
   async authorizeUpload(params: {

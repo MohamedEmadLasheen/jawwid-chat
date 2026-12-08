@@ -1075,7 +1075,7 @@ export class StaffProfileService {
    */
   private sign(staffId: string, objectKey: string | null, viewerId: string): Promise<string | null> {
     if (!objectKey) return Promise.resolve(null);
-    const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 300);
+    const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 3600);
     return Promise.resolve(this.mediaUrls.url('staff', staffId, 'o', viewerId, Number.isFinite(ttl) && ttl > 0 ? ttl : 300));
   }
 
