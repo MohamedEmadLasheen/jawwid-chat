@@ -266,12 +266,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           .markRead(widget.conversationId, throughSequence: newest)
           .then((ok) {
         // One transient failure must not leave the chat unread for as long as it stays open: forget what we
-        // believed was reported and try again shortly (the next build re-reports from the newest message).
+        // believed was reported, so the next build re-reports from the newest message.
         if (ok || !mounted || _readThrough != newest) return;
+        // (No timer: the next rebuild -- a message, a scroll, the app coming back -- reports again.)
         _readThrough = null;
-        Timer(const Duration(seconds: 5), () {
-          if (mounted) setState(() {});
-        });
       }));
     });
   }
