@@ -172,14 +172,12 @@ export class WorkPatternService {
     if (body.applyToAvailability !== undefined && typeof body.applyToAvailability !== 'boolean') {
       throw invalid('applyToAvailability: true or false');
     }
-    // A teacher with NO bookable hours yet has nothing to disturb: their first shift becomes their bookable hours at once,
-    // whatever day it starts, so the trial and lesson pickers are never empty while the shift on screen shows hours.
-    const noHoursYet = (await this.prisma.teacherAvailability.count({ where: { teacherId: teacher.id } })) === 0;
-    const mayApplyNow = validFrom === today || noHoursYet;
-    if (body.applyToAvailability === true && (!isShift || !mayApplyNow)) {
-      throw invalid('applyToAvailability: only for a shift starting today (or a teacher with no bookable hours yet) -- bookable hours change at once; set them on the shift\'s first day');
+    // Shift hours are internal planning (owner, 2026-12-08): they never become, and never bound, bookable hours --
+    // make-up lessons are booked outside them. Bookable hours are the teacher's availability windows (Schedules tab).
+    if (body.applyToAvailability === true) {
+      throw invalid('applyToAvailability: shift hours never become bookable hours; set the teacher\'s availability itself');
     }
-    const applyToAvailability = isShift && mayApplyNow && body.applyToAvailability !== false;
+    const applyToAvailability = false;
 
     const latest = await this.prisma.$queryRaw<Array<{ valid_from: string; valid_to: string | null }>>`
       SELECT to_char(valid_from, 'YYYY-MM-DD') AS valid_from, to_char(valid_to, 'YYYY-MM-DD') AS valid_to
@@ -189,16 +187,7 @@ export class WorkPatternService {
       throw conflict(`a pattern begins on ${latest[0].valid_from}; a change can begin on or after that day`);
     }
 
-    // PD-11 refuses bookable hours in a zone the teacher's weekly lessons do
-    // not share: checked before anything is written.
-    const availability = applyToAvailability
-      ? await this.scheduling.checkAvailability(teacher.id, {
-          timezone,
-          windows: windows.map((w) => ({ weekday: w.weekday, start: hhmm(w.start), end: w.end === 1440 ? '24:00' : hhmm(w.end) })),
-        })
-      : null;
-
-    // ONE transaction: the shift and its bookable hours commit together or not at all.
+    // ONE transaction: the pattern and its windows commit together or not at all.
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
         // Serialize changes to one teacher's patterns.
@@ -221,9 +210,6 @@ export class WorkPatternService {
             INSERT INTO chat.teacher_work_window (organization_id, pattern_id, weekday, start_minute, end_minute)
             VALUES (${teacher.organizationId}::uuid, ${patternId}::uuid, ${w.weekday}::smallint, ${w.start}::int, ${w.end}::int)`;
         }
-        if (availability) {
-          await this.scheduling.writeAvailability(tx, actor.actorId, teacher, availability, 'bookable hours follow the shift (PD-38)');
-        }
         await this.audit.audit(tx, {
           actorId: actor.actorId,
           action: 'teacher.work_pattern_set',
@@ -234,8 +220,10 @@ export class WorkPatternService {
         });
       }),
     );
-    // Bookable hours changed with the shift: weekly times waiting for hours are set now.
-    if (availability) await this.scheduling.applyRequestedTimes(teacher.id);
+    // A pattern in force makes the teacher schedulable (chat.teacher_bookable_windows), whether it also wrote her
+    // availability or not: the weekly times that were waiting for hours are set now. A pattern that only begins
+    // later changes nothing today, and applyRequestedTimes then keeps each request with its reason.
+    await this.scheduling.applyRequestedTimes(teacher.id);
     return this.pattern(actorId, teacher.id);
   }
 

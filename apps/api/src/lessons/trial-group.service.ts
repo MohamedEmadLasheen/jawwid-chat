@@ -194,8 +194,6 @@ export class TrialGroupService {
          AND s.is_active AND s.left_at IS NULL
          AND s.role IN ('admin', 'coverage', 'manager')
          AND chat.teachers_department_role(s.id) IS NOT NULL
-         -- PD-35: with the switch on, the teacher's own supervisor and the Teachers Manager.
-         AND (NOT chat.teacher_scope_strict() OR chat.staff_teacher_scope(s.id, ${teacherId}::uuid) IN ('self', 'manager'))
        ORDER BY s.id`;
     const wanted = new Set(staff.map((s) => s.id));
     const added: string[] = [];
@@ -334,12 +332,10 @@ export class TrialGroupService {
     return (await this.inSales(this.prisma, [actor.actorId])).has(actor.actorId);
   }
 
-  /** The Teachers department -- with PD-35's switch on, the teacher's own supervisor and the Teachers Manager. */
+  /** The Teachers department: a teacher has no single supervisor. */
   private async isPermanentStaff(staffId: string, teacherId: string): Promise<boolean> {
     const rows = await this.prisma.$queryRaw<Array<{ permanent: boolean }>>`
-      SELECT chat.teachers_department_role(${staffId}::uuid) IS NOT NULL
-             AND (NOT chat.teacher_scope_strict()
-                  OR chat.staff_teacher_scope(${staffId}::uuid, ${teacherId}::uuid) IN ('self', 'manager')) AS permanent`;
+      SELECT chat.teachers_department_role(${staffId}::uuid) IS NOT NULL AS permanent`;
     return rows[0]?.permanent === true;
   }
 

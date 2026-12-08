@@ -7,14 +7,12 @@
 export interface TeacherReadiness {
   setupIncomplete: boolean
   notSignedIn: boolean
-  noSupervisor: boolean
   loginSuspended: boolean
 }
 
 const LABELS: Array<[keyof TeacherReadiness, { en: string; ar: string }]> = [
   ['setupIncomplete', { en: 'Setup incomplete', ar: 'التجهيز غير مكتمل' }],
   ['notSignedIn', { en: 'Not signed in yet', ar: 'لم يسجّل الدخول بعد' }],
-  ['noSupervisor', { en: 'No supervisor', ar: 'بلا مشرف' }],
   ['loginSuspended', { en: 'Login suspended', ar: 'الدخول موقوف' }],
 ]
 

@@ -4,9 +4,8 @@
  *   1. the catalogue: teachers.create (Teachers manager and supervisors),
  *      teachers.offboard and teacher_files.finance (Teachers manager), as
  *      chat.staff_access_profile answers them; Operations gains nothing;
- *   2. chat.create_teacher: the Teachers manager names any supervisor or none,
- *      a teacher supervisor themselves or none (owner N1), anyone else
- *      nothing; one transaction makes the provisioned login, the teacher, the
+ *   2. chat.create_teacher: the Teachers department and the super admin add a
+ *      teacher, with no supervisor (a teacher has none, 2026-12-07); one transaction makes the provisioned login, the teacher, the
  *      Teacher File and the assignment, and audits without the e-mail or phone;
  *      a duplicate sign-in (any kind, any case) or contact is refused without
  *      naming anyone; the same id twice is one teacher;
@@ -97,7 +96,7 @@ const createTeacher = (actor: string, t: NewTeacher) =>
   g.prisma
     .$queryRaw<Array<{ id: string }>>`
       SELECT chat.create_teacher(${t.id ?? randomUUID()}::uuid, ${t.name ?? 'QA New Teacher'}, ${t.email}, ${t.phone ?? null},
-                                 ${null}::date, ${null}, ${t.supervisorId ?? null}::uuid, ${'spec'}, ${actor}::uuid)::text AS id`
+                                 ${null}::date, ${null}, ${'spec'}, ${actor}::uuid)::text AS id`
     .then((r) => r[0]!.id);
 
 const teacherRow = async (id: string) => {
@@ -218,24 +217,8 @@ describe('2. chat.create_teacher', () => {
     const audit = await g.prisma.$queryRaw<Array<{ actor_id: string; after: Record<string, unknown>; reason: string }>>`
       SELECT actor_id::text, after, reason FROM chat.audit_log WHERE action = 'teacher.created' AND entity_id = ${id}::uuid`;
     expect(audit).toHaveLength(1);
-    expect(audit[0]).toMatchObject({ actor_id: m.teachersManager.id, reason: 'spec', after: { accountId: account.id, supervisorId: null } });
+    expect(audit[0]).toMatchObject({ actor_id: m.teachersManager.id, reason: 'spec', after: { accountId: account.id, hasPhone: true } });
     expect(JSON.stringify(audit[0]!.after)).not.toMatch(/@|\+20/);
-  });
-
-  it('the Teachers manager may name any primary teacher supervisor', async () => {
-    const id = await createTeacher(m.teachersManager.id, { email: email('b'), supervisorId: m.teacherSupervisors[1]!.id });
-    expect((await teacherRow(id)).assignment).toEqual({ supervisor_id: m.teacherSupervisors[1]!.id, assigned_by: m.teachersManager.id });
-  });
-
-  it('a teacher supervisor adds for themselves or with no supervisor (owner N1), never for a colleague', async () => {
-    const me = m.teacherSupervisors[0]!;
-    const mine = await createTeacher(me.id, { email: email('c'), supervisorId: me.id });
-    expect((await teacherRow(mine)).assignment).toEqual({ supervisor_id: me.id, assigned_by: me.id });
-    const nobody = await createTeacher(me.id, { email: email('d') });
-    expect((await teacherRow(nobody)).assignment).toBeUndefined();
-    expect(await sqlError(createTeacher(me.id, { email: email('e'), supervisorId: m.teacherSupervisors[1]!.id }))).toMatch(
-      /a teacher supervisor adds a teacher for themselves or with no supervisor/,
-    );
   });
 
   it('nobody outside the Teachers department adds a teacher, and nothing is left behind', async () => {
@@ -247,8 +230,8 @@ describe('2. chat.create_teacher', () => {
   });
 
   it('the super admin adds a teacher too', async () => {
-    const id = await createTeacher(m.superAdmin.id, { email: email('g'), supervisorId: m.teacherSupervisors[0]!.id });
-    expect((await teacherRow(id)).assignment).toMatchObject({ supervisor_id: m.teacherSupervisors[0]!.id });
+    const id = await createTeacher(m.superAdmin.id, { email: email('g') });
+    expect((await teacherRow(id)).assignment).toBeUndefined();
   });
 
   it('the same id twice is one teacher', async () => {
@@ -443,9 +426,6 @@ describe('5. the department head\'s review of #184', () => {
     expect((await teacherRow(id)).assignment).toBeUndefined();
     // The same adder with different arguments: refused.
     expect(await sqlError(createTeacher(m.teachersManager.id, { id, email: address, name: 'Another Name' }))).toMatch(/this teacher id is already used/);
-    expect(await sqlError(createTeacher(m.teachersManager.id, { id, email: address, supervisorId: m.teacherSupervisors[1]!.id }))).toMatch(
-      /this teacher id is already used/,
-    );
     // The same adder, the same arguments: the same teacher.
     expect(await createTeacher(m.teachersManager.id, { id, email: address })).toBe(id);
     // Once the teacher has signed in, even the same request is refused.
@@ -478,8 +458,8 @@ describe('5. the department head\'s review of #184', () => {
     expect((await g.prisma.account.findUniqueOrThrow({ where: { id: account.id } })).status).toBe('provisioned');
   });
 
-  it('P2-2: only someone who may add teachers issues a first sign-in code, and a supervisor only within their scope', async () => {
-    const { teacher, account } = await teacherRow(await createTeacher(m.teachersManager.id, { email: email('u'), supervisorId: m.teacherSupervisors[0]!.id }));
+  it('P2-2: only someone who may add teachers issues a first sign-in code; every team member may (no single supervisor)', async () => {
+    const { account } = await teacherRow(await createTeacher(m.teachersManager.id, { email: email('u') }));
     // One live code per account: each attempt first retires the last one.
     const insert = async (issuer: string) => {
       await g.prisma.passwordResetCode.updateMany({ where: { accountId: account.id, usedAt: null, supersededAt: null }, data: { supersededAt: new Date() } });
@@ -490,25 +470,9 @@ describe('5. the department head\'s review of #184', () => {
     for (const outsider of [m.supervisors[0]!.id, m.operationsManager.id, m.salesManager.id]) {
       expect(await sqlError(insert(outsider))).toMatch(/a first sign-in code is issued by someone who may add this teacher/);
     }
-    await strict(true);
-    try {
-      expect(await sqlError(insert(m.teacherSupervisors[1]!.id))).toMatch(/a first sign-in code is issued by someone who may add this teacher/);
-      expect(await sqlError(insert(m.teacherSupervisors[0]!.id))).toBe('ok');
-      expect(await sqlError(insert(m.teachersManager.id))).toBe('ok');
-      // Having added a teacher (with no supervisor) is NOT enough to reissue its code later
-      // (#195 review P1, owner "E-mail only; managers can see").
-      const theirs = await teacherRow(await createTeacher(m.teacherSupervisors[1]!.id, { email: email('v') }));
-      expect(await sqlError(issueFirstLogin(theirs.account.id, m.teacherSupervisors[1]!))).toMatch(
-        /a first sign-in code is issued by someone who may add this teacher/,
-      );
-    } finally {
-      await strict(false);
+    for (const member of [m.teacherSupervisors[0]!.id, m.teacherSupervisors[1]!.id, m.teachersManager.id]) {
+      expect(await sqlError(insert(member))).toBe('ok');
     }
-    // Strict scope off changes nothing: a teacher supervisor who is not the CURRENT one is refused.
-    expect(await sqlError(insert(m.teacherSupervisors[1]!.id))).toMatch(/a first sign-in code is issued by someone who may add this teacher/);
-    await g.prisma.$executeRaw`UPDATE chat.teacher_supervisor_assignment SET supervisor_id = ${m.teacherSupervisors[1]!.id}::uuid WHERE teacher_id = ${teacher.id}::uuid`;
-    expect(await sqlError(insert(m.teacherSupervisors[0]!.id))).toMatch(/a first sign-in code is issued by someone who may add this teacher/);
-    expect(await sqlError(insert(m.teacherSupervisors[1]!.id))).toBe('ok');
   });
 
   it('P2-3: a reset code is a keyed hash too', async () => {
@@ -539,17 +503,10 @@ describe('5. the department head\'s review of #184', () => {
     const id = randomUUID();
     expect(
       await sqlError(
-        asRequestRole(`select chat.create_teacher('${id}'::uuid, 'x', 'rr@${DOMAIN}', null, null, null, null, 'r', '${m.teachersManager.id}'::uuid)`),
+        asRequestRole(`select chat.create_teacher('${id}'::uuid, 'x', 'rr@${DOMAIN}', null, null, null, 'r', '${m.teachersManager.id}'::uuid)`),
       ),
     ).toMatch(/permission denied/);
     expect(await sqlError(asRequestRole(`select chat.activate_account_with_code('${randomUUID()}'::uuid)`))).toMatch(/permission denied/);
-  });
-
-  it('a supervisor of another organization is refused', async () => {
-    const other = randomUUID();
-    await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${other}'::uuid, '${SLUG}${other.slice(0, 8)}', 'PD-43 other academy')`);
-    const foreign = await g.prisma.staff.create({ data: { organizationId: other, name: 'QA Foreign Supervisor', role: 'admin', isActive: true } });
-    expect(await sqlError(createTeacher(m.teachersManager.id, { email: email('y'), supervisorId: foreign.id }))).toMatch(/one organization/);
   });
 
   it('two activations of one code at once: one succeeds, one is RESET_CODE_INVALID, one audit row', async () => {

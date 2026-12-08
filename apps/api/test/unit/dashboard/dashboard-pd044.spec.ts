@@ -24,7 +24,6 @@ import type { CertificateService } from '../../../src/certificates/certificate.s
 import type { TeacherProfileService } from '@communication/teacher-profile/teacher-profile.service';
 import type { OrgStructureService } from '../../../src/org/org-structure.service';
 import type { SupervisorCoverService } from '../../../src/org/supervisor-cover.service';
-import type { TeacherSupervisorService } from '../../../src/teacher-supervisors/teacher-supervisor.service';
 
 describe('PD-44 dashboard tiles', () => {
   it('a tile is a count, an optional oldest time and a capped flag -- nothing about a person', () => {
@@ -75,13 +74,11 @@ describe('PD-44 DashboardController', () => {
   const profiles = { dashboardCounts: jest.fn(async () => profileTiles) } as unknown as TeacherProfileService;
   const learnerTiles = [dashboardTile('learners.unsupervised', 2)];
   const org = { dashboardCounts: jest.fn(async () => learnerTiles) } as unknown as OrgStructureService;
-  const teacherTiles = [dashboardTile('teachers.unsupervised', 3)];
-  const supervisors = { dashboardCounts: jest.fn(async () => teacherTiles) } as unknown as TeacherSupervisorService;
   const coverTiles = [dashboardTile('covers.active', 1)];
   const covers = { dashboardCounts: jest.fn(async () => coverTiles) } as unknown as SupervisorCoverService;
   const controller = new DashboardController(
     conversations, cases, tasks, calendar, trials, enrolment, billing, payments, parents,
-    leave, discipline, feedback, certificates, profiles, org, supervisors, covers,
+    leave, discipline, feedback, certificates, profiles, org, covers,
   );
 
   it('serves each section from the owning page\'s service, unchanged', async () => {
@@ -108,8 +105,8 @@ describe('PD-44 DashboardController', () => {
     expect((await controller.teachersSection('staff-1')).tiles).toEqual([...supervisionTiles, ...certificateTiles, ...profileTiles]);
     for (const svc of [leave, discipline, feedback, certificates, profiles]) expect(svc.dashboardCounts).toHaveBeenCalledWith('staff-1');
     // PD-44 PR-7: the Organization page's tabs -- Children, Teachers, then the Structure tab's covers.
-    expect((await controller.structureSection('staff-1')).tiles).toEqual([...learnerTiles, ...teacherTiles, ...coverTiles]);
-    for (const svc of [org, supervisors, covers]) expect(svc.dashboardCounts).toHaveBeenCalledWith('staff-1');
+    expect((await controller.structureSection('staff-1')).tiles).toEqual([...learnerTiles, ...coverTiles]);
+    for (const svc of [org, covers]) expect(svc.dashboardCounts).toHaveBeenCalledWith('staff-1');
   });
 
   it('the Teachers section asks each page only with that page\'s own key', async () => {
@@ -123,8 +120,8 @@ describe('PD-44 DashboardController', () => {
 
   it('the Organization section counts covers only with the covers key', async () => {
     const only = async (...held: string[]) => (await controller.structureSection('staff-1', { permissions: new Set(held) })).tiles;
-    expect(await only('org.view')).toEqual([...learnerTiles, ...teacherTiles]);
-    expect(await only('org.view', 'org.covers')).toEqual([...learnerTiles, ...teacherTiles, ...coverTiles]);
+    expect(await only('org.view')).toEqual([...learnerTiles]);
+    expect(await only('org.view', 'org.covers')).toEqual([...learnerTiles, ...coverTiles]);
   });
 
   it('each section requires the PD-40 key of the page it links to -- no dashboard key of its own', () => {

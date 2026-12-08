@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-624 routes.
+622 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -419,8 +419,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/org/learners/:learnerId/supervisor` | org.manage | `org/org-structure.controller.ts#OrgStructureController.assignSupervisor` |
 | POST | `/api/v1/org/staff/:id/calendar-color` | schedule.manage | `calendar/calendar.controller.ts#CalendarController.setColor` |
 | GET | `/api/v1/org/structure` | org.view | `org/org-structure.controller.ts#OrgStructureController.structure` |
-| GET | `/api/v1/org/teacher-assignments` | org.view | `teacher-supervisors/teacher-supervisor.controller.ts#TeacherSupervisorController.assignments` |
-| POST | `/api/v1/org/teachers/:teacherId/supervisor` | org.manage | `teacher-supervisors/teacher-supervisor.controller.ts#TeacherSupervisorController.assign` |
 | GET | `/api/v1/parent-feedback` | teacher_supervision.view | teacher_attendance.view | teacher_grants.view | `teacher-file/parent-feedback.controller.ts#ParentFeedbackController.list` |
 | POST | `/api/v1/parent-feedback/:id/reply` | teacher_supervision.record | teacher_attendance.decide | teacher_grants.record | `teacher-file/parent-feedback.controller.ts#ParentFeedbackController.reply` |
 | POST | `/api/v1/parent-feedback/:id/take` | teacher_supervision.record | teacher_attendance.decide | teacher_grants.record | `teacher-file/parent-feedback.controller.ts#ParentFeedbackController.take` |

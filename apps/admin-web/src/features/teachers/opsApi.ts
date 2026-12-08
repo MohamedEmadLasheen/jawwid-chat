@@ -89,6 +89,7 @@ export interface MoveSlots {
   startsAt: string
   durationMinutes: number
   timezone: string
+  familyTimeZone?: string | null
   slots: string[]
   locked: Locked
   refusal: MoveRefusal | null
@@ -97,14 +98,15 @@ export interface MoveSlots {
 
 export interface ScheduleOptions {
   timezone: string
+  familyTimeZone?: string | null
   durationMinutes: number
   locked: Locked
   current: Array<{ weekday: number; start: string; durationMinutes: number; nextStartsAt: string }>
   options: Array<{ weekday: number; start: string; nextStartsAt: string; except: string[] }>
   /** Why there is nothing to choose (the teacher has no hours, is booked up, ...). Absent from older servers. */
   reason?: NoTimesReason | null
-  /** Weekly times typed at registration, still waiting for the teacher's hours. */
-  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number }>
+  /** Weekly times typed at registration, still waiting for the teacher's hours; `reason` is why each is not set yet. */
+  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number; reason?: string | null }>
 }
 
 /** Why a picker is empty: the server says exactly, so staff never face a silent empty list. */
@@ -113,6 +115,8 @@ export type NoTimesReason = 'no_teacher' | 'no_hours' | 'booked_up' | 'no_free_t
 export interface FreeSlots {
   durationMinutes: number
   timezone: string
+  /** The family's own zone, when known: each time is also shown on its clock. */
+  familyTimeZone?: string | null
   slots: string[]
   locked?: Locked
   reason?: NoTimesReason | null

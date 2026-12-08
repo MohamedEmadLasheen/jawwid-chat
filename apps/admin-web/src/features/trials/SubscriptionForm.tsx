@@ -267,8 +267,6 @@ export function SubscriptionForm({
                   return (
                     <>
                       <span className="field__hint">{tx(TR.teacherNotReady)}</span>
-                      {/* PD-43 §3.7: an unsupervised teacher is the Teachers Manager's. */}
-                      {readiness?.noSupervisor && <span className="field__hint">{tx(TR.teacherManagerCovers)}</span>}
                     </>
                   )
                 })()}

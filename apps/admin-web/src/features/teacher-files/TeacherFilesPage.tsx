@@ -7,7 +7,6 @@ import { Badge } from '@/shared/components/Badge'
 import { FilterChips } from '@/shared/components/FilterChips'
 import type { MenuItem } from '@/shared/components/Menu'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { useTeacherAssignments } from '@/features/organization/hooks'
 import { RowActions } from '@/shared/components/RowActions'
 import { SearchField } from '@/shared/components/SearchField'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
@@ -25,10 +24,7 @@ import type { TeacherSummary } from './api'
 /** PD-43: an active teacher with set-up steps still open (a teacher who left is not being set up). */
 const setupIncomplete = (t: TeacherSummary) => t.isActive && (t.setupMissing ?? 0) > 0
 
-/** PD-43 §3.7: Organization's Teachers & supervisors tab, in the area this list was opened from. */
-const assignSupervisorPath = (basePath: string) => `${basePath.startsWith('/admin/') ? '/admin/teams' : '/organization'}?tab=teachers`
-
-type Show = 'all' | 'setup' | 'unsupervised'
+type Show = 'all' | 'setup'
 
 /** The noun under a student count, as Arabic says it after the number. */
 function studentNoun(n: number, locale: 'ar' | 'en'): string {
@@ -52,32 +48,21 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
   const [show, setShow] = useState<Show>('all')
   // PD-43: offered only when the server says so.
   const offer = list.data?.onboarding
-  // The "no supervisor" view and its shortcut are the Manager's and the super admin's (they assign supervisors).
-  const assigns = offer?.supervisorChoice === 'any'
   const all = useMemo(() => list.data?.teachers ?? [], [list.data])
-  const unsupervised = all.filter((x) => x.unsupervised).length
   const incomplete = all.filter(setupIncomplete).length
   const links = teacherAreaLinks(basePath)
-  const view: Show = show === 'unsupervised' && !assigns ? 'all' : show
+  const view: Show = show
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
     return all
       .filter((x) => !q || x.name.toLowerCase().includes(q))
       .filter((x) => view !== 'setup' || setupIncomplete(x))
-      .filter((x) => view !== 'unsupervised' || x.unsupervised)
-      // Who needs something first: no supervisor, then an open complaint, then set-up; those who left last.
-      .map((x, i) => ({ x, i, need: !x.isActive ? 9 : x.unsupervised ? 0 : x.openComplaints > 0 ? 1 : setupIncomplete(x) ? 2 : 3 }))
+      // Who needs something first: an open complaint, then set-up; those who left last.
+      .map((x, i) => ({ x, i, need: !x.isActive ? 9 : x.openComplaints > 0 ? 1 : setupIncomplete(x) ? 2 : 3 }))
       .sort((a, b) => a.need - b.need || a.i - b.i)
       .map(({ x }) => x)
   }, [all, query, view])
-
-  // Who supervises each teacher, where the viewer may read the organization; otherwise the row says less.
-  const assignments = useTeacherAssignments(true)
-  const supervisorOf = useMemo(
-    () => new Map((assignments.data?.teachers ?? []).map((a) => [a.id, a.supervisor?.name ?? null] as const)),
-    [assignments.data],
-  )
 
   return (
     <div className="page tf-roster">
@@ -87,11 +72,6 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
           title={tx(basePath.startsWith('/admin') ? T.title : T.filesTitle)}
           actions={
             <>
-              {assigns && unsupervised > 0 && (
-                <Link className="btn" to={assignSupervisorPath(basePath)}>
-                  {tx(T.assignSupervisor)}
-                </Link>
-              )}
               {offer?.canAdd && (
                 <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>
                   {tx(T.addTeacher)}
@@ -117,7 +97,6 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
                   options={[
                     { value: 'all', label: tx(T.rosterAll) },
                     { value: 'setup', label: tx(T.setupIncomplete), count: incomplete },
-                    ...(assigns ? [{ value: 'unsupervised' as const, label: tx(T.noSupervisorBadge), count: unsupervised }] : []),
                   ]}
                 />
               </div>
@@ -150,16 +129,7 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
                               <Link className="rw-name" to={to}>
                                 <bdi>{row.name}</bdi>
                               </Link>
-                              {/* The line under the name: who supervises, or that nobody does (the gap, in amber). */}
-                              <span className={row.isActive && row.unsupervised ? 'rw-sub tf-gap' : 'rw-sub'}>
-                                {!row.isActive
-                                  ? tx(T.inactive)
-                                  : supervisorOf.get(row.id)
-                                    ? <>{tx(T.rowSupervisedBy)} <bdi>{supervisorOf.get(row.id)}</bdi></>
-                                    : row.unsupervised
-                                      ? tx(T.noSupervisorBadge)
-                                      : tx(T.active)}
-                              </span>
+                              <span className="rw-sub">{row.isActive ? tx(T.active) : tx(T.inactive)}</span>
                             </span>
                           </td>
                           <td className="rw-fact">
@@ -195,7 +165,7 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
             <p className="list-footnote">{tx(T.subtitle)}</p>
           </QueryBoundary>
         )}
-        {adding && offer && <AddTeacherDialog offer={offer} basePath={basePath} onClose={() => setAdding(false)} />}
+        {adding && offer && <AddTeacherDialog basePath={basePath} onClose={() => setAdding(false)} />}
       </div>
     </div>
   )

@@ -17,7 +17,6 @@ import { CertificateService } from '../certificates/certificate.service';
 import { TeacherProfileService } from '../communication/teacher-profile/teacher-profile.service';
 import { OrgStructureService } from '../org/org-structure.service';
 import { SupervisorCoverService } from '../org/supervisor-cover.service';
-import { TeacherSupervisorService } from '../teacher-supervisors/teacher-supervisor.service';
 import { Requires, SelfService } from '../platform/permissions/route-access';
 import { dashboardSection, type DashboardSection, type DashboardTile } from './dashboard-tile';
 
@@ -49,7 +48,6 @@ export class DashboardController {
     private readonly certificates: CertificateService,
     private readonly profiles: TeacherProfileService,
     private readonly org: OrgStructureService,
-    private readonly supervisors: TeacherSupervisorService,
     private readonly covers: SupervisorCoverService,
   ) {}
 
@@ -198,7 +196,6 @@ export class DashboardController {
     const holds = (key: string) => !keys || keys.has(key);
     const tiles: DashboardTile[] = [
       ...(await this.org.dashboardCounts(actorId)),
-      ...(await this.supervisors.dashboardCounts(actorId)),
       ...(holds('org.covers') ? await this.covers.dashboardCounts(actorId) : []),
     ];
     return dashboardSection(tiles, now);

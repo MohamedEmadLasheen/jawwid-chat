@@ -2,11 +2,8 @@
  * PD-47 PR-6b -- tasks for work handed between people (plan §3.6, the owner's
  * answers of 2026-10-29).
  *
- *   teacher_unsupervised  an active teacher with no live supervisor: the
- *                         Teachers manager's, one per stretch (a spell); done
- *                         when a supervisor is assigned, by who assigned them;
- *                         withdrawn when the teacher leaves. Replaces PD-43's
- *                         two notices (pd043-manager-notifications-http.spec).
+ *   teacher_unsupervised  RETIRED 2026-12-07: a teacher has no single supervisor, so
+ *                         none is ever raised (the describe below asserts it).
  *   trial_attendance      a trial over with no attendance: the teacher's; done
  *                         when it is recorded, by who recorded it
  *   trial_outcome         raised only once attendance is held: the prospect's
@@ -227,111 +224,38 @@ beforeEach(async () => {
 
 // ---------------------------------------------------------------------------
 
-describe('a teacher without a supervisor', () => {
-  it('is the Teachers manager\'s task; assigning a supervisor completes it at once, by who assigned them', async () => {
-    await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    expect(first).toBeDefined();
-    expect(await tasks.get(tmgr, first!.id)).toMatchObject({
-      assignee: { kind: 'staff', id: tmgr },
-      category: 'operational',
-      source: { type: 'teacher_unsupervised', id: first!.spell },
-      titleParams: { teacherId: s.teacherId, teacherName: expect.any(String) },
-    });
-    await supervise(s.teacherId, tsup, tmgr);
-    expect(await tasks.get(tmgr, first!.id)).toMatchObject({ state: 'completed', outcome: 'done' });
-    expect((await completion(first!.id))?.actor).toMatchObject({ kind: 'staff', id: tmgr });
-    expect((await spellTasks(s.teacherId))[0]!.closed).toBe(true);
-  });
+describe('a teacher has no single supervisor, so nobody is "unsupervised" (2026-12-07)', () => {
+  const unsupervisedTasks = async () =>
+    (await g.prisma.$queryRaw<Array<{ n: number }>>`
+      SELECT count(*)::int AS n FROM chat.work_task WHERE source_type = 'teacher_unsupervised'`)[0]!.n;
 
-  it('a teacher supervised before the sweep sees them has no task', async () => {
-    await supervise(s.teacherId, tsup, tmgr);
+  it('a teacher with no supervisor raises no task, however often the sweep runs', async () => {
     await tasks.sweep();
+    await tasks.sweep();
+    expect(await unsupervisedTasks()).toBe(0);
     expect(await spellTasks(s.teacherId)).toHaveLength(0);
   });
 
-  it('their supervisor leaving starts a FRESH task: one per stretch, never the spent one again', async () => {
-    await tasks.sweep();
+  it('a legacy assignment row grants nothing, and its supervisor leaving raises nothing', async () => {
     await supervise(s.teacherId, tsup, tmgr);
+    await tasks.sweep();
     await leaves(tsup);
-    await tasks.sweep();
-    const both = await spellTasks(s.teacherId);
-    expect(both).toHaveLength(2);
-    expect(both[0]!.spell).not.toBe(both[1]!.spell);
-    expect(await tasks.get(tmgr, both[1]!.id)).toMatchObject({ state: 'open', sourceState: 'pending', assignee: { id: tmgr } });
-
-    await supervise(s.teacherId, tsup2, tmgr);
-    expect(await tasks.get(tmgr, both[1]!.id)).toMatchObject({ state: 'completed', outcome: 'done' });
-    await tasks.sweep();
-    expect(await spellTasks(s.teacherId)).toHaveLength(2);
-  });
-
-  it('an unassigned supervisor opens the spell at that moment, not when the teacher was added', async () => {
-    await supervise(s.teacherId, tsup, tmgr);
-    const before = new Date();
     await exec(`delete from chat.teacher_supervisor_assignment where teacher_id = $1::uuid`, s.teacherId);
     await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    const [{ opened }] = await g.prisma.$queryRaw<Array<{ opened: Date }>>`
-      SELECT opened_at AS opened FROM chat.work_task_teacher_spell WHERE id = ${first!.spell}::uuid`;
-    expect(opened.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000);
-    const task = await tasks.get(tmgr, first!.id);
-    expect(new Date(task.dueAt as string).getTime()).toBe(opened.getTime() + 48 * 3600_000);
+    expect(await unsupervisedTasks()).toBe(0);
   });
 
-  it('a supervisor deactivated opens their teachers\' spells at that moment; one cannot leave the department while holding them', async () => {
+  it('a team member can leave the department even holding a legacy assignment row', async () => {
     await supervise(s.teacherId, tsup, tmgr);
-    await expect(exec(`delete from chat.department_member where staff_id = $1::uuid`, tsup)).rejects.toThrow(/reassign this supervisor/);
-    const before = new Date();
-    await leaves(tsup);
-    const [spell] = await g.prisma.$queryRaw<Array<{ opened: Date }>>`
-      SELECT opened_at AS opened FROM chat.work_task_teacher_spell WHERE teacher_id = ${s.teacherId}::uuid AND closed_at IS NULL`;
-    expect(spell!.opened.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000);
+    await exec(`delete from chat.department_member where staff_id = $1::uuid`, tsup);
     await tasks.sweep();
-    expect(await spellTasks(s.teacherId)).toHaveLength(1);
+    expect(await unsupervisedTasks()).toBe(0);
   });
 
-  it('a supervisor placed by the CLI names nobody: the system completes it', async () => {
-    await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    await supervise(s.teacherId, tsup, null);
-    expect(await tasks.get(tmgr, first!.id)).toMatchObject({ state: 'completed', outcome: 'done' });
-    expect((await completion(first!.id))?.actor ?? null).toBeNull();
-  });
-
-  it('a teacher who leaves takes the work with them: withdrawn; back if they return unsupervised', async () => {
-    await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    await exec(`update chat.teacher set is_active = false, left_at = now() where id = $1::uuid`, s.teacherId);
-    await tasks.sweep();
-    expect(await tasks.get(tmgr, first!.id)).toMatchObject({ state: 'open', sourceState: 'withdrawn' });
-    await exec(`update chat.teacher set is_active = true, left_at = null where id = $1::uuid`, s.teacherId);
-    await tasks.sweep();
-    expect(await tasks.get(tmgr, first!.id)).toMatchObject({ state: 'open', sourceState: 'pending' });
-  });
-
-  it('a Teachers manager who leaves: the task moves to whoever follows (the super admin)', async () => {
-    await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    const key = `teacher_unsupervised:${first!.spell}`;
-    await exec(`update chat.department set manager_id = null where id = $1::uuid`, tdept);
-    await exec(`update chat.staff set is_active = false, left_at = now() where id = $1::uuid`, tmgr);
-    await tasks.sweep();
-    expect(await tasks.get(sa, first!.id)).toMatchObject({ state: 'open', assignee: { kind: 'staff', id: sa } });
-    expect(await issueFor(key)).toBeUndefined();
-  });
-
-  it('with no Teachers manager, the super admin holds it', async () => {
+  it('no Teachers manager: still nothing is raised (the super admin is not handed a phantom task)', async () => {
     await exec(`update chat.department set manager_id = null where id = $1::uuid`, tdept);
     await tasks.sweep();
-    const [first] = await spellTasks(s.teacherId);
-    expect(await tasks.get(sa, first!.id)).toMatchObject({ assignee: { kind: 'staff', id: sa } });
-  });
-
-  it('a stretch begun before the cut-off stays a page\'s, not a task', async () => {
-    await exec(`update chat.config set value = to_jsonb(now()::text) where key = 'tasks.since.teacher_unsupervised'`);
-    await tasks.sweep();
-    expect(await spellTasks(s.teacherId)).toHaveLength(0);
+    expect(await unsupervisedTasks()).toBe(0);
   });
 });
 
@@ -561,9 +485,7 @@ describe('each source is announced once', () => {
     await tasks.sweep();
     await worker.drain(500);
 
-    const [spell] = await spellTasks(s.teacherId);
     const expected: Array<[string, string, string]> = [
-      ['teacher_unsupervised', spell!.id, tmgr],
       ['trial_attendance', (await taskFor(`trial_attendance:${waiting}`)) as string, s.teacherId],
       ['trial_outcome', (await taskFor(`trial_outcome:${attended}`)) as string, salesId],
     ];

@@ -131,12 +131,10 @@ export class TeacherFileService {
         signIn: t.account?.status ?? 'none',
         // PD-43: how many set-up steps are still open (the file says which).
         setupMissing: setup.get(t.id)?.missing ?? 0,
-        // PD-43 §3.7: no live primary supervisor holds them -- the Teachers Manager covers them.
-        unsupervised: t.isActive && t.leftAt === null && setup.get(t.id)?.supervisor === false,
       })),
       // PD-26: who may be named as a complaint's handler.
       supervisors: await this.supervisors(org),
-      // PD-43: whether the page offers "Add teacher", and which supervisor the form may name.
+      // PD-43: whether the page offers "Add teacher".
       onboarding: await this.onboardingOffer(actor),
     };
   }
@@ -590,7 +588,7 @@ export class TeacherFileService {
    * PD-43: `none` (no login yet) or the login's status. A new first sign-in code
    * is offered only while the login waits, and only to whom the database would
    * let issue it (chat.may_issue_teacher_first_login: the super admin, the
-   * Teachers manager, the CURRENT supervisor).
+   * Teachers manager, a member of the Teachers department).
    */
   private async signInOf(actor: Actor, teacher: { id: string; accountId: string | null; isActive: boolean; leftAt: Date | null }) {
     const live = teacher.isActive && teacher.leftAt === null;
@@ -639,22 +637,8 @@ export class TeacherFileService {
     const o = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor));
     return {
       canAdd: o.canCreate,
-      supervisorChoice: o.supervisorChoice,
-      supervisors: o.supervisorChoice === 'any' ? await this.primaryTeacherSupervisors(actor.organizationId as string) : [],
       selfId: actor.actorId,
     };
-  }
-
-  /** The live primary supervisors of the Teachers department: who may hold a teacher (PD-35). */
-  private async primaryTeacherSupervisors(organizationId: string) {
-    return this.prisma.$queryRaw<Array<{ id: string; name: string }>>`
-      SELECT s.id::text AS id, s.name
-        FROM chat.department_member m
-        JOIN chat.department d ON d.id = m.department_id AND d.kind = 'teachers'
-        JOIN chat.staff s ON s.id = m.staff_id
-       WHERE d.organization_id = ${organizationId}::uuid AND m.position = 'supervisor'
-         AND s.is_active AND s.left_at IS NULL
-       ORDER BY s.name`;
   }
 
   /**
@@ -1277,7 +1261,6 @@ function requireDate(field: string, value: unknown): Date {
 /** PD-43: the set-up checklist. Each step is done or not; `missing` counts the ones that are not. */
 interface TeacherSetup {
   signedIn: boolean;
-  supervisor: boolean;
   contact: boolean;
   payTerms: boolean;
   payoutAccount: boolean;

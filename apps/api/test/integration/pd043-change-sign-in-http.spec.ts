@@ -204,22 +204,15 @@ describe('1. while the login waits', () => {
     expect((await g.prisma.teacherFile.findUniqueOrThrow({ where: { teacherId: t.id } })).email).toBe(contact);
   });
 
-  it('the CURRENT supervisor changes it but never sees the code; anyone else in the department: not found', async () => {
+  it('any team supervisor changes it for any teacher but never sees the code (no single supervisor)', async () => {
     mailer.available = true;
-    const [mine, theirs] = [await waiting({ supervisorId: m.teacherSupervisors[0]!.id }), await waiting({ supervisorId: m.teacherSupervisors[1]!.id })];
-    for (const on of [false, true]) {
-      await strict(on);
-      try {
-        const refused = await change(m.teacherSupervisors[0]!.subject, theirs.id, { email: email('n') });
-        expect([on, refused.status, refused.code]).toEqual([on, 404, 'COMM.TEACHER_FILE_NOT_FOUND']);
-      } finally {
-        await strict(false);
-      }
+    const [first, second] = [await waiting(), await waiting()];
+    for (const [who, target] of [[m.teacherSupervisors[0]!, first], [m.teacherSupervisors[0]!, second], [m.teacherSupervisors[1]!, first]] as const) {
+      const r = await change(who.subject, target.id, { email: email('n') });
+      expect(r.status).toBe(200);
+      expect(r.json.firstLogin).toEqual({ expiresAt: expect.any(String), emailed: true });
+      expect(r.text).not.toMatch(/"code"/);
     }
-    const r = await change(m.teacherSupervisors[0]!.subject, mine.id, { email: email('n') });
-    expect(r.status).toBe(200);
-    expect(r.json.firstLogin).toEqual({ expiresAt: expect.any(String), emailed: true });
-    expect(r.text).not.toMatch(/"code"/);
   });
 
   it('nobody outside the Teachers department and the super admin', async () => {
@@ -321,12 +314,12 @@ describe('5. the Teacher File says who may', () => {
   const canChange = async (subject: string, id: string) =>
     ((await http(subject, 'GET', `/teacher-files/${id}`)).json.signIn as { canChange?: boolean } | undefined)?.canChange;
 
-  it('while waiting: the manager, the super admin, the current supervisor; once signed in: the super admin', async () => {
+  it('while waiting: the manager, the super admin, every team supervisor; once signed in: the super admin', async () => {
     const t = await waiting({ supervisorId: m.teacherSupervisors[0]!.id });
     expect(await canChange(m.teachersManager.subject, t.id)).toBe(true);
     expect(await canChange(m.superAdmin.subject, t.id)).toBe(true);
     expect(await canChange(m.teacherSupervisors[0]!.subject, t.id)).toBe(true);
-    expect(await canChange(m.teacherSupervisors[1]!.subject, t.id)).toBe(false);
+    expect(await canChange(m.teacherSupervisors[1]!.subject, t.id)).toBe(true);
     expect((await reset(t.address, t.code)).status).toBe(200);
     expect(await canChange(m.teachersManager.subject, t.id)).toBe(false);
     expect(await canChange(m.superAdmin.subject, t.id)).toBe(true);

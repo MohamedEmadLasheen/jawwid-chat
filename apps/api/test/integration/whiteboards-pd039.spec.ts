@@ -4,9 +4,9 @@
  *
  *   1a  only the teacher edits: every other reader, another teacher and a
  *       support session are refused, and the board is UNCHANGED afterwards
- *   1b  read-only viewers are exactly the assigned supervisor, the Teachers
- *       Manager and the super admin (chat.staff_supervised_teacher_ids), with
- *       the PD-35 switch off as well as on; anyone else gets 404
+ *   1b  read-only viewers are the Teachers department (a teacher has no single
+ *       supervisor), its Manager and the super admin
+ *       (chat.staff_supervised_teacher_ids); anyone else gets 404
  *   1c  every open writes one access-log row, in the same transaction; the log
  *       is never changed
  *   4a  a teacher leaving retains their boards for the Teachers department; a
@@ -304,29 +304,23 @@ describe('§10 1a: nobody but the teacher edits', () => {
 });
 
 describe('§10 1b, 1c: read-only viewers, every access logged', () => {
-  it('the assigned supervisor, the Teachers Manager and the super admin read; the rest get 404', async () => {
+  it('every Teachers-department member, the Teachers Manager and the super admin read; the rest get 404', async () => {
     const b = await boards.create({ title: 'Board' }, teacher(s.teacherId));
-    const [was] = await g.prisma.$queryRaw<Array<{ value: unknown }>>`SELECT value FROM chat.config WHERE key = 'teacher_supervisor.strict_scope'`;
-    try {
-    for (const strict of ['true', 'false']) {
-      await exec(`insert into chat.config (key, value) values ('teacher_supervisor.strict_scope', to_jsonb($1::boolean))
-                  on conflict (key) do update set value = excluded.value`, strict);
-      for (const [id, role, basis] of [[tsup, 'admin', 'supervisor'], [tmgr, 'manager', 'teachers_manager'], [sa, 'super_admin', 'super_admin']] as const) {
-        const seen = await boards.review(b.id, staff(id, role));
-        expect(seen.canEdit).toBe(false);
-        expect((await log(b.id)).at(-1)).toMatchObject({ viewer_id: id, viewer_kind: 'staff', basis, action: 'open' });
-        expect((await boards.teacherBoards(s.teacherId, staff(id, role))).map((x) => x.id)).toEqual([b.id]);
-      }
-      // A Teachers supervisor of other teachers, a Teachers backup with no
-      // active link, and an Operations supervisor.
-      for (const a of [staff(tsup2, 'admin'), staff(tbak, 'admin'), staff(s.ownerId, 'admin')]) {
-        expect(await code(boards.review(b.id, a))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
-        expect(await code(boards.teacherBoards(s.teacherId, a))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
-      }
+    // Any position of the Teachers department reaches any teacher; a row left in
+    // chat.teacher_supervisor_assignment (tsup's) changes nothing.
+    for (const [id, role, basis] of [
+      [tsup, 'admin', 'supervisor'], [tsup2, 'admin', 'supervisor'], [tbak, 'admin', 'supervisor'],
+      [tmgr, 'manager', 'teachers_manager'], [sa, 'super_admin', 'super_admin'],
+    ] as const) {
+      const seen = await boards.review(b.id, staff(id, role));
+      expect(seen.canEdit).toBe(false);
+      expect((await log(b.id)).at(-1)).toMatchObject({ viewer_id: id, viewer_kind: 'staff', basis, action: 'open' });
+      expect((await boards.teacherBoards(s.teacherId, staff(id, role))).map((x) => x.id)).toEqual([b.id]);
     }
-    } finally {
-      await exec(`update chat.config set value = $1::jsonb where key = 'teacher_supervisor.strict_scope'`, JSON.stringify(was?.value ?? false));
-    }
+    // An Operations supervisor is not in the Teachers department.
+    const a = staff(s.ownerId, 'admin');
+    expect(await code(boards.review(b.id, a))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
+    expect(await code(boards.teacherBoards(s.teacherId, a))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
     // Another teacher is not staff, and not the owner.
     expect(await code(boards.open(b.id, teacher(s.unrelatedTeacherId)))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
 
@@ -421,7 +415,7 @@ describe('§10 4a, 4c: a teacher who leaves', () => {
     const mine = await boards.open(copy.id, teacher(s.newTeacherId));
     expect(mine.canEdit).toBe(true);
     expect((await log(b.id)).map((r) => r.action)).toEqual(['retain', 'list', 'copy']);
-    expect(await code(boards.copyToTeacher(b.id, { teacherId: s.newTeacherId }, staff(tsup2, 'admin')))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
+    expect(await code(boards.copyToTeacher(b.id, { teacherId: s.newTeacherId }, staff(s.ownerId, 'admin')))).toBe(CommErrorCode.WHITEBOARD_NOT_FOUND);
 
     // 30 days before the end: one notice to the Teachers Manager and the super admin, once.
     await exec(`update chat.whiteboard set retained_until = now() + interval '20 days' where id = $1::uuid`, b.id);
@@ -473,10 +467,12 @@ describe('the staff pickers (review of #327)', () => {
   it("lists exactly the teachers a staff member may read, departed ones too; copy targets only for who copies", async () => {
     await exec(`update chat.teacher set is_active = false, left_at = now() where id = $1::uuid`, s.teacherId);
     const sup = await boards.boardTeachers(staff(tsup, 'admin'));
-    expect(sup.teachers).toEqual([{ id: s.teacherId, name: expect.any(String), isActive: false }]);
+    expect(sup.teachers).toContainEqual({ id: s.teacherId, name: expect.any(String), isActive: false });
     expect(sup.copyTargets).toBeNull();
-    // In the department but supervising nobody here: nothing.
-    expect((await boards.boardTeachers(staff(tsup2, 'admin'))).teachers).toEqual([]);
+    // The whole department reaches every teacher, whichever its position.
+    expect((await boards.boardTeachers(staff(tsup2, 'admin'))).teachers.map((t) => t.id)).toContain(s.teacherId);
+    // Outside it: nothing.
+    expect((await boards.boardTeachers(staff(s.ownerId, 'admin'))).teachers).toEqual([]);
     for (const who of [staff(tmgr, 'manager'), staff(sa, 'super_admin')]) {
       const seen = await boards.boardTeachers(who);
       expect(seen.teachers.map((t) => t.id)).toContain(s.teacherId);

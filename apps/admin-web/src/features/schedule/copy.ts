@@ -198,7 +198,7 @@ export const S = {
     ar: 'لا فئة بعد: يعرض الجدول ساعات عمل هذا المعلم دون وقت فارغ باللون الأحمر.',
   },
   shiftSince: { en: 'Since {date}', ar: 'منذ {date}' },
-  shiftHourly: { en: 'Working hours are this teacher\'s availability (Schedules tab).', ar: 'ساعات العمل هي أوقات إتاحة هذا المعلم (تبويب الجداول).' },
+  shiftHourly: { en: 'Hourly: bookable every day, all day, unless the teacher\'s availability (Schedules tab) says otherwise.', ar: 'بالساعة: متاح كل يوم طوال اليوم ما لم تحدد إتاحة المعلم (تبويب الجداول) غير ذلك.' },
   shiftHistory: { en: 'Earlier', ar: 'سابقًا' },
   shiftUntil: { en: '{from} to {to}', ar: 'من {from} إلى {to}' },
   changeShift: { en: 'Change shift', ar: 'تغيير الشيفت' },
@@ -211,14 +211,9 @@ export const S = {
   removeWindow: { en: 'Remove', ar: 'إزالة' },
   dayOff: { en: 'Off', ar: 'إجازة' },
   useDefaults: { en: 'Use the default', ar: 'استخدم الافتراضي' },
-  applyToAvailability: { en: 'Also make these the bookable hours', ar: 'اجعلها أيضًا أوقات الحجز' },
-  applyHint: {
-    en: 'Trial, make-up and move pickers offer the bookable hours. Leave on unless this teacher is booked outside the shift.',
-    ar: 'تعرض أدوات حجز الحصص التجريبية والتعويضية والنقل أوقات الحجز. اتركه مفعّلًا ما لم يُحجز المعلم خارج الشيفت.',
-  },
-  applyLater: {
-    en: 'Bookable hours change at once, so for a teacher who already has hours they are set on the first day of this shift (Schedules tab). A teacher with no bookable hours yet gets this shift as their bookable hours now.',
-    ar: 'تتغير أوقات الحجز فورًا، لذا فهي تُضبط في أول يوم من هذا الشيفت للمعلم الذي لديه أوقات بالفعل (تبويب الجداول). أما المعلم الذي ليست لديه أوقات حجز بعد فيصبح هذا الشيفت أوقات حجزه الآن.',
+  informational: {
+    en: 'Shift hours are for planning only. They never limit booking: trials, make-ups and moves can be booked outside them. Bookable hours are the teacher\'s availability (Schedules tab); with none set, every day, all day.',
+    ar: 'ساعات الشيفت للتخطيط فقط ولا تقيّد الحجز: يمكن حجز الحصص التجريبية والتعويضية والنقل خارجها. أوقات الحجز هي إتاحة المعلم (تبويب الجداول)، وعند عدم تحديدها فكل يوم طوال اليوم.',
   },
   reason: { en: 'Reason (optional)', ar: 'السبب (اختياري)' },
   save: { en: 'Save', ar: 'حفظ' },

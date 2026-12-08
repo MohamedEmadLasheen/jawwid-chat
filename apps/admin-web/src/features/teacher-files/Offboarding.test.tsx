@@ -31,7 +31,6 @@ const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).b
 
 const SETUP: TeacherSetup = {
   signedIn: false,
-  supervisor: true,
   contact: true,
   payTerms: false,
   payoutAccount: false,
@@ -40,7 +39,7 @@ const SETUP: TeacherSetup = {
   availability: false,
   profile: false,
   payMatchesShift: true,
-  missing: 7,
+  missing: 6,
 }
 
 function file(over: Partial<TeacherFile> = {}): TeacherFile {
@@ -215,14 +214,15 @@ describe('Set-up checklist', () => {
     on('GET', /\/teacher-files\/t-1$/, () => json(file()))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files/t-1' })
     const card = await screen.findByRole('region', { name: 'Set-up checklist' })
-    expect(within(card).getByText('7 steps left')).toBeInTheDocument()
-    expect(within(within(card).getByText('Supervisor').closest('li')!).getByText('Done')).toBeInTheDocument()
+    expect(within(card).getByText('6 steps left')).toBeInTheDocument()
+    // A teacher has no single supervisor: the checklist has no such step.
+    expect(within(card).queryByText('Supervisor')).not.toBeInTheDocument()
     expect(within(within(card).getByText('Pay terms').closest('li')!).getByText('Not done')).toBeInTheDocument()
     expect(within(card).queryByText(/does not match/)).not.toBeInTheDocument()
   })
 
   it('says when the pay type and the shift category disagree; nothing when set up', async () => {
-    on('GET', /\/teacher-files\/t-1$/, () => json(file({ setup: { ...SETUP, payMatchesShift: false, missing: 8 } })))
+    on('GET', /\/teacher-files\/t-1$/, () => json(file({ setup: { ...SETUP, payMatchesShift: false, missing: 7 } })))
     const { unmount } = renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files/t-1' })
     const card = await screen.findByRole('region', { name: 'Set-up checklist' })
     expect(within(card).getByText('The pay type does not match the shift category (hourly pay goes with an hourly category).')).toBeInTheDocument()
@@ -275,67 +275,29 @@ describe('Give sign-in (#198), the code and the refresh', () => {
   })
 })
 
-describe('Unsupervised (plan §3.7)', () => {
+describe('No per-teacher supervisor', () => {
   const rows: TeacherSummary[] = [
-    { id: 't-1', name: 'Teacher One', isActive: true, studentCount: 0, openComplaints: 0, unsupervised: true },
-    { id: 't-2', name: 'Teacher Two', isActive: true, studentCount: 3, openComplaints: 0, unsupervised: false },
-    { id: 't-3', name: 'Teacher Three', isActive: false, studentCount: 0, openComplaints: 0, unsupervised: false },
+    { id: 't-1', name: 'Teacher One', isActive: true, studentCount: 0, openComplaints: 0 },
+    { id: 't-3', name: 'Teacher Three', isActive: false, studentCount: 0, openComplaints: 0 },
   ]
-  const offer = (supervisorChoice: 'any' | 'self_or_none') => ({ canAdd: true, supervisorChoice, supervisors: [], selfId: 'm-1' })
 
-  it('the Teachers manager: a count, a badge, a filter and a shortcut to assign a supervisor', async () => {
-    on('GET', /\/teacher-files$/, () => json({ access: { canEditPersonal: true, canWriteSupervision: true }, teachers: rows, onboarding: offer('any') }))
-    const user = userEvent.setup()
+  it('the roster has no "no supervisor" badge, filter or assign shortcut, for the manager or the super admin', async () => {
+    on('GET', /\/teacher-files$/, () => json({ access: { canEditPersonal: true, canWriteSupervision: true }, teachers: rows, onboarding: { canAdd: true, selfId: 'm-1' } }))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files' })
     const table = await screen.findByRole('table')
-    expect(within(within(table).getByText('Teacher One').closest('tr')!).getByText('No supervisor')).toBeInTheDocument()
-    expect(within(within(table).getByText('Teacher Two').closest('tr')!).queryByText('No supervisor')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^No supervisor\s*1$/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assign supervisor' })).toHaveAttribute('href', '/organization?tab=teachers')
-    await user.click(screen.getByRole('button', { name: /^No supervisor\s*1$/ }))
     expect(within(table).getByText('Teacher One')).toBeInTheDocument()
-    expect(within(table).queryByText('Teacher Two')).not.toBeInTheDocument()
-  })
-
-  it('a teacher supervisor sees the badge, but neither the count nor the shortcut', async () => {
-    on('GET', /\/teacher-files$/, () => json({ access: { canEditPersonal: false, canWriteSupervision: true }, teachers: rows, onboarding: offer('self_or_none') }))
-    renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 's-1', name: 'Supervisor One', role: 'admin' }), route: '/teachers/files' })
-    const table = await screen.findByRole('table')
-    expect(within(within(table).getByText('Teacher One').closest('tr')!).getByText('No supervisor')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^No supervisor/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/No supervisor/)).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Assign supervisor' })).not.toBeInTheDocument()
   })
 })
 
-describe('Unsupervised, for the super admin', () => {
-  it('the shortcut opens the Admin Portal\'s Organization on its Teachers tab', async () => {
-    on('GET', /\/teacher-files$/, () =>
-      json({
-        access: { canEditPersonal: true, canWriteSupervision: true },
-        teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, studentCount: 0, openComplaints: 0, unsupervised: true }],
-        onboarding: { canAdd: true, supervisorChoice: 'any', supervisors: [], selfId: 'o-1' },
-      }),
-    )
-    renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teachers' })
-    expect(await screen.findByRole('link', { name: 'Assign supervisor' })).toHaveAttribute('href', '/admin/teams?tab=teachers')
-  })
-})
-
 describe('the set-up checklist says how to finish each open step', () => {
-  it('the Teachers manager picks the supervisor right on the checklist; other steps open their place', async () => {
+  it('open steps open their place; there is no supervisor step', async () => {
     const user = userEvent.setup()
-    on('GET', /\/teacher-files\/t-1$/, () => json(file({ setup: { ...SETUP, supervisor: false, missing: 8 } })))
-    on('GET', /\/org\/teacher-assignments$/, () =>
-      json({ strictScope: false, unassigned: 1, teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, supervisor: null, assignedAt: null }], supervisors: [{ id: 's-1', name: 'Sara Supervisor' }] }),
-    )
-    on('POST', /\/org\/teachers\/t-1\/supervisor$/, () => json({ teacherId: 't-1', supervisorId: 's-1' }))
+    on('GET', /\/teacher-files\/t-1$/, () => json(file({ setup: { ...SETUP, missing: 6 } })))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files/t-1' })
     const card = await screen.findByRole('region', { name: 'Set-up checklist' })
-    const row = within(card).getByText('Supervisor').closest('li')!
-    await user.click(await within(row).findByRole('combobox', { name: 'Assign a supervisor' }))
-    await user.click(await screen.findByRole('option', { name: 'Sara Supervisor' }))
-    await waitFor(() => expect(calls('POST', /\/org\/teachers\/t-1\/supervisor$/)).toHaveLength(1))
-    expect(bodyOf(calls('POST', /\/org\/teachers\/t-1\/supervisor$/)[0]!)).toMatchObject({ supervisorId: 's-1' })
+    expect(within(card).queryByRole('combobox', { name: 'Assign a supervisor' })).not.toBeInTheDocument()
     // The leave allowance step opens the Leave tab.
     await user.click(within(within(card).getByText('Leave allowance for this year').closest('li')!).getByRole('button', { name: 'Open Leave' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /^Leave/, pressed: true })).toBeInTheDocument())

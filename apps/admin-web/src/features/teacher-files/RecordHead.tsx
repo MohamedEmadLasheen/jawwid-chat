@@ -5,7 +5,6 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Icon, type IconName } from '@/shared/components/Icon'
 import { MastFigures, type MastFigure } from '@/shared/components/PageHeader'
 import { useTeacherDetail } from '@/features/teachers/hooks'
-import { useTeacherAssignments } from '@/features/organization/hooks'
 import type { TeacherFile, TeacherSetup } from './api'
 import { T, useCopy, type Pair } from './copy'
 import { useCalendarDate } from './calendar'
@@ -75,14 +74,11 @@ export function RecordIdentity({
   )
 }
 
-/** "Active since September 2025, supervised by Ola Mahmoud, has not signed in yet" -- status and supervisor as one sentence. */
+/** "Active since September 2025, has not signed in yet" -- status as one sentence. A teacher has no single supervisor. */
 function useIdentitySentence(file: TeacherFile): ReactNode {
   const tx = useCopy()
   const { locale } = useI18n()
   const cal = useCalendarDate()
-  // The supervisor's name comes from the organization's teacher assignments, which only
-  // some roles may read; without it the sentence says only whether there is one.
-  const assignments = useTeacherAssignments(true)
   const t = file.teacher
   const joined = file.personal.joinedOn
   const parts: ReactNode[] = []
@@ -91,21 +87,6 @@ function useIdentitySentence(file: TeacherFile): ReactNode {
   } else {
     if (file.setup && file.setup.missing > 0) parts.push(tx(T.idInSetup))
     else parts.push(joined ? tx(T.idActiveSince, { date: cal.month(joined.slice(0, 7)) }) : tx(T.idActive))
-    const named = assignments.data?.teachers.find((a) => a.id === t.id)
-    if (named?.supervisor) {
-      const [before, after] = tx(T.idSupervisedBy, { name: '\u0000' }).split('\u0000')
-      parts.push(
-        <span key="sup" className="tf-nowrap">
-          {before}
-          <strong className="tf-head__person">
-            <bdi>{named.supervisor.name}</bdi>
-          </strong>
-          {after}
-        </span>,
-      )
-    } else if (named ? true : file.setup ? !file.setup.supervisor : false) {
-      parts.push(tx(T.idNoSupervisor))
-    }
     const status = file.signIn?.status
     if (status === 'provisioned') parts.push(tx(T.idNotSignedIn))
     else if (status === 'none') parts.push(tx(T.idNoSignIn))
@@ -190,7 +171,6 @@ export function RecordHighlights({ file, onTab }: { file: TeacherFile; onTab: (t
 
 export const SETUP_KEYS = [
   ['signedIn', T.todoSignedIn],
-  ['supervisor', T.todoSupervisor],
   ['contact', T.todoContact],
   ['payTerms', T.todoPayTerms],
   ['payoutAccount', T.todoPayoutAccount],

@@ -1110,23 +1110,20 @@ export class WhiteboardService {
 
   /**
    * §10 1b: the staff member's basis for reading this teacher's boards, or 404.
-   * chat.staff_supervised_teacher_ids is exactly the owner's four roles in
-   * both states of the PD-35 switch (TeacherScopeService.covers is
-   * department-wide while it is off: never used here).
+   * chat.staff_supervised_teacher_ids: the Teachers department (a teacher has no
+   * single supervisor), the Teachers manager and the super admin.
    */
   private async readerBasis(db: Tx | PrismaService, actor: Actor, teacherId: string): Promise<Basis> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) throw notFound();
-    const [row] = await db.$queryRaw<Array<{ reaches: boolean; manager: boolean; assigned: boolean }>>`
+    const [row] = await db.$queryRaw<Array<{ reaches: boolean; manager: boolean }>>`
       SELECT EXISTS (SELECT 1 FROM chat.staff_supervised_teacher_ids(${actor.actorId}::uuid, now()) t WHERE t = ${teacherId}::uuid) AS reaches,
              EXISTS (SELECT 1 FROM chat.department d
                       WHERE d.kind = 'teachers' AND d.manager_id = ${actor.actorId}::uuid
-                        AND d.organization_id = ${actor.organizationId}::uuid) AS manager,
-             EXISTS (SELECT 1 FROM chat.teacher_supervisor_assignment a
-                      WHERE a.teacher_id = ${teacherId}::uuid AND a.supervisor_id = ${actor.actorId}::uuid) AS assigned`;
+                        AND d.organization_id = ${actor.organizationId}::uuid) AS manager`;
     if (!row?.reaches) throw notFound();
     if (actor.staffRole === StaffRole.SUPER_ADMIN) return 'super_admin';
     if (row.manager) return 'teachers_manager';
-    return row.assigned ? 'supervisor' : 'backup';
+    return 'supervisor';
   }
 
   // ---------------------------------------------------------------------------

@@ -126,16 +126,8 @@ async function mayReward(teacher: string, actor: { actorId?: string; staffId?: s
 beforeAll(async () => {
   await g.prisma.$connect();
 });
-let strictScopeBefore: unknown;
-beforeAll(async () => {
-  const [row] = await g.prisma.$queryRaw<Array<{ value: unknown }>>`select value from chat.config where key = 'teacher_supervisor.strict_scope'`;
-  strictScopeBefore = row?.value;
-});
 afterAll(async () => {
   await setConfig('rewards.enabled', false);
-  // Other suites read the PD-35 switch: put it back as it was.
-  if (strictScopeBefore === undefined) await g.prisma.$executeRawUnsafe(`delete from chat.config where key = 'teacher_supervisor.strict_scope'`);
-  else await setConfig('teacher_supervisor.strict_scope', strictScopeBefore);
   await g.prisma.$disconnect();
 });
 beforeEach(async () => {
@@ -292,7 +284,7 @@ describe('the tally and its badges (PR-5)', () => {
     });
   });
 
-  it('the report\'s tally: the teacher, the family and the staff who supervise the teacher (strict, whatever the PD-35 switch says) -- a parent of ANOTHER family and another teacher get 404', async () => {
+  it('the report\'s tally: the teacher, the family and the Teachers manager and the super admin (a child rewards are not the whole team) -- a parent of ANOTHER family and another teacher get 404', async () => {
     const l = await lesson();
     await rewards.give(s.teacherId, s.learnerId, star(l));
     expect((await rewards.forLesson(s.teacherId, l)).stars).toBe(1);
@@ -307,14 +299,9 @@ describe('the tally and its badges (PR-5)', () => {
     for (const who of [outsider, s.unrelatedTeacherId, s.newTeacherId]) {
       await expect(rewards.forLesson(who, l)).rejects.toMatchObject({ status: 404 });
     }
-    // Staff reach is strict whatever TEACHER_SUPERVISOR_STRICT_SCOPE says: staff
-    // who supervise no teacher are told there is no such lesson -- with the
-    // department-wide switch on or off.
-    for (const strict of [false, true]) {
-      await setConfig('teacher_supervisor.strict_scope', strict);
-      await expect(rewards.forLesson(s.ownerId, l)).rejects.toMatchObject({ status: 404 });
-    }
-    // A Teachers supervisor: only once assigned this teacher -- again either way.
+    // Staff who are not in the Teachers department are told there is no such lesson.
+    await expect(rewards.forLesson(s.ownerId, l)).rejects.toMatchObject({ status: 404 });
+    // A Teachers team member who is not the manager: a child's rewards stay manager/super admin only.
     const manager = randomUUID();
     const supervisor = randomUUID();
     await g.prisma.$executeRawUnsafe(
@@ -328,19 +315,8 @@ describe('the tally and its badges (PR-5)', () => {
       `insert into chat.department_member (staff_id, organization_id, department_id, position) values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
       supervisor, dept,
     );
-    for (const strict of [false, true]) {
-      await setConfig('teacher_supervisor.strict_scope', strict);
-      await expect(rewards.forLesson(supervisor, l)).rejects.toMatchObject({ status: 404 });
-    }
-    await g.prisma.$executeRawUnsafe(
-      `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-      s.teacherId, supervisor,
-    );
-    for (const strict of [false, true]) {
-      await setConfig('teacher_supervisor.strict_scope', strict);
-      expect((await rewards.forLesson(supervisor, l)).stars).toBe(1);
-    }
-    // The Teachers manager supervises every teacher.
+    await expect(rewards.forLesson(supervisor, l)).rejects.toMatchObject({ status: 404 });
+    // The Teachers manager reaches every teacher's learners.
     expect((await rewards.forLesson(manager, l)).stars).toBe(1);
     const superAdmin = randomUUID();
     await g.prisma.$transaction(async (tx) => {

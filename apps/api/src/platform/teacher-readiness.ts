@@ -13,8 +13,6 @@ export interface TeacherReadiness {
   setupIncomplete: boolean;
   /** No login yet, or a login that has never been used. */
   notSignedIn: boolean;
-  /** No live primary supervisor: the Teachers Manager covers them (§3.7). */
-  noSupervisor: boolean;
   /** Suspended through Accounts (G8): temporary, so a warning too. */
   loginSuspended: boolean;
 }
@@ -32,7 +30,6 @@ export async function teacherReadiness(prisma: PrismaService, teacherIds: string
       {
         setupIncomplete: Object.values(r.state).some((done) => done === false),
         notSignedIn: r.status === null || r.status === 'provisioned',
-        noSupervisor: r.state.supervisor === false,
         loginSuspended: r.status === 'suspended',
       },
     ]),

@@ -219,7 +219,7 @@ describe('lesson reports', () => {
     expect(tiles.find((t) => t.key === 'tasks.team_open')?.count).toBe((await tasks.list(tmgr, { view: 'team' })).items.length);
   });
 
-  it('a lesson the teacher missed withdraws the report task (it stays until acknowledged) and raises the violation decision for their supervisor', async () => {
+  it('a lesson the teacher missed withdraws the report task (it stays until acknowledged) and raises the violation decision for the Teachers manager', async () => {
     const lesson = await pastLesson(3_600_000);
     await tasks.sweep();
     const id = (await taskFor(`lesson_report:${lesson}`)) as string;
@@ -236,7 +236,7 @@ describe('lesson reports', () => {
     const [v] = await g.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.teacher_violation WHERE lesson_id = ${lesson}::uuid`;
     const vt = await taskFor(`violation_decision:${v.id}`);
     expect(vt).toBeDefined();
-    expect((await tasks.get(tsupA, vt as string)).assignee).toEqual(staff(tsupA));
+    expect((await tasks.get(tmgr, vt as string)).assignee).toEqual(staff(tmgr));
   });
 
   it('a violation whose lesson was corrected away is withdrawn, and never raised once corrected (PD-15)', async () => {
@@ -251,7 +251,7 @@ describe('lesson reports', () => {
                    outcome_by_kind = 'staff', outcome_at = now() where id = $1::uuid`, id, tmgr),
     ]);
     await correct(lesson);
-    expect(await tasks.get(tsupA, vt)).toMatchObject({ state: 'open', sourceState: 'withdrawn' });
+    expect(await tasks.get(tmgr, vt)).toMatchObject({ state: 'open', sourceState: 'withdrawn' });
 
     // Corrected before any task was raised: the sweep raises none.
     await setSince('violation_decision', '2999-01-01T00:00:00Z');
@@ -277,9 +277,9 @@ describe('lesson reports', () => {
              where id = $1::uuid`, lesson, to, note, tmgr),
     ]);
     await correct('teacher_no_show', 'admin_cancelled', 'the teacher was there');
-    expect((await tasks.get(tsupA, vt)).sourceState).toBe('withdrawn');
+    expect((await tasks.get(tmgr, vt)).sourceState).toBe('withdrawn');
     await correct('admin_cancelled', 'teacher_no_show', null);
-    expect(await tasks.get(tsupA, vt)).toMatchObject({ state: 'open', sourceState: 'pending' });
+    expect(await tasks.get(tmgr, vt)).toMatchObject({ state: 'open', sourceState: 'pending' });
     expect((await history(vt)).map((e) => e[0])).toEqual(['created', 'source_withdrawn', 'source_restored']);
   });
 
@@ -333,13 +333,13 @@ describe('corrections and rulings', () => {
     expect((await tasks.get(sa, id)).assignee).toEqual({ kind: 'teacher', id: s.newTeacherId });
   });
 
-  it('a late-apology ruling is the teacher\'s supervisor\'s task, completed by the ruling', async () => {
+  it('a late-apology ruling is the Teachers manager\'s task, completed by the ruling', async () => {
     const lesson = await pastLesson(HOUR);
     await exec(`insert into chat.lesson_ruling (organization_id, lesson_id, kind, opened_by_kind, opened_by, reason)
                 values (chat.default_organization_id(), $1::uuid, 'late_apology', 'staff', $2::uuid, 'the family wrote late')`, lesson, tsupA);
     const [r] = await g.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.lesson_ruling WHERE lesson_id = ${lesson}::uuid`;
     const id = (await taskFor(`lesson_ruling:${r.id}`)) as string;
-    expect((await tasks.get(tsupA, id)).assignee).toEqual(staff(tsupA));
+    expect((await tasks.get(tmgr, id)).assignee).toEqual(staff(tmgr));
     await exec(`update chat.lesson_ruling set decision = 'excused', decided_by = $2::uuid where id = $1::uuid`, r.id, tmgr);
     expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', closedBy: { id: tmgr } });
   });
@@ -356,12 +356,12 @@ describe('leave requests', () => {
     return id;
   };
 
-  it('a request raises the decision for the teacher\'s supervisor at once; High when the leave starts within 3 days', async () => {
+  it('a request raises the decision for the Teachers manager at once; High when the leave starts within 3 days', async () => {
     const soon = await insertLeave(2);
     const id = (await taskFor(`leave_decision:${soon}`)) as string;
-    expect(await tasks.get(tsupA, id)).toMatchObject({ assignee: staff(tsupA), manualPriority: 'high', source: { type: 'leave_decision' } });
+    expect(await tasks.get(tmgr, id)).toMatchObject({ assignee: staff(tmgr), manualPriority: 'high', source: { type: 'leave_decision' } });
     const later = await insertLeave(20);
-    expect((await tasks.get(tsupA, (await taskFor(`leave_decision:${later}`)) as string)).manualPriority).toBe('medium');
+    expect((await tasks.get(tmgr, (await taskFor(`leave_decision:${later}`)) as string)).manualPriority).toBe('medium');
   });
 
   it('is completed by the decision, by the person who decided', async () => {
@@ -371,11 +371,11 @@ describe('leave requests', () => {
     expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', outcome: 'done', closedBy: { id: tmgr } });
   });
 
-  it('withdrawn by the teacher: the task stays, marked, for the supervisor to acknowledge', async () => {
+  it('withdrawn by the teacher: the task stays, marked, for the Teachers manager to acknowledge', async () => {
     const req = await insertLeave(20);
     const id = (await taskFor(`leave_decision:${req}`)) as string;
     await exec(`update chat.teacher_leave_request set state = 'withdrawn', ended_by = $2::uuid where id = $1::uuid`, req, s.teacherId);
-    expect(await tasks.get(tsupA, id)).toMatchObject({ state: 'open', sourceState: 'withdrawn' });
+    expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'open', sourceState: 'withdrawn' });
   });
 
   it('with nobody to assign it to, the request is recorded once and retried later, not every minute', async () => {

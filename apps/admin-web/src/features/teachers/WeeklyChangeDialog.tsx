@@ -133,6 +133,8 @@ function WeeklyEditor({
     ? ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
     : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   const waitingTimes = (data.requestedTimes ?? []).map((r) => `${WEEKDAY[r.weekday - 1] ?? r.weekday} ${r.start}`)
+  // Why they wait, said once per distinct reason (the server's words: they name what to set or what is in the way).
+  const waitingReasons = [...new Set((data.requestedTimes ?? []).map((r) => r.reason).filter((x): x is string => !!x))]
 
   /** The options a row may take: free, and not another row's time. */
   const optionsFor = (row: Row) => {
@@ -165,6 +167,12 @@ function WeeklyEditor({
       {waitingTimes.length > 0 && (
         <div className="banner banner--info" role="status" data-testid="requested-times-waiting">
           {tx(O.requestedWaiting).replace('{times}', waitingTimes.join(' · '))}
+          {waitingReasons.length > 0 && (
+            <span data-testid="requested-times-reason">
+              {' '}
+              {tx(O.requestedWhy)} {waitingReasons.join(' · ')}
+            </span>
+          )}
         </div>
       )}
       <h3 className="ts-subtitle">{tx(O.currentTimes)}</h3>
@@ -215,6 +223,7 @@ function WeeklyEditor({
               {editing === r.id && s !== 'removed' && (
                 <WeeklySlotPicker
                   options={optionsFor(r)}
+                  familyZone={data.familyTimeZone}
                   value={r.next ?? (r.original ? { weekday: r.original.weekday, start: r.original.start } : null)}
                   onChange={(o) => {
                     set(r.id, { next: o })

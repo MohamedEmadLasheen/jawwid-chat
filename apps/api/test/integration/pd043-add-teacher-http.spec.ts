@@ -159,11 +159,11 @@ afterAll(async () => {
 describe('1. POST /teachers', () => {
   it('the Teachers manager adds a teacher; the code comes back once; the teacher signs in with it', async () => {
     const address = email('a');
-    const r = await add(m.teachersManager.subject, { email: address, phone: '+20 100 555 0001', supervisorId: m.teacherSupervisors[0]!.id });
+    const r = await add(m.teachersManager.subject, { email: address, phone: '+20 100 555 0001' });
     expect(r.status).toBe(201);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(r.json).toMatchObject({
-      teacher: { id: expect.any(String), name: 'QA Added Teacher', supervisorId: m.teacherSupervisors[0]!.id },
+      teacher: { id: expect.any(String), name: 'QA Added Teacher' },
       signIn: address,
       firstLogin: { code: expect.stringMatching(/^[0-9]{6}$/), expiresAt: expect.any(String), emailed: false },
     });
@@ -175,14 +175,13 @@ describe('1. POST /teachers', () => {
     expect((await app.get(AuthService).login(address, '1234')).accessToken).toEqual(expect.any(String));
   });
 
-  it('a teacher supervisor adds for themselves ("self") or with no supervisor; never for a colleague', async () => {
+  it('a team supervisor adds a teacher; a teacher has no supervisor, so there is none to name or return', async () => {
     const me = m.teacherSupervisors[0]!;
-    const mine = await add(me.subject, { email: email('b'), supervisorId: 'self' });
-    expect([mine.status, mine.json.teacher?.supervisorId]).toEqual([201, me.id]);
-    const none = await add(me.subject, { email: email('c'), supervisorId: null });
-    expect([none.status, none.json.teacher?.supervisorId]).toEqual([201, null]);
-    const colleague = await add(me.subject, { email: email('d'), supervisorId: m.teacherSupervisors[1]!.id });
-    expect([colleague.status, colleague.code]).toEqual([403, 'COMM.TEACHER_ONBOARDING_DENIED']);
+    const r = await add(me.subject, { email: email('b') });
+    expect(r.status).toBe(201);
+    expect(r.json.teacher).not.toHaveProperty('supervisorId');
+    const [row] = await g.prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.teacher_supervisor_assignment WHERE teacher_id = ${r.json.teacher.id as string}::uuid`;
+    expect(row!.n).toBe(0);
   });
 
   it('nobody outside the Teachers department adds a teacher', async () => {
@@ -269,52 +268,38 @@ describe('2. gate P2-7: one transaction', () => {
 });
 
 describe('3. gate P2-5: a sign-in already in use', () => {
-  it('another organization, this organization\'s parent, a teacher out of reach: one identical answer', async () => {
+  it('another organization or this organization\'s parent: one identical answer; a teacher of this academy is named to the team', async () => {
     const other = randomUUID();
     await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${other}'::uuid, '${SLUG}${other.slice(0, 8)}', 'PD-43 other academy')`);
     const foreign = await g.prisma.account.create({ data: { organizationId: other, subject: `elsewhere@${OTHER_DOMAIN}`, kind: 'family', status: 'active', isActive: true } });
-
-    // A teacher out of the second supervisor's reach under strict scope.
-    const theirs = await add(m.teacherSupervisors[0]!.subject, { email: email('l'), supervisorId: 'self' });
+    const theirs = await add(m.teacherSupervisors[0]!.subject, { email: email('l') });
     expect(theirs.status).toBe(201);
 
-    await strict(true);
-    try {
-      const answers = [];
-      for (const taken of [foreign.subject, m.families[0]!.parent.subject, theirs.json.signIn as string]) {
-        const r = await add(m.teacherSupervisors[1]!.subject, { email: taken.toUpperCase(), supervisorId: 'self' });
-        answers.push({ status: r.status, code: r.code, body: r.json });
-        expect(r.text).not.toMatch(/elsewhere|parent|QA Added Teacher|family|organization/i);
-      }
-      expect(answers[0]).toMatchObject({ status: 409, code: 'COMM.TEACHER_EMAIL_UNAVAILABLE' });
-      expect(answers[1]).toEqual(answers[0]);
-      expect(answers[2]).toEqual(answers[0]);
+    const answers = [];
+    for (const taken of [foreign.subject, m.families[0]!.parent.subject]) {
+      const r = await add(m.teacherSupervisors[1]!.subject, { email: taken.toUpperCase() });
+      answers.push({ status: r.status, code: r.code, body: r.json });
+      expect(r.text).not.toMatch(/elsewhere|parent|QA Added Teacher|family|organization/i);
+    }
+    expect(answers[0]).toMatchObject({ status: 409, code: 'COMM.TEACHER_EMAIL_UNAVAILABLE' });
+    expect(answers[1]).toEqual(answers[0]);
 
-      // The Teachers manager reaches every teacher: that one is named.
-      const named = await add(m.teachersManager.subject, { email: theirs.json.signIn });
+    // Every team member reaches every teacher (no single supervisor): that one is named, to the other supervisor too.
+    for (const who of [m.teachersManager, m.teacherSupervisors[1]!]) {
+      const named = await add(who.subject, { email: theirs.json.signIn });
       expect([named.status, named.code]).toEqual([409, 'COMM.TEACHER_ALREADY_ADDED']);
       expect(named.json.error?.detail).toEqual({ teacher: { id: theirs.json.teacher.id, name: 'QA Added Teacher' } });
-    } finally {
-      await strict(false);
     }
   });
 
-  it('a contact on the file of a teacher out of reach is the same answer as an e-mail out of reach', async () => {
-    const theirs = await add(m.teacherSupervisors[0]!.subject, { email: email('u'), phone: '+20 122 333 4445', supervisorId: 'self' });
+  it('a contact on a teacher\'s file is named to any team member', async () => {
+    const theirs = await add(m.teacherSupervisors[0]!.subject, { email: email('u'), phone: '+20 122 333 4445' });
     expect(theirs.status).toBe(201);
-    await strict(true);
-    try {
-      const byPhone = await add(m.teacherSupervisors[1]!.subject, { email: email('v'), phone: '+201223334445', supervisorId: 'self' });
-      const byEmail = await add(m.teacherSupervisors[1]!.subject, { email: m.families[0]!.parent.subject, supervisorId: 'self' });
-      expect({ status: byPhone.status, body: byPhone.json }).toEqual({ status: byEmail.status, body: byEmail.json });
-      expect(byPhone.code).toBe('COMM.TEACHER_EMAIL_UNAVAILABLE');
-    } finally {
-      await strict(false);
+    for (const who of [m.teacherSupervisors[1]!, m.teachersManager]) {
+      const named = await add(who.subject, { email: email('w'), phone: '+201223334445' });
+      expect([named.status, named.code]).toEqual([409, 'COMM.TEACHER_CONTACT_TAKEN']);
+      expect(named.json.error?.detail).toEqual({ teacher: { id: theirs.json.teacher.id, name: 'QA Added Teacher' } });
     }
-    // A teacher the caller reaches is named.
-    const named = await add(m.teachersManager.subject, { email: email('w'), phone: '+20 122 333 4445' });
-    expect([named.status, named.code]).toEqual([409, 'COMM.TEACHER_CONTACT_TAKEN']);
-    expect(named.json.error?.detail).toEqual({ teacher: { id: theirs.json.teacher.id, name: 'QA Added Teacher' } });
   });
 
   it('there is no e-mail-check endpoint', async () => {
@@ -345,9 +330,9 @@ describe('4. POST /teachers/:id/first-login-code (owner: "E-mail only; managers 
     expect([after.status, after.code]).toEqual([409, 'COMM.TEACHER_ALREADY_SIGNED_IN']);
   });
 
-  it('the CURRENT supervisor reissues but never sees the code: it is e-mailed, or they are told to ask the Manager', async () => {
+  it('a team supervisor reissues but never sees the code: it is e-mailed, or they are told to ask the Manager', async () => {
     const me = m.teacherSupervisors[0]!;
-    const r = await add(m.teachersManager.subject, { email: email('n'), supervisorId: me.id });
+    const r = await add(m.teachersManager.subject, { email: email('n') });
     mailer.available = true;
     try {
       const sent = await reissue(me.subject, r.json.teacher.id);
@@ -361,20 +346,14 @@ describe('4. POST /teachers/:id/first-login-code (owner: "E-mail only; managers 
     expect(unsent.json.firstLogin).toEqual({ expiresAt: expect.any(String), emailed: false });
   });
 
-  it('a FORMER supervisor, the one who added it, or one out of reach: 404, before any other answer', async () => {
+  it('any team member reissues for any teacher; outside the department 403; an unknown teacher 404', async () => {
     const [a, b] = [m.teacherSupervisors[0]!, m.teacherSupervisors[1]!];
-    // Added by a with themselves, then handed to b: a no longer reissues.
-    const moved = await add(a.subject, { email: email('o'), supervisorId: 'self' });
-    await assign(moved.json.teacher.id, b.id);
-    expect(await reissue(a.subject, moved.json.teacher.id)).toMatchObject({ status: 404, code: 'COMM.TEACHER_FILE_NOT_FOUND' });
-    expect((await reissue(b.subject, moved.json.teacher.id)).status).toBe(201);
-    // Added by a with no supervisor: having added it is not enough.
-    const none = await add(a.subject, { email: email('p'), supervisorId: null });
-    expect(await reissue(a.subject, none.json.teacher.id)).toMatchObject({ status: 404, code: 'COMM.TEACHER_FILE_NOT_FOUND' });
-    // Out of reach AND already signed in: still 404, never the 409 that would tell.
-    expect(await reissue(a.subject, m.teachers[9]!.id)).toMatchObject({ status: 404, code: 'COMM.TEACHER_FILE_NOT_FOUND' });
-    // Outside the department, or an unknown teacher.
-    const ops = await reissue(m.supervisors[0]!.subject, moved.json.teacher.id);
+    const added = await add(a.subject, { email: email('o') });
+    expect((await reissue(a.subject, added.json.teacher.id)).status).toBe(201);
+    expect((await reissue(b.subject, added.json.teacher.id)).status).toBe(201);
+    // Already signed in: the same answer for the whole team.
+    expect(await reissue(a.subject, m.teachers[9]!.id)).toMatchObject({ status: 409, code: 'COMM.TEACHER_ALREADY_SIGNED_IN' });
+    const ops = await reissue(m.supervisors[0]!.subject, added.json.teacher.id);
     expect([ops.status, ops.code]).toEqual([403, 'COMM.TEACHER_ONBOARDING_DENIED']);
     expect(await reissue(m.teachersManager.subject, randomUUID())).toMatchObject({ status: 404, code: 'COMM.TEACHER_FILE_NOT_FOUND' });
   });
@@ -443,21 +422,22 @@ describe('6. G2: the e-mail', () => {
 describe('5. GET /teacher-files offers the form', () => {
   it('tells each reader what they may do', async () => {
     const manager = await http(m.teachersManager.subject, 'GET', '/teacher-files');
-    expect(manager.json.onboarding).toMatchObject({ canAdd: true, supervisorChoice: 'any' });
-    expect(manager.json.onboarding.supervisors.map((s: { id: string }) => s.id).sort()).toEqual(m.teacherSupervisors.map((s) => s.id).sort());
+    expect(manager.json.onboarding).toMatchObject({ canAdd: true });
+    expect(manager.json.onboarding).not.toHaveProperty('supervisorChoice');
+    expect(manager.json.onboarding).not.toHaveProperty('supervisors');
     const supervisor = await http(m.teacherSupervisors[0]!.subject, 'GET', '/teacher-files');
-    expect(supervisor.json.onboarding).toEqual({ canAdd: true, supervisorChoice: 'self_or_none', supervisors: [], selfId: m.teacherSupervisors[0]!.id });
+    expect(supervisor.json.onboarding).toEqual({ canAdd: true, selfId: m.teacherSupervisors[0]!.id });
 
   });
 
   it('a Teacher File says whether its sign-in waits and who may send a new code', async () => {
-    const r = await add(m.teachersManager.subject, { email: email('x'), supervisorId: m.teacherSupervisors[0]!.id });
+    const r = await add(m.teachersManager.subject, { email: email('x') });
     const id = r.json.teacher.id as string;
     const as = async (subject: string) => (await http(subject, 'GET', `/teacher-files/${id}`)).json.signIn;
     expect(await as(m.teachersManager.subject)).toEqual({ status: 'provisioned', canSendCode: true, canGive: false, canChange: true });
     expect(await as(m.teacherSupervisors[0]!.subject)).toEqual({ status: 'provisioned', canSendCode: true, canGive: false, canChange: true });
-    // Strict scope off, the other supervisor reads the file but is not the current supervisor.
-    expect(await as(m.teacherSupervisors[1]!.subject)).toEqual({ status: 'provisioned', canSendCode: false, canGive: false, canChange: false });
+    // Every team member alike: a teacher has no single supervisor.
+    expect(await as(m.teacherSupervisors[1]!.subject)).toEqual({ status: 'provisioned', canSendCode: true, canGive: false, canChange: true });
     expect((await http(m.teachersManager.subject, 'GET', `/teacher-files/${m.teachers[0]!.id}`)).json.signIn).toEqual({ status: 'active', canSendCode: false, canGive: false, canChange: false });
   });
 });
@@ -488,19 +468,13 @@ describe('7. the same name as an active teacher (plan §3.4): a warning the adde
     expect(again.status).toBe(201);
   });
 
-  it('a teacher out of the adder\'s reach is never named, and no warning hints at one', async () => {
-    await strict(true);
-    try {
-      const theirs = await add(m.teacherSupervisors[0]!.subject, { name: 'QA Scoped Name', email: email('sn'), supervisorId: 'self', confirmSimilarName: undefined });
-      expect(theirs.status).toBe(201);
-      const mine = await add(m.teacherSupervisors[1]!.subject, { name: 'QA Scoped Name', email: email('sn'), supervisorId: 'self', confirmSimilarName: undefined });
-      expect(mine.status).toBe(201);
-      // The Teachers manager sees both.
-      const manager = await add(m.teachersManager.subject, { name: 'QA Scoped Name', email: email('sn'), confirmSimilarName: undefined });
-      expect(manager.code).toBe('COMM.TEACHER_SIMILAR_NAME');
-      expect((manager.json.error?.detail as { teachers: unknown[] }).teachers).toHaveLength(2);
-    } finally {
-      await strict(false);
-    }
+  it('every team member is warned about every same-named teacher (no single supervisor)', async () => {
+    const theirs = await add(m.teacherSupervisors[0]!.subject, { name: 'QA Scoped Name', email: email('sn'), confirmSimilarName: undefined });
+    expect(theirs.status).toBe(201);
+    const other = await add(m.teacherSupervisors[1]!.subject, { name: 'QA Scoped Name', email: email('sn'), confirmSimilarName: undefined });
+    expect(other.code).toBe('COMM.TEACHER_SIMILAR_NAME');
+    expect((other.json.error?.detail as { teachers: unknown[] }).teachers).toHaveLength(1);
+    const manager = await add(m.teachersManager.subject, { name: 'QA Scoped Name', email: email('sn'), confirmSimilarName: undefined });
+    expect(manager.code).toBe('COMM.TEACHER_SIMILAR_NAME');
   });
 });

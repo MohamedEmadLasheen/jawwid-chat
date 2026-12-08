@@ -159,27 +159,15 @@ describe('1. POST /teachers/:id/sign-in', () => {
     expect((await g.prisma.teacherFile.findUniqueOrThrow({ where: { teacherId: id } })).email).toBe(before);
   });
 
-  it('a teacher supervisor gives a login only to their CURRENT teacher, and never sees the code (department head, #198)', async () => {
-    const mine = await legacyTeacher();
-    await g.prisma.$executeRaw`INSERT INTO chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id, assigned_by, reason)
-      VALUES (${mine}::uuid, ${orgId}::uuid, ${m.teacherSupervisors[0]!.id}::uuid, ${m.teachersManager.id}::uuid, 'spec')`;
-    const theirs = await legacyTeacher();
-    // Not their teacher: out of reach, strict scope on or off.
-    for (const on of [false, true]) {
-      await strict(on);
-      try {
-        const refused = await give(m.teacherSupervisors[0]!.subject, theirs, { email: email('c') });
-        expect([on, refused.status, refused.code]).toEqual([on, 404, 'COMM.TEACHER_FILE_NOT_FOUND']);
-      } finally {
-        await strict(false);
-      }
+  it('any team supervisor gives a login to any teacher, and never sees the code (no single supervisor)', async () => {
+    for (const who of [m.teacherSupervisors[0]!, m.teacherSupervisors[1]!]) {
+      const target = await legacyTeacher();
+      const r = await give(who.subject, target, { email: email('d') });
+      expect(r.status).toBe(201);
+      expect(r.json.firstLogin).toEqual({ expiresAt: expect.any(String), emailed: false });
+      expect(r.text).not.toMatch(/"code"/);
+      expect((await g.prisma.teacher.findUniqueOrThrow({ where: { id: target }, include: { account: true } })).account?.status).toBe('provisioned');
     }
-    // Their teacher: the login is given, the code e-mailed, never shown to them.
-    const r = await give(m.teacherSupervisors[0]!.subject, mine, { email: email('d') });
-    expect(r.status).toBe(201);
-    expect(r.json.firstLogin).toEqual({ expiresAt: expect.any(String), emailed: false });
-    expect(r.text).not.toMatch(/"code"/);
-    expect((await g.prisma.teacher.findUniqueOrThrow({ where: { id: mine }, include: { account: true } })).account?.status).toBe('provisioned');
   });
 });
 
@@ -260,8 +248,8 @@ describe('4. the Teacher File tells the page', () => {
       canGive: false,
       canChange: false,
     });
-    // A supervisor gives a login only to their CURRENT teacher, strict scope on or off.
-    expect((await http(m.teacherSupervisors[0]!.subject, 'GET', `/teacher-files/${none}`)).json.signIn.canGive).toBe(false);
+    // Any team supervisor may give a login (no single supervisor).
+    expect((await http(m.teacherSupervisors[0]!.subject, 'GET', `/teacher-files/${none}`)).json.signIn.canGive).toBe(true);
     await strict(true);
     try {
       expect((await http(m.teachersManager.subject, 'GET', `/teacher-files/${none}`)).json.signIn.canGive).toBe(true);

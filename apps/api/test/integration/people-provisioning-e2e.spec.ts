@@ -418,9 +418,9 @@ describe('E. the first real action of each remaining role', () => {
     expect(back.status).toBe(201);
   });
 
-  it('the Teachers manager assigns a teacher to a supervisor of their department', async () => {
+  it('there is no per-teacher supervisor to assign: the route is gone, the whole Teachers team reaches the teacher', async () => {
     const r = await as(teachersMgr, 'POST', `/org/teachers/${teacher.id}/supervisor`, { supervisorId: teachersSup.staffId });
-    expect({ status: r.status, code: r.code, json: r.json }).toEqual({ status: 201, code: undefined, json: r.json });
+    expect(r.status).toBe(404);
   });
 
   it('the substitute: a backup link is made, activated, and ended by the Operations manager', async () => {
@@ -527,7 +527,7 @@ describe('G. the lifecycle: suspend, reactivate, anonymise', () => {
     expect((await as(owner, 'POST', `/admin/staff-accounts/${target.staffId}/erase`, { reason: 'again' })).status).toBe(200);
   });
 
-  it('a person who still holds work is refused, naming it: a seat, children, teachers, a backup link', async () => {
+  it('a person who still holds work is refused, naming it: a seat, children, a backup link', async () => {
     const seat = await as(owner, 'POST', `/admin/staff-accounts/${ops.staffId}/erase`, { reason: 'people e2e' });
     expect({ status: seat.status, code: seat.code, blocked: seat.json.error?.detail?.blocked, json: seat.json }).toEqual({
       status: 409, code: CommErrorCode.STAFF_ACCOUNT_CONFLICT, blocked: ['department_manager'], json: seat.json,
@@ -535,11 +535,9 @@ describe('G. the lifecycle: suspend, reactivate, anonymise', () => {
     const kids = await as(owner, 'POST', `/admin/staff-accounts/${opsSup.staffId}/erase`, { reason: 'people e2e' });
     expect(kids.status).toBe(409);
     expect(kids.json.error.detail.blocked).toEqual(expect.arrayContaining(['supervised_children']));
-    const teachers = await as(owner, 'POST', `/admin/staff-accounts/${teachersSup.staffId}/erase`, { reason: 'people e2e' });
-    expect(teachers.status).toBe(409);
-    expect(teachers.json.error.detail.blocked).toEqual(expect.arrayContaining(['supervised_teachers']));
+    // A teacher has no single supervisor, so holding teachers blocks nothing any more (2026-12-07).
     // Nothing was written by a refused close.
-    for (const who of [ops, opsSup, teachersSup]) {
+    for (const who of [ops, opsSup]) {
       expect(await g.prisma.staff.findUniqueOrThrow({ where: { id: who.staffId! } })).toMatchObject({ isActive: true });
       expect(await g.prisma.staff.findUniqueOrThrow({ where: { id: who.staffId! } })).not.toMatchObject({ name: 'Deleted user' });
     }
