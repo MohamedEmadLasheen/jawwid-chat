@@ -2,12 +2,12 @@
  * PD-47 PR-6c -- tasks for the Teachers department's decisions (plan §3.6,
  * department head 2026-10-29). The records that already exist decide them.
  *
- *   complaint        a PD-26 complaint: the teacher's supervisor's (else the
- *                    Teachers manager's); done by its complaint_resolution
+ *   complaint        a PD-26 complaint: the Teachers manager's (a teacher has
+ *                    no single supervisor, 2026-12-07); done by its complaint_resolution
  *   feedback         a parent's praise or suggestion: as complaint; done when
  *                    it is resolved (a parent's complaint is a complaint)
- *   schedule_change  a family's request for new times: the child's teacher's
- *                    supervisor's; done when decided, withdrawn with it
+ *   schedule_change  a family's request for new times: the Teachers
+ *                    manager's; done when decided, withdrawn with it
  *   makeup_owed      a lesson its teacher missed, by the supervisor follow-up's
  *                    rule (owedMakeups with its default causes; the two sets
  *                    equal): done at booking anywhere in its make-up chain, by
@@ -83,7 +83,7 @@ async function refusingTaskChanges(fn: () => Promise<unknown>) {
 const settleWindow = (seconds: number) =>
   exec(`insert into chat.config (key, value) values ('tasks.raise_after_seconds', to_jsonb($1::int))
         on conflict (key) do update set value = excluded.value`, seconds);
-/** The teacher's PD-35 supervisor: tsup. */
+/** A LEGACY assignment row (kept, unread): it must change nothing. */
 const superviseTeacher = () =>
   exec(`insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id, assigned_by)
         values ($1::uuid, chat.default_organization_id(), $2::uuid, $3::uuid)`, s.teacherId, tsup, tmgr);
@@ -178,21 +178,21 @@ beforeEach(async () => {
 // ---------------------------------------------------------------------------
 
 describe('a complaint on the Teacher File', () => {
-  it('is the teacher\'s supervisor\'s; its resolution completes it at once, by who resolved it', async () => {
-    await superviseTeacher();
+  it('is the Teachers manager\'s (no one supervises a teacher); its resolution completes it at once, by who resolved it', async () => {
+    // no assignment row: a teacher has no single supervisor
     const c = await complaint();
     await tasks.sweep();
     const id = (await taskFor(`complaint:${c}`)) as string;
-    const task = await tasks.get(tsup, id);
+    const task = await tasks.get(tmgr, id);
     expect(task).toMatchObject({
-      assignee: { kind: 'staff', id: tsup },
+      assignee: { kind: 'staff', id: tmgr },
       source: { type: 'complaint', id: c },
       titleParams: { teacherId: s.teacherId, teacherName: expect.any(String) },
     });
     // Never the complaint's words.
     expect(JSON.stringify(task)).not.toContain('late twice');
     await resolve(c, tsup);
-    expect(await tasks.get(tsup, id)).toMatchObject({ state: 'completed', outcome: 'done' });
+    expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', outcome: 'done' });
     expect((await completion(id))?.actor).toMatchObject({ kind: 'staff', id: tsup });
   });
 
@@ -237,7 +237,7 @@ describe('a complaint on the Teacher File', () => {
 });
 
 describe('a parent\'s praise or suggestion', () => {
-  it('is the teacher\'s supervisor\'s; answered and closed, it is done, by who answered', async () => {
+  it('is the Teachers manager\'s; answered and closed, it is done, by who answered', async () => {
     const f = await parentSays('praise');
     await tasks.sweep();
     const id = (await taskFor(`feedback:${f}`)) as string;
@@ -291,16 +291,16 @@ describe('a parent\'s praise or suggestion', () => {
 });
 
 describe('a family\'s request for new lesson times', () => {
-  it('is the child\'s teacher\'s supervisor\'s; deciding it completes it, by who decided', async () => {
-    await superviseTeacher();
+  it('is the Teachers manager\'s; deciding it completes it, by who decided', async () => {
+    // no assignment row: a teacher has no single supervisor
     const q = await askNewTimes();
     await tasks.sweep();
     const id = (await taskFor(`schedule_change:${q}`)) as string;
-    expect(await tasks.get(tsup, id)).toMatchObject({
-      assignee: { kind: 'staff', id: tsup }, titleParams: { learnerId: s.learnerId, learnerName: expect.any(String) },
+    expect(await tasks.get(tmgr, id)).toMatchObject({
+      assignee: { kind: 'staff', id: tmgr }, titleParams: { learnerId: s.learnerId, learnerName: expect.any(String) },
     });
     await decide(q, 'rejected', tsup);
-    expect(await tasks.get(tsup, id)).toMatchObject({ state: 'completed', outcome: 'done' });
+    expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', outcome: 'done' });
     expect((await completion(id))?.actor).toMatchObject({ kind: 'staff', id: tsup });
   });
 
@@ -327,17 +327,17 @@ describe('a family\'s request for new lesson times', () => {
 describe('a lesson that owes a make-up', () => {
   beforeEach(openAllWeek);
 
-  it('is the teacher\'s supervisor\'s, due within the make-up window; booking it completes it, by who booked', async () => {
-    await superviseTeacher();
+  it('is the Teachers manager\'s, due within the make-up window; booking it completes it, by who booked', async () => {
+    // no assignment row: a teacher has no single supervisor
     const lesson = await owedLesson();
     await tasks.sweep();
     const id = (await taskFor(`makeup_owed:${lesson}`)) as string;
-    const task = await tasks.get(tsup, id);
-    expect(task).toMatchObject({ assignee: { kind: 'staff', id: tsup }, titleParams: { lessonId: lesson, learnerName: expect.any(String) } });
+    const task = await tasks.get(tmgr, id);
+    expect(task).toMatchObject({ assignee: { kind: 'staff', id: tmgr }, titleParams: { lessonId: lesson, learnerName: expect.any(String) } });
     const row = await g.prisma.lesson.findUniqueOrThrow({ where: { id: lesson } });
     expect(new Date(task.dueAt as string).getTime()).toBe(row.endsAt.getTime() + 7 * 24 * HOUR);
     await book(s.teacherId, lesson);
-    expect(await tasks.get(tsup, id)).toMatchObject({ state: 'completed', outcome: 'done' });
+    expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', outcome: 'done' });
     expect((await completion(id))?.actor).toMatchObject({ kind: 'teacher', id: s.teacherId });
   });
 

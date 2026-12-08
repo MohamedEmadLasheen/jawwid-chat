@@ -4,9 +4,8 @@
  *   1. A teacher added with no supervisor: NOT a notice any more. PD-47
  *      PR-6b (owner 2026-10-29, "Replace it") makes it the Teachers manager's
  *      teacher_unsupervised task (tasks-handover-pd047.spec.ts).
- *   2. A sign-in or contact refused because it is on a teacher OUT of the
- *      adder's reach: the adder learns nothing, so someone who may see both
- *      is told (gate P2-5 keeps the adder's answer identical).
+ *   2. A sign-in already held by a teacher: every team member reaches every
+ *      teacher (2026-12-07), so the adder is told directly; no notice.
  *   3. A teacher supervisor deactivated while teachers are still assigned to
  *      them: likewise a task now; the chat.staff trigger is gone.
  *   With no Teachers manager, the super admin is told instead. Each is one
@@ -170,27 +169,22 @@ describe('1. a teacher added with no supervisor', () => {
   });
 });
 
-describe('2. a sign-in or contact on a teacher out of the adder\'s reach', () => {
-  it('the adder gets the identical answer; the Teachers manager is told who and which teacher', async () => {
-    await strict(true);
+describe('2. a sign-in or contact already held by a teacher', () => {
+  it('every team member reaches every teacher, so the adder is told directly and nobody else is notified', async () => {
+    await strict(true); // the retired switch: it narrows nothing
     try {
       const taken = email('d');
-      const holder = await add(m.teacherSupervisors[0]!.subject, { name: 'QA Holder Teacher', email: taken, supervisorId: 'self' });
+      const holder = await add(m.teacherSupervisors[0]!.subject, { name: 'QA Holder Teacher', email: taken });
       expect(holder.status).toBe(201);
       const before = (await told(m.teachersManager.id, 'teacher_duplicate_hidden')).length;
 
-      const hidden = await add(m.teacherSupervisors[1]!.subject, { name: 'QA Second Try', email: taken, supervisorId: 'self' });
-      expect([hidden.status, hidden.code]).toEqual([409, 'COMM.TEACHER_EMAIL_UNAVAILABLE']);
-      const rows = (await toldEventually(m.teachersManager.id, 'teacher_duplicate_hidden', before + 1)).slice(before);
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.variables).toMatchObject({ holder: 'QA Holder Teacher', addedBy: expect.any(String), name: 'QA Second Try' });
-      expect(JSON.stringify(rows[0]!.variables)).not.toContain('@');
-
-      // Within reach the adder is told directly: no notification.
+      // A second team member who never supervised that teacher still reaches it (a teacher has no single supervisor).
+      const second = await add(m.teacherSupervisors[1]!.subject, { name: 'QA Second Try', email: taken });
+      expect([second.status, second.code]).toEqual([409, 'COMM.TEACHER_ALREADY_ADDED']);
       const named = await add(m.teachersManager.subject, { name: 'QA Third Try', email: taken });
       expect(named.code).toBe('COMM.TEACHER_ALREADY_ADDED');
       await new Promise((r) => setTimeout(r, 500));
-      expect((await told(m.teachersManager.id, 'teacher_duplicate_hidden')).length).toBe(before + 1);
+      expect((await told(m.teachersManager.id, 'teacher_duplicate_hidden')).length).toBe(before);
     } finally {
       await strict(false);
     }
@@ -198,7 +192,7 @@ describe('2. a sign-in or contact on a teacher out of the adder\'s reach', () =>
 
   it('a parent\'s sign-in is not a teacher: nobody is told about it', async () => {
     const before = (await told(m.teachersManager.id, 'teacher_duplicate_hidden')).length;
-    const r = await add(m.teacherSupervisors[1]!.subject, { email: m.families[0]!.parent.subject, supervisorId: 'self' });
+    const r = await add(m.teacherSupervisors[1]!.subject, { email: m.families[0]!.parent.subject });
     expect(r.code).toBe('COMM.TEACHER_EMAIL_UNAVAILABLE');
     await new Promise((r) => setTimeout(r, 500));
     expect((await told(m.teachersManager.id, 'teacher_duplicate_hidden')).length).toBe(before);

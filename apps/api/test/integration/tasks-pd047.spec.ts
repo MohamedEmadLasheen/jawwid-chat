@@ -34,8 +34,8 @@ jest.setTimeout(120_000);
 
 let s: Scenario;
 let tmgr: string; // Teachers manager
-let tsupA: string; // supervises s.teacherId
-let tsupB: string; // Teachers member, not s.teacherId's supervisor
+let tsupA: string; // a Teachers supervisor (a teacher has no single supervisor: the whole team reaches every teacher)
+let tsupB: string; // a Teachers member, whatever the position
 let smgr: string; // Sales manager
 let srep: string; // a Sales member
 let sa: string;
@@ -133,11 +133,14 @@ describe('creating a manual task (Q5)', () => {
     expect(await code(manual(s.managerId, teacher(s.teacherId)))).toBe(CommErrorCode.TASK_DENIED);
   });
 
-  it('a teacher supervisor assigns to their own teacher, and to no one else', async () => {
+  it('any Teachers-team member assigns to any teacher, and to no staff member', async () => {
     const t = await manual(tsupA, teacher(s.teacherId));
     expect(t.assignee).toEqual(teacher(s.teacherId));
-    expect(await code(manual(tsupB, teacher(s.teacherId)))).toBe(CommErrorCode.TASK_DENIED);
+    expect((await manual(tsupB, teacher(s.teacherId))).assignee).toEqual(teacher(s.teacherId));
+    expect((await manual(tsupB, teacher(s.unrelatedTeacherId))).assignee).toEqual(teacher(s.unrelatedTeacherId));
     expect(await code(manual(tsupA, staff(tsupB)))).toBe(CommErrorCode.TASK_DENIED);
+    // Outside the team: no reach to a teacher at all.
+    expect(await code(manual(s.ownerId, teacher(s.teacherId)))).toBe(CommErrorCode.TASK_DENIED);
   });
 
   it('there is no peer-to-peer task, and a teacher creates none', async () => {
@@ -167,12 +170,13 @@ describe('who sees a task', () => {
     expect(await code(tasks.get(s.ownerId, 'not-a-uuid'))).toBe(CommErrorCode.TASK_NOT_FOUND);
   });
 
-  it('a teacher sees their own tasks; the Teachers manager sees them as Team; their supervisor read-only (Q3)', async () => {
+  it('a teacher sees their own tasks; the Teachers manager sees them as Team; every team member read-only (Q3)', async () => {
     const t = await manual(tmgr, teacher(s.teacherId));
     expect(await ids(s.teacherId, 'mine')).toEqual([t.id]);
     expect(await ids(tmgr, 'team')).toEqual([t.id]);
     expect(await ids(tsupA, 'team')).toEqual([t.id]);
-    expect(await ids(tsupB, 'team')).toEqual([]);
+    expect(await ids(tsupB, 'team')).toEqual([t.id]);
+    expect(await ids(s.ownerId, 'team')).toEqual([]);
     expect(await code(tasks.remove(tsupA, t.id, { reason: 'not needed' }))).toBe(CommErrorCode.TASK_DENIED);
   });
 
@@ -595,12 +599,14 @@ describe('what the Tasks page is offered (PR-3)', () => {
   });
 
   it('offers as assignees exactly the people the routes would accept', async () => {
-    // Creating: a manager's team; a teacher supervisor's own teacher.
+    // Creating: a manager's team; a Teachers-team member's teachers (every one of them).
     const forMgr = (await tasks.assignees(s.managerId, {})).people.map((p) => p.id);
     expect(forMgr).toEqual(expect.arrayContaining([s.ownerId, s.otherAdminId]));
     expect(forMgr).not.toContain(srep);
     expect(forMgr).not.toContain(farStaff);
-    expect((await tasks.assignees(tsupA, {})).people.map((p) => p.id)).toEqual([s.teacherId]);
+    const activeTeachers = (await g.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text AS id FROM chat.teacher WHERE organization_id = chat.default_organization_id() AND is_active AND left_at IS NULL`).map((r) => r.id);
+    expect((await tasks.assignees(tsupA, {})).people.map((p) => p.id).sort()).toEqual([...activeTeachers].sort());
     for (const p of (await tasks.assignees(s.managerId, {})).people) {
       await manual(s.managerId, { kind: p.kind, id: p.id });
     }
@@ -661,7 +667,7 @@ describe('what the Tasks page is offered (PR-3)', () => {
     }
   });
 
-  it('a teacher\'s decision offers only departments whose manager supervises the teacher, and reassign accepts each', async () => {
+  it('a teacher\'s decision offers only departments whose manager reaches the teacher, and reassign accepts each', async () => {
     // A leave request raises its decision for the teacher's supervisor at once (PR-2).
     let week = 0;
     const leaveTask = async () => {
@@ -678,7 +684,10 @@ describe('what the Tasks page is offered (PR-3)', () => {
     };
     const probe = await leaveTask();
     const on = await tasks.assignees(tmgr, { task: probe });
-    expect(on.departments.map((d) => d.kind)).toEqual(['teachers']);
+    // The one department whose manager reaches a teacher is the Teachers department, which already holds it.
+    expect(on.departments.map((d) => d.kind)).toEqual([]);
+    // Everyone on the Teachers team reaches the teacher, so each is offered.
+    expect(on.people.map((p) => p.id)).toEqual(expect.arrayContaining([tsupA, tsupB]));
     for (const d of on.departments) {
       await expect(tasks.reassign(tmgr, await leaveTask(), { to: { department: d.kind } })).resolves.toBeDefined();
     }
@@ -690,7 +699,7 @@ describe('what the Tasks page is offered (PR-3)', () => {
   it('whoever may not hand a task on is offered nobody; nor is anyone offered across organizations', async () => {
     const t = await manual(s.managerId, staff(s.ownerId));
     expect(await tasks.assignees(s.ownerId, { task: t.id })).toEqual({ people: [], departments: [], truncated: false });
-    expect((await tasks.assignees(tsupB, {})).people).toEqual([]);
+    expect((await tasks.assignees(tsupB, {})).people.every((p) => p.kind === 'teacher')).toBe(true);
     expect((await tasks.assignees(sa, {})).people.map((p) => p.id)).not.toContain(farStaff);
     expect((await tasks.assignees(farStaff, {})).people.map((p) => p.id)).not.toContain(s.ownerId);
   });
