@@ -148,7 +148,12 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
     kind,
     conversationId: conversationId,
     seq: seq,
-    messageId: kind == ChatSignalKind.messageChanged && rawMessageId is String && rawMessageId.isNotEmpty ? rawMessageId : null,
+    // Only a delete or a reaction (an update without a seq stays a newest-page re-read: PD-50).
+    messageId: (event == ChatEventNames.messageDeleted || event == ChatEventNames.reactionAdded || event == ChatEventNames.reactionRemoved) &&
+            rawMessageId is String &&
+            rawMessageId.isNotEmpty
+        ? rawMessageId
+        : null,
   );
 }
 

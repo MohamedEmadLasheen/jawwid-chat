@@ -103,6 +103,8 @@ void main() {
     expect(deleted.messageId, 'm-old');
     expect(deleted.seq, isNull);
     expect(decodeChatSignal('reaction.added', {'conversationId': 'c1', 'messageId': 'm-old', 'emoji': 'x'})!.messageId, 'm-old');
+    // an update without a seq stays a newest-page re-read (PD-50)
+    expect(decodeChatSignal('message.updated', {'conversationId': 'c1', 'messageId': 'm-old'})!.messageId, isNull);
     // a new message names its seq, never a message id
     expect(decodeChatSignal('message.created', {'conversationId': 'c1', 'messageId': 'm-new', 'seq': '7'})!.messageId, isNull);
   });
