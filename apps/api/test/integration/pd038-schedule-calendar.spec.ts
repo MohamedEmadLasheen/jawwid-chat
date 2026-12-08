@@ -603,8 +603,7 @@ describe('changing a shift and a color', () => {
       category: 'full_shift', timezone: TZ, validFrom: in30, applyToAvailability: true,
     }))).toBe(CommErrorCode.VALIDATION);
     expect(await code(patterns.setPattern(tmgrId, s.teacherId, {
-      // an hourly teacher may carry shift hours (2026-12-08); malformed ones are still refused
-      category: 'hourly', timezone: TZ, validFrom: in30, windows: [{ weekday: 1, start: '10:00', end: '12:00' }, { weekday: 1, start: '11:00', end: '13:00' }],
+      category: 'hourly', timezone: TZ, validFrom: in30, windows: [{ weekday: 1, start: '10:00', end: '12:00' }],
     }))).toBe(CommErrorCode.VALIDATION);
     const rows = await g.prisma.$queryRawUnsafe<Array<{ n: number }>>(
       `select count(*)::int as n from chat.audit_log where action = 'teacher.work_pattern_set' and entity_id = $1::uuid`, s.teacherId,

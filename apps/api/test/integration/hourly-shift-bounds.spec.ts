@@ -1,10 +1,7 @@
 /**
- * An hourly teacher with shift hours set: the shift bounds her bookable hours (owner, 2026-12-08).
- *
- *   * no shift hours      -> every day, all day (students abroad take 3 am slots) -- unchanged;
- *   * shift hours set     -> only those hours; a time outside them is refused and never offered;
- *   * shift + availability -> the overlap of the two (availability still narrows; the shift bounds);
- *   * the set-up checklist and the pattern read-back tell the same truth.
+ * An hourly teacher is never bounded by shift hours (owner correction, 2026-12-08): shifts are internal planning and
+ * make-ups are booked outside them. Availability windows are the only bound; with none, every day, all day. Every
+ * offered time also carries the family's own zone.
  *
  * Synthetic fixtures only (QA gate G-16).
  */
@@ -42,13 +39,6 @@ async function academyDay(): Promise<string> {
   const [{ d }] = await g.prisma.$queryRawUnsafe<Array<{ d: string }>>(`select to_char((now() at time zone '${TZ}')::date, 'YYYY-MM-DD') as d`);
   return d;
 }
-/** Monday-Thursday 12:00-16:00 shift hours on an hourly pattern. */
-async function hourlyWithShift() {
-  await patterns.setPattern(tmgrId, s.teacherId, {
-    category: 'hourly', timezone: TZ, validFrom: await academyDay(),
-    windows: [1, 2, 3, 4].map((weekday) => ({ weekday, start: '12:00', end: '16:00' })),
-  });
-}
 const slot = (weekday: number, start: string) => ({ slots: [{ weekday, start, durationMinutes: 30 }] });
 
 beforeAll(async () => { await g.prisma.$connect(); });
@@ -75,43 +65,33 @@ describe('an hourly teacher without shift hours', () => {
   });
 });
 
-describe('an hourly teacher with shift hours set', () => {
-  beforeEach(hourlyWithShift);
-
-  it('keeps the shift hours with the pattern', async () => {
-    const read = await patterns.pattern(tmgrId, s.teacherId);
-    const cur = read.patterns[0];
-    expect(cur.category).toBe('hourly');
-    expect(cur.windows).toHaveLength(4);
+describe('shift hours never bound an hourly teacher (owner correction, 2026-12-08)', () => {
+  beforeEach(async () => {
+    await patterns.setPattern(tmgrId, s.teacherId, { category: 'hourly', timezone: TZ, validFrom: await academyDay() });
   });
 
-  it('is schedulable inside the shift only', async () => {
-    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:00'))).slots).toHaveLength(1);
-    expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '03:00')))).code).toBe(CommErrorCode.LESSON_STATE);
-    expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '13:00')))).code).toBe(CommErrorCode.LESSON_STATE);
+  it('an hourly pattern takes no shift windows: shifts are internal planning', async () => {
+    const e = await refusal(patterns.setPattern(tmgrId, s.teacherId, {
+      category: 'hourly', timezone: TZ, validFrom: await academyDay(), windows: [{ weekday: 1, start: '12:00', end: '16:00' }],
+    }));
+    expect(e.code).toBe(CommErrorCode.VALIDATION);
   });
 
-  it('is offered only the times of her shift', async () => {
-    const options = await scheduling.scheduleOptions(tsupId, s.learnerId);
-    expect(options.options.length).toBeGreaterThan(0);
-    expect(options.options.every((o) => o.weekday <= 4 && o.start >= '12:00' && o.start < '16:00')).toBe(true);
+  it('with no availability windows: every day, all day (a make-up at 3 am, on a Friday)', async () => {
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '03:00'))).slots).toHaveLength(1);
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '23:00'))).slots.length).toBeGreaterThan(0);
   });
 
-  it('the set-up checklist says availability is set', async () => {
-    const [{ state }] = await g.prisma.$queryRawUnsafe<Array<{ state: Record<string, boolean> }>>(`select chat.teacher_setup_state($1::uuid) as state`, s.teacherId);
-    expect(state.availability).toBe(true);
-  });
-
-  it('availability narrows within the shift; outside the shift it adds nothing', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: TZ,
-      windows: [{ weekday: MON, start: '10:00', end: '14:00' }, { weekday: FRI, start: '10:00', end: '14:00' }],
-    });
-    // Monday: the overlap 12:00-14:00 only. Friday: no shift hours that day, so nothing.
+  it('with availability windows, those windows are the only bound', async () => {
+    await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '14:00' }] });
     expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '12:30'))).slots).toHaveLength(1);
-    expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '10:30')))).code).toBe(CommErrorCode.LESSON_STATE);
     expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '15:00')))).code).toBe(CommErrorCode.LESSON_STATE);
     expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '11:00')))).code).toBe(CommErrorCode.LESSON_STATE);
+  });
+
+  it('the set-up checklist says availability is set from the pattern alone', async () => {
+    const [{ state }] = await g.prisma.$queryRawUnsafe<Array<{ state: Record<string, boolean> }>>(`select chat.teacher_setup_state($1::uuid) as state`, s.teacherId);
+    expect(state.availability).toBe(true);
   });
 });
 
