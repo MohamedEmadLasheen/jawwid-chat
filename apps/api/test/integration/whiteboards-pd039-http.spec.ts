@@ -153,8 +153,8 @@ describe('who reaches which route', () => {
     // The key opens the door; the service narrows to the teacher's own readers.
     expect((await http(m.teacherSupervisors[0]!.subject, 'GET', `/teacher-boards/${b.id}`)).status).toBe(200);
     expect((await http(m.teachersManager.subject, 'GET', `/teacher-boards?teacherId=${owner().id}`)).status).toBe(200);
-    const notTheirs = await http(m.teacherSupervisors[1]!.subject, 'GET', `/teacher-boards/${b.id}`);
-    expect([notTheirs.status, notTheirs.code]).toEqual([404, 'COMM.WHITEBOARD_NOT_FOUND']);
+    // Every team member reads any teacher's board (no single supervisor).
+    expect((await http(m.teacherSupervisors[1]!.subject, 'GET', `/teacher-boards/${b.id}`)).status).toBe(200);
     // Another teacher of the same academy.
     const otherTeacher = await http(m.teachers[1]!.subject, 'GET', `/whiteboards/${b.id}`);
     expect([otherTeacher.status, otherTeacher.code]).toEqual([404, 'COMM.WHITEBOARD_NOT_FOUND']);

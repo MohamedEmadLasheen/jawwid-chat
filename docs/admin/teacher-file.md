@@ -304,7 +304,7 @@ There is no `is_active`/`left_at` check on `chat.teacher`: PD-38 reads an inacti
 
 ### The set-up checklist
 
-`GET /teacher-files/:id` carries `setup`: `signedIn`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (true exactly when a weekly time can be set -- `chat.teacher_bookable_windows`, 20261207130000: her availability windows if she has any, else the shift windows of the pattern in force, else, for an hourly pattern, every day all day in the pattern's zone), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
+`GET /teacher-files/:id` carries `setup`: `signedIn`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (true exactly when a weekly time can be set -- `chat.teacher_bookable_windows`, 20261207130000: her availability windows if she has any, else the shift windows of the pattern in force, else, for an hourly pattern, every day all day in the pattern's zone -- unless the hourly pattern carries shift hours (20261207150100), which then bound it: with availability windows too, the overlap of the two, in one zone), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
 
 ### On the Admin Web
 
@@ -360,3 +360,11 @@ PD-34 notifications, under Tasks, to the Teachers Manager (the super admin when 
 - **Their login** (`entity 'account'`): `account.first_login_code_issued`, `account.activated`, `account.password_reset_issued`, `account.password_reset_completed`, `account.suspended`, `account.reactivated`. Session bookkeeping is left out.
 - Never a raw before/after: an audit row may hold an e-mail, a phone flag or a code id; the answer holds names only. `actor` is null when no staff member acted (the teacher's own first sign-in reads "By the teacher").
 - The Teacher File shows it as **Sign-in and status history**.
+
+## A reward for a teacher (2026-12-08)
+
+Any department manager (Teachers, Operations, Sales, follow-up) records a reward for any teacher of the organization: `POST /teachers/:id/bonus { reason }`, about the teacher alone, **no amount** (the amount stays the super admin's, `POST /teacher-files/:id/rewards`). The database backstop is `chat.is_department_manager` in the supervision-entry guard (20261207150000). A department *member* who is not a manager keeps the narrow rule (Sales: a child in its reach). A child's group seat is **not** widened: it stays with the Teachers manager and the super admin.
+
+## Times are offered in the family's own zone (2026-12-08)
+
+The free-time endpoints (`free-slots`, `schedule-options`, `move-slots`, `makeup-slots`, blocked slots) return `familyTimeZone` (the family's parents' latest zone, else null). Admin shows every offered time on the academy clock and, where the family's clock differs, beside it ("Tue 00:30 Riyadh time").
