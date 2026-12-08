@@ -299,4 +299,22 @@ describe('PD-61 part 2: the substitute\'s private conversations, under her own n
   it('BR-1 stands: she cannot make a teacher and a parent share a direct, and without a live substitution she is an ordinary staff member', async () => {
     await expect(conversations.getOrCreateDirect(ids.sub, ids.sa)).rejects.toBeTruthy(); // no live substitution yet
   });
+
+  it('G: an observer (a manager who is not a party) cannot inject an internal note into a staff direct between two others', async () => {
+    await makeSubstitute();
+    const direct = await conversations.getOrCreateDirect(ids.sub, ids.sa);
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky', visibility: 'internal' })).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky' })).rejects.toBeTruthy();
+    const count = await prisma.message.count({ where: { conversationId: direct.id, authorId: ids.manager } });
+    expect(count).toBe(0);
+  });
+
+  it('G: nor can an observer who CAN read it (the super admin) write into it, internal note or not', async () => {
+    await makeSubstitute();
+    const direct = await conversations.getOrCreateDirect(ids.sub, ids.manager);
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.sa })).messages).toBeDefined(); // she can read
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'note', visibility: 'internal' })).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'plain' })).rejects.toBeTruthy();
+  });
 });
+

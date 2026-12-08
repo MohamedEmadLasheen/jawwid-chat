@@ -563,7 +563,11 @@ export class AuthorizationService {
     // canRead above admitted the actor on a scope basis (PD-8); what follows
     // decides only the SHAPE of the send and its recorded capacity, which is
     // derived from that basis and never taken from the client.
-    if (intent.visibility === Visibility.INTERNAL) {
+    // An internal note is staff-to-staff and needs no further rule -- EXCEPT in a private conversation between two
+    // STAFF (a direct with no family): the party rule below applies to any message there, so an observer who may read
+    // it (a manager, the super admin) cannot write into it as an "internal note". (In a parent's direct an internal
+    // note is staff-only and never reaches the parent: unchanged.)
+    if (intent.visibility === Visibility.INTERNAL && !(conv.type === ConversationType.DIRECT && conv.familyId === null)) {
       return allow(this.modeFor(basis), Moderation.PUBLISHED);
     }
 
