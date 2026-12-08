@@ -510,7 +510,7 @@ describe('6. THE TRIAL PICKER shows real bookable times for hours entered by eve
     await pickerOffersAndSaves(t, who);
   });
 
-  it('a FIRST shift starting on a later day also becomes the bookable hours (it used to leave the picker empty)', async () => {
+  it('a FIRST shift starting on a later day leaves the picker offering every day, all day (shift hours never bound booking)', async () => {
     const t = await none('picker-future-shift');
     const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     const set = await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later });

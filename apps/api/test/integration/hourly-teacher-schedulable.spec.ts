@@ -6,7 +6,8 @@
  *
  * The rule under test (chat.teacher_bookable_windows):
  *   1. any availability window  -> exactly those windows, nothing else (they take precedence);
- *   2. else the pattern in force -> a shift teacher's shift windows; an hourly teacher has no fixed hours, so the
+ *   2. else the pattern in force -> EVERY teacher, shift or hourly: every day, all day in the pattern's zone (shift
+ *      hours are internal planning and never bound booking; the old text follows): the
  *      whole week in the pattern's zone (day offs and booked time still apply);
  *   3. else nothing: a refusal that says what to set.
  * and the checklist's `availability` is that same rule, so it can never say true when scheduling would refuse.
@@ -172,25 +173,23 @@ describe('an hourly pattern in another zone', () => {
   });
 });
 
-describe('a shift teacher with no availability windows', () => {
+describe('a shift teacher with no availability windows (shift hours never bound booking, owner 2026-12-08)', () => {
   beforeEach(async () => {
     await shiftFrom(await academyDay());
   });
 
-  it('is schedulable inside her shift only', async () => {
-    const dto = await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:00'));
-    expect(dto.slots).toHaveLength(1);
-    const late = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '20:00')));
-    expect(late.code).toBe(CommErrorCode.LESSON_STATE);
-    const offDay = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '13:00')));
-    expect(offDay.code).toBe(CommErrorCode.LESSON_STATE);
+  it('is schedulable outside her shift too: make-ups are booked outside it', async () => {
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:00'))).slots).toHaveLength(1);
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '20:00'))).slots.length).toBeGreaterThan(0);
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '03:00'))).slots.length).toBeGreaterThan(0);
   });
 
-  it('is offered only the times of her shift', async () => {
+  it('is offered every day, all day, in her own zone', async () => {
     const options = await scheduling.scheduleOptions(tsupId, s.learnerId);
-    expect(options.options.length).toBeGreaterThan(0);
-    expect(options.options.every((o) => o.weekday !== FRI)).toBe(true);
-    expect(options.options.every((o) => o.start >= '12:00' && o.start < '19:00')).toBe(true);
+    expect(options.timezone).toBe(TZ);
+    expect(options.options.some((o) => o.weekday === FRI)).toBe(true);
+    expect(options.options.some((o) => o.start < '12:00')).toBe(true);
+    expect(options.options.some((o) => o.start >= '19:00')).toBe(true);
   });
 });
 
@@ -228,12 +227,12 @@ describe('a teacher with neither windows nor a pattern in force', () => {
 });
 
 describe('the set-up checklist tells the truth: availability is true exactly when a weekly time can be set', () => {
-  // The probe, Monday 12:30, lies inside every scenario that can schedule at all (the shift runs 12:00-19:00).
+  // The probe, Monday 12:30, lies inside every scenario that can schedule at all .
   const cases: Array<[string, () => Promise<void>, boolean]> = [
     ['nothing set', async () => undefined, false],
     ['an hourly pattern in force', async () => hourlyPattern(), true],
     ['a shift in force, no windows', async () => shiftFrom(await academyDay()), true],
-    ['a shift that only begins tomorrow', async () => shiftFrom(await academyDay(1)), false],
+    ['a shift that only begins tomorrow (shift hours never matter; only its zone is read)', async () => shiftFrom(await academyDay(1)), true],
     [
       'availability windows only',
       async () => {
@@ -279,8 +278,8 @@ describe('a schedule that cannot be applied says why, in the places Admin reads'
     ]);
   });
 
-  it('a time outside her hours is refused with the reason "outside her working hours"', async () => {
-    await shiftFrom(await academyDay());
+  it('a time outside her availability windows is refused with the reason "outside her working hours"', async () => {
+    await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '12:00' }] });
     const e = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '20:00')));
     expect(e.message).toMatch(/outside/i);
   });

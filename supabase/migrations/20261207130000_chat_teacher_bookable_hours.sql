@@ -7,10 +7,9 @@
 --
 -- THE RULE, in one place -- chat.teacher_bookable_windows(teacher):
 --   1. the teacher has availability windows      -> exactly those (they take precedence; nothing is added);
---   2. else a work pattern is in force today     -> a shift teacher's shift windows (teacher_work_window);
---                                                   an hourly teacher has no fixed hours (PD-38: her working
---                                                   hours ARE her availability), so every day, all day, in the
---                                                   pattern's zone;
+--   2. else a work pattern is in force today     -> every day, all day, in the pattern's zone, for EVERY teacher.
+--                                                   Shift hours are internal planning and never bound booking
+--                                                   (owner, 2026-12-08: make-up lessons are booked outside them);
 --   3. else nothing.
 -- Day offs, leave and booked time still apply on top (teacher_free_slots / teacher_free_weekly_slots).
 --
@@ -42,32 +41,26 @@ as $$
      where a.teacher_id = p_teacher
   ),
   inforce as (
-    -- The pattern in force on the academy's today (the exclusion constraint keeps it to one), as the
-    -- set-up checklist's `shift` item reads it.
+    -- Only the ZONE is read from a pattern, never its hours: the pattern in force on the academy's today (the
+    -- exclusion constraint keeps it to one), else the next one that begins later. A pattern that has ended counts for nothing.
     select p.id, p.category, p.timezone
       from chat.teacher_work_pattern p
      where p.teacher_id = p_teacher
-       and p.valid_from <= chat.academy_today()
        and (p.valid_to is null or p.valid_to > chat.academy_today())
+     order by (p.valid_from <= chat.academy_today()) desc, p.valid_from asc
+     limit 1
   )
   select o.weekday, o.start_minute, o.end_minute, o.timezone, 'availability'::text
     from own o
   union all
-  select w.weekday, w.start_minute, w.end_minute, p.timezone, 'shift'::text
-    from inforce p
-    join chat.teacher_work_window w on w.pattern_id = p.id
-   where p.category <> 'hourly'
-     and not exists (select 1 from own)
-  union all
   select d::smallint, 0, 1440, p.timezone, 'open'::text
     from inforce p
    cross join generate_series(1, 7) d
-   where p.category = 'hourly'
-     and not exists (select 1 from own);
+   where not exists (select 1 from own);
 $$;
 
 comment on function chat.teacher_bookable_windows(uuid) is
-  'The weekly windows a teacher may be given regular lessons in: her availability windows if she has any, else the shift windows of the pattern in force (an hourly pattern: every day, all day, in its zone), else none. The one rule behind free times, weekly options, isFree and the set-up checklist.';
+  'The weekly windows a teacher may be given regular lessons in: her availability windows if she has any, else every day, all day in the zone of her work pattern (in force, else the next to begin; shift hours never bound booking), else none. The one rule behind free times, weekly options, isFree and the set-up checklist.';
 
 -- The zone a teacher's weekly times and dates are read in.
 create or replace function chat.teacher_zone(p_teacher uuid)
