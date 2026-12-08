@@ -12,18 +12,14 @@
 /// one needs a device.
 library;
 
-import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/providers.dart';
-import 'package:jawwid_chat/core/call_media/microphone_permission.dart';
 import 'package:jawwid_chat/core/call_native/call_native_providers.dart';
 import 'package:jawwid_chat/core/call_native/call_presentation.dart';
 import 'package:jawwid_chat/core/call_ring/call_ringtone.dart';
-import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/realtime/call_event.dart';
-import 'package:jawwid_chat/features/auth/domain/auth_state.dart';
 import 'package:jawwid_chat/features/calls/application/call_controller.dart';
 import 'package:jawwid_chat/features/calls/application/call_media_providers.dart';
 
