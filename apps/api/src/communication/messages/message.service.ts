@@ -1156,6 +1156,19 @@ export class MessageService {
       list.push({ sub: r.substituteStaffId, main: r.mainStaffId, from: r.startsAt.getTime() });
       out.set(r.conversationId, list);
     }
+    // The covered supervisor's own private conversations with parents (the substitute answers inside them).
+    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number }>>`
+      SELECT c.id::text AS conversation_id, gs.substitute_staff_id::text AS sub, gs.main_staff_id::text AS main,
+             (extract(epoch FROM gs.starts_at) * 1000)::float8 AS from_ms
+        FROM chat.conversation c
+        JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
+        JOIN chat.group_substitution gs ON gs.main_staff_id = cm.actor_id
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
+    for (const r of directs) {
+      const list = out.get(r.conversation_id) ?? [];
+      list.push({ sub: r.sub, main: r.main, from: r.from_ms });
+      out.set(r.conversation_id, list);
+    }
     return out;
   }
 

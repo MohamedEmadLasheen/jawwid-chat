@@ -45,6 +45,7 @@ import { RealtimeRelay } from '../../src/infra/realtime/realtime-relay.service';
 import { listenForOutboxWake, OutboxPacer } from '@communication/outbox/outbox-wake';
 import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
 import { toLastMessageDto } from '@communication/contracts/dto';
+import { messageAudience } from '@communication/outbox/message-audience';
 import { CommEvent } from '@communication/contracts/events';
 import { decodeEnvelope } from '../../src/infra/realtime/realtime-channel';
 import { TypingController } from '@communication/api/typing.controller';
@@ -523,6 +524,48 @@ describe('PD-61 audit fixes: nothing a family can see names the real person', ()
     expect(() => svc.validate('image', 'image/png', Number.NaN)).toThrow();
     expect(() => svc.validate('image', 'image/png', 1.5)).toThrow();
     expect(() => svc.validate('image', 'image/png', 1024)).not.toThrow();
+  });
+});
+
+describe('PD-61 (C): the substitute answers inside the covered supervisor\'s own private conversation with a parent', () => {
+  it('the parent writes, she replies from inside that same thread, and the parent sees only the supervisor', async () => {
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent); // the supervisor's own 1:1 with the parent
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'too early' })).rejects.toBeTruthy();
+    await startSub();
+    const asked = await messages.send({ conversationId: direct.id, senderId: ids.parent, body: 'a private question' });
+    // she sees the thread in her list and reads it
+    expect((await conversations.listForActor(ids.sub)).map((c) => c.id)).toContain(direct.id);
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.sub })).messages.map((m) => m.id)).toContain(asked.id);
+    // she is in the audience of the parent's message
+    expect(await messageAudience(prisma, direct.id, ids.parent)).toEqual(expect.arrayContaining([ids.sub, ids.staff]));
+    // and replies from inside the thread
+    const reply = await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'an answer from the team' });
+    const row = await prisma.message.findUniqueOrThrow({ where: { id: reply.id } });
+    expect(row.authorId).toBe(ids.sub);
+    expect(row.displayAuthorId).toBe(ids.staff);
+    const seen = (await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === reply.id)!;
+    expect(seen.authorId).toBe(ids.staff);
+    expect(seen.authorDisplayName).toBe('Supervisor One');
+    expect(JSON.stringify(seen)).not.toContain(ids.sub);
+    // no new conversation with the parent was created for her
+    const n = await prisma.conversation.count({ where: { type: 'direct', familyId: { not: null }, members: { some: { actorId: ids.sub } } } });
+    expect(n).toBe(0);
+    // a reaction she leaves there is also the supervisor's, to the parent
+    await messages.react(asked.id, ids.sub, '👍');
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+    // staff see who really wrote it
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.manager })).messages.find((m) => m.id === reply.id)!.sentBy?.id).toBe(ids.sub);
+  });
+
+  it('when the substitution ends she loses the thread, and she can never open her own conversation with the parent', async () => {
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent);
+    const made = await startSub();
+    await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'while covering' });
+    await substitutions.end(ids.manager, made.id);
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'after' })).rejects.toBeTruthy();
+    await expect(messages.list({ conversationId: direct.id, actorId: ids.sub })).rejects.toBeTruthy();
+    await startSub();
+    await expect(conversations.getOrCreateDirect(ids.sub, ids.parent)).rejects.toBeTruthy();
   });
 });
 

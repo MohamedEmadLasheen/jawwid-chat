@@ -46,9 +46,14 @@ export async function messageAudience(
   const substitutes = await db.$queryRaw<Array<{ staff_id: string }>>`
     SELECT DISTINCT gs.substitute_staff_id::text AS staff_id
       FROM chat.group_substitution gs
-     WHERE gs.conversation_id = ${conversationId}::uuid AND gs.ended_at IS NULL
-       AND gs.starts_at <= now() AND now() < gs.ends_at
-       AND chat.staff_conversation_access(gs.substitute_staff_id, gs.conversation_id, now()) IS NOT NULL`;
+     WHERE gs.ended_at IS NULL AND gs.starts_at <= now() AND now() < gs.ends_at
+       AND (gs.conversation_id = ${conversationId}::uuid
+            -- the covered supervisor's own private conversation with a parent
+            OR EXISTS (SELECT 1 FROM chat.conversation c
+                         JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_id = gs.main_staff_id
+                                                         AND cm.actor_kind = 'staff' AND cm.left_at IS NULL
+                        WHERE c.id = ${conversationId}::uuid AND c.type = 'direct' AND c.family_id IS NOT NULL))
+       AND chat.staff_conversation_access(gs.substitute_staff_id, ${conversationId}::uuid, now()) IS NOT NULL`;
   const reachable = [
     ...live.filter((m) => !m.seat_row).map((m) => m.actor_id),
     ...seats.map((s) => s.staff_id),
