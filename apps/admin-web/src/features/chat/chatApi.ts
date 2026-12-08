@@ -342,7 +342,7 @@ export function signedPutHeaders(mimeType: string, grantHeaders: Record<string, 
  * production addresses object storage, which must not receive the session
  * bearer.
  */
-async function upload(conversationId: string, file: File, visibility: 'customer' | 'internal'): Promise<UploadedAttachment> {
+async function upload(conversationId: string, file: File, visibility: 'customer' | 'internal', signal?: AbortSignal): Promise<UploadedAttachment> {
   const kind = attachmentKind(file.type || 'application/octet-stream')
   const mimeType = file.type || 'application/octet-stream'
   const grant = await api.post<UploadGrant>(`${conv(conversationId)}/messages/attachments/authorize`, {
@@ -355,6 +355,7 @@ async function upload(conversationId: string, file: File, visibility: 'customer'
     method: grant.method || 'PUT',
     headers: signedPutHeaders(mimeType, grant.headers),
     body: file,
+    ...(signal ? { signal } : {}),
   })
   if (!res.ok) throw new Error(`upload failed (${res.status})`)
   return { kind, objectKey: grant.objectKey, mimeType, byteSize: file.size, originalName: file.name }

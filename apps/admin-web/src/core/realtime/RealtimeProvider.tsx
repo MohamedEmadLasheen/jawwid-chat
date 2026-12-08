@@ -81,9 +81,34 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     })
     setCurrent(socket)
     let renewedOnce = false
+    // A refresh that FAILS (a network blip at that very moment) is retried with a growing pause, instead of leaving the
+    // page without live updates until reload. A refresh that succeeds but is refused again stays down (renewedOnce).
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    let failedRefreshes = 0
+    const renew = () => {
+      if (retryTimer) clearTimeout(retryTimer)
+      retryTimer = null
+      void refreshSession()
+        .then((ok) => {
+          if (ok) {
+            renewedOnce = true
+            failedRefreshes = 0
+            socket.connect()
+          } else retryLater()
+        })
+        .catch(() => retryLater())
+    }
+    const retryLater = () => {
+      if (failedRefreshes >= 8) return
+      const wait = Math.min(60_000, 2_000 * 2 ** failedRefreshes++)
+      retryTimer = setTimeout(renew, wait)
+    }
 
     socket.on('connect', () => {
       renewedOnce = false
+      failedRefreshes = 0
+      if (retryTimer) clearTimeout(retryTimer)
+      retryTimer = null
       hasEverConnected.current = true
       setState('connected')
       // A reconnect means we may have missed events while offline; treat every
@@ -96,12 +121,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       // socket.io does not retry that on its own. Rotate the session once --
       // through the same single-flight refresh every HTTP 401 uses -- and try
       // again; a second refusal in a row stays down rather than looping.
-      if (reason === 'io server disconnect' && !renewedOnce) {
-        renewedOnce = true
-        void refreshSession().then((ok) => {
-          if (ok) socket.connect()
-        })
-      }
+      if (reason === 'io server disconnect' && !renewedOnce) renew()
     })
     socket.on('connect_error', () => setState('disconnected'))
 
@@ -114,6 +134,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }, PRESENCE_HEARTBEAT_MS)
 
     return () => {
+      if (retryTimer) clearTimeout(retryTimer)
       clearInterval(heartbeat)
       setCurrent(null)
       socket.removeAllListeners()

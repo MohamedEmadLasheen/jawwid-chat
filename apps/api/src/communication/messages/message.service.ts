@@ -1626,7 +1626,10 @@ export class MessageService {
       const authors = await this.authorsFor(rows);
       yield rows.map((row) => {
         const ref = messageAuthorRef(row);
-        return { row, author: ref ? (authors.get(actorRefKey(ref))?.displayName ?? null) : null };
+        const real = ref ? (authors.get(actorRefKey(ref))?.displayName ?? null) : null;
+        // PD-61: say which rows the family saw under another name, so a forwarded archive never silently shows the wrong one.
+        const shown = row.displayAuthorId ? (authors.get(actorRefKey({ actorId: row.displayAuthorId, actorKind: 'staff' } as ActorRef))?.displayName ?? null) : null;
+        return { row, author: real && shown ? `${real} (shown to the family as ${shown})` : real };
       });
       cursor = rows[rows.length - 1]!.id;
       if (rows.length < batch) return;

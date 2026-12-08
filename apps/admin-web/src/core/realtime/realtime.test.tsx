@@ -12,6 +12,7 @@ const socket = {
   on: (event: string, handler: (payload: unknown) => void) => handlers.set(event, handler),
   removeAllListeners: () => handlers.clear(),
   disconnect: vi.fn(),
+  connect: vi.fn(),
 }
 
 const ioCalls: Array<{ url: unknown; options: Record<string, unknown> }> = []
@@ -21,6 +22,9 @@ vi.mock('socket.io-client', () => ({
     return socket
   },
 }))
+
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('@/core/api/client', async (orig) => ({ ...(await orig<typeof import('@/core/api/client')>()), refreshSession: refresh }))
 
 function emit(event: string, payload: unknown) {
   handlers.get(event)?.(payload)
@@ -97,5 +101,26 @@ describe('realtime', () => {
     emit('task.changed', { taskId: 't1', revision: 2, change: 'reassigned' })
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: qk.tasksAll })
+  })
+
+  it('a failed token refresh is retried with a pause, so live updates come back without a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      refresh.mockReset()
+      refresh.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      socket.connect.mockClear()
+      const { tokenStore } = await import('@/core/auth/tokens')
+      tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
+      mount()
+      await vi.waitFor(() => expect(handlers.has('disconnect')).toBe(true))
+      ;(handlers.get('disconnect') as (reason: unknown) => void)('io server disconnect')
+      await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+      expect(socket.connect).not.toHaveBeenCalled() // the first refresh failed
+      await vi.advanceTimersByTimeAsync(2_100) // the first pause
+      await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1)) // and the retry reconnects
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

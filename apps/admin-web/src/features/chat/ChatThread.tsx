@@ -99,6 +99,8 @@ interface PendingSend {
   speakAs?: 'supervisor'
   /** Uploaded once; a retry re-sends the message without uploading again. */
   uploaded?: UploadedAttachment[]
+  /** Files already uploaded, in order, while the rest still go: a retry resumes after them and orphans nothing. */
+  parts?: UploadedAttachment[]
   status: 'sending' | 'failed'
   error?: unknown
 }
@@ -441,11 +443,30 @@ export function ChatThread({
     return () => keep.disconnect()
   }, [hasThread, messages.length === 0])
 
+  // One upload at a time per message, and the messages themselves in the order they were sent (a text sent right after
+  // a slow file message must not overtake it).
+  const sendChain = useRef<Promise<unknown>>(Promise.resolve())
+  const aborters = useRef(new Map<string, AbortController>())
+  const cancelled = useRef(new Set<string>())
   const send = useMutation({
     mutationFn: async (p: PendingSend) => {
+      // Cancelled while it waited for the message before it, or between two files: it is never sent.
+      if (cancelled.current.has(p.clientMessageId)) throw new DOMException('cancelled', 'AbortError')
       let uploaded = p.uploaded
       if (!uploaded && p.files.length > 0) {
-        uploaded = await Promise.all(p.files.map((f) => chatApi.upload(conversationId, f, p.visibility)))
+        const controller = new AbortController()
+        aborters.current.set(p.clientMessageId, controller)
+        try {
+          const parts = [...(p.parts ?? [])]
+          for (let i = parts.length; i < p.files.length; i++) {
+            if (cancelled.current.has(p.clientMessageId)) throw new DOMException('cancelled', 'AbortError')
+            parts.push(await chatApi.upload(conversationId, p.files[i]!, p.visibility, controller.signal))
+            setPending((all) => all.map((x) => (x.clientMessageId === p.clientMessageId ? { ...x, parts: [...parts] } : x)))
+          }
+          uploaded = parts
+        } finally {
+          aborters.current.delete(p.clientMessageId)
+        }
         setPending((all) => all.map((x) => (x.clientMessageId === p.clientMessageId ? { ...x, uploaded } : x)))
       }
       return chatApi.send(conversationId, {
@@ -466,6 +487,11 @@ export function ChatThread({
       void queryClient.invalidateQueries({ queryKey: chatKeys.list })
     },
     onError: (error, p) => {
+      // Cancelled by the admin: nothing was sent and nothing is left looking unsent.
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        setPending((all) => all.filter((x) => x.clientMessageId !== p.clientMessageId))
+        return
+      }
       // Never left looking sent: it stays visibly failed with the server's
       // reason until the admin retries (same id, so no duplicate) or discards.
       setPending((all) =>
@@ -498,13 +524,24 @@ export function ChatThread({
     }
     setReply(null)
     setPending((all) => [...all, p])
-    send.mutate(p)
+    enqueueSend(p)
   }
 
   function retry(p: PendingSend) {
     const again = { ...p, status: 'sending' as const, error: undefined }
     setPending((all) => all.map((x) => (x.clientMessageId === p.clientMessageId ? again : x)))
-    send.mutate(again)
+    enqueueSend(again)
+  }
+
+  function enqueueSend(p: PendingSend) {
+    sendChain.current = sendChain.current.then(() => send.mutateAsync(p)).catch(() => undefined)
+  }
+
+  /** Stop an upload that is still going: the message is never sent. */
+  function cancelUpload(p: PendingSend) {
+    cancelled.current.add(p.clientMessageId)
+    aborters.current.get(p.clientMessageId)?.abort()
+    setPending((all) => all.filter((x) => x.clientMessageId !== p.clientMessageId))
   }
 
   /** A message action that changes the thread: run it, then re-read the server's copy. */
@@ -771,8 +808,13 @@ export function ChatThread({
                     </span>
                   ))}
                   <span className="bubble__meta">
-                    {p.status === 'sending' ? (p.files.length > 0 && !p.uploaded ? copy.uploading : copy.sending) : null}
+                    {p.status === 'sending' ? (p.files.length > 0 && !p.uploaded ? `${copy.uploading} ${(p.parts?.length ?? 0)}/${p.files.length}` : copy.sending) : null}
                   </span>
+                  {p.status === 'sending' && p.files.length > 0 && !p.uploaded && (
+                    <button type="button" className="btn btn--sm btn--ghost" onClick={() => cancelUpload(p)}>
+                      {copy.cancelUpload}
+                    </button>
+                  )}
                 </div>
                 {p.status === 'failed' && (
                   <div className="cw-failed">

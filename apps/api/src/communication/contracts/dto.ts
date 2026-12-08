@@ -721,7 +721,8 @@ export function toMessageDto(
     replyToMessageId: m.replyToMessageId,
     forwarded: m.forwarded,
     sentBySupport: m.impersonationId !== null,
-    clientMessageId: m.clientMessageId,
+    // Only its author gets the idempotency key back: it is a client-chosen id that other members' logs must not key on.
+    clientMessageId: receiptView?.viewerId !== undefined && receiptView.viewerId === m.authorId ? m.clientMessageId : null,
     deletedAt: m.deletedAt?.toISOString() ?? null,
     deletedForAll: m.deletedForAll,
     createdAt: m.createdAt.toISOString(),

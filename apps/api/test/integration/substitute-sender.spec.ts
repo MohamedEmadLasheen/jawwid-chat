@@ -569,3 +569,21 @@ describe('PD-61 (C): the substitute answers inside the covered supervisor\'s own
   });
 });
 
+describe('G: server leftovers', () => {
+  it('clientMessageId goes back to its author only; other members never receive it', async () => {
+    const sent = await send(ids.staff, 'keyed', { clientMessageId: 'client-key-1' });
+    const own = (await view(ids.staff, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    const other = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(own.clientMessageId).toBe('client-key-1');
+    expect(other.clientMessageId ?? null).toBeNull();
+  });
+
+  it('the export marks the rows the family saw under another name', async () => {
+    await startSub();
+    const sent = await send(ids.sub, 'exported words');
+    const seen: string[] = [];
+    for await (const batch of messages.exportRows(await conversations.requireActor(ids.sa), groupId, null)) for (const r of batch) if (r.row.id === sent.id) seen.push(String(r.author));
+    expect(seen).toEqual(['Substitute One (shown to the family as Supervisor One)']);
+  });
+});
+
