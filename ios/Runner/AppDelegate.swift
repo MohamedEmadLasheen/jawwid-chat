@@ -137,6 +137,17 @@ import UIKit
     )
     self.opensChannel = opensChannel
     opensChannel.setMethodCallHandler { [weak self] call, result in
+      // The phone's own Settings page for this app (the notification switches have the last word there).
+      if call.method == "openNotificationSettings" {
+        DispatchQueue.main.async {
+          guard let url = URL(string: UIApplication.openSettingsURLString) else {
+            result(false)
+            return
+          }
+          UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+        }
+        return
+      }
       // Sign-out: the previous account's notifications leave Notification Center.
       if call.method == "clearDelivered" {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()

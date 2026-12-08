@@ -323,8 +323,9 @@ object JawwidPush {
         val tag = PushPayload.tag(data)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = PushBridge.ACTION_OPEN
-            // A distinct data URI per tag, so two notifications never share a PendingIntent.
-            setData(android.net.Uri.parse("jawwid-push://open/" + android.net.Uri.encode(tag)))
+            // NO intent data. Flutter's activity hands any intent data to the router as a location, and a
+            // `jawwid-push://...` one is a page the router does not have ("no routes for location"). Two
+            // notifications never share a PendingIntent because each has its own request code (below).
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             PushPayload.openExtras(data).forEach { (k, v) -> putExtra(k, v) }
             putExtra(PushBridge.EXTRA_NONCE, PushBridge.nonce(context))

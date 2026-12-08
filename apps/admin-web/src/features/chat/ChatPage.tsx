@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -63,6 +63,9 @@ export function ChatPage() {
   const openAt = (id: string, messageId: string) =>
     navigate(`/chat/${encodeURIComponent(id)}?m=${encodeURIComponent(messageId)}`)
   const { state } = useRealtime()
+  // The live connection is re-made every time the page opens or the tab wakes: that second is not an outage. The
+  // banner appears only when it has been down for a while, never as a flash on opening.
+  const offline = useAfterDelay(state !== 'connected', OFFLINE_BANNER_DELAY_MS)
   const { staff } = useSession()
   const [creatingGroup, setCreatingGroup] = useState(false)
   const [creatingDirect, setCreatingDirect] = useState(false)
@@ -142,7 +145,7 @@ export function ChatPage() {
   return (
     <div className="workspace cw" data-view={conversationId ? 'thread' : 'list'} style={style}>
       <section className="workspace__list" id="chat-list" aria-label={copy.title}>
-        {state !== 'connected' && (
+        {offline && (
           <div className="banner banner--warn" role="status">
             {copy.offline}
           </div>
@@ -278,4 +281,21 @@ export function ChatPage() {
       )}
     </div>
   )
+}
+
+/** How long the live connection must stay down before the page says so. */
+export const OFFLINE_BANNER_DELAY_MS = 5000
+
+/** True only after [on] has stayed true for [ms]; false at once when it turns off. */
+export function useAfterDelay(on: boolean, ms: number): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!on) {
+      setShown(false)
+      return
+    }
+    const t = setTimeout(() => setShown(true), ms)
+    return () => clearTimeout(t)
+  }, [on, ms])
+  return shown
 }

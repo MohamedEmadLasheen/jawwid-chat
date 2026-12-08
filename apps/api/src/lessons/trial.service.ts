@@ -153,7 +153,12 @@ export class TrialService {
     const duration = durationMinutes === undefined ? 30 : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 120) throw invalid('durationMinutes: 15 to 120');
     const slots = await this.scheduling.freeSlots(teacher.id, duration);
-    return { teacherId: teacher.id, durationMinutes: duration, slots: slots.map((d) => d.toISOString()) };
+    if (slots.length > 0) {
+      return { teacherId: teacher.id, durationMinutes: duration, slots: slots.map((d) => d.toISOString()), reason: null, later: [] as string[] };
+    }
+    // Nothing in the coming weeks: say exactly why, and show the next real times beyond the window.
+    const why = await this.scheduling.explainNoFreeTime(teacher.id, duration);
+    return { teacherId: teacher.id, durationMinutes: duration, slots: [] as string[], reason: why.reason, later: why.later };
   }
 
   /**

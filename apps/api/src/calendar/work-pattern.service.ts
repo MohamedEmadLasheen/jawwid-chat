@@ -172,10 +172,14 @@ export class WorkPatternService {
     if (body.applyToAvailability !== undefined && typeof body.applyToAvailability !== 'boolean') {
       throw invalid('applyToAvailability: true or false');
     }
-    if (body.applyToAvailability === true && (!isShift || validFrom !== today)) {
-      throw invalid('applyToAvailability: only for a shift starting today -- bookable hours change at once; set them on the shift\'s first day');
+    // A teacher with NO bookable hours yet has nothing to disturb: their first shift becomes their bookable hours at once,
+    // whatever day it starts, so the trial and lesson pickers are never empty while the shift on screen shows hours.
+    const noHoursYet = (await this.prisma.teacherAvailability.count({ where: { teacherId: teacher.id } })) === 0;
+    const mayApplyNow = validFrom === today || noHoursYet;
+    if (body.applyToAvailability === true && (!isShift || !mayApplyNow)) {
+      throw invalid('applyToAvailability: only for a shift starting today (or a teacher with no bookable hours yet) -- bookable hours change at once; set them on the shift\'s first day');
     }
-    const applyToAvailability = isShift && validFrom === today && body.applyToAvailability !== false;
+    const applyToAvailability = isShift && mayApplyNow && body.applyToAvailability !== false;
 
     const latest = await this.prisma.$queryRaw<Array<{ valid_from: string; valid_to: string | null }>>`
       SELECT to_char(valid_from, 'YYYY-MM-DD') AS valid_from, to_char(valid_to, 'YYYY-MM-DD') AS valid_to
@@ -230,6 +234,8 @@ export class WorkPatternService {
         });
       }),
     );
+    // Bookable hours changed with the shift: weekly times waiting for hours are set now.
+    if (availability) await this.scheduling.applyRequestedTimes(teacher.id);
     return this.pattern(actorId, teacher.id);
   }
 

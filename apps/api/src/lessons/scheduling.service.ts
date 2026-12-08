@@ -135,13 +135,97 @@ export class SchedulingService {
   /** Replace a teacher's weekly windows as a whole. */
   async setAvailability(actorId: string, teacherId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
-    await this.lessons.requireManager(actor);
-    const teacher = await this.orgTeacher(actor, teacherId);
+    // A teacher enters their OWN hours ('me' or their id); the Teachers department (a supervisor or the manager, in
+    // their scope) enters them for a teacher. Nobody else.
+    const self = actor.kind === ActorKind.TEACHER && (teacherId === 'me' || teacherId === actor.actorId);
+    if (!self) await this.lessons.requireManager(actor);
+    const teacher = await this.orgTeacher(actor, self ? actor.actorId : teacherId);
     const checked = await this.checkAvailability(teacher.id, body);
     await this.lessons.write(() =>
-      this.prisma.$transaction((tx) => this.writeAvailability(tx, actor.actorId, teacher, checked, 'weekly availability replaced')),
+      this.prisma.$transaction((tx) =>
+        this.writeAvailability(tx, actor.actorId, teacher, checked, self ? 'weekly availability set by the teacher' : 'weekly availability replaced', self),
+      ),
     );
-    return this.availability(actorId, teacher.id);
+    // Hours now exist: the weekly times typed at registration that were waiting for them are set.
+    const applied = await this.applyRequestedTimes(teacher.id);
+    return { ...(await this.availability(actorId, teacher.id)), appliedRequestedTimes: applied };
+  }
+
+  /** Keep the weekly times a registration form asked for, when they could not be set yet. Replaces the learner's earlier request. */
+  async saveRequestedTimes(
+    learner: { id: string; organizationId: string },
+    staffId: string,
+    slots: WeeklySlot[],
+    reason: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.learnerRequestedTime.deleteMany({ where: { learnerId: learner.id } });
+      if (slots.length === 0) return;
+      await tx.learnerRequestedTime.createMany({
+        data: slots.map((x) => ({
+          organizationId: learner.organizationId,
+          learnerId: learner.id,
+          weekday: x.weekday,
+          startMinute: x.startMinute,
+          durationMinutes: x.durationMinutes,
+          requestedBy: staffId,
+          reason: reason.slice(0, 300),
+        })),
+      });
+    });
+  }
+
+  /**
+   * A teacher's hours were just saved: set the weekly times waiting for them. Each child is tried on its own and a
+   * failure keeps the request (with the new reason); success makes them regular times and clears the request.
+   * Never throws: saving hours never fails because a family's wish could not be met yet.
+   */
+  async applyRequestedTimes(teacherId: string): Promise<number> {
+    let applied = 0;
+    const mine = await this.prisma.learner.findMany({ where: { teacherId }, select: { id: true } }).catch(() => []);
+    const waiting = await this.prisma.learnerRequestedTime.findMany({
+      where: { learnerId: { in: mine.map((l) => l.id) } },
+      orderBy: [{ learnerId: 'asc' }, { weekday: 'asc' }, { startMinute: 'asc' }],
+    }).catch(() => []);
+    const byLearner = new Map<string, typeof waiting>();
+    for (const r of waiting) byLearner.set(r.learnerId, [...(byLearner.get(r.learnerId) ?? []), r]);
+    for (const [learnerId, rows] of byLearner) {
+      try {
+        const learner = await this.prisma.learner.findUniqueOrThrow({ where: { id: learnerId } });
+        if ((await this.prisma.learnerScheduleSlot.count({ where: { learnerId, validTo: null } })) > 0) {
+          // Regular times were set by hand in the meantime: the request is superseded.
+          await this.prisma.learnerRequestedTime.deleteMany({ where: { learnerId } });
+          continue;
+        }
+        const staff = await this.conversations.requireActor(rows[0]!.requestedBy);
+        await this.applySchedule(
+          staff,
+          learner,
+          rows.map((r) => ({ weekday: r.weekday, startMinute: r.startMinute, durationMinutes: r.durationMinutes })),
+          null,
+          null,
+        );
+        await this.prisma.learnerRequestedTime.deleteMany({ where: { learnerId } });
+        applied += 1;
+      } catch (e) {
+        const reason = e instanceof CommError ? e.message : 'the weekly times could not be set';
+        await this.prisma.learnerRequestedTime.updateMany({ where: { learnerId }, data: { reason: reason.slice(0, 300) } }).catch(() => undefined);
+      }
+    }
+    return applied;
+  }
+
+  /**
+   * Why a teacher has no free time, and the next real times beyond the booking window. The one answer the trial
+   * picker, the lesson picker and the weekly-time options all give, so staff never face a silent empty list.
+   */
+  async explainNoFreeTime(teacherId: string, durationMinutes: number): Promise<{ reason: 'no_hours' | 'booked_up' | 'no_free_time'; later: string[] }> {
+    const [{ hours }] = await this.prisma.$queryRaw<Array<{ hours: bigint }>>`
+      SELECT count(*)::bigint AS hours FROM chat.teacher_availability WHERE teacher_id = ${teacherId}::uuid`;
+    if (Number(hours) === 0) return { reason: 'no_hours', later: [] };
+    const now = Date.now();
+    const later = await this.freeSlots(teacherId, durationMinutes, this.prisma, { from: new Date(now + 14 * DAY_MS), to: new Date(now + 90 * DAY_MS) });
+    return { reason: later.length > 0 ? 'booked_up' : 'no_free_time', later: later.slice(0, 6).map((d) => d.toISOString()) };
   }
 
   /**
@@ -188,6 +272,7 @@ export class SchedulingService {
     teacher: { id: string; organizationId: string },
     v: { timezone: string; windows: Array<{ weekday: number; start: number; end: number }> },
     reason: string,
+    byTeacher = false,
   ): Promise<void> {
     // PD-38: the rows removed here are archived by a trigger, with the span
     // they were in force, so past months keep the hours they were worked under.
@@ -201,16 +286,17 @@ export class SchedulingService {
           startMinute: w.start,
           endMinute: w.end,
           timezone: v.timezone,
-          createdBy: actorId,
+          createdBy: byTeacher ? null : actorId,
+          createdByTeacher: byTeacher ? actorId : null,
         })),
       });
     }
     await this.audit.audit(tx, {
-      actorId,
+      actorId: byTeacher ? null : actorId,
       action: 'teacher.availability_set',
       entity: 'teacher',
       entityId: teacher.id,
-      after: { timezone: v.timezone, windows: v.windows },
+      after: { timezone: v.timezone, windows: v.windows, ...(byTeacher ? { byTeacher: true } : {}) },
       reason,
     });
   }
@@ -348,6 +434,13 @@ export class SchedulingService {
         validFrom: s.validFrom.toISOString().slice(0, 10),
         nextStartsAt: next.get(s.id)?.toISOString() ?? null,
       })),
+      // The weekly times typed at registration that are waiting for the teacher's hours (or a free time).
+      requestedTimes: (
+        await this.prisma.learnerRequestedTime.findMany({
+          where: { learnerId: learner.id },
+          orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
+        })
+      ).map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
       pendingRequest: pending
         ? {
             id: pending.id,
@@ -395,14 +488,20 @@ export class SchedulingService {
     const locked = await this.lockOf(learner.id);
     const duration = await this.currentDuration(learner.id);
     const current = await this.currentSlots(learner.id);
-    if (!forTeacher) return { timezone: null, durationMinutes: duration, locked, current, options: [] };
+    if (!forTeacher) return { timezone: null, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
     const step = Number(await this.config.get('lesson.slot_step_minutes'));
     const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id);
     const except = await this.weeklyExceptions(forTeacher, duration, step, learner.id);
+    const reason = rows.length > 0 ? null : locked ? ('locked' as const) : (await this.explainNoFreeTime(forTeacher, duration)).reason;
     return {
       timezone: rows[0]?.timezone ?? null,
       durationMinutes: duration,
       locked,
+      reason,
+      // Weekly times typed at registration that are still waiting for the teacher's hours (or a free time).
+      requestedTimes: (
+        await this.prisma.learnerRequestedTime.findMany({ where: { learnerId: learner.id }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] })
+      ).map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes })),
       current,
       options: rows.map((r) => ({
         weekday: r.weekday,
@@ -834,10 +933,12 @@ export class SchedulingService {
     const duration = durationMinutes === undefined ? await this.currentDuration(learner.id) : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 240) throw invalid('durationMinutes: 15 to 240');
     const locked = await this.lockOf(learner.id);
-    if (!learner.teacherId) return { durationMinutes: duration, timezone: null, slots: [], locked };
+    if (!learner.teacherId) return { durationMinutes: duration, timezone: null, slots: [], locked, reason: 'no_teacher' as const, later: [] as string[] };
     const tz = await this.prisma.teacherAvailability.findFirst({ where: { teacherId: learner.teacherId }, select: { timezone: true } });
     const slots = locked ? [] : await this.freeSlots(learner.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz?.timezone ?? null, slots: slots.map((d) => d.toISOString()), locked };
+    // Nothing offered: say why (paused for payment, no working hours, fully booked, nothing in three months).
+    const why = slots.length > 0 ? null : locked ? { reason: 'locked' as const, later: [] as string[] } : await this.explainNoFreeTime(learner.teacherId, duration);
+    return { durationMinutes: duration, timezone: tz?.timezone ?? null, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
   }
 
   // ------------------------------------------------------------------

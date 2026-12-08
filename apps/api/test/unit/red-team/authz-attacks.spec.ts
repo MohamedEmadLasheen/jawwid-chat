@@ -31,7 +31,7 @@ describe('RT-003 (fixed) · on_behalf_mode cannot be asserted by the client', ()
     const authz = authzWithOnDuty(null);
     const d = await authz.canSend(
       manager(),
-      conversation(),
+      studentGroup(), // a group: a manager steps in there. (In a private direct chat nobody oversees can write.)
       null,
       { ...customer, requestedMode: 'owner' },
       NOW,
@@ -62,7 +62,7 @@ describe('RT-003 (fixed) · on_behalf_mode cannot be asserted by the client', ()
     for (const requested of ['owner', 'coverage', 'assist', 'escalation']) {
       const d = await authz.canSend(
         manager(),
-        conversation(),
+        studentGroup(),
         null,
         { ...customer, requestedMode: requested },
         NOW,

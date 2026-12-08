@@ -131,6 +131,15 @@ class HttpLessonRepository implements LessonRepository {
                 nextStartsAt: AppClock.parse(s['nextStartsAt']),
               ),
         ],
+        requestedTimes: [
+          for (final s in (raw['requestedTimes'] as List?) ?? const [])
+            if (s is Map && s['weekday'] is num && s['start'] is String)
+              GroupChildSlot(
+                weekday: (s['weekday'] as num).toInt(),
+                start: s['start'] as String,
+                durationMinutes: (s['durationMinutes'] as num?)?.toInt() ?? 0,
+              ),
+        ],
       ));
     }
     return out;

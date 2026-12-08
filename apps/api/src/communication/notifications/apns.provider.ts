@@ -105,6 +105,9 @@ export class ApnsPushProvider implements PushProvider {
       notification.alert = { title: message.title, body: message.body };
       notification.sound = 'default';
       notification.payload = { ...message.data };
+      // One stack per conversation on the lock screen: iOS groups banners by thread id.
+      const thread = message.data.conversationId;
+      if (typeof thread === 'string' && thread.length > 0) notification.threadId = thread;
     }
 
     let responses;
@@ -117,13 +120,17 @@ export class ApnsPushProvider implements PushProvider {
       return { ok: false, failureCode: 'APNS_TRANSPORT' };
     }
 
-    if (responses.sent.length > 0) return { ok: true };
+    if (responses.sent.length > 0) {
+      this.log.log(`apns: accepted (${message.isVoip ? 'voip' : 'alert'})`);
+      return { ok: true };
+    }
 
     const failure = responses.failed[0];
     const reason = failure?.response?.reason ?? 'UNKNOWN';
     // The reason only. A response can echo the payload, and this is the one
     // place a call id or a recipient could reach a log.
-    this.log.warn(`apns: refused (${reason})`);
+    // The HTTP status and Apple's reason, nothing from the payload or the token.
+    this.log.warn(`apns: refused (${failure?.status ?? 'no status'} ${reason})`);
 
     return {
       ok: false,

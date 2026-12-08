@@ -250,6 +250,56 @@ describe('the thread pane before a conversation is chosen', () => {
   })
 })
 
+describe('other people\'s private chats (2026-12-05): read, never presented as the viewer\'s own, never written in', () => {
+  /** A supervisor's chat with a parent: the viewer (ADMIN, staff_a) is NOT a member. */
+  const OTHERS = conv('d1', {
+    type: 'direct',
+    title: 'QA Supervisor، QA Parent — محادثة مباشرة',
+    members: [
+      { actorId: 'sup-1', actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'QA Supervisor' },
+      { actorId: 'parent-9', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'QA Parent' },
+    ],
+  })
+
+  it('is named as a pair, never by the server\'s title, and is read only by definition', () => {
+    const copy = chatCopy.en as ChatCopy
+    expect(conversationName(OTHERS, 'staff_a', copy)).toBe('QA Supervisor ↔ QA Parent')
+    // The viewer\'s OWN direct chat keeps its normal name.
+    const mine = conv('d2', { type: 'direct', title: null, members: WITH_PARENT.members })
+    expect(conversationName(mine, 'staff_a', copy)).toBe('Parent One')
+  })
+
+  it('is listed in its own section, last, tagged read only, and the tabs do not count it', async () => {
+    stubApi([conv('c1', { title: 'My group', unreadCount: 1 }), { ...OTHERS, unreadCount: 7 }])
+    renderChat()
+    const section = await screen.findByTestId('observed-section')
+    expect(within(section).getByText('QA Supervisor ↔ QA Parent')).toBeInTheDocument()
+    expect(within(section).getByTestId('observed-tag')).toHaveTextContent('Read only')
+    expect(within(section).getByRole('heading')).toHaveTextContent("Other people's private chats (read only)")
+    // It never leaks into the viewer's own list or counts.
+    expect(screen.getAllByText('My group').length).toBeGreaterThan(0)
+    // The Unread tab counts MY unread chat only (1), not the other people's chat with 7 unread messages.
+    const list = document.getElementById('chat-list')!
+    expect(within(list).getByRole('button', { name: /^Unread/ })).toHaveTextContent(/1/)
+    expect(within(list).getByRole('button', { name: /^Unread/ })).not.toHaveTextContent(/7/)
+  })
+
+  it('opened, it has a banner and NO composer: nothing can be sent as either member', async () => {
+    stubApi([OTHERS])
+    renderChat('/chat/d1')
+    expect(await screen.findByTestId('observed-banner')).toHaveTextContent('only its two members can write in it')
+    expect(screen.queryByRole('textbox', { name: /message/i })).not.toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
+
+  it('a chat the viewer is IN keeps its composer and no banner', async () => {
+    stubApi([conv('d2', { type: 'direct', title: null, members: WITH_PARENT.members })])
+    renderChat('/chat/d2')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+  })
+})
+
 describe('the list from the keyboard', () => {
   const rows = () => [...document.querySelectorAll<HTMLElement>('#chat-list .conv-row')]
 
@@ -541,8 +591,9 @@ describe("lines read in the pane's direction, words in their own", () => {
   })
 
   it("joins the names it composes with the UI language's separator, and leaves a given title alone", () => {
+    // A group with no title of its own (a 1:1 the viewer is not in is named as a pair, "A ↔ B": see the observed chats).
     const people = conv('c1', {
-      type: 'direct',
+      type: 'family_group',
       title: null,
       members: [
         { actorId: 'a', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'Ghada E' },

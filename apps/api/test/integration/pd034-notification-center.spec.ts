@@ -488,6 +488,19 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
     expect(await refusal(g.inbox.setSettings(await actor(s.teacherId), { categories: [{ category: 'payment', push: false }] }))).toBe(400);
   });
 
+  it('calls are the person\'s choice (2026-12-04): shown unlocked, can be switched off and on; payments and lessons stay locked', async () => {
+    const parent = await actor(s.parentId);
+    const before = await g.inbox.settings(parent);
+    expect(before.categories.find((c) => c.category === 'call')).toEqual({ category: 'call', push: true, locked: false });
+    expect(before.categories.find((c) => c.category === 'payment')).toMatchObject({ locked: true });
+
+    const off = await g.inbox.setSettings(parent, { categories: [{ category: 'call', push: false }] });
+    expect(off.categories.find((c) => c.category === 'call')).toEqual({ category: 'call', push: false, locked: false });
+    const on = await g.inbox.setSettings(parent, { categories: [{ category: 'call', push: true }] });
+    expect(on.categories.find((c) => c.category === 'call')).toMatchObject({ push: true });
+    expect(await refusal(g.inbox.setSettings(parent, { categories: [{ category: 'payment', push: false }] }))).toBe(400);
+  });
+
   it('past the chat cap nothing is dropped: the excess is held into a summary; a reminder is untouched', async () => {
     await setConfig('notification.chat.pushes_per_hour', 2);
     const now = new Date();

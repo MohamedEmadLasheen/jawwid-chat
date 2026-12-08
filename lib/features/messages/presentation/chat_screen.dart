@@ -379,12 +379,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       moreLessons: lessons.more,
       supervisionTickets: supervision.kinds,
       trialTickets: trials,
+      offerReportEntry: ref.read(currentRoleProvider) == UserRole.teacher && widget.kind == ConversationKind.studentGroup,
     );
     if (choice == null || !mounted) return;
     final AttachmentSource source;
     switch (choice) {
       case TicketChoice(:final ticket):
         await _openTicket(ticket);
+        return;
+      case NoReportOwedChoice():
+        // The entry is always there; when no lesson is owed a report it says so, and where reports come from.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).reportNoneOwed)));
         return;
       case UnreportedLessonsChoice():
         openScheduleNeedingReport(context, ref);
@@ -1376,6 +1381,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // does a thread that is formally 1:1 with "Jawwid" but answered by several
     // staff, or a trial or supervision chat with more than one colleague in it.
     final showsSenders = widget.kind == ConversationKind.studentGroup ||
+        // Someone else's private chat: every message names its own author, whichever side it is on.
+        (widget.conversation?.isObserved ?? false) ||
         state.log.messages
                 .where((m) => !m.isMine && !m.isSystem && m.authorId != null)
                 .map((m) => m.authorId)

@@ -61,8 +61,13 @@ permissions:
 
 # Never two staging deployments at once, and never cancel one midway: an
 # interrupted deployment leaves the environment in a state nobody chose.
+#
+# The group was renamed (deploy-staging -> deploy-staging-v2) to clear a wedged
+# queue: a run that GitHub still listed as in progress, but could no longer
+# return, held the old group. If a run ever wedges it again, renaming it again
+# (v3, ...) is the remedy.
 concurrency:
-  group: deploy-staging
+  group: deploy-staging-v2
   cancel-in-progress: false
 
 env:

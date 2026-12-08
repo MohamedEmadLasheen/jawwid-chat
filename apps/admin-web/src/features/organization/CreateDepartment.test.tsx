@@ -225,3 +225,33 @@ describe('creating a department and naming its manager', () => {
     expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument()
   })
 })
+
+describe('a department of the super admin\'s own (kind general): any name, any number', () => {
+  it('"New department" creates one by its own name with a manager, by kind general and no code change; shown by that name', async () => {
+    departments = [OPS(), dept('d-sales', 'sales', 'Sales', null), dept('d-teach', 'teachers', 'Teachers', null)]
+    on('POST', POST, (_u, init) => {
+      const b = JSON.parse(String(init.body))
+      departments = [...departments, dept('d-quran', 'general', b.displayName, person(b.managerId, 'Sales Manager Candidate'))]
+      return json({ id: 'd-quran', managerId: b.managerId }, 201)
+    })
+    renderWithProviders(<AppRoutes />, { staff: owner, route: ROUTE })
+    await sheet('Sales')
+    await userEvent.click(await screen.findByRole('button', { name: 'New department' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Department name')).toHaveValue('')
+    await userEvent.type(within(dialog).getByLabelText('Department name'), 'Quran Memorisation')
+    await chooseOption(userEvent, within(dialog).getByRole('combobox', { name: 'Manager' }), 'm-sales')
+    await userEvent.type(within(dialog).getByLabelText('Reason (required)'), 'A new department')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls('POST', POST)).toHaveLength(1))
+    expect(bodyOf(calls('POST', POST)[0]!)).toEqual({ kind: 'general', displayName: 'Quran Memorisation', managerId: 'm-sales', reason: 'A new department' })
+    expect(await screen.findByText('Quran Memorisation department created, with Sales Manager Candidate as its manager.')).toBeInTheDocument()
+    expect(await sheet('Quran Memorisation')).toBeInTheDocument()
+  })
+
+  it('is not offered to a department manager', async () => {
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 'm-ops', role: 'manager' }), route: '/organization?tab=structure' })
+    await sheet('Operations')
+    expect(screen.queryByRole('button', { name: 'New department' })).not.toBeInTheDocument()
+  })
+})

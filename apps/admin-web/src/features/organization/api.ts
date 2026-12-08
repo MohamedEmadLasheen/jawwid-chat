@@ -8,7 +8,7 @@ import type { ChatConversation } from '@/features/chat/chatApi'
  * answers each request on its own.
  */
 
-export type DepartmentKind = 'operations' | 'teachers' | 'sales'
+export type DepartmentKind = 'operations' | 'teachers' | 'sales' | 'general'
 export type Position = 'supervisor' | 'backup_supervisor'
 export type BackupStatus = 'dormant' | 'active' | 'expired' | 'deactivated' | 'ended'
 
@@ -167,7 +167,7 @@ export const orgApi = {
    * upsert the API already has: it takes the department's kind and name again,
    * so the caller passes the ones on screen; the name is never changed here.
    */
-  setDepartmentManager: (body: { kind: DepartmentKind; displayName: string; managerId: string; reason: string }) =>
+  setDepartmentManager: (body: { kind: DepartmentKind; displayName: string; managerId: string; reason: string; departmentId?: string }) =>
     api.post<{ id: string; managerId: string | null }>('/org/departments', body),
   /** The super admin places a supervisor (or a substitute) in a department; a move needs the supervisor's children handed over first. */
   setDepartmentMember: (departmentId: string, body: { staffId: string; position: Position; reason: string }) =>

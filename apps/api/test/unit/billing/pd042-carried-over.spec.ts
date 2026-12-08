@@ -15,7 +15,7 @@ import { lessonsUsedBefore, positionOf, standingInOrder } from '../../../src/bil
 function sub(id: string, lessons: number, startsOn: string, over: Partial<LearnerSubscription> = {}): LearnerSubscription {
   return {
     id, organizationId: 'o', learnerId: 'l', familyId: 'f', planMonths: 3, lessonsIncluded: lessons,
-    startsOn: new Date(`${startsOn}T00:00:00Z`), source: 'staff', requestId: null, planRef: null, note: null,
+    startsOn: new Date(`${startsOn}T00:00:00Z`), source: 'staff', requestId: null, paymentId: null, planRef: null, note: null,
     createdBy: 's', createdAt: new Date(`${startsOn}T08:00:00Z`), voidedAt: null, voidedBy: null, voidReason: null,
     lessonsUsedBefore: 0, overConfirmedBy: null,
     ...over,

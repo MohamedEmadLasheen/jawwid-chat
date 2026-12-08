@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -13,8 +14,14 @@ import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 import { SupervisorCoverService } from './supervisor-cover.service';
 import { DepartmentRoomService, type RoomChange } from './department-room.service';
 
-export const DepartmentKind = { OPERATIONS: 'operations', TEACHERS: 'teachers', SALES: 'sales' } as const;
+export const DepartmentKind = { OPERATIONS: 'operations', TEACHERS: 'teachers', SALES: 'sales', GENERAL: 'general' } as const;
 const DEPARTMENT_KINDS: ReadonlySet<string> = new Set(Object.values(DepartmentKind));
+
+/** The kind of a department of the super admin's own: 'general:<slug>-<4 random chars>', unique by construction. */
+function generalKind(displayName: string): string {
+  const slug = displayName.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return `general:${slug || 'dept'}-${randomBytes(2).toString('hex')}`;
+}
 export const DepartmentPosition = { SUPERVISOR: 'supervisor', BACKUP_SUPERVISOR: 'backup_supervisor' } as const;
 const POSITIONS: ReadonlySet<string> = new Set(Object.values(DepartmentPosition));
 
@@ -110,7 +117,8 @@ export class OrgStructureService {
     return {
       departments: departments.map((d) => ({
         id: d.id,
-        kind: d.kind,
+        // A department of the super admin's own ('general:<slug>') reads as 'general', named by displayName.
+        kind: d.kind.startsWith('general:') ? DepartmentKind.GENERAL : d.kind,
         displayName: d.displayName,
         manager: person(d.managerId),
         members: d.members
@@ -336,13 +344,13 @@ export class OrgStructureService {
   // Departments (super admin)
   // ------------------------------------------------------------------
 
-  async upsertDepartment(actorId: string, body: { kind?: unknown; displayName?: unknown; managerId?: unknown; reason?: unknown }) {
+  async upsertDepartment(actorId: string, body: { kind?: unknown; displayName?: unknown; managerId?: unknown; reason?: unknown; departmentId?: unknown }) {
     const actor = await this.conversations.requireActor(actorId);
     const org = this.requireOrg(actor);
     const gate = this.authz.canManageDepartments(actor, { organizationId: org });
     if (!gate.allowed) throw new CommError(gate.code, gate.reason);
     if (typeof body.kind !== 'string' || !DEPARTMENT_KINDS.has(body.kind)) {
-      throw invalid('kind', "must be 'operations', 'teachers' or 'sales'");
+      throw invalid('kind', "must be 'operations', 'teachers', 'sales' or 'general'");
     }
     const displayName = requireText('displayName', body.displayName, 120);
     const managerId = optionalUuid('managerId', body.managerId);
@@ -352,12 +360,23 @@ export class OrgStructureService {
     const changes: Array<RoomChange | null | undefined> = [];
     const result = await this.write(async (tx) => {
       await this.conversations.assertActorLive(tx, actor);
-      const before = await tx.department.findUnique({ where: { organizationId_kind: { organizationId: org, kind } } });
-      const dept = await tx.department.upsert({
-        where: { organizationId_kind: { organizationId: org, kind } },
-        create: { organizationId: org, kind, displayName, managerId },
-        update: { displayName, managerId },
-      });
+      // A department of the super admin's own ('general') is addressed by its id and takes the kind
+      // 'general:<slug>'; a core kind stays one per organization.
+      const general = body.kind === DepartmentKind.GENERAL;
+      const departmentId = general ? optionalUuid('departmentId', body.departmentId) : null;
+      const before = general
+        ? (departmentId ? await tx.department.findFirst({ where: { id: departmentId, organizationId: org, kind: { startsWith: 'general:' } } }) : null)
+        : await tx.department.findUnique({ where: { organizationId_kind: { organizationId: org, kind } } });
+      if (general && departmentId && !before) throw invalid('departmentId', 'no such department');
+      const dept = general
+        ? before
+          ? await tx.department.update({ where: { id: before.id }, data: { displayName, managerId } })
+          : await tx.department.create({ data: { organizationId: org, kind: generalKind(displayName), displayName, managerId } })
+        : await tx.department.upsert({
+            where: { organizationId_kind: { organizationId: org, kind } },
+            create: { organizationId: org, kind, displayName, managerId },
+            update: { displayName, managerId },
+          });
       await this.audit.audit(tx, {
         actorId: actor.actorId,
         action: before ? 'department.updated' : 'department.created',
@@ -511,9 +530,11 @@ export class OrgStructureService {
       );
       // PD-24: the family's 1:1, billing and owner follow when the old
       // supervisor has none of the family's children left.
-      if (current) {
-        const directs = await this.conversations.transferFamilyDirects(tx, learner.familyId, [current.supervisorId], supervisorId, actor.actorId);
+      {
+        const directs = await this.conversations.transferFamilyDirects(tx, learner.familyId, current ? [current.supervisorId] : [], supervisorId, actor.actorId);
         removed.push(...directs.evictions);
+      }
+      if (current) {
         await this.followFamilyRecords(tx, actor, org, learner.familyId, [current.supervisorId], supervisorId, reason, billingBefore);
       }
       await this.audit.audit(tx, {

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Conversation, ScheduledCall } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
@@ -16,6 +16,8 @@ export const JOIN_OPENS_BEFORE_MS = 10 * 60_000;
 /** ...and stays joinable this long after it. A call link's start is the moment it was made. */
 export const JOIN_CLOSES_AFTER_MS = 2 * 60 * 60_000;
 /** How far ahead a call may be scheduled. */
+/** A scheduled call is rung when its time comes, and for this long after (a worker that was down for a few minutes). */
+export const RING_WINDOW_MS = 10 * 60_000;
 const MAX_LEAD_MS = 180 * 24 * 60 * 60_000;
 /** A start this far in the past is a clock skew, not a request for a past call. */
 const PAST_TOLERANCE_MS = 60_000;
@@ -252,6 +254,64 @@ export class ScheduledCallService {
       { timeout: 20_000, maxWait: 10_000 },
     );
   }
+
+  /**
+   * THE WORKER'S SWEEP (owner, 2026-12-04): a scheduled call RINGS at its start time -- it is not only a card.
+   *
+   * When the time has come the call is started on behalf of its creator, through the same CallService.start a Join
+   * uses, so every other member's phone rings exactly as for a call someone placed: the ring push on a closed app, the
+   * realtime ring on an open one. The creator takes their own seat with Join, which already returns a live call they
+   * started (mode 'started'), so nobody is left waiting for a host who is on their way.
+   *
+   * Under the SAME row lock as Join, so a Join in the same second and this sweep make ONE call; the row's `call_id` is
+   * the mark that it has rung, so a sweep never rings twice. A call someone already started for this time (a live one
+   * in the window) is left alone. A start that is refused (the creator can no longer call there) is left for a manual
+   * Join and is not retried every cycle.
+   */
+  async ringDue(now = new Date()): Promise<number> {
+    const due = await this.prisma.scheduledCall.findMany({
+      where: {
+        kind: ScheduledCallKind.SCHEDULED,
+        cancelledAt: null,
+        callId: null,
+        startsAt: { lte: now, gte: new Date(now.getTime() - RING_WINDOW_MS) },
+      },
+      orderBy: { startsAt: 'asc' },
+      take: 50,
+    });
+    let rung = 0;
+    for (const row of due) {
+      if (this.ringRefused.has(row.id)) continue;
+      try {
+        const joinableFrom = new Date(row.startsAt.getTime() - JOIN_OPENS_BEFORE_MS);
+        const rang = await this.prisma.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`SELECT id FROM chat.scheduled_call WHERE id = ${row.id}::uuid FOR UPDATE`;
+            const fresh = await tx.scheduledCall.findUniqueOrThrow({ where: { id: row.id } });
+            if (fresh.cancelledAt || fresh.callId) return false;
+            const live = await tx.call.findFirst({
+              where: { conversationId: row.conversationId, status: { in: [CallStatus.RINGING, CallStatus.ACTIVE] }, startedAt: { gte: joinableFrom } },
+              select: { id: true },
+            });
+            if (live) return false;
+            const started = await this.calls.start(row.conversationId, row.createdBy);
+            await tx.scheduledCall.update({ where: { id: row.id }, data: { callId: started.callId } });
+            return true;
+          },
+          { timeout: 20_000, maxWait: 10_000 },
+        );
+        if (rang) rung += 1;
+      } catch (e) {
+        this.ringRefused.add(row.id);
+        this.log.warn(`scheduled call ${row.id} was not rung: ${e instanceof CommError ? e.code : e instanceof Error ? e.name : 'error'}`);
+      }
+    }
+    return rung;
+  }
+
+  private readonly log = new Logger('ScheduledCallRinger');
+  /** Calls whose automatic start was refused: left for a manual Join, not retried every cycle. */
+  private readonly ringRefused = new Set<string>();
 
   // -------------------------------------------------------------------------
 

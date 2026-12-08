@@ -14,6 +14,7 @@
  *
  * Synthetic people only. Local/CI database only.
  */
+import { ConversationService } from '@communication/conversations/conversation.service';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type Redis from 'ioredis';
@@ -484,5 +485,150 @@ describe('7. a substitute adds a family (night shift) -- hers alone, nobody else
     expect(other.status).toBe(403);
     // A Teachers or Sales person who is not an Operations supervisor or substitute is still refused.
     expect((await as(spec, 'GET', '/family-intake/options')).status).toBeGreaterThanOrEqual(403);
+  });
+});
+
+describe('8. every family has its private chat with the supervisor before anyone writes', () => {
+  it('a family entered for a supervisor has a 1:1 between its parent and her; a supervisor handover keeps one per family', async () => {
+    const sup = sups[1]!;
+    const rows = await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT count(*)::bigint AS n
+         FROM chat.learner_supervision ls
+         JOIN chat.learner l ON l.id = ls.learner_id
+         JOIN chat.contact c ON c.family_id = l.family_id
+        WHERE ls.supervisor_id = '${sup.staffId}'::uuid
+          AND EXISTS (SELECT 1 FROM chat.conversation d WHERE d.type = 'direct'
+                       AND d.direct_key = CASE WHEN ls.supervisor_id::text < c.id::text THEN ls.supervisor_id::text || ':' || c.id::text ELSE c.id::text || ':' || ls.supervisor_id::text END)`,
+    );
+    expect(Number(rows[0]!.n)).toBeGreaterThan(0);
+  });
+});
+
+describe('8b. wherever a supervisor is first seated, the family gets its private chat', () => {
+  it('ensureFamilyDirects opens the missing 1:1 for each messaging parent, and is a no-op the second time', async () => {
+    const sup = sups[2]!;
+    const supId = sup.staffId!;
+    const fam = await g.prisma.$queryRawUnsafe<Array<{ family_id: string; contact_id: string }>>(
+      `SELECT l.family_id::text AS family_id, c.id::text AS contact_id
+         FROM chat.learner_supervision ls
+         JOIN chat.learner l ON l.id = ls.learner_id
+         JOIN chat.contact c ON c.family_id = l.family_id AND c.is_active AND c.can_message
+        WHERE ls.supervisor_id = '${supId}'::uuid LIMIT 1`,
+    );
+    expect(fam.length).toBe(1);
+    const { family_id: familyId, contact_id: contactId } = fam[0]!;
+    const key = ConversationService.directKey(supId, contactId);
+    await g.prisma.$executeRawUnsafe(`DELETE FROM chat.conversation WHERE direct_key = '${key}'`);
+
+    expect(await g.conversations.ensureFamilyDirects(supId, familyId)).toBe(1);
+    const row = await g.prisma.conversation.findUnique({ where: { directKey: key }, select: { id: true } });
+    expect(row).not.toBeNull();
+    expect(await g.conversations.ensureFamilyDirects(supId, familyId)).toBe(0);
+  });
+});
+
+describe('9. the super admin creates a department of his own and fills it, with no code change', () => {
+  it('creates two general departments, names a manager for each; the manager adds a supervisor and a substitute', async () => {
+    const mgrA = await addStaff(owner, { tier: 'manager' }, 'gen-mgr-a');
+    const mgrB = await addStaff(owner, { tier: 'manager' }, 'gen-mgr-b');
+    const a = await as(owner, 'POST', '/org/departments', { kind: 'general', displayName: 'Quran Memorisation', managerId: mgrA.staffId, reason: 'new department' });
+    const b = await as(owner, 'POST', '/org/departments', { kind: 'general', displayName: 'Arabic Language', managerId: mgrB.staffId, reason: 'new department' });
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.json.id).not.toBe(b.json.id);
+    // Renaming one by its id does not touch the other.
+    const renamed = await as(owner, 'POST', '/org/departments', { kind: 'general', departmentId: a.json.id, displayName: 'Quran Hifz', managerId: mgrA.staffId, reason: 'rename' });
+    expect(renamed.status).toBe(201);
+    expect(renamed.json.id).toBe(a.json.id);
+    const structure = await as(owner, 'GET', '/org/structure');
+    const names = (structure.json.departments as any[]).filter((d) => d.kind === 'general').map((d) => d.displayName).sort();
+    expect(names).toEqual(['Arabic Language', 'Quran Hifz']);
+    // The super admin places a supervisor and a substitute in the first one.
+    const sup = await addStaff(owner, { tier: 'admin' }, 'gen-sup');
+    const sub = await addStaff(owner, { tier: 'coverage' }, 'gen-sub');
+    expect((await as(owner, 'POST', `/org/departments/${a.json.id}/members`, { staffId: sup.staffId, position: 'supervisor', reason: 'place' })).status).toBe(201);
+    expect((await as(owner, 'POST', `/org/departments/${a.json.id}/members`, { staffId: sub.staffId, position: 'backup_supervisor', reason: 'place' })).status).toBe(201);
+    const members = await g.prisma.departmentMember.findMany({ where: { departmentId: a.json.id } });
+    expect(members.map((m) => m.position).sort()).toEqual(['backup_supervisor', 'supervisor']);
+    // A general department has no built-in powers (M2: no tier-default access): its manager holds nothing until the
+    // super admin grants him roles, so he cannot add people by default.
+    const more = await as(mgrA, 'POST', '/admin/staff-accounts', { name: 'QA gen-more', email: email('gen-more'), tier: 'admin', departmentId: a.json.id, reason: 'mgr adds' });
+    expect(more.status).toBeGreaterThanOrEqual(403);
+    // A core department is still one per organization.
+    const dup = await as(owner, 'POST', '/org/departments', { kind: 'operations', displayName: 'Ops again', reason: 'dup' });
+    expect(dup.status).toBe(201); // the same Operations department, renamed: the upsert path, not a second row
+    expect(await g.prisma.department.count({ where: { organizationId: orgId, kind: 'operations' } })).toBe(1);
+  });
+});
+
+describe('10. a parent with one, two and three children: signs up, finds the private chat waiting, and writes', () => {
+  it.each([[1], [2], [3]])('a parent with %i child(ren): the 1:1 with the supervisor exists at first open and a message goes both ways', async (n) => {
+    const sup = sups[2]!;
+    const parent: Person = { label: `parent-${n}`, email: email(`parent-n${n}`), password: PASSWORD };
+    const intake = await as(sup, 'POST', '/family-intake', {
+      intakeId: randomUUID(), parent: { name: `QA Parent n${n}`, email: parent.email }, children: Array.from({ length: n }, (_, i) => ({ name: `QA Kid ${n}-${i + 1}` })),
+    });
+    expect(intake.status).toBe(201);
+    expect(intake.json.learnerIds).toHaveLength(n);
+    // The sign-up code was issued WITH the registration (nobody asked for it): e-mailed to the parent and shown to the
+    // supervisor, the same code. The parent signs up in one step with it.
+    const entered = await as(sup, 'GET', '/family-intake/entered');
+    const row = (entered.json.families as any[]).find((f) => f.familyId === intake.json.familyId);
+    expect(row.parentSignup.state).toBe('code_waiting');
+    expect(row.parentSignup.code).toMatch(/^[0-9]{6}$/);
+    expect(mailedCode(parent.email)).toBe(row.parentSignup.code);
+    expect((await call(null, 'POST', '/auth/signup/verify', { email: parent.email, code: row.parentSignup.code, password: parent.password })).status).toBe(200);
+    // First open: the private chat with the supervisor is already in the parent's list, before anyone wrote.
+    const list = await as(parent, 'GET', '/conversations');
+    expect(list.status).toBe(200);
+    const convs = (list.json.conversations ?? list.json.items ?? list.json) as any[];
+    const direct = convs.find((c) => c.type === 'direct');
+    expect(direct).toBeTruthy(); // the parent has a private chat with the supervisor on first open
+    // The parent writes first (never "answerable only by its members"), the supervisor reads and answers.
+    const sent = await as(parent, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Salam, when is the first lesson?', clientMessageId: randomUUID() });
+    expect({ status: sent.status, code: sent.code }).toEqual({ status: 201, code: undefined });
+    const reply = await as(sup, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Tomorrow after Asr.', clientMessageId: randomUUID() });
+    expect({ status: reply.status, code: reply.code }).toEqual({ status: 201, code: undefined });
+    const read = await as(parent, 'GET', `/conversations/${direct.id}/messages`);
+    expect(JSON.stringify(read.json)).toContain('Tomorrow after Asr.');
+    // The first child's supervisor is the same for every child of the family: one private chat, not one per child.
+    expect(convs.filter((c) => c.type === 'direct')).toHaveLength(1);
+  });
+});
+
+describe('11. a private chat between two other people is READ by the owner and the manager, never written by them', () => {
+  it('both can read it; neither can write into it; its two members still can; an observer is not one of its members', async () => {
+    const sup = sups[1]!; // (the fourth was suspended in section 6)
+    const parent: Person = { label: 'observed-parent', email: email('observed-parent'), password: PASSWORD };
+    const intake = await as(sup, 'POST', '/family-intake', { intakeId: randomUUID(), parent: { name: 'QA Observed', email: parent.email }, children: [{ name: 'QA Observed Kid' }] });
+    expect(intake.status).toBe(201);
+    const entered = await as(sup, 'GET', '/family-intake/entered');
+    const row = (entered.json.families as any[]).find((f) => f.familyId === intake.json.familyId);
+    expect((await call(null, 'POST', '/auth/signup/verify', { email: parent.email, code: row.parentSignup.code, password: parent.password })).status).toBe(200);
+    const direct = ((await as(parent, 'GET', '/conversations')).json.conversations as any[]).find((c) => c.type === 'direct');
+    expect(direct).toBeTruthy();
+
+    // The members write, as themselves.
+    expect((await as(parent, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Salam', clientMessageId: randomUUID() })).status).toBe(201);
+    expect((await as(sup, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'Wa alaykum', clientMessageId: randomUUID() })).status).toBe(201);
+
+    // The owner READS it ... (a department manager reads what his own supervisors hold, as PD-8 says; reading is not
+    // what is asserted for him here) ...
+    const read = await as(owner, 'GET', `/conversations/${direct.id}/messages`);
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(read.json)).toContain('Wa alaykum');
+    // ... but is not among its members: it is not their conversation.
+    const detail = await as(owner, 'GET', `/conversations/${direct.id}`);
+    expect(detail.status).toBe(200);
+    expect(((detail.json.members ?? []) as any[]).map((m) => m.id ?? m.actorId)).not.toContain(owner.staffId);
+
+    // Neither the owner nor the manager can WRITE into it: no message is sent, nothing is attributed to anyone.
+    for (const who of [owner, ops]) {
+      const before = await g.prisma.message.count({ where: { conversationId: direct.id } });
+      const wrote = await as(who, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'speaking into your chat', clientMessageId: randomUUID() });
+      // The owner reads it, so the refusal names why; the manager is out of scope here altogether: either way, refused.
+      expect({ who: who.label, status: wrote.status }).toEqual({ who: who.label, status: 403 });
+      if (who === owner) expect(wrote.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+      expect(await g.prisma.message.count({ where: { conversationId: direct.id } })).toBe(before);
+    }
   });
 });

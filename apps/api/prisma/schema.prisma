@@ -1572,10 +1572,29 @@ model TeacherAvailability {
   startMinute    Int      @map("start_minute")
   endMinute      Int      @map("end_minute")
   timezone       String
-  createdBy      String   @map("created_by") @db.Uuid
+  /// Exactly one writer: a staff member, or the teacher themself (createdByTeacher, always the same teacher).
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdByTeacher String? @map("created_by_teacher") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@map("teacher_availability")
+  @@schema("chat")
+}
+
+/// Weekly times typed at registration that could not be set yet; applied when the teacher's hours are saved.
+model LearnerRequestedTime {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  learnerId       String   @map("learner_id") @db.Uuid
+  weekday         Int      @db.SmallInt
+  startMinute     Int      @map("start_minute")
+  durationMinutes Int      @map("duration_minutes")
+  requestedBy     String   @map("requested_by") @db.Uuid
+  reason          String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([learnerId, weekday, startMinute])
+  @@map("learner_requested_time")
   @@schema("chat")
 }
 
@@ -2985,6 +3004,8 @@ model LearnerSubscription {
   voidedAt          DateTime? @map("voided_at") @db.Timestamptz
   voidedBy          String?   @map("voided_by") @db.Uuid
   voidReason        String?   @map("void_reason")
+  /// The payment this credit came from (exactly when source = 'payment').
+  paymentId         String?   @map("payment_id") @db.Uuid
   /// PD-42: a carried-over package's lessons completed before Chat, as entered; 0 otherwise.
   lessonsUsedBefore Int       @default(0) @map("lessons_used_before")
   /// PD-42 F1: the manager who confirmed completed lessons above the package.

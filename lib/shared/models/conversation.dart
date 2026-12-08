@@ -132,6 +132,7 @@ class Conversation {
     this.handledByLabel,
     this.requiresApproval = false,
     this.isReadOnly = false,
+    this.isObserved = false,
     this.isTeacherSupervision = false,
     this.isTrialGroup = false,
     this.namedByServer = false,
@@ -177,6 +178,11 @@ class Conversation {
   /// Composer disabled — e.g. the user was removed from the group, or it was archived
   /// server-side (§72).
   final bool isReadOnly;
+
+  /// A PRIVATE conversation between two other people that this viewer may READ (the owner, a manager) and is not a
+  /// member of. It is not "my conversation": it is listed apart, named "A ↔ B", opens read-only with no composer, and
+  /// every message in it keeps its own author's name.
+  final bool isObserved;
 
   /// PD-12: the teacher's private conversation with the Teachers department. It groups
   /// and behaves like a 1:1 with Jawwid ([ConversationKind.adminDirect]); this flag only
@@ -246,6 +252,7 @@ class Conversation {
       handledByLabel: handledByLabel,
       requiresApproval: requiresApproval,
       isReadOnly: isReadOnly,
+      isObserved: isObserved,
       isTeacherSupervision: isTeacherSupervision,
       isTrialGroup: isTrialGroup,
       namedByServer: namedByServer,

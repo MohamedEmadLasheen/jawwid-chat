@@ -9678,6 +9678,150 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.'**
   String get billingReviewModeTransferNotice;
+
+  /// No description provided for @myHoursTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My working hours'**
+  String get myHoursTitle;
+
+  /// No description provided for @myHoursIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.'**
+  String get myHoursIntro;
+
+  /// No description provided for @myHoursEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.'**
+  String get myHoursEmpty;
+
+  /// No description provided for @myHoursZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Times are in {zone}.'**
+  String myHoursZone(String zone);
+
+  /// No description provided for @myHoursAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add hours'**
+  String get myHoursAdd;
+
+  /// No description provided for @myHoursRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get myHoursRemove;
+
+  /// No description provided for @myHoursPickStart.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get myHoursPickStart;
+
+  /// No description provided for @myHoursPickEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Until'**
+  String get myHoursPickEnd;
+
+  /// No description provided for @myHoursSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save my hours'**
+  String get myHoursSave;
+
+  /// No description provided for @myHoursSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your working hours are saved.'**
+  String get myHoursSaved;
+
+  /// No description provided for @myHoursEndAfterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'The end must be after the start.'**
+  String get myHoursEndAfterStart;
+
+  /// No description provided for @myHoursOverlap.
+  ///
+  /// In en, this message translates to:
+  /// **'Two of your hours overlap on the same day.'**
+  String get myHoursOverlap;
+
+  /// No description provided for @chatUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That chat is no longer available.'**
+  String get chatUnavailable;
+
+  /// No description provided for @notificationSettingsLockedWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on here: this carries things you need to act on. To silence it, use your phone\'s notification settings for Jawwid.'**
+  String get notificationSettingsLockedWhy;
+
+  /// No description provided for @notificationSettingsCallsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring and missed-call notifications when Jawwid is closed. Calls still ring while the app is open.'**
+  String get notificationSettingsCallsHint;
+
+  /// No description provided for @notificationSettingsOsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone has the last word: if notifications are off for Jawwid in your phone\'s Settings, none of these reach you, whatever is chosen here. Open Settings > Notifications > Jawwid on your phone.'**
+  String get notificationSettingsOsNote;
+
+  /// No description provided for @signupOneScreenIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.'**
+  String get signupOneScreenIntro;
+
+  /// No description provided for @signupCodeResent.
+  ///
+  /// In en, this message translates to:
+  /// **'A new code is on its way to your e-mail. Your supervisor can also give it to you.'**
+  String get signupCodeResent;
+
+  /// No description provided for @conversationObservedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only · someone else\'s private chat'**
+  String get conversationObservedTag;
+
+  /// No description provided for @conversationObservedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You are reading this private chat. It is not yours: only its two members can write in it.'**
+  String get conversationObservedBanner;
+
+  /// No description provided for @messageNotMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: only the members of this private chat can write in it'**
+  String get messageNotMember;
+
+  /// No description provided for @reportNoneOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).'**
+  String get reportNoneOwed;
+
+  /// No description provided for @groupChildRequestedWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.'**
+  String get groupChildRequestedWaiting;
+
+  /// No description provided for @notificationSettingsOpenPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this app\'s notification settings on your phone'**
+  String get notificationSettingsOpenPhone;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

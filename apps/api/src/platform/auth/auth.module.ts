@@ -1,5 +1,6 @@
 import { ParentSignupController } from './parent-signup.controller';
 import { ParentSignupService } from './parent-signup.service';
+import { FIRST_LOGIN_MAILER, selectMailSender } from '../../account-recovery/recovery-delivery';
 import { PasswordResetController } from './password-reset.controller';
 import { PasswordResetService } from './password-reset.service';
 import { Logger, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
@@ -96,6 +97,7 @@ export const loginRateLimitStoreProvider = {
     AuthService,
     PermissionService,
     ParentSignupService,
+    { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
     PasswordResetService,
     LoginRateLimiter,
     loginRateLimitStoreProvider,

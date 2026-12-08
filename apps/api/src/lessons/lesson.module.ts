@@ -24,6 +24,8 @@ import { JourneyController } from './journey.controller';
 import { LessonRecordService } from './lesson-record.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
 import { FamilyIntakeService } from '../new-students/intake.service';
+import { SignupCodeIssuer } from '../new-students/signup-code-issuer';
+import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
 import { FamilyIntakeController } from '../new-students/intake.controller';
 import { ReportMaterials } from '../materials/report-materials';
 import { LessonEvents } from './lesson-events';
@@ -55,6 +57,8 @@ import { LessonEvents } from './lesson-events';
     NewStudentEnrolmentService,
     // PD-42: entering families by hand (the intake from Jawwid Core), beside PD-16.
     FamilyIntakeService,
+    SignupCodeIssuer,
+    { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
     // PD-29: a report's practice and memorization marks, written in the
     // report's transaction. The file lives in src/materials.
     ReportMaterials,

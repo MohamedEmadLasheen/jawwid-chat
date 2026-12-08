@@ -137,10 +137,26 @@ describe('canSend resolves the basis itself (no caller can forget it)', () => {
     expect(d.allowed && d.onBehalfMode).toBe('coverage');
   });
 
-  it('a department manager and the super admin step in as ASSIST, or ESCALATION when they ask for it', async () => {
-    expect(((await send(manager())) as { onBehalfMode: string }).onBehalfMode).toBe('assist');
-    expect(((await send(manager(), 'escalation')) as { onBehalfMode: string }).onBehalfMode).toBe('escalation');
-    expect(((await send(superAdmin())) as { onBehalfMode: string }).onBehalfMode).toBe('assist');
+  // In a GROUP a department manager and the super admin step in (recorded as ASSIST / ESCALATION) ...
+  const sendInGroup = (actor: ReturnType<typeof admin>, requestedMode?: string) =>
+    authz.canSend(actor, studentGroup(), null, { visibility: 'customer', requestedMode }, NOW);
+
+  it('a department manager and the super admin step in as ASSIST, or ESCALATION when they ask for it (in a group)', async () => {
+    expect(((await sendInGroup(manager())) as { onBehalfMode: string }).onBehalfMode).toBe('assist');
+    expect(((await sendInGroup(manager(), 'escalation')) as { onBehalfMode: string }).onBehalfMode).toBe('escalation');
+    expect(((await sendInGroup(superAdmin())) as { onBehalfMode: string }).onBehalfMode).toBe('assist');
+  });
+
+  // ... but a PRIVATE direct chat between two other people is read by them, never written (owner, 2026-12-05).
+  it('a department manager and the super admin may READ a private direct chat but cannot write into it', async () => {
+    for (const who of [manager(), superAdmin()]) {
+      const d = await send(who);
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+    }
+    // The responsible supervisor, and an active cover, still write in their own capacity.
+    expect((await send(admin('sup'))).allowed).toBe(true);
+    expect((await send(admin('bak', 'coverage'))).allowed).toBe(true);
   });
 
   it('an unrelated admin is refused before anything else runs', async () => {

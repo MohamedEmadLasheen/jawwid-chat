@@ -194,6 +194,46 @@ void main() {
       expect((picked as TicketChoice).ticket.lessonId, 'l1');
     });
 
+    // 2026-12-05: "the teacher account has no report entry" in a lesson group's "+" menu. The entry is ALWAYS there for a
+    // teacher: a real report when a lesson is owed one, otherwise itself, saying why nothing can be written yet.
+    testWidgets('a teacher\'s menu ALWAYS has the lesson report entry; with nothing owed it says why', (tester) async {
+      ComposerChoice? picked;
+      final changeTime = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k1');
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => picked = await showComposerMenu(context, tickets: [changeTime], offerReportEntry: true),
+          child: const Text('+'),
+        ),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsOneWidget);
+      expect(find.text('Write lesson report'), findsOneWidget);
+      expect(find.textContaining('No lesson is owed a report right now'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ticket-report-none-owed')));
+      await tester.pumpAndSettle();
+      expect(picked, isA<NoReportOwedChoice>());
+    });
+
+    testWidgets('with a lesson owed a report the real report ticket is offered, not the placeholder', (tester) async {
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: [report], offerReportEntry: true), child: const Text('+')),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsNothing);
+      expect(find.text('Write lesson report'), findsOneWidget);
+    });
+
+    testWidgets('a parent (no report entry) and a non-lesson chat see no placeholder', (tester) async {
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: const []), child: const Text('+')),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ticket-report-none-owed')), findsNothing);
+    });
+
     testWidgets('other lessons still owed a report are one link to the Schedule', (tester) async {
       ComposerChoice? picked;
       await tester.pumpWidget(app(Builder(
@@ -541,6 +581,10 @@ void main() {
     // Owner 2026-10-24: "2 need a report", and nowhere to write them. A lesson from an
     // earlier day that is still owed its report is listed on top; a closed one is not.
     testWidgets('earlier lessons still owed a report lead the Schedule, newest first; a filter shows only them', (tester) async {
+      // Each owed lesson now carries its report button: a taller screen keeps every row built (the list is lazy).
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final repo = _RecordingLessons()
         ..mine = [
           scheduled('old', day(-4, 18), phase: 'overdue'),
@@ -597,6 +641,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Nothing to do for this lesson now.'), findsOneWidget);
       expect(find.textContaining('Held'), findsWidgets);
+    });
+
+    // 2026-12-04: "the report button was missing from the app entirely". The report was only reachable by knowing to tap
+    // the row; a lesson that is owed one now shows the button itself, and tapping it opens a REAL report.
+    testWidgets('a lesson owed its report shows a "Write lesson report" button; it opens the report, and sending files it', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final owed = scheduled('owed', day(-3, 18), phase: 'overdue');
+      final running = scheduled('running', day(0, now.hour), phase: 'in_progress');
+      final next = scheduled('next', day(1, 18));
+      final held = scheduled('held', day(1, 8), phase: 'closed', outcome: 'held');
+      LessonTicket report(ScheduledLesson l) =>
+          LessonTicket(kind: LessonTicketKind.report, lessonId: l.id, learnerId: l.learnerId, learnerName: l.learnerName, startsAt: l.startsAt, endsAt: l.endsAt);
+      final repo = _RecordingLessons()
+        ..mine = [owed, running, next, held]
+        ..perLesson = {'owed': [report(owed)], 'running': [report(running)]};
+      await tester.pumpWidget(scheduleApp(repo));
+      await tester.pumpAndSettle();
+
+      // Only lessons that have started and have no outcome show it.
+      expect(find.byKey(const ValueKey('schedule-report-owed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('schedule-report-running')), findsOneWidget);
+      expect(find.byKey(const ValueKey('schedule-report-next')), findsNothing);
+      expect(find.byKey(const ValueKey('schedule-report-held')), findsNothing);
+      expect(find.text('Write lesson report'), findsNWidgets(2));
+
+      await tester.tap(find.byKey(const ValueKey('schedule-report-owed')));
+      await tester.pumpAndSettle();
+      expect(repo.lessonReads, ['owed'], reason: 'the server was asked what may be done with THIS lesson');
+      expect(find.byKey(const ValueKey('report-attended')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('report-attended')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('report-topic-revision')));
+      await tester.pump();
+      final submit = find.byKey(const ValueKey('report-submit'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(repo.reports, hasLength(1), reason: 'a real report was filed for the lesson');
+      expect(repo.reports.single.coveredTopics, ['revision']);
     });
 
     testWidgets('a supervisor\'s make-up decision reads as what was done', (tester) async {
@@ -680,6 +766,23 @@ void main() {
       expect(find.descendant(of: first, matching: find.text('12 lessons')), findsOneWidget);
       expect(find.descendant(of: second, matching: find.text('8 lessons')), findsOneWidget);
       expect(find.descendant(of: second, matching: find.text('No regular times yet')), findsOneWidget);
+    });
+
+    // 2026-12-05: "No regular times yet" although the times were chosen when the student was registered.
+    testWidgets('times asked for at registration show as REQUESTED, never as "no regular times yet"', (tester) async {
+      final repo = _RecordingLessons()
+        ..children = const [
+          GroupChild(id: 'k1', name: 'learner_l', requestedTimes: [GroupChildSlot(weekday: 2, start: '17:00', durationMinutes: 30)]),
+          GroupChild(id: 'k2', name: 'learner_m'),
+        ];
+      await tester.pumpWidget(app(const SingleChildScrollView(child: GroupChildrenSection(conversationId: 'c1')), lessons: repo));
+      await tester.pumpAndSettle();
+      final asked = find.byKey(const ValueKey('group-child-k1'));
+      expect(find.descendant(of: asked, matching: find.text('Tuesday · 17:00 · 30 min')), findsOneWidget);
+      expect(find.descendant(of: asked, matching: find.textContaining('Requested at registration')), findsOneWidget);
+      expect(find.descendant(of: asked, matching: find.text('No regular times yet')), findsNothing);
+      // A child who asked for nothing still says so.
+      expect(find.descendant(of: find.byKey(const ValueKey('group-child-k2')), matching: find.text('No regular times yet')), findsOneWidget);
     });
 
     // A family group (PD-15) names NO single learner: its children come from

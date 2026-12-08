@@ -473,7 +473,7 @@ describe('§6.4-2 and §6.4-3: calls', () => {
 });
 
 describe('§6.4-4: the blocked supervisor cannot open a direct conversation; covering staff are delivered', () => {
-  it('COMM.DIRECT_BLOCKED for the blocked supervisor; the manager covering writes and is read', async () => {
+  it('COMM.DIRECT_BLOCKED for the blocked supervisor; the manager covers in the group (not in the private chat) and is read', async () => {
     const f = family(5);
     const direct = f.directs[0]!;
     const supervisor = supervisorOf(direct.supervisorId);
@@ -483,15 +483,20 @@ describe('§6.4-4: the blocked supervisor cannot open a direct conversation; cov
     const refused = await (await as(supervisor.subject)).post('/conversations/direct', { withActorId: f.parent.id });
     expect({ status: refused.status, code: refused.code }).toEqual({ status: 403, code: CommErrorCode.DIRECT_BLOCKED });
 
-    // The manager covering the family's direct conversation: delivered and read.
+    // The manager does NOT write into the supervisor's private chat with the parent (a private chat is read by oversight,
+    // never written, 2026-12-05) ...
     const manager = await as(m.operationsManager.subject);
-    const sent = await manager.post(`/conversations/${direct.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });
+    const refusedSend = await manager.post(`/conversations/${direct.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });
+    expect(refusedSend.status).toBe(403);
+    // ... the academy covers in the family's GROUP, in the manager's own name, and the parent is not cut off: it is
+    // delivered and read.
+    const group = f.groups[0]!;
+    const sent = await manager.post(`/conversations/${group.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });
     expect(sent.status).toBe(201);
     await drain();
-    const row = byId(await messagesAs(f.parent.subject, direct.conversationId), sent.json.id);
+    const row = byId(await messagesAs(f.parent.subject, group.conversationId), sent.json.id);
     expect(row).toMatchObject({ body: 'The academy, covering.' });
     expect(row.hiddenByBlock).toBeUndefined();
-    expect(await g.prisma.notificationItem.count({ where: { recipientId: f.parent.id, groupKey: `conversation:${direct.conversationId}` } })).toBe(1);
   });
 });
 

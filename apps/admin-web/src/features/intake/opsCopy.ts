@@ -31,7 +31,10 @@ export const OP = {
   signIn: { en: 'Sign-in', ar: 'تسجيل الدخول' },
   noEmail: { en: 'No sign-in e-mail', ar: 'لا يوجد بريد لتسجيل الدخول' },
   notStarted: { en: 'Not signed up yet', ar: 'لم يُنشئ حسابه بعد' },
-  codeWaiting: { en: 'The parent asked for a code. Send it on WhatsApp:', ar: 'طلب ولي الأمر رمزًا. أرسله عبر واتساب:' },
+  codeWaiting: {
+    en: 'The sign-up code was issued with the registration and e-mailed to the parent. If it did not arrive, give them this code:',
+    ar: 'صدر رمز إنشاء الحساب عند التسجيل وأُرسل إلى بريد ولي الأمر. إن لم يصله فأعطه هذا الرمز:',
+  },
   openParent: { en: 'Open the parent', ar: 'فتح ملف ولي الأمر' },
   choose: { en: 'Choose the supervisor', ar: 'اختيار المشرف' },
   chooseTitle: { en: 'Choose the Operations supervisor', ar: 'اختيار مشرف العمليات' },

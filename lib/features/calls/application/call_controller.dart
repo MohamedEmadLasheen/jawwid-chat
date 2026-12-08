@@ -103,6 +103,7 @@ class CallUiState {
     this.failure,
     this.endReason,
     this.interruptedUntil,
+    this.holdsCall = false,
   });
 
   final CallUiPhase phase;
@@ -155,6 +156,11 @@ class CallUiState {
   /// at this moment unless somebody rejoins first. Null while connected.
   final DateTime? interruptedUntil;
 
+  /// A failure that may leave the call ALIVE on the server: hanging up was refused, so the call can still be going
+  /// and its own `call.ended` is still to come. Every other failure (a join, an accept, the media) leaves this device
+  /// out of the call: nothing here holds it, and a later ring is a different call that must be shown.
+  final bool holdsCall;
+
   bool get isTerminal => phase == CallUiPhase.ended || phase == CallUiPhase.failed;
 
   /// Whether a call is on screen at all.
@@ -182,6 +188,7 @@ class CallUiState {
     CallEndReason? endReason,
     DateTime? interruptedUntil,
     bool clearInterrupted = false,
+    bool? holdsCall,
   }) {
     return CallUiState(
       phase: phase ?? this.phase,
@@ -199,6 +206,7 @@ class CallUiState {
       failure: clearFailure ? null : (failure ?? this.failure),
       endReason: endReason ?? this.endReason,
       interruptedUntil: clearInterrupted ? null : (interruptedUntil ?? this.interruptedUntil),
+      holdsCall: holdsCall ?? this.holdsCall,
     );
   }
 }
@@ -379,7 +387,9 @@ class CallController extends Notifier<CallUiState> {
   /// Only a record of a call remains: ended, or a start the server never took.
   bool get _isOver =>
       state.phase == CallUiPhase.ended ||
-      (state.phase == CallUiPhase.failed && state.callId == null);
+      // A failure that left this device out of the call (a join that failed, a refused accept, the media) is over:
+      // a ring that fails while joining must never block the next one. Only a refused hang-up may leave it alive.
+      (state.phase == CallUiPhase.failed && !state.holdsCall);
 
   // ---------------------------------------------------------------- outgoing
 
@@ -403,7 +413,11 @@ class CallController extends Notifier<CallUiState> {
     required bool isGroup,
   }) async {
     final calls = _calls;
-    if (calls == null || state.isPresent) return;
+    if (calls == null) return;
+    // A finished call is not a call: a screen that only says how the last one ended gives way
+    // to a new one, so a second call to the same group is placed instead of silently ignored.
+    if (state.isPresent && !_isOver) return;
+    if (state.isPresent) await _teardownMedia();
 
     state = CallUiState(
       phase: CallUiPhase.starting,
@@ -660,7 +674,7 @@ class CallController extends Notifier<CallUiState> {
         // Ending is cleanup; a failure to reach the server must not strand the
         // user in a call screen they cannot leave. The call may still be live on
         // the server, and its own `call.ended` will arrive when it ends.
-        state = state.copyWith(phase: CallUiPhase.failed, failure: _classify(error));
+        state = state.copyWith(phase: CallUiPhase.failed, failure: _classify(error), holdsCall: true);
         return;
       }
     }
@@ -763,7 +777,10 @@ class CallController extends Notifier<CallUiState> {
         // last one ended gives way to the new ring instead of silently
         // swallowing it. Anything that may still exist on the server (a failure
         // with a callId included) is never interrupted.
-        if (state.isPresent && !_isOver) return;
+        // A ring for ANOTHER call replaces a stale unanswered ring: the old one can only be a ring whose
+        // end was never delivered, and keeping it would swallow this call.
+        final staleRing = state.phase == CallUiPhase.incomingRinging && state.callId != callId;
+        if (state.isPresent && !_isOver && !staleRing) return;
         if (state.isPresent) unawaited(_teardownMedia());
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,
@@ -861,7 +878,8 @@ class CallController extends Notifier<CallUiState> {
         //
         // CallKit now owns the ring: the in-app one stays off for this call.
         _ring?.systemPresents(action.callId);
-        if (state.isPresent) return;
+        final staleNativeRing = state.phase == CallUiPhase.incomingRinging && state.callId != action.callId;
+        if (state.isPresent && !_isOver && !staleNativeRing) return;
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,
           callId: action.callId,

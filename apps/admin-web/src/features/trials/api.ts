@@ -175,7 +175,7 @@ export const trialsApi = {
   /** PD-43: `readiness` is a warning beside the name (older servers omit it). */
   teachers: () => api.get<{ teachers: Array<{ id: string; name: string; readiness?: TeacherReadiness | null }> }>('/trials/teachers'),
   slots: (teacherId: string, durationMinutes: number) =>
-    api.get<{ teacherId: string; durationMinutes: number; slots: string[] }>('/trials/slots', { teacherId, durationMinutes: String(durationMinutes) }),
+    api.get<{ teacherId: string; durationMinutes: number; slots: string[]; reason?: 'no_hours' | 'booked_up' | 'no_free_time' | null; later?: string[] }>('/trials/slots', { teacherId, durationMinutes: String(durationMinutes) }),
   list: (query: { from?: string; to?: string; teacherId?: string } = {}) => api.get<{ trials: TrialDto[] }>('/trials', query),
   /** PD-45: `location` is optional at booking; it only pre-fills Sales' subscription form. */
   book: (body: { students: Array<{ name: string; level?: string; note?: string }>; teacherId: string; startsAt: string; durationMinutes: number; location?: LocationInput }) =>

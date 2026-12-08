@@ -187,6 +187,15 @@ class SettingsScreen extends ConsumerWidget {
 
           // PD-12: the one leave surface in the teacher app -- their own balance and requests.
           if (user?.isTeacher ?? false) ...[
+            // Lessons and trials are booked only inside the teacher's working hours.
+            ListTile(
+              key: const ValueKey('settings-my-hours'),
+              leading: const Icon(Icons.schedule_outlined),
+              title: Text(l10n.myHoursTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.myHours),
+            ),
+            const Divider(),
             ListTile(
               key: const ValueKey('settings-my-leave'),
               leading: const Icon(Icons.beach_access_outlined),

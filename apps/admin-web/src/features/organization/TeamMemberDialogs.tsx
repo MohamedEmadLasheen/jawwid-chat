@@ -5,7 +5,7 @@ import { LoadingState } from '@/shared/components/States'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { useStaffAccounts } from '@/features/staff-accounts/hooks'
 import type { Department, DepartmentMember, Position } from './api'
-import { DEPARTMENT_LABEL, POSITION_LABEL, T, describeError, useCopy } from './copy'
+import { departmentName, POSITION_LABEL, T, describeError, useCopy } from './copy'
 import { useRemoveDepartmentMember, useSetDepartmentMember } from './hooks'
 
 /**
@@ -45,7 +45,7 @@ export function AddTeamMemberDialog({
   }
   return (
     <Dialog
-      title={tx(T.addTeamMemberTitle, { name: tx(DEPARTMENT_LABEL[department.kind]) })}
+      title={tx(T.addTeamMemberTitle, { name: departmentName(tx, department) })}
       onClose={() => {
         if (!place.isPending) onClose()
       }}
@@ -126,7 +126,7 @@ export function RemoveTeamMemberDialog({
   }
   return (
     <Dialog
-      title={tx(T.removeMemberTitle, { name: member.name, department: tx(DEPARTMENT_LABEL[department.kind]) })}
+      title={tx(T.removeMemberTitle, { name: member.name, department: departmentName(tx, department) })}
       onClose={() => {
         if (!remove.isPending) onClose()
       }}

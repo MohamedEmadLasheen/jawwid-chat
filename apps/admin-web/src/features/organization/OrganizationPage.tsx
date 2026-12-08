@@ -18,7 +18,7 @@ import { SupervisorColors } from '@/features/schedule/SupervisorColors'
 import { useDay } from '@/features/devices/when'
 import { fill } from '@/features/profiles/RecordHead'
 import type { BackupLink, BackupStatus, Cover, Department, DepartmentKind, DepartmentMember, LearnerAssignment, TeacherAssignment } from './api'
-import { CHILDREN_WAITING, DEPARTMENT_LABEL, POSITION_LABEL, STATUS_LABEL, T, TEACHERS_WAITING, describeError, useCopy } from './copy'
+import { CHILDREN_WAITING, DEPARTMENT_LABEL, departmentName, POSITION_LABEL, STATUS_LABEL, T, TEACHERS_WAITING, describeError, useCopy } from './copy'
 import { useAssignTeacher, useCovers, useEndCover, useExtendCover, useLearners, useStructure, useTeacherAssignments } from './hooks'
 import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
@@ -538,16 +538,23 @@ function StructureTab({ departments, superAdmin }: { departments: Department[]; 
           </div>
         </section>
       ))}
+      {superAdmin && (
+        <p>
+          <button type="button" className="btn" onClick={() => setCreating('general')}>
+            {tx(T.newDepartment)}
+          </button>
+        </p>
+      )}
       {creating && (
         <AssignManagerDialog
           kind={creating}
           department={null}
           departments={departments}
           onClose={() => setCreating(null)}
-          onDone={(manager) => {
+          onDone={(manager, named) => {
             const kind = creating
             setCreating(null)
-            setNotice(tx(T.departmentCreated, { manager, department: tx(DEPARTMENT_LABEL[kind]) }))
+            setNotice(tx(T.departmentCreated, { manager, department: kind === 'general' && named ? named : tx(DEPARTMENT_LABEL[kind]) }))
           }}
         />
       )}
@@ -585,7 +592,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
     <section className="sheet rec-sheet org-dept" aria-labelledby={headingId}>
       <div className="sheet__head">
         <div className="rec-sheet__title">
-          <h2 id={headingId} className="sheet__title">{tx(DEPARTMENT_LABEL[department.kind])}</h2>
+          <h2 id={headingId} className="sheet__title">{departmentName(tx, department)}</h2>
           <span className="sheet__count">{plural(PLURAL.people, department.members.length)}</span>
         </div>
         <span className="org-dept__manager">
@@ -733,7 +740,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
           onClose={() => setAddingMember(false)}
           onDone={(person) => {
             setAddingMember(false)
-            setManagerNotice(tx(T.memberAdded, { person, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+            setManagerNotice(tx(T.memberAdded, { person, department: departmentName(tx, department) }))
           }}
         />
       )}
@@ -743,7 +750,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
           member={removing}
           onClose={() => setRemoving(null)}
           onDone={() => {
-            setManagerNotice(tx(T.memberRemoved, { person: removing.name, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+            setManagerNotice(tx(T.memberRemoved, { person: removing.name, department: departmentName(tx, department) }))
             setRemoving(null)
           }}
         />
@@ -756,7 +763,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
           onClose={() => setAssigningManager(false)}
           onDone={(manager) => {
             setAssigningManager(false)
-            setManagerNotice(tx(T.managerAssigned, { manager, department: tx(DEPARTMENT_LABEL[department.kind]) }))
+            setManagerNotice(tx(T.managerAssigned, { manager, department: departmentName(tx, department) }))
           }}
         />
       )}

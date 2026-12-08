@@ -130,6 +130,32 @@ Future<bool> openLessonActions(BuildContext context, WidgetRef ref, {required St
   return sent;
 }
 
+/// The REPORT of a lesson, straight into its form -- from the visible "Write lesson report" button on a lesson that is owed
+/// one. The server says whether a report may be written now (`GET /lessons/:id` `acts`); when it may not (another device
+/// closed the lesson), the sheet of what may be done is shown instead, so the button is never a dead end.
+Future<bool> openLessonReport(BuildContext context, WidgetRef ref, ScheduledLesson lesson) async {
+  final l10n = L10n.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final List<LessonTicket> offered;
+  try {
+    offered = await ref.read(lessonRepositoryProvider).lessonTickets(lesson.id);
+  } on AppError {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.scheduleLessonLoadFailed)));
+    return false;
+  }
+  if (!context.mounted) return false;
+  final report = offered.where((t) => t.kind == LessonTicketKind.report).firstOrNull;
+  if (report == null) return openScheduledLesson(context, ref, lesson);
+  final sent = await openLessonTicket(context, report);
+  if (sent) {
+    ref.invalidate(myScheduleProvider);
+    ref.invalidate(myWorkloadProvider);
+    ref.invalidate(myCalendarProvider);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.ticketSent)));
+  }
+  return sent;
+}
+
 /// The teacher's own month (`GET /stats/me`).
 final myWorkloadProvider = FutureProvider.autoDispose<TeacherWorkload>((ref) {
   return ref.watch(lessonRepositoryProvider).myWorkload();
@@ -353,7 +379,7 @@ class _LessonRow extends ConsumerWidget {
     final status = scheduleStatus(l10n, lesson);
     final time = '${formatClockTime(context, TimeOfDay.fromDateTime(lesson.startsAt))} – ${formatClockTime(context, TimeOfDay.fromDateTime(lesson.endsAt))}';
 
-    return ListTile(
+    final tile = ListTile(
       key: ValueKey('schedule-${lesson.id}'),
       leading: Icon(lesson.kind == 'makeup' ? Icons.event_repeat_outlined : Icons.event_outlined),
       title: Text(lesson.learnerName),
@@ -365,6 +391,27 @@ class _LessonRow extends ConsumerWidget {
         visualDensity: VisualDensity.compact,
       ),
       onTap: () => openScheduledLesson(context, ref, lesson),
+    );
+    // A lesson that has started and is still owed its report shows the report BUTTON on the row itself: nobody has to
+    // know that tapping the row is how a report is written.
+    if (!lesson.needsReport) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: Spacing.spacing5, end: Spacing.spacing5, bottom: Spacing.spacing3),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.tonalIcon(
+              key: ValueKey('schedule-report-${lesson.id}'),
+              onPressed: () => openLessonReport(context, ref, lesson),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: Text(l10n.ticketWriteReport),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

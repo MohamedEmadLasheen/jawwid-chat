@@ -83,8 +83,8 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
   /** PD-34 (proposed: 6): pushes an hour per person in a rate-limited category before the rest go to the Center only. 0 = no cap. */
   'notification.push_per_hour': 0,
   'notification.rate_limited_categories': ['conversation', 'announcement', 'marketing'] as readonly string[],
-  /** PD-34: categories a person cannot switch off (operational). */
-  'notification.locked_categories': ['lesson', 'payment', 'call', 'task', 'system'] as readonly string[],
+  /** PD-34: categories a person cannot switch off (operational). Calls are NOT here (2026-12-04): a person may switch call pushes off. */
+  'notification.locked_categories': ['lesson', 'payment', 'task', 'system'] as readonly string[],
   /** PD-34: after a message push, further messages in that chat wait this long and go out as one. */
   'notification.message_coalesce_seconds': 60,
   /** PD-34: someone reading the chat right now gets the push this late, and not at all if they read it. */

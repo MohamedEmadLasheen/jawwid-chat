@@ -220,6 +220,24 @@ class _Preview extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
 
+    // Someone else's private chat that the viewer only reads: said on the row, so it is never mistaken for their own.
+    if (conversation.isObserved) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.conversationObservedTag,
+            key: const ValueKey('conversation-observed-tag'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.tertiary),
+          ),
+          _PreviewText(conversation: conversation, unread: unread, draft: draft),
+        ],
+      );
+    }
+
     final handledBy = conversation.handledByLabel;
     if (handledBy != null) {
       return Column(

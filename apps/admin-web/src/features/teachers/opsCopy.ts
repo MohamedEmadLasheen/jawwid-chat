@@ -170,6 +170,20 @@ export const O = {
   addLessonTitle: { en: 'Add a lesson — {name}', ar: 'إضافة حصة — {name}' },
   addLessonHint: { en: "One extra lesson at one of the teacher's free times. Weekly times are not changed.", ar: 'حصة إضافية واحدة في أحد أوقات المعلم المتاحة. لا تتغيّر المواعيد الأسبوعية.' },
   freeTime: { en: 'Free time', ar: 'الوقت المتاح' },
+  requestedWaiting: {
+    en: 'Times asked for at registration are saved and will be set as soon as the teacher has working hours that fit: {times}.',
+    ar: 'الأوقات المطلوبة عند التسجيل محفوظة وسيتم تثبيتها فور أن يكون لدى المعلم ساعات عمل مناسبة: {times}.',
+  },
+  noTimesNoTeacher: { en: 'This child has no teacher yet, so there are no times to offer. Assign a teacher first.', ar: 'ليس لهذا الطفل معلم بعد، فلا أوقات لعرضها. عيّن معلمًا أولًا.' },
+  noTimesNoHours: {
+    en: "This teacher has no working hours recorded, so there is nothing to book. Set them under Teachers > Schedules (Working hours), or ask the teacher to enter them in the app.",
+    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم، فلا وقت متاح للحجز. حدّدها من المعلمون > الجداول (ساعات العمل) أو اطلب من المعلم إدخالها من التطبيق.',
+  },
+  noTimesBookedUp: { en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.', ar: 'هذا المعلم محجوز بالكامل خلال الأسبوعين القادمين. أقرب أوقات متاحة: {times}.' },
+  noTimesOther: {
+    en: 'This teacher has working hours but no free time in the next three months (days off, or a lesson length too long for any gap).',
+    ar: 'لدى المعلم ساعات عمل لكن لا وقت متاح خلال ثلاثة أشهر (إجازات أو مدة أطول من أي فترة فارغة).',
+  },
   addLessonSave: { en: 'Add the lesson', ar: 'إضافة الحصة' },
   lessons: { en: 'Lessons', ar: 'الحصص' },
   lessonsTitle: { en: 'Lessons — {name}', ar: 'الحصص — {name}' },
@@ -350,4 +364,20 @@ export function fill(template: string, params: Record<string, string | number>):
 /** A lesson length, "30 min" / "30 دقيقة". */
 export function formatMinutes(n: number, locale: 'ar' | 'en'): string {
   return locale === 'ar' ? `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(n)} دقيقة` : `${n} min`
+}
+
+/** The sentence for an empty picker, from the server's reason; null when the server gave none (the picker's default shows). */
+export function noTimesText(
+  reason: string | null | undefined,
+  later: readonly string[] | undefined,
+  tx: (p: { en: string; ar: string }) => string,
+  timeLabel: (iso: string) => string,
+): string | undefined {
+  switch (reason) {
+    case 'no_teacher': return tx(O.noTimesNoTeacher)
+    case 'no_hours': return tx(O.noTimesNoHours)
+    case 'booked_up': return tx(O.noTimesBookedUp).replace('{times}', (later ?? []).map(timeLabel).join(' · '))
+    case 'no_free_time': return tx(O.noTimesOther)
+    default: return undefined
+  }
 }

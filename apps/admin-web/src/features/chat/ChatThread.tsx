@@ -27,7 +27,7 @@ import { ExportDialog } from './ExportDialog'
 import { ThemeDialog } from './ThemeDialog'
 import { ThreadSearch } from './ThreadSearch'
 import { Highlighted, searchable } from './search'
-import { ConversationAvatar, callWhen, cardFallbackText, conversationName, isGroup, isMuted, toneOfKind, westernDigits } from './chatView'
+import { ConversationAvatar, callWhen, cardFallbackText, conversationName, isGroup, isMuted, isObserved, toneOfKind, westernDigits } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { VoiceNotePlayer } from './VoiceRecorder'
 import { CallButton, CallHistoryDialog } from './ThreadCalls'
@@ -876,7 +876,14 @@ export function ChatThread({
             onChanged={() => void queryClient.invalidateQueries({ queryKey: chatKeys.conversation(conversationId) })}
           />
         )}
-        {!summons && <ChatComposer
+        {/* Someone else's private chat that the viewer only reads: no composer, and it says so. Nothing sent from here
+            could be attributed to either of its two members. */}
+        {conv && isObserved(conv, staff?.id) && (
+          <div className="banner banner--info" role="status" data-testid="observed-banner">
+            {copy.observedBanner}
+          </div>
+        )}
+        {!summons && !(conv && isObserved(conv, staff?.id)) && <ChatComposer
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,

@@ -113,7 +113,8 @@ describe('1. availability', () => {
     ]);
     expect((await scheduling.availability(s.teacherId, 'me')).windows).toHaveLength(2);
     expect(await code(scheduling.availability(s.parentId, s.teacherId))).toBe(CommErrorCode.LESSON_DENIED);
-    expect(await code(scheduling.setAvailability(s.teacherId, s.teacherId, { timezone: TZ, windows: [] }))).toBe(CommErrorCode.LESSON_DENIED);
+    // A teacher enters their OWN hours (2026-12-04), never another teacher's.
+    expect(await code(scheduling.setAvailability(s.unrelatedTeacherId, s.teacherId, { timezone: TZ, windows: [] }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(scheduling.availability(s.unrelatedTeacherId, s.teacherId))).toBe(CommErrorCode.LESSON_DENIED);
   });
 

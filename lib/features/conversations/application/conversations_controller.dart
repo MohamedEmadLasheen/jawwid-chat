@@ -105,7 +105,12 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
   }
 
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_load);
+    final next = await AsyncValue.guard(_load);
+    // A refresh that fails (one dropped request on the 60 s tick or a realtime signal) must not
+    // blank a list the person is already looking at: keep what is shown, and only surface the
+    // error when there is nothing to show.
+    if (next.hasError && state.hasValue) return;
+    state = next;
   }
 
   Future<void> setIncludeArchived(bool value) async {

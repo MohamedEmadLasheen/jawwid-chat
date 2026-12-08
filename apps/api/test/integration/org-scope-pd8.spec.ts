@@ -72,10 +72,15 @@ let base: string;
 
 type Conv = { id: string; kind: 'group' | 'direct' | 'teacher-direct'; supervisorId: string; familyId?: string };
 
+/** An OPERATIONS supervisor's private chat with a teacher of a group (opened with the group, 2026-12-05): not the seed's
+ *  Teachers-department channels, so it is kept apart from `m.teacherDirects`. */
+const opsTeacherDirects: Array<{ conversationId: string; supervisorId: string; teacherId: string }> = [];
+
 const allConversations = (): Conv[] => [
   ...m.families.flatMap((f) => f.groups.map((gr) => ({ id: gr.conversationId, kind: 'group' as const, supervisorId: gr.supervisorId, familyId: f.id }))),
   ...m.families.flatMap((f) => f.directs.map((d) => ({ id: d.conversationId, kind: 'direct' as const, supervisorId: d.supervisorId, familyId: f.id }))),
   ...m.teacherDirects.map((d) => ({ id: d.conversationId, kind: 'teacher-direct' as const, supervisorId: d.supervisorId })),
+  ...opsTeacherDirects.map((d) => ({ id: d.conversationId, kind: 'teacher-direct' as const, supervisorId: d.supervisorId })),
 ];
 
 /** Activeness is read back from the rows each lifecycle test leaves behind. */
@@ -94,6 +99,7 @@ function expectedForTeacher(teacherId: string): Set<string> {
   return new Set([
     ...m.families.flatMap((f) => f.groups.filter((gr) => gr.teacherIds.includes(teacherId)).map((gr) => gr.conversationId)),
     ...m.teacherDirects.filter((d) => d.teacherId === teacherId).map((d) => d.conversationId),
+    ...opsTeacherDirects.filter((d) => d.teacherId === teacherId).map((d) => d.conversationId),
   ]);
 }
 
@@ -211,6 +217,23 @@ beforeAll(async () => {
     passwordHash: await hashPassword(PASSWORD),
   });
   activeBackups = m.backupLinks.filter((l) => l.active).map((l) => ({ primaryId: l.primaryId, backupId: l.backupId }));
+  // A group now opens the supervisor's private chat with each of its teachers as soon as the teacher is in it (owner,
+  // 2026-12-05): those chats are real conversations the oracle must know, exactly like the seed's own teacher chats.
+  {
+    const known = new Set(allConversations().map((c) => c.id));
+    const extra = await g.prisma.conversation.findMany({
+      where: { organizationId: orgId, type: 'direct', familyId: null },
+      include: { members: true },
+    });
+    for (const c of extra) {
+      if (known.has(c.id)) continue;
+      const staffMember = c.members.find((x) => x.actorKind === 'staff');
+      const teacherMember = c.members.find((x) => x.actorKind === 'teacher');
+      if (staffMember && teacherMember) {
+        opsTeacherDirects.push({ conversationId: c.id, supervisorId: staffMember.actorId, teacherId: teacherMember.actorId });
+      }
+    }
+  }
 
   process.env.REDIS_URL = REDIS_URL;
   const moduleRef = await Test.createTestingModule({

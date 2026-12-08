@@ -475,6 +475,27 @@ void main() {
 
   // =======================================================================
   group('A8b. terminal events are idempotent and order-free', () {
+    test('a second call to the same group is placed once the first has ended (it must not be ignored)', () async {
+      final container = await liveOutgoing();
+      socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered', durationSeconds: 5));
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.ended);
+
+      await controllerOf(container).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: true);
+
+      expect(calls.startCalls, ['conv_1', 'conv_1'], reason: 'the second start reached the server');
+      expect(stateOf(container).phase, isNot(CallUiPhase.ended));
+    });
+
+    test('a call that is still going is NOT replaced by a second start', () async {
+      final container = await liveOutgoing();
+
+      await controllerOf(container).start(conversationId: 'conv_2', peerLabel: 'Other', isGroup: false);
+
+      expect(calls.startCalls, ['conv_1']);
+      expect(stateOf(container).phase, CallUiPhase.live);
+    });
+
     test('declined then ended settles once', () async {
       final container = await liveOutgoing();
 
@@ -1076,6 +1097,35 @@ void main() {
       expect(s.callId, 'call_9');
       expect(s.direction, CallDirection.incoming);
       expect(s.outcome, isNull);
+    });
+
+    test('a ring whose end was never delivered is replaced by the next call (second ring after a missed one)', () async {
+      final c = await ready();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_8', initiatorName: 'Mrs. Fatima'));
+      await settle();
+      expect(stateOf(c).callId, 'call_8');
+      // call.ended for call_8 never arrives (the socket was down); the next call rings anyway.
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Mrs. Fatima'));
+      await settle();
+      expect(stateOf(c).phase, CallUiPhase.incomingRinging);
+      expect(stateOf(c).callId, 'call_9');
+    });
+
+    test('a ring that fails while JOINING (the accept is refused) never blocks the next ring', () async {
+      final container = await ready();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_g1', conversationId: 'conv_group', isGroup: true, initiatorName: 'Jawwid'));
+      await settle();
+      calls.acceptError = refusal(WireErrors.teacherParentNotAuthorized);
+      await controllerOf(container).accept();
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.failed);
+      expect(stateOf(container).callId, 'call_g1', reason: 'the failed join still names its call');
+
+      calls.acceptError = null;
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_g2', conversationId: 'conv_group', isGroup: true, initiatorName: 'Jawwid'));
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.incomingRinging, reason: 'the second ring rings');
+      expect(stateOf(container).callId, 'call_g2');
     });
 
     test('never interrupts a live call or a failure that holds a callId',

@@ -11,6 +11,7 @@ import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/core/realtime/chat_signal.dart';
 import 'package:jawwid_chat/core/storage/secure_token_store.dart';
 import 'package:jawwid_chat/design/theme.dart';
+import 'package:jawwid_chat/core/push/phone_notification_settings.dart';
 import 'package:jawwid_chat/features/notifications/application/notification_center_controller.dart';
 import 'package:jawwid_chat/features/notifications/data/notifications_repository.dart';
 import 'package:jawwid_chat/features/notifications/domain/inbox.dart';
@@ -111,6 +112,7 @@ void main() {
     late FakeNotificationsRepository repository;
     late FakeBackend backend;
     late ProviderContainer container;
+    late _FakePhoneSettings phone;
 
     setUp(() async {
       repository = FakeNotificationsRepository(
@@ -147,6 +149,7 @@ void main() {
         ),
         notificationsRepositoryProvider.overrideWithValue(repository),
         notificationsClockProvider.overrideWithValue(() => now),
+        phoneNotificationSettingsProvider.overrideWithValue(phone = _FakePhoneSettings()),
       ]);
       await container.read(authControllerProvider.notifier).signIn(username: 'u', password: 'p');
     });
@@ -222,14 +225,50 @@ void main() {
     testWidgets('settings: an operational kind is always on; a chat can be switched off', (tester) async {
       await pump(tester, const NotificationSettingsScreen());
       await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-category-conversation')), 200);
-      final lesson = tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-settings-category-lesson')));
-      expect(lesson.value, isTrue);
-      expect(lesson.onChanged, isNull);
+      // An always-on kind is not a greyed-out switch (it looked broken): it says "Always on" with a tick.
+      final lesson = find.byKey(const ValueKey('notification-settings-category-lesson'));
+      expect(tester.widget(lesson), isA<ListTile>());
+      expect(find.descendant(of: lesson, matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      // A row that cannot be changed says WHY and where the phone controls it.
+      expect(find.descendant(of: lesson, matching: find.textContaining('notification settings for Jawwid')), findsOneWidget);
+      final call = find.byKey(const ValueKey('notification-settings-category-call'));
+      await tester.scrollUntilVisible(call, 200);
+      expect(tester.widget(call), isA<SwitchListTile>(), reason: 'Calls is the person\'s choice: a real switch');
+      expect(find.descendant(of: call, matching: find.textContaining('Calls still ring while the app is open')), findsOneWidget);
+      await tester.tap(call);
+      await tester.pumpAndSettle();
+      expect((await repository.settings()).categories.firstWhere((c) => c.category == 'call').push, isFalse,
+          reason: 'switching calls off is saved');
+      await tester.tap(call);
+      await tester.pumpAndSettle();
+      expect((await repository.settings()).categories.firstWhere((c) => c.category == 'call').push, isTrue);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-os-note')), 200);
+      expect(find.textContaining('Settings > Notifications > Jawwid'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('notification-settings-category-conversation')));
       await tester.pumpAndSettle();
       final settings = await repository.settings();
       expect(settings.categories.firstWhere((c) => c.category == 'conversation').push, isFalse);
+    });
+
+    // 2026-12-05: "tapping it does not open the settings screen". A row that cannot be changed here, and the button,
+    // open the PHONE's own notification settings -- and when the phone cannot, the screen says where to go.
+    testWidgets('settings: a locked row and the button open the phone\'s notification settings; if it cannot, it says where', (tester) async {
+      await pump(tester, const NotificationSettingsScreen());
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-category-lesson')), 200);
+      await tester.tap(find.byKey(const ValueKey('notification-settings-category-lesson')));
+      await tester.pumpAndSettle();
+      expect(phone.opened, 1);
+
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notification-settings-open-phone')), 200);
+      await tester.tap(find.byKey(const ValueKey('notification-settings-open-phone')));
+      await tester.pumpAndSettle();
+      expect(phone.opened, 2);
+
+      phone.result = false;
+      await tester.tap(find.byKey(const ValueKey('notification-settings-open-phone')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Settings > Notifications > Jawwid'), findsWidgets);
     });
 
     testWidgets('settings: names on the lock screen can be turned on', (tester) async {
@@ -239,4 +278,15 @@ void main() {
       expect((await repository.settings()).showPreviews, isTrue);
     });
   });
+}
+
+class _FakePhoneSettings implements PhoneNotificationSettings {
+  int opened = 0;
+  bool result = true;
+
+  @override
+  Future<bool> open() async {
+    opened++;
+    return result;
+  }
 }
