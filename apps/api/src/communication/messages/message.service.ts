@@ -710,6 +710,7 @@ export class MessageService {
     // map would be one round trip per message -- the shape this whole change exists
     // to remove.
     const authors = await this.authorsFor(rows);
+    await this.aliasReactors(rows, actor);
     // The viewer's own stars and the conversation's pins on this page: two
     // indexed lookups, then flags on each message.
     const ids = rows.map((m) => m.id);
@@ -1139,21 +1140,52 @@ export class MessageService {
   // -------------------------------------------------------------------
 
   /**
-   * PD-61: a reaction or a pin is attributed to its real actor in every member's view, so a live substitute (who is
-   * shown as the covered supervisor) may not make one in the group she covers -- it would name the second person.
+   * PD-61: a reaction or a pin by a substitute is shown to everyone who is not staff as the covered supervisor's,
+   * exactly like her messages (staff see the real actor). Decided when read, from the substitution rows of the
+   * conversation: no column, and it holds after the substitution ends.
    */
-  private async assertNotMaskedActor(actor: Actor, conversationId: string): Promise<void> {
-    if (actor.kind !== ActorKind.STAFF) return;
+  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number }>>> {
+    const out = new Map<string, Array<{ sub: string; main: string; from: number }>>();
+    if (conversationIds.length === 0) return out;
+    const rows = await this.prisma.groupSubstitution.findMany({
+      where: { conversationId: { in: [...conversationIds] } },
+      select: { conversationId: true, substituteStaffId: true, mainStaffId: true, startsAt: true },
+    });
+    for (const r of rows) {
+      const list = out.get(r.conversationId) ?? [];
+      list.push({ sub: r.substituteStaffId, main: r.mainStaffId, from: r.startsAt.getTime() });
+      out.set(r.conversationId, list);
+    }
+    return out;
+  }
+
+  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number }>>, conversationId: string, actorId: string, at: Date): string {
+    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= at.getTime()).sort((x, y) => y.from - x.from)[0];
+    return hit ? hit.main : actorId;
+  }
+
+  /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
+  private async aliasReactors(rows: ReadonlyArray<MessageWithRelations>, viewer: Actor): Promise<void> {
+    if (viewer.kind === ActorKind.STAFF) return;
+    const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
+    if (withReactions.length === 0) return;
+    const map = await this.aliasMap([...new Set(withReactions.map((m) => m.conversationId as string))]);
+    if (map.size === 0) return;
+    for (const m of withReactions) {
+      m.reactions = (m.reactions ?? []).map((r) => ({ ...r, actorId: this.aliasOf(map, m.conversationId as string, r.actorId, r.createdAt) }));
+    }
+  }
+
+  /** The id other members see for this actor in this conversation right now (a live substitute: the covered supervisor). */
+  private async aliasNow(actor: Actor, conversationId: string): Promise<string> {
+    if (actor.kind !== ActorKind.STAFF) return actor.actorId;
     const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
       SELECT chat.active_substitution(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS id`;
-    if (rows[0]?.id) {
-      throw new CommError(CommErrorCode.VALIDATION, 'while you substitute in this group you write as the supervisor; reactions and pins are not available', 409);
-    }
+    return rows[0]?.id ?? actor.actorId;
   }
 
   async react(messageId: string, actorId: string, emoji: string): Promise<void> {
     const { actor, message } = await this.loadForActor(messageId, actorId);
-    await this.assertNotMaskedActor(actor, message.conversationId!);
     // PD-7: a reaction is a signal from one side to the other; a direct
     // teacher<->parent conversation accepts none. (Removing one's own earlier
     // reaction, `unreact`, stays allowed: it sends nothing new.)
@@ -1173,7 +1205,7 @@ export class MessageService {
       await this.outbox.enqueue(tx, CommEvent.REACTION_ADDED, {
         conversationId: message.conversationId!,
         messageId,
-        actorId: actor.actorId,
+        actorId: await this.aliasNow(actor, message.conversationId!),
         emoji,
       });
     });
@@ -1192,7 +1224,7 @@ export class MessageService {
       await this.outbox.enqueue(tx, CommEvent.REACTION_REMOVED, {
         conversationId: message.conversationId!,
         messageId,
-        actorId: actor.actorId,
+        actorId: await this.aliasNow(actor, message.conversationId!),
         emoji: existing.emoji,
       });
     });
@@ -1256,7 +1288,6 @@ export class MessageService {
    */
   async pin(messageId: string, actorId: string): Promise<void> {
     const { actor, message, conv } = await this.loadForActor(messageId, actorId);
-    await this.assertNotMaskedActor(actor, conv.id);
     if (message.deletedForAll || message.moderation !== Moderation.PUBLISHED || message.type === MessageType.SYSTEM) {
       throw new CommError(CommErrorCode.VALIDATION, 'only a published message can be pinned', 400);
     }
@@ -1335,10 +1366,11 @@ export class MessageService {
     });
     const dtos = await this.dtosFor(rows, conv.id, actor);
     const byId = new Map(dtos.map((d) => [d.id, d]));
+    const aliases = actor.kind === ActorKind.STAFF ? new Map() : await this.aliasMap([conv.id]);
     return {
       pins: pins
         .filter((p) => byId.has(p.messageId))
-        .map((p) => ({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: p.pinnedBy, message: { ...byId.get(p.messageId)!, pinned: true } })),
+        .map((p) => ({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: this.aliasOf(aliases, conv.id, p.pinnedBy, p.pinnedAt), message: { ...byId.get(p.messageId)!, pinned: true } })),
     };
   }
 
@@ -1395,6 +1427,7 @@ export class MessageService {
     const hidden = await this.hiddenByBlock(actor.actorId, rows);
     const signed = await this.attachments.signUrlsForMessages(rows.filter((m) => !hidden.has(m.id)).map((m) => m.id), actor.actorId);
     const authors = await this.authorsFor(rows);
+    await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
       const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
@@ -2046,6 +2079,7 @@ export class MessageService {
       return row;
     });
 
+    await this.aliasReactors([updated], actor);
     return toMessageDto(
       updated,
       await this.attachments.signUrlsForMessages([updated.id], actor.actorId),

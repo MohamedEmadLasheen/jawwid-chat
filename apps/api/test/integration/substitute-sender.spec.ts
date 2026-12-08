@@ -485,13 +485,33 @@ describe('PD-61 part 1: management and supervisors choose, per message, whose na
 });
 
 describe('PD-61 audit fixes: nothing a family can see names the real person', () => {
-  it('a mention in a masked message names the covered supervisor; a live substitute cannot react or pin', async () => {
+  it('a substitute may react and pin: the family sees the covered supervisor on both, with no trace of her; staff see the real actor', async () => {
+    await startSub();
+    const sent = await send(ids.parent, 'a question from the parent');
+    await messages.react(sent.id, ids.sub, '👍');
+    await messages.pin(sent.id, ids.sub);
+    // the parent and the teacher
+    for (const viewer of [ids.parent, ids.teacher]) {
+      const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      expect(seen.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+      const pins = (await messages.pins(groupId, viewer)).pins;
+      expect(pins.map((p) => p.pinnedBy)).toEqual([ids.staff]);
+      expect(JSON.stringify([seen.reactions, pins.map((p) => p.pinnedBy)])).not.toContain(ids.sub);
+    }
+    // staff see the truth
+    const staffSeen = (await view(ids.manager, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(staffSeen.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
+    expect((await messages.pins(groupId, ids.manager)).pins.map((p) => p.pinnedBy)).toEqual([ids.sub]);
+    // after the substitution ends, history keeps its mask
+    const ended = (await substitutions.list(ids.manager, { conversationId: groupId })).find((r) => r.state === 'active')!;
+    await substitutions.end(ids.manager, ended.id);
+    const later = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(later.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+  });
+
+  it('a mention in a masked message names the covered supervisor, never the real sender', async () => {
     await startSub();
     const sent = await send(ids.sub, 'plain words');
-    await expect(messages.react(sent.id, ids.sub, '👍')).rejects.toBeTruthy();
-    await expect(messages.pin(sent.id, ids.sub)).rejects.toBeTruthy();
-    // an ordinary member still can
-    await expect(messages.react(sent.id, ids.parent, '👍')).resolves.toBeUndefined();
     const rows = await prisma.$queryRawUnsafe<Array<{ mentioned_by: string }>>(`select mentioned_by::text from chat.message_mention where message_id = '${sent.id}'::uuid`);
     expect(rows.every((r) => r.mentioned_by !== ids.sub)).toBe(true);
   });
