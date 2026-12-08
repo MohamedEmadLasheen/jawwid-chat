@@ -51,7 +51,7 @@ object JawwidPush {
      * editing it, so the ring lives on new channels and the legacy one is deleted
      * ([ensureChannels]).
      */
-    const val CHANNEL_CALLS = "jawwid_calls_ring"
+    const val CHANNEL_CALLS = "jawwid_calls_ring_v2"
 
     /**
      * The same heads-up, with no sound and no vibration: used while the app is in
@@ -60,6 +60,9 @@ object JawwidPush {
      */
     const val CHANNEL_CALLS_QUIET = "jawwid_calls_quiet"
     private const val LEGACY_CHANNEL_CALLS = "jawwid_calls"
+
+    /** The first ringtone channel: its sound was fixed at creation to one resolved ringtone file, see [ensureChannels]. */
+    private const val LEGACY_CHANNEL_CALLS_RING_V1 = "jawwid_calls_ring"
     const val CHANNEL_MESSAGES = "jawwid_messages"
 
     const val ACTION_ANSWER = "com.jawwid.jawwid_chat.ANSWER_CALL"
@@ -134,6 +137,7 @@ object JawwidPush {
         // The legacy channel carries the default chime and the person's old mute choices;
         // deleting it is what lets the ring below take effect on an upgraded install.
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS_RING_V1)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_calls_description)
@@ -175,11 +179,13 @@ object JawwidPush {
 
     private val RING_VIBRATION = longArrayOf(0, 1000, 1000)
 
-    /** The ringtone the person chose, else the default one, else the notification sound: never none. */
-    private fun ringtoneUri(context: Context): Uri =
-        RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: Settings.System.DEFAULT_NOTIFICATION_URI
+    /**
+     * THE PHONE'S OWN RINGTONE, whatever it is today. `Settings.System.DEFAULT_RINGTONE_URI` is the
+     * system's pointer to the current default ringtone, not one file: the sound follows the person
+     * changing their ringtone in Settings. The first ring channel stored the resolved file instead
+     * (`getActualDefaultRingtoneUri`), which a channel then keeps for good.
+     */
+    private fun ringtoneUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri = Settings.System.DEFAULT_RINGTONE_URI
 
     private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
         val caller = Person.Builder()
