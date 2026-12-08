@@ -146,6 +146,8 @@ export interface ChatConversation {
   cover?: ChatCover | null
   /** PD-61: the responsible supervisor this viewer may choose to be shown as, per message; absent = no choice. */
   speakAs?: { supervisorId: string; supervisorName: string } | null
+  /** On a private chat the viewer is not a member of: may they write in it? Absent = the server did not say (older API). */
+  viewerMayWrite?: boolean
   /** PD-36: people asked to step in who are not members (detail route). */
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */
@@ -381,6 +383,8 @@ export const chatApi = {
   /** Get or create the 1:1 with another actor; the server decides whether the pair may talk. */
   /** PD-61: who a live substitute supervisor may start a private chat with; empty for everyone else. */
   directCandidates: () => api.get<{ people: Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }> }>('/conversations/direct-candidates'),
+  /** Registered people (teachers, parents, colleagues) matching a name, whether or not a chat with them exists yet. */
+  searchPeople: (q: string) => api.get<{ people: PersonHit[] }>('/conversations/people-search', { q }),
   openDirect: (withActorId: string) => api.post<ChatConversation>('/conversations/direct', { withActorId }),
   /** Newest page first (`before` walks back); never `after` here -- see useThread. */
   messages: (id: string, before?: string, limit = 50) =>
@@ -538,6 +542,16 @@ export const chatApi = {
 }
 
 /** Query keys for the chat workspace; realtime events invalidate through them. */
+/** A registered person found by name. `conversationId` is the existing 1:1 with them, when there is one. */
+export interface PersonHit {
+  id: string
+  kind: 'staff' | 'teacher' | 'contact'
+  displayName: string
+  staffRole: string | null
+  familyName: string | null
+  conversationId: string | null
+}
+
 export const chatKeys = {
   all: ['chat'] as const,
   list: ['chat', 'conversations'] as const,
@@ -549,6 +563,7 @@ export const chatKeys = {
   quickReplies: ['chat', 'quick-replies'] as const,
   search: (id: string, q: string) => ['chat', 'search', id, q] as const,
   searchAll: (q: string) => ['chat', 'search-all', q] as const,
+  people: (q: string) => ['chat', 'people', q] as const,
   mentionCandidates: (id: string, q: string) => ['chat', 'mention-candidates', id, q] as const,
   seatCandidates: (q: string) => ['chat', 'seat-candidates', q] as const,
   messageInfo: (id: string, messageId: string) => ['chat', 'message-info', id, messageId] as const,

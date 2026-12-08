@@ -1942,14 +1942,14 @@ abstract class L10n {
   /// No description provided for @systemCoverStarted.
   ///
   /// In en, this message translates to:
-  /// **'{cover} is covering for {supervisor} until {date}'**
-  String systemCoverStarted(String cover, String supervisor, String date);
+  /// **'{cover} is covering for {supervisor}'**
+  String systemCoverStarted(String cover, String supervisor);
 
   /// No description provided for @systemCoverExtended.
   ///
   /// In en, this message translates to:
-  /// **'{cover}\'s cover for {supervisor} is extended until {date}'**
-  String systemCoverExtended(String cover, String supervisor, String date);
+  /// **'{cover} is still covering for {supervisor}'**
+  String systemCoverExtended(String cover, String supervisor);
 
   /// No description provided for @systemCoverEnded.
   ///
@@ -1972,8 +1972,8 @@ abstract class L10n {
   /// No description provided for @conversationCoverLine.
   ///
   /// In en, this message translates to:
-  /// **'{cover} is covering until {date}'**
-  String conversationCoverLine(String cover, String date);
+  /// **'{cover} is covering'**
+  String conversationCoverLine(String cover);
 
   /// PD-35 system line: a staff member took a visible seat in the group. who = systemSeatWho or a name.
   ///

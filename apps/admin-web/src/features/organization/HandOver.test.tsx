@@ -149,7 +149,7 @@ describe('the banners on the supervisor\'s home', () => {
     const staff = makeStaff({ id: 'bk-1', name: 'Backup Amira', role: 'coverage' })
     on('GET', /\/me\/cover$/, () => json({ canHandOver: false, away: null, covering: [cover({ canExtend: false })] }))
     renderWithProviders(<MyCoverBanner />, { staff })
-    expect(await screen.findByText(/^You're covering Supervisor Noor's families until /)).toBeInTheDocument()
+    expect(await screen.findByText(/^You're covering Supervisor Noor's families\.$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'End cover now' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Extend' })).not.toBeInTheDocument()
   })
@@ -219,13 +219,15 @@ describe('the chat list and the cover line', () => {
     expect(screen.getByLabelText('Covering for Supervisor Noor')).toBeInTheDocument()
   })
 
-  it('the system lines read in both languages, with the end day', () => {
+  it('the system lines read in both languages and name who covers -- never until when, even on an old line that carries one', () => {
     const body = JSON.stringify({ kind: 'cover.started', supervisor: 'Supervisor Noor', cover: 'Backup Amira', until: UNTIL })
-    expect(systemText(body, chatCopyFor('en'))).toBe('Backup Amira is covering for Supervisor Noor until 3 Nov')
-    expect(systemText(body, chatCopyFor('ar'))).toContain('التغطية: Backup Amira بدلًا من Supervisor Noor حتى')
+    expect(systemText(body, chatCopyFor('en'))).toBe('Backup Amira is covering for Supervisor Noor')
+    expect(systemText(body, chatCopyFor('ar'))).toBe('التغطية: Backup Amira بدلًا من Supervisor Noor')
+    expect(systemText(JSON.stringify({ kind: 'cover.extended', supervisor: 'Supervisor Noor', cover: 'Backup Amira', until: UNTIL }), chatCopyFor('en')))
+      .toBe('Backup Amira is still covering for Supervisor Noor')
     expect(systemText(JSON.stringify({ kind: 'cover.ended', supervisor: 'Supervisor Noor', cover: 'Backup Amira' }), chatCopyFor('en')))
       .toBe('Supervisor Noor is back; the cover has ended')
-    expect(chatCopyFor('en').coverLine(conv.cover!)).toBe('Backup Amira is covering for Supervisor Noor until 3 Nov')
+    expect(chatCopyFor('en').coverLine(conv.cover!)).toBe('Backup Amira is covering for Supervisor Noor')
     // A list preview carries the kind only: never "is covering for until".
     expect(chatCopyFor('en').system['cover.started']!({})).toBe('A backup supervisor is covering')
     expect(chatCopyFor('ar').system['cover.ended']!({})).toBe('انتهت التغطية')

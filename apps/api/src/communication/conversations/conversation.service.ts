@@ -1,4 +1,5 @@
 import { signActorAvatar } from '../profile/avatar-urls';
+import { responsibleSupervisors } from './responsible-supervisor';
 import { blockersAmong, hasBlocked } from '../../platform/blocks';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
@@ -583,12 +584,11 @@ export class ConversationService {
     ];
   }
 
-  async getOrCreateDirect(requesterId: string, otherId: string): Promise<Conversation> {
-    // `otherId` is the one id here that comes straight from a request body.
-    if (!isUuid(otherId)) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
-    const a = await this.requireActor(requesterId);
-    const b = await this.requireActor(otherId);
-
+  /**
+   * May these two open a 1:1? The ONE decision behind both opening a chat (getOrCreateDirect) and listing who can be
+   * found for one (searchPeopleFor), so the search can never offer a person the open would refuse.
+   */
+  private async directDecision(a: Actor, b: Actor) {
     // BR-1 (PD-7): a teacher<->parent pair is refused here from the two
     // actors' kinds alone. `otherId` selected a row; it asserted nothing.
     // PD-8: a Parent <-> staff pair also needs the staff side to be in charge
@@ -597,13 +597,69 @@ export class ConversationService {
     const staffSide = pair ? (a.actorId === pair.staffId ? a : b) : null;
     const reaches = pair && staffSide ? await this.authz.reachesFamily(staffSide, pair.familyId, new Date()) : false;
     // PD-57: a person the other side blocked does not open (or reopen) the channel.
-    const decision = this.authz.canOpenDirect(
+    return this.authz.canOpenDirect(
       a,
       b,
       reaches,
       await hasBlocked(this.prisma, b.actorId, a.actorId),
       await this.staffDirectOpen(a, b),
     );
+  }
+
+  /**
+   * Find REGISTERED people by name -- teachers, parents and colleagues -- whether or not any conversation with them
+   * exists, so a chat can be started straight from the hit. Only people this staff member may actually open a 1:1 with
+   * are returned (directDecision, the same check as opening), within their organization, never themselves. `conversationId`
+   * is the existing 1:1 when there is one.
+   */
+  async searchPeopleFor(
+    actorId: string,
+    q: string,
+  ): Promise<Array<{ id: string; kind: 'staff' | 'teacher' | 'contact'; displayName: string; staffRole: string | null; familyName: string | null; conversationId: string | null }>> {
+    const actor = await this.requireActor(actorId);
+    const tokens = q.normalize('NFKC').toLocaleLowerCase().split(/\s+/).filter(Boolean).slice(0, 4).map((t) => t.slice(0, 60));
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || tokens.length === 0 || tokens.join('').length < 2) return [];
+    const organizationId = actor.organizationId;
+    const named = { AND: tokens.map((t) => ({ name: { contains: t, mode: 'insensitive' as const } })) };
+    const [staff, teachers, contacts] = await Promise.all([
+      this.prisma.staff.findMany({
+        where: { organizationId, isActive: true, leftAt: null, id: { not: actor.actorId }, role: { in: ['admin', 'coverage', 'manager', 'super_admin'] }, ...named },
+        select: { id: true, name: true, role: true },
+        orderBy: { name: 'asc' },
+        take: 15,
+      }),
+      this.prisma.teacher.findMany({ where: { organizationId, isActive: true, leftAt: null, ...named }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 15 }),
+      this.prisma.contact.findMany({
+        where: { organizationId, isActive: true, canMessage: true, ...named },
+        select: { id: true, name: true, family: { select: { displayName: true } } },
+        orderBy: { name: 'asc' },
+        take: 25,
+      }),
+    ]);
+    const pool = [
+      ...contacts.map((x) => ({ id: x.id, kind: 'contact' as const, displayName: x.name, staffRole: null, familyName: x.family?.displayName ?? null })),
+      ...teachers.map((x) => ({ id: x.id, kind: 'teacher' as const, displayName: x.name, staffRole: null, familyName: null })),
+      ...staff.map((x) => ({ id: x.id, kind: 'staff' as const, displayName: x.name, staffRole: x.role as string | null, familyName: null })),
+    ];
+    const allowed: typeof pool = [];
+    for (const p of pool) {
+      if (allowed.length >= 20) break;
+      const other = await this.identity.resolveActor(p.id).catch(() => null);
+      if (other && (await this.directDecision(actor, other)).allowed) allowed.push(p);
+    }
+    const keys = allowed.map((p) => ConversationService.directKey(actor.actorId, p.id));
+    const existing = keys.length ? await this.prisma.conversation.findMany({ where: { directKey: { in: keys }, archivedAt: null }, select: { id: true, directKey: true } }) : [];
+    const byKey = new Map(existing.map((c) => [c.directKey, c.id]));
+    return allowed.map((p) => ({ ...p, conversationId: byKey.get(ConversationService.directKey(actor.actorId, p.id)) ?? null }));
+  }
+
+  async getOrCreateDirect(requesterId: string, otherId: string): Promise<Conversation> {
+    // `otherId` is the one id here that comes straight from a request body.
+    if (!isUuid(otherId)) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
+    const a = await this.requireActor(requesterId);
+    const b = await this.requireActor(otherId);
+
+    const decision = await this.directDecision(a, b);
     if (!decision.allowed) {
       // Another organization's actor is answered exactly as `requireActor`
       // answers an unknown one: same code, same status, same message.
@@ -726,14 +782,16 @@ export class ConversationService {
   async speakAsOptions(actor: Actor, conversationIds: readonly string[]): Promise<Map<string, { supervisorId: string; supervisorName: string }>> {
     const out = new Map<string, { supervisorId: string; supervisorName: string }>();
     if (conversationIds.length === 0 || !this.authz.canSpeakAsSupervisor(actor).allowed) return out;
-    const rows = await this.prisma.$queryRaw<Array<{ id: string; sup: string | null }>>`
-      SELECT c.id::text AS id, chat.conversation_responsible_supervisor(c.id)::text AS sup
-        FROM chat.conversation c
-       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
-    const sups = [...new Set(rows.map((r) => r.sup).filter((x): x is string => !!x && x !== actor.actorId))];
+    const resp = await responsibleSupervisors(this.prisma, conversationIds);
+    // A live substitute is ALWAYS shown as the supervisor she covers (stamped on send): there is nothing for her to choose.
+    const subbed = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT c.id::text AS id FROM chat.conversation c
+       WHERE c.id = ANY(${[...resp.keys()]}::uuid[]) AND chat.active_substitution(${actor.actorId}::uuid, c.id, now()) IS NOT NULL`;
+    const skip = new Set(subbed.map((r) => r.id));
+    const sups = [...new Set([...resp].filter(([id, sup]) => !skip.has(id) && sup !== actor.actorId).map(([, sup]) => sup))];
     if (sups.length === 0) return out;
     const names = new Map((await this.prisma.staff.findMany({ where: { id: { in: sups } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
-    for (const r of rows) if (r.sup && names.has(r.sup)) out.set(r.id, { supervisorId: r.sup, supervisorName: names.get(r.sup)! });
+    for (const [id, sup] of resp) if (!skip.has(id) && sup !== actor.actorId && names.has(sup)) out.set(id, { supervisorId: sup, supervisorName: names.get(sup)! });
     return out;
   }
 

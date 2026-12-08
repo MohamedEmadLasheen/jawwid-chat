@@ -83,7 +83,7 @@ export function MyCoverBanner() {
         .filter((c) => c.status === 'active')
         .map((c) => (
           <div key={c.id} className="banner banner--info cover-banner" role="status">
-            <span dir="auto">{tx(T.coveringBanner, { name: c.supervisor.name, date: date(c.endsAt) })}</span>
+            <span dir="auto">{tx(T.coveringBanner, { name: c.supervisor.name })}</span>
             <CoverActions cover={c} />
           </div>
         ))}

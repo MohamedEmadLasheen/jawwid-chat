@@ -325,6 +325,13 @@ export interface ConversationDto {
    */
   speakAs?: { supervisorId: string; supervisorName: string } | null;
   /**
+   * Staff viewers, on a private chat they are not a member of: may THIS viewer write in it? (A supervisor's chat with a
+   * parent: the substitute, the PD-33 cover, a seated colleague, a department manager and the super admin: yes. A chat
+   * between two staff, or a teacher and staff: only its two members.) Absent = not computed, and the client keeps
+   * deciding from membership as before.
+   */
+  viewerMayWrite?: boolean;
+  /**
    * PD-36: people asked to step in who are not members -- the top of Group
    * Info, "Mentioned -- waiting". Computed by the detail route only.
    */
@@ -404,12 +411,25 @@ export function toLastMessageDto(m: Message & { card?: { kind: string } | null; 
  * (ConversationService.systemMessage) as a JSON object with a `kind`; a body
  * that is not one yields null rather than a guess.
  */
+/** The raw system body as served: the same JSON, with the cover notice's `until` removed (see parseSystemEvent). */
+export function systemBodyForClient(body: string | null): string | null {
+  const event = parseSystemEvent(body);
+  return event && body && (event.kind === 'cover.started' || event.kind === 'cover.extended') ? JSON.stringify(event) : body;
+}
+
 export function parseSystemEvent(body: string | null): Record<string, unknown> | null {
   if (!body) return null;
   try {
     const parsed: unknown = JSON.parse(body);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof (parsed as { kind?: unknown }).kind === 'string') {
-      return parsed as Record<string, unknown>;
+      const event = parsed as Record<string, unknown>;
+      // The cover notice says WHO is covering, never until WHEN (owner, 2026-12-08). Lines written before that carry
+      // an `until`; it is dropped here for every reader, so an old line and a new one read alike on every build.
+      if (event.kind === 'cover.started' || event.kind === 'cover.extended') {
+        const { until: _until, ...rest } = event;
+        return rest;
+      }
+      return event;
     }
   } catch {
     // not an event
@@ -487,6 +507,7 @@ export function toConversationDto(
     /** PD-33: the live cover, or null; omitted when not computed. */
     cover?: ConversationCoverDto | null;
     speakAs?: { supervisorId: string; supervisorName: string } | null;
+    viewerMayWrite?: boolean;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
   },
@@ -529,6 +550,7 @@ export function toConversationDto(
     ...(extra?.labels ? { labels: extra.labels } : {}),
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
+    ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };
 }
@@ -711,7 +733,7 @@ export function toMessageDto(
     type: m.type,
     // A message deleted for everyone keeps its row for auditability, but its
     // body is never served again.
-    body: hidden ? null : m.body,
+    body: hidden ? null : m.type === 'system' ? systemBodyForClient(m.body) : m.body,
     // A system message's event, parsed here so a client never has to parse
     // JSON out of `body` (which stays, unchanged, for clients that already do).
     systemEvent: !hidden && m.type === 'system' ? parseSystemEvent(m.body) : null,

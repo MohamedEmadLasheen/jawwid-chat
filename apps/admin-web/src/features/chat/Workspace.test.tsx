@@ -300,6 +300,88 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
   })
 })
 
+describe('a private chat the viewer is not in: written only where the server says so (2026-12-08)', () => {
+  const MEMBERS = [
+    { actorId: 'sup-1', actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'QA Supervisor' },
+    { actorId: 'parent-9', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'QA Parent' },
+  ] as ChatConversation['members']
+  const PARENT_CHAT = conv('d1', { type: 'direct', familyId: 'fam-1', members: MEMBERS })
+
+  it('a parent-facing chat the server lets the viewer write in has the composer, the supervisor-name choice, and no read-only banner', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: true, speakAs: { supervisorId: 'sup-1', supervisorName: 'QA Supervisor' } }])
+    renderChat('/chat/d1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My name' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'As QA Supervisor' })).toBeInTheDocument()
+    // It is a chat they work, not one they only read: no "read only" section.
+    expect(screen.queryByTestId('observed-section')).not.toBeInTheDocument()
+  })
+
+  it('the substitute or a cover: writable, and no choice offered (she is always shown as the supervisor)', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: true, speakAs: null }])
+    renderChat('/chat/d1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /^As / })).not.toBeInTheDocument()
+  })
+
+  it('a chat the server says the viewer may NOT write in keeps the banner and has no composer', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: false }])
+    renderChat('/chat/d1')
+    expect(await screen.findByTestId('observed-banner')).toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
+})
+
+describe('the list search finds registered people, not only chats (2026-12-08)', () => {
+  const PEOPLE = {
+    people: [
+      { id: 't-1', kind: 'teacher', displayName: 'Teacher Hala Nour', staffRole: null, familyName: null, conversationId: null },
+      { id: 'p-1', kind: 'contact', displayName: 'Parent Sara Ali', staffRole: null, familyName: 'Ali family', conversationId: 'd9' },
+    ],
+  }
+
+  it('typing a teacher\'s name shows that person and starts a chat with them when none exists', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], {
+      '/conversations/people-search': PEOPLE,
+      '/conversations/direct': conv('d-new', { type: 'direct', title: null }),
+    })
+    renderChat()
+    await screen.findByText('My group')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'hala' } })
+    const people = await screen.findByTestId('people-results')
+    expect(await within(people).findByText('Teacher Hala Nour')).toBeInTheDocument()
+    expect(within(people).getByText('Start a chat')).toBeInTheDocument()
+    fireEvent.click(within(people).getByText('Teacher Hala Nour'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/d-new'))
+    expect(calls).toContain('/conversations/direct')
+  })
+
+  it('a person who already has a chat with the viewer opens that chat instead of making another', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], { '/conversations/people-search': PEOPLE })
+    renderChat()
+    await screen.findByText('My group')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'sara' } })
+    const people = await screen.findByTestId('people-results')
+    expect(await within(people).findByText('Parent Sara Ali')).toBeInTheDocument()
+    fireEvent.click(within(people).getByText('Parent Sara Ali'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/d9'))
+    expect(calls).not.toContain('/conversations/direct')
+  })
+
+  it('says so plainly when nobody matches, and does not search on one letter', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], { '/conversations/people-search': { people: [] } })
+    renderChat()
+    await screen.findByText('My group')
+    const box = screen.getByRole('searchbox', { name: 'Search chats and messages' })
+    fireEvent.change(box, { target: { value: 'h' } })
+    expect(screen.queryByTestId('people-results')).not.toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'zzzz' } })
+    expect(await screen.findByText('Nobody you can message has that name')).toBeInTheDocument()
+    expect(calls.filter((c) => c === '/conversations/people-search').length).toBeGreaterThan(0)
+  })
+})
+
 describe('the list from the keyboard', () => {
   const rows = () => [...document.querySelectorAll<HTMLElement>('#chat-list .conv-row')]
 

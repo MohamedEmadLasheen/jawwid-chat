@@ -528,7 +528,6 @@ export class SupervisorCoverService {
     const payload = {
       supervisor: names.get(cover.primaryId) ?? null,
       cover: names.get(cover.backupId) ?? null,
-      ...(kind === 'cover.ended' ? {} : { until: cover.endsAt.toISOString() }),
     };
     const lineKey = kind === 'cover.started' ? 'started' : kind === 'cover.ended' ? 'ended' : `extended:${cover.endsAt.toISOString()}`;
     await tx.supervisorCoverAnnouncement.createMany({

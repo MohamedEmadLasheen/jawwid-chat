@@ -1,4 +1,5 @@
 import { signActorAvatar } from '../profile/avatar-urls';
+import { responsibleSupervisors } from '../conversations/responsible-supervisor';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -448,9 +449,7 @@ export class MessageService {
           if (!displayAuthorId && input.speakAs === 'supervisor') {
             const may = this.authz.canSpeakAsSupervisor(actor);
             if (!may.allowed) throw new CommError(may.code, may.reason);
-            const resp = await tx.$queryRaw<Array<{ id: string | null }>>`
-              SELECT chat.conversation_responsible_supervisor(${conv.id}::uuid)::text AS id`;
-            const target = resp[0]?.id ?? null;
+            const target = (await responsibleSupervisors(tx, [conv.id])).get(conv.id) ?? null;
             if (!target) throw new CommError(CommErrorCode.VALIDATION, 'this conversation has no responsible supervisor to speak as', 409);
             // Speaking "as the supervisor" while being her is just speaking.
             if (target !== actor.actorId) displayAuthorId = target;

@@ -31,12 +31,12 @@ void main() {
   group('the cover system lines', () {
     const started = '{"kind":"cover.started","supervisor":"QA Noor","cover":"QA Amira","until":"$until"}';
 
-    test('started and extended name both people and the end day', () {
-      expect(systemMessageText(started, en), 'QA Amira is covering for QA Noor until Nov 3');
-      expect(systemMessageText(started, ar), startsWith('التغطية: QA Amira بدلًا من QA Noor حتى '));
+    test('started and extended name both people and never an end day (even on a line that still carries one)', () {
+      expect(systemMessageText(started, en), 'QA Amira is covering for QA Noor');
+      expect(systemMessageText(started, ar), 'التغطية: QA Amira بدلًا من QA Noor');
       expect(
         systemMessageText(started.replaceFirst('cover.started', 'cover.extended'), en),
-        "QA Amira's cover for QA Noor is extended until Nov 3",
+        'QA Amira is still covering for QA Noor',
       );
     });
 
@@ -116,7 +116,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('QA Amira is covering until Nov 3'), findsOneWidget);
+    expect(find.text('QA Amira is covering'), findsOneWidget);
+    expect(find.textContaining('Nov'), findsNothing); // never until when
   });
 }
 

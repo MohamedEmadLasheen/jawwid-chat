@@ -3,16 +3,6 @@
  * in core/i18n/messages.ts so the workspace can be reviewed and merged on its
  * own; the shared dictionary carries only the nav label.
  */
-import { ACADEMY_ZONE } from '@/core/time/academyTime'
-
-/** PD-33: "3 Nov" -- a cover's end day, in the academy's zone like every staff date. */
-function coverDay(iso: unknown, tag: string): string {
-  const d = typeof iso === 'string' ? new Date(iso) : null
-  return d && !Number.isNaN(d.getTime())
-    ? new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: ACADEMY_ZONE }).format(d)
-    : ''
-}
-
 /** PD-35: the role word a seat line carries (the server sends the word's key, never wording). */
 const SEAT_ROLE_EN: Record<string, string> = {
   teacher_supervisor: 'teacher supervisor',
@@ -38,8 +28,8 @@ const seatWho = (p: Record<string, unknown>, roles: Record<string, string>) => {
 export const chatCopy = {
   ar: {
     // PD-33: the cover line under a chat's name, and the backup's chip.
-    coverLine: (c: { coverName: string; supervisorName: string; until: string }) =>
-      `التغطية: ${c.coverName} بدلًا من ${c.supervisorName} حتى ${coverDay(c.until, 'ar-EG-u-nu-latn')}`,
+    coverLine: (c: { coverName: string; supervisorName: string }) =>
+      `التغطية: ${c.coverName} بدلًا من ${c.supervisorName}`,
     coveringFor: (name: string) => `تغطية عن ${name}`,
     // PD-36 @mentions. Arabic worded without a gendered verb: the names are anyone's.
     mentionSomeone: 'الإشارة إلى شخص',
@@ -212,6 +202,11 @@ export const chatCopy = {
     searchShort: 'اكتب حرفين على الأقل',
     searchPosition: (i: number, n: number, more: boolean) => `${i} من ${n}${more ? '+' : ''}`,
     searchMessages: 'الرسائل',
+    searchPeople: 'الأشخاص',
+    searchPeopleNone: 'لا يوجد أحد بهذا الاسم يمكنك مراسلته',
+    searchPeopleOpen: 'فتح المحادثة',
+    searchPeopleStart: 'بدء محادثة',
+    searchPeopleFailed: 'تعذّر فتح المحادثة',
     searchMessagesNone: 'لا توجد رسائل مطابقة في محادثاتك',
     searchMessagesNewest: 'أحدث النتائج فقط؛ استخدم كلمات أدق للمزيد.',
     exportChat: 'تصدير المحادثة…',
@@ -249,7 +244,7 @@ export const chatCopy = {
     add: 'إضافة',
     adding: 'جارٍ الإضافة…',
     newDirect: 'محادثة جديدة',
-    newDirectHint: 'محادثة فردية مع أي معلم أو ولي أمر في المؤسسة. إن وُجدت محادثة معه تُفتح هي نفسها.',
+    newDirectHint: 'محادثة فردية مع من يمكنك مراسلته من معلمين وأولياء أمور وزملاء. اكتب جزءًا من الاسم؛ وإن وُجدت محادثة معه تُفتح هي نفسها.',
     directSearch: 'ابحث بالاسم',
     directClear: 'مسح البحث',
     directNone: 'لا يوجد أحد بهذا الاسم.',
@@ -380,11 +375,11 @@ export const chatCopy = {
       // A list preview carries the kind only: then the line is generic.
       'cover.started': (p: Record<string, unknown>) =>
         p.cover && p.supervisor
-          ? `التغطية: ${String(p.cover)} بدلًا من ${String(p.supervisor)} حتى ${coverDay(p.until, 'ar-EG-u-nu-latn')}`
+          ? `التغطية: ${String(p.cover)} بدلًا من ${String(p.supervisor)}`
           : 'التغطية: مشرف بديل يتابع مؤقتًا',
       'cover.extended': (p: Record<string, unknown>) =>
         p.cover && p.supervisor
-          ? `مُدّدت التغطية: ${String(p.cover)} بدلًا من ${String(p.supervisor)} حتى ${coverDay(p.until, 'ar-EG-u-nu-latn')}`
+          ? `التغطية مستمرة: ${String(p.cover)} بدلًا من ${String(p.supervisor)}`
           : 'مُدّدت التغطية',
       'cover.ended': (p: Record<string, unknown>) =>
         p.supervisor ? `انتهت التغطية؛ عادت المتابعة إلى ${String(p.supervisor)}` : 'انتهت التغطية',
@@ -397,8 +392,8 @@ export const chatCopy = {
     } as Record<string, (p: Record<string, unknown>) => string>,
   },
   en: {
-    coverLine: (c: { coverName: string; supervisorName: string; until: string }) =>
-      `${c.coverName} is covering for ${c.supervisorName} until ${coverDay(c.until, 'en-GB')}`,
+    coverLine: (c: { coverName: string; supervisorName: string }) =>
+      `${c.coverName} is covering for ${c.supervisorName}`,
     coveringFor: (name: string) => `Covering for ${name}`,
     // PD-36 @mentions.
     mentionSomeone: 'Mention someone',
@@ -568,6 +563,11 @@ export const chatCopy = {
     searchShort: 'Type at least 2 characters',
     searchPosition: (i: number, n: number, more: boolean) => `${i} of ${n}${more ? '+' : ''}`,
     searchMessages: 'Messages',
+    searchPeople: 'People',
+    searchPeopleNone: 'Nobody you can message has that name',
+    searchPeopleOpen: 'Open chat',
+    searchPeopleStart: 'Start a chat',
+    searchPeopleFailed: 'Could not open the chat',
     searchMessagesNone: 'No matching messages in your chats',
     searchMessagesNewest: 'Newest matches only; refine your search for more.',
     exportChat: 'Export chat…',
@@ -723,11 +723,11 @@ export const chatCopy = {
       'group.learner_added': (p: Record<string, unknown>) => (p.learner ? `${String(p.learner)} joined this group` : 'A child joined this group'),
       'cover.started': (p: Record<string, unknown>) =>
         p.cover && p.supervisor
-          ? `${String(p.cover)} is covering for ${String(p.supervisor)} until ${coverDay(p.until, 'en-GB')}`
+          ? `${String(p.cover)} is covering for ${String(p.supervisor)}`
           : 'A backup supervisor is covering',
       'cover.extended': (p: Record<string, unknown>) =>
         p.cover && p.supervisor
-          ? `${String(p.cover)}'s cover for ${String(p.supervisor)} is extended until ${coverDay(p.until, 'en-GB')}`
+          ? `${String(p.cover)} is still covering for ${String(p.supervisor)}`
           : 'The cover is extended',
       'cover.ended': (p: Record<string, unknown>) =>
         p.supervisor ? `${String(p.supervisor)} is back; the cover has ended` : 'The cover has ended',

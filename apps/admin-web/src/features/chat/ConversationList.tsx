@@ -10,7 +10,7 @@ import { Icon } from '@/shared/components/Icon'
 import { Menu } from '@/shared/components/Menu'
 import { SearchField } from '@/shared/components/SearchField'
 import { SUPERVISION_SEAT } from './SeatParts'
-import { chatApi, chatKeys, type ChatConversation, type ChatLabel } from './chatApi'
+import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit } from './chatApi'
 import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced } from './search'
 import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
@@ -33,6 +33,7 @@ export function ConversationList({
   selectedId,
   onSelect,
   onOpenMessage,
+  onOpenPerson,
   actions,
   initialView = 'all',
 }: {
@@ -41,6 +42,8 @@ export function ConversationList({
   onSelect: (id: string) => void
   /** A message search hit: open its chat at that message. */
   onOpenMessage?: (conversationId: string, messageId: string) => void
+  /** A person found by name: open the 1:1 with them (the page starts it when none exists yet). */
+  onOpenPerson?: (person: PersonHit) => void | Promise<void>
   /** The header's buttons (New chat / New family group). */
   actions?: ReactNode
   /** PD-44: the view to open on (the Dashboard's tile opens Waiting for a reply). */
@@ -87,6 +90,18 @@ export function ConversationList({
     staleTime: 30_000,
   })
   const hits = textSearch ? found.data?.hits ?? [] : []
+  // The same box also finds REGISTERED PEOPLE by name -- a teacher, a parent, a colleague -- before any chat with them
+  // exists (the server returns only people this viewer may really message).
+  const peopleSearch = !!onOpenPerson && searchable(term, 2)
+  const people = useQuery({
+    queryKey: chatKeys.people(term),
+    queryFn: () => chatApi.searchPeople(term),
+    enabled: peopleSearch,
+    staleTime: 30_000,
+  })
+  const peopleHits = peopleSearch ? people.data?.people ?? [] : []
+  const [openingPerson, setOpeningPerson] = useState<string | null>(null)
+  const [personError, setPersonError] = useState(false)
   const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations])
 
   // Other people's private chats that this viewer only reads are not their conversations: they never feed the tabs or
@@ -178,7 +193,7 @@ export function ConversationList({
         {conversations.length === 0 ? (
           <EmptyState compact icon="conversations" title={copy.empty} />
         ) : rows.length === 0 ? (
-          !textSearch && <EmptyState compact icon="search" title={copy.noMatches} />
+          !textSearch && !peopleSearch && <EmptyState compact icon="search" title={copy.noMatches} />
         ) : (
           <>
           {sections.map((s) => (
@@ -228,6 +243,54 @@ export function ConversationList({
             </section>
           )}
           </>
+        )}
+        {peopleSearch && (
+          <section className="cw-hits cw-people" aria-label={copy.searchPeople} data-testid="people-results">
+            <h2 className="cw-hits__title">{copy.searchPeople}</h2>
+            {people.isLoading ? (
+              <p className="cw-hits__empty">…</p>
+            ) : peopleHits.length === 0 ? (
+              <p className="cw-hits__empty">{copy.searchPeopleNone}</p>
+            ) : (
+              <ul className="cw-hits__list">
+                {peopleHits.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="cw-hit-row"
+                      disabled={openingPerson !== null}
+                      onClick={async () => {
+                        setPersonError(false)
+                        setOpeningPerson(p.id)
+                        try {
+                          await onOpenPerson?.(p)
+                        } catch {
+                          setPersonError(true)
+                        } finally {
+                          setOpeningPerson(null)
+                        }
+                      }}
+                    >
+                      <span className={`cw-who cw-who--${toneOfKind(p.kind)}`}>
+                        <Avatar name={p.displayName} seed={p.id} size="sm" />
+                      </span>
+                      <span className="cw-hit-row__main">
+                        <span className="cw-hit-row__top">
+                          <span className="cw-hit-row__where"><bdi className="cw-line">{p.displayName}</bdi></span>
+                          <span className="cw-hit-row__time">{copy.role[p.kind]}</span>
+                        </span>
+                        <span className="cw-hit-row__body" dir="auto">
+                          {p.familyName ? `${p.familyName} · ` : ''}
+                          {p.conversationId ? copy.searchPeopleOpen : copy.searchPeopleStart}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {personError && <p className="field__error" role="alert">{copy.searchPeopleFailed}</p>}
+          </section>
         )}
         {textSearch && (
           <section className="cw-hits" aria-label={copy.searchMessages}>

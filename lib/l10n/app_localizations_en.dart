@@ -1081,13 +1081,13 @@ class L10nEn extends L10n {
   String get systemGroupLearnerAddedNoName => 'A child joined this group';
 
   @override
-  String systemCoverStarted(String cover, String supervisor, String date) {
-    return '$cover is covering for $supervisor until $date';
+  String systemCoverStarted(String cover, String supervisor) {
+    return '$cover is covering for $supervisor';
   }
 
   @override
-  String systemCoverExtended(String cover, String supervisor, String date) {
-    return '$cover\'s cover for $supervisor is extended until $date';
+  String systemCoverExtended(String cover, String supervisor) {
+    return '$cover is still covering for $supervisor';
   }
 
   @override
@@ -1102,8 +1102,8 @@ class L10nEn extends L10n {
   String get systemCoverEndedNoName => 'The cover has ended';
 
   @override
-  String conversationCoverLine(String cover, String date) {
-    return '$cover is covering until $date';
+  String conversationCoverLine(String cover) {
+    return '$cover is covering';
   }
 
   @override

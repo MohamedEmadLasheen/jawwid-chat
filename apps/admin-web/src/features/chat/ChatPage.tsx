@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { useRealtime } from '@/core/realtime/RealtimeProvider'
@@ -10,7 +10,7 @@ import { Menu, type MenuItem } from '@/shared/components/Menu'
 import { Splitter, useResizableWidth } from '@/shared/components/Splitter'
 import { ErrorState, LoadingState } from '@/shared/components/States'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
-import { chatApi, chatKeys } from './chatApi'
+import { chatApi, chatKeys, type PersonHit } from './chatApi'
 import { chatCopyFor } from './copy'
 import { useChatRealtime } from './useChatRealtime'
 import { ConversationList } from './ConversationList'
@@ -60,6 +60,17 @@ export function ChatPage() {
   // ?m=<messageId>: open the chat at that message (a search hit or a star).
   const [params, setParams] = useSearchParams()
   const focusMessageId = params.get('m')
+  const queryClient = useQueryClient()
+  // A person found by name: their 1:1 if there is one, else start it (the server re-decides every pair).
+  const openPerson = async (p: PersonHit) => {
+    if (p.conversationId) {
+      navigate(`/chat/${encodeURIComponent(p.conversationId)}`)
+      return
+    }
+    const conv = await chatApi.openDirect(p.id)
+    await queryClient.invalidateQueries({ queryKey: chatKeys.list })
+    navigate(`/chat/${encodeURIComponent(conv.id)}`)
+  }
   const openAt = (id: string, messageId: string) =>
     navigate(`/chat/${encodeURIComponent(id)}?m=${encodeURIComponent(messageId)}`)
   const { state } = useRealtime()
@@ -130,6 +141,8 @@ export function ChatPage() {
   const canCreateGroup = !!staff && (isOperator(staff.role) || isSuperAdmin(staff.role))
   // The super admin always; a live substitute supervisor too (PD-61 part 2) -- the server answers who, an empty list means no.
   const substituteDirects = useQuery({ queryKey: ['chat', 'direct-candidates'], queryFn: chatApi.directCandidates, enabled: !!staff && !isSuperAdmin(staff.role), staleTime: 60_000 })
+  // The menu's "New chat" stays the super admin's (and a live substitute's); every other staff member starts a chat from the
+  // list's search box, which finds registered people and answers only for those they may really message.
   const canOpenDirect = !!staff && (isSuperAdmin(staff.role) || (substituteDirects.data?.people?.length ?? 0) > 0)
   const canJoinGroup = !!staff && (isOperator(staff.role) || isManager(staff.role))
 
@@ -167,7 +180,7 @@ export function ChatPage() {
           .filter((x) => x.status === 'active')
           .map((x) => (
             <div key={x.id} className="banner banner--info cover-banner" role="status">
-              <span dir="auto">{otx(OrgT.coveringBanner, { name: x.supervisor.name, date: date(x.endsAt) })}</span>
+              <span dir="auto">{otx(OrgT.coveringBanner, { name: x.supervisor.name })}</span>
               <CoverActions cover={x} />
             </div>
           ))}
@@ -181,6 +194,7 @@ export function ChatPage() {
             selectedId={conversationId ?? null}
             onSelect={(id) => navigate(`/chat/${encodeURIComponent(id)}`)}
             onOpenMessage={openAt}
+            onOpenPerson={openPerson}
             // PD-44: the Dashboard's waiting tile lands here as /chat?view=waiting.
             initialView={params.get('view') === 'waiting' ? 'waiting' : undefined}
             actions={

@@ -66,20 +66,14 @@ async function superAdmin(): Promise<string> {
 }
 
 describe('D1 -- whoever starts a call must be on it (no phantom calls)', () => {
-  it('the ACTIVE backup reads and sends in the 1:1; the manager and the super admin read it only; none may start a call in it', async () => {
+  it('the ACTIVE backup, the manager and the super admin send in the 1:1; none of them may start a call in it', async () => {
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const owner = await superAdmin();
     for (const staff of [s.managerId, s.otherAdminId, owner]) {
-      // In scope: the ACTIVE backup reads and writes (it covers). The manager and the super admin READ a private chat between
-      // two other people but never write into it (owner, 2026-12-05).
-      if (staff === s.otherAdminId) {
-        const sent = await g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() });
-        expect(sent.moderation).toBe('published');
-      } else {
-        await expect(
-          g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() }),
-        ).rejects.toMatchObject({ code: CommErrorCode.NOT_CONVERSATION_MEMBER });
-      }
+      // In scope: the ACTIVE backup, the manager and the super admin all write in a parent-facing private chat (the
+      // oversight roles since 2026-12-08, under their own name or the supervisor's by choice) ...
+      const sent = await g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() });
+      expect(sent.moderation).toBe('published');
       // ...but a call they are not on is refused, and nothing is created or rung.
       const before = await footprint();
       expect(await refusal(g.calls.start(direct, staff))).toEqual({ code: CommErrorCode.NOT_CONVERSATION_MEMBER, status: 403 });

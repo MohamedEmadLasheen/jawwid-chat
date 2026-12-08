@@ -203,7 +203,7 @@ export const T = {
   extend: { en: 'Extend', ar: 'تمديد' },
   endNow: { en: 'End cover now', ar: 'إنهاء التغطية الآن' },
   awayBanner: { en: "You're away until {date}. {backup} is covering your families.", ar: 'أنت في غياب حتى {date}. {backup} يغطي أسرك.' },
-  coveringBanner: { en: "You're covering {name}'s families until {date}.", ar: 'أنت تغطي أسر {name} حتى {date}.' },
+  coveringBanner: { en: "You're covering {name}'s families.", ar: 'أنت تغطي أسر {name}.' },
   blockedInactive: { en: 'not an active staff member', ar: 'ليس عضوًا نشطًا' },
   blockedAway: { en: 'away themselves', ar: 'غائب أيضًا' },
   blockedAtLimit: { en: 'already covers {n} supervisors', ar: 'يغطي {n} مشرفين بالفعل' },

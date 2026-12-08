@@ -1099,13 +1099,13 @@ class L10nAr extends L10n {
   String get systemGroupLearnerAddedNoName => 'انضم طفل إلى هذه المجموعة';
 
   @override
-  String systemCoverStarted(String cover, String supervisor, String date) {
-    return 'التغطية: $cover بدلًا من $supervisor حتى $date';
+  String systemCoverStarted(String cover, String supervisor) {
+    return 'التغطية: $cover بدلًا من $supervisor';
   }
 
   @override
-  String systemCoverExtended(String cover, String supervisor, String date) {
-    return 'مُدّدت التغطية: $cover بدلًا من $supervisor حتى $date';
+  String systemCoverExtended(String cover, String supervisor) {
+    return 'التغطية مستمرة: $cover بدلًا من $supervisor';
   }
 
   @override
@@ -1120,8 +1120,8 @@ class L10nAr extends L10n {
   String get systemCoverEndedNoName => 'انتهت التغطية';
 
   @override
-  String conversationCoverLine(String cover, String date) {
-    return 'التغطية: $cover حتى $date';
+  String conversationCoverLine(String cover) {
+    return 'التغطية: $cover';
   }
 
   @override
