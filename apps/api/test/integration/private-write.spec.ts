@@ -9,7 +9,6 @@
  *      who choose per message: their own name, or the supervisor's.
  *   3. Every other private chat (staff <-> staff, teacher <-> staff) stays answerable by its two members ONLY, and the
  *      "internal note" write path that was closed in this release stays closed.
- *   4. The cover notice says who is covering and never until when.
  *
  * Service-level, against the real database (no sockets: the realtime path is proven in substitute-sender.spec.ts).
  */
@@ -27,8 +26,7 @@ import { AttachmentService } from '@communication/attachments/attachment.service
 import { SignedLocalObjectStorage } from '@communication/attachments/object-storage';
 import { OutboxService } from '@communication/outbox/outbox.service';
 import { AppConfigService } from '@platform/app-config.service';
-import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
-import { parseSystemEvent, systemBodyForClient } from '@communication/contracts/dto';
+import { ShiftHandoverService } from '../../src/org/shift-handover.service';
 import { CommErrorCode } from '@platform/errors';
 import { activateBackup, PinnedCoverage, supervise, truncate, withAssignmentGate } from './harness';
 
@@ -55,7 +53,7 @@ const RUN = randomUUID().slice(0, 6);
 let conversations: ConversationService;
 let messages: MessageService;
 let authz: AuthorizationService;
-let substitutions: GroupSubstitutionService;
+let handovers: ShiftHandoverService;
 let parentDirect: string; // Supervisor One <-> parent
 let teacherDirect: string; // Supervisor One <-> teacher (a staff-side private chat: no family)
 
@@ -104,14 +102,14 @@ beforeAll(async () => {
     prisma, authz, conversations, new OutboxService(), new AppConfigService(prisma),
     new AttachmentService(prisma, authz, conversations, new SignedLocalObjectStorage()), audit, identity,
   );
-  substitutions = new GroupSubstitutionService(prisma, conversations, audit);
+  handovers = new ShiftHandoverService(prisma, conversations, authz, audit);
   await conversations.ensureStudentGroup(ids.learner, ids.staff);
   parentDirect = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
   teacherDirect = (await conversations.getOrCreateDirect(ids.staff, ids.teacher)).id;
 });
 
 afterEach(async () => {
-  await prisma.$executeRawUnsafe(`delete from chat.group_substitution`).catch(() => undefined);
+  await prisma.$executeRawUnsafe(`delete from chat.shift_handover`).catch(() => undefined);
   await prisma.$executeRawUnsafe(`delete from chat.supervisor_backup`).catch(() => undefined);
 });
 afterAll(async () => {
@@ -122,15 +120,7 @@ const send = (conversationId: string, senderId: string, body: string, extra: Rec
   messages.send({ conversationId, senderId, body, ...extra });
 const read = async (conversationId: string, viewerId: string) =>
   (await messages.list({ conversationId, actorId: viewerId })).messages;
-const MIN = 60_000;
-const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
-let groupIdCache: string | null = null;
-async function startSubstitution() {
-  groupIdCache ??= (await prisma.conversation.findFirstOrThrow({ where: { type: 'student_group', learnerId: ids.learner } })).id;
-  return substitutions.start(ids.manager, {
-    conversationId: groupIdCache, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'leave',
-  });
-}
+const startSubstitution = () => handovers.start(ids.manager, { primaryStaffId: ids.staff, substituteStaffId: ids.sub });
 
 describe('a parent-facing private chat is writable by oversight, with the supervisor-name choice', () => {
   it('the super admin writes in it under his own name; the parent and the supervisor see him', async () => {
@@ -174,16 +164,16 @@ describe('a parent-facing private chat is writable by oversight, with the superv
     expect(own.size).toBe(0);
   });
 
-  it('the live substitute writes in it under the supervisor name, and is offered no choice (she is always masked)', async () => {
+  it('the substitute holding the chats writes in it under HER OWN name, and is offered no choice', async () => {
     await startSubstitution();
     const m = await send(parentDirect, ids.sub, 'covering the thread');
     const row = await prisma.message.findUniqueOrThrow({ where: { id: m.id } });
     expect(row.authorId).toBe(ids.sub);
-    expect(row.displayAuthorId).toBe(ids.staff);
+    expect(row.displayAuthorId).toBeNull();
     const parentView = (await read(parentDirect, ids.parent)).find((x) => x.id === m.id)!;
-    expect(parentView.authorDisplayName).toBe('Supervisor One');
-    expect(JSON.stringify(parentView)).not.toContain('Substitute One');
-    const options = await conversations.speakAsOptions(await identity.resolveActor(ids.sub) as never, [parentDirect]);
+    expect(parentView.authorId).toBe(ids.sub);
+    expect(parentView.authorDisplayName).toBe('Substitute One');
+    const options = await conversations.speakAsOptions((await identity.resolveActor(ids.sub)) as never, [parentDirect]);
     expect(options.size).toBe(0);
   });
 
@@ -196,7 +186,7 @@ describe('a parent-facing private chat is writable by oversight, with the superv
     expect(row.displayAuthorId).toBeNull();
   });
 
-  it('with no substitution and no cover, the would-be substitute has no access at all (the production state today)', async () => {
+  it('with no handover and no cover, the would-be substitute has no access at all (the production state today)', async () => {
     await expect(send(parentDirect, ids.sub, 'no row')).rejects.toBeTruthy();
     const hint = await authz.staffMayWrite(
       (await identity.resolveActor(ids.sub)) as never,
@@ -263,7 +253,7 @@ describe('search finds registered people before any conversation exists', () => 
     const parent = await conversations.searchPeopleFor(ids.sa, 'sara');
     expect(parent[0]).toMatchObject({ kind: 'contact', displayName: 'Parent Sara Ali', familyName: 'family_one' });
     const colleague = await conversations.searchPeopleFor(ids.sa, 'supervisor two');
-    expect(colleague).toEqual([]); // staff <-> staff is closed for the super admin: not offered
+    expect(colleague.map((p) => [p.kind, p.displayName])).toEqual([['staff', 'Supervisor Two']]); // any staff member reaches colleagues
   });
 
   it('a hit carries the existing 1:1 when there is one, and never the searcher', async () => {
@@ -278,8 +268,7 @@ describe('search finds registered people before any conversation exists', () => 
     expect((await conversations.searchPeopleFor(ids.staff, 'sara'))[0]?.displayName).toBe('Parent Sara Ali');
   });
 
-  it('a live substitute also finds colleagues (staff private chats open for her), and a one-letter query finds nothing', async () => {
-    await startSubstitution();
+  it('a substitute finds colleagues exactly as any staff member does (no handover needed), and a one-letter query finds nothing', async () => {
     const found = await conversations.searchPeopleFor(ids.sub, 'manager');
     expect(found.map((p) => p.displayName)).toContain('Manager One');
     expect(await conversations.searchPeopleFor(ids.sa, 'h')).toEqual([]);
@@ -296,20 +285,5 @@ describe('search finds registered people before any conversation exists', () => 
     const opened = await conversations.getOrCreateDirect(ids.sa, hit.id);
     expect(opened.id).toBeTruthy();
     expect((await conversations.searchPeopleFor(ids.sa, 'hala'))[0].conversationId).toBe(opened.id);
-  });
-});
-
-describe('the cover notice names who covers and never until when', () => {
-  const body = JSON.stringify({ kind: 'cover.started', supervisor: 'Noor', cover: 'Amira', until: '2026-12-09T21:59:00.000Z' });
-  it('an old line (written with an until) is served without it, in the event and in the raw body', () => {
-    expect(parseSystemEvent(body)).toEqual({ kind: 'cover.started', supervisor: 'Noor', cover: 'Amira' });
-    expect(JSON.parse(systemBodyForClient(body) as string)).toEqual({ kind: 'cover.started', supervisor: 'Noor', cover: 'Amira' });
-    const extended = JSON.stringify({ kind: 'cover.extended', supervisor: 'Noor', cover: 'Amira', until: '2026-12-10T21:59:00.000Z' });
-    expect(parseSystemEvent(extended)).not.toHaveProperty('until');
-  });
-  it('other system lines are untouched', () => {
-    const other = JSON.stringify({ kind: 'cover.ended', supervisor: 'Noor' });
-    expect(systemBodyForClient(other)).toBe(other);
-    expect(parseSystemEvent(JSON.stringify({ kind: 'seat.joined', name: 'X', until: 'kept' }))).toHaveProperty('until', 'kept');
   });
 });

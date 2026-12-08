@@ -543,27 +543,21 @@ export class ConversationService {
    * is unique, and a lost race re-reads rather than trusting our own check.
    */
   /**
-   * PD-61 part 2: is this a staff pair in which one side is a live substitute supervisor? (A group substitution she
-   * holds right now, as the substitute.) The only thing that opens staff-to-staff directs.
+   * Two STAFF sides may hold a private conversation (owner, 2026-12-08): from their own accounts, like any staff member,
+   * and not through a handover -- a substitute reaches colleagues and teachers exactly as every other staff member does.
+   * canOpenDirect still requires both to take part in conversations; only the two members ever read or write there.
    */
   async staffDirectOpen(a: Actor, b: Actor): Promise<boolean> {
-    if (a.kind !== ActorKind.STAFF || b.kind !== ActorKind.STAFF) return false;
-    const rows = await this.prisma.$queryRaw<Array<{ n: number }>>`
-      SELECT count(*)::int AS n FROM chat.group_substitution gs
-        JOIN chat.staff s ON s.id = gs.substitute_staff_id AND s.is_active AND s.left_at IS NULL AND s.role IN ('admin', 'coverage')
-       WHERE gs.substitute_staff_id = ANY(${[a.actorId, b.actorId]}::uuid[])
-         AND gs.ended_at IS NULL AND gs.starts_at <= now() AND now() < gs.ends_at`;
-    return (rows[0]?.n ?? 0) > 0;
+    return a.kind === ActorKind.STAFF && b.kind === ActorKind.STAFF;
   }
 
   /**
-   * PD-61 part 2: who a live substitute supervisor may start a private conversation with -- the active teachers and the
-   * active conversation staff of her organization (never herself). Empty for everyone else: the picker is guidance,
-   * and getOrCreateDirect re-decides every pair.
+   * Who a staff member may start a private conversation with: the active teachers and the active conversation staff of
+   * their organization (never themself). The picker is guidance, and getOrCreateDirect re-decides every pair.
    */
   async directCandidatesFor(actorId: string): Promise<Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }>> {
     const actor = await this.requireActor(actorId);
-    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || !(await this.staffDirectOpen(actor, actor))) return [];
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || !isConversationStaff(actor)) return [];
     const [staff, teachers] = await Promise.all([
       this.prisma.staff.findMany({
         where: { organizationId: actor.organizationId, isActive: true, leftAt: null, id: { not: actor.actorId }, role: { in: ['admin', 'coverage', 'manager', 'super_admin'] } },
@@ -783,10 +777,11 @@ export class ConversationService {
     const out = new Map<string, { supervisorId: string; supervisorName: string }>();
     if (conversationIds.length === 0 || !this.authz.canSpeakAsSupervisor(actor).allowed) return out;
     const resp = await responsibleSupervisors(this.prisma, conversationIds);
-    // A live substitute is ALWAYS shown as the supervisor she covers (stamped on send): there is nothing for her to choose.
+    // A substitute holding the primary's chats has nothing to choose: in a group she is always shown as the primary
+    // (stamped on send), in a private chat with a parent she writes under her own name.
     const subbed = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT c.id::text AS id FROM chat.conversation c
-       WHERE c.id = ANY(${[...resp.keys()]}::uuid[]) AND chat.active_substitution(${actor.actorId}::uuid, c.id, now()) IS NOT NULL`;
+       WHERE c.id = ANY(${[...resp.keys()]}::uuid[]) AND chat.handover_primary(${actor.actorId}::uuid, c.id, now()) IS NOT NULL`;
     const skip = new Set(subbed.map((r) => r.id));
     const sups = [...new Set([...resp].filter(([id, sup]) => !skip.has(id) && sup !== actor.actorId).map(([, sup]) => sup))];
     if (sups.length === 0) return out;
@@ -2034,7 +2029,7 @@ export class ConversationService {
   }
 
   /**
-   * A visible line ("Amira is covering for Noura until 3 Nov", "Ola joined to
+   * A visible line ("Amira is covering for Noura", "Ola joined to
    * support"), posted inside the caller's transaction and announced to open
    * screens with no push (MessageCreatedPayload.silent). PD-33 and PD-35.
    * `touchActivity: false` (PD-33's cover lines) leaves the chat list's order
@@ -2071,7 +2066,7 @@ export class ConversationService {
   async coversOf(conversationIds: readonly string[]): Promise<Map<string, ConversationCoverDto>> {
     if (conversationIds.length === 0) return new Map();
     const rows = await this.prisma.$queryRaw<
-      Array<{ conversation_id: string; primary_id: string; primary_name: string; backup_id: string; backup_name: string; ends_at: Date }>
+      Array<{ conversation_id: string; primary_id: string; primary_name: string; backup_id: string; backup_name: string }>
     >`
       WITH ids AS (SELECT unnest(${[...conversationIds]}::uuid[]) AS id),
            principals AS (
@@ -2090,7 +2085,7 @@ export class ConversationService {
       SELECT DISTINCT ON (p.conversation_id)
              p.conversation_id::text AS conversation_id,
              lc.primary_id::text AS primary_id, ps.name AS primary_name,
-             lc.backup_id::text AS backup_id, bs.name AS backup_name, lc.ends_at
+             lc.backup_id::text AS backup_id, bs.name AS backup_name
         FROM principals p
         JOIN chat.live_covers(now()) lc ON lc.primary_id = p.staff_id
         JOIN chat.staff ps ON ps.id = lc.primary_id
@@ -2104,7 +2099,6 @@ export class ConversationService {
           supervisorName: r.primary_name,
           coverId: r.backup_id,
           coverName: r.backup_name,
-          until: r.ends_at.toISOString(),
         },
       ]),
     );

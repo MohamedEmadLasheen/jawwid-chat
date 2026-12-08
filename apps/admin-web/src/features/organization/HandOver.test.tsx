@@ -9,7 +9,6 @@ import type { ChatConversation } from '@/features/chat/chatApi'
 import type { Cover, CoverPreview, Department } from './api'
 import { MyCoverBanner } from './CoverBanner'
 import { OrganizationPage } from './OrganizationPage'
-import { optionsOf } from '@/test/select'
 
 /**
  * PD-33 "Hand over to backup" in Admin Web, with `fetch` answered at the
@@ -79,67 +78,13 @@ afterEach(() => {
   tokenStore.clear()
 })
 
-describe('"I\'m away": the supervisor hands over in one step', () => {
-  it('pre-fills the linked backup, disables a blocked one, summarizes, and sends one request', async () => {
-    const staff = makeStaff({ id: 'sup-1', name: 'Supervisor Noor', role: 'admin' })
-    on('GET', /\/me\/cover$/, () => json({ canHandOver: true, away: null, covering: [] }))
-    on('GET', /\/org\/covers\/preview\?supervisorId=sup-1/, () => json(preview))
-    on('POST', /\/org\/covers$/, () => json(cover(), 201))
-    renderWithProviders(<MyCoverBanner />, { staff })
-
-    await userEvent.click(await screen.findByRole('button', { name: "I'm away" }))
-    const dialog = await screen.findByRole('dialog', { name: 'Hand over Supervisor Noor to a backup' })
-    const select = await within(dialog).findByLabelText('Backup')
-    expect(select).toHaveAttribute('data-value', 'bk-1')
-    const options = await optionsOf(userEvent, select)
-    expect(options.map((o) => [o.label, o.disabled])).toEqual([
-      ['Backup Amira (linked backup)', false],
-      ['Backup Dalia — already covers 2 supervisors', true],
-      // "I'm away" offers only a backup a manager linked (PD-8 canConfigureBackup).
-      ['Backup Hala — not linked to you — ask your manager', true],
-    ])
-    await userEvent.click(within(dialog).getByRole('button', { name: '1 week' }))
-    await userEvent.type(within(dialog).getByLabelText('Note (optional)'), 'family matter')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Review' }))
-
-    const confirm = await screen.findByRole('dialog', { name: 'Confirm the hand-over' })
-    expect(within(confirm).getByText(/^12 families, 9 groups and 4 open items move to Backup Amira until /)).toBeInTheDocument()
-    expect(within(confirm).getByText(/Parent chats: 11, awaiting approval: 1, open instalments: 2, new students: 1/)).toBeInTheDocument()
-    expect(sent('POST', /\/org\/covers$/)).toEqual([])
-
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Hand over' }))
-    await waitFor(() => expect(sent('POST', /\/org\/covers$/)).toHaveLength(1))
-    const body = sent('POST', /\/org\/covers$/)[0]!
-    expect(body).toMatchObject({ supervisorId: 'sup-1', backupId: 'bk-1', note: 'family matter' })
-    expect(body).not.toHaveProperty('from')
-    // "1 week" = the end of that academy day.
-    const days = (new Date(String(body.until)).getTime() - Date.now()) / 86_400_000
-    expect(days).toBeGreaterThan(6)
-    expect(days).toBeLessThan(8.1)
-    expect(await screen.findByText(/^Handed over\. Backup Amira is covering until /)).toBeInTheDocument()
-  })
-
-  it('a missing end date keeps the form open', async () => {
-    const staff = makeStaff({ id: 'sup-1', name: 'Supervisor Noor', role: 'admin' })
-    on('GET', /\/me\/cover$/, () => json({ canHandOver: true, away: null, covering: [] }))
-    on('GET', /\/org\/covers\/preview/, () => json(preview))
-    renderWithProviders(<MyCoverBanner />, { staff })
-    await userEvent.click(await screen.findByRole('button', { name: "I'm away" }))
-    const dialog = await screen.findByRole('dialog')
-    await within(dialog).findByLabelText('Backup')
-    await userEvent.clear(within(dialog).getByLabelText('Until (at most 30 days)'))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Review' }))
-    expect(within(dialog).getByText('Choose an end within 30 days.')).toBeInTheDocument()
-  })
-})
-
 describe('the banners on the supervisor\'s home', () => {
-  it('while away: who covers until when, Extend and End cover now', async () => {
+  it('while away: who covers (never until when), Extend and End cover now', async () => {
     const staff = makeStaff({ id: 'sup-1', name: 'Supervisor Noor', role: 'admin' })
     on('GET', /\/me\/cover$/, () => json({ canHandOver: true, away: cover(), covering: [] }))
     on('POST', /\/org\/covers\/cov-1\/end$/, () => json(cover({ status: 'ended', endKind: 'ended_early' }), 201))
     renderWithProviders(<MyCoverBanner />, { staff })
-    expect(await screen.findByText(/^You're away until .*Backup Amira is covering your families\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^You're away\. Backup Amira is covering your families\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "I'm away" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'End cover now' }))
     await waitFor(() => expect(sent('POST', /\/org\/covers\/cov-1\/end$/)).toHaveLength(1))

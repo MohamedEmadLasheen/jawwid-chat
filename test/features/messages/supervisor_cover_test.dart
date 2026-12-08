@@ -18,7 +18,7 @@ import 'package:jawwid_chat/shared/models/conversation.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
 
 /// PD-33 in the app: a parent (or teacher) in a group or 1:1 whose supervisor is
-/// away is told who answers, and until when -- the `cover` the server sends is
+/// away is told who answers -- the `cover` the server sends is
 /// shown under the chat's name, and the cover's system lines read as words in
 /// both languages. The app never works the cover out for itself.
 void main() {
@@ -72,14 +72,13 @@ void main() {
           'cover': cover,
         };
 
-    test('carries the server\'s cover', () {
+    test('carries the server\'s cover -- names only, no date', () {
       final c = WireMappers.conversation(
-        wire({'supervisorId': 's1', 'supervisorName': 'QA Noor', 'coverId': 'b1', 'coverName': 'QA Amira', 'until': until}),
+        wire({'supervisorId': 's1', 'supervisorName': 'QA Noor', 'coverId': 'b1', 'coverName': 'QA Amira'}),
         viewerRole: UserRole.parent,
       );
       expect(c.cover?.supervisorName, 'QA Noor');
       expect(c.cover?.coverName, 'QA Amira');
-      expect(c.cover!.until.isAtSameMomentAs(DateTime.parse(until)), isTrue);
     });
 
     test('null, absent or malformed is no cover', () {
@@ -134,10 +133,9 @@ class _CoveredRepository extends FakeConversationRepository {
       title: c.title,
       updatedAt: c.updatedAt,
       learner: c.learner,
-      cover: ConversationCover(
+      cover: const ConversationCover(
         supervisorName: 'QA Noor',
         coverName: 'QA Amira',
-        until: DateTime.parse('2026-11-03T12:00:00.000Z'),
       ),
     );
   }

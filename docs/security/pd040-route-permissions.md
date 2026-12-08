@@ -412,10 +412,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/org/departments` | org.departments | `org/org-structure.controller.ts#OrgStructureController.upsertDepartment` |
 | POST | `/api/v1/org/departments/:departmentId/members` | org.departments | `org/org-structure.controller.ts#OrgStructureController.setDepartmentMember` |
 | GET | `/api/v1/org/group-candidates` | chat.manage | `org/org-structure.controller.ts#OrgStructureController.groupCandidates` |
-| GET | `/api/v1/org/group-substitutions` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.list` |
-| POST | `/api/v1/org/group-substitutions` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.start` |
-| POST | `/api/v1/org/group-substitutions/:id/end` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.end` |
-| GET | `/api/v1/org/group-substitutions/candidates` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.candidates` |
 | GET | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.list` |
 | POST | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.start` |
 | POST | `/api/v1/org/handovers/:id/take-back` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.takeBack` |
@@ -423,6 +419,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/org/handovers/mine` | self-service | `org/book-handover.controller.ts#BookHandoverController.mine` |
 | GET | `/api/v1/org/learners` | org.view | `org/org-structure.controller.ts#OrgStructureController.learners` |
 | POST | `/api/v1/org/learners/:learnerId/supervisor` | org.manage | `org/org-structure.controller.ts#OrgStructureController.assignSupervisor` |
+| GET | `/api/v1/org/shift-handovers` | self-service | `org/shift-handover.controller.ts#ShiftHandoverController.list` |
+| POST | `/api/v1/org/shift-handovers` | self-service | `org/shift-handover.controller.ts#ShiftHandoverController.start` |
+| POST | `/api/v1/org/shift-handovers/:id/end` | self-service | `org/shift-handover.controller.ts#ShiftHandoverController.end` |
+| GET | `/api/v1/org/shift-handovers/candidates` | self-service | `org/shift-handover.controller.ts#ShiftHandoverController.candidates` |
 | POST | `/api/v1/org/staff/:id/calendar-color` | schedule.manage | `calendar/calendar.controller.ts#CalendarController.setColor` |
 | GET | `/api/v1/org/structure` | org.view | `org/org-structure.controller.ts#OrgStructureController.structure` |
 | GET | `/api/v1/parent-feedback` | teacher_supervision.view | teacher_attendance.view | teacher_grants.view | `teacher-file/parent-feedback.controller.ts#ParentFeedbackController.list` |

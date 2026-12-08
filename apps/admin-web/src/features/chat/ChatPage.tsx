@@ -25,7 +25,7 @@ import { JoinGroupDialog } from './SeatParts'
 import { Icon } from '@/shared/components/Icon'
 import { isGroup } from './chatView'
 import { CoverActions } from '@/features/organization/CoverBanner'
-import { HandOverDialog } from '@/features/organization/HandOverDialog'
+import { ShiftHandoverBanners, ShiftHandoverDialog, takesPartInHandovers } from './ShiftHandover'
 import { T as OrgT, useCopy as useOrgCopy } from '@/features/organization/copy'
 import { useMyCover } from '@/features/organization/hooks'
 import './chat.css'
@@ -53,7 +53,7 @@ function readInfoPref(): boolean {
  * pane shows at a time. J / K / Enter / Escape work the list from the keyboard.
  */
 export function ChatPage() {
-  const { locale, date } = useI18n()
+  const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const navigate = useNavigate()
   const { conversationId } = useParams<{ conversationId: string }>()
@@ -82,15 +82,14 @@ export function ChatPage() {
   const [creatingDirect, setCreatingDirect] = useState(false)
   const [showingStarred, setShowingStarred] = useState(false)
   const [joiningGroup, setJoiningGroup] = useState(false)
-  // PD-33, as MyCoverBanner (features/organization) has it: who covers and until
-  // when stay banners over the list; "I'm away" itself is a quiet action in the
-  // list's header rather than a bar of its own. Supervisors and backups only;
-  // the server says who may hand over.
+  // PD-33: a cover that already runs shows as a banner over the list -- who covers, never until when. Shift handover
+  // (ShiftHandoverBanners) is the way a supervisor's chats are handed over now.
   const otx = useOrgCopy()
   const mayCover = !!staff && (staff.role === 'admin' || staff.role === 'coverage')
   const myCover = useMyCover(mayCover)
   const cover = mayCover ? myCover.data : undefined
-  const canGoAway = !!cover && !cover.away && cover.canHandOver
+  // Shift handover: supervisors hand over their own chats; the operations manager hands over a supervisor's.
+  const canHandOver = !!staff && takesPartInHandovers(staff.role)
   const [handingOver, setHandingOver] = useState(false)
   // The panel sits beside the thread only where the thread keeps a readable
   // width (sidebar, list and panel take ~920px); below that it is a drawer.
@@ -166,12 +165,13 @@ export function ChatPage() {
           </div>
         )}
         {/* PD-33: who covers until when ("I'm away" is in the list's header). */}
+        <ShiftHandoverBanners />
         {cover?.away && (
           <div className="banner banner--info cover-banner" role="status">
             <span dir="auto">
               {cover.away.status === 'scheduled'
-                ? otx(OrgT.scheduled, { backup: cover.away.backup.name, date: date(cover.away.startsAt) })
-                : otx(OrgT.awayBanner, { backup: cover.away.backup.name, date: date(cover.away.endsAt) })}
+                ? otx(OrgT.scheduled, { backup: cover.away.backup.name })
+                : otx(OrgT.awayBanner, { backup: cover.away.backup.name })}
             </span>
             <CoverActions cover={cover.away} />
           </div>
@@ -199,15 +199,16 @@ export function ChatPage() {
             initialView={params.get('view') === 'waiting' ? 'waiting' : undefined}
             actions={
               <>
-                {canGoAway && (
+                {canHandOver && (
                   <button
                     type="button"
                     className="btn btn--ghost btn--icon btn--sm"
                     onClick={() => setHandingOver(true)}
-                    aria-label={otx(OrgT.imAway)}
-                    title={otx(OrgT.imAway)}
+                    aria-label={copy.handoverOpen}
+                    title={copy.handoverOpen}
+                    data-testid="handover-open"
                   >
-                    <Icon name="calendarPlus" size={18} />
+                    <Icon name="users" size={18} />
                   </button>
                 )}
                 <button
@@ -258,7 +259,7 @@ export function ChatPage() {
         </Dialog>
       )}
 
-      {handingOver && staff && <HandOverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingOver(false)} />}
+      {handingOver && <ShiftHandoverDialog onClose={() => setHandingOver(false)} />}
       {showingStarred && (
         <StarredDialog
           onClose={() => setShowingStarred(false)}

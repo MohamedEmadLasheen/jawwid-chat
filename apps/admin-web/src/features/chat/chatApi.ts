@@ -142,7 +142,7 @@ export interface ChatConversation {
   avatarUrl?: string | null
   /** The viewer's OWN private labels on this chat (staff only). */
   labels?: ChatLabel[]
-  /** PD-33: the supervisor here is away and this backup covers until `until`; null when nobody covers. */
+  /** PD-33: the supervisor here is away and this backup covers (no date); null when nobody covers. */
   cover?: ChatCover | null
   /** PD-61: the responsible supervisor this viewer may choose to be shown as, per message; absent = no choice. */
   speakAs?: { supervisorId: string; supervisorName: string } | null
@@ -159,7 +159,6 @@ export interface ChatCover {
   supervisorName: string
   coverId: string
   coverName: string
-  until: string
 }
 
 /** A staff member's private label. `color` is a palette tone '1'..'8'. */

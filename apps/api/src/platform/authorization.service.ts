@@ -273,9 +273,9 @@ export class AuthorizationService {
      */
     blockedByOther = false,
     /**
-     * PD-61 part 2: one of the two staff sides is an ACTIVE substitute supervisor (a live chat.group_substitution as
-     * the substitute), who may hold private conversations with other staff under her own name. Resolved by the
-     * caller; defaults to false, so every other staff pair stays closed (STAFF_STAFF_DISABLED).
+     * Both sides are staff (owner, 2026-12-08): any conversation-staff member may hold a private conversation with a
+     * colleague from their own account, a substitute included -- it does not depend on a handover. Resolved by the
+     * caller; defaults to false, so a caller that does not say keeps staff-to-staff closed (STAFF_STAFF_DISABLED).
      */
     staffDirectOpen = false,
   ): Decision {
@@ -744,7 +744,7 @@ export class AuthorizationService {
   moderatableAuthorKinds(actor: Actor, basis: StaffAccessBasis | null): string[] {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !isConversationStaff(actor) || basis === null) return [];
     // PD-35: a seat is presence by choice, never charge of the conversation.
-    if (basis === StaffAccessBasis.SEATED) return [];
+    if (basis === StaffAccessBasis.SEATED || basis === StaffAccessBasis.HANDOVER) return [];
     if (basis === StaffAccessBasis.MANAGER || basis === StaffAccessBasis.SUPER_ADMIN) {
       return [ActorKind.TEACHER, ActorKind.CONTACT, ActorKind.STAFF];
     }
@@ -766,6 +766,8 @@ export class AuthorizationService {
       case StaffAccessBasis.MEMBER:
       // PD-35: a seated person speaks as themselves, a party to the chat.
       case StaffAccessBasis.SEATED:
+      // A substitute holding a handover writes as herself (in a group the server then shows her as the primary).
+      case StaffAccessBasis.HANDOVER:
         return OnBehalfMode.OWNER;
       case StaffAccessBasis.BACKUP:
         return OnBehalfMode.COVERAGE;

@@ -313,9 +313,8 @@ export interface ConversationDto {
   labels?: Array<{ id: string; name: string; color: string }>;
 
   /**
-   * PD-33: the supervisor here is away and their backup covers for them until
-   * `until` ("Amira is covering for Noura until 3 Nov"). Null when nobody is
-   * covering; absent when not computed. Every viewer of the conversation may
+   * PD-33: the supervisor here is away and their backup covers for them ("Amira is covering for Noura"; never a date --
+   * owner, 2026-12-08). Null when nobody is covering; absent when not computed. Every viewer of the conversation may
    * see it: the parent is told who answers.
    */
   cover?: ConversationCoverDto | null;
@@ -343,8 +342,6 @@ export interface ConversationCoverDto {
   supervisorName: string;
   coverId: string;
   coverName: string;
-  /** ISO-8601: the cover ends (and the supervisor is back) at this moment. */
-  until: string;
 }
 
 export interface ConversationViewerStateDto {
@@ -411,25 +408,12 @@ export function toLastMessageDto(m: Message & { card?: { kind: string } | null; 
  * (ConversationService.systemMessage) as a JSON object with a `kind`; a body
  * that is not one yields null rather than a guess.
  */
-/** The raw system body as served: the same JSON, with the cover notice's `until` removed (see parseSystemEvent). */
-export function systemBodyForClient(body: string | null): string | null {
-  const event = parseSystemEvent(body);
-  return event && body && (event.kind === 'cover.started' || event.kind === 'cover.extended') ? JSON.stringify(event) : body;
-}
-
 export function parseSystemEvent(body: string | null): Record<string, unknown> | null {
   if (!body) return null;
   try {
     const parsed: unknown = JSON.parse(body);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof (parsed as { kind?: unknown }).kind === 'string') {
-      const event = parsed as Record<string, unknown>;
-      // The cover notice says WHO is covering, never until WHEN (owner, 2026-12-08). Lines written before that carry
-      // an `until`; it is dropped here for every reader, so an old line and a new one read alike on every build.
-      if (event.kind === 'cover.started' || event.kind === 'cover.extended') {
-        const { until: _until, ...rest } = event;
-        return rest;
-      }
-      return event;
+      return parsed as Record<string, unknown>;
     }
   } catch {
     // not an event
@@ -733,7 +717,7 @@ export function toMessageDto(
     type: m.type,
     // A message deleted for everyone keeps its row for auditability, but its
     // body is never served again.
-    body: hidden ? null : m.type === 'system' ? systemBodyForClient(m.body) : m.body,
+    body: hidden ? null : m.body,
     // A system message's event, parsed here so a client never has to parse
     // JSON out of `body` (which stays, unchanged, for clients that already do).
     systemEvent: !hidden && m.type === 'system' ? parseSystemEvent(m.body) : null,

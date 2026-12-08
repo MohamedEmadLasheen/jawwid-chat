@@ -447,6 +447,10 @@ export class MessageService {
           // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
           // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
           if (!displayAuthorId && input.speakAs === 'supervisor') {
+            // A substitute holding this chat chooses nothing: shown as the primary in a group, as herself in a private chat.
+            const held = await tx.$queryRaw<Array<{ id: string | null }>>`
+              SELECT chat.handover_primary(${actor.actorId}::uuid, ${conv.id}::uuid, now())::text AS id`;
+            if (held[0]?.id) throw new CommError(CommErrorCode.VALIDATION, 'a substitute writes under her own name in a private chat', 409);
             const may = this.authz.canSpeakAsSupervisor(actor);
             if (!may.allowed) throw new CommError(may.code, may.reason);
             const target = (await responsibleSupervisors(tx, [conv.id])).get(conv.id) ?? null;
@@ -1139,40 +1143,32 @@ export class MessageService {
   // -------------------------------------------------------------------
 
   /**
-   * PD-61: a reaction or a pin by a substitute is shown to everyone who is not staff as the covered supervisor's,
-   * exactly like her messages (staff see the real actor). Decided when read, from the substitution rows of the
-   * conversation: no column, and it holds after the substitution ends.
+   * A reaction or a pin by a substitute IN A GROUP is shown to everyone who is not staff as the primary supervisor's,
+   * exactly like her messages (staff see the real actor). In a private chat with a parent she acts under her own name, so
+   * nothing is aliased there. Decided when read, from the handover rows: no column, and it holds after the handover ends
+   * (each row carries its own window: from the handover's creation to its end).
    */
-  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number }>>> {
-    const out = new Map<string, Array<{ sub: string; main: string; from: number }>>();
+  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number; to: number }>>> {
+    const out = new Map<string, Array<{ sub: string; main: string; from: number; to: number }>>();
     if (conversationIds.length === 0) return out;
-    const rows = await this.prisma.groupSubstitution.findMany({
-      where: { conversationId: { in: [...conversationIds] } },
-      select: { conversationId: true, substituteStaffId: true, mainStaffId: true, startsAt: true },
-    });
-    for (const r of rows) {
-      const list = out.get(r.conversationId) ?? [];
-      list.push({ sub: r.substituteStaffId, main: r.mainStaffId, from: r.startsAt.getTime() });
-      out.set(r.conversationId, list);
-    }
-    // The covered supervisor's own private conversations with parents (the substitute answers inside them).
-    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number }>>`
-      SELECT c.id::text AS conversation_id, gs.substitute_staff_id::text AS sub, gs.main_staff_id::text AS main,
-             (extract(epoch FROM gs.starts_at) * 1000)::float8 AS from_ms
+    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
+      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
+             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
+             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
         FROM chat.conversation c
-        JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
-        JOIN chat.group_substitution gs ON gs.main_staff_id = cm.actor_id
-       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
-    for (const r of directs) {
+        JOIN chat.shift_handover h ON h.primary_staff_id = chat.conversation_responsible_supervisor(c.id)
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
+    for (const r of rows) {
       const list = out.get(r.conversation_id) ?? [];
-      list.push({ sub: r.sub, main: r.main, from: r.from_ms });
+      list.push({ sub: r.sub, main: r.main, from: r.from_ms, to: r.to_ms ?? Number.POSITIVE_INFINITY });
       out.set(r.conversation_id, list);
     }
     return out;
   }
 
-  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number }>>, conversationId: string, actorId: string, at: Date): string {
-    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= at.getTime()).sort((x, y) => y.from - x.from)[0];
+  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number; to: number }>>, conversationId: string, actorId: string, at: Date): string {
+    const t = at.getTime();
+    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= t && t <= x.to).sort((x, y) => y.from - x.from)[0];
     return hit ? hit.main : actorId;
   }
 

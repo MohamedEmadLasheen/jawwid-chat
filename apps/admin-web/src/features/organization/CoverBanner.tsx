@@ -67,16 +67,10 @@ export function MyCoverBanner() {
         <div className="banner banner--info cover-banner" role="status">
           <span dir="auto">
             {away.status === 'scheduled'
-              ? tx(T.scheduled, { backup: away.backup.name, date: date(away.startsAt) })
-              : tx(T.awayBanner, { backup: away.backup.name, date: date(away.endsAt) })}
+              ? tx(T.scheduled, { backup: away.backup.name })
+              : tx(T.awayBanner, { backup: away.backup.name })}
           </span>
           <CoverActions cover={away} />
-        </div>
-      ) : canHandOver ? (
-        <div className="cover-banner cover-banner--quiet">
-          <button type="button" className="btn btn--sm" onClick={() => setHandingOver(true)}>
-            {tx(T.imAway)}
-          </button>
         </div>
       ) : null}
       {covering

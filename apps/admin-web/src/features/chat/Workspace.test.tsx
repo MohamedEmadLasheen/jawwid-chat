@@ -719,21 +719,35 @@ describe('the message box', () => {
   })
 })
 
-describe('"I\'m away" is a quiet action in the list header', () => {
-  it('is offered once, in the header, when the server says this supervisor may hand over', async () => {
-    stubApi([conv('c1')], { '/me/cover': { canHandOver: true, away: null, covering: [] } })
+describe('shift handover is one action in the list header (no dates)', () => {
+  it('is offered once, in the header, to a supervisor', async () => {
+    stubApi([conv('c1')], { '/org/shift-handovers': [] })
     renderChat()
-    const away = await screen.findByRole('button', { name: "I'm away" })
-    expect(screen.getAllByRole('button', { name: "I'm away" })).toHaveLength(1)
-    expect(away.closest('.workspace__title-row')).not.toBeNull()
-    expect(away).toHaveAttribute('title', "I'm away")
+    const open = await screen.findByRole('button', { name: 'Hand over chats' })
+    expect(screen.getAllByRole('button', { name: 'Hand over chats' })).toHaveLength(1)
+    expect(open.closest('.workspace__title-row')).not.toBeNull()
+    // the old dated "I'm away" action is gone
+    expect(screen.queryByRole('button', { name: "I'm away" })).not.toBeInTheDocument()
   })
 
-  it('is absent when the server does not offer it', async () => {
-    stubApi([conv('c1')], { '/me/cover': { canHandOver: false, away: null, covering: [] } })
+  it('the supervisor sees who holds her chats, with a one-click way back, and no date', async () => {
+    stubApi([conv('c1')], {
+      '/org/shift-handovers': [{ id: 'h1', primaryStaffId: 'staff_a', primaryName: 'Me', substituteStaffId: 's2', substituteName: 'Maryam', createdByName: 'Me', createdAt: '2026-12-08T10:00:00.000Z' }],
+    })
     renderChat()
-    await screen.findByText('Group c1')
-    expect(screen.queryByRole('button', { name: "I'm away" })).not.toBeInTheDocument()
+    const banner = await screen.findByTestId('handover-mine')
+    expect(banner).toHaveTextContent('Maryam holds your chats.')
+    expect(banner).not.toHaveTextContent(/until|\d{4}/)
+    expect(within(banner).getByRole('button', { name: 'Take my chats back' })).toBeInTheDocument()
+  })
+
+  it('the substitute sees whose chats she holds', async () => {
+    stubApi([conv('c1')], {
+      '/org/shift-handovers': [{ id: 'h1', primaryStaffId: 'sup-1', primaryName: 'Noor', substituteStaffId: 'staff_a', substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }],
+    })
+    renderChat()
+    expect(await screen.findByTestId('handover-holding')).toHaveTextContent("You are holding Noor's chats.")
+    expect(screen.queryByTestId('handover-mine')).not.toBeInTheDocument()
   })
 })
 

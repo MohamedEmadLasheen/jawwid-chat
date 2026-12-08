@@ -43,7 +43,7 @@ import { LoggingPushProvider } from '@communication/notifications/push.provider'
 import { RelayRealtimePublisher } from '../../src/infra/realtime/relay.publisher';
 import { RealtimeRelay } from '../../src/infra/realtime/realtime-relay.service';
 import { listenForOutboxWake, OutboxPacer } from '@communication/outbox/outbox-wake';
-import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
+import { ShiftHandoverService } from '../../src/org/shift-handover.service';
 import { toLastMessageDto } from '@communication/contracts/dto';
 import { messageAudience } from '@communication/outbox/message-audience';
 import { CommEvent } from '@communication/contracts/events';
@@ -104,7 +104,8 @@ const clients: Client[] = [];
 let gateway: RealtimeGateway;
 let messages: MessageService;
 let worker: OutboxWorker;
-let substitutions: GroupSubstitutionService;
+let handovers: ShiftHandoverService;
+let authz: AuthorizationService;
 let conversations: ConversationService;
 let auth: AuthService;
 let io: Server;
@@ -145,6 +146,7 @@ const ids = {
   parent2Account: randomUUID(), parent2: randomUUID(),
   teacherAccount: randomUUID(), teacher: randomUUID(),
   family: randomUUID(), learner: randomUUID(),
+  family2: randomUUID(), parent3: randomUUID(), learner2: randomUUID(),
 };
 const subject = (who: string) => `subst-${who}-${RUN}`;
 let groupId: string;
@@ -197,7 +199,7 @@ beforeAll(async () => {
   const hub = new RealtimeRevocationHub();
   auth = new AuthService(prisma, identity, audit, hub);
   const coverage = new PinnedCoverage();
-  const authz = new AuthorizationService(coverage, new SqlStaffScope(prisma));
+  authz = new AuthorizationService(coverage, new SqlStaffScope(prisma));
   conversations = new ConversationService(
     prisma, authz, new OutboxService(), identity, coverage, audit, new PrismaRelationshipService(prisma), hub,
   );
@@ -208,7 +210,7 @@ beforeAll(async () => {
   gateway = new RealtimeGateway(authz, conversations, typing, presence, messages, auth, hub);
   const server = http.createServer();
   io = new Server(server, { transports: ['websocket'] });
-  substitutions = new GroupSubstitutionService(prisma, conversations, audit);
+  handovers = new ShiftHandoverService(prisma, conversations, authz, audit);
   worker = new OutboxWorker(prisma, new NotificationService(prisma, new TemplateService(prisma), new QuietHoursService(prisma), new AppConfigService(prisma), new LoggingPushProvider()), gateway as never, identity);
   gateway.server = io;
   gateway.afterInit();
@@ -235,7 +237,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   for (const c of clients.splice(0)) c.socket.close();
-  await prisma.$executeRawUnsafe(`delete from chat.group_substitution`).catch(() => undefined);
+  await prisma.$executeRawUnsafe(`delete from chat.shift_handover`).catch(() => undefined);
 });
 afterAll(async () => {
   if (inheritedRedisUrl === undefined) delete process.env.REDIS_URL;
@@ -247,15 +249,16 @@ afterAll(async () => {
 
 const MIN = 60_000;
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+/** The operations manager hands the supervisor's chats to the substitute: two people, no dates. */
 const startSub = (over: Record<string, unknown> = {}) =>
-  substitutions.start(ids.manager, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'annual leave', ...over });
+  handovers.start(ids.manager, { primaryStaffId: ids.staff, substituteStaffId: ids.sub, ...over });
 const send = (senderId: string, body: string, extra: Record<string, unknown> = {}) =>
   messages.send({ conversationId: groupId, senderId, body, ...extra });
 const view = async (viewerId: string, after: string) =>
   (await messages.list({ conversationId: groupId, actorId: viewerId, after })).messages;
 
-describe('PD-61: a substitute writes as the covered supervisor', () => {
-  it('without a substitution she cannot write into the group at all', async () => {
+describe('shift handover: a substitute writes in the primary\'s groups as the primary', () => {
+  it('without a handover she cannot write into the group at all', async () => {
     await expect(send(ids.sub, 'hello')).rejects.toBeTruthy();
   });
 
@@ -290,10 +293,10 @@ describe('PD-61: a substitute writes as the covered supervisor', () => {
     const admin = (await view(ids.manager, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
     expect(admin.authorId).toBe(ids.staff);
     expect(admin.sentBy).toEqual({ id: ids.sub, name: 'Substitute One' });
-    // The audit log has the start, with its reason.
-    const audits = await prisma.$queryRawUnsafe<Array<{ action: string; reason: string }>>(`select action, reason from chat.audit_log where action = 'substitution.started'`);
+    // The audit log has the start.
+    const audits = await prisma.$queryRawUnsafe<Array<{ action: string; reason: string }>>(`select action, reason from chat.audit_log where action = 'handover.started'`);
     expect(audits.length).toBeGreaterThan(0);
-    expect(audits[0].reason).toBe('annual leave');
+    expect(audits[0].reason).toBe('shift handover');
   });
 
   it('the parent socket gets it within a second, through the real worker topology', async () => {
@@ -314,24 +317,62 @@ describe('PD-61: a substitute writes as the covered supervisor', () => {
     }
   });
 
-  it('it is per group: another group of the same supervisor stays closed to her', async () => {
+  it('it covers ALL of the primary\'s groups: another group of hers is held and masked too, with no group chosen', async () => {
     await startSub();
     const other = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [], title: 'second group' });
-    await expect(messages.send({ conversationId: other.id, senderId: ids.sub, body: 'no' })).rejects.toBeTruthy();
+    const sent = await messages.send({ conversationId: other.id, senderId: ids.sub, body: 'also here' });
+    const seen = (await messages.list({ conversationId: other.id, actorId: ids.parent })).messages.find((m) => m.id === sent.id)!;
+    expect(seen.authorId).toBe(ids.staff);
+    expect(seen.authorDisplayName).toBe('Supervisor One');
   });
 
-  it('it is per date range: a future window grants nothing yet; an ended one grants nothing', async () => {
-    const future = await startSub({ startsAt: iso(30 * MIN), endsAt: iso(90 * MIN) });
-    await expect(send(ids.sub, 'too early')).rejects.toBeTruthy();
-    await substitutions.end(ids.manager, future.id);
-    const live = await startSub();
-    const sent = await send(ids.sub, 'in the window');
-    await substitutions.end(ids.manager, live.id);
+  it('it has no dates: it does not expire by time, and ending it is an explicit action that stops her and keeps history', async () => {
+    const made = await startSub();
+    // a handover made a year ago still holds: nothing expires by time
+    await prisma.$executeRawUnsafe(`update chat.shift_handover set created_at = now() - interval '400 days' where id = '${made.id}'::uuid`);
+    const sent = await send(ids.sub, 'long after it began');
+    expect(Object.keys(made).sort()).toEqual(['createdAt', 'createdByName', 'id', 'primaryName', 'primaryStaffId', 'substituteName', 'substituteStaffId']);
+    await handovers.end(ids.manager, made.id);
     await expect(send(ids.sub, 'after the end')).rejects.toBeTruthy();
-    // History does not change when the substitution ends.
+    // History does not change when the handover ends.
     const after = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
     expect(after.authorId).toBe(ids.staff);
     expect(after.authorDisplayName).toBe('Supervisor One');
+  });
+
+  it('the primary never loses access: she reads and writes as herself while a handover is live', async () => {
+    await startSub();
+    const mine = await send(ids.staff, 'the primary, still here');
+    const row = await prisma.message.findUniqueOrThrow({ where: { id: mine.id } });
+    expect(row.authorId).toBe(ids.staff);
+    expect(row.displayAuthorId).toBeNull();
+    expect((await conversations.listForActor(ids.staff)).map((c) => c.id)).toContain(groupId);
+    expect((await view(ids.staff, String(Number(mine.seq) - 1))).map((m) => m.id)).toContain(mine.id);
+  });
+
+  it('one substitute holds several supervisors at once, with no cap and no warning', async () => {
+    const staff2 = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role) values ('${staff2}'::uuid, '${ORG}'::uuid, 'Supervisor Three', 'admin')`);
+    await prisma.$executeRawUnsafe(`insert into chat.family (id, organization_id, display_name, owner_id, language) values ('${ids.family2}'::uuid, '${ORG}'::uuid, 'family_two', '${staff2}'::uuid, 'ar')`);
+    await prisma.$executeRawUnsafe(`insert into chat.contact (id, organization_id, family_id, name, role_preset, can_message) values ('${ids.parent3}'::uuid, '${ORG}'::uuid, '${ids.family2}'::uuid, 'parent_three', 'primary_guardian', true)`);
+    await withAssignmentGate(prisma, `insert into chat.learner (id, organization_id, family_id, name) values ('${ids.learner2}'::uuid, '${ORG}'::uuid, '${ids.family2}'::uuid, 'learner_two')`);
+    await supervise(prisma, staff2, [ids.learner2], { managerId: ids.manager });
+    const group2 = (await conversations.ensureStudentGroup(ids.learner2, staff2)).id;
+    const first = await startSub();
+    const second = await handovers.start(ids.manager, { primaryStaffId: staff2, substituteStaffId: ids.sub });
+    expect(second.id).not.toBe(first.id);
+    // she writes in both, each as ITS primary
+    const a = await messages.send({ conversationId: groupId, senderId: ids.sub, body: 'in group one' });
+    const b = await messages.send({ conversationId: group2, senderId: ids.sub, body: 'in group two' });
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: a.id } })).displayAuthorId).toBe(ids.staff);
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: b.id } })).displayAuthorId).toBe(staff2);
+    // ending one leaves the other
+    await handovers.end(ids.manager, first.id);
+    await expect(messages.send({ conversationId: groupId, senderId: ids.sub, body: 'one is over' })).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: group2, senderId: ids.sub, body: 'two goes on' })).resolves.toBeTruthy();
+    // asking again for a live pair returns it, it does not fail
+    const again = await handovers.start(ids.manager, { primaryStaffId: staff2, substituteStaffId: ids.sub });
+    expect(again.id).toBe(second.id);
   });
 
   it("an internal note keeps her own name (staff only); the covered supervisor's own messages are untouched", async () => {
@@ -343,15 +384,17 @@ describe('PD-61: a substitute writes as the covered supervisor', () => {
     expect(rows.find((r) => r.id === own.id)!.displayAuthorId).toBeNull();
   });
 
-  it('who may configure it: a parent, a teacher and the substitute herself may not; validation is the database', async () => {
-    await expect(substitutions.start(ids.parent, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy();
-    await expect(substitutions.start(ids.sub, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy();
-    await expect(startSub({ mainStaffId: ids.sub })).rejects.toBeTruthy(); // not herself
-    await expect(startSub({ mainStaffId: ids.sa })).rejects.toBeTruthy(); // the covered person must run the group
-    await expect(startSub({ endsAt: iso(-5 * MIN) })).rejects.toBeTruthy(); // already past
-    await expect(startSub({ reason: '  ' })).rejects.toBeTruthy(); // a reason is required
-    await startSub();
-    await expect(startSub()).rejects.toBeTruthy(); // overlaps the live one
+  it('who may create it: the operations manager over the primary, or the primary herself -- nobody else; validation is the database', async () => {
+    const body = { primaryStaffId: ids.staff, substituteStaffId: ids.sub };
+    await expect(handovers.start(ids.parent, body)).rejects.toBeTruthy(); // a parent
+    await expect(handovers.start(ids.teacher, body)).rejects.toBeTruthy(); // a teacher
+    await expect(handovers.start(ids.sub, body)).rejects.toBeTruthy(); // the substitute herself
+    await expect(handovers.start(ids.sa, body)).rejects.toBeTruthy(); // not even the super admin
+    await expect(handovers.start(ids.manager, { primaryStaffId: ids.sub, substituteStaffId: ids.sub })).rejects.toBeTruthy(); // not herself
+    await expect(handovers.start(ids.manager, { primaryStaffId: ids.sa, substituteStaffId: ids.sub })).rejects.toBeTruthy(); // the primary must be a supervisor
+    await expect(handovers.start(ids.manager, { primaryStaffId: ids.staff, substituteStaffId: ids.manager })).rejects.toBeTruthy(); // the substitute must be supervisor-side
+    await expect(handovers.start(ids.manager, { primaryStaffId: 'nope', substituteStaffId: ids.sub })).rejects.toBeTruthy();
+    expect((await handovers.start(ids.manager, body)).primaryStaffId).toBe(ids.staff);
   });
 
   it('a parent cannot make a message look substituted, and the column cannot be rewritten', async () => {
@@ -360,42 +403,41 @@ describe('PD-61: a substitute writes as the covered supervisor', () => {
   });
 });
 
-describe('PD-61: the covered supervisor hands over her own shift herself', () => {
-  const own = (over: Record<string, unknown> = {}) =>
-    substitutions.start(ids.staff, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'my shift', ...over });
+describe('shift handover: the primary hands over her own chats, and takes them back', () => {
+  const own = (over: Record<string, unknown> = {}) => handovers.start(ids.staff, { primaryStaffId: ids.staff, substituteStaffId: ids.sub, ...over });
 
-  it('she creates one for this group, and the substitute then writes as her; she ends it herself and it stops', async () => {
+  it('she hands over her chats herself, the substitute then writes as her, and she takes them back with one action', async () => {
     const made = await own();
-    expect(made.mainStaffId).toBe(ids.staff);
+    expect(made.primaryStaffId).toBe(ids.staff);
     const sent = await send(ids.sub, 'covering for you');
     expect((await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.authorId).toBe(ids.staff);
-    expect((await substitutions.list(ids.staff, { conversationId: groupId })).map((r) => r.id)).toContain(made.id);
-    await substitutions.end(ids.staff, made.id);
-    await expect(send(ids.sub, 'after the end')).rejects.toBeTruthy();
-    const audits = await prisma.$queryRawUnsafe<Array<{ actor_id: string; action: string }>>(`select actor_id::text, action from chat.audit_log where action in ('substitution.started','substitution.ended') order by at desc limit 2`);
+    // she sees who holds her chats
+    expect((await handovers.list(ids.staff)).map((r) => [r.id, r.substituteName])).toEqual([[made.id, 'Substitute One']]);
+    await handovers.end(ids.staff, made.id);
+    await expect(send(ids.sub, 'after she took them back')).rejects.toBeTruthy();
+    expect(await handovers.list(ids.staff)).toEqual([]);
+    const audits = await prisma.$queryRawUnsafe<Array<{ actor_id: string; action: string }>>(`select actor_id::text, action from chat.audit_log where action in ('handover.started','handover.ended') order by at desc limit 2`);
+    expect(audits.map((a) => a.action).sort()).toEqual(['handover.ended', 'handover.started']);
     expect(audits.every((a) => a.actor_id === ids.staff)).toBe(true);
   });
 
-  it("her authority is her own shift in this group, nothing else", async () => {
-    await expect(own({ mainStaffId: ids.sa })).rejects.toBeTruthy(); // not someone else's shift
+  it("her authority is her own chats, nothing else; the manager ends one he made; the substitute and the super admin cannot end it", async () => {
+    await expect(own({ primaryStaffId: ids.sa })).rejects.toBeTruthy(); // not someone else's chats
     await expect(own({ substituteStaffId: ids.staff })).rejects.toBeTruthy(); // not herself
-    const theirs = await startSub(); // started by the manager, covering the same supervisor
-    const other = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [], title: 'another group' });
-    // another group of hers is hers too, but a group she does not run is not:
-    await expect(substitutions.start(ids.sub, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy(); // the substitute cannot appoint herself
-    await expect(substitutions.end(ids.sub, theirs.id)).rejects.toBeTruthy(); // nor end it
-    await expect(substitutions.end(ids.parent, theirs.id)).rejects.toBeTruthy();
-    // she may end one the manager made for HER shift (it is hers), and the group list she sees is only hers:
-    expect((await substitutions.list(ids.staff, { conversationId: groupId })).every((r) => r.mainStaffId === ids.staff)).toBe(true);
-    await expect(substitutions.end(ids.staff, theirs.id)).resolves.toBeTruthy();
-    expect(other.id).not.toBe(groupId);
+    const theirs = await startSub(); // made by the manager for the same supervisor
+    await expect(handovers.end(ids.sub, theirs.id)).rejects.toBeTruthy(); // the substitute cannot end it
+    await expect(handovers.end(ids.sa, theirs.id)).rejects.toBeTruthy();
+    await expect(handovers.end(ids.parent, theirs.id)).rejects.toBeTruthy();
+    await expect(handovers.end(ids.staff, theirs.id)).resolves.toBeUndefined(); // it is her shift: she takes it back
   });
 
-  it('the dialog offers her only herself as the covered person, and no one else as a way in', async () => {
-    const c = await substitutions.candidates(ids.staff, groupId);
-    expect(c.supervisors.map((x) => x.id)).toEqual([ids.staff]);
-    expect(c.substitutes.map((x) => x.id)).not.toContain(ids.staff);
-    await expect(substitutions.candidates(ids.sub, groupId)).rejects.toBeTruthy();
+  it('the pickers: she offers only herself as the primary; the substitute is offered nothing to hand over', async () => {
+    const c = await handovers.candidates(ids.staff);
+    expect(c.primaries.map((x) => x.id)).toEqual([ids.staff]);
+    expect(c.substitutes.map((x) => x.id)).toContain(ids.sub);
+    expect((await handovers.candidates(ids.sub)).primaries.map((x) => x.id)).toEqual([ids.sub]);
+    expect((await handovers.candidates(ids.manager)).primaries.map((x) => x.id)).toContain(ids.staff);
+    expect((await handovers.candidates(ids.sa)).primaries).toEqual([]);
   });
 });
 
@@ -504,8 +546,8 @@ describe('PD-61 audit fixes: nothing a family can see names the real person', ()
     expect(staffSeen.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
     expect((await messages.pins(groupId, ids.manager)).pins.map((p) => p.pinnedBy)).toEqual([ids.sub]);
     // after the substitution ends, history keeps its mask
-    const ended = (await substitutions.list(ids.manager, { conversationId: groupId })).find((r) => r.state === 'active')!;
-    await substitutions.end(ids.manager, ended.id);
+    const ended = (await handovers.list(ids.manager)).find((r) => r.substituteStaffId === ids.sub)!;
+    await handovers.end(ids.manager, ended.id);
     const later = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
     expect(later.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
   });
@@ -527,45 +569,67 @@ describe('PD-61 audit fixes: nothing a family can see names the real person', ()
   });
 });
 
-describe('PD-61 (C): the substitute answers inside the covered supervisor\'s own private conversation with a parent', () => {
-  it('the parent writes, she replies from inside that same thread, and the parent sees only the supervisor', async () => {
+describe('shift handover: the primary\'s private chats with parents -- the substitute writes under HER OWN name', () => {
+  it('the parent writes, she replies from inside the same thread under her own name, nothing is masked', async () => {
     const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent); // the supervisor's own 1:1 with the parent
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'too early' })).rejects.toBeTruthy();
     await startSub();
     const asked = await messages.send({ conversationId: direct.id, senderId: ids.parent, body: 'a private question' });
-    // she sees the thread in her list and reads it
     expect((await conversations.listForActor(ids.sub)).map((c) => c.id)).toContain(direct.id);
     expect((await messages.list({ conversationId: direct.id, actorId: ids.sub })).messages.map((m) => m.id)).toContain(asked.id);
-    // she is in the audience of the parent's message
     expect(await messageAudience(prisma, direct.id, ids.parent)).toEqual(expect.arrayContaining([ids.sub, ids.staff]));
-    // and replies from inside the thread
     const reply = await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'an answer from the team' });
     const row = await prisma.message.findUniqueOrThrow({ where: { id: reply.id } });
     expect(row.authorId).toBe(ids.sub);
-    expect(row.displayAuthorId).toBe(ids.staff);
+    expect(row.displayAuthorId).toBeNull(); // her own name
     const seen = (await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === reply.id)!;
-    expect(seen.authorId).toBe(ids.staff);
-    expect(seen.authorDisplayName).toBe('Supervisor One');
-    expect(JSON.stringify(seen)).not.toContain(ids.sub);
-    // no new conversation with the parent was created for her
-    const n = await prisma.conversation.count({ where: { type: 'direct', familyId: { not: null }, members: { some: { actorId: ids.sub } } } });
-    expect(n).toBe(0);
-    // a reaction she leaves there is also the supervisor's, to the parent
+    expect(seen.authorId).toBe(ids.sub);
+    expect(seen.authorDisplayName).toBe('Substitute One');
+    expect(seen.sentBy ?? null).toBeNull();
+    // her reaction there is hers too
     await messages.react(asked.id, ids.sub, '👍');
-    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
-    // staff see who really wrote it
-    expect((await messages.list({ conversationId: direct.id, actorId: ids.manager })).messages.find((m) => m.id === reply.id)!.sentBy?.id).toBe(ids.sub);
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
+    // the primary still writes in her own chat, as herself
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.staff, body: 'the primary again' })).resolves.toBeTruthy();
+    // no new conversation with the parent was created for her
+    expect(await prisma.conversation.count({ where: { type: 'direct', familyId: { not: null }, members: { some: { actorId: ids.sub } } } })).toBe(0);
   });
 
-  it('when the substitution ends she loses the thread, and she can never open her own conversation with the parent', async () => {
+  it('she is offered no "as the supervisor" choice there, and cannot ask for it; ending the handover closes the thread to her', async () => {
     const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent);
     const made = await startSub();
-    await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'while covering' });
-    await substitutions.end(ids.manager, made.id);
+    const options = await conversations.speakAsOptions((await identity.resolveActor(ids.sub)) as never, [direct.id]);
+    expect(options.size).toBe(0);
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'x', speakAs: 'supervisor' })).rejects.toBeTruthy();
+    await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'while holding' });
+    await handovers.end(ids.manager, made.id);
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'after' })).rejects.toBeTruthy();
     await expect(messages.list({ conversationId: direct.id, actorId: ids.sub })).rejects.toBeTruthy();
     await startSub();
-    await expect(conversations.getOrCreateDirect(ids.sub, ids.parent)).rejects.toBeTruthy();
+    await expect(conversations.getOrCreateDirect(ids.sub, ids.parent)).rejects.toBeTruthy(); // never her own chat with a parent
+  });
+});
+
+describe('shift handover: what she cannot do (she is not in charge)', () => {
+  it('no moderation, no member changes, no settings, no change of supervisor, no internal note to the family side', async () => {
+    await startSub();
+    const parentMsg = await send(ids.parent, 'a message of the parent');
+    const teacherMsg = await send(ids.teacher, 'a message of the teacher');
+    // delete somebody else's message
+    await expect(messages.deleteForEveryone(parentMsg.id, ids.sub, 'x')).rejects.toBeTruthy();
+    await expect(messages.deleteForEveryone(teacherMsg.id, ids.sub, 'x')).rejects.toBeTruthy();
+    // the viewer-moderation list she is told is empty
+    const sub = (await identity.resolveActor(ids.sub)) as never;
+    const conv = await prisma.conversation.findUniqueOrThrow({ where: { id: groupId } });
+    expect(await authz.staffAccess(sub, conv as never, new Date())).toBe('handover');
+    expect(authz.moderatableAuthorKinds(sub, 'handover' as never)).toEqual([]);
+    // add / remove members
+    await expect(conversations.setMembership(groupId, ids.sub, { actorId: ids.parent2, actorKind: 'contact', memberRole: 'parent' } as never, 'add', 'x')).rejects.toBeTruthy();
+    await expect(conversations.setMembership(groupId, ids.sub, { actorId: ids.teacher, actorKind: 'teacher', memberRole: 'teacher' } as never, 'remove', 'x')).rejects.toBeTruthy();
+    // change which supervisor a family belongs to: a role decision, and hers is not the manager's or the super admin's
+    expect(authz.canAssignSupervision(sub, { organizationId: ORG, actsForNew: 'manager', currentSupervisorId: ids.staff, actsForCurrent: 'manager' }).allowed).toBe(false);
+    // the same powers, for the primary, still work (the refusals above are hers specifically)
+    await expect(messages.deleteForEveryone(parentMsg.id, ids.staff, 'x')).resolves.toBeUndefined();
   });
 });
 
