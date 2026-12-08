@@ -43,6 +43,7 @@
     "guard_teacher_violation": "core_only",
     "guard_work_task": "by_design",
     "is_core_department_kind": "not_affected",
+    "is_department_manager": "by_design",
     "is_lesson_manager": "core_only",
     "is_operations_manager": "core_only",
     "lesson_bump_revision": "not_affected",

@@ -398,7 +398,7 @@ describe('2. parents: three children, two children, one child', () => {
     const group = await g.conversations.ensureStudentGroup(learnerId, opsSup.staffId!);
     const before = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
     expect(before.schedule).toEqual([]);
-    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30 }]);
+    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30, reason: expect.stringMatching(/no working hours yet/) }]);
 
     // The teacher enters their hours: the kept time becomes the child's regular time, by itself.
     const saved = await as(lateTeacher, 'POST', '/teachers/me/availability', { timezone: 'Africa/Cairo', windows: ALL_WEEK });
