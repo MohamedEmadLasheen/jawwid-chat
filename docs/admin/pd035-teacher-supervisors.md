@@ -1,5 +1,14 @@
 # PD-35 — teacher supervisors: runbook
 
+> **Superseded in part (owner, 2026-12-07).** A teacher has no single supervisor.
+> The whole Teachers department (its manager and every member, whatever the
+> position) reaches every teacher; only a learner or a family has a supervisor.
+> Migrations `20261207140000` and `20261207140100` removed the assignment,
+> the strict-scope switch, the `teacher_unsupervised` task and the setup step.
+> `chat.teacher_supervisor_assignment` is kept as an unread archive. A child's
+> group and a child's rewards stay with the Teachers manager and the super admin.
+> What follows is the history of the per-teacher design; where it conflicts, this note wins.
+
 Record: `docs/product/JAWUID-CHAT-PRODUCT-BOUNDARY.md` §4 PD-35. This page is
 for whoever deploys, migrates or turns on the strict scope.
 

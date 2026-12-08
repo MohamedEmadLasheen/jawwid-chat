@@ -32,8 +32,6 @@ export interface TeacherSummary {
   away?: Away | null
   /** PD-43: how many set-up steps are not done (the file says which). Optional: older servers omit it. */
   setupMissing?: number
-  /** PD-43 §3.7: active, and no live primary supervisor holds them. Optional: older servers omit it. */
-  unsupervised?: boolean
 }
 
 export interface Person {
@@ -170,20 +168,16 @@ export type NewEntry =
 /** PD-43: what GET /teacher-files says about adding a teacher. Optional: older servers omit it. */
 export interface TeacherOnboardingOffer {
   canAdd: boolean
-  /** 'any' = the Teachers manager and the super admin pick any primary supervisor, or none; 'self_or_none' = a teacher supervisor. */
-  supervisorChoice: 'any' | 'self_or_none' | null
-  supervisors: Person[]
   selfId: string
 }
 
-/** PD-43: POST /teachers. `supervisorId` is a staff id, 'self' (a teacher supervisor) or null. */
+/** PD-43: POST /teachers. */
 export interface NewTeacher {
   id: string
   name: string
   email: string
   phone?: string
   joinedOn?: string
-  supervisorId: string | null
   /** PD-43 §3.4: add even though an active teacher has the same name (after COMM.TEACHER_SIMILAR_NAME). */
   confirmSimilarName?: boolean
 }
@@ -223,7 +217,6 @@ export interface ReissuedCode {
 /** PD-43: each set-up step done or not (never an amount); `missing` counts the ones that are not. */
 export interface TeacherSetup {
   signedIn: boolean
-  supervisor: boolean
   contact: boolean
   payTerms: boolean
   payoutAccount: boolean
@@ -270,7 +263,7 @@ export interface TeacherHistoryEvent {
 }
 
 export interface AddedTeacher {
-  teacher: { id: string; name: string; supervisorId: string | null }
+  teacher: { id: string; name: string }
   signIn: string
   firstLogin: FirstLogin
 }

@@ -34,6 +34,7 @@ function isTaken(e: unknown): boolean {
  */
 function PickOne({
   slots,
+  familyZone,
   locked,
   loading,
   emptyText,
@@ -46,6 +47,8 @@ function PickOne({
   footerStart,
 }: {
   slots: string[]
+  /** The family's own zone, when known. */
+  familyZone?: string | null
   locked: LockReason
   loading: boolean
   /** Why nothing is offered, when the server said (no working hours, booked up ...). */
@@ -89,7 +92,7 @@ function PickOne({
 
   return (
     <>
-      <SlotPicker slots={slots} value={chosen} onChange={(iso) => { setPick(iso); setTaken(false) }} label={tx(O.freeTime)} locked={locked} loading={loading} emptyText={emptyText} />
+      <SlotPicker slots={slots} familyZone={familyZone} value={chosen} onChange={(iso) => { setPick(iso); setTaken(false) }} label={tx(O.freeTime)} locked={locked} loading={loading} emptyText={emptyText} />
       {chosen && (
         <p className="ts-summary" data-testid="pick-summary">
           <strong>
@@ -167,6 +170,7 @@ export function AddLessonDialog({
       <QueryBoundary isLoading={false} error={q.error} onRetry={() => void q.refetch()}>
         <PickOne
           slots={q.data?.slots ?? []}
+          familyZone={q.data?.familyTimeZone}
           locked={q.data?.locked ?? null}
           emptyText={noTimesText(q.data?.reason, q.data?.later, tx, (iso) => when(iso, locale))}
           loading={minutesOk && q.isLoading}
@@ -289,6 +293,7 @@ function MoveLesson({ lesson, onBack, onDone }: { lesson: LessonDto; onBack: () 
           ) : (
             <PickOne
               slots={q.data.slots}
+            familyZone={q.data.familyTimeZone}
               locked={q.data.locked}
               loading={false}
               from={q.data.startsAt}
@@ -324,6 +329,7 @@ export function BlockedScheduleDialog({ item, onClose }: { item: BlockedOccurren
         {q.data && (
           <PickOne
             slots={q.data.slots}
+            familyZone={q.data.familyTimeZone}
             locked={q.data.locked ?? null}
             loading={false}
             from={item.startsAt}

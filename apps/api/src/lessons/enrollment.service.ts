@@ -112,7 +112,7 @@ export class EnrollmentService implements OnModuleInit {
             .map((s) => slotDto(s, now)),
           requestedTimes: requested
             .filter((r) => r.learnerId === l.id)
-            .map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes })),
+            .map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
           canEdit: this.authz.canRecordLessonAct(actor, standing, 'manage_enrollment').allowed,
         };
       }),

@@ -6,6 +6,7 @@ import { useRealtime } from '@/core/realtime/RealtimeProvider'
 import { callApi, callKeys } from './callApi'
 import { CallController, IDLE_CALL, type CallApi, type CallServerEvent, type CallState } from './callController'
 import { createLiveKitMedia, type CallMediaFactory } from './callMedia'
+import { createRingtone, type Ringtone } from './ringtone'
 
 const CallContext = createContext<CallController | null>(null)
 
@@ -66,10 +67,13 @@ export function CallProvider({
   children,
   api = callApi,
   createMedia = createLiveKitMedia,
+  createSound = createRingtone,
 }: {
   children: ReactNode
   api?: CallApi
   createMedia?: CallMediaFactory
+  /** The incoming-call ringtone; a test passes a fake so no audio is touched. */
+  createSound?: () => Ringtone
 }) {
   const { staff } = useSession()
   const { socket } = useRealtime()
@@ -82,6 +86,27 @@ export function CallProvider({
     [staffId],
   )
   useEffect(() => () => controller?.dispose(), [controller])
+
+  // THE RING. An incoming call makes a sound for as long as it rings, and not a
+  // moment longer; the phase alone decides, so answered, declined, ended by the
+  // server or answered on another device all stop it the same way.
+  useEffect(() => {
+    if (!controller) return
+    const sound = createSound()
+    let ringing = false
+    const sync = () => {
+      const now = controller.getSnapshot().phase === 'incomingRinging'
+      if (now && !ringing) sound.start()
+      if (!now && ringing) sound.stop()
+      ringing = now
+    }
+    sync()
+    const unsubscribe = controller.subscribe(sync)
+    return () => {
+      unsubscribe()
+      sound.stop()
+    }
+  }, [controller, createSound])
 
   useEffect(() => {
     if (!socket || !controller) return

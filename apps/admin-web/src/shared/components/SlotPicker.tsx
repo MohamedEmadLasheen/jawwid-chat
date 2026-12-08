@@ -4,6 +4,7 @@ import {
   ACADEMY_ZONE,
   clockIn,
   dayMonthIn,
+  familyTime,
   isoToAcademyWallClock,
   isoWeekdayIn,
   weekdayIn,
@@ -214,6 +215,12 @@ function shortDay(iso: string, zone: string, locale: 'ar' | 'en'): string {
   return `${weekdayIn(iso, zone, locale)} ${n}`
 }
 
+/** A chip's note from its parts (the family's own clock, the weeks it is not free); none when there are none. */
+function noteOf(parts: string | null | Array<string | null>): { note?: string } {
+  const note = (Array.isArray(parts) ? parts : [parts]).filter(Boolean).join(' · ')
+  return note ? { note } : {}
+}
+
 /** One-off free times (ISO instants) as day and time chips. */
 export function SlotPicker({
   slots,
@@ -225,6 +232,7 @@ export function SlotPicker({
   emptyText,
   formatTime,
   zone = ACADEMY_ZONE,
+  familyZone = null,
 }: {
   slots: string[]
   value: string | null
@@ -237,6 +245,8 @@ export function SlotPicker({
   /** How a time chip reads; the academy's 24-hour clock by default. */
   formatTime?: (iso: string) => string
   zone?: string
+  /** The family's own zone: each time also reads on its clock when that differs ("Tue 00:30 Riyadh time"). */
+  familyZone?: string | null
 }) {
   const { locale } = useI18n()
   const items: ChipItem[] = [...slots]
@@ -249,6 +259,7 @@ export function SlotPicker({
         dayLabel: shortDay(iso, zone, locale),
         clock: wall.time,
         label: formatTime ? formatTime(iso) : clockIn(iso, zone, locale),
+        ...noteOf(familyTime(iso, familyZone, locale)),
       }
     })
   return (
@@ -296,6 +307,7 @@ export function WeeklySlotPicker({
   loading = false,
   emptyText,
   zone = ACADEMY_ZONE,
+  familyZone = null,
 }: {
   options: WeeklyOption[]
   value: { weekday: number; start: string } | null
@@ -305,6 +317,7 @@ export function WeeklySlotPicker({
   loading?: boolean
   emptyText?: string
   zone?: string
+  familyZone?: string | null
 }) {
   const { locale } = useI18n()
   const items: ChipItem[] = [...options]
@@ -317,7 +330,7 @@ export function WeeklySlotPicker({
         dayLabel: weekdayIn(o.nextStartsAt, zone, locale),
         clock: isoToAcademyWallClock(o.nextStartsAt, zone).time,
         label: clockIn(o.nextStartsAt, zone, locale),
-        ...(o.except.length ? { note: exceptText(o.except, zone, locale) } : {}),
+        ...noteOf([familyTime(o.nextStartsAt, familyZone, locale), o.except.length ? exceptText(o.except, zone, locale) : null]),
       }
     })
   return (

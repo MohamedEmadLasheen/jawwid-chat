@@ -360,6 +360,7 @@ function LearnerPreview({
                     options={(options.data?.options ?? []).filter((o) => !usedBy(i).has(weeklyKey(o)))}
                     value={choice ?? null}
                     locked={options.data?.locked ?? null}
+                    familyZone={options.data?.familyTimeZone}
                     emptyText={noTimesText(options.data?.reason, undefined, tx, (iso) => iso)}
                     onChange={(o) => {
                       setPicked((p) => ({ ...p, [i]: o }))

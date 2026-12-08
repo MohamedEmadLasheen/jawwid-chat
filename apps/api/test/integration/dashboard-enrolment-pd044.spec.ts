@@ -187,7 +187,6 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncate(g.prisma);
   await g.prisma.$executeRawUnsafe(`delete from chat.organization where slug like 'pd044e-%'`).catch(() => undefined);
-  await g.prisma.$executeRaw`UPDATE chat.config SET value = 'false'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
   s = await seed(g.prisma);
   hour = 0;
   [tsupId, salesId, financeId, sa, sa2, org2, opsBackupId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -258,28 +257,21 @@ describe('GET /dashboard/enrolment -- trials and new students', () => {
     expect(tileOf(await both(s.ownerId), 'new_students.waiting')?.count).toBe(1);
   });
 
-  it('narrows a strict Teachers supervisor to their teachers, as the Trials page does', async () => {
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'true'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-    await expectParity(tsupId, true, false);
-    // tsup_e is assigned no teacher: no trial is theirs.
-    expect((await both(tsupId)).every((t) => t.count === 0)).toBe(true);
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'false'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-  });
-
-  it('narrows a strict Teachers supervisor who covers one of two trial teachers to that teacher\'s trials', async () => {
-    // teacher_d gets a trial too; tsup_e is assigned teacher_c only.
-    await trialAt(72 * 60, s.newTeacherId);
-    await g.prisma.$executeRawUnsafe(
-      `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-      s.teacherId, tsupId,
-    );
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'true'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
+  it('gives a Teachers department member every teacher\'s trials, as the Trials page does', async () => {
     await expectParity(tsupId, true, false);
     const mine = await both(tsupId);
     const all = await both(s.managerId);
-    expect(tileOf(mine, 'trials.upcoming')?.count).toBe((tileOf(all, 'trials.upcoming')?.count ?? 0) - 1);
+    expect(tileOf(mine, 'trials.upcoming')?.count).toBe(tileOf(all, 'trials.upcoming')?.count);
     expect(tileOf(mine, 'trials.awaiting')?.count).toBe(tileOf(all, 'trials.awaiting')?.count);
-    await g.prisma.$executeRaw`UPDATE chat.config SET value = 'false'::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
+  });
+
+  it('does not narrow a Teachers member to one of two trial teachers (a teacher has no single supervisor)', async () => {
+    await trialAt(72 * 60, s.newTeacherId);
+    await expectParity(tsupId, true, false);
+    const mine = await both(tsupId);
+    const all = await both(s.managerId);
+    expect(tileOf(mine, 'trials.upcoming')?.count).toBe(tileOf(all, 'trials.upcoming')?.count);
+    expect(tileOf(mine, 'trials.awaiting')?.count).toBe(tileOf(all, 'trials.awaiting')?.count);
   });
 
   it('says "N+" past each page\'s limit, counting only what the page lists (1000 trials, 500 forms)', async () => {

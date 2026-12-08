@@ -7,6 +7,8 @@
     <!-- Store blocker S-05: the push notifications a closed app shows (JawwidPush.kt). -->
     <string name="channel_calls">Calls</string>
     <string name="channel_calls_description">Incoming voice calls</string>
+    <string name="channel_calls_quiet">Calls (app open)</string>
+    <string name="channel_calls_quiet_description">A silent alert for an incoming call while the app is open; the app rings itself</string>
     <string name="channel_messages">Messages</string>
     <string name="channel_messages_description">New messages in your conversations</string>
     <string name="call_incoming">Incoming call</string>

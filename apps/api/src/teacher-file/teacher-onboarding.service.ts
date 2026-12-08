@@ -92,14 +92,6 @@ export class TeacherOnboardingService {
       throw invalid('confirmSimilarName', 'must be true or false');
     }
 
-    let supervisorId: string | null;
-    if (body.supervisorId === undefined || body.supervisorId === null) supervisorId = null;
-    else if (body.supervisorId === 'self') supervisorId = actor.actorId;
-    else supervisorId = requireUuid('supervisorId', body.supervisorId);
-    if (onboarding.supervisorChoice === 'self_or_none' && supervisorId !== null && supervisorId !== actor.actorId) {
-      throw new CommError(CommErrorCode.TEACHER_ONBOARDING_DENIED, 'a teacher supervisor adds a teacher for themselves or with no supervisor');
-    }
-
     if (body.confirmSimilarName !== true) await this.warnOnSimilarName(actor, id, name);
 
     const issuer = await this.issuerAccount(actor);
@@ -110,7 +102,7 @@ export class TeacherOnboardingService {
       created = await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`
           SELECT chat.create_teacher(${id}::uuid, ${name}::text, ${email}::text, ${phone}::text, ${joinedOn}::date,
-                                     ${teachingMarket}::text, ${supervisorId}::uuid, ${note ?? 'teacher added'}::text,
+                                     ${teachingMarket}::text, ${note ?? 'teacher added'}::text,
                                      ${actor.actorId}::uuid)::text AS id`;
         await this.supervision.ensureInTx(tx, id, org, actor.actorId);
         const teacher = await tx.teacher.findUniqueOrThrow({ where: { id }, select: { name: true, accountId: true } });
@@ -143,16 +135,14 @@ export class TeacherOnboardingService {
     if (created.replay) {
       // The code was shown to whoever sent the first request; it is never stored to show again.
       return {
-        teacher: { id, name: created.name, supervisorId },
+        teacher: { id, name: created.name },
         signIn: email,
         firstLogin: { expiresAt: created.expiresAt.toISOString(), emailed: false, alreadyIssued: true },
       };
     }
-    // Plan §3.7: an unsupervised teacher is the Teachers manager's. PD-47 PR-6b:
-    // the manager's teacher_unsupervised task replaces the notice (owner 2026-10-29).
     const emailed = await this.deliver(email, created.issued);
     return {
-      teacher: { id, name: created.name, supervisorId },
+      teacher: { id, name: created.name },
       signIn: email,
       firstLogin: { code: created.issued.code, expiresAt: created.issued.expiresAt.toISOString(), emailed },
     };
@@ -192,7 +182,7 @@ export class TeacherOnboardingService {
       throw await this.refusal(e, actor, email, null);
     }
     const emailed = await this.deliver(email, issued);
-    const seesCode = onboarding.supervisorChoice === 'any';
+    const seesCode = onboarding.seesFirstLoginCode;
     return {
       teacherId,
       signIn: email,
@@ -260,7 +250,7 @@ export class TeacherOnboardingService {
       return { teacherId, signIn: email, firstLogin: null };
     }
     const emailed = await this.deliver(email, done.issued);
-    const seesCode = onboarding.supervisorChoice === 'any';
+    const seesCode = onboarding.seesFirstLoginCode;
     return {
       teacherId,
       signIn: email,
@@ -315,7 +305,7 @@ export class TeacherOnboardingService {
     }
     const emailed = await this.deliver(account.subject, issued);
     // Only the Teachers manager and the super admin see a reissued code.
-    const seesCode = onboarding.supervisorChoice === 'any';
+    const seesCode = onboarding.seesFirstLoginCode;
     return {
       teacherId: teacher.id,
       signIn: account.subject,
@@ -611,9 +601,6 @@ export class TeacherOnboardingService {
     if (/a teacher has a name/.test(text)) return invalid('name', 'must be 1 to 120 characters');
     if (/teacher_file_phone_is_admin_only/.test(text)) return invalid('phone', 'must be a phone number');
     if (/teacher_file_teaching_market_shape/.test(text)) return invalid('teachingMarket', 'must be 1 to 80 characters');
-    if (/supervised by a primary supervisor|belong to one organization|cannot supervise a teacher|teacher assignment references/.test(text)) {
-      return invalid('supervisorId', 'must be a primary teacher supervisor of your organization');
-    }
     if (/this teacher id is already used/.test(text)) {
       return new CommError(CommErrorCode.TEACHER_FILE_CONFLICT, 'id: this teacher id is already used', 409);
     }

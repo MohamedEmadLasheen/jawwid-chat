@@ -398,7 +398,7 @@ describe('who counts, and history that stays put', () => {
     expect(later.teachers.map((t) => t.id)).not.toContain(s.newTeacherId);
   });
 
-  it('a past month keeps the hours it was worked under after a new shift replaces the bookable hours', async () => {
+  it('a past month keeps the hours it was worked under after a new shift; the shift never changes the bookable hours', async () => {
     await scheduling.setAvailability(tmgrId, s.teacherId, {
       timezone: TZ, windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '10:00', end: '12:00' })),
     });
@@ -408,9 +408,9 @@ describe('who counts, and history that stays put', () => {
     expect(before.teachers[0].totals.workMinutes).toBe(7 * 120);
     expect(kpiBefore.availableMinutes).toBe(30 * 120);
 
-    // Today: a full shift that also becomes the bookable hours (12:00-19:00, Saturday-Thursday).
+    // Today: a full shift (12:00-19:00, Saturday-Thursday); shift hours are informational and leave the bookable hours alone.
     await patterns.setPattern(tmgrId, s.teacherId, { category: 'full_shift', timezone: TZ, validFrom: await academyDay() });
-    expect((await scheduling.availability(tmgrId, s.teacherId)).windows[0]).toMatchObject({ start: '12:00', end: '19:00' });
+    expect((await scheduling.availability(tmgrId, s.teacherId)).windows[0]).toMatchObject({ start: '10:00', end: '12:00' });
 
     const after = await calendar.summary(tsupId, week);
     expect(after.cells).toEqual(before.cells);
@@ -546,40 +546,27 @@ describe('a teacher\'s own schedule (P2)', () => {
   });
 });
 
-describe('PD-35 strict scope', () => {
-  const strict = (on: boolean) =>
-    g.prisma.$executeRaw`UPDATE chat.config SET value = ${JSON.stringify(on)}::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
-
-  it('a teacher supervisor reads only their assigned teachers; another is not found; the Teachers Manager reads all', async () => {
+describe('a teacher has no single supervisor', () => {
+  it('every member of the Teachers department reads every teacher; nobody is "not found" for lack of an assignment', async () => {
     const scoped = new LessonService(g.prisma, g.authz, g.conversations, g.outbox, g.config, audit, undefined, undefined, new TeacherScopeService(g.prisma));
     const cal = new CalendarService(g.prisma, g.conversations, scoped, g.config);
     const pats = new WorkPatternService(g.prisma, g.conversations, scoped, scheduling, cal, g.config, audit);
     await fullShift(s.teacherId, '2026-09-01');
     await fullShift(s.newTeacherId, '2026-09-01');
     await lessonAt(s.learnerId, '2026-09-14 13:00', 60);
-    await g.prisma.$executeRawUnsafe(
-      `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-      s.teacherId, tsupId,
-    );
     const w = { from: '2026-09-14', to: '2026-09-15' };
-    // Off (the default): the whole department, as before PD-35.
-    expect((await cal.stats(tsupId, w)).teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId]));
-    await strict(true);
-    try {
-      expect((await cal.stats(tsupId, w)).teachers.map((t) => t.id)).toEqual([s.teacherId]);
-      expect((await cal.calendar(tsupId, w)).lessons.map((l) => l.teacherId)).toEqual([s.teacherId]);
-      expect((await cal.options(tsupId)).teachers.map((t) => t.id)).toEqual([s.teacherId]);
-      expect(await code(cal.calendar(tsupId, { ...w, teacherIds: s.newTeacherId }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
-      expect(await code(pats.pattern(tsupId, s.newTeacherId))).toBe(CommErrorCode.LESSON_NOT_FOUND);
-      expect((await cal.stats(tmgrId, w)).teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId]));
-    } finally {
-      await strict(false);
-    }
+    const both = expect.arrayContaining([s.teacherId, s.newTeacherId]);
+    expect((await cal.stats(tsupId, w)).teachers.map((t) => t.id)).toEqual(both);
+    expect((await cal.calendar(tsupId, w)).lessons.map((l) => l.teacherId)).toContain(s.teacherId);
+    expect((await cal.options(tsupId)).teachers.map((t) => t.id)).toEqual(both);
+    expect((await cal.calendar(tsupId, { ...w, teacherIds: s.newTeacherId })).lessons).toEqual([]);
+    await expect(pats.pattern(tsupId, s.newTeacherId)).resolves.toBeDefined();
+    expect((await cal.stats(tmgrId, w)).teachers.map((t) => t.id)).toEqual(both);
   });
 });
 
 describe('changing a shift and a color', () => {
-  it('only the Teachers Manager or the super admin sets a shift; defaults fill it; from today it becomes the bookable hours', async () => {
+  it('only the Teachers Manager or the super admin sets a shift; defaults fill it; it never becomes the bookable hours', async () => {
     const today = await academyDay();
     expect(await code(patterns.setPattern(tsupId, s.teacherId, { category: 'full_shift', timezone: TZ, validFrom: today })))
       .toBe(CommErrorCode.LESSON_DENIED);
@@ -587,9 +574,10 @@ describe('changing a shift and a color', () => {
     expect(r.today).toBe(today);
     expect(r.patterns[0]).toMatchObject({ category: 'part_shift', validFrom: today, validTo: null });
     expect(r.patterns[0].windows).toEqual(SAT_TO_THU.map((weekday) => ({ weekday, start: '14:00', end: '18:00' })).sort((a, b) => a.weekday - b.weekday));
-    const av = await scheduling.availability(tmgrId, s.teacherId);
-    expect(av.windows).toHaveLength(6);
-    expect(av.windows[0]).toMatchObject({ start: '14:00', end: '18:00' });
+    // Shift hours are informational: no availability is written (owner, 2026-12-08).
+    expect((await scheduling.availability(tmgrId, s.teacherId)).windows).toHaveLength(0);
+    expect(await code(patterns.setPattern(tmgrId, s.teacherId, { category: 'part_shift', timezone: TZ, validFrom: today, applyToAvailability: true })))
+      .toBe(CommErrorCode.VALIDATION);
   });
 
   it('a change closes the pattern in force; one that began the same day is replaced; a past or earlier start is refused', async () => {
@@ -624,16 +612,14 @@ describe('changing a shift and a color', () => {
     expect(rows[0].n).toBe(3);
   });
 
-  it('a shift and its bookable hours commit together: when the hours are refused, nothing is written', async () => {
-    // A weekly lesson in another zone: PD-11 refuses bookable hours in Cairo.
+  it('a shift is saved with no check against the teacher\'s weekly lessons: shift hours never touch booking', async () => {
     await g.prisma.$executeRawUnsafe(
       `insert into chat.learner_schedule_slot (organization_id, learner_id, teacher_id, weekday, start_minute, duration_minutes, timezone, valid_from, created_by)
        values (chat.default_organization_id(), $1::uuid, $2::uuid, 1, 1020, 30, 'Asia/Riyadh', '2026-09-01', $3::uuid)`,
       s.learnerId, s.teacherId, tmgrId,
     );
-    expect(await code(patterns.setPattern(tmgrId, s.teacherId, { category: 'full_shift', timezone: TZ, validFrom: await academyDay() })))
-      .toBe(CommErrorCode.LESSON_STATE);
-    expect(await g.prisma.$queryRawUnsafe<unknown[]>(`select 1 from chat.teacher_work_pattern where teacher_id = $1::uuid`, s.teacherId)).toHaveLength(0);
+    await patterns.setPattern(tmgrId, s.teacherId, { category: 'full_shift', timezone: TZ, validFrom: await academyDay() });
+    expect(await g.prisma.$queryRawUnsafe<unknown[]>(`select 1 from chat.teacher_work_pattern where teacher_id = $1::uuid`, s.teacherId)).toHaveLength(1);
     expect(await g.prisma.$queryRawUnsafe<unknown[]>(`select 1 from chat.teacher_availability where teacher_id = $1::uuid`, s.teacherId)).toHaveLength(0);
   });
 

@@ -42,6 +42,15 @@ describe('SlotPicker', () => {
     expect(screen.getByText('Times shown in Cairo time')).toBeInTheDocument()
   })
 
+  it('also shows each time on the family\'s own clock when it differs (a 3 am slot for a family abroad)', () => {
+    // 01:00 Cairo (UTC+2) on Tue 3 Nov = 15:00 Mon in Los Angeles (UTC-8).
+    renderWithProviders(<SlotPicker slots={['2026-11-02T23:00:00Z']} value={null} onChange={() => undefined} label="Free time" familyZone="America/Los_Angeles" />)
+    const chip = within(screen.getByRole('radiogroup', { name: 'Morning' })).getByRole('radio')
+    expect(chip.textContent).toContain('01:00')
+    expect(chip.textContent).toMatch(/Los Angeles|Pacific/)
+    expect(chip.textContent).toContain('15:00')
+  })
+
   it('one click picks a time and shows it chosen; another day shows its own times', async () => {
     const onPick = vi.fn()
     renderWithProviders(<Harness onPick={onPick} />)

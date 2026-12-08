@@ -75,8 +75,8 @@ export const TR = {
     ar: 'لا يوجد وقت فارغ لدى هذا المعلم في الأسابيع القادمة (أو لم تُسجّل ساعات عمله).',
   },
   noSlotsNoHours: {
-    en: "This teacher has no working hours recorded, so there is nothing to book. Set them under Teachers > Schedules (Working hours), then come back.",
-    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم، فلا وقت متاح للحجز. حدّدها من المعلمون > الجداول (ساعات العمل) ثم عُد.',
+    en: "This teacher has no working hours recorded and no work pattern in force, so there is nothing to book. Give her a work pattern or set her working hours under Teachers > Schedules, then come back.",
+    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم ولا يوجد نمط عمل ساري، فلا وقت متاح للحجز. حدّد له نمط عمل أو ساعات عمل من المعلمون > الجداول ثم عُد.',
   },
   noSlotsBookedUp: {
     en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.',
@@ -207,10 +207,6 @@ export const TR = {
   teacherNotReady: {
     en: 'This teacher’s set-up is not finished. Students are allowed; this is a warning.',
     ar: 'تجهيز هذا المعلم لم يكتمل. إسناد الطلاب مسموح؛ هذا تنبيه فقط.',
-  },
-  teacherManagerCovers: {
-    en: 'The Teachers Manager covers this teacher until a supervisor is set.',
-    ar: 'مدير قسم المعلمين مسؤول عن هذا المعلم حتى يُعيَّن له مشرف.',
   },
   packagePrice: { en: 'Package price', ar: 'سعر الباقة' },
   lessonPrice: { en: 'Price per lesson', ar: 'سعر الحصة' },

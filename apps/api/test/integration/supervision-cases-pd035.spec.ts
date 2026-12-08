@@ -53,8 +53,6 @@ async function code(p: Promise<unknown>): Promise<string> {
   throw new Error('expected a refusal, got success');
 }
 
-const strict = (on: boolean) =>
-  g.prisma.$executeRaw`UPDATE chat.config SET value = ${JSON.stringify(on)}::jsonb WHERE key = 'teacher_supervisor.strict_scope'`;
 const outbox = async (type: string) =>
   (await g.prisma.outboxEvent.findMany({ where: { type }, orderBy: { createdAt: 'asc' } })).map((r) => r.payload as Record<string, unknown>);
 const events = async (caseId: string) =>
@@ -67,13 +65,11 @@ beforeAll(async () => {
   await g.prisma.$connect();
 });
 afterAll(async () => {
-  await strict(false);
   await truncate(g.prisma);
   await g.prisma.$disconnect();
 });
 beforeEach(async () => {
   await truncate(g.prisma);
-  await strict(false);
   s = await seed(g.prisma);
   g.coverage.onDutyId = s.ownerId;
   [tmgr, tsupA, tsupB, sa] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -95,10 +91,6 @@ beforeEach(async () => {
        ($1::uuid, chat.default_organization_id(), $3::uuid, 'supervisor'), ($2::uuid, chat.default_organization_id(), $3::uuid, 'supervisor')`,
     tsupA, tsupB, dept,
   );
-  await g.prisma.$executeRawUnsafe(
-    `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id) values ($1::uuid, chat.default_organization_id(), $2::uuid)`,
-    s.teacherId, tsupA,
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -119,11 +111,8 @@ describe('opening a case', () => {
     expect(await outbox('case.opened')).toEqual([expect.objectContaining({ caseId: c.id, ownerId: tmgr, openedBy: tsupA })]);
   });
 
-  it('under strict scope only about their own teacher; another teacher reads as not found', async () => {
-    await strict(true);
+  it('every member of the Teachers department may open a case about any teacher (a teacher has no single supervisor)', async () => {
     expect((await teacherCase(tsupA)).owner?.id).toBe(tmgr);
-    expect(await code(teacherCase(tsupB))).toBe(CommErrorCode.CASE_NOT_FOUND);
-    await strict(false);
     expect((await teacherCase(tsupB)).openedBy.id).toBe(tsupB);
   });
 
@@ -156,8 +145,8 @@ describe('opening a case', () => {
     const c = await cases.open(tsupA, { subject: { kind: 'feedback', id: fb }, target: 'teachers', title: 'parent unhappy' });
     expect(c).toMatchObject({ subject: { kind: 'feedback', id: fb }, teacher: { id: s.teacherId }, learner: { id: s.learnerId } });
     expect(JSON.stringify(c)).not.toContain('started late');
-    await strict(true);
-    expect(await code(cases.open(tsupB, { subject: { kind: 'feedback', id: fb }, target: 'teachers', title: 'x' }))).toBe(CommErrorCode.CASE_NOT_FOUND);
+    // Any member of the Teachers department may open about it.
+    expect((await cases.open(tsupB, { subject: { kind: 'feedback', id: fb }, target: 'teachers', title: 'x' })).openedBy.id).toBe(tsupB);
   });
 
   it('refuses a bad request: no title, an unknown target, a past due date', async () => {
@@ -269,17 +258,16 @@ describe('the database keeps the record', () => {
 // ---------------------------------------------------------------------------
 
 describe('R1. an owner stands to the subject in the target department\'s own terms', () => {
-  it('under strict scope a Teachers case is owned only by someone whose scope covers the teacher', async () => {
+  it('a Teachers case may be owned by any member of the Teachers department, the database agreeing', async () => {
     const c = await teacherCase(tsupA);
-    await strict(true);
-    expect(await code(cases.assign(tmgr, c.id, { ownerId: tsupB }))).toBe(CommErrorCode.CASE_INVALID);
-    expect((await cases.owners(tmgr, c.id)).owners.map((o) => o.id).sort()).toEqual([tmgr, tsupA].sort());
-    expect((await cases.assign(tmgr, c.id, { ownerId: tsupA })).owner?.id).toBe(tsupA);
-    // The database refuses it too.
+    expect((await cases.assign(tmgr, c.id, { ownerId: tsupB })).owner?.id).toBe(tsupB);
+    expect((await cases.owners(tmgr, c.id)).owners.map((o) => o.id).sort()).toEqual([tmgr, tsupA, tsupB].sort());
+    // Someone outside the department is refused, by the service and by the database.
+    expect(await code(cases.assign(tmgr, c.id, { ownerId: s.ownerId }))).toBe(CommErrorCode.CASE_INVALID);
     await expect(
       g.prisma.$transaction([
         g.prisma.$executeRawUnsafe(`select set_config('chat.case_actor', $1, true)`, tmgr),
-        g.prisma.$executeRawUnsafe(`update chat.supervision_case set owner_id = $1::uuid where id = $2::uuid`, tsupB, c.id),
+        g.prisma.$executeRawUnsafe(`update chat.supervision_case set owner_id = $1::uuid where id = $2::uuid`, s.ownerId, c.id),
       ]),
     ).rejects.toThrow(/target department/);
   });
@@ -292,14 +280,11 @@ describe('R1. an owner stands to the subject in the target department\'s own ter
 });
 
 describe('R2. standing is live, never frozen at open or assign', () => {
-  it('an owner whose scope narrowed loses the case; the manager keeps it', async () => {
+  it('an owner who is a member of the Teachers department keeps the case; the manager too', async () => {
     const c = await teacherCase(tsupA);
     await cases.assign(tmgr, c.id, { ownerId: tsupB }); // department-wide: allowed
     expect((await cases.get(tsupB, c.id)).canAct).toBe(true);
-    await strict(true);
-    expect(await code(cases.get(tsupB, c.id))).toBe(CommErrorCode.CASE_NOT_FOUND);
-    expect(await code(cases.note(tsupB, c.id, { note: 'x' }))).toBe(CommErrorCode.CASE_NOT_FOUND);
-    expect((await cases.list(tsupB, { tab: 'mine' })).cases).toEqual([]);
+    expect((await cases.list(tsupB, { tab: 'mine' })).cases.map((x) => x.id)).toEqual([c.id]);
     expect((await cases.get(tmgr, c.id)).canAct).toBe(true);
   });
 
@@ -308,14 +293,6 @@ describe('R2. standing is live, never frozen at open or assign', () => {
     await cases.assign(tmgr, c.id, { ownerId: tsupB });
     await g.prisma.$executeRaw`DELETE FROM chat.department_member WHERE staff_id = ${tsupB}::uuid`;
     expect(await code(cases.get(tsupB, c.id))).toBe(CommErrorCode.CASE_NOT_FOUND);
-  });
-
-  it('an opener who lost scope on the subject no longer sees the case', async () => {
-    const c = await teacherCase(tsupB); // department-wide: tsupB may open about tsupA's teacher
-    expect((await cases.get(tsupB, c.id)).id).toBe(c.id);
-    await strict(true);
-    expect(await code(cases.get(tsupB, c.id))).toBe(CommErrorCode.CASE_NOT_FOUND);
-    expect((await cases.list(tsupB, { tab: 'opened' })).cases).toEqual([]);
   });
 });
 

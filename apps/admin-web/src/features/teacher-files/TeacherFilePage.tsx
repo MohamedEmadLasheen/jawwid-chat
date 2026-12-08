@@ -10,8 +10,6 @@ import { Menu, type MenuItem } from '@/shared/components/Menu'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { RecordCallout, RecordHighlights, RecordIdentity, useRecordCallout, type FileTab } from './RecordHead'
 import { QueryBoundary } from '@/shared/components/States'
-import { SearchableSelect } from '@/shared/components/SearchableSelect'
-import { useAssignTeacher, useTeacherAssignments } from '@/features/organization/hooks'
 import type { Complaint, EntryBrief, TeacherFile, TeacherHistoryEvent, TeacherSetup } from './api'
 import { HISTORY_ACTION, T, useCopy } from './copy'
 import { useCalendarDate } from './calendar'
@@ -288,7 +286,6 @@ function Section({
 
 const SETUP_STEPS = [
   ['signedIn', T.stepSignedIn],
-  ['supervisor', T.stepSupervisor],
   ['contact', T.stepContact],
   ['payTerms', T.stepPayTerms],
   ['payoutAccount', T.stepPayoutAccount],
@@ -333,13 +330,10 @@ function SetupChecklist({ file, onEdit, onTab }: { file: TeacherFile; onEdit: ()
 }
 
 /**
- * Each open step says how to finish it, where the person is: the supervisor is picked right here (the
- * Teachers manager and the super admin); the rest open the place where they are set.
+ * Each open step says how to finish it, where the person is: it opens the place where it is set.
  */
 function SetupStepAction({ step, file, onEdit, onTab }: { step: keyof TeacherSetup; file: TeacherFile; onEdit: () => void; onTab: (t: FileTab) => void }) {
   const tx = useCopy()
-  const assignments = useTeacherAssignments(step === 'supervisor')
-  const assign = useAssignTeacher()
   const toEmployment = () => document.getElementById('tf-employment-anchor')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   const go = (label: string, fn: () => void) => (
     <button type="button" className="btn btn--sm" onClick={fn}>
@@ -347,25 +341,6 @@ function SetupStepAction({ step, file, onEdit, onTab }: { step: keyof TeacherSet
     </button>
   )
   switch (step) {
-    case 'supervisor': {
-      const supervisors = assignments.data?.supervisors
-      if (!supervisors) return <span className="tf-setup__state">{tx(T.stepSupervisorAsk)}</span>
-      return (
-        <SearchableSelect
-          clearable={false}
-          className="select"
-          aria-label={tx(T.stepSupervisorPick)}
-          value=""
-          disabled={assign.isPending}
-          onValueChange={(v) => v && assign.mutate({ teacherId: file.teacher.id, supervisorId: v })}
-        >
-          <option value="">{tx(T.stepSupervisorPick)}</option>
-          {supervisors.map((x) => (
-            <option key={x.id} value={x.id}>{x.name}</option>
-          ))}
-        </SearchableSelect>
-      )
-    }
     case 'contact':
       return file.access.canEditPersonal ? go(tx(T.stepGoEdit), onEdit) : null
     case 'payTerms':

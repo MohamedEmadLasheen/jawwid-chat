@@ -203,7 +203,6 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /org/departments/:departmentId/members': 'organization setup by staff; not content families see',
   'POST /org/learners/:learnerId/supervisor': 'organization setup by staff; not content families see',
   'POST /org/staff/:id/calendar-color': 'organization setup by staff; not content families see',
-  'POST /org/teachers/:teacherId/supervisor': 'organization setup by staff; not content families see',
   'POST /parent-feedback/:id/take': 'staff take a feedback item; adds no content',
   'POST /parent-notices/:key/acknowledge': 'the PD-48 notice acknowledgement; never gated (§7.4)',
   'POST /parent-profiles/:contactId': 'staff edit a parent’s record',

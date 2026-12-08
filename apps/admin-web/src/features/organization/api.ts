@@ -78,26 +78,6 @@ export interface NewFamilyGroup {
   title?: string
 }
 
-/** PD-35: a teacher and their supervisor in the Teachers department. */
-export interface TeacherAssignment {
-  id: string
-  name: string
-  isActive: boolean
-  /** isActive false: they were deactivated or left the department, so the teacher counts as unassigned. */
-  supervisor: { id: string; name: string; isActive: boolean } | null
-  assignedAt: string | null
-}
-
-export interface TeacherAssignments {
-  /** TEACHER_SUPERVISOR_STRICT_SCOPE on this deployment: supervisors work on their own teachers only. */
-  strictScope: boolean
-  /** Active teachers with no (live) supervisor. */
-  unassigned: number
-  teachers: TeacherAssignment[]
-  /** The Teachers department's primary supervisors. */
-  supervisors: Array<{ id: string; name: string }>
-}
-
 /** PD-33: a supervisor away, a backup covering, as GET/POST /org/covers return it. */
 export interface Cover {
   id: string
@@ -182,10 +162,6 @@ export const orgApi = {
   endBackup: (id: string, body: { reason: string }) => api.post(`/org/backups/${encodeURIComponent(id)}/end`, body),
   groupCandidates: () => api.get<{ families: CandidateFamily[] }>('/org/group-candidates'),
   createFamilyGroup: (body: NewFamilyGroup) => api.post<ChatConversation>('/conversations/family-group', body),
-  /** PD-35: the Teachers Manager's and the super admin's. */
-  teacherAssignments: () => api.get<TeacherAssignments>('/org/teacher-assignments'),
-  assignTeacher: (teacherId: string, supervisorId: string | null) =>
-    api.post<{ teacherId: string; supervisorId: string | null }>(`/org/teachers/${encodeURIComponent(teacherId)}/supervisor`, { supervisorId }),
   // PD-33 "Hand over to backup"
   coverPreview: (supervisorId: string, backupId?: string) =>
     api.get<CoverPreview>(
@@ -202,7 +178,6 @@ export const orgKeys = {
   structure: ['org', 'structure'] as const,
   learners: ['org', 'learners'] as const,
   candidates: ['org', 'group-candidates'] as const,
-  teacherAssignments: ['org', 'teacher-assignments'] as const,
   covers: ['org', 'covers'] as const,
   myCover: ['org', 'my-cover'] as const,
   coverPreview: (supervisorId: string, backupId: string) => ['org', 'cover-preview', supervisorId, backupId] as const,

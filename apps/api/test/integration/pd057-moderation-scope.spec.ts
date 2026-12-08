@@ -244,28 +244,23 @@ afterAll(async () => {
 // ---------------------------------------------------------------------------
 
 describe('§3: a report\'s departments, worked out when it is filed', () => {
-  it('a teacher: their PD-35 supervisor\'s departments, else Teachers; written on the report', async () => {
+  it('a teacher: always the Teachers department (no single supervisor); written on the report', async () => {
     const group = groupOf(0);
     const teacherId = group.teacherIds[0]!;
     expect(await reportDepartments(g.prisma, { kind: 'teacher', id: teacherId })).toEqual([m.departments.teachers]);
 
-    // It is the supervisor's departments that count: with the database's PD-35
-    // rule set aside (in a rolled-back transaction), an Operations supervisor
-    // gives Operations, and no supervisor at all the Teachers department.
+    // A teacher has no single supervisor: a legacy assignment row to an Operations supervisor changes nothing.
     const rollback = new Error('rollback');
     await g.prisma
       .$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
         await tx.$executeRaw`UPDATE chat.teacher_supervisor_assignment SET supervisor_id = ${m.supervisors[0]!.id}::uuid WHERE teacher_id = ${teacherId}::uuid`;
-        expect(await reportDepartments(tx, { kind: 'teacher', id: teacherId })).toEqual([m.departments.operations]);
-        await tx.$executeRaw`DELETE FROM chat.teacher_supervisor_assignment WHERE teacher_id = ${teacherId}::uuid`;
         expect(await reportDepartments(tx, { kind: 'teacher', id: teacherId })).toEqual([m.departments.teachers]);
         throw rollback;
       })
       .catch((e) => {
         if (e !== rollback) throw e;
       });
-    expect(await reportDepartments(g.prisma, { kind: 'teacher', id: teacherId })).toEqual([m.departments.teachers]);
 
     const messageId = await post(group.conversationId, 'teacher', teacherId, 'Departments: teacher.');
     const r = await (await as(family(0).parent.subject)).post('/reports', { targetKind: 'message', messageId, reason: 'harassment' });

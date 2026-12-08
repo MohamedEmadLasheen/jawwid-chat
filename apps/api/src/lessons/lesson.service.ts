@@ -439,7 +439,7 @@ export class LessonService {
            WHERE s.organization_id = ${actor.organizationId}::uuid AND s.status = 'active' AND s.kind = 'temporary'
              AND s.return_on - ${Number(await this.config.get('lesson.return_notice_days'))}::int
                  <= (now() AT TIME ZONE coalesce(
-                      (SELECT a.timezone FROM chat.teacher_availability a WHERE a.teacher_id = l.teacher_id LIMIT 1),
+                      chat.teacher_zone(l.teacher_id),
                       ${DEFAULT_ZONE}))::date
            ORDER BY s.return_on`
       ).filter((r) => ours(r.teacher_id)).map((r) => ({
@@ -1449,7 +1449,7 @@ export class LessonService {
                SELECT 1 FROM chat.teacher_day_off o
                 WHERE o.teacher_id = ${teacherId}::uuid
                   AND o.day = (${startsAt}::timestamptz AT TIME ZONE coalesce(
-                        (SELECT a.timezone FROM chat.teacher_availability a WHERE a.teacher_id = ${teacherId}::uuid LIMIT 1),
+                        chat.teacher_zone(${teacherId}::uuid),
                         (SELECT c.value #>> '{}' FROM chat.config c WHERE c.key = 'schedule.timezone'),
                         'Africa/Cairo'))::date
              ) AS day_off`;

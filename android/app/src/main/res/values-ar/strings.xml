@@ -6,6 +6,8 @@
     <!-- Store blocker S-05: the push notifications a closed app shows (JawwidPush.kt). -->
     <string name="channel_calls">المكالمات</string>
     <string name="channel_calls_description">المكالمات الصوتية الواردة</string>
+    <string name="channel_calls_quiet">المكالمات (والتطبيق مفتوح)</string>
+    <string name="channel_calls_quiet_description">تنبيه صامت للمكالمة الواردة أثناء فتح التطبيق، ويرنّ التطبيق نفسه</string>
     <string name="channel_messages">الرسائل</string>
     <string name="channel_messages_description">الرسائل الجديدة في محادثاتك</string>
     <string name="call_incoming">مكالمة واردة</string>

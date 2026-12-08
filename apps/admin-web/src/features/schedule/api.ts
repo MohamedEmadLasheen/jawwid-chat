@@ -175,7 +175,6 @@ export interface SetWorkPattern {
   validFrom: string
   windows?: ShiftWindow[]
   reason?: string
-  applyToAvailability?: boolean
 }
 
 /** The query string every read takes: from/to days plus the filters (calendar-filters.ts). */

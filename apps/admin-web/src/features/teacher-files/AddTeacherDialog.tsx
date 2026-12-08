@@ -1,39 +1,32 @@
 import { FirstLoginGuide } from '@/features/staff-accounts/FirstLoginGuide'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ApiError } from '@/core/api/errors'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
-import type { AddedTeacher, FirstLogin, TeacherOnboardingOffer } from './api'
+import type { AddedTeacher, FirstLogin } from './api'
 import { T, describeError, useCopy } from './copy'
 import { Field } from '@/shared/components/Field'
 import { useAddTeacher, useGiveSignIn } from './hooks'
-import { SearchableSelect } from '@/shared/components/SearchableSelect'
 
 /**
- * PD-43: add a teacher. The supervisor choice is the server's (GET
- * /teacher-files `onboarding`): a picker of primary supervisors, or none, for
- * the Teachers manager and the super admin; "Me" or no supervisor for a
- * teacher supervisor (owner N1). On success the first sign-in code is shown
+ * PD-43: add a teacher. A teacher has no single supervisor: the whole Teachers
+ * department reaches her, so the form names none. On success the first sign-in code is shown
  * ONCE, in its own dialog, and is gone when that closes. While the server is
  * answering the dialog cannot be closed: closing then would lose the code.
  */
 export function AddTeacherDialog({
-  offer,
   basePath,
   onClose,
 }: {
-  offer: TeacherOnboardingOffer
   basePath: string
   onClose: () => void
 }) {
   const tx = useCopy()
   const add = useAddTeacher()
-  const supervisorId = useId()
   // One id per form: a double submit replays the same teacher (chat.create_teacher).
   const [teacherId] = useState(() => crypto.randomUUID())
   const [form, setForm] = useState({ name: '', email: '', phone: '', joinedOn: '' })
-  const [supervisor, setSupervisor] = useState<string>(offer.supervisorChoice === 'self_or_none' ? 'self' : '')
   const [touched, setTouched] = useState(false)
   const [added, setAdded] = useState<AddedTeacher | null>(null)
   // TEACHER-002: `disabled` lands only after a re-render, so a double click sent two
@@ -67,7 +60,6 @@ export function AddTeacherDialog({
         email: form.email.trim(),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.joinedOn ? { joinedOn: form.joinedOn } : {}),
-        supervisorId: supervisor === '' ? null : supervisor,
         ...(confirmSimilarName ? { confirmSimilarName: true } : {}),
       },
       {
@@ -97,34 +89,6 @@ export function AddTeacherDialog({
       <p className="field__hint">{tx(T.signInHint)}</p>
       <Field label={tx(T.phoneOptional)} type="tel" value={form.phone} onChange={set('phone')} />
       <Field label={tx(T.joinedOnOptional)} type="date" value={form.joinedOn} onChange={set('joinedOn')} />
-
-      {offer.supervisorChoice === 'any' ? (
-        <div className="field">
-          <label className="field__label" htmlFor={supervisorId}>
-            {tx(T.supervisor)}
-          </label>
-          <SearchableSelect id={supervisorId} className="input" value={supervisor} onValueChange={(v) => setSupervisor(v)}>
-            <option value="">{tx(T.noSupervisorYet)}</option>
-            {offer.supervisors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </SearchableSelect>
-          {supervisor === '' && <span className="field__hint">{tx(T.unsupervisedNote)}</span>}
-        </div>
-      ) : (
-        <fieldset className="field">
-          <legend className="field__label">{tx(T.supervisor)}</legend>
-          {(['self', ''] as const).map((value) => (
-            <label key={value || 'none'} className="tf-radio">
-              <input type="radio" name={supervisorId} checked={supervisor === value} onChange={() => setSupervisor(value)} />
-              {tx(value === 'self' ? T.me : T.noSupervisorYet)}
-            </label>
-          ))}
-          {supervisor === '' && <span className="field__hint">{tx(T.selfNoneNote)}</span>}
-        </fieldset>
-      )}
 
       {isSimilarName(add.error) ? (
         <SimilarNameWarning error={add.error} basePath={basePath} pending={add.isPending} onAddAnyway={() => submit(true)} />

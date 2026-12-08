@@ -95,11 +95,10 @@ export class RewardService {
    * learner's family, or staff who supervise the teacher; anyone else is told
    * there is no such lesson.
    *
-   * Staff reach is ALWAYS strict -- the teachers they supervise (PD-35's
-   * chat.staff_supervised_teacher_ids: their assignments, a backup's, the
-   * Teachers manager's and the super admin's whole organization) -- whatever
-   * TEACHER_SUPERVISOR_STRICT_SCOPE says: a child's rewards are read on least
-   * privilege, never department-wide.
+   * Staff reach is narrow: the Teachers manager and the super admin (a teacher
+   * has no single supervisor, and a child's rewards are read on least privilege,
+   * never by the whole Teachers department). The same rule as the table's RLS
+   * (chat.may_read_learner_rewards).
    */
   async forLesson(actorId: string, lessonId: string): Promise<LessonRewards> {
     if (!(await this.config.get('rewards.enabled'))) throw notFound();
@@ -118,7 +117,7 @@ export class RewardService {
       allowed = c?.ok === true;
     } else if (actor.kind === 'staff') {
       const [c] = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
-        select ${l.teacher_id}::uuid in (select chat.staff_supervised_teacher_ids(${actor.actorId}::uuid)) as ok`;
+        select chat.staff_teacher_scope(${actor.actorId}::uuid, ${l.teacher_id}::uuid) in ('super_admin', 'manager') as ok`;
       allowed = c?.ok === true;
     }
     if (!allowed) throw notFound();

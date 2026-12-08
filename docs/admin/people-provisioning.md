@@ -45,7 +45,7 @@ length stays **4 characters for everyone** (owner decision 2026-10-27, re-confir
 - **Close (anonymise).** The super admin only. Personal data goes (name becomes "Deleted user", e-mail freed for reuse,
   password, photo, profile, devices, department placement, role grants); the account and staff rows, payments, the audit
   trail and sent messages stay. A person who still holds work is refused with each thing named: a department seat
-  (`department_manager`), children (`supervised_children`), teachers (`supervised_teachers`), families as Sales owner
+  (`department_manager`), children (`supervised_children`), families as Sales owner
   (`sales_owned_families`), backup links in force (`backup_links`). Hand those over first.
   - Staff: `POST /admin/staff-accounts/:staffId/erase` → `chat.erase_staff_account`.
   - Teachers: `POST /teacher-files/:teacherId/deletion-request/erase`, the same gate as the teacher's own deletion
@@ -98,7 +98,7 @@ closing (anonymising) accounts, naming a department's manager, and any power acr
 
 **Not done, and why.** (1) The delegable set (the ~11 keys a manager may grant a specialist) is unchanged: a key becomes
 delegable only after its service rule is verified for a specialist who holds no children. (2) Teachers supervisors assign
-teachers one by one (`POST /org/teachers/:teacherId/supervisor`); the book handover is Operations'. (3) A temporary
+teachers need no handover: the whole Teachers department reaches every teacher; the book handover is Operations'. (3) A temporary
 handover is taken back by hand; nothing returns by itself on the due date.
 
 Tests: `apps/api/test/integration/manager-runs-department-e2e.spec.ts` (4 supervisors × 50 families, 2 substitutes, a

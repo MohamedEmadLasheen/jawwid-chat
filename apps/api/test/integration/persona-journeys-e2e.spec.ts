@@ -398,7 +398,7 @@ describe('2. parents: three children, two children, one child', () => {
     const group = await g.conversations.ensureStudentGroup(learnerId, opsSup.staffId!);
     const before = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
     expect(before.schedule).toEqual([]);
-    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30 }]);
+    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30, reason: expect.stringMatching(/no working hours yet/) }]);
 
     // The teacher enters their hours: the kept time becomes the child's regular time, by itself.
     const saved = await as(lateTeacher, 'POST', '/teachers/me/availability', { timezone: 'Africa/Cairo', windows: ALL_WEEK });
@@ -510,7 +510,7 @@ describe('6. THE TRIAL PICKER shows real bookable times for hours entered by eve
     await pickerOffersAndSaves(t, who);
   });
 
-  it('a FIRST shift starting on a later day also becomes the bookable hours (it used to leave the picker empty)', async () => {
+  it('a FIRST shift starting on a later day leaves the picker offering every day, all day (shift hours never bound booking)', async () => {
     const t = await none('picker-future-shift');
     const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     const set = await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later });

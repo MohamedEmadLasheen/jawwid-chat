@@ -224,9 +224,9 @@ describe('Trial lessons, as Sales', () => {
     on('GET', /\/trials\/teachers$/, () =>
       json({
         teachers: [
-          { id: 't-1', name: 'Teacher One', readiness: { setupIncomplete: false, notSignedIn: false, noSupervisor: false, loginSuspended: false } },
-          { id: 't-2', name: 'Teacher Two', readiness: { setupIncomplete: true, notSignedIn: false, noSupervisor: true, loginSuspended: false } },
-          { id: 't-3', name: 'Teacher Three', readiness: { setupIncomplete: true, notSignedIn: false, noSupervisor: false, loginSuspended: false } },
+          { id: 't-1', name: 'Teacher One', readiness: { setupIncomplete: false, notSignedIn: false, loginSuspended: false } },
+          { id: 't-2', name: 'Teacher Two', readiness: { setupIncomplete: true, notSignedIn: false, loginSuspended: false } },
+          { id: 't-3', name: 'Teacher Three', readiness: { setupIncomplete: true, notSignedIn: false, loginSuspended: false } },
         ],
       }),
     )
@@ -240,12 +240,12 @@ describe('Trial lessons, as Sales', () => {
     await waitFor(async () => expect(await optionsOf(userEvent, select)).toHaveLength(4))
     const labels = (await optionsOf(userEvent, select)).map((o) => o.label)
     expect(labels).toContain('Teacher One')
-    expect(labels).toContain('Teacher Two — Setup incomplete · No supervisor')
+    expect(labels).toContain('Teacher Two — Setup incomplete')
     await chooseOption(userEvent, select, 't-2')
     expect(select).toHaveAttribute('data-value', 't-2')
     expect(within(child).getByText('This teacher’s set-up is not finished. Students are allowed; this is a warning.')).toBeInTheDocument()
-    // No supervisor: who covers them (plan §3.7).
-    expect(within(child).getByText('The Teachers Manager covers this teacher until a supervisor is set.')).toBeInTheDocument()
+    // A teacher has no single supervisor, so there is no "who covers them" line.
+    expect(within(child).queryByText(/Teachers Manager covers/)).not.toBeInTheDocument()
     await chooseOption(userEvent, select, 't-3')
     expect(within(child).getByText('This teacher’s set-up is not finished. Students are allowed; this is a warning.')).toBeInTheDocument()
     expect(within(child).queryByText('The Teachers Manager covers this teacher until a supervisor is set.')).not.toBeInTheDocument()

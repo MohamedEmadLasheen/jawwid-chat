@@ -497,23 +497,24 @@ describe('the shift, in the Teacher File', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit)?.method === 'POST')).toBe(true))
     const [, init] = fetchMock.mock.calls.find(([, i]) => (i as RequestInit)?.method === 'POST')!
     const body = JSON.parse(String((init as RequestInit).body))
-    expect(body).toMatchObject({ category: 'part_shift', timezone: 'Africa/Cairo', validFrom: '2026-11-01', applyToAvailability: true })
+    expect(body).toMatchObject({ category: 'part_shift', timezone: 'Africa/Cairo', validFrom: '2026-11-01' })
+    expect(body).not.toHaveProperty('applyToAvailability')
     expect(body.windows).toHaveLength(6)
     expect(body.windows[0]).toEqual({ weekday: 6, start: '14:00', end: '18:00' })
   })
 
-  it('a shift starting later offers no choice and sends none: the server decides (it applies only for a teacher with no bookable hours yet)', async () => {
+  it('shift hours are informational: no option makes them bookable hours, and none is ever sent', async () => {
     on('GET', /\/teachers\/t-1\/work-pattern$/, () => json(PATTERNS))
     on('POST', /\/teachers\/t-1\/work-pattern$/, () => json(PATTERNS, 201))
     renderWithProviders(<ShiftSection teacherId="t-1" />, { staff: manager })
     await userEvent.click(await screen.findByRole('button', { name: 'Change shift' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('checkbox', { name: /Also make these the bookable hours/ })).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Also make these the bookable hours/)).toBeNull()
+    expect(within(dialog).getByText(/never limit booking/)).toBeInTheDocument()
     const from = within(dialog).getByLabelText(/^From/) as HTMLInputElement
     expect(from).toHaveAttribute('min', '2026-11-01')
     await userEvent.clear(from)
     await userEvent.type(from, '2026-12-01')
-    expect(within(dialog).queryByRole('checkbox', { name: /Also make these the bookable hours/ })).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit)?.method === 'POST')).toBe(true))
     const [, init] = fetchMock.mock.calls.find(([, i]) => (i as RequestInit)?.method === 'POST')!

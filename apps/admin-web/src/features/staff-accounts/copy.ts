@@ -246,7 +246,6 @@ export const NOT_SET_UP: CountForms = {
 export const CLOSE_BLOCKED: Record<string, Pair> = {
   department_manager: { ar: 'يدير قسمًا', en: 'runs a department' },
   supervised_children: { ar: 'يشرف على أطفال', en: 'supervises children' },
-  supervised_teachers: { ar: 'يشرف على معلمين', en: 'supervises teachers' },
   sales_owned_families: { ar: 'مسؤول مبيعات عن أسر', en: 'owns families as Sales' },
   backup_links: { ar: 'له روابط بديل سارية', en: 'has substitute links in force' },
   }

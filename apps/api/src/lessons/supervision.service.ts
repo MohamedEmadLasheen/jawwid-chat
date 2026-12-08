@@ -172,8 +172,14 @@ export class SupervisionService {
   async bonus(actorId: string, teacherId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
     const scope = this.lessons.teacherScope;
-    // PD-52 PR-5: Sales records a grant, without an amount, about a child or trial in its reach.
-    if ((await scope.pageBasis(actor)) === null && (await scope.salesBasis(actor))) return this.salesBonus(actor, teacherId, body);
+    if ((await scope.pageBasis(actor)) === null) {
+      // A reward for a teacher may come from the follow-up team, Operations or Sales: any
+      // department manager enters one, about the teacher alone (the database backstop is
+      // chat.is_department_manager). An amount is payroll's, never this route's.
+      if (await this.isDepartmentManager(actor)) return this.managerBonus(actor, teacherId, body);
+      // PD-52 PR-5: Sales records a grant, without an amount, about a child or trial in its reach.
+      if (await scope.salesBasis(actor)) return this.salesBonus(actor, teacherId, body);
+    }
     const teacher = await this.supervisedTeacher(actor, teacherId, true);
     const reason = textField(body, 'reason', 2000, true) as string;
     const { entry, conversationId } = await this.lessons.write(() =>
@@ -215,6 +221,26 @@ export class SupervisionService {
       after: { entryId: entry.id }, reason,
     });
     return { entry, conversationId: chat.id };
+  }
+
+  private async isDepartmentManager(actor: Actor): Promise<boolean> {
+    if (actor.kind !== 'staff' || !actor.isActive || !actor.organizationId) return false;
+    const [r] = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+      select chat.is_department_manager(${actor.actorId}::uuid, ${actor.organizationId}::uuid) as ok`;
+    return r?.ok === true;
+  }
+
+  /** A department manager's reward for a teacher: the teacher alone, no amount, any teacher of the organization. */
+  private async managerBonus(actor: Actor, teacherId: string, body: Record<string, unknown>) {
+    if (!isUuid(teacherId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'teacher not found');
+    if (body.amount !== undefined && body.amount !== null) throw invalid('amount: a reward is recorded without an amount; pay is the super admin\'s');
+    const teacher = await this.prisma.teacher.findFirst({ where: { id: teacherId, organizationId: actor.organizationId } });
+    if (!teacher) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'teacher not found');
+    const reason = textField(body, 'reason', 2000, true) as string;
+    const { entry, conversationId } = await this.lessons.write(() =>
+      this.prisma.$transaction((tx) => this.bonusInTx(tx, actor, teacher, reason)),
+    );
+    return { id: entry.id, kind: entry.kind, conversationId };
   }
 
   /**

@@ -111,13 +111,10 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
   const [rows, setRows] = useState<Rows>(() =>
     current && current.category !== 'hourly' ? rowsFrom(current.windows) : rowsFromDefault(data.defaults.full_shift),
   )
-  const [apply, setApply] = useState(true)
   const [reason, setReason] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const save = useSetWorkPattern(teacherId)
   const shift = category !== 'hourly'
-  // Bookable hours change at once, so only a shift starting today carries them.
-  const startsToday = validFrom === (data.today ?? academyToday())
   /** The category's default shift (a part shift's for part, otherwise the full one). */
   const def = data.defaults[category === 'part_shift' ? 'part_shift' : 'full_shift']
 
@@ -139,7 +136,7 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
         timezone,
         validFrom,
         // A future shift sends no choice: the server also makes it the bookable hours when the teacher has none yet.
-        ...(shift ? { windows, ...(startsToday ? { applyToAvailability: apply } : {}) } : {}),
+        ...(shift ? { windows } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       },
       { onSuccess: onClose, onError: (e) => setProblem(describeScheduleError(e, locale)) },
@@ -210,16 +207,7 @@ function ShiftDialog({ teacherId, data, onClose }: { teacherId: string; data: Wo
       ) : (
         <p className="sc-hint">{tx(S.shiftHourly)}</p>
       )}
-      {shift && startsToday && (
-        <label className="sc-check field">
-          <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
-          <span>
-            {tx(S.applyToAvailability)}
-            <span className="field__hint"> {tx(S.applyHint)}</span>
-          </span>
-        </label>
-      )}
-      {shift && !startsToday && <p className="field__hint">{tx(S.applyLater)}</p>}
+      {shift && <p className="field__hint">{tx(S.informational)}</p>}
       <label className="field">
         <span className="field__label">{tx(S.reason)}</span>
         <textarea className="textarea" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />

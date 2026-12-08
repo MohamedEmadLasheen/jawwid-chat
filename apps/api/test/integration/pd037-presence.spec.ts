@@ -119,22 +119,21 @@ describe("PD-37 PresencePolicy: who may see a teacher, a parent", () => {
     expect([...a.withLastSeen].sort()).toEqual([x.superAdmin, x.teachersManager, x.teachersMember].sort());
   });
 
-  it("PD-35 strict scope ON: a teacher supervisor sees only the teachers assigned to them", async () => {
+  it("a teacher has no single supervisor: the old strict-scope switch and an assignment row narrow nothing", async () => {
     await g.prisma.$executeRawUnsafe(
       `insert into chat.teacher_supervisor_assignment (teacher_id, organization_id, supervisor_id)
        values ('${s.teacherId}'::uuid, chat.default_organization_id(), '${x.teachersMember}'::uuid)`,
     );
     await setStrict(true);
     try {
-      // Theirs: the supervisor, the Teachers Manager and the super admin see it.
-      const mine = await policy.audienceOf(await actor(s.teacherId));
-      expect([...mine.withLastSeen].sort()).toEqual([x.superAdmin, x.teachersManager, x.teachersMember].sort());
-      // Not theirs: the supervisor drops out; the manager and the super admin remain.
-      const other = await policy.audienceOf(await actor(s.newTeacherId));
-      expect([...other.withLastSeen].sort()).toEqual([x.superAdmin, x.teachersManager].sort());
+      // Every teacher is seen by the whole Teachers team (and the super admin), assigned or not.
+      for (const teacher of [s.teacherId, s.newTeacherId]) {
+        const a = await policy.audienceOf(await actor(teacher));
+        expect([...a.withLastSeen].sort()).toEqual([x.superAdmin, x.teachersManager, x.teachersMember].sort());
+      }
       // The read direction agrees.
       const seen = await policy.visibleTo(await actor(x.teachersMember), { staffIds: [], teacherIds: [s.teacherId, s.newTeacherId] });
-      expect([...seen.keys()]).toEqual([s.teacherId]);
+      expect([...seen.keys()].sort()).toEqual([s.teacherId, s.newTeacherId].sort());
     } finally {
       await setStrict(false);
     }

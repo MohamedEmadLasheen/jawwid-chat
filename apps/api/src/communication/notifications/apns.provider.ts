@@ -61,6 +61,9 @@ const PERMANENTLY_INVALID: ReadonlySet<string> = new Set([
   'TopicDisallowed',
 ]);
 
+/** How long APNs keeps a call's VoIP push for an unreachable device. */
+export const APNS_CALL_TTL_SECONDS = 45;
+
 export class ApnsPushProvider implements PushProvider {
   private readonly log = new Logger(ApnsPushProvider.name);
 
@@ -88,6 +91,12 @@ export class ApnsPushProvider implements PushProvider {
     notification.priority = 10;
 
     if (message.isVoip) {
+      // A ring is worthless once the call has stopped ringing (the server's ring
+      // timeout, 45 s), and a stale one is worse than none: Apple holds a push
+      // for an unreachable phone and delivers it when the phone returns, and a
+      // VoIP delivery MUST be reported to CallKit -- a ghost call on the lock
+      // screen minutes later. Same 45 s as the FCM TTL (fcm.provider.ts).
+      notification.expiry = Math.floor(Date.now() / 1000) + APNS_CALL_TTL_SECONDS;
       // NO ALERT, NO SOUND, NO BADGE. A PushKit payload is data the app is
       // woken to act on; anything user-visible here would be a second
       // notification beside the call screen.

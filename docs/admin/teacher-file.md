@@ -230,11 +230,10 @@ Teacher File that means:
 
 | Who | May add | Supervisor they may name |
 |---|---|---|
-| Super admin, Teachers Manager | yes | any primary teacher supervisor, or none |
-| A primary teacher supervisor | yes (owner Q1) | themselves (`"self"`) or none (owner N1) |
+| Super admin, Teachers Manager, any member of the Teachers department | yes | no supervisor is named: a teacher has none |
 | Anyone else | no (`COMM.TEACHER_ONBOARDING_DENIED`, 403) | — |
 
-**`POST /teachers`** (`teachers.create`) takes `{ id, name, email, phone?, joinedOn?, teachingMarket?, supervisorId?: uuid | "self" | null, note? }`. In ONE transaction it runs:
+**`POST /teachers`** (`teachers.create`) takes `{ id, name, email, phone?, joinedOn?, teachingMarket?, note? }`. In ONE transaction it runs:
 - `chat.create_teacher`: the provisioned login, the teacher, the Teacher File and the assignment;
 - the teacher's supervision chat;
 - a first sign-in code (72 h, five tries).
@@ -305,7 +304,7 @@ There is no `is_active`/`left_at` check on `chat.teacher`: PD-38 reads an inacti
 
 ### The set-up checklist
 
-`GET /teacher-files/:id` carries `setup`: `signedIn`, `supervisor`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (hourly teachers count as having it), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
+`GET /teacher-files/:id` carries `setup`: `signedIn`, `contact`, `payTerms`, `payoutAccount`, `leaveAllowance` (this academy year), `shift` (a current PD-38 pattern), `availability` (true exactly when a weekly time can be set -- `chat.teacher_bookable_windows`, 20261207130000: her availability windows if she has any, else the shift windows of the pattern in force, else, for an hourly pattern, every day all day in the pattern's zone, and never bounded by shift hours: shifts are internal planning and make-ups are booked outside them), `profile`, `payMatchesShift` (an hourly pattern with hourly pay, and the reverse), and `missing` (how many are not done). `GET /teacher-files` carries `setupMissing` per teacher. Read live from `chat.teacher_setup_state`, never stored, and never an amount.
 
 ### On the Admin Web
 
@@ -317,13 +316,13 @@ There is no `is_active`/`left_at` check on `chat.teacher`: PD-38 reads an inacti
 
 A dialog that shows a first sign-in code (Give sign-in, Reactivate) stays mounted when the reloaded file no longer offers its button, so the code survives the reload.
 
-### Where a teacher is picked, and unsupervised teachers (PD-43 §3.5-§3.7)
+### Where a teacher is picked (PD-43 §3.5-§3.7)
 
 Warnings only: every teacher stays pickable (owner Q5, "students allowed").
 
-- `GET /teachers/candidates` (Change teacher) and `GET /trials/teachers` (trial booking, the Sales subscription form) carry `readiness: { setupIncomplete, notSignedIn, noSupervisor, loginSuspended }` per teacher, from `apps/api/src/platform/teacher-readiness.ts` (`chat.teacher_setup_state` and the login's status). `loginSuspended` is a login suspended through Accounts (G8).
-- Change teacher shows the notes beside the name ("Setup incomplete · Not signed in yet · No supervisor", or "Login suspended"); the radio stays enabled. The subscription form puts them in the option's label, and once such a teacher is chosen says "This teacher's set-up is not finished. Students are allowed; this is a warning." -- and, for a teacher with no supervisor, "The Teachers Manager covers this teacher until a supervisor is set."
-- `GET /teacher-files` rows carry `unsupervised` (active, no live primary supervisor). Every reader sees a **No supervisor** badge; the Teachers Manager and the super admin also get an "{n} unsupervised" count, an **Unsupervised only** filter and an **Assign supervisor** link to Organization's Teachers & supervisors tab (`/organization?tab=teachers`, or `/admin/teams?tab=teachers` in the Admin Portal).
+- `GET /teachers/candidates` (Change teacher) and `GET /trials/teachers` (trial booking, the Sales subscription form) carry `readiness: { setupIncomplete, notSignedIn, loginSuspended }` per teacher, from `apps/api/src/platform/teacher-readiness.ts` (`chat.teacher_setup_state` and the login's status). `loginSuspended` is a login suspended through Accounts (G8).
+- Change teacher shows the notes beside the name ("Setup incomplete · Not signed in yet", or "Login suspended"); the radio stays enabled. The subscription form puts them in the option's label, and once such a teacher is chosen says "This teacher's set-up is not finished. Students are allowed; this is a warning." -- and, for a teacher with no supervisor, "The Teachers Manager covers this teacher until a supervisor is set."
+- `GET /teacher-files` rows no longer carry `unsupervised`: a teacher has no single supervisor, so there is no badge, count, filter or assign shortcut.
 - The offboard preview's students link to their page, where Change teacher is.
 
 ### Change sign-in e-mail (PD-43 §3.3)
@@ -351,7 +350,7 @@ PD-34 notifications, under Tasks, to the Teachers Manager (the super admin when 
 |---|---|---|
 | `teacher_duplicate_hidden` | a sign-in or contact is refused because it is on a teacher out of the adder's reach; the adder's answer is unchanged | the same, after the answer (its timing must not leak) |
 
-**A teacher without a supervisor is a task now** (PD-47 PR-6b, owner 2026-10-29, "Replace it"). The notices `teacher_added_unsupervised` and `teacher_supervisor_left` are no longer sent. Instead the Teachers Manager (else the super admin) gets one `teacher_unsupervised` task per stretch a teacher spends without a live supervisor: a teacher added with none, or whose supervisor left. It is announced once with `task_assigned`, and it is done when a supervisor is assigned. See `docs/product/pd047-tasks-plan.md` §3.6.
+**No teacher is without a supervisor (owner, 2026-12-07): a teacher has none.** Historical: PD-47 PR-6b (2026-10-29) replaced the notices with a `teacher_unsupervised` task; both are gone, and open tasks were withdrawn by migration `20261207140000`. The notices `teacher_added_unsupervised` and `teacher_supervisor_left` are no longer sent. Instead the Teachers Manager (else the super admin) gets one `teacher_unsupervised` task per stretch a teacher spends without a live supervisor: a teacher added with none, or whose supervisor left. It is announced once with `task_assigned`, and it is done when a supervisor is assigned. See `docs/product/pd047-tasks-plan.md` §3.6.
 
 ### Teacher history (PD-43 §4)
 
@@ -361,3 +360,11 @@ PD-34 notifications, under Tasks, to the Teachers Manager (the super admin when 
 - **Their login** (`entity 'account'`): `account.first_login_code_issued`, `account.activated`, `account.password_reset_issued`, `account.password_reset_completed`, `account.suspended`, `account.reactivated`. Session bookkeeping is left out.
 - Never a raw before/after: an audit row may hold an e-mail, a phone flag or a code id; the answer holds names only. `actor` is null when no staff member acted (the teacher's own first sign-in reads "By the teacher").
 - The Teacher File shows it as **Sign-in and status history**.
+
+## A reward for a teacher (2026-12-08)
+
+Any department manager (Teachers, Operations, Sales, follow-up) records a reward for any teacher of the organization: `POST /teachers/:id/bonus { reason }`, about the teacher alone, **no amount** (the amount stays the super admin's, `POST /teacher-files/:id/rewards`). The database backstop is `chat.is_department_manager` in the supervision-entry guard (20261207150000). A department *member* who is not a manager keeps the narrow rule (Sales: a child in its reach). A child's group seat is **not** widened: it stays with the Teachers manager and the super admin.
+
+## Times are offered in the family's own zone (2026-12-08)
+
+The free-time endpoints (`free-slots`, `schedule-options`, `move-slots`, `makeup-slots`, blocked slots) return `familyTimeZone` (the family's parents' latest zone, else null). Admin shows every offered time on the academy clock and, where the family's clock differs, beside it ("Tue 00:30 Riyadh time").

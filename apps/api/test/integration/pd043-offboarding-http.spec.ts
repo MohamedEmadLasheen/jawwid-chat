@@ -313,7 +313,6 @@ describe('5. the set-up checklist', () => {
     const file = await http(m.teachersManager.subject, 'GET', `/teacher-files/${id}`);
     expect(file.json.setup).toEqual({
       signedIn: false,
-      supervisor: true,
       contact: true,
       payTerms: false,
       payoutAccount: false,
@@ -342,15 +341,15 @@ describe('6. what the Teacher File offers', () => {
 });
 
 describe('7. readiness: where a teacher is picked (plan §3.5-§3.7), warnings only', () => {
-  const NOT_READY = { setupIncomplete: true, notSignedIn: true, noSupervisor: true, loginSuspended: false };
+  const NOT_READY = { setupIncomplete: true, notSignedIn: true, loginSuspended: false };
   const rowOf = async (subject: string, path: string, id: string) =>
     ((await http(subject, 'GET', path)).json.teachers as Array<{ id: string; readiness?: unknown; unsupervised?: boolean }>).find((t) => t.id === id);
 
-  it('the Teacher Files list marks an unsupervised teacher', async () => {
+  it('the Teacher Files list marks no teacher as unsupervised: a teacher has no single supervisor', async () => {
     const none = (await add(m.teachersManager.subject, { email: email('r') })).json.teacher.id as string;
-    const held = (await add(m.teachersManager.subject, { email: email('r'), supervisorId: m.teacherSupervisors[0]!.id })).json.teacher.id as string;
-    expect(await rowOf(m.teachersManager.subject, '/teacher-files', none)).toMatchObject({ unsupervised: true });
-    expect(await rowOf(m.teachersManager.subject, '/teacher-files', held)).toMatchObject({ unsupervised: false });
+    const row = await rowOf(m.teachersManager.subject, '/teacher-files', none);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('unsupervised');
   });
 
   it('Change teacher and the Sales form say which teachers are still being set up', async () => {
@@ -360,7 +359,7 @@ describe('7. readiness: where a teacher is picked (plan §3.5-§3.7), warnings o
 
     const { id } = await signedInTeacher('r');
     expect(await rowOf(m.teachersManager.subject, '/teachers/candidates', id)).toMatchObject({
-      readiness: { setupIncomplete: true, notSignedIn: false, noSupervisor: false, loginSuspended: false },
+      readiness: { setupIncomplete: true, notSignedIn: false, loginSuspended: false },
     });
   });
 
