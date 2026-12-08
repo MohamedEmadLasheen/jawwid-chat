@@ -139,6 +139,7 @@ class MessagesController extends Notifier<MessagesState> {
             body: outgoing.body,
             createdAt: at,
             replyToMessageId: outgoing.replyToMessageId,
+            mentions: outgoing.mentions,
           ),
         )
         .catchError((Object _) {}));
@@ -175,6 +176,7 @@ class MessagesController extends Notifier<MessagesState> {
             kind: MessageKind.text,
             body: p.body,
             replyToMessageId: p.replyToMessageId,
+            mentions: p.mentions,
           ),
           now: p.createdAt,
         );
@@ -551,6 +553,8 @@ class MessagesController extends Notifier<MessagesState> {
         _pendingBodies[entry.clientMessageId] = outbound;
       }
 
+      // Cancelled or discarded while it uploaded: it never goes out (the user withdrew it).
+      if (!_pendingBodies.containsKey(entry.clientMessageId)) return;
       final confirmed = await _messages.send(outbound);
 
       _outbox.markSent(entry.clientMessageId);
@@ -752,6 +756,13 @@ class MessagesController extends Notifier<MessagesState> {
         isOffline: ErrorMapper.map(error).kind == AppErrorKind.network,
       );
     }
+  }
+
+  /// A delete or reaction concerns this message: if the thread holds it, re-read exactly that one (it may be far above
+  /// the newest page, which [refreshLatest] alone would never reach).
+  Future<void> refreshMessageById(String messageId) async {
+    final seq = state.log.byServerId(messageId)?.sequence;
+    if (seq != null) await refreshMessage(seq);
   }
 
   /// PD-50: one EXISTING message changed that may sit far above the newest page -- a

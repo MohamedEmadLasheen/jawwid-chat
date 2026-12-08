@@ -96,4 +96,14 @@ void main() {
     final s = decodeChatSignal('message.created', {'conversationId': conv, 'seq': 'x'})!;
     expect(s.seq, isNull);
   });
+
+  test('a delete or a reaction names its message, so an open thread re-reads it wherever it sits', () {
+    final deleted = decodeChatSignal('message.deleted', {'conversationId': 'c1', 'messageId': 'm-old'})!;
+    expect(deleted.kind, ChatSignalKind.messageChanged);
+    expect(deleted.messageId, 'm-old');
+    expect(deleted.seq, isNull);
+    expect(decodeChatSignal('reaction.added', {'conversationId': 'c1', 'messageId': 'm-old', 'emoji': 'x'})!.messageId, 'm-old');
+    // a new message names its seq, never a message id
+    expect(decodeChatSignal('message.created', {'conversationId': 'c1', 'messageId': 'm-new', 'seq': '7'})!.messageId, isNull);
+  });
 }

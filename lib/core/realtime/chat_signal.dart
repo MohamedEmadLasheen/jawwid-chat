@@ -40,7 +40,7 @@ enum ChatSignalKind {
 }
 
 class ChatSignal {
-  const ChatSignal(this.kind, {this.conversationId, this.seq, this.conversationIds = const [], this.lessonId});
+  const ChatSignal(this.kind, {this.conversationId, this.seq, this.conversationIds = const [], this.lessonId, this.messageId});
 
   const ChatSignal.reconnected() : this(ChatSignalKind.reconnected);
 
@@ -61,6 +61,10 @@ class ChatSignal {
   /// newest page -- a lesson card whose make-up changed -- so the thread re-reads just it.
   /// Null for every other event.
   final int? seq;
+
+  /// [ChatSignalKind.messageChanged]: the message a delete or a reaction concerns, so an open thread re-reads just
+  /// that one even when it sits above the newest page (a stale delete would otherwise stay on screen).
+  final String? messageId;
 
   @override
   String toString() => 'ChatSignal($kind, $conversationId, $seq)';
@@ -139,7 +143,13 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
           ? int.tryParse(rawSeq)
           : null;
 
-  return ChatSignal(kind, conversationId: conversationId, seq: seq);
+  final rawMessageId = payload['messageId'];
+  return ChatSignal(
+    kind,
+    conversationId: conversationId,
+    seq: seq,
+    messageId: kind == ChatSignalKind.messageChanged && rawMessageId is String && rawMessageId.isNotEmpty ? rawMessageId : null,
+  );
 }
 
 /// PD-37: "someone is typing" -- ephemeral, never stored. The server sends it

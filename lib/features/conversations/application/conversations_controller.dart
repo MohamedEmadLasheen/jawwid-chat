@@ -149,11 +149,12 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
   /// conversation, not something the user asked for, and a parent who has just
   /// read their messages must not be shown an error about bookkeeping — the
   /// count simply reappears on the next load, which is the honest fallback.
-  Future<void> markRead(String conversationId, {required int throughSequence}) async {
+  /// Returns whether the server took it, so a screen can try again instead of believing it was reported.
+  Future<bool> markRead(String conversationId, {required int throughSequence}) async {
     // Nothing new to report. The screen guards this too, but the controller is
     // the one place every caller goes through.
     final reported = _reportedThrough[conversationId];
-    if (reported != null && throughSequence <= reported) return;
+    if (reported != null && throughSequence <= reported) return true;
     _reportedThrough[conversationId] = throughSequence;
 
     final current =
@@ -180,12 +181,14 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
       await ref
           .read(conversationRepositoryProvider)
           .markRead(conversationId, throughSequence: throughSequence);
+      return true;
     } catch (_) {
       // Deliberately silent — see above — but a read the server never took
       // must not go on suppressing a badge the server will keep reporting, and
       // must not stop the next attempt from being made.
       _readBeforeLoaded.remove(conversationId);
       _reportedThrough.remove(conversationId);
+      return false;
     }
   }
 
