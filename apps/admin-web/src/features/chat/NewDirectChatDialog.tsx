@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ApiError } from '@/core/api/errors'
 import { adminApi, type AdminUser } from '@/core/api/endpoints'
+import { useSession } from '@/core/auth/SessionProvider'
 import { qk } from '@/core/api/queryKeys'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { SearchField } from '@/shared/components/SearchField'
@@ -27,7 +28,11 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
 
-  const users = useQuery({ queryKey: qk.adminUsers, queryFn: adminApi.users })
+  const { staff } = useSession()
+  const superAdmin = staff?.role === 'super_admin'
+  const users = useQuery({ queryKey: qk.adminUsers, queryFn: adminApi.users, enabled: superAdmin })
+  // A live substitute supervisor (PD-61 part 2) is offered teachers and colleagues from her own endpoint.
+  const mine = useQuery({ queryKey: ['chat', 'direct-candidates'], queryFn: chatApi.directCandidates, enabled: !superAdmin })
   const open = useMutation({
     mutationFn: (actorId: string) => chatApi.openDirect(actorId),
     onSuccess: (conv) => {
@@ -38,13 +43,18 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
 
   const people = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase()
+    if (!superAdmin) {
+      return (mine.data?.people ?? [])
+        .map((p) => ({ id: p.id, displayName: p.displayName, principalKind: p.kind === 'teacher' ? ('teacher' as const) : ('staff' as const), isActive: true }) as unknown as AdminUser & { principalKind: 'teacher' | 'contact' })
+        .filter((u) => !needle || u.displayName.toLocaleLowerCase().includes(needle))
+    }
     return (users.data?.users ?? [])
       .filter((u): u is AdminUser & { principalKind: 'teacher' | 'contact' } =>
         (u.principalKind === 'teacher' || u.principalKind === 'contact') && u.isActive,
       )
       .filter((u) => !needle || u.displayName.toLocaleLowerCase().includes(needle))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, locale))
-  }, [users.data, search, locale])
+  }, [users.data, mine.data, superAdmin, search, locale])
 
   const error = open.error instanceof ApiError ? open.error.localized(locale) : open.error ? copy.directFailed : null
 
@@ -58,9 +68,9 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
         </p>
       )}
       <QueryBoundary
-        isLoading={users.isLoading}
-        error={users.error}
-        onRetry={() => void users.refetch()}
+        isLoading={superAdmin ? users.isLoading : mine.isLoading}
+        error={superAdmin ? users.error : mine.error}
+        onRetry={() => void (superAdmin ? users : mine).refetch()}
         isEmpty={people.length === 0}
         emptyTitle={copy.directNone}
       >

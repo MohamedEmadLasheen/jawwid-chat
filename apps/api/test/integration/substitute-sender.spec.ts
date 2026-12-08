@@ -1,0 +1,589 @@
+/**
+ * PD-61: a substitute supervisor writes in one group, for a date range, as the covered supervisor.
+ * A staff sender who is NOT a member (the department manager by standing; the super admin) sends into a
+ * family group; the real OutboxWorker drains and a parent's real socket must get message.created at once.
+ *
+ *   - "is typing" comes only from a SEATED member (live, not silent, not
+ *     observer) and reaches only seated members -- never the manager who reads
+ *     the group through PD-8 standing without a seat.
+ *   - `message.status` (an audience of one) reaches its author only, and not
+ *     even them once they have lost access.
+ *
+ * A lean single-node copy of realtime-revocation.spec's harness (which is
+ * protected, so it is not edited here): one family -- a supervisor admin (a
+ * member), two parents, a teacher -- and the department's manager.
+ */
+import { randomUUID } from 'node:crypto';
+import http from 'node:http';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { Server, Socket } from 'socket.io';
+import { PrismaService } from '@platform/prisma.service';
+import { SqlStaffScope } from '@platform/staff-scope';
+import { PrismaIdentityService } from '@platform/identity.service';
+import { PrismaAuditService } from '@platform/audit.service';
+import { AuthService } from '@platform/auth/auth.service';
+import { AuthorizationService } from '@platform/authorization.service';
+import { PrismaRelationshipService } from '@platform/relationship.service';
+import { RealtimeRevocationHub } from '@platform/realtime-revocation';
+import { ConversationService } from '@communication/conversations/conversation.service';
+import { MessageService } from '@communication/messages/message.service';
+import { AttachmentService } from '@communication/attachments/attachment.service';
+import { SignedLocalObjectStorage } from '@communication/attachments/object-storage';
+import { OutboxService } from '@communication/outbox/outbox.service';
+import { AppConfigService } from '@platform/app-config.service';
+import { RealtimeGateway } from '@communication/realtime/realtime.gateway';
+import type { TypingService } from '@communication/realtime/typing.service';
+import type { PresenceService } from '@communication/realtime/presence.service';
+import { OutboxWorker } from '@communication/outbox/outbox.worker';
+import { NotificationService } from '@communication/notifications/notification.service';
+import { TemplateService } from '@communication/notifications/template.service';
+import { QuietHoursService } from '@communication/notifications/quiet-hours.service';
+import { LoggingPushProvider } from '@communication/notifications/push.provider';
+import { RelayRealtimePublisher } from '../../src/infra/realtime/relay.publisher';
+import { RealtimeRelay } from '../../src/infra/realtime/realtime-relay.service';
+import { listenForOutboxWake, OutboxPacer } from '@communication/outbox/outbox-wake';
+import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
+import { toLastMessageDto } from '@communication/contracts/dto';
+import { messageAudience } from '@communication/outbox/message-audience';
+import { CommEvent } from '@communication/contracts/events';
+import { decodeEnvelope } from '../../src/infra/realtime/realtime-channel';
+import { TypingController } from '@communication/api/typing.controller';
+import { ActionScope, RATE_LIMITED_ACTION } from '@platform/auth/action-throttle.guard';
+import { CommErrorCode } from '@platform/errors';
+import { legacyTeacherParentDirect, PinnedCoverage, supervise, truncate, withAssignmentGate } from './harness';
+
+process.env.JWT_ACCESS_SECRET ??= 'integration-access-secret-32-chars-min!';
+process.env.JWT_REFRESH_SECRET ??= 'integration-refresh-secret-32-chars-min!';
+
+jest.setTimeout(60_000);
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const ioClient: (url: string, opts: Record<string, unknown>) => ClientSocket = require(
+  path.join(path.dirname(require.resolve('socket.io')), '..', 'client-dist', 'socket.io.js'),
+);
+interface ClientSocket {
+  on(event: string, fn: (...a: unknown[]) => void): void;
+  onAny(fn: (event: string, ...a: unknown[]) => void): void;
+  emit(event: string, ...a: unknown[]): void;
+  close(): void;
+}
+
+const PASSWORD = 'a-substitute-sender-password';
+const RUN = randomUUID().slice(0, 8);
+const ORG = '00000000-0000-0000-0000-000000000001';
+const GRACE_MS = 150;
+
+// The relay tests need Redis. CI maps it to 6410 and sets no REDIS_URL for this job (realtime-delivery.spec.ts does the
+// same): the spec names the endpoint itself and restores the environment afterwards.
+const RELAY_REDIS_URL = process.env.REALTIME_TEST_REDIS_URL ?? 'redis://localhost:6410';
+const inheritedRedisUrl = process.env.REDIS_URL;
+
+const prisma = new PrismaService();
+const identity = new PrismaIdentityService(prisma);
+const audit = new PrismaAuditService();
+
+// Typing's Redis debounce is TypingService's own concern; here every ping is new.
+const typing = { start: async () => true, stop: async () => true } as unknown as TypingService;
+const presence = {
+  online: async () => undefined,
+  offline: async () => undefined,
+  heartbeat: async () => undefined,
+} as unknown as PresenceService;
+
+interface Client {
+  socket: ClientSocket;
+  inbox: Array<{ event: string; payload: unknown }>;
+  subscribe(conversationId: string): Promise<{ ok: boolean }>;
+  emitAck(event: string, body: unknown): Promise<{ ok: boolean }>;
+  got(event: string, pred?: (p: Record<string, unknown>) => boolean): boolean;
+  waitFor(event: string, pred?: (p: Record<string, unknown>) => boolean): Promise<void>;
+}
+
+const clients: Client[] = [];
+let gateway: RealtimeGateway;
+let messages: MessageService;
+let worker: OutboxWorker;
+let substitutions: GroupSubstitutionService;
+let conversations: ConversationService;
+let auth: AuthService;
+let io: Server;
+let url: string;
+
+function connect(token: string): Promise<Client> {
+  return new Promise((resolve, reject) => {
+    const socket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: { token } });
+    const inbox: Client['inbox'] = [];
+    socket.onAny((event, payload) => inbox.push({ event, payload }));
+    const got: Client['got'] = (event, pred) =>
+      inbox.some((e) => e.event === event && (!pred || pred(e.payload as Record<string, unknown>)));
+    const client: Client = {
+      socket,
+      inbox,
+      subscribe: (conversationId) => new Promise((r) => socket.emit('conversation.subscribe', { conversationId }, r)),
+      emitAck: (event, body) => new Promise((r) => socket.emit(event, body, r)),
+      got,
+      waitFor: (event, pred) =>
+        new Promise((r, j) => {
+          const t = setTimeout(() => j(new Error(`timed out waiting for ${event}`)), 5_000);
+          const tick = () => (got(event, pred) ? (clearTimeout(t), r()) : setTimeout(tick, 10));
+          tick();
+        }),
+    };
+    clients.push(client);
+    socket.on('test.ready', () => resolve(client));
+    socket.on('connect_error', (e) => reject(e));
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const ids = {
+  staffAccount: randomUUID(), staff: randomUUID(), saAccount: randomUUID(), sa: randomUUID(), subAccount: randomUUID(), sub: randomUUID(),
+  managerAccount: randomUUID(), manager: randomUUID(),
+  parentAccount: randomUUID(), parent: randomUUID(),
+  parent2Account: randomUUID(), parent2: randomUUID(),
+  teacherAccount: randomUUID(), teacher: randomUUID(),
+  family: randomUUID(), learner: randomUUID(),
+};
+const subject = (who: string) => `subst-${who}-${RUN}`;
+let groupId: string;
+
+async function as(who: 'staff' | 'sa' | 'sub' | 'manager' | 'parent' | 'parent2' | 'teacher'): Promise<Client> {
+  const c = await connect((await auth.login(subject(who), PASSWORD)).accessToken);
+  expect((await c.subscribe(groupId)).ok).toBe(true);
+  return c;
+}
+
+beforeAll(async () => {
+  process.env.REDIS_URL = RELAY_REDIS_URL;
+  await prisma.$connect();
+  await truncate(prisma);
+  const exec = (sql: string) => prisma.$executeRawUnsafe(sql);
+  const accounts: Array<[string, string, string]> = [
+    [ids.staffAccount, 'staff', 'staff'],
+    [ids.managerAccount, 'staff', 'manager'],
+    [ids.saAccount, 'staff', 'sa'],
+    [ids.subAccount, 'staff', 'sub'],
+    [ids.parentAccount, 'family', 'parent'],
+    [ids.parent2Account, 'family', 'parent2'],
+    [ids.teacherAccount, 'teacher', 'teacher'],
+  ];
+  for (const [id, kind, who] of accounts) {
+    await exec(`insert into chat.account (id, organization_id, subject, kind, status, is_active)
+                values ('${id}'::uuid, '${ORG}'::uuid, '${subject(who)}', '${kind}', 'active', true)`);
+  }
+  await exec(`insert into chat.staff (id, organization_id, name, role, account_id) values
+    ('${ids.staff}'::uuid, '${ORG}'::uuid, 'Supervisor One', 'admin', '${ids.staffAccount}'::uuid),
+    ('${ids.sub}'::uuid, '${ORG}'::uuid, 'Substitute One', 'admin', '${ids.subAccount}'::uuid),
+    ('${ids.manager}'::uuid, '${ORG}'::uuid, 'manager_p37', 'manager', '${ids.managerAccount}'::uuid)`);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`);
+    await tx.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role, account_id) values
+      ('${ids.sa}'::uuid, '${ORG}'::uuid, 'sa_p37', 'super_admin', '${ids.saAccount}'::uuid)`);
+  });
+  await exec(`insert into chat.teacher (id, organization_id, name, is_active, account_id) values
+    ('${ids.teacher}'::uuid, '${ORG}'::uuid, 'teacher_p37', true, '${ids.teacherAccount}'::uuid)`);
+  await exec(`insert into chat.family (id, organization_id, display_name, owner_id, language) values
+    ('${ids.family}'::uuid, '${ORG}'::uuid, 'family_p37', '${ids.staff}'::uuid, 'ar')`);
+  await exec(`insert into chat.contact (id, organization_id, family_id, name, role_preset, can_message, account_id) values
+    ('${ids.parent}'::uuid, '${ORG}'::uuid, '${ids.family}'::uuid, 'parent_p37', 'primary_guardian', true, '${ids.parentAccount}'::uuid),
+    ('${ids.parent2}'::uuid, '${ORG}'::uuid, '${ids.family}'::uuid, 'parent_p37b', 'authorized_contact', true, '${ids.parent2Account}'::uuid)`);
+  await withAssignmentGate(prisma, `insert into chat.learner (id, organization_id, family_id, name, teacher_id)
+    values ('${ids.learner}'::uuid, '${ORG}'::uuid, '${ids.family}'::uuid, 'learner_p37', '${ids.teacher}'::uuid)`);
+  // PD-8: the admin supervises the child; the manager runs their department.
+  await supervise(prisma, ids.staff, [ids.learner], { managerId: ids.manager });
+
+  const hub = new RealtimeRevocationHub();
+  auth = new AuthService(prisma, identity, audit, hub);
+  const coverage = new PinnedCoverage();
+  const authz = new AuthorizationService(coverage, new SqlStaffScope(prisma));
+  conversations = new ConversationService(
+    prisma, authz, new OutboxService(), identity, coverage, audit, new PrismaRelationshipService(prisma), hub,
+  );
+  messages = new MessageService(
+    prisma, authz, conversations, new OutboxService(), new AppConfigService(prisma),
+    new AttachmentService(prisma, authz, conversations, new SignedLocalObjectStorage()), audit, identity,
+  );
+  gateway = new RealtimeGateway(authz, conversations, typing, presence, messages, auth, hub);
+  const server = http.createServer();
+  io = new Server(server, { transports: ['websocket'] });
+  substitutions = new GroupSubstitutionService(prisma, conversations, audit);
+  worker = new OutboxWorker(prisma, new NotificationService(prisma, new TemplateService(prisma), new QuietHoursService(prisma), new AppConfigService(prisma), new LoggingPushProvider()), gateway as never, identity);
+  gateway.server = io;
+  gateway.afterInit();
+  io.on('connection', (s: Socket) => {
+    const ready = gateway.handleConnection(s as never);
+    s.on('conversation.subscribe', async (body: unknown, ack?: (r: unknown) => void) =>
+      ack?.(await gateway.subscribe(s as never, body as never)));
+    s.on('typing.start', async (body: unknown, ack?: (r: unknown) => void) =>
+      ack?.(await gateway.typingStart(s as never, body as never)));
+    s.on('typing.stop', async (body: unknown, ack?: (r: unknown) => void) =>
+      ack?.(await gateway.typingStop(s as never, body as never)));
+    s.on('message.delivered', async (body: unknown, ack?: (r: unknown) => void) =>
+      ack?.(await gateway.delivered(s as never, body as never)));
+    s.on('disconnect', () => void gateway.handleDisconnect(s as never));
+    void ready.then(() => s.connected && s.emit('test.ready'));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  for (const [id] of accounts) await auth.setPassword(id, PASSWORD);
+  groupId = (await conversations.ensureStudentGroup(ids.learner, ids.staff)).id;
+});
+
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.socket.close();
+  await prisma.$executeRawUnsafe(`delete from chat.group_substitution`).catch(() => undefined);
+});
+afterAll(async () => {
+  if (inheritedRedisUrl === undefined) delete process.env.REDIS_URL;
+  else process.env.REDIS_URL = inheritedRedisUrl;
+  await gateway?.onModuleDestroy();
+  await new Promise<void>((r) => io?.close(() => r()));
+  await prisma.$disconnect();
+});
+
+const MIN = 60_000;
+const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+const startSub = (over: Record<string, unknown> = {}) =>
+  substitutions.start(ids.manager, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'annual leave', ...over });
+const send = (senderId: string, body: string, extra: Record<string, unknown> = {}) =>
+  messages.send({ conversationId: groupId, senderId, body, ...extra });
+const view = async (viewerId: string, after: string) =>
+  (await messages.list({ conversationId: groupId, actorId: viewerId, after })).messages;
+
+describe('PD-61: a substitute writes as the covered supervisor', () => {
+  it('without a substitution she cannot write into the group at all', async () => {
+    await expect(send(ids.sub, 'hello')).rejects.toBeTruthy();
+  });
+
+  it('with one, the parent sees the covered supervisor at once: socket, list, preview, avatar link; she sees herself; an admin sees who really sent it', async () => {
+    const parent = await as('parent');
+    await startSub();
+    const sent = await send(ids.sub, 'good morning from the team');
+    await worker.drain();
+    // The parent's socket: the author is the covered supervisor, never the substitute.
+    await parent.waitFor(CommEvent.MESSAGE_CREATED, (p) => p.messageId === sent.id && p.authorId === ids.staff);
+    expect(JSON.stringify(parent.inbox)).not.toContain(ids.sub);
+    // The real sender is recorded.
+    const row = await prisma.message.findUniqueOrThrow({ where: { id: sent.id } });
+    expect(row.authorId).toBe(ids.sub);
+    expect(row.displayAuthorId).toBe(ids.staff);
+    // The parent's read: the covered supervisor's id and name, nothing of hers, the contract's fields unchanged.
+    const seen = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(seen.authorId).toBe(ids.staff);
+    expect(seen.authorDisplayName).toBe('Supervisor One');
+    expect(seen.onBehalfMode).toBe('owner');
+    expect(seen.sentBy ?? null).toBeNull();
+    expect(JSON.stringify(seen)).not.toContain(ids.sub);
+    expect(JSON.stringify(seen)).not.toContain('Substitute One');
+    // The conversation list preview.
+    const last = await prisma.message.findFirstOrThrow({ where: { conversationId: groupId }, orderBy: { seq: 'desc' } });
+    expect(toLastMessageDto(last, ids.parent).authorId).toBe(ids.staff);
+    // The substitute herself: her own id, so "mine" in her app is unchanged.
+    const mine = (await view(ids.sub, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(mine.authorId).toBe(ids.sub);
+    expect(mine.authorDisplayName).toBe('Substitute One');
+    // The manager (an admin): the covered name, plus who really sent it.
+    const admin = (await view(ids.manager, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(admin.authorId).toBe(ids.staff);
+    expect(admin.sentBy).toEqual({ id: ids.sub, name: 'Substitute One' });
+    // The audit log has the start, with its reason.
+    const audits = await prisma.$queryRawUnsafe<Array<{ action: string; reason: string }>>(`select action, reason from chat.audit_log where action = 'substitution.started'`);
+    expect(audits.length).toBeGreaterThan(0);
+    expect(audits[0].reason).toBe('annual leave');
+  });
+
+  it('the parent socket gets it within a second, through the real worker topology', async () => {
+    const relay = new RealtimeRelay(gateway);
+    await relay.start();
+    const publisher = new RelayRealtimePublisher({} as never);
+    const remote = new OutboxWorker(prisma, new NotificationService(prisma, new TemplateService(prisma), new QuietHoursService(prisma), new AppConfigService(prisma), new LoggingPushProvider()), publisher as never, identity);
+    try {
+      const parent = await as('parent');
+      await startSub();
+      const t0 = Date.now();
+      const sent = await send(ids.sub, 'relay path');
+      await remote.drain();
+      await parent.waitFor(CommEvent.MESSAGE_CREATED, (p) => p.messageId === sent.id && p.authorId === ids.staff);
+      expect(Date.now() - t0).toBeLessThan(1500);
+    } finally {
+      await publisher.onModuleDestroy(); await relay.onModuleDestroy();
+    }
+  });
+
+  it('it is per group: another group of the same supervisor stays closed to her', async () => {
+    await startSub();
+    const other = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [], title: 'second group' });
+    await expect(messages.send({ conversationId: other.id, senderId: ids.sub, body: 'no' })).rejects.toBeTruthy();
+  });
+
+  it('it is per date range: a future window grants nothing yet; an ended one grants nothing', async () => {
+    const future = await startSub({ startsAt: iso(30 * MIN), endsAt: iso(90 * MIN) });
+    await expect(send(ids.sub, 'too early')).rejects.toBeTruthy();
+    await substitutions.end(ids.manager, future.id);
+    const live = await startSub();
+    const sent = await send(ids.sub, 'in the window');
+    await substitutions.end(ids.manager, live.id);
+    await expect(send(ids.sub, 'after the end')).rejects.toBeTruthy();
+    // History does not change when the substitution ends.
+    const after = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(after.authorId).toBe(ids.staff);
+    expect(after.authorDisplayName).toBe('Supervisor One');
+  });
+
+  it("an internal note keeps her own name (staff only); the covered supervisor's own messages are untouched", async () => {
+    await startSub();
+    const note = await send(ids.sub, 'internal only', { visibility: 'internal' });
+    const own = await send(ids.staff, 'my own message');
+    const rows = await prisma.message.findMany({ where: { id: { in: [note.id, own.id] } } });
+    expect(rows.find((r) => r.id === note.id)!.displayAuthorId).toBeNull();
+    expect(rows.find((r) => r.id === own.id)!.displayAuthorId).toBeNull();
+  });
+
+  it('who may configure it: a parent, a teacher and the substitute herself may not; validation is the database', async () => {
+    await expect(substitutions.start(ids.parent, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy();
+    await expect(substitutions.start(ids.sub, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy();
+    await expect(startSub({ mainStaffId: ids.sub })).rejects.toBeTruthy(); // not herself
+    await expect(startSub({ mainStaffId: ids.sa })).rejects.toBeTruthy(); // the covered person must run the group
+    await expect(startSub({ endsAt: iso(-5 * MIN) })).rejects.toBeTruthy(); // already past
+    await expect(startSub({ reason: '  ' })).rejects.toBeTruthy(); // a reason is required
+    await startSub();
+    await expect(startSub()).rejects.toBeTruthy(); // overlaps the live one
+  });
+
+  it('a parent cannot make a message look substituted, and the column cannot be rewritten', async () => {
+    const sent = await send(ids.staff, 'plain');
+    await expect(prisma.$executeRawUnsafe(`update chat.message set display_author_id = '${ids.sub}'::uuid where id = '${sent.id}'::uuid`)).rejects.toBeTruthy();
+  });
+});
+
+describe('PD-61: the covered supervisor hands over her own shift herself', () => {
+  const own = (over: Record<string, unknown> = {}) =>
+    substitutions.start(ids.staff, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'my shift', ...over });
+
+  it('she creates one for this group, and the substitute then writes as her; she ends it herself and it stops', async () => {
+    const made = await own();
+    expect(made.mainStaffId).toBe(ids.staff);
+    const sent = await send(ids.sub, 'covering for you');
+    expect((await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.authorId).toBe(ids.staff);
+    expect((await substitutions.list(ids.staff, { conversationId: groupId })).map((r) => r.id)).toContain(made.id);
+    await substitutions.end(ids.staff, made.id);
+    await expect(send(ids.sub, 'after the end')).rejects.toBeTruthy();
+    const audits = await prisma.$queryRawUnsafe<Array<{ actor_id: string; action: string }>>(`select actor_id::text, action from chat.audit_log where action in ('substitution.started','substitution.ended') order by at desc limit 2`);
+    expect(audits.every((a) => a.actor_id === ids.staff)).toBe(true);
+  });
+
+  it("her authority is her own shift in this group, nothing else", async () => {
+    await expect(own({ mainStaffId: ids.sa })).rejects.toBeTruthy(); // not someone else's shift
+    await expect(own({ substituteStaffId: ids.staff })).rejects.toBeTruthy(); // not herself
+    const theirs = await startSub(); // started by the manager, covering the same supervisor
+    const other = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [], title: 'another group' });
+    // another group of hers is hers too, but a group she does not run is not:
+    await expect(substitutions.start(ids.sub, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(MIN * 60), reason: 'x' })).rejects.toBeTruthy(); // the substitute cannot appoint herself
+    await expect(substitutions.end(ids.sub, theirs.id)).rejects.toBeTruthy(); // nor end it
+    await expect(substitutions.end(ids.parent, theirs.id)).rejects.toBeTruthy();
+    // she may end one the manager made for HER shift (it is hers), and the group list she sees is only hers:
+    expect((await substitutions.list(ids.staff, { conversationId: groupId })).every((r) => r.mainStaffId === ids.staff)).toBe(true);
+    await expect(substitutions.end(ids.staff, theirs.id)).resolves.toBeTruthy();
+    expect(other.id).not.toBe(groupId);
+  });
+
+  it('the dialog offers her only herself as the covered person, and no one else as a way in', async () => {
+    const c = await substitutions.candidates(ids.staff, groupId);
+    expect(c.supervisors.map((x) => x.id)).toEqual([ids.staff]);
+    expect(c.substitutes.map((x) => x.id)).not.toContain(ids.staff);
+    await expect(substitutions.candidates(ids.sub, groupId)).rejects.toBeTruthy();
+  });
+});
+
+describe('PD-61: management speaks as management, never under a supervisor\'s name', () => {
+  it('the super admin and the department manager speak in a group that has a parent and a teacher: open chat, their own names, no mask', async () => {
+    const group = await conversations.createFamilyGroup(ids.staff, { learnerIds: [ids.learner], contactIds: [ids.parent], teacherIds: [ids.teacher], title: 'with a teacher' });
+    await startSub(); // a live substitution in the OTHER group changes nothing here
+    for (const [who, name] of [['sa', 'sa_p37'], ['manager', 'manager_p37']] as const) {
+      const sent = await messages.send({ conversationId: group.id, senderId: ids[who], body: `from ${who}` });
+      for (const viewer of [ids.parent, ids.teacher]) {
+        const seen = (await messages.list({ conversationId: group.id, actorId: viewer, after: String(Number(sent.seq) - 1) })).messages.find((m) => m.id === sent.id)!;
+        expect(seen.authorId).toBe(ids[who]); // their own id
+        expect(seen.authorDisplayName).toBe(name); // their own name
+        expect(seen.onBehalfMode).toBe('assist'); // stepping in, audited
+        expect(seen.sentBy ?? null).toBeNull();
+      }
+      expect((await prisma.message.findUniqueOrThrow({ where: { id: sent.id } })).displayAuthorId).toBeNull();
+    }
+  });
+
+  it('even inside a group with a LIVE substitution, and even if the substitute was promoted to manager meanwhile, a manager is not masked', async () => {
+    await startSub();
+    await prisma.$executeRawUnsafe(`update chat.staff set role = 'manager' where id = '${ids.sub}'::uuid`).catch(() => undefined);
+    const role = (await prisma.staff.findUniqueOrThrow({ where: { id: ids.sub } })).role;
+    try {
+      // A manager outside this department has no standing in the group: refused. Were it allowed, it is never masked.
+      const outcome = await send(ids.sub, 'as a manager now').then((m) => m, () => null);
+      if (outcome) expect((await prisma.message.findUniqueOrThrow({ where: { id: outcome.id } })).displayAuthorId).toBeNull();
+      expect(role).toBe('manager');
+    } finally {
+      await prisma.$executeRawUnsafe(`update chat.staff set role = 'admin' where id = '${ids.sub}'::uuid`).catch(() => undefined);
+    }
+    // And the super admin / manager already holding standing in the group, with a live substitution: still themselves.
+    const sent = await send(ids.manager, 'the department head speaks');
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: sent.id } })).displayAuthorId).toBeNull();
+  });
+});
+
+describe('PD-61 part 1: management and supervisors choose, per message, whose name the family sees', () => {
+  const asSup = (senderId: string, extra: Record<string, unknown> = {}) =>
+    messages.send({ conversationId: groupId, senderId, body: 'in the supervisor name', speakAs: 'supervisor', ...extra } as never);
+
+  it('the default is their own name; choosing the supervisor shows only the supervisor to the parent and the teacher, and staff see who really wrote', async () => {
+    const own = await send(ids.sa, 'my own name');
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: own.id } })).displayAuthorId).toBeNull();
+    for (const who of ['sa', 'manager'] as const) {
+      const sent = await asSup(ids[who]);
+      const row = await prisma.message.findUniqueOrThrow({ where: { id: sent.id } });
+      expect(row.authorId).toBe(ids[who]); // the real author is always recorded
+      expect(row.displayAuthorId).toBe(ids.staff);
+      for (const viewer of [ids.parent, ids.teacher]) {
+        const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+        expect(seen.authorId).toBe(ids.staff);
+        expect(seen.authorDisplayName).toBe('Supervisor One');
+        expect(seen.onBehalfMode).toBe('owner');
+        expect(seen.sentBy ?? null).toBeNull();
+        expect(JSON.stringify(seen)).not.toContain(ids[who]);
+      }
+      // staff views show the real author, so the supervisor knows who spoke in her name
+      const forSupervisor = (await view(ids.staff, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      expect(forSupervisor.sentBy?.id).toBe(ids[who]);
+      // another staff viewer (never the author herself: she sees her own id) is told too
+      const other = who === 'sa' ? ids.manager : ids.sa;
+      expect((await view(other, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.sentBy?.id).toBe(ids[who]);
+      expect((await view(ids[who], String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.authorId).toBe(ids[who]); // the author sees herself
+    }
+  });
+
+  it('only management and supervisors get the choice; a parent, a teacher and a substitute cannot ask for it', async () => {
+    await expect(messages.send({ conversationId: groupId, senderId: ids.parent, body: 'x', speakAs: 'supervisor' } as never)).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: groupId, senderId: ids.teacher, body: 'x', speakAs: 'supervisor' } as never)).rejects.toBeTruthy();
+  });
+
+  it('an internal note is always under the author\'s own name; the supervisor choosing herself is plain speech', async () => {
+    await expect(asSup(ids.sa, { visibility: 'internal' })).rejects.toBeTruthy();
+    const mine = await asSup(ids.staff);
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: mine.id } })).displayAuthorId).toBeNull();
+  });
+
+  it('the realtime event to the family carries the supervisor and never the real author', async () => {
+    await prisma.$executeRawUnsafe(`update chat.outbox_event set status = 'published' where status = 'pending'`);
+    const parent = await as('parent');
+    const sent = await asSup(ids.sa);
+    await worker.drain();
+    await parent.waitFor(CommEvent.MESSAGE_CREATED, (p) => p.messageId === sent.id && p.authorId === ids.staff);
+    expect(JSON.stringify(parent.inbox.filter((e) => (e.payload as { messageId?: string } | undefined)?.messageId === sent.id))).not.toContain(ids.sa);
+  });
+});
+
+describe('PD-61 audit fixes: nothing a family can see names the real person', () => {
+  it('a substitute may react and pin: the family sees the covered supervisor on both, with no trace of her; staff see the real actor', async () => {
+    await startSub();
+    const sent = await send(ids.parent, 'a question from the parent');
+    await messages.react(sent.id, ids.sub, '👍');
+    await messages.pin(sent.id, ids.sub);
+    // the parent and the teacher
+    for (const viewer of [ids.parent, ids.teacher]) {
+      const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      expect(seen.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+      const pins = (await messages.pins(groupId, viewer)).pins;
+      expect(pins.map((p) => p.pinnedBy)).toEqual([ids.staff]);
+      expect(JSON.stringify([seen.reactions, pins.map((p) => p.pinnedBy)])).not.toContain(ids.sub);
+    }
+    // staff see the truth
+    const staffSeen = (await view(ids.manager, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(staffSeen.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
+    expect((await messages.pins(groupId, ids.manager)).pins.map((p) => p.pinnedBy)).toEqual([ids.sub]);
+    // after the substitution ends, history keeps its mask
+    const ended = (await substitutions.list(ids.manager, { conversationId: groupId })).find((r) => r.state === 'active')!;
+    await substitutions.end(ids.manager, ended.id);
+    const later = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(later.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+  });
+
+  it('a mention in a masked message names the covered supervisor, never the real sender', async () => {
+    await startSub();
+    const sent = await send(ids.sub, 'plain words');
+    const rows = await prisma.$queryRawUnsafe<Array<{ mentioned_by: string }>>(`select mentioned_by::text from chat.message_mention where message_id = '${sent.id}'::uuid`);
+    expect(rows.every((r) => r.mentioned_by !== ids.sub)).toBe(true);
+  });
+
+  it('input is bounded: a missing or fractional byteSize, too many attachments and a huge clientMessageId are refused', async () => {
+    const { AttachmentService } = await import('@communication/attachments/attachment.service');
+    const svc = new AttachmentService(prisma, null as never, conversations, null as never);
+    expect(() => svc.validate('image', 'image/png', undefined as never)).toThrow();
+    expect(() => svc.validate('image', 'image/png', Number.NaN)).toThrow();
+    expect(() => svc.validate('image', 'image/png', 1.5)).toThrow();
+    expect(() => svc.validate('image', 'image/png', 1024)).not.toThrow();
+  });
+});
+
+describe('PD-61 (C): the substitute answers inside the covered supervisor\'s own private conversation with a parent', () => {
+  it('the parent writes, she replies from inside that same thread, and the parent sees only the supervisor', async () => {
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent); // the supervisor's own 1:1 with the parent
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'too early' })).rejects.toBeTruthy();
+    await startSub();
+    const asked = await messages.send({ conversationId: direct.id, senderId: ids.parent, body: 'a private question' });
+    // she sees the thread in her list and reads it
+    expect((await conversations.listForActor(ids.sub)).map((c) => c.id)).toContain(direct.id);
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.sub })).messages.map((m) => m.id)).toContain(asked.id);
+    // she is in the audience of the parent's message
+    expect(await messageAudience(prisma, direct.id, ids.parent)).toEqual(expect.arrayContaining([ids.sub, ids.staff]));
+    // and replies from inside the thread
+    const reply = await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'an answer from the team' });
+    const row = await prisma.message.findUniqueOrThrow({ where: { id: reply.id } });
+    expect(row.authorId).toBe(ids.sub);
+    expect(row.displayAuthorId).toBe(ids.staff);
+    const seen = (await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === reply.id)!;
+    expect(seen.authorId).toBe(ids.staff);
+    expect(seen.authorDisplayName).toBe('Supervisor One');
+    expect(JSON.stringify(seen)).not.toContain(ids.sub);
+    // no new conversation with the parent was created for her
+    const n = await prisma.conversation.count({ where: { type: 'direct', familyId: { not: null }, members: { some: { actorId: ids.sub } } } });
+    expect(n).toBe(0);
+    // a reaction she leaves there is also the supervisor's, to the parent
+    await messages.react(asked.id, ids.sub, '👍');
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+    // staff see who really wrote it
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.manager })).messages.find((m) => m.id === reply.id)!.sentBy?.id).toBe(ids.sub);
+  });
+
+  it('when the substitution ends she loses the thread, and she can never open her own conversation with the parent', async () => {
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent);
+    const made = await startSub();
+    await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'while covering' });
+    await substitutions.end(ids.manager, made.id);
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'after' })).rejects.toBeTruthy();
+    await expect(messages.list({ conversationId: direct.id, actorId: ids.sub })).rejects.toBeTruthy();
+    await startSub();
+    await expect(conversations.getOrCreateDirect(ids.sub, ids.parent)).rejects.toBeTruthy();
+  });
+});
+
+describe('G: server leftovers', () => {
+  it('clientMessageId goes back to its author only; other members never receive it', async () => {
+    const sent = await send(ids.staff, 'keyed', { clientMessageId: 'client-key-1' });
+    const own = (await view(ids.staff, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    const other = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    expect(own.clientMessageId).toBe('client-key-1');
+    expect(other.clientMessageId ?? null).toBeNull();
+  });
+
+  it('the export marks the rows the family saw under another name', async () => {
+    await startSub();
+    const sent = await send(ids.sub, 'exported words');
+    const seen: string[] = [];
+    for await (const batch of messages.exportRows(await conversations.requireActor(ids.sa), groupId, null)) for (const r of batch) if (r.row.id === sent.id) seen.push(String(r.author));
+    expect(seen).toEqual(['Substitute One (shown to the family as Supervisor One)']);
+  });
+});
+

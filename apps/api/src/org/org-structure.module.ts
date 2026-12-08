@@ -3,6 +3,8 @@ import { CommunicationModule } from '../communication/communication.module';
 import { OrgStructureController } from './org-structure.controller';
 import { OrgStructureService } from './org-structure.service';
 import { SupervisorCoverController } from './supervisor-cover.controller';
+import { GroupSubstitutionController } from './group-substitution.controller';
+import { GroupSubstitutionService } from './group-substitution.service';
 import { SupervisorCoverService } from './supervisor-cover.service';
 import { DepartmentRoomService } from './department-room.service';
 import { BookHandoverController } from './book-handover.controller';
@@ -20,8 +22,8 @@ import { TaskModule } from '../tasks/task.module';
  */
 @Module({
   imports: [CommunicationModule, TaskModule],
-  controllers: [OrgStructureController, SupervisorCoverController, BookHandoverController],
-  providers: [OrgStructureService, SupervisorCoverService, DepartmentRoomService, BookHandoverService],
+  controllers: [OrgStructureController, SupervisorCoverController, GroupSubstitutionController, BookHandoverController],
+  providers: [OrgStructureService, SupervisorCoverService, GroupSubstitutionService, DepartmentRoomService, BookHandoverService],
   exports: [OrgStructureService, SupervisorCoverService, DepartmentRoomService],
 })
 export class OrgStructureModule {}

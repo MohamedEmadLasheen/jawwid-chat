@@ -233,6 +233,8 @@ export interface MessageCreatedPayload {
   seq: string;
   authorKind: string;
   authorId: string | null;
+  /** PD-61: the covered supervisor a substitute wrote as; the client copy shows this as the author. */
+  displayAuthorId?: string;
   type: string;
   visibility: string;
   moderation: string;

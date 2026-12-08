@@ -78,6 +78,7 @@ export class ConversationController {
     ]);
     // The viewer's PRIVATE labels (staff only); families never get the field.
     const labels = actor.kind === 'staff' && this.tools ? await this.tools.labelsFor(actor.actorId, ids) : null;
+    const speakAs = actor.kind === 'staff' ? await this.conversations.speakAsOptions(actor, ids) : new Map<string, { supervisorId: string; supervisorName: string }>();
 
     // Search narrows the caller's own list -- it never widens it. A row matches
     // on its title, its child's name, or a member's display name.
@@ -96,7 +97,7 @@ export class ConversationController {
           // clients built before it.
           viewerRequiresApproval: false,
           viewerState: withMention(viewerState(states.get(c.id), c.id, actor.actorId, seats?.get(c.id)), mentions.get(c.id)),
-          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!) : null,
+          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId) : null,
           learnerAvatarUrl: c.learner
             ? signAvatar('learner', c.learner.id, c.id, actor.actorId, c.learner.avatarObjectKey)
             : null,
@@ -105,6 +106,7 @@ export class ConversationController {
             : null,
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
+          speakAs: speakAs.get(c.id) ?? null,
         }),
       ),
     };
@@ -117,6 +119,13 @@ export class ConversationController {
    * COMM.BR1_TEACHER_PARENT_DIRECT, whatever their relationship. `withActorId`
    * selects the other party; it asserts nothing about them.
    */
+  /** PD-61 part 2: the picker of a live substitute supervisor (empty for everyone else). */
+  @Requires('chat.use')
+  @Get('direct-candidates')
+  async directCandidates(@ActorId() actorId: string) {
+    return { people: await this.conversations.directCandidatesFor(actorId) };
+  }
+
   @Requires('chat.use')
   @RequiresLegal()
   @Post('direct')
@@ -221,13 +230,14 @@ export class ConversationController {
         viewerState(states.get(conversation.id), conversation.id, actor.actorId, seats?.get(conversation.id)),
         mentions.get(conversation.id),
       ),
-      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!) : null,
+      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId) : null,
       learnerAvatarUrl: conversation.learner
         ? signAvatar('learner', conversation.learner.id, conversation.id, actor.actorId, conversation.learner.avatarObjectKey)
         : null,
       avatarUrl: child ? signAvatar('learner', child.id, conversation.id, actor.actorId, child.avatarObjectKey) : null,
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
+      speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
       ...(this.mentions ? { summoned } : {}),
     });
     return { ...dto, paymentLock };

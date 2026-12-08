@@ -81,6 +81,11 @@ export interface SendMessageInput {
   /** Only assist / escalation are honoured; owner vs coverage is derived. */
   requestedMode?: string;
   /**
+   * PD-61 part 1: 'supervisor' = be shown under the name of the supervisor responsible for this group (a permission of
+   * management and supervisors, per message); absent or 'self' = the sender's own name (the default).
+   */
+  speakAs?: 'self' | 'supervisor';
+  /**
    * SERVER-ONLY: set by forward() after it authorized the source. The send
    * route never passes it, so a client cannot claim a message is a forward.
    */
@@ -170,12 +175,14 @@ export class MessageService {
    * silently conflate.
    */
   private async authorsFor(
-    rows: ReadonlyArray<Pick<Message, 'authorId' | 'authorType'>>,
+    rows: ReadonlyArray<Pick<Message, 'authorId' | 'authorType'> & { displayAuthorId?: string | null }>,
   ): Promise<ResolvedActors> {
     const refs: ActorRef[] = [];
     for (const row of rows) {
       const ref = messageAuthorRef(row);
       if (ref) refs.push(ref);
+      // PD-61: who the parents see in place of a substitute.
+      if (row.displayAuthorId) refs.push({ actorId: row.displayAuthorId, actorKind: 'staff' } as ActorRef);
     }
     return this.identity.resolveActors(refs);
   }
@@ -428,12 +435,36 @@ export class MessageService {
             (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
         );
 
+        // PD-61: a substitute writes under the covered supervisor's name, for what parents can read. The
+        // live row decides, under this transaction's snapshot -- never the client. author_id stays the real
+        // sender; an internal note is staff-only and keeps her own name.
+        let displayAuthorId: string | null = null;
+        if (actor.kind === ActorKind.STAFF && visibility === Visibility.CUSTOMER) {
+          const sub = await tx.$queryRaw<Array<{ id: string | null }>>`
+            SELECT chat.active_substitution(${actor.actorId}::uuid, ${conv.id}::uuid, now()) AS id`;
+          displayAuthorId = sub[0]?.id ?? null;
+          // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
+          // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
+          if (!displayAuthorId && input.speakAs === 'supervisor') {
+            const may = this.authz.canSpeakAsSupervisor(actor);
+            if (!may.allowed) throw new CommError(may.code, may.reason);
+            const resp = await tx.$queryRaw<Array<{ id: string | null }>>`
+              SELECT chat.conversation_responsible_supervisor(${conv.id}::uuid)::text AS id`;
+            const target = resp[0]?.id ?? null;
+            if (!target) throw new CommError(CommErrorCode.VALIDATION, 'this conversation has no responsible supervisor to speak as', 409);
+            // Speaking "as the supervisor" while being her is just speaking.
+            if (target !== actor.actorId) displayAuthorId = target;
+          }
+        } else if (input.speakAs === 'supervisor') {
+          throw new CommError(CommErrorCode.VALIDATION, 'an internal note is always under your own name', 409);
+        }
         const message = await tx.message.create({
           data: {
             organizationId,
             conversationId: conv.id,
             authorType: actor.kind,
             authorId: actor.kind === ActorKind.SYSTEM ? null : actor.actorId,
+            displayAuthorId,
             onBehalfMode,
             type,
             body: input.body ?? null,
@@ -510,6 +541,7 @@ export class MessageService {
           seq: seq.toString(),
           authorKind: message.authorType,
           authorId: message.authorId,
+          ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
           type: message.type,
           visibility: message.visibility,
           moderation: message.moderation,
@@ -560,6 +592,7 @@ export class MessageService {
         await this.authorsFor([created]),
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
+        actor.kind === ActorKind.STAFF,
       );
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
@@ -598,6 +631,7 @@ export class MessageService {
       await this.authorsFor([found]),
       (author) => signActorAvatar(author, conversationId, authorId),
       await this.receiptViewFor(authorId, [found]),
+      true, // the author of a replayed send is the viewer; a staff sender may see sentBy
     );
   }
 
@@ -676,6 +710,7 @@ export class MessageService {
     // map would be one round trip per message -- the shape this whole change exists
     // to remove.
     const authors = await this.authorsFor(rows);
+    await this.aliasReactors(rows, actor);
     // The viewer's own stars and the conversation's pins on this page: two
     // indexed lookups, then flags on each message.
     const ids = rows.map((m) => m.id);
@@ -688,7 +723,7 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
     const nextBefore =
@@ -1104,6 +1139,64 @@ export class MessageService {
   // Reactions
   // -------------------------------------------------------------------
 
+  /**
+   * PD-61: a reaction or a pin by a substitute is shown to everyone who is not staff as the covered supervisor's,
+   * exactly like her messages (staff see the real actor). Decided when read, from the substitution rows of the
+   * conversation: no column, and it holds after the substitution ends.
+   */
+  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number }>>> {
+    const out = new Map<string, Array<{ sub: string; main: string; from: number }>>();
+    if (conversationIds.length === 0) return out;
+    const rows = await this.prisma.groupSubstitution.findMany({
+      where: { conversationId: { in: [...conversationIds] } },
+      select: { conversationId: true, substituteStaffId: true, mainStaffId: true, startsAt: true },
+    });
+    for (const r of rows) {
+      const list = out.get(r.conversationId) ?? [];
+      list.push({ sub: r.substituteStaffId, main: r.mainStaffId, from: r.startsAt.getTime() });
+      out.set(r.conversationId, list);
+    }
+    // The covered supervisor's own private conversations with parents (the substitute answers inside them).
+    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number }>>`
+      SELECT c.id::text AS conversation_id, gs.substitute_staff_id::text AS sub, gs.main_staff_id::text AS main,
+             (extract(epoch FROM gs.starts_at) * 1000)::float8 AS from_ms
+        FROM chat.conversation c
+        JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
+        JOIN chat.group_substitution gs ON gs.main_staff_id = cm.actor_id
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
+    for (const r of directs) {
+      const list = out.get(r.conversation_id) ?? [];
+      list.push({ sub: r.sub, main: r.main, from: r.from_ms });
+      out.set(r.conversation_id, list);
+    }
+    return out;
+  }
+
+  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number }>>, conversationId: string, actorId: string, at: Date): string {
+    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= at.getTime()).sort((x, y) => y.from - x.from)[0];
+    return hit ? hit.main : actorId;
+  }
+
+  /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
+  private async aliasReactors(rows: ReadonlyArray<MessageWithRelations>, viewer: Actor): Promise<void> {
+    if (viewer.kind === ActorKind.STAFF) return;
+    const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
+    if (withReactions.length === 0) return;
+    const map = await this.aliasMap([...new Set(withReactions.map((m) => m.conversationId as string))]);
+    if (map.size === 0) return;
+    for (const m of withReactions) {
+      m.reactions = (m.reactions ?? []).map((r) => ({ ...r, actorId: this.aliasOf(map, m.conversationId as string, r.actorId, r.createdAt) }));
+    }
+  }
+
+  /** The id other members see for this actor in this conversation right now (a live substitute: the covered supervisor). */
+  private async aliasNow(actor: Actor, conversationId: string): Promise<string> {
+    if (actor.kind !== ActorKind.STAFF) return actor.actorId;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
+      SELECT chat.active_substitution(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS id`;
+    return rows[0]?.id ?? actor.actorId;
+  }
+
   async react(messageId: string, actorId: string, emoji: string): Promise<void> {
     const { actor, message } = await this.loadForActor(messageId, actorId);
     // PD-7: a reaction is a signal from one side to the other; a direct
@@ -1125,7 +1218,7 @@ export class MessageService {
       await this.outbox.enqueue(tx, CommEvent.REACTION_ADDED, {
         conversationId: message.conversationId!,
         messageId,
-        actorId: actor.actorId,
+        actorId: await this.aliasNow(actor, message.conversationId!),
         emoji,
       });
     });
@@ -1144,7 +1237,7 @@ export class MessageService {
       await this.outbox.enqueue(tx, CommEvent.REACTION_REMOVED, {
         conversationId: message.conversationId!,
         messageId,
-        actorId: actor.actorId,
+        actorId: await this.aliasNow(actor, message.conversationId!),
         emoji: existing.emoji,
       });
     });
@@ -1286,10 +1379,11 @@ export class MessageService {
     });
     const dtos = await this.dtosFor(rows, conv.id, actor);
     const byId = new Map(dtos.map((d) => [d.id, d]));
+    const aliases = actor.kind === ActorKind.STAFF ? new Map() : await this.aliasMap([conv.id]);
     return {
       pins: pins
         .filter((p) => byId.has(p.messageId))
-        .map((p) => ({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: p.pinnedBy, message: { ...byId.get(p.messageId)!, pinned: true } })),
+        .map((p) => ({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: this.aliasOf(aliases, conv.id, p.pinnedBy, p.pinnedAt), message: { ...byId.get(p.messageId)!, pinned: true } })),
     };
   }
 
@@ -1346,9 +1440,10 @@ export class MessageService {
     const hidden = await this.hiddenByBlock(actor.actorId, rows);
     const signed = await this.attachments.signUrlsForMessages(rows.filter((m) => !hidden.has(m.id)).map((m) => m.id), actor.actorId);
     const authors = await this.authorsFor(rows);
+    await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
   }
@@ -1531,7 +1626,10 @@ export class MessageService {
       const authors = await this.authorsFor(rows);
       yield rows.map((row) => {
         const ref = messageAuthorRef(row);
-        return { row, author: ref ? (authors.get(actorRefKey(ref))?.displayName ?? null) : null };
+        const real = ref ? (authors.get(actorRefKey(ref))?.displayName ?? null) : null;
+        // PD-61: say which rows the family saw under another name, so a forwarded archive never silently shows the wrong one.
+        const shown = row.displayAuthorId ? (authors.get(actorRefKey({ actorId: row.displayAuthorId, actorKind: 'staff' } as ActorRef))?.displayName ?? null) : null;
+        return { row, author: real && shown ? `${real} (shown to the family as ${shown})` : real };
       });
       cursor = rows[rows.length - 1]!.id;
       if (rows.length < batch) return;
@@ -1997,12 +2095,14 @@ export class MessageService {
       return row;
     });
 
+    await this.aliasReactors([updated], actor);
     return toMessageDto(
       updated,
       await this.attachments.signUrlsForMessages([updated.id], actor.actorId),
       await this.authorsFor([updated]),
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
+      actor.kind === ActorKind.STAFF,
     );
   }
 }

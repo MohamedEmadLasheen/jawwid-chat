@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/realtime/call_realtime_client.dart';
 import '../../../core/realtime/chat_signal.dart';
+import '../../../core/realtime/realtime_socket.dart' show SubscriptionResult;
 import '../../calls/application/call_session.dart';
 import '../../lessons/presentation/lesson_card_view.dart' show lessonNowProvider;
 import '../../lessons/presentation/lesson_ticket_sheet.dart' show lessonTicketsProvider;
@@ -89,10 +90,35 @@ class ChatRealtimeCoordinator {
       _requested.remove(id);
       unawaited(_client.unsubscribe(id));
     }
+    _wantedNow = wanted;
     for (final id in wanted.difference(_requested)) {
       _requested.add(id);
-      unawaited(_client.subscribe(id));
+      unawaited(_client.subscribe(id).then((result) => _onSubscribed(id, result)));
     }
+  }
+
+  Set<String> _wantedNow = const {};
+  final _subscribeFailures = <String, int>{};
+  Timer? _subscribeRetry;
+
+  /// A subscribe that failed because the socket was not up yet (or timed out) is asked again, with a growing pause --
+  /// without it that conversation had no live events until the list changed or the app restarted. A real refusal
+  /// (access revoked) is not retried.
+  void _onSubscribed(String id, SubscriptionResult result) {
+    if (_disposed) return;
+    if (result.ok) {
+      _subscribeFailures.remove(id);
+      return;
+    }
+    final transient = result.code == 'COMM.NOT_CONNECTED' || result.code == 'COMM.SUBSCRIBE_TIMEOUT';
+    final tries = (_subscribeFailures[id] ?? 0) + 1;
+    if (!transient || tries > 6) return;
+    _subscribeFailures[id] = tries;
+    _requested.remove(id);
+    _subscribeRetry?.cancel();
+    _subscribeRetry = Timer(Duration(seconds: 2 * tries * tries), () {
+      if (!_disposed) _syncSubscriptions(_wantedNow);
+    });
   }
 
   void _onSignal(ChatSignal signal) {
@@ -117,6 +143,9 @@ class ChatRealtimeCoordinator {
           // outside the newest page: re-read just that one as well.
           final seq = signal.seq;
           if (seq != null) unawaited(thread.refreshMessage(seq));
+          // A delete or a reaction names its message: re-read just that one too, wherever it sits in the thread.
+          final changed = signal.messageId;
+          if (seq == null && changed != null) unawaited(thread.refreshMessageById(changed));
           unawaited(thread.refreshLatest());
         }
         _scheduleListRefresh();

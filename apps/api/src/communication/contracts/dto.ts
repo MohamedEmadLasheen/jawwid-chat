@@ -73,6 +73,14 @@ export interface MessageDto {
   authorAvatarUrl: string | null;
 
   onBehalfMode: string | null;
+
+  /**
+   * PD-61: who REALLY wrote it, only when someone substituted for the named author, and only for a staff
+   * viewer. Parents and teachers never receive the field's value (it is null for them), so the mobile
+   * contract is unchanged. `authorId`/`authorDisplayName`/`authorAvatarUrl` above name the covered
+   * supervisor for everyone except the real sender, who sees herself.
+   */
+  sentBy?: { id: string; name: string | null } | null;
   type: string;
   body: string | null;
   /** For `type: 'system'`: the parsed event (`{ kind, ...details }`); otherwise null. */
@@ -312,6 +320,11 @@ export interface ConversationDto {
    */
   cover?: ConversationCoverDto | null;
   /**
+   * PD-61 part 1, staff viewers only: the responsible supervisor this viewer may choose to be shown as, per message
+   * (null/absent = no choice offered). Parents and teachers never receive it.
+   */
+  speakAs?: { supervisorId: string; supervisorName: string } | null;
+  /**
    * PD-36: people asked to step in who are not members -- the top of Group
    * Info, "Mentioned -- waiting". Computed by the detail route only.
    */
@@ -368,8 +381,8 @@ export interface LastMessageDto {
 }
 
 /** A list-row preview of a message. Text is capped: a row shows a line, not a page. */
-export function toLastMessageDto(m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean }): LastMessageDto {
-  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }), hiddenByBlock: true };
+export function toLastMessageDto(m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean }, viewerId?: string): LastMessageDto {
+  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }, viewerId), hiddenByBlock: true };
   const deleted = m.deletedForAll;
   const system = m.type === 'system';
   return {
@@ -379,7 +392,8 @@ export function toLastMessageDto(m: Message & { card?: { kind: string } | null; 
     systemKind: system && !deleted ? (parseSystemEvent(m.body)?.kind as string | undefined) ?? null : null,
     cardKind: m.type === 'card' && !deleted ? m.card?.kind ?? null : null,
     authorKind: m.authorType,
-    authorId: m.authorId,
+    // PD-61: a substituted message names the covered supervisor to everyone but its real sender.
+    authorId: m.displayAuthorId && viewerId !== m.authorId ? m.displayAuthorId : m.authorId,
     deleted,
     createdAt: m.createdAt.toISOString(),
   };
@@ -472,6 +486,7 @@ export function toConversationDto(
     labels?: Array<{ id: string; name: string; color: string }>;
     /** PD-33: the live cover, or null; omitted when not computed. */
     cover?: ConversationCoverDto | null;
+    speakAs?: { supervisorId: string; supervisorName: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
   },
@@ -513,6 +528,7 @@ export function toConversationDto(
     avatarUrl: c.type === 'direct' ? undefined : (extra?.avatarUrl ?? null),
     ...(extra?.labels ? { labels: extra.labels } : {}),
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
+    ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };
 }
@@ -668,22 +684,30 @@ export function toMessageDto(
   avatarFor?: (author: Actor) => string | null,
   /** PD-37: who the viewer is and who counts as a reader; absent means `status: null`. */
   receiptView?: ReceiptView,
+  /** PD-61: a staff viewer is told who really sent a substituted message. */
+  viewerIsStaff = false,
 ): MessageDto {
   const hidden = m.deletedForAll;
-  const author = messageAuthorRef(m);
+  const realAuthor = messageAuthorRef(m);
+  // PD-61: a substituted message names the covered supervisor to everyone but its real sender.
+  const substituted = !!m.displayAuthorId && !!m.authorId && receiptView?.viewerId !== m.authorId;
+  const author: ActorRef | null = substituted ? { actorId: m.displayAuthorId as string, actorKind: 'staff' } as ActorRef : realAuthor;
   const mentioned = hidden ? { mentions: [], mentionsViewer: false } : toMentionDtos(m.mentions ?? [], receiptView?.viewerId);
   return {
     id: m.id,
     conversationId: m.conversationId,
     seq: m.seq?.toString() ?? null,
     authorKind: m.authorType,
-    authorId: m.authorId,
+    authorId: author ? author.actorId : m.authorId,
     authorDisplayName: author ? (authors.get(actorRefKey(author))?.displayName ?? null) : null,
     authorAvatarUrl: (() => {
       const resolved = author ? authors.get(actorRefKey(author)) : undefined;
       return resolved && avatarFor ? avatarFor(resolved) : null;
     })(),
-    onBehalfMode: m.onBehalfMode,
+    onBehalfMode: substituted ? 'owner' : m.onBehalfMode,
+    sentBy: substituted && viewerIsStaff && realAuthor
+      ? { id: realAuthor.actorId, name: authors.get(actorRefKey(realAuthor))?.displayName ?? null }
+      : null,
     type: m.type,
     // A message deleted for everyone keeps its row for auditability, but its
     // body is never served again.
@@ -697,7 +721,8 @@ export function toMessageDto(
     replyToMessageId: m.replyToMessageId,
     forwarded: m.forwarded,
     sentBySupport: m.impersonationId !== null,
-    clientMessageId: m.clientMessageId,
+    // Only its author gets the idempotency key back: it is a client-chosen id that other members' logs must not key on.
+    clientMessageId: receiptView?.viewerId !== undefined && receiptView.viewerId === m.authorId ? m.clientMessageId : null,
     deletedAt: m.deletedAt?.toISOString() ?? null,
     deletedForAll: m.deletedForAll,
     createdAt: m.createdAt.toISOString(),

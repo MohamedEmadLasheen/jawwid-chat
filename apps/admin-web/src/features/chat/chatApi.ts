@@ -144,6 +144,8 @@ export interface ChatConversation {
   labels?: ChatLabel[]
   /** PD-33: the supervisor here is away and this backup covers until `until`; null when nobody covers. */
   cover?: ChatCover | null
+  /** PD-61: the responsible supervisor this viewer may choose to be shown as, per message; absent = no choice. */
+  speakAs?: { supervisorId: string; supervisorName: string } | null
   /** PD-36: people asked to step in who are not members (detail route). */
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */
@@ -225,6 +227,11 @@ export interface ChatMessage {
    * author. Shown to everyone as "Sent by support".
    */
   sentBySupport?: boolean
+  /**
+   * PD-61: who REALLY wrote it, when someone substituted for the named author. Staff only: the server sends it
+   * to no parent or teacher. The author fields name the covered supervisor.
+   */
+  sentBy?: { id: string; name: string | null } | null
   /** PD-36: the "@..." chips in `body`. */
   mentions?: ChatMention[]
   /** PD-36: this viewer is one of the people mentioned. */
@@ -290,6 +297,8 @@ export interface SendInput {
   attachments?: UploadedAttachment[]
   /** PD-36: the "@..." spans in `body`. */
   mentions?: SendMention[]
+  /** PD-61: be shown under the responsible supervisor's name for this message (default: the sender's own). */
+  speakAs?: 'supervisor'
 }
 
 /** PD-36: one "@..." in the text being sent: a person, or (parents only) a role. */
@@ -333,7 +342,7 @@ export function signedPutHeaders(mimeType: string, grantHeaders: Record<string, 
  * production addresses object storage, which must not receive the session
  * bearer.
  */
-async function upload(conversationId: string, file: File, visibility: 'customer' | 'internal'): Promise<UploadedAttachment> {
+async function upload(conversationId: string, file: File, visibility: 'customer' | 'internal', signal?: AbortSignal): Promise<UploadedAttachment> {
   const kind = attachmentKind(file.type || 'application/octet-stream')
   const mimeType = file.type || 'application/octet-stream'
   const grant = await api.post<UploadGrant>(`${conv(conversationId)}/messages/attachments/authorize`, {
@@ -346,6 +355,7 @@ async function upload(conversationId: string, file: File, visibility: 'customer'
     method: grant.method || 'PUT',
     headers: signedPutHeaders(mimeType, grant.headers),
     body: file,
+    ...(signal ? { signal } : {}),
   })
   if (!res.ok) throw new Error(`upload failed (${res.status})`)
   return { kind, objectKey: grant.objectKey, mimeType, byteSize: file.size, originalName: file.name }
@@ -369,6 +379,8 @@ export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
   /** Get or create the 1:1 with another actor; the server decides whether the pair may talk. */
+  /** PD-61: who a live substitute supervisor may start a private chat with; empty for everyone else. */
+  directCandidates: () => api.get<{ people: Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }> }>('/conversations/direct-candidates'),
   openDirect: (withActorId: string) => api.post<ChatConversation>('/conversations/direct', { withActorId }),
   /** Newest page first (`before` walks back); never `after` here -- see useThread. */
   messages: (id: string, before?: string, limit = 50) =>
@@ -387,6 +399,7 @@ export const chatApi = {
       ...(input.replyToMessageId ? { replyToMessageId: input.replyToMessageId } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+      ...(input.speakAs ? { speakAs: input.speakAs } : {}),
     })
   },
   upload,

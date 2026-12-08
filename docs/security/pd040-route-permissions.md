@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-622 routes.
+627 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -162,6 +162,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/teacher-preview` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.groupPreview` |
 | GET | `/api/v1/conversations/:id/trial-tickets` | chat.use | `lessons/trial.controller.ts#TrialTicketsController.tickets` |
 | POST | `/api/v1/conversations/direct` | chat.use | `communication/api/conversation.controller.ts#ConversationController.direct` |
+| GET | `/api/v1/conversations/direct-candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.directCandidates` |
 | POST | `/api/v1/conversations/family-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.familyGroup` |
 | POST | `/api/v1/conversations/student-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.studentGroup` |
 | POST | `/api/v1/conversations/student-group/:learnerId/sync` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.sync` |
@@ -410,6 +411,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/org/departments` | org.departments | `org/org-structure.controller.ts#OrgStructureController.upsertDepartment` |
 | POST | `/api/v1/org/departments/:departmentId/members` | org.departments | `org/org-structure.controller.ts#OrgStructureController.setDepartmentMember` |
 | GET | `/api/v1/org/group-candidates` | chat.manage | `org/org-structure.controller.ts#OrgStructureController.groupCandidates` |
+| GET | `/api/v1/org/group-substitutions` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.list` |
+| POST | `/api/v1/org/group-substitutions` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.start` |
+| POST | `/api/v1/org/group-substitutions/:id/end` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.end` |
+| GET | `/api/v1/org/group-substitutions/candidates` | self-service | `org/group-substitution.controller.ts#GroupSubstitutionController.candidates` |
 | GET | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.list` |
 | POST | `/api/v1/org/handovers` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.start` |
 | POST | `/api/v1/org/handovers/:id/take-back` | org.manage | org.covers | `org/book-handover.controller.ts#BookHandoverController.takeBack` |

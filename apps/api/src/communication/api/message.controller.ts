@@ -4,6 +4,7 @@ import { AttachmentService } from '../attachments/attachment.service';
 import { ActionScope, RateLimited } from '../../platform/auth/action-throttle.guard';
 import { ActorId } from './actor.decorator';
 import { CommErrorFilter } from './http-exception.filter';
+import { CommError, CommErrorCode } from '../../platform/errors';
 import { ReceiptState } from '../contracts/vocab';
 import { Requires } from '../../platform/permissions/route-access';
 import { RequiresLegal } from '../../legal/requires-legal.decorator';
@@ -35,7 +36,7 @@ export class MessageController {
       actorId,
       before,
       after,
-      limit: limit ? Number(limit) : undefined,
+      limit: limit !== undefined && limit !== '' ? Math.min(100, Math.max(1, Math.trunc(Number(limit)) || 50)) : undefined,
     });
   }
 
@@ -58,6 +59,8 @@ export class MessageController {
       clientMessageId?: string;
       replyToMessageId?: string;
       requestedMode?: string;
+      /** PD-61: 'supervisor' = under the responsible supervisor's name (management and supervisors only). */
+      speakAs?: 'self' | 'supervisor';
       /** PD-36: `[{ start, length, actorId } | { start, length, role }]`, validated by MentionService. */
       mentions?: unknown;
       attachments?: Array<{
@@ -74,6 +77,11 @@ export class MessageController {
       }>;
     },
   ) {
+    // Bounded input: one message carries a handful of attachments, and the id is a short string.
+    if ((body.attachments?.length ?? 0) > 10) throw new CommError(CommErrorCode.VALIDATION, 'at most 10 attachments per message', 400);
+    if (body.clientMessageId !== undefined && (typeof body.clientMessageId !== 'string' || body.clientMessageId.length === 0 || body.clientMessageId.length > 100)) {
+      throw new CommError(CommErrorCode.VALIDATION, 'clientMessageId must be a string of 1-100 characters', 400);
+    }
     for (const a of body.attachments ?? []) {
       this.attachments.validate(a.kind, a.mimeType, a.byteSize, a.durationMs);
     }
@@ -86,6 +94,7 @@ export class MessageController {
       clientMessageId: body.clientMessageId,
       replyToMessageId: body.replyToMessageId,
       requestedMode: body.requestedMode,
+      speakAs: body.speakAs === 'supervisor' ? 'supervisor' : undefined,
       attachments: body.attachments,
       mentions: body.mentions,
     });

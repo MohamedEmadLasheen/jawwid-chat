@@ -156,7 +156,7 @@ sign; an expired, deleted or purged one returns `null`. The gate is in the signi
 helper rather than at each call site, because `list()` deliberately returns expired
 stories as the publisher's reporting surface. What it cannot do is revoke a URL
 already minted — a signature is self-validating — so the exposure is bounded by
-`STORAGE_SIGNED_URL_TTL_SECONDS` (default 300s, capped at 3600), not by the story's
+`STORAGE_SIGNED_URL_TTL_SECONDS` (default 3600s, which is also the cap), not by the story's
 lifetime.
 
 **If the sweep fails**, nothing becomes readable that should not be. The worst a

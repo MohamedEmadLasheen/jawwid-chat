@@ -244,7 +244,8 @@ export class MentionService implements OnModuleInit {
       organizationId: message.organizationId,
       conversationId: conversation.id,
       messageId: message.id,
-      mentionedBy: actor.actorId,
+      // PD-61: a substituted (or speak-as) message names the covered supervisor, never the real sender.
+      mentionedBy: (message as { displayAuthorId?: string | null }).displayAuthorId ?? actor.actorId,
       mentionedByKind: actor.kind,
       targetActorId: p.targetActorId,
       targetKind: p.targetKind,
@@ -265,7 +266,7 @@ export class MentionService implements OnModuleInit {
         conversationType: conversation.type,
         targetActorId: row.targetActorId,
         targetKind: row.targetKind,
-        mentionedBy: actor.actorId,
+        mentionedBy: row.mentionedBy,
         kind: row.isSummons ? 'summons' : 'member',
         viaRole: row.viaRole,
         createdAt: now.toISOString(),

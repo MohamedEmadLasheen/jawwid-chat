@@ -120,6 +120,10 @@ export class AttachmentService {
   }
 
   validate(kind: string, mimeType: string, byteSize: number, durationMs?: number | null): void {
+    // A missing, NaN or non-integer size would slip past `<= 0 || > max` (both false) and lift the cap.
+    if (typeof byteSize !== 'number' || !Number.isInteger(byteSize)) {
+      throw new CommError(CommErrorCode.VALIDATION, 'byteSize must be a whole number of bytes', 400);
+    }
     const key = kind as string;
     const max = MAX_BYTES[key];
     const allowed = ALLOWED_MIME[key];

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/providers.dart';
@@ -299,6 +300,41 @@ void main() {
       expect(online.sent.single.body, 'Salam, I will be late');
       expect(second.read(messagesControllerProvider('c1')).log.byClientId(id), isNotNull);
       expect(await store.forConversation('parent-1', 'c1'), isEmpty, reason: 'once confirmed it is forgotten');
+    });
+
+    test('its @-mentions survive the kill too: the message still pings the people it named', () async {
+      const mention = MessageMention(start: 0, length: 6, actorId: 'staff-9');
+      final store = InMemoryPendingMessageStore();
+      final offline = _RecordingMessageRepository()..failuresRemaining = 1000;
+      final first = app(store, offline);
+      final c1 = first.read(messagesControllerProvider('c1').notifier);
+      await settle();
+      final id = c1.send('@Rehab one more thing', mentions: const [mention]);
+      await settle();
+      expect((await store.forConversation('parent-1', 'c1')).single.mentions, const [mention]);
+      first.dispose();
+
+      final online = _RecordingMessageRepository();
+      final second = app(store, online);
+      addTearDown(second.dispose);
+      second.read(messagesControllerProvider('c1'));
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(online.sent.single.clientMessageId, id);
+      expect(online.sent.single.mentions, const [mention]);
+    });
+
+    test('what is written to the phone round-trips with its mentions (the real store serializes)', () {
+      final text = PendingText(
+        clientMessageId: 'k1',
+        conversationId: 'c1',
+        body: '@Noor hello',
+        createdAt: DateTime.utc(2026, 12, 8),
+        mentions: const [MessageMention(start: 0, length: 5, actorId: 'a1'), MessageMention(start: 6, length: 5, role: 'supervisor')],
+      );
+      final back = PendingText.fromJson('k1', jsonDecode(jsonEncode(text.toJson())));
+      expect(back?.mentions, text.mentions);
+      expect(PendingText.fromJson('k2', {'c': 'c1', 'b': 'old', 't': '2026-12-08T00:00:00Z'})?.mentions, isEmpty, reason: 'a message saved before this change still loads');
     });
 
     test('a message confirmed in this session is not kept', () async {

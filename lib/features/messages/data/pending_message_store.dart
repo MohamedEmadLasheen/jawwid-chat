@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import '../../../core/storage/browser_storage.dart';
 import '../../../core/storage/secure_token_store.dart';
+import '../../../shared/models/message.dart' show MessageMention;
 
 /// One TEXT message that has been composed but not yet confirmed by the server.
 ///
@@ -15,6 +16,7 @@ class PendingText {
     required this.body,
     required this.createdAt,
     this.replyToMessageId,
+    this.mentions = const [],
   });
 
   /// Assigned at compose time and never changed: re-sending it after a restart is the SAME message to the server,
@@ -25,11 +27,15 @@ class PendingText {
   final DateTime createdAt;
   final String? replyToMessageId;
 
+  /// The "@..." spans of [body]: kept with it, so a message sent after a restart still pings the people it named.
+  final List<MessageMention> mentions;
+
   Map<String, Object?> toJson() => {
         'c': conversationId,
         'b': body,
         't': createdAt.toUtc().toIso8601String(),
         if (replyToMessageId != null) 'r': replyToMessageId,
+        if (mentions.isNotEmpty) 'm': [for (final m in mentions) m.toWire()],
       };
 
   static PendingText? fromJson(String clientMessageId, Object? json) {
@@ -42,6 +48,17 @@ class PendingText {
       body: json['b'] as String,
       createdAt: at,
       replyToMessageId: json['r'] is String ? json['r'] as String : null,
+      mentions: [
+        if (json['m'] is List)
+          for (final m in json['m'] as List)
+            if (m is Map && m['start'] is int && m['length'] is int)
+              MessageMention(
+                start: m['start'] as int,
+                length: m['length'] as int,
+                actorId: m['actorId'] is String ? m['actorId'] as String : null,
+                role: m['role'] is String ? m['role'] as String : null,
+              ),
+      ],
     );
   }
 }

@@ -1394,7 +1394,7 @@ export class StoryService {
     viewerId: string,
   ): Promise<string | null> {
     if (!this.mediaReadable(story)) return null;
-    const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 300);
+    const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 3600);
     return this.mediaUrls.url('stories', story.id, 'o', viewerId, ttl);
   }
 

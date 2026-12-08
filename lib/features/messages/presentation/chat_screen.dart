@@ -261,10 +261,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _readThrough = newest;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(conversationsControllerProvider.notifier).markRead(
-            widget.conversationId,
-            throughSequence: newest,
-          );
+      unawaited(ref
+          .read(conversationsControllerProvider.notifier)
+          .markRead(widget.conversationId, throughSequence: newest)
+          .then((ok) {
+        // One transient failure must not leave the chat unread for as long as it stays open: forget what we
+        // believed was reported, so the next build re-reports from the newest message.
+        if (ok || !mounted || _readThrough != newest) return;
+        // (No timer: the next rebuild -- a message, a scroll, the app coming back -- reports again.)
+        _readThrough = null;
+      }));
     });
   }
 

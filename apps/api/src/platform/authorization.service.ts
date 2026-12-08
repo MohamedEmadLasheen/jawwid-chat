@@ -272,6 +272,12 @@ export class AuthorizationService {
      * be blocked at all.
      */
     blockedByOther = false,
+    /**
+     * PD-61 part 2: one of the two staff sides is an ACTIVE substitute supervisor (a live chat.group_substitution as
+     * the substitute), who may hold private conversations with other staff under her own name. Resolved by the
+     * caller; defaults to false, so every other staff pair stays closed (STAFF_STAFF_DISABLED).
+     */
+    staffDirectOpen = false,
   ): Decision {
     // Tenant first (RT-030). A direct conversation is filed under its two
     // participants' organization, so they must share one -- and an actor in
@@ -306,6 +312,15 @@ export class AuthorizationService {
         CommErrorCode.TEACHER_TEACHER_DISABLED,
         'teacher-to-teacher direct messaging is disabled',
       );
+    }
+    if (kinds === 'staff+staff' && staffDirectOpen) {
+      // Both sides must still be staff who take part in conversations; BR-3 family charge is not in play (no family).
+      if (!isConversationStaff(a) || !isConversationStaff(b)) {
+        return deny(CommErrorCode.ROLE_CANNOT_MESSAGE_FAMILY, 'this role may not take part in conversations');
+      }
+      return blockedByOther
+        ? deny(CommErrorCode.DIRECT_BLOCKED, 'this person is not available for a direct conversation')
+        : allow();
     }
     if (kinds === 'staff+staff') {
       return deny(
@@ -548,7 +563,11 @@ export class AuthorizationService {
     // canRead above admitted the actor on a scope basis (PD-8); what follows
     // decides only the SHAPE of the send and its recorded capacity, which is
     // derived from that basis and never taken from the client.
-    if (intent.visibility === Visibility.INTERNAL) {
+    // An internal note is staff-to-staff and needs no further rule -- EXCEPT in a private conversation between two
+    // STAFF (a direct with no family): the party rule below applies to any message there, so an observer who may read
+    // it (a manager, the super admin) cannot write into it as an "internal note". (In a parent's direct an internal
+    // note is staff-only and never reaches the parent: unchanged.)
+    if (intent.visibility === Visibility.INTERNAL && !(conv.type === ConversationType.DIRECT && conv.familyId === null)) {
       return allow(this.modeFor(basis), Moderation.PUBLISHED);
     }
 
@@ -1500,6 +1519,23 @@ export class AuthorizationService {
       (a) => a.staffRole === StaffRole.SUPER_ADMIN || (a.staffRole === StaffRole.MANAGER && target.actsForPrimary === 'manager'),
       'configure backup supervisors',
     );
+  }
+
+  /**
+   * PD-61 part 1: may this actor choose, per message, to be shown under the name of the supervisor responsible for
+   * the group? A permission of exactly these roles -- the super admin, a manager (an operations manager or an
+   * operations department manager) and a supervisor -- and of nobody else: a teacher, a parent, a substitute
+   * (always shown as the covered supervisor, never by choice) and every other staff role are refused. Whether the
+   * actor may write in the group at all is canSend's decision, taken before this.
+   */
+  canSpeakAsSupervisor(actor: Actor): Decision {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive) {
+      return deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
+    }
+    const role = actor.staffRole;
+    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || role === StaffRole.ADMIN
+      ? allow()
+      : deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
   }
 
   /**

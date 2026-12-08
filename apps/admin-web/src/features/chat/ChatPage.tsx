@@ -128,7 +128,9 @@ export function ChatPage() {
   // family groups; only the super admin opens a 1:1 with anyone. The server
   // decides each request.
   const canCreateGroup = !!staff && (isOperator(staff.role) || isSuperAdmin(staff.role))
-  const canOpenDirect = !!staff && isSuperAdmin(staff.role)
+  // The super admin always; a live substitute supervisor too (PD-61 part 2) -- the server answers who, an empty list means no.
+  const substituteDirects = useQuery({ queryKey: ['chat', 'direct-candidates'], queryFn: chatApi.directCandidates, enabled: !!staff && !isSuperAdmin(staff.role), staleTime: 60_000 })
+  const canOpenDirect = !!staff && (isSuperAdmin(staff.role) || (substituteDirects.data?.people?.length ?? 0) > 0)
   const canJoinGroup = !!staff && (isOperator(staff.role) || isManager(staff.role))
 
   const newItems: MenuItem[] = [

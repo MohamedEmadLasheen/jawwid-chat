@@ -134,8 +134,14 @@ export class AvatarService {
       select: { actorId: true },
     });
     if (member) return true;
+    // PD-61: a message a substitute wrote is shown as the covered supervisor's, so it authorizes THAT
+    // person's photo and never the substitute's.
     const wrote = await this.prisma.message.findFirst({
-      where: { conversationId: conv.id, authorId: targetId, authorType: kind },
+      where: {
+        conversationId: conv.id,
+        authorType: kind,
+        OR: [{ authorId: targetId, displayAuthorId: null }, { displayAuthorId: targetId }],
+      },
       select: { id: true },
     });
     return !!wrote;

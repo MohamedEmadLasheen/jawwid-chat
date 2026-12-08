@@ -36,7 +36,7 @@ function world() {
   const conversations = new Map<string, { id: string; organizationId: string; learnerId: string | null }>();
   const readable = new Set<string>(); // `${viewer}:${conversation}`
   const members: Array<{ conversationId: string; actorId: string; actorKind: string }> = [];
-  const authored: Array<{ conversationId: string; authorId: string; authorType: string }> = [];
+  const authored: Array<{ conversationId: string; authorId: string; authorType: string; displayAuthorId?: string | null }> = [];
   const linkedLearners: Array<{ conversationId: string; learnerId: string }> = [];
   const stored = new Map<string, { head: Buffer; byteSize: number; contentType: string }>();
   const deleted: string[] = [];
@@ -67,8 +67,17 @@ function world() {
         members.find((m) => m.conversationId === where.conversationId && m.actorId === where.actorId && m.actorKind === where.actorKind) ?? null,
     },
     message: {
-      findFirst: async ({ where }: { where: { conversationId: string; authorId: string; authorType: string } }) =>
-        authored.find((m) => m.conversationId === where.conversationId && m.authorId === where.authorId && m.authorType === where.authorType) ?? null,
+      findFirst: async ({ where }: { where: { conversationId: string; authorType: string; OR: Array<{ authorId?: string; displayAuthorId?: string | null }> } }) =>
+        authored.find(
+          (m) =>
+            m.conversationId === where.conversationId &&
+            m.authorType === where.authorType &&
+            where.OR.some((c) =>
+              c.authorId !== undefined
+                ? m.authorId === c.authorId && (m.displayAuthorId ?? null) === c.displayAuthorId
+                : m.displayAuthorId === c.displayAuthorId,
+            ),
+        ) ?? null,
     },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
   };
@@ -198,6 +207,18 @@ describe('who may SEE a photo -- decided per request', () => {
     w.readable.add(`${parent.actorId}:${conv}`);
     w.authored.push({ conversationId: conv, authorId: owner.actorId, authorType: 'staff' });
     await expect(w.service.authorizeAvatarRead(parent.actorId, `staff.${owner.actorId}.${conv}`)).resolves.toBeTruthy();
+  });
+
+  it("PD-61: a substitute's messages show the COVERED supervisor's photo, never the substitute's", async () => {
+    const w = world();
+    const parent = w.person('contact', { familyId: FAMILY });
+    const main = w.person('staff');
+    const substitute = w.person('staff');
+    const conv = w.conversation();
+    w.readable.add(`${parent.actorId}:${conv}`);
+    w.authored.push({ conversationId: conv, authorId: substitute.actorId, authorType: 'staff', displayAuthorId: main.actorId });
+    await expect(w.service.authorizeAvatarRead(parent.actorId, `staff.${main.actorId}.${conv}`)).resolves.toBeTruthy();
+    await expect(w.service.authorizeAvatarRead(parent.actorId, `staff.${substitute.actorId}.${conv}`)).rejects.toEqual(notFound);
   });
 
   it('a conversation the viewer cannot read (anymore) shows nothing', async () => {

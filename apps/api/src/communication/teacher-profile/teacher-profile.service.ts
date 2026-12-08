@@ -964,7 +964,7 @@ export class TeacherProfileService {
 
 /** One notion of how long a media link lives, as attachments and staff photos read it. */
 function linkTtlSeconds(): number {
-  const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 300);
+  const ttl = Number(process.env.STORAGE_SIGNED_URL_TTL_SECONDS ?? 3600);
   return Number.isFinite(ttl) && ttl > 0 ? ttl : 300;
 }
 

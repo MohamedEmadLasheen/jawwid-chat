@@ -974,8 +974,12 @@ export class OutboxWorker {
    * event is decided by the gateway exactly as before. Not realtime.gateway.ts
    * (#439's).
    */
-  private async toThreadMarkingBlocked(conversationId: string, payload: Record<string, unknown>): Promise<void> {
-    const authorId = payload.authorId as string | null;
+  private async toThreadMarkingBlocked(conversationId: string, rawPayload: Record<string, unknown>): Promise<void> {
+    // The REAL author decides who blocked them; PD-61: what a client is sent names the covered supervisor
+    // when someone substituted (the substitute's own id never reaches a parent's socket).
+    const authorId = rawPayload.authorId as string | null;
+    const { displayAuthorId, ...rest } = rawPayload;
+    const payload: Record<string, unknown> = typeof displayAuthorId === 'string' ? { ...rest, authorId: displayAuthorId } : rest;
     const blockers = authorId && hideableByBlock(payload.type as string) ? await blockersOf(this.prisma, authorId) : [];
     if (blockers.length === 0 || !this.realtime.toThreadAudience) {
       await this.realtime.toThread(conversationId, CommEvent.MESSAGE_CREATED, payload as never);
