@@ -1,3 +1,4 @@
+import { displayedAsPrimary } from './display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from './responsible-supervisor';
 import { blockersAmong, hasBlocked } from '../../platform/blocks';
@@ -762,7 +763,8 @@ export class ConversationService {
   async typingIdentityFor(actorId: string, conversationId: string): Promise<{ actorId: string; displayName: string } | null> {
     const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
       SELECT chat.active_substitution(${actorId}::uuid, ${conversationId}::uuid, now()) AS id`.catch(() => []);
-    const main = rows[0]?.id;
+    // A live PD-33 cover masks the same way (owner, 2026-12-09).
+    const main = rows[0]?.id ?? (await displayedAsPrimary(this.prisma, conversationId, [actorId])).get(actorId);
     if (!main) return null;
     const staff = await this.prisma.staff.findUnique({ where: { id: main }, select: { id: true, name: true } });
     return staff ? { actorId: staff.id, displayName: staff.name } : null;
@@ -2053,7 +2055,13 @@ export class ConversationService {
     payload: Record<string, unknown>,
     opts: { touchActivity?: boolean } = {},
   ): Promise<string> {
-    const message = await this.systemMessage(tx, conversationId, kind, payload, opts);
+    // A cover line names the covering colleague and the covered supervisor: it is for staff. A family is never told a
+    // supervisor is covered (owner, 2026-12-09), so it is posted INTERNAL -- no list, preview, search, fan-out or push
+    // can carry it to a parent.
+    const message = await this.systemMessage(tx, conversationId, kind, payload, {
+      ...opts,
+      visibility: kind.startsWith('cover.') ? Visibility.INTERNAL : Visibility.CUSTOMER,
+    });
     await this.outbox.enqueue(tx, CommEvent.MESSAGE_CREATED, {
       conversationId,
       messageId: message.id,
@@ -2074,6 +2082,16 @@ export class ConversationService {
    * of it (or the supervisor responsible for a group's children) is away and
    * a backup covers for them (chat.live_covers). One query for the whole list.
    */
+  /**
+   * THE COVER, AS THIS VIEWER MAY SEE IT. Staff and teachers are told ("Amira is covering for Noura"); a parent or a
+   * student never is (owner, 2026-12-09): their conversation reads exactly as if no cover existed, so the field is not
+   * computed for them at all. The decision is made here, in the API, so no client can render what it was never sent.
+   */
+  async coversFor(actor: Actor, conversationIds: readonly string[]): Promise<Map<string, ConversationCoverDto>> {
+    if (actor.kind === ActorKind.CONTACT) return new Map();
+    return this.coversOf(conversationIds);
+  }
+
   async coversOf(conversationIds: readonly string[]): Promise<Map<string, ConversationCoverDto>> {
     if (conversationIds.length === 0) return new Map();
     const rows = await this.prisma.$queryRaw<
@@ -2181,7 +2199,7 @@ export class ConversationService {
     conversationId: string,
     kind: string,
     payload: Record<string, unknown>,
-    opts: { touchActivity?: boolean } = {},
+    opts: { touchActivity?: boolean; visibility?: Visibility } = {},
   ): Promise<Message> {
     // The conversation's own row, locked, is the authority for the message's
     // tenant (RT-030): the column default is the seeded organization, which is
@@ -2203,7 +2221,7 @@ export class ConversationService {
         authorId: null,
         type: MessageType.SYSTEM,
         body: JSON.stringify({ kind, ...payload }),
-        visibility: Visibility.CUSTOMER,
+        visibility: opts.visibility ?? Visibility.CUSTOMER,
         origin: Origin.AUTOMATION,
         seq,
         attachmentsJson: [],

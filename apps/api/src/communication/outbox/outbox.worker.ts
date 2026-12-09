@@ -7,6 +7,7 @@ import type { RealtimePublisher } from '../realtime/realtime.publisher';
 import { CommEvent, CommEventName, room } from '../contracts/events';
 import { NotificationService } from '../notifications/notification.service';
 import { ACADEMY_CALL_TEMPLATE } from '../notifications/call-push-routing';
+import { displayedAsPrimary } from '../conversations/display-identity';
 import { statusUpdatesByAuthor } from '../messages/receipt-status';
 import { mentionRuleFor } from '../mentions/mention-policy';
 import { NotificationPipeline } from '../notifications/notification-pipeline.service';
@@ -305,7 +306,7 @@ export class OutboxWorker {
           );
           return;
         }
-        await this.realtime.toUsers(participants, type, payload as never);
+        await this.deliverCallEvent(type, payload, participants);
         return;
       }
 
@@ -576,6 +577,50 @@ export class OutboxWorker {
 
 
   /**
+   * DELIVER A CALL EVENT, MASKED PER RECIPIENT (owner, 2026-12-09). A parent or a student never learns that a supervisor
+   * is covered, and a voice is the one place it would be heard first: when the person on the other end of the call is a
+   * substitute (a shift handover, or a live PD-33 cover), a FAMILY recipient is told it is the supervisor she stands in
+   * for -- her id, name, role and academy flag. Every other recipient (staff, the teacher) gets the truth, unchanged.
+   *
+   * The masked fields are the ones that carry the identity: `initiatorId/Name/Role/OfficialAcademy` on `call.incoming`,
+   * and `actorId` (an id, never a name) on `call.accepted` / `call.declined`.
+   */
+  private async deliverCallEvent(type: CommEventName, payload: Record<string, unknown>, participantIds: string[]): Promise<void> {
+    const subjectKey = type === CommEvent.CALL_INCOMING ? 'initiatorId' : type === CommEvent.CALL_ACCEPTED || type === CommEvent.CALL_DECLINED ? 'actorId' : null;
+    const subjectId = subjectKey ? payload[subjectKey] : null;
+    const callId = payload.callId;
+    if (!subjectKey || typeof subjectId !== 'string' || typeof callId !== 'string') {
+      await this.realtime.toUsers(participantIds, type, payload as never);
+      return;
+    }
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { conversationId: true, participants: { select: { actorId: true, actorKind: true } } },
+    });
+    const family = new Set((call?.participants ?? []).filter((p) => p.actorKind === 'contact').map((p) => p.actorId));
+    const familyIds = participantIds.filter((id) => family.has(id));
+    const primaryId = call && familyIds.length > 0 ? (await displayedAsPrimary(this.prisma, call.conversationId, [subjectId])).get(subjectId) : undefined;
+    const primary = primaryId ? await this.identity.resolveActor(primaryId) : null;
+    if (!primaryId || !primary) {
+      await this.realtime.toUsers(participantIds, type, payload as never);
+      return;
+    }
+    const masked =
+      subjectKey === 'initiatorId'
+        ? {
+            ...payload,
+            initiatorId: primary.actorId,
+            initiatorName: primary.displayName,
+            initiatorRole: primary.kind === 'staff' ? (primary.staffRole ?? null) : null,
+            initiatorOfficialAcademy: primary.kind === 'staff' && primary.officialAcademy === true,
+          }
+        : { ...payload, actorId: primary.actorId };
+    const rest = participantIds.filter((id) => !family.has(id));
+    if (rest.length > 0) await this.realtime.toUsers(rest, type, payload as never);
+    await this.realtime.toUsers(familyIds, type, masked as never);
+  }
+
+  /**
    * WHO MAY RECEIVE A CALL EVENT. The single source of that answer.
    *
    * It reads `chat.call_participant` for the call the event names, and nothing
@@ -657,7 +702,9 @@ export class OutboxWorker {
     // neutral label. Read from the caller's row, not from a name; a group call keeps its own generic text.
     let academyCall = false;
     if (call.type !== CallType.GROUP) {
-      const initiator = await this.identity.resolveActor(call.initiatorId);
+      // The card shows who the PARENT is shown: the covered supervisor when a substitute is calling.
+      const shownId = (await displayedAsPrimary(this.prisma, call.conversationId, [call.initiatorId])).get(call.initiatorId) ?? call.initiatorId;
+      const initiator = await this.identity.resolveActor(shownId);
       academyCall = initiator?.officialAcademy === true;
     }
 

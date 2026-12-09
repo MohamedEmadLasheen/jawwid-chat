@@ -1,3 +1,4 @@
+import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from '../conversations/responsible-supervisor';
 import { Inject, Injectable, Optional } from '@nestjs/common';
@@ -444,6 +445,8 @@ export class MessageService {
           const sub = await tx.$queryRaw<Array<{ id: string | null }>>`
             SELECT chat.active_substitution(${actor.actorId}::uuid, ${conv.id}::uuid, now()) AS id`;
           displayAuthorId = sub[0]?.id ?? null;
+          // A live PD-33 cover is the same rule (owner, 2026-12-09): a family never learns a supervisor is covered.
+          if (!displayAuthorId) displayAuthorId = (await displayedAsPrimary(tx, conv.id, [actor.actorId])).get(actor.actorId) ?? null;
           // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
           // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
           if (!displayAuthorId && input.speakAs === 'supervisor') {
@@ -757,6 +760,9 @@ export class MessageService {
 
     if (!this.authz.canReadInternal(actor)) {
       where.visibility = Visibility.CUSTOMER;
+      // A supervisor cover is never told to a family (owner, 2026-12-09). New lines are posted internal; this also hides
+      // the ones an earlier release posted as customer-visible, which a message that cannot be rewritten still is.
+      where.NOT = { type: MessageType.SYSTEM, body: { startsWith: COVER_LINE_PREFIX } };
     }
 
     where.hiddenFor = { none: { actorId: actor.actorId } };
@@ -1258,7 +1264,8 @@ export class MessageService {
     if (actor.kind !== ActorKind.STAFF) return actor.actorId;
     const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
       SELECT chat.active_substitution(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS id`;
-    return rows[0]?.id ?? actor.actorId;
+    if (rows[0]?.id) return rows[0].id;
+    return (await displayedAsPrimary(this.prisma, conversationId, [actor.actorId])).get(actor.actorId) ?? actor.actorId;
   }
 
   async react(messageId: string, actorId: string, emoji: string): Promise<void> {
@@ -2020,6 +2027,9 @@ export class MessageService {
 
     // A message the actor may not see must look absent, not forbidden.
     if (message.visibility === Visibility.INTERNAL && !this.authz.canReadInternal(actor)) {
+      throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
+    }
+    if (isCoverLine(message) && !this.authz.canReadInternal(actor)) {
       throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
     }
     if (

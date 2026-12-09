@@ -339,3 +339,27 @@ both. The academy's own name is not. A check that a view could draw by default w
 **Known limits.** On iOS the locked card is the system call screen: it takes a label (`localizedCallerName`), not a logo
 or a coloured check, so it reads "Jawwid Academy ✓". On Android the check is coloured on the notification's name where the
 OEM honours text styling.
+
+## ADR-017 — A family never learns that a supervisor is covered; the server decides, per viewer
+
+**Status:** accepted by the owner, 2026-12-09. Reverses PD-33's "the parent is told who answers" and extends PD-61's message
+mask to everything a family can see or hear.
+
+**Decision.** For a parent or a student every surface names only the ORIGINAL supervisor, exactly as if no cover existed.
+No "is covering" line, no covering colleague's name, id, avatar or role, no badge, subtitle or tooltip. Supervisors and
+admins (staff) and the teacher keep the truth. The substitute keeps full working access and staff still see it is her.
+
+**Where it is enforced (the API, never the UI):**
+- `conversation.cover` is not computed for a family viewer (`ConversationService.coversFor`).
+- Cover announcement lines are posted `internal`, and `MessageService.visibilityFilter` also hides any earlier customer-visible
+  cover line (a message cannot be rewritten) from list, preview, pins, search and read-by-id.
+- `call.incoming` reaches a family recipient as the supervisor (id, name, role, academy flag); `call.accepted/declined`
+  carry the supervisor's id; staff recipients get the truth (`OutboxWorker.deliverCallEvent`). The call push shows only the
+  academy label, chosen from the displayed person.
+- Call history (per chat and per account) names the supervisor for a family viewer.
+- A covering colleague's messages, reactions' aliases and typing indicator show the supervisor, for a live PD-33 cover as
+  well as a PD-61 handover (`displayedAsPrimary`).
+
+**Known limits.** `call.participant_joined/left` media-presence events keep their conversation-room routing and carry an
+opaque actor id (never a name). Seat lines ("X joined to support", PD-35) still name a seated colleague. Both are listed in
+the PD-33 hand-off for an owner decision.

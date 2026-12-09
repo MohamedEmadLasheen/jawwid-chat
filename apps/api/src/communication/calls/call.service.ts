@@ -1,3 +1,4 @@
+import { displayedAsPrimary } from '../conversations/display-identity';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -1344,6 +1345,39 @@ export class CallService {
     return new Map(rows.map((r) => [r.id, r.end_reason]));
   }
 
+  /**
+   * THE FAMILY'S VIEW OF A CALL (owner, 2026-12-09). A parent or a student never learns a supervisor is covered, so in
+   * THEIR history a substitute is the supervisor she stands in for: the same id and name the live call showed them.
+   * Anyone else gets the rows as they are. Returns, per call, who is displayed as whom, and the people to name them.
+   */
+  private async familyMask(
+    viewer: Actor,
+    calls: Array<Call & { participants: CallParticipant[] }>,
+    directory: ResolvedActors,
+  ): Promise<{ byCall: Map<string, Map<string, string>>; directory: ResolvedActors }> {
+    const byCall = new Map<string, Map<string, string>>();
+    if (viewer.kind !== ActorKind.CONTACT || calls.length === 0) return { byCall, directory };
+    const perConversation = new Map<string, Set<string>>();
+    for (const c of calls) {
+      const staff = perConversation.get(c.conversationId) ?? new Set<string>();
+      for (const p of c.participants) if (p.actorKind === ActorKind.STAFF) staff.add(p.actorId);
+      if (staff.size > 0) perConversation.set(c.conversationId, staff);
+    }
+    const shown = new Map<string, Map<string, string>>();
+    for (const [conversationId, staff] of perConversation) shown.set(conversationId, await displayedAsPrimary(this.prisma, conversationId, [...staff]));
+    const primaries = new Set<string>();
+    for (const c of calls) {
+      const map = shown.get(c.conversationId);
+      if (map && map.size > 0) {
+        byCall.set(c.id, map);
+        for (const id of map.values()) primaries.add(id);
+      }
+    }
+    if (primaries.size === 0) return { byCall, directory };
+    const named = await this.identity.resolveActors([...primaries].map((actorId) => ({ actorId, actorKind: ActorKind.STAFF })));
+    return { byCall, directory: new Map([...directory, ...named]) as ResolvedActors };
+  }
+
   /** Call history. Scoped to conversations the actor may read. */
   async history(conversationId: string, actorId: string) {
     const actor = await this.conversations.requireActor(actorId);
@@ -1368,7 +1402,8 @@ export class CallService {
       ),
     );
     const reasons = await this.endReasons(calls.map((c) => c.id));
-    return calls.map((c) => this.toHistoryRow(c, directory, reasons.get(c.id) ?? null));
+    const masked = await this.familyMask(actor, calls, directory);
+    return calls.map((c) => this.toHistoryRow(c, masked.directory, reasons.get(c.id) ?? null, masked.byCall.get(c.id)));
   }
 
   /**
@@ -1469,8 +1504,9 @@ export class CallService {
     );
 
     const reasons = await this.endReasons(page.map((c) => c.id));
+    const masked = await this.familyMask(actor, page, directory);
     return {
-      items: page.map((c) => this.toHistoryRow(c, directory, reasons.get(c.id) ?? null)),
+      items: page.map((c) => this.toHistoryRow(c, masked.directory, reasons.get(c.id) ?? null, masked.byCall.get(c.id))),
       nextCursor:
         calls.length > limit && last ? encodeHistoryCursor(last.startedAt, last.id) : null,
     };
@@ -1521,6 +1557,8 @@ export class CallService {
     call: Call & { participants: CallParticipant[] },
     directory?: ResolvedActors,
     endReason: string | null = null,
+    /** A FAMILY viewer's mask: staff id -> the supervisor she stands in for (see familyMask). */
+    shownAs?: Map<string, string>,
   ): {
     id: string;
     conversationId: string;
@@ -1553,18 +1591,24 @@ export class CallService {
       type: call.type,
       status: call.status,
       outcome: call.outcome,
-      initiatorId: call.initiatorId,
+      initiatorId: shownAs?.get(call.initiatorId) ?? call.initiatorId,
       startedAt: call.startedAt.toISOString(),
       endedAt: call.endedAt?.toISOString() ?? null,
       durationSeconds: call.durationSeconds,
       endReason,
-      participants: call.participants.map((p) => ({
-        actorId: p.actorId,
-        actorKind: p.actorKind,
-        displayName: directory?.get(actorRefKey({ actorId: p.actorId, actorKind: p.actorKind }))?.displayName ?? null,
-        joinedAt: p.joinedAt?.toISOString() ?? null,
-        leftAt: p.leftAt?.toISOString() ?? null,
-      })),
+      participants: call.participants
+        .map((p) => {
+          const actorId = shownAs?.get(p.actorId) ?? p.actorId;
+          return {
+            actorId,
+            actorKind: p.actorKind,
+            displayName: directory?.get(actorRefKey({ actorId, actorKind: p.actorKind }))?.displayName ?? null,
+            joinedAt: p.joinedAt?.toISOString() ?? null,
+            leftAt: p.leftAt?.toISOString() ?? null,
+          };
+        })
+        // The substitute and the supervisor she stands in for are ONE person to a family: never two rows.
+        .filter((row, i, all) => all.findIndex((o) => o.actorId === row.actorId) === i),
     };
   }
 
