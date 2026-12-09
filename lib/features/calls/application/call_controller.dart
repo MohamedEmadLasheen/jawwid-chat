@@ -12,6 +12,7 @@ import '../../../core/call_native/call_presentation.dart';
 import '../../../core/call_ring/call_ringtone.dart';
 import '../../../core/data/repositories.dart';
 import '../../../core/data/wire/wire_vocab.dart';
+import '../../../core/diagnostics/call_diag.dart'; // CALLDIAG
 import '../../../core/errors/app_error.dart';
 import '../../../core/realtime/call_event.dart';
 import '../data/scheduled_call_repository.dart';
@@ -794,6 +795,7 @@ class CallController extends Notifier<CallUiState> {
         // A ring for ANOTHER call replaces a stale unanswered ring: the old one can only be a ring whose
         // end was never delivered, and keeping it would swallow this call.
         final staleRing = state.phase == CallUiPhase.incomingRinging && state.callId != callId;
+        callDiag('dart.socket_call.incoming', callId: callId, name: initiatorName, role: initiatorRole, academy: initiatorOfficialAcademy, group: isGroup, note: 'phase=${state.phase.name} haveState=${state.isPresent}'); // CALLDIAG
         // THE NATIVE REPORT CAME FIRST (a cold wake, or a tap on the notification): the call is already on screen as a
         // placeholder with NO identity -- the push carries none, by the privacy rule. This event is the same call's
         // identity arriving, so it FILLS the placeholder in instead of being dropped as "a second call". Without this the
@@ -802,6 +804,7 @@ class CallController extends Notifier<CallUiState> {
             state.callId == callId &&
             (state.peerLabel == null || state.peerLabel!.isEmpty);
         if (placeholder) {
+          callDiag('dart.socket_call.incoming', callId: callId, note: 'FILLED the native placeholder'); // CALLDIAG
           state = state.copyWith(
             conversationId: conversationId,
             peerLabel: initiatorName,
@@ -812,7 +815,10 @@ class CallController extends Notifier<CallUiState> {
           );
           return;
         }
-        if (state.isPresent && !_isOver && !staleRing) return;
+        if (state.isPresent && !_isOver && !staleRing) {
+          callDiag('dart.socket_call.incoming', callId: callId, note: 'IGNORED: a call is already present'); // CALLDIAG
+          return;
+        }
         if (state.isPresent) unawaited(_teardownMedia());
         state = CallUiState(
           phase: CallUiPhase.incomingRinging,
@@ -899,6 +905,7 @@ class CallController extends Notifier<CallUiState> {
   /// a call by itself and a forged one cannot move it at all.
   void _onNativeAction(NativeCallAction action) {
     if (!_alive) return;
+    callDiag('dart.native_action', callId: action.callId, note: '${action.kind.name} conv=${action.conversationId ?? '-'}'); // CALLDIAG
 
     switch (action.kind) {
       case NativeCallActionKind.incoming:

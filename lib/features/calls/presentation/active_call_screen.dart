@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/repositories.dart';
+import '../../../core/diagnostics/call_diag.dart'; // CALLDIAG
 import '../../../core/realtime/call_event.dart' show CallEndReason;
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
@@ -128,13 +129,19 @@ class _Identity extends StatelessWidget {
 
     // A direct incoming call shows who is CALLING -- the academy's own identity when the server says so, otherwise the
     // person herself, with her own role (never a mask: her voice is audible).
-    if (state.phase == CallUiPhase.incomingRinging && !state.isGroup) {
+    // A GROUP call from the academy account gets the same face (it was excluded here, so the academy's group calls drew a
+    // plain avatar and "Group call"); a group call from anybody else keeps the plain identity.
+    if (state.phase == CallUiPhase.incomingRinging && (!state.isGroup || state.peerOfficialAcademy)) {
+      callDiag('screen.layout', callId: state.callId, name: state.peerLabel, role: state.peerRole, academy: state.peerOfficialAcademy, group: state.isGroup, note: state.peerOfficialAcademy ? 'academy-face' : 'person-face'); // CALLDIAG
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
         child: CallCallerIdentity(state: state),
       );
     }
 
+    if (state.phase == CallUiPhase.incomingRinging) {
+      callDiag('screen.layout', callId: state.callId, name: name, role: state.peerRole, academy: state.peerOfficialAcademy, group: state.isGroup, note: 'plain-face (group, not academy)'); // CALLDIAG
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
       child: Column(

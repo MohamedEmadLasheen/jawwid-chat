@@ -100,6 +100,10 @@ class CallCallerIdentity extends StatelessWidget {
           const SizedBox(height: Spacing.spacing3),
           CallerPill(name: name, role: role),
         ],
+        if (state.isGroup) ...[
+          const SizedBox(height: Spacing.spacing2),
+          Text(l10n.callGroup, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: CallPalette.muted)),
+        ],
       ],
     );
   }
