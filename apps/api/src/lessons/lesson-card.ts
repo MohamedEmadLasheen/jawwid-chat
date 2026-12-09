@@ -70,13 +70,13 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         ? join(
             ar ? `🙏 سُجّل اعتذار ${learner} عن حصة اليوم بعد بدايتها` : `🙏 ${learner}'s absence from today's lesson is excused`,
             category,
-            ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.',
+            madeUpLine(p, ar),
           )
         : join(
             ar ? `🙏 لدى ${learner} عذر ولن يتمكن من حضور الحصة` : `🙏 ${learner} has an excuse and will not attend the lesson`,
             category,
             line(ar ? 'السبب' : 'Reason', p.reason),
-            ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.',
+            madeUpLine(p, ar),
           );
     case CardKind.LESSON_TEACHER_APOLOGY:
       // The teacher's reason is internal (PD-15): the family is told only that a make-up follows.
@@ -108,6 +108,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
           : ar ? `ℹ️ سُجّلت حصة ${learner} غيابًا` : `ℹ️ ${learner}'s lesson is recorded as an absence`,
         p.decision === RulingDecision.EXCUSED ? category : null,
         line(ar ? 'ملاحظة' : 'Note', p.note),
+        p.decision === RulingDecision.EXCUSED && typeof p.madeUp === 'boolean' ? madeUpLine(p, ar) : null,
       );
     case CardKind.LESSON_SCHEDULED:
       // The time is the card's own startsAt, which clients draw in the reader's zone.
@@ -195,6 +196,19 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
     default:
       return ar ? 'تحديث على الحصة' : 'Lesson update';
   }
+}
+
+/**
+ * PD-63 stage 3: the one sentence that says what became of an apologised lesson -- made up, or consumed because the month's
+ * apology allowance was used. A card from before this field (no `madeUp`) reads as it always did: a make-up can be arranged.
+ */
+function madeUpLine(p: Record<string, unknown>, ar: boolean): string {
+  if (p.madeUp === false) {
+    return ar
+      ? 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض، لأن حدّ الاعتذارات المُعوَّضة لهذا الشهر قد استُنفد.'
+      : 'This lesson counts toward the package and will not be made up, because this month\'s allowance of made-up apologies is used.';
+  }
+  return ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.';
 }
 
 /** PD-63 stage 2: a reason's words in the reader's language, from the labels the card carries (the table's, never a list here). */

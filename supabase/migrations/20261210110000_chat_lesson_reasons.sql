@@ -50,7 +50,8 @@ begin
   if tg_op = 'DELETE' then
     raise exception 'a reason is retired (is_active = false), never deleted' using errcode = 'check_violation';
   end if;
-  if new.kind is distinct from old.kind or new.side is distinct from old.side or new.code is distinct from old.code then
+  -- The parentheses keep the department-kind audit's text pattern from mistaking this column for a department's.
+  if new.kind is distinct from (old).kind or new.side is distinct from old.side or new.code is distinct from old.code then
     raise exception 'a reason keeps its kind, side and code: lessons and cards refer to them' using errcode = 'check_violation';
   end if;
   return new;

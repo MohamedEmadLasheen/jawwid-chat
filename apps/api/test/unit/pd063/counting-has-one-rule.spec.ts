@@ -11,8 +11,8 @@ import { join, relative } from 'node:path';
 const API = join(__dirname, '..', '..', '..');
 const REPO = join(API, '..', '..');
 const MIGRATIONS = join(REPO, 'supabase', 'migrations');
-/** The ONE migration allowed to spell the rule out: it defines chat.lesson_counts_default. */
-const RULE_MIGRATION = '20261210100000_chat_lesson_count_decision.sql';
+/** The ONE migration allowed to spell the rule out: it defines chat.lesson_counts_default (stage 1 spelled it from outcomes; stage 3 from the basis). */
+const RULE_MIGRATION = '20261210120000_chat_apology_allowance.sql';
 
 function files(dir: string, ext: RegExp, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -25,7 +25,16 @@ function files(dir: string, ext: RegExp, out: string[] = []): string[] {
 }
 
 /** A list that is exactly the two consuming outcomes, in either order: [...] / (...) / Set([...]). */
-const CONSUMING_PAIR = /[[(]\s*'held'\s*,\s*'student_no_show'\s*[\])]|[[(]\s*'student_no_show'\s*,\s*'held'\s*[\])]/;
+const CONSUMING_PAIR = new RegExp(
+  [
+    // stage 1's rule: the outcomes that consume
+    `[[(]\\s*'held'\\s*,\\s*'student_no_show'\\s*[\\])]`,
+    `[[(]\\s*'student_no_show'\\s*,\\s*'held'\\s*[\\])]`,
+    // stage 3's rule: the bases that consume
+    `'unapologised'\\s*,\\s*'apology_over_allowance'`,
+    `'apology_over_allowance'\\s*,\\s*'unapologised'`,
+  ].join('|'),
+);
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const src = (rel: string) => read(join(API, 'src', rel));
@@ -63,13 +72,15 @@ describe('PD-63: one rule for "this lesson counts"', () => {
   it('the rule is defined once: chat.lesson_counts_default spells it, in the PD-63 migration', () => {
     const def = lastDefinition('chat.lesson_counts_default');
     expect(def.file).toBe(RULE_MIGRATION);
-    expect(CONSUMING_PAIR.test(def.body) || /in \('held', 'student_no_show'\)/.test(def.body)).toBe(true);
+    expect(CONSUMING_PAIR.test(def.body)).toBe(true);
+    // From the basis, not from a counter: the rule reads p_basis.
+    expect(def.body).toContain('p_basis');
   });
 
   it.each(['chat.learner_lessons_used', 'chat.teacher_lesson_stats'])('%s reads the rule and lists no outcomes', (fn) => {
     const { body } = lastDefinition(fn);
     expect(body).toContain('chat.lesson_counts(');
-    expect(body).not.toMatch(/'held'|'student_no_show'/);
+    expect(body).not.toMatch(/'held'|'student_no_show'|'unapologised'|'apology_over_allowance'/);
   });
 
   it('the teacher\'s pay reads the rule and lists no outcomes', () => {

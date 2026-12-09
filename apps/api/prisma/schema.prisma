@@ -1412,6 +1412,8 @@ model Lesson {
   outcomeAt            DateTime?      @map("outcome_at") @db.Timestamptz
   /// PD-15: a student apology's `before_start` / `after_start`. Written by chat.guard_lesson only.
   apologyTiming        String?        @map("apology_timing")
+  /// PD-63 stage 3: why an absent lesson is the kind of absence it is (written with the outcome by the database).
+  absenceBasis         String?        @map("absence_basis")
   /// staff / contact (a make-up the family booked) / teacher (PD-15: a make-up the
   /// teacher booked) / system (materialized from a slot).
   createdByKind        String         @default("staff") @map("created_by_kind")

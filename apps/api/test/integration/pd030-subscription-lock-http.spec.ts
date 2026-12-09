@@ -468,7 +468,7 @@ describe('PD-30 over HTTP', () => {
     const asTeacher = (await http(teacher.subject, 'GET', '/lessons')).json.lessons.find((l: any) => l.id === future.json.id);
     expect(asTeacher).toMatchObject({ outcome: null });
     // A lesson suspended for payment is paid and counted by nobody: the one rule says so.
-    expect((await g.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.lesson_counts_default('regular', 'suspended') AS c`)[0].c).toBe(false);
+    expect((await g.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.lesson_counts_default('regular', 'suspended', 'paused') AS c`)[0].c).toBe(false);
 
     // Nothing to pay yet: "Request renewal" instead, once a day; the supervisor and Sales hear of it.
     const billing = await http(parent.subject, 'GET', '/me/billing');

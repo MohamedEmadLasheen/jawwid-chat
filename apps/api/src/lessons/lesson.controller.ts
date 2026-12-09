@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Headers, Param, Post, Query, UseFilters } from '@nestjs/common';
 import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
-import { LessonService } from './lesson.service';
+import { LessonService, invalid } from './lesson.service';
+import { LessonReasonService } from './lesson-reason.service';
 import { SchedulingService } from './scheduling.service';
 import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
@@ -18,6 +19,7 @@ export class LessonController {
   constructor(
     private readonly lessons: LessonService,
     private readonly scheduling: SchedulingService,
+    private readonly reasons: LessonReasonService,
   ) {}
 
   @Requires('lessons.view')
@@ -57,6 +59,17 @@ export class LessonController {
   ) {
     // CHATSCHED-007: the Flutter app sends X-Idempotency-Key, Admin Web Idempotency-Key.
     return this.lessons.schedule(actorId, body ?? {}, key ?? xKey);
+  }
+
+  /**
+   * PD-63 stage 3: the active reasons an absence or an apology can be filed under, from chat.lesson_reason -- what the Admin Web
+   * and the mobile sheets offer instead of a list of their own. `side` is student or teacher.
+   */
+  @Requires('chat.use')
+  @Get('lesson-reasons')
+  async lessonReasons(@Query('side') side?: string) {
+    if (side !== 'student' && side !== 'teacher') throw invalid('side: student or teacher');
+    return { side, reasons: await this.reasons.list('absence', side) };
   }
 
   /** CHATSCHED-002: where the lessons this conversation's cards announced stand now. */

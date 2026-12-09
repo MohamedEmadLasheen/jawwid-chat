@@ -358,6 +358,20 @@ export class LessonService {
     };
   }
 
+  /** PD-63 stage 3: whether the lesson counts toward the package right now (chat.lesson_counts), read inside the transaction. */
+  async countsNow(tx: Tx, lessonId: string): Promise<boolean> {
+    const [r] = await tx.$queryRaw<Array<{ counts: boolean }>>`
+      SELECT chat.lesson_counts(l) AS counts FROM chat.lesson l WHERE l.id = ${lessonId}::uuid`;
+    return r?.counts === true;
+  }
+
+  /** "Apology 2 of 2 this month" for a student's apology; null for any other lesson. The allowance is chat.config's. */
+  async apologyPosition(lessonId: string): Promise<{ ordinal: number; allowance: number; month: string } | null> {
+    const [r] = await this.prisma.$queryRaw<Array<{ ordinal: number; allowance: number; month: Date }>>`
+      SELECT ordinal, allowance, month FROM chat.apology_position(${lessonId}::uuid)`;
+    return r ? { ordinal: r.ordinal, allowance: r.allowance, month: r.month.toISOString().slice(0, 7) } : null;
+  }
+
   async get(actorId: string, lessonId: string) {
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
@@ -366,6 +380,8 @@ export class LessonService {
     return {
       ...this.toDto(lesson, standing, now, await this.escalationMs()),
       acts,
+      // PD-63 stage 3: which apology of the month this is, out of the allowance -- the supervisor's panel.
+      ...(standing === 'manager' || standing === 'supervisor' ? { apologyAllowance: await this.apologyPosition(lesson.id) } : {}),
       // PD-15: the number the report form starts from, as "+" offers it.
       // PD-30: with M, the lessons of the subscription it falls in.
       ...(acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : {}),
@@ -813,11 +829,13 @@ export class LessonService {
     const code = reasonCodeField(body);
     const reason = textField(body, 'reason', MAX_TEXT, family && code === null);
     const category = await this.reasons.pickOptional('absence', 'student', code, { field: 'reasonCategory', text: reason });
-    return this.close(actorId, lessonId, 'apology', LessonOutcome.STUDENT_APOLOGY, reason, async (tx, lesson, recorder, lang) => {
+    return this.close(actorId, lessonId, 'apology', LessonOutcome.STUDENT_APOLOGY, reason, async (tx, lesson, recorder, lang, updated) => {
       const noticeMinutes = Math.max(0, Math.round((lesson.startsAt.getTime() - Date.now()) / 60_000));
+      // PD-63 stage 3: made up, or consumed because the month's allowance was used -- the database decided with the outcome.
+      const madeUp = !(await this.countsNow(tx, updated.id));
       await this.postCard(
         tx, lesson, recorder, CardKind.LESSON_APOLOGY,
-        { ...this.cardBase(lesson), timing: 'before_start', noticeMinutes, makeupOwed: true, ...excuseOnCard(category, family ? reason : null) },
+        { ...this.cardBase(lesson), timing: 'before_start', noticeMinutes, makeupOwed: madeUp, madeUp, ...excuseOnCard(category, family ? reason : null) },
         lang,
       );
     }, reason === null ? 'student excused before the start' : null, category?.code ?? null);
@@ -897,9 +915,10 @@ export class LessonService {
           excuseCategory: category?.code ?? null,
         });
         await this.emitClosed(tx, updated, lesson.outcome !== null);
+        const consumed = await this.countsNow(tx, updated.id);
         await this.postCard(
           tx, lesson, actor, CardKind.LESSON_APOLOGY,
-          { ...this.cardBase(lesson), timing: 'after_start', makeupOwed: true, ...excuseOnCard(category, null) },
+          { ...this.cardBase(lesson), timing: 'after_start', makeupOwed: !consumed, madeUp: !consumed, ...excuseOnCard(category, null) },
           lang,
         );
         await this.audit.audit(tx, {
@@ -1043,7 +1062,9 @@ export class LessonService {
           tx, lesson, null, CardKind.LESSON_RULING,
           {
             ...this.cardBase(lesson), rulingId: ruling.id, decision, note,
-            ...(decision === RulingDecision.EXCUSED ? excuseOnCard(rulingReason, null) : {}),
+            ...(decision === RulingDecision.EXCUSED
+              ? { ...excuseOnCard(rulingReason, null), madeUp: !(await this.countsNow(tx, lesson.id)) }
+              : {}),
           },
           lang,
         );
@@ -1073,7 +1094,7 @@ export class LessonService {
     act: LessonAct,
     outcome: string,
     outcomeNote: string | null,
-    then: (tx: Tx, lesson: LessonWithRelations, actor: Actor, lang: CardLanguage) => Promise<void>,
+    then: (tx: Tx, lesson: LessonWithRelations, actor: Actor, lang: CardLanguage, updated: Awaited<ReturnType<LessonWriter['update']>>) => Promise<void>,
     /** PD-15: audit a close that carries no note (a supervisor's excuse before the start) under this reason. */
     auditReason: string | null = null,
     /** PD-50: an excuse's reason category, written with the outcome. */
@@ -1109,7 +1130,7 @@ export class LessonService {
           ...(excuseCategory ? { excuseCategory } : {}),
           ...(cancelCause ? { cancelCause } : {}),
         });
-        await then(tx, lesson, actor, lang);
+        await then(tx, lesson, actor, lang, updated);
         // A lesson that will not happen reminds nobody -- in the same
         // transaction, so a reminder can never outlive the cancellation.
         if (beforeStart || outcome === LessonOutcome.ADMIN_CANCELLED) await cancelReminders(tx, lesson.id);
@@ -1531,6 +1552,8 @@ export class LessonService {
           ? lesson.outcomeNote
           : null,
       outcomeAt: lesson.outcomeAt?.toISOString() ?? null,
+      // PD-63 stage 3: why an absence is the kind it is -- staff's.
+      absenceBasis: staffView ? lesson.absenceBasis : undefined,
       // PD-50: the family reads its own excuse's category, never a teacher's.
       excuseCategory: excuseCategoryFor(standing, lesson),
       // Who recorded it is staff-facing; a family sees what happened, not whom to blame.

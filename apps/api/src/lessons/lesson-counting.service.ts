@@ -59,6 +59,7 @@ export class LessonCountingService {
     this.lessons.requireAct(actor, standing, 'correct_outcome');
     if (lesson.kind !== 'regular' && lesson.kind !== 'makeup') throw stateError('only a student\'s regular or make-up lesson counts toward a package');
     if (lesson.outcome === null) throw stateError('this lesson has no report yet: nothing is counted until one is written');
+    if (lesson.absenceBasis === 'teacher_apology') throw stateError('a teacher\'s absence never counts toward a package');
     if (NOT_COUNTED_EITHER_WAY.has(lesson.outcome)) throw stateError(`a ${lesson.outcome} lesson is not counted either way`);
     const want = action === 'count';
     const lang = await this.lessons.languageOf(lesson);
