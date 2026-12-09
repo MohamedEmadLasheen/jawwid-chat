@@ -36,6 +36,9 @@ model Staff {
   /// PD-37: hide my last seen from other staff (and, reciprocally, see nobody's). 20261026180001.
   /// Not to be confused with `presence` above, the coverage engine's on-duty state.
   hideLastSeen    Boolean   @default(false) @map("hide_last_seen")
+  /// 20261209140000: THE official academy account -- the only source of the verified check on a call. Set in SQL by an
+  /// operator, never by an API; at most one per organization (partial unique index).
+  isOfficialAcademy Boolean @default(false) @map("is_official_academy")
   isActive        Boolean   @default(true) @map("is_active")
   leftAt          DateTime? @map("left_at") @db.Timestamptz
   /// The login this staff member authenticates as. The column has existed in

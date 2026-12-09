@@ -336,7 +336,7 @@ class L10nAr extends L10n {
   String get callHistoryConnectionLost => 'انقطع الاتصال';
 
   @override
-  String get callAccept => 'قبول';
+  String get callAccept => 'رد';
 
   @override
   String get callDecline => 'رفض';
@@ -421,6 +421,28 @@ class L10nAr extends L10n {
 
   @override
   String get callVoiceTitle => 'مكالمة جوّد الصوتية';
+
+  @override
+  String get callIncomingVoice => 'مكالمة صوتية واردة';
+
+  @override
+  String get callAcademyName => 'Jawwid Academy';
+
+  @override
+  String get callVerifiedLabel => 'الحساب الرسمي للأكاديمية';
+
+  @override
+  String get callVerifiedExplain =>
+      'هذا هو الحساب الرسمي للأكاديمية، وقد وثّقته الأكاديمية نفسها.';
+
+  @override
+  String get callRoleSupervisor => 'مشرف';
+
+  @override
+  String get callRoleManager => 'مدير';
+
+  @override
+  String get callRoleTeacher => 'معلّم';
 
   @override
   String get notificationsTitle => 'المستجدات';

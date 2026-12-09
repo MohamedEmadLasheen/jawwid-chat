@@ -26,6 +26,7 @@ import 'package:jawwid_chat/design/theme.dart';
 import 'package:jawwid_chat/features/calls/application/call_controller.dart';
 import 'package:jawwid_chat/features/calls/application/call_media_providers.dart';
 import 'package:jawwid_chat/features/calls/presentation/active_call_screen.dart';
+import 'package:jawwid_chat/features/calls/presentation/call_caller_identity.dart';
 import 'package:jawwid_chat/features/calls/presentation/call_card.dart';
 import 'package:jawwid_chat/features/calls/presentation/call_controls.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
@@ -118,7 +119,7 @@ void main() {
       final l10n = await L10n.delegate.load(const Locale('en'));
 
       expect(find.text('Mrs. Fatima'), findsOneWidget);
-      expect(find.text(l10n.callIncoming), findsOneWidget);
+      expect(find.text(l10n.callIncomingVoice), findsOneWidget);
       expect(find.text(l10n.callAccept), findsOneWidget);
       expect(find.text(l10n.callDecline), findsOneWidget);
     });
@@ -470,6 +471,141 @@ void main() {
       final ar = await L10n.delegate.load(const Locale('ar'));
       final en = await L10n.delegate.load(const Locale('en'));
       expect(ar.callIncoming, isNot(en.callIncoming));
+    });
+  });
+
+  // =======================================================================
+  group('who is calling (the academy identity and the verified check)', () {
+    Future<void> ring(
+      WidgetTester tester, {
+      required String name,
+      String? role,
+      Object? official,
+      Locale? locale,
+    }) async {
+      await tester.pumpWidget(locale == null ? harness() : harness(locale: locale));
+      await tester.pump();
+      socket.emit(
+        CallEventNames.incoming,
+        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('the flagged academy account shows the circular logo, the name, the check and the caller pill',
+        (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin', official: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.text('Jawwid Academy'), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      // The pill: the caller's initial avatar, her name and her role.
+      final pill = find.byKey(const ValueKey('call-caller-pill'));
+      expect(pill, findsOneWidget);
+      expect(find.descendant(of: pill, matching: find.text('Maryam')), findsOneWidget);
+      expect(find.descendant(of: pill, matching: find.text(l10n.callRoleSupervisor)), findsOneWidget);
+      expect(find.descendant(of: pill, matching: find.text('M')), findsOneWidget);
+      // The state line and both answers.
+      expect(find.text(l10n.callIncomingVoice), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-ringing-dots')), findsOneWidget);
+      expect(find.text(l10n.callAccept), findsOneWidget);
+      expect(find.text(l10n.callDecline), findsOneWidget);
+    });
+
+    testWidgets('the logo is a true circle: a circular clip, never a rounded rectangle', (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin', official: true);
+      final logo = find.byKey(const ValueKey('call-academy-logo'));
+      expect(find.descendant(of: logo, matching: find.byType(ClipOval)), findsOneWidget);
+      expect(find.descendant(of: logo, matching: find.byType(ClipRRect)), findsNothing);
+      final size = tester.getSize(logo);
+      expect(size.width, size.height);
+    });
+
+    testWidgets('an unflagged staff caller never shows the check, even named "Jawwid Academy"', (tester) async {
+      await ring(tester, name: 'Jawwid Academy', role: 'admin');
+      expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
+      expect(find.byType(OfficialAcademyCheck), findsNothing);
+    });
+
+    testWidgets('a flag that is not the boolean true is not the server saying so', (tester) async {
+      for (final wrong in <Object>['true', 1, 'yes', false]) {
+        await ring(tester, name: 'Maryam', role: 'admin', official: wrong);
+        expect(find.byKey(const ValueKey('call-academy-check')), findsNothing, reason: '$wrong');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a substitute is shown as herself: her own name and role, no check', (tester) async {
+      await ring(tester, name: 'Noor Substitute', role: 'admin');
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.text('Noor Substitute'), findsOneWidget);
+      expect(find.text(l10n.callRoleSupervisor), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
+    });
+
+    testWidgets('tapping the check, or the name, says what it means -- and only that', (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin', official: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+
+      await tester.tap(find.byKey(const ValueKey('call-academy-check')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('call-academy-explain')), findsOneWidget);
+      expect(find.text(l10n.callVerifiedExplain), findsOneWidget);
+      expect(
+        l10n.callVerifiedExplain,
+        'This is the official academy account, verified by the academy itself.',
+      );
+
+      // Dismiss, then the NAME opens it too.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('call-academy-explain')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('call-academy-name')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.text(l10n.callVerifiedExplain), findsOneWidget);
+    });
+
+    test('no copy claims or implies verification by anyone but the academy', () async {
+      const banned = [
+        'whatsapp', 'meta', 'apple', 'google', 'facebook', 'instagram', 'carrier', 'telecom', 'verified by a',
+        'واتساب', 'ميتا', 'آبل', 'أبل', 'جوجل', 'غوغل', 'فيسبوك', 'شركة الاتصالات', 'مشغل',
+      ];
+      for (final code in ['en', 'ar']) {
+        final l10n = await L10n.delegate.load(Locale(code));
+        for (final line in [l10n.callVerifiedExplain, l10n.callVerifiedLabel]) {
+          for (final word in banned) {
+            expect(line.toLowerCase(), isNot(contains(word)), reason: '$code: "$line"');
+          }
+        }
+      }
+    });
+
+    testWidgets('Arabic keeps the screen Arabic and the academy name English', (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin', official: true, locale: const Locale('ar'));
+      final ar = await L10n.delegate.load(const Locale('ar'));
+      expect(find.text('مكالمة صوتية واردة'), findsOneWidget);
+      expect(ar.callIncomingVoice, 'مكالمة صوتية واردة');
+      expect((ar.callAccept, ar.callDecline), ('رد', 'رفض'));
+      expect(find.text('رد'), findsOneWidget);
+      expect(find.text('رفض'), findsOneWidget);
+      expect(find.text('Jawwid Academy'), findsOneWidget);
+      expect(find.text(ar.callRoleSupervisor), findsOneWidget);
+      final en = await L10n.delegate.load(const Locale('en'));
+      expect(en.callAcademyName, 'Jawwid Academy');
+      expect(ar.callAcademyName, 'Jawwid Academy');
+    });
+
+    testWidgets('Accept sits on the right and Decline on the left, in both directions', (tester) async {
+      for (final locale in const [Locale('en'), Locale('ar')]) {
+        await ring(tester, name: 'Maryam', role: 'admin', official: true, locale: locale);
+        final l10n = await L10n.delegate.load(locale);
+        final accept = tester.getCenter(find.text(l10n.callAccept)).dx;
+        final decline = tester.getCenter(find.text(l10n.callDecline)).dx;
+        expect(accept, greaterThan(decline), reason: locale.languageCode);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 

@@ -10,6 +10,7 @@ import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/call_controller.dart';
+import 'call_caller_identity.dart';
 import 'call_controls.dart';
 
 /// Leave the call for its conversation: to read it, or to record a voice
@@ -125,6 +126,15 @@ class _Identity extends StatelessWidget {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
 
+    // A direct incoming call shows who is CALLING -- the academy's own identity when the server says so, otherwise the
+    // person herself, with her own role (never a mask: her voice is audible).
+    if (state.phase == CallUiPhase.incomingRinging && !state.isGroup) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
+        child: CallCallerIdentity(state: state),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
       child: Column(
@@ -166,7 +176,7 @@ class _StatusLine extends StatelessWidget {
     final text = switch (state.phase) {
       CallUiPhase.idle => '',
       CallUiPhase.starting || CallUiPhase.outgoingRinging => l10n.callOutgoing,
-      CallUiPhase.incomingRinging => l10n.callIncoming,
+      CallUiPhase.incomingRinging => l10n.callIncomingVoice,
       CallUiPhase.connecting => l10n.callConnecting,
       // CHATSCHED-013: the other side dropped; the server waits for them.
       CallUiPhase.live => state.interruptedUntil != null ? l10n.callWaitingForReconnect : '',
@@ -189,7 +199,9 @@ class _StatusLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
       child: Column(
         children: [
-          if (text.isNotEmpty)
+          if (state.phase == CallUiPhase.incomingRinging)
+            RingingStateLine(text: text)
+          else if (text.isNotEmpty)
             Text(
               text,
               textAlign: TextAlign.center,
@@ -357,24 +369,30 @@ class _Actions extends StatelessWidget {
 
     switch (state.phase) {
       case CallUiPhase.incomingRinging:
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            CallRoundButton(
-              icon: Icons.call_end,
-              label: l10n.callDecline,
-              fill: CallPalette.hangUp,
-              large: true,
-              onPressed: controller.decline,
-            ),
-            CallRoundButton(
-              icon: Icons.call,
-              label: l10n.callAccept,
-              fill: CallPalette.accept,
-              large: true,
-              onPressed: controller.accept,
-            ),
-          ],
+        // Decline (destructive) on the LEFT, Accept (the primary, gold) on the RIGHT -- physically, in every locale, so a
+        // thumb learns one place for each. The labels are the translated words.
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              CallRoundButton(
+                icon: Icons.call_end,
+                label: l10n.callDecline,
+                fill: CallPalette.hangUp,
+                large: true,
+                onPressed: controller.decline,
+              ),
+              CallRoundButton(
+                icon: Icons.call,
+                label: l10n.callAccept,
+                fill: JawwidTokens.of(context).colorAccent,
+                glyph: CallPalette.background,
+                large: true,
+                onPressed: controller.accept,
+              ),
+            ],
+          ),
         );
 
       case CallUiPhase.starting:

@@ -415,6 +415,28 @@ class L10nEn extends L10n {
   String get callVoiceTitle => 'Jawwid voice call';
 
   @override
+  String get callIncomingVoice => 'Incoming voice call';
+
+  @override
+  String get callAcademyName => 'Jawwid Academy';
+
+  @override
+  String get callVerifiedLabel => 'Official academy account';
+
+  @override
+  String get callVerifiedExplain =>
+      'This is the official academy account, verified by the academy itself.';
+
+  @override
+  String get callRoleSupervisor => 'Supervisor';
+
+  @override
+  String get callRoleManager => 'Manager';
+
+  @override
+  String get callRoleTeacher => 'Teacher';
+
+  @override
   String get notificationsTitle => 'Updates';
 
   @override

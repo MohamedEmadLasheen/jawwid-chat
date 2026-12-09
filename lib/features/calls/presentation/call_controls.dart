@@ -94,6 +94,7 @@ class CallRoundButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.fill,
+    this.glyph,
     this.toggled,
     this.large = false,
   });
@@ -104,6 +105,9 @@ class CallRoundButton extends StatelessWidget {
 
   /// A solid fill (End, Accept, Call again). Otherwise the translucent control.
   final Color? fill;
+
+  /// The glyph colour on a [fill] that white does not clear (the gold Accept).
+  final Color? glyph;
   final bool? toggled;
 
   /// The largest size is reserved for End / Accept / Decline (`call.md` §6).
@@ -120,7 +124,7 @@ class CallRoundButton extends StatelessWidget {
     final background =
         fill ?? (on ? CallPalette.controlOn : CallPalette.control);
     final foreground = fill != null
-        ? CallPalette.onFill
+        ? (glyph ?? CallPalette.onFill)
         : on
         ? CallPalette.background
         : CallPalette.foreground;

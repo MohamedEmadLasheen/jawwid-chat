@@ -43,6 +43,8 @@ final class CallIncoming extends CallEvent {
     required this.isGroup,
     required this.initiatorId,
     required this.initiatorName,
+    this.initiatorRole,
+    this.initiatorOfficialAcademy = false,
   });
 
   final bool isGroup;
@@ -50,6 +52,14 @@ final class CallIncoming extends CallEvent {
 
   /// A display name. Never a phone number (BR-2).
   final String initiatorName;
+
+  /// The caller's OWN role key (`admin`, `manager`, `teacher`, ...), or null. A substitute is her own name and role: the
+  /// message mask (PD-61) does not apply to a voice.
+  final String? initiatorRole;
+
+  /// True ONLY when the server says this is the official academy account. The sole source of the verified check: it is
+  /// never derived from a name, a role or a locale, and a payload without the field (an older server) means false.
+  final bool initiatorOfficialAcademy;
 }
 
 /// `call.accepted` — a participant answered at the application level.
@@ -207,6 +217,12 @@ CallEvent? decodeCallEvent(String name, Object? payload) {
         isGroup: isGroup,
         initiatorId: required('initiatorId'),
         initiatorName: required('initiatorName'),
+        initiatorRole: switch (map['initiatorRole']) {
+          final String role when role.isNotEmpty => role,
+          _ => null,
+        },
+        // Strictly `true`: a string "true", 1 or anything else is not the server saying so.
+        initiatorOfficialAcademy: map['initiatorOfficialAcademy'] == true,
       );
 
     case CallEventNames.accepted:
