@@ -161,7 +161,7 @@ function Where() {
   return <output data-testid="where">{pathname}</output>
 }
 
-function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en') {
+function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en', viewer = ADMIN) {
   return renderWithProviders(
     <>
       <Routes>
@@ -170,7 +170,7 @@ function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en') {
       </Routes>
       <Where />
     </>,
-    { route, staff: ADMIN, locale },
+    { route, staff: viewer, locale },
   )
 }
 
@@ -456,6 +456,21 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
     await screen.findByTestId('sup-tabs')
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'fees' } })
     expect(await screen.findByTestId('hit-supervisor')).toHaveTextContent('Noor Supervisor')
+  })
+
+  it('the operations manager sees the same tabs with the red counts, and each row carries its unread badge and the supervisor name', async () => {
+    const manager = makeStaff({ id: 'mgr-1', role: 'manager' })
+    stubApi(chats(), { '/org/shift-handovers': SUPS.map((p) => hand(p, 'sub-1')) })
+    renderChat('/chat', 'en', manager)
+    const row = await screen.findByTestId('sup-tabs')
+    const tabs = within(row).getAllByRole('tab')
+    expect(tabs.map((t) => t.querySelector('bdi')!.textContent)).toEqual(['All', 'Aisha Supervisor', 'Bassma Supervisor', 'Hala Supervisor', 'Noor Supervisor'])
+    expect(within(tabs[2]!).getByLabelText('4 unread')).toHaveTextContent('4')
+    fireEvent.click(tabs[2]!)
+    const list = document.getElementById('chat-list')!
+    expect(within(list).getByText('Group of Bassma Supervisor')).toBeInTheDocument()
+    expect(within(list).getAllByTestId('row-supervisor').map((n) => n.textContent)).toEqual(['Bassma Supervisor', 'Bassma Supervisor'])
+    expect(within(list).getAllByLabelText('4 unread').length).toBeGreaterThan(0) // the group row's own badge
   })
 
   it('the primary supervisor never sees the tab row, even though others hold her chats (and the handovers of other supervisors are not hers to see)', async () => {

@@ -727,6 +727,101 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
   });
 });
 
+describe('held-chat unread: only conversation messages, never what a block hides; the manager and the super admin count the same way', () => {
+  const unread = async (chat: string, who: string) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
+
+  it('an internal note alone leaves the count at zero; a conversation message after it raises it', async () => {
+    await startSub();
+    await send(ids.staff, 'a note between staff', { visibility: 'internal' });
+    await send(ids.manager, 'another staff-only note', { visibility: 'internal' });
+    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.manager)).toBe(0);
+    await send(ids.parent, 'a real question');
+    expect(await unread(groupId, ids.sub)).toBe(1);
+    expect(await unread(groupId, ids.manager)).toBe(1);
+  });
+
+  it('a system line does not count', async () => {
+    await startSub();
+    const seq = await prisma.$queryRawUnsafe<Array<{ s: string }>>(`select (coalesce(max(seq), 0) + 1)::text as s from chat.message where conversation_id = '${groupId}'::uuid`);
+    await prisma.$executeRawUnsafe(`update chat.conversation set last_seq = ${seq[0]!.s} where id = '${groupId}'::uuid`);
+    await prisma.$executeRawUnsafe(
+      `insert into chat.message (organization_id, conversation_id, author_type, type, body, visibility, moderation, origin, seq)
+       values ('${ORG}'::uuid, '${groupId}'::uuid, 'system', 'system', '{"kind":"group.created"}', 'customer', 'published', 'automation', ${seq[0]!.s})`,
+    );
+    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.manager)).toBe(0);
+  });
+
+  it('a message from a blocked user does not raise it (the viewer\'s own blocks, the same helper the member count uses)', async () => {
+    await startSub();
+    // Staff never block in the product (the API and a database trigger refuse it): the row is written the one way that
+    // bypasses the trigger, local to one transaction (as the PD-6 legacy fixtures do), to prove the filter itself is applied.
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
+      await tx.$executeRawUnsafe(
+        `insert into chat.actor_block (blocker_kind, blocker_id, blocker_account_id, blocked_kind, blocked_id)
+         values ('teacher', '${ids.sub}'::uuid, '${ids.subAccount}'::uuid, 'contact', '${ids.parent}'::uuid)`,
+      );
+    });
+    try {
+      await send(ids.parent, 'from the blocked parent');
+      expect(await unread(groupId, ids.sub)).toBe(0);
+      await send(ids.teacher, 'from someone not blocked');
+      expect(await unread(groupId, ids.sub)).toBe(1);
+      // the manager has blocked nobody: he counts both
+      expect(await unread(groupId, ids.manager)).toBe(2);
+    } finally {
+      await prisma.$executeRawUnsafe(`delete from chat.actor_block where blocker_id = '${ids.sub}'::uuid`);
+    }
+  });
+
+  it('the operations manager: zero at the handover, rises with a new message, clears when he reads that chat, no receipts, and nothing for a supervisor with no handover', async () => {
+    const direct = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
+    await send(ids.parent, 'history before the handover');
+    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'private history' });
+    // a second supervisor with her own group and NO handover
+    const staff3 = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role) values ('${staff3}'::uuid, '${ORG}'::uuid, 'Supervisor Four', 'admin')`);
+    const fam3 = randomUUID(); const par3 = randomUUID(); const learner3 = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.family (id, organization_id, display_name, owner_id, language) values ('${fam3}'::uuid, '${ORG}'::uuid, 'family_four', '${staff3}'::uuid, 'ar')`);
+    await prisma.$executeRawUnsafe(`insert into chat.contact (id, organization_id, family_id, name, role_preset, can_message) values ('${par3}'::uuid, '${ORG}'::uuid, '${fam3}'::uuid, 'parent_four', 'primary_guardian', true)`);
+    await withAssignmentGate(prisma, `insert into chat.learner (id, organization_id, family_id, name) values ('${learner3}'::uuid, '${ORG}'::uuid, '${fam3}'::uuid, 'learner_four')`);
+    await supervise(prisma, staff3, [learner3], { managerId: ids.manager });
+    const group3 = (await conversations.ensureStudentGroup(learner3, staff3)).id;
+    await messages.send({ conversationId: group3, senderId: par3, body: 'a message in a chat nobody covers' });
+    expect(await unread(group3, ids.manager)).toBe(0); // no handover: never a count
+
+    await startSub();
+    expect(await unread(groupId, ids.manager)).toBe(0); // starts at zero at the handover
+    expect(await unread(direct, ids.manager)).toBe(0);
+    await send(ids.parent, 'a new question');
+    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'a new private question' });
+    expect(await unread(groupId, ids.manager)).toBe(1);
+    expect(await unread(direct, ids.manager)).toBe(1);
+    await send(ids.manager, 'my own message never counts for me');
+    expect(await unread(groupId, ids.manager)).toBe(1);
+    // the super admin counts the same way, from his own position
+    expect(await unread(groupId, ids.sa)).toBe(2);
+    // reading clears only that chat, and only for him
+    const last = await prisma.message.findFirstOrThrow({ where: { conversationId: groupId }, orderBy: { seq: 'desc' } });
+    await messages.markReadUpTo(groupId, ids.manager, String(last.seq));
+    expect(await unread(groupId, ids.manager)).toBe(0);
+    expect(await unread(direct, ids.manager)).toBe(1);
+    expect(await unread(groupId, ids.sa)).toBe(2);
+    expect(await unread(groupId, ids.sub)).toBe(2);
+    // still nothing for the uncovered supervisor, and no receipt rows, and members keep the receipt count
+    await messages.send({ conversationId: group3, senderId: par3, body: 'and another' });
+    expect(await unread(group3, ids.manager)).toBe(0);
+    expect(await prisma.messageReceipt.count({ where: { actorId: { in: [ids.manager, ids.sa, ids.sub] } } })).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBeGreaterThan(0);
+    // the handover ends: the count disappears with it
+    const live = (await handovers.list(ids.manager))[0]!;
+    await handovers.end(ids.manager, live.id);
+    expect(await unread(direct, ids.manager)).toBe(0);
+  });
+});
+
 describe('shift handover: what she cannot do (she is not in charge)', () => {
   it('no moderation, no member changes, no settings, no change of supervisor, no internal note to the family side', async () => {
     await startSub();

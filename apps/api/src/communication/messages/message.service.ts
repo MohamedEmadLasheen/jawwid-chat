@@ -53,7 +53,7 @@ import { buildReceiptView, isCountableReader, isDirectTeacherParent } from './re
 import { withOwedMakeups } from './owed-makeup';
 import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
-import { blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
+import { BLOCK_HIDEABLE_MESSAGE_TYPES, blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
 
 export interface AttachmentInput {
   kind: string;
@@ -1102,31 +1102,54 @@ export class MessageService {
   }
 
   /**
-   * Unread for the chats a substitute HOLDS (shift handover) and is not a member of. A substitute has no receipt rows (and
-   * must not: receipts are what authors' ticks read), so her count comes from her own read position instead: messages of
-   * other people since the handover began and after what she has read (conversation_participant_state.last_read_seq, which
-   * reading already advances for any reader). History before the handover is never unread. Members, and everything that is
-   * not held, are untouched: they keep the receipt-based count.
+   * Unread for chats UNDER A LIVE HANDOVER that this staff viewer reads without being a member: the substitute who holds
+   * them, and the operations manager (and the super admin) who oversee them. None of them has receipt rows (and none gets
+   * any: receipts feed authors' ticks), so the count comes from their own read position instead: messages other people
+   * wrote after the handover began and after what the viewer has read (conversation_participant_state.last_read_seq, which
+   * reading already advances for any reader). History before the handover is never unread. Only conversation messages count:
+   * not internal notes, not system lines, not what the viewer's blocks hide (staff never block, so that set is empty today).
+   * Members, and every chat not under a live handover, keep the receipt-based count and are untouched.
+   * The oversight roles are limited to the chats the caller has already authorised for them (the list / the open chat).
    */
   private async heldUnread(conversationIds: readonly string[], actorId: string): Promise<Map<string, number>> {
     const out = new Map<string, number>();
     if (conversationIds.length === 0) return out;
+    const me = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
+    if (!me || !['admin', 'coverage', 'manager', 'super_admin'].includes(me.role)) return out;
+    const primaries = await responsibleSupervisors(this.prisma, conversationIds);
+    if (primaries.size === 0) return out;
+    const convIds = [...primaries.keys()];
+    const primaryIds = convIds.map((c) => primaries.get(c)!);
+    const blocked = [...(await blockedBy(this.prisma, actorId))];
+    const hideable = [...BLOCK_HIDEABLE_MESSAGE_TYPES];
+    const oversight = me.role === 'manager' || me.role === 'super_admin';
     const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; n: number }>>`
-      SELECT c.id::text AS conversation_id, count(m.id)::int AS n
-        FROM chat.conversation c
-        JOIN chat.shift_handover h ON h.substitute_staff_id = ${actorId}::uuid AND h.ended_at IS NULL
-                                  AND h.primary_staff_id = chat.handover_primary(${actorId}::uuid, c.id, now())
-        LEFT JOIN chat.conversation_participant_state ps ON ps.conversation_id = c.id AND ps.actor_id = ${actorId}::uuid
-        LEFT JOIN chat.message m ON m.conversation_id = c.id
-                                AND m.created_at > h.created_at
+      WITH pairs AS (
+        SELECT * FROM unnest(${convIds}::uuid[], ${primaryIds}::uuid[]) AS p(conversation_id, primary_id)
+      ), since AS (
+        SELECT p.conversation_id, min(h.created_at) AS since
+          FROM pairs p
+          JOIN chat.shift_handover h ON h.primary_staff_id = p.primary_id AND h.ended_at IS NULL
+         WHERE (h.substitute_staff_id = ${actorId}::uuid
+                AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id)
+            OR ${oversight}
+         GROUP BY p.conversation_id
+      )
+      SELECT s.conversation_id::text AS conversation_id, count(m.id)::int AS n
+        FROM since s
+        LEFT JOIN chat.conversation_participant_state ps ON ps.conversation_id = s.conversation_id AND ps.actor_id = ${actorId}::uuid
+        LEFT JOIN chat.message m ON m.conversation_id = s.conversation_id
+                                AND m.created_at > s.since
                                 AND m.seq > coalesce(ps.last_read_seq, 0)
                                 AND m.author_id IS DISTINCT FROM ${actorId}::uuid
                                 AND m.deleted_for_all = false
+                                AND m.visibility = 'customer'
+                                AND m.type <> 'system'
+                                AND NOT (m.author_id = ANY(${blocked}::uuid[]) AND m.type = ANY(${hideable}::text[]))
                                 AND NOT EXISTS (SELECT 1 FROM chat.message_hidden_for x WHERE x.message_id = m.id AND x.actor_id = ${actorId}::uuid)
-       WHERE c.id = ANY(${[...conversationIds]}::uuid[])
-         AND NOT EXISTS (SELECT 1 FROM chat.conversation_member cm
-                          WHERE cm.conversation_id = c.id AND cm.actor_id = ${actorId}::uuid AND cm.left_at IS NULL)
-       GROUP BY c.id`;
+       WHERE NOT EXISTS (SELECT 1 FROM chat.conversation_member cm
+                          WHERE cm.conversation_id = s.conversation_id AND cm.actor_id = ${actorId}::uuid AND cm.left_at IS NULL)
+       GROUP BY s.conversation_id`;
     for (const r of rows) out.set(r.conversation_id, r.n);
     return out;
   }
