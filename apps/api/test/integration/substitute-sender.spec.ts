@@ -671,6 +671,62 @@ describe('shift handover: the primary\'s private chats with parents -- the paren
   });
 });
 
+describe('shift handover: the substitute\'s unread count for the chats she holds (her own read position, no receipts)', () => {
+  const unread = async (chat: string, who = ids.sub) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
+
+  it('starts at zero at the handover (old history is never unread), rises with each new message, and clears when she reads', async () => {
+    const direct = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
+    await send(ids.parent, 'history before the handover');
+    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'private history before the handover' });
+    await startSub();
+    expect(await unread(groupId)).toBe(0);
+    expect(await unread(direct)).toBe(0);
+    await send(ids.parent, 'a new question');
+    expect(await unread(groupId)).toBe(1);
+    await send(ids.teacher, 'a teacher message');
+    await send(ids.staff, 'the primary answers');
+    expect(await unread(groupId)).toBe(3);
+    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'a new private question' });
+    expect(await unread(direct)).toBe(1);
+    // her own message never counts for her
+    await send(ids.sub, 'my own message');
+    expect(await unread(groupId)).toBe(3);
+    // the list the tabs read: one batch, both chats
+    const batch = await messages.unreadCountsFor([groupId, direct], ids.sub);
+    expect([batch.get(groupId), batch.get(direct)]).toEqual([3, 1]);
+    expect(await messages.unreadCount(groupId, ids.sub)).toBe(3);
+    // reading clears it, and only that chat
+    const last = await prisma.message.findFirstOrThrow({ where: { conversationId: groupId }, orderBy: { seq: 'desc' } });
+    await messages.markReadUpTo(groupId, ids.sub, String(last.seq));
+    expect(await unread(groupId)).toBe(0);
+    expect(await unread(direct)).toBe(1);
+    await send(ids.parent, 'and another');
+    expect(await unread(groupId)).toBe(1);
+  });
+
+  it('it changes nothing for members or for the ticks authors see: no receipt rows for her, and the primary\'s own count is the receipt-based one', async () => {
+    await startSub();
+    const q = await send(ids.parent, 'a question');
+    expect(await prisma.messageReceipt.count({ where: { actorId: ids.sub } })).toBe(0);
+    // the primary (a member) keeps the receipt count, unaffected by the substitute reading
+    const before = (await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0;
+    expect(before).toBeGreaterThan(0);
+    await messages.markReadUpTo(groupId, ids.sub, String(q.seq));
+    expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(before);
+    expect(await prisma.messageReceipt.count({ where: { actorId: ids.sub } })).toBe(0);
+  });
+
+  it('only held chats: a supervisor with no handover, a chat of another supervisor, and an ended handover all count nothing through this path', async () => {
+    const made = await startSub();
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId)).toBe(1);
+    await handovers.end(ids.manager, made.id);
+    expect(await unread(groupId)).toBe(0);
+    // someone who holds nothing: no entry at all
+    expect((await messages.unreadCountsFor([groupId], ids.manager)).get(groupId) ?? 0).toBe(0);
+  });
+});
+
 describe('shift handover: what she cannot do (she is not in charge)', () => {
   it('no moderation, no member changes, no settings, no change of supervisor, no internal note to the family side', async () => {
     await startSub();

@@ -1094,9 +1094,41 @@ export class MessageService {
   }
 
   async unreadCount(conversationId: string, actorId: string): Promise<number> {
+    const held = await this.heldUnread([conversationId], actorId);
+    if (held.has(conversationId)) return held.get(conversationId)!;
     return this.prisma.message.count({
       where: { conversationId, ...(await this.unreadWhere(actorId)) },
     });
+  }
+
+  /**
+   * Unread for the chats a substitute HOLDS (shift handover) and is not a member of. A substitute has no receipt rows (and
+   * must not: receipts are what authors' ticks read), so her count comes from her own read position instead: messages of
+   * other people since the handover began and after what she has read (conversation_participant_state.last_read_seq, which
+   * reading already advances for any reader). History before the handover is never unread. Members, and everything that is
+   * not held, are untouched: they keep the receipt-based count.
+   */
+  private async heldUnread(conversationIds: readonly string[], actorId: string): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (conversationIds.length === 0) return out;
+    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; n: number }>>`
+      SELECT c.id::text AS conversation_id, count(m.id)::int AS n
+        FROM chat.conversation c
+        JOIN chat.shift_handover h ON h.substitute_staff_id = ${actorId}::uuid AND h.ended_at IS NULL
+                                  AND h.primary_staff_id = chat.handover_primary(${actorId}::uuid, c.id, now())
+        LEFT JOIN chat.conversation_participant_state ps ON ps.conversation_id = c.id AND ps.actor_id = ${actorId}::uuid
+        LEFT JOIN chat.message m ON m.conversation_id = c.id
+                                AND m.created_at > h.created_at
+                                AND m.seq > coalesce(ps.last_read_seq, 0)
+                                AND m.author_id IS DISTINCT FROM ${actorId}::uuid
+                                AND m.deleted_for_all = false
+                                AND NOT EXISTS (SELECT 1 FROM chat.message_hidden_for x WHERE x.message_id = m.id AND x.actor_id = ${actorId}::uuid)
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[])
+         AND NOT EXISTS (SELECT 1 FROM chat.conversation_member cm
+                          WHERE cm.conversation_id = c.id AND cm.actor_id = ${actorId}::uuid AND cm.left_at IS NULL)
+       GROUP BY c.id`;
+    for (const r of rows) out.set(r.conversation_id, r.n);
+    return out;
   }
 
   /**
@@ -1134,6 +1166,11 @@ export class MessageService {
 
     for (const row of rows) {
       if (row.conversationId) counts.set(row.conversationId, row._count._all);
+    }
+    // A substitute's held chats: counted from her own read position (see heldUnread).
+    for (const [id, n] of await this.heldUnread(conversationIds, actorId)) {
+      if (n > 0) counts.set(id, n);
+      else counts.delete(id);
     }
     return counts;
   }
