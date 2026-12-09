@@ -227,6 +227,17 @@ void main() {
       expect(find.text('Write lesson report'), findsOneWidget);
     });
 
+    // 2026-12-09: "Other lessons" is never dropped, even when no ticket is offered up front.
+    testWidgets('"Other lessons" alone still opens the lesson block (nothing set aside is dropped)', (tester) async {
+      final later = LessonTicket(kind: LessonTicketKind.bookMakeup, lessonId: 'l9', learnerName: 'Adam', startsAt: DateTime(2026, 11, 3, 17));
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: const [], moreLessons: [later]), child: const Text('+')),
+      )));
+      await tester.tap(find.text('+'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other lessons (1)'), findsOneWidget);
+    });
+
     testWidgets('a parent (no report entry) and a non-lesson chat see no placeholder', (tester) async {
       await tester.pumpWidget(app(Builder(
         builder: (context) => TextButton(onPressed: () => showComposerMenu(context, tickets: const []), child: const Text('+')),

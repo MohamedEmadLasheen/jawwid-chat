@@ -811,7 +811,9 @@ Future<ComposerChoice?> showComposerMenu(
   bool offerReportEntry = false,
 }) {
   final showReportNone = offerReportEntry && !tickets.any((t) => t.kind == LessonTicketKind.report);
-  if (tickets.isEmpty && supervisionTickets.isEmpty && trialTickets.isEmpty && !showReportNone) {
+  // Nothing set aside is ever dropped: "Other lessons" and the unreported link open the block on their own.
+  final hasLessonBlock = tickets.isNotEmpty || showReportNone || otherUnreportedLessons > 0 || moreLessons.isNotEmpty;
+  if (!hasLessonBlock && supervisionTickets.isEmpty && trialTickets.isEmpty) {
     return showAttachmentMenu(context).then((s) => s == null ? null : AttachmentChoice(s));
   }
   return showModalBottomSheet<ComposerChoice>(
@@ -892,7 +894,7 @@ Future<ComposerChoice?> showComposerMenu(
                     onTap: () => pick(TrialChoice(t)),
                   ),
               ],
-              if (tickets.isNotEmpty || showReportNone) ...[
+              if (hasLessonBlock) ...[
               const Divider(),
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing2, Spacing.spacing5, Spacing.spacing1),
