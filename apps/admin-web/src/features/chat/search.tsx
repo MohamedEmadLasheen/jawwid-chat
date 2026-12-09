@@ -32,6 +32,17 @@ function fold(text: string): { folded: string; from: number[] } {
 }
 
 /** Where `query` occurs in `text`, as [start, end) offsets into the ORIGINAL text. */
+/**
+ * Does `name` match what was typed? Every typed word must appear in the name, in any order, ignoring case, Arabic
+ * diacritics and letter variants (the same folding message search uses). An empty query matches everyone.
+ */
+export function nameMatches(name: string, query: string): boolean {
+  const words = query.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const folded = fold(name).folded
+  return words.every((w) => folded.includes(fold(w).folded))
+}
+
 export function matchRanges(text: string, query: string): Array<[number, number]> {
   const needle = fold(query.trim().replace(/\s+/g, ' ')).folded
   if (!needle) return []

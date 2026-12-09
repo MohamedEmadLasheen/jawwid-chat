@@ -393,9 +393,8 @@ abstract final class WireMappers {
     if (raw is! Map) return null;
     final supervisor = _nonEmpty(raw['supervisorName']);
     final cover = _nonEmpty(raw['coverName']);
-    final until = parseTime(raw['until']);
-    if (supervisor == null || cover == null || until == null) return null;
-    return ConversationCover(supervisorName: supervisor, coverName: cover, until: until);
+    if (supervisor == null || cover == null) return null;
+    return ConversationCover(supervisorName: supervisor, coverName: cover);
   }
 
   /// The one other member's photo in a 1:1; null when there is not exactly one.
@@ -493,6 +492,7 @@ abstract final class WireMappers {
       isPinned: json['pinned'] == true,
       isForwarded: json['forwarded'] == true,
       isSentBySupport: json['sentBySupport'] == true,
+      sentByName: _nonEmpty((json['sentBy'] is Map ? (json['sentBy'] as Map)['name'] : null)),
       editedAt: parseTime(json['editedAt']),
       isInternal: json['visibility'] == Wire.visibilityInternal,
       mentions: mentions(json['mentions']),

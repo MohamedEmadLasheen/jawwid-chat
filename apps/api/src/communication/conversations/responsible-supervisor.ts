@@ -1,0 +1,33 @@
+/**
+ * Who "the supervisor" of a conversation is, for PD-61's per-message choice of the name a message is shown under.
+ *
+ *   - a family / student group: the learner's responsible supervisor (chat.conversation_responsible_supervisor);
+ *   - a parent-facing private chat (a direct that has a family): the ONE live staff member who holds it -- the person
+ *     the parent is talking to. A direct with no family (staff-to-staff, teacher-to-staff) has none: nobody speaks as
+ *     anybody there.
+ *
+ * One query for any number of conversations, usable inside a transaction (the same helper stamps a message and
+ * decides whether the composer offers the choice, so the two cannot disagree).
+ */
+export interface RawQuery {
+  $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>;
+}
+
+export async function responsibleSupervisors(db: RawQuery, conversationIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (conversationIds.length === 0) return out;
+  const rows = await db.$queryRaw<Array<{ id: string; sup: string | null }>>`
+    SELECT c.id::text AS id,
+           COALESCE(
+             chat.conversation_responsible_supervisor(c.id)::text,
+             (SELECT CASE WHEN count(*) = 1 THEN min(cm.actor_id::text) END
+                FROM chat.conversation_member cm
+                JOIN chat.staff s ON s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL
+               WHERE c.type = 'direct' AND c.family_id IS NOT NULL
+                 AND cm.conversation_id = c.id AND cm.actor_kind = 'staff' AND cm.left_at IS NULL)
+           ) AS sup
+      FROM chat.conversation c
+     WHERE c.id = ANY(${[...conversationIds]}::uuid[])`;
+  for (const r of rows) if (r.sup) out.set(r.id, r.sup);
+  return out;
+}

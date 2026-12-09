@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { useRealtime } from '@/core/realtime/RealtimeProvider'
@@ -10,7 +10,7 @@ import { Menu, type MenuItem } from '@/shared/components/Menu'
 import { Splitter, useResizableWidth } from '@/shared/components/Splitter'
 import { ErrorState, LoadingState } from '@/shared/components/States'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
-import { chatApi, chatKeys } from './chatApi'
+import { chatApi, chatKeys, type PersonHit } from './chatApi'
 import { chatCopyFor } from './copy'
 import { useChatRealtime } from './useChatRealtime'
 import { ConversationList } from './ConversationList'
@@ -25,7 +25,7 @@ import { JoinGroupDialog } from './SeatParts'
 import { Icon } from '@/shared/components/Icon'
 import { isGroup } from './chatView'
 import { CoverActions } from '@/features/organization/CoverBanner'
-import { HandOverDialog } from '@/features/organization/HandOverDialog'
+import { ShiftHandoverBanners, ShiftHandoverDialog, takesPartInHandovers } from './ShiftHandover'
 import { T as OrgT, useCopy as useOrgCopy } from '@/features/organization/copy'
 import { useMyCover } from '@/features/organization/hooks'
 import './chat.css'
@@ -53,13 +53,24 @@ function readInfoPref(): boolean {
  * pane shows at a time. J / K / Enter / Escape work the list from the keyboard.
  */
 export function ChatPage() {
-  const { locale, date } = useI18n()
+  const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const navigate = useNavigate()
   const { conversationId } = useParams<{ conversationId: string }>()
   // ?m=<messageId>: open the chat at that message (a search hit or a star).
   const [params, setParams] = useSearchParams()
   const focusMessageId = params.get('m')
+  const queryClient = useQueryClient()
+  // A person found by name: their 1:1 if there is one, else start it (the server re-decides every pair).
+  const openPerson = async (p: PersonHit) => {
+    if (p.conversationId) {
+      navigate(`/chat/${encodeURIComponent(p.conversationId)}`)
+      return
+    }
+    const conv = await chatApi.openDirect(p.id)
+    await queryClient.invalidateQueries({ queryKey: chatKeys.list })
+    navigate(`/chat/${encodeURIComponent(conv.id)}`)
+  }
   const openAt = (id: string, messageId: string) =>
     navigate(`/chat/${encodeURIComponent(id)}?m=${encodeURIComponent(messageId)}`)
   const { state } = useRealtime()
@@ -71,15 +82,14 @@ export function ChatPage() {
   const [creatingDirect, setCreatingDirect] = useState(false)
   const [showingStarred, setShowingStarred] = useState(false)
   const [joiningGroup, setJoiningGroup] = useState(false)
-  // PD-33, as MyCoverBanner (features/organization) has it: who covers and until
-  // when stay banners over the list; "I'm away" itself is a quiet action in the
-  // list's header rather than a bar of its own. Supervisors and backups only;
-  // the server says who may hand over.
+  // PD-33: a cover that already runs shows as a banner over the list -- who covers, never until when. Shift handover
+  // (ShiftHandoverBanners) is the way a supervisor's chats are handed over now.
   const otx = useOrgCopy()
   const mayCover = !!staff && (staff.role === 'admin' || staff.role === 'coverage')
   const myCover = useMyCover(mayCover)
   const cover = mayCover ? myCover.data : undefined
-  const canGoAway = !!cover && !cover.away && cover.canHandOver
+  // Shift handover: supervisors hand over their own chats; the operations manager hands over a supervisor's.
+  const canHandOver = !!staff && takesPartInHandovers(staff.role)
   const [handingOver, setHandingOver] = useState(false)
   // The panel sits beside the thread only where the thread keeps a readable
   // width (sidebar, list and panel take ~920px); below that it is a drawer.
@@ -130,6 +140,8 @@ export function ChatPage() {
   const canCreateGroup = !!staff && (isOperator(staff.role) || isSuperAdmin(staff.role))
   // The super admin always; a live substitute supervisor too (PD-61 part 2) -- the server answers who, an empty list means no.
   const substituteDirects = useQuery({ queryKey: ['chat', 'direct-candidates'], queryFn: chatApi.directCandidates, enabled: !!staff && !isSuperAdmin(staff.role), staleTime: 60_000 })
+  // The menu's "New chat" stays the super admin's (and a live substitute's); every other staff member starts a chat from the
+  // list's search box, which finds registered people and answers only for those they may really message.
   const canOpenDirect = !!staff && (isSuperAdmin(staff.role) || (substituteDirects.data?.people?.length ?? 0) > 0)
   const canJoinGroup = !!staff && (isOperator(staff.role) || isManager(staff.role))
 
@@ -153,12 +165,13 @@ export function ChatPage() {
           </div>
         )}
         {/* PD-33: who covers until when ("I'm away" is in the list's header). */}
+        <ShiftHandoverBanners />
         {cover?.away && (
           <div className="banner banner--info cover-banner" role="status">
             <span dir="auto">
               {cover.away.status === 'scheduled'
-                ? otx(OrgT.scheduled, { backup: cover.away.backup.name, date: date(cover.away.startsAt) })
-                : otx(OrgT.awayBanner, { backup: cover.away.backup.name, date: date(cover.away.endsAt) })}
+                ? otx(OrgT.scheduled, { backup: cover.away.backup.name })
+                : otx(OrgT.awayBanner, { backup: cover.away.backup.name })}
             </span>
             <CoverActions cover={cover.away} />
           </div>
@@ -167,7 +180,7 @@ export function ChatPage() {
           .filter((x) => x.status === 'active')
           .map((x) => (
             <div key={x.id} className="banner banner--info cover-banner" role="status">
-              <span dir="auto">{otx(OrgT.coveringBanner, { name: x.supervisor.name, date: date(x.endsAt) })}</span>
+              <span dir="auto">{otx(OrgT.coveringBanner, { name: x.supervisor.name })}</span>
               <CoverActions cover={x} />
             </div>
           ))}
@@ -181,19 +194,21 @@ export function ChatPage() {
             selectedId={conversationId ?? null}
             onSelect={(id) => navigate(`/chat/${encodeURIComponent(id)}`)}
             onOpenMessage={openAt}
+            onOpenPerson={openPerson}
             // PD-44: the Dashboard's waiting tile lands here as /chat?view=waiting.
             initialView={params.get('view') === 'waiting' ? 'waiting' : undefined}
             actions={
               <>
-                {canGoAway && (
+                {canHandOver && (
                   <button
                     type="button"
                     className="btn btn--ghost btn--icon btn--sm"
                     onClick={() => setHandingOver(true)}
-                    aria-label={otx(OrgT.imAway)}
-                    title={otx(OrgT.imAway)}
+                    aria-label={copy.handoverOpen}
+                    title={copy.handoverOpen}
+                    data-testid="handover-open"
                   >
-                    <Icon name="calendarPlus" size={18} />
+                    <Icon name="users" size={18} />
                   </button>
                 )}
                 <button
@@ -244,7 +259,7 @@ export function ChatPage() {
         </Dialog>
       )}
 
-      {handingOver && staff && <HandOverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingOver(false)} />}
+      {handingOver && <ShiftHandoverDialog onClose={() => setHandingOver(false)} />}
       {showingStarred && (
         <StarredDialog
           onClose={() => setShowingStarred(false)}

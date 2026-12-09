@@ -194,9 +194,9 @@ describe('direct conversations', () => {
     expect(await footprint()).toEqual(before);
   });
 
-  it('the existing pair rules still hold inside the second organization', async () => {
-    const e = await refusal(g.conversations.getOrCreateDirect(b.adminId, b.managerId));
-    expect(e.code).toBe(CommErrorCode.STAFF_STAFF_DISABLED);
+  it('two staff of the second organization open a private chat (any staff member may, 2026-12-08), filed under THEIR organization', async () => {
+    const conv = await g.conversations.getOrCreateDirect(b.adminId, b.managerId);
+    expect(await orgOfConversation(conv.id)).toBe(b.orgId);
   });
 });
 

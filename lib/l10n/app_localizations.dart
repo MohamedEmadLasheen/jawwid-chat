@@ -811,6 +811,48 @@ abstract class L10n {
   /// **'Jawwid voice call'**
   String get callVoiceTitle;
 
+  /// The state line of a ringing call, before the animated dots.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming voice call'**
+  String get callIncomingVoice;
+
+  /// The academy's name on a call from its official account. English in every locale, by decision (2026-12-09).
+  ///
+  /// In en, this message translates to:
+  /// **'Jawwid Academy'**
+  String get callAcademyName;
+
+  /// No description provided for @callVerifiedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Official academy account'**
+  String get callVerifiedLabel;
+
+  /// No description provided for @callVerifiedExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the official academy account, verified by the academy itself.'**
+  String get callVerifiedExplain;
+
+  /// No description provided for @callRoleSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get callRoleSupervisor;
+
+  /// No description provided for @callRoleManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager'**
+  String get callRoleManager;
+
+  /// No description provided for @callRoleTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get callRoleTeacher;
+
   /// No description provided for @notificationsTitle.
   ///
   /// In en, this message translates to:
@@ -1942,14 +1984,14 @@ abstract class L10n {
   /// No description provided for @systemCoverStarted.
   ///
   /// In en, this message translates to:
-  /// **'{cover} is covering for {supervisor} until {date}'**
-  String systemCoverStarted(String cover, String supervisor, String date);
+  /// **'{cover} is covering for {supervisor}'**
+  String systemCoverStarted(String cover, String supervisor);
 
   /// No description provided for @systemCoverExtended.
   ///
   /// In en, this message translates to:
-  /// **'{cover}\'s cover for {supervisor} is extended until {date}'**
-  String systemCoverExtended(String cover, String supervisor, String date);
+  /// **'{cover} is still covering for {supervisor}'**
+  String systemCoverExtended(String cover, String supervisor);
 
   /// No description provided for @systemCoverEnded.
   ///
@@ -1972,8 +2014,8 @@ abstract class L10n {
   /// No description provided for @conversationCoverLine.
   ///
   /// In en, this message translates to:
-  /// **'{cover} is covering until {date}'**
-  String conversationCoverLine(String cover, String date);
+  /// **'{cover} is covering'**
+  String conversationCoverLine(String cover);
 
   /// PD-35 system line: a staff member took a visible seat in the group. who = systemSeatWho or a name.
   ///
@@ -3960,6 +4002,12 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Sent by support'**
   String get sentBySupportLabel;
+
+  /// No description provided for @sentByCoveringLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, covering for {supervisor}'**
+  String sentByCoveringLabel(String name, String supervisor);
 
   /// Shown next to a message's time when its author edited it after sending.
   ///

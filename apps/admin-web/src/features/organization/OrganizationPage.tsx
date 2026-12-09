@@ -23,7 +23,6 @@ import { useCovers, useEndCover, useExtendCover, useLearners, useStructure } fro
 import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
 import { AddTeamMemberDialog, RemoveTeamMemberDialog } from './TeamMemberDialogs'
-import { HandOverDialog } from './HandOverDialog'
 import { BookHandoverDialog } from './BookHandoverDialog'
 import { HandoversPanel } from './HandoversPanel'
 import { H } from './handoverCopy'
@@ -174,7 +173,6 @@ function ChildrenTab({ operations }: { operations: Department }) {
       return p
     }, { replace: true })
   const [editing, setEditing] = useState<LearnerAssignment | null>(null)
-  const [handingOver, setHandingOver] = useState<DepartmentMember | null>(null)
   const supervisors = useMemo(() => operations.members.filter((m) => m.position === 'supervisor'), [operations.members])
 
   const unplaced = (learners.data?.learners ?? []).filter((l) => !l.supervisor).length
@@ -281,7 +279,7 @@ function ChildrenTab({ operations }: { operations: Department }) {
                           </Badge>
                         ))}
                       <CoverTags member={g.member} covers={covers} />
-                      <CoverControl member={g.member} covers={covers} canManage={canManage} onHandOver={() => setHandingOver(g.member)} menuOnly />
+                      <CoverControl member={g.member} covers={covers} canManage={canManage} menuOnly />
                     </span>
                   )}
                 </GroupHead>
@@ -328,9 +326,6 @@ function ChildrenTab({ operations }: { operations: Department }) {
       </section>
       {editing && (
         <AssignSupervisorDialog learner={editing} supervisors={supervisors} onClose={() => setEditing(null)} />
-      )}
-      {handingOver && (
-        <HandOverDialog supervisor={{ id: handingOver.id, name: handingOver.name }} onClose={() => setHandingOver(null)} />
       )}
     </QueryBoundary>
   )
@@ -420,7 +415,6 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
   const { staff } = useSession()
   const [creating, setCreating] = useState(false)
   const [acting, setActing] = useState<{ link: BackupLink; action: BackupAction } | null>(null)
-  const [handingOver, setHandingOver] = useState<DepartmentMember | null>(null)
   const [handingBook, setHandingBook] = useState<DepartmentMember | null>(null)
   const [assigningManager, setAssigningManager] = useState(false)
   const [managerNotice, setManagerNotice] = useState<string | null>(null)
@@ -542,7 +536,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
                 )}
                 {operations && (
                   <td className="cell-actions">
-                    <CoverControl member={m} covers={covers} canManage={canManage} onHandOver={() => setHandingOver(m)} onHandBook={() => setHandingBook(m)} />
+                    <CoverControl member={m} covers={covers} canManage={canManage} onHandBook={() => setHandingBook(m)} />
                   </td>
                 )}
               </tr>
@@ -619,9 +613,6 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
         />
       )}
       {acting && <BackupActionDialog link={acting.link} action={acting.action} onClose={() => setActing(null)} />}
-      {handingOver && (
-        <HandOverDialog supervisor={{ id: handingOver.id, name: handingOver.name }} onClose={() => setHandingOver(null)} />
-      )}
       {handingBook && (
         <BookHandoverDialog supervisor={{ id: handingBook.id, name: handingBook.name }} onClose={() => setHandingBook(null)} />
       )}
@@ -638,19 +629,17 @@ function coverOf(member: DepartmentMember, covers: Cover[]) {
 }
 
 /**
- * PD-33, said as tags: a supervisor away ("Away until 3 Nov", "Amira
- * covering"), a hand-over that has not started yet, or a backup covering
- * ("Covering Noura until 3 Nov"). Nothing when neither applies.
+ * PD-33, said as tags (never with a date): a supervisor away, "Amira covering", a hand-over that has not started yet, or a
+ * backup covering ("Covering Noura"). Nothing when neither applies.
  */
 function CoverTags({ member, covers }: { member: DepartmentMember; covers: Cover[] }) {
   const tx = useCopy()
-  const date = useDay()
   const { away, covering } = coverOf(member, covers)
   if (away) {
     return (
       <span className="cover-cell">
         <Badge tone="warn">
-          {away.status === 'scheduled' ? tx(T.scheduled, { backup: away.backup.name, date: date(away.startsAt) }) : tx(T.awayUntil, { date: date(away.endsAt) })}
+          {away.status === 'scheduled' ? tx(T.scheduled, { backup: away.backup.name }) : tx(T.away)}
         </Badge>
         {away.status === 'active' && <Badge tone="coverage">{tx(T.coveredBy, { backup: away.backup.name })}</Badge>}
       </span>
@@ -661,7 +650,7 @@ function CoverTags({ member, covers }: { member: DepartmentMember; covers: Cover
     <span className="cover-cell">
       {covering.map((c) => (
         <Badge key={c.id} tone="coverage">
-          {tx(T.coveringFor, { name: c.supervisor.name, date: date(c.endsAt) })}
+          {tx(T.coveringFor, { name: c.supervisor.name })}
         </Badge>
       ))}
     </span>
@@ -679,14 +668,12 @@ function CoverControl({
   member,
   covers,
   canManage,
-  onHandOver,
   onHandBook,
   menuOnly = false,
 }: {
   member: DepartmentMember
   covers: Cover[]
   canManage: boolean
-  onHandOver: () => void
   /** Hand the whole book to one or two colleagues, for a while or for good (the structure tab). */
   onHandBook?: () => void
   menuOnly?: boolean
@@ -696,36 +683,34 @@ function CoverControl({
   const extend = useExtendCover()
   const end = useEndCover()
   const error = extend.error ?? end.error
-  const { away, covering } = coverOf(member, covers)
+  const { away } = coverOf(member, covers)
   const busy = extend.isPending || end.isPending
   const bookAction: Array<MenuItem & { name?: string }> =
     onHandBook && canManage && member.isActive && member.learnerCount > 0
       ? [{ key: 'handbook', label: tx(H.action), icon: 'swap' as const, name: `${tx(H.action)} — ${member.name}`, onSelect: onHandBook }]
       : []
-  const actions: Array<MenuItem & { name?: string }> = away
+  const coverActions: Array<MenuItem & { name?: string }> = away
     ? [
         ...(away.canExtend ? [{ key: 'extend', label: tx(T.extend), icon: 'timer' as const, onSelect: () => { if (!busy) extend.mutate(away.id) } }] : []),
         ...(away.canEnd ? [{ key: 'end', label: tx(T.endNow), icon: 'undo' as const, onSelect: () => { if (!busy) end.mutate(away.id) } }] : []),
       ]
-    : covering.length === 0 && canManage && member.position === 'supervisor' && member.isActive
-      ? [{ key: 'handover', label: tx(T.handOver), icon: 'swap' as const, name: `${tx(T.handOver)} — ${member.name}`, onSelect: onHandOver }]
-      : []
-  actions.push(...bookAction)
-  const [first, ...rest] = actions
-  if (!first && !error) return null
+    : []
+  const actions = [...coverActions, ...bookAction]
+  const first = coverActions[0]
+  if (actions.length === 0 && !error) return null
   return (
     <span className="org-control">
-      {first && (
+      {actions.length > 0 && (
         <RowActions
           label={tx(T.more, { name: member.name })}
           primary={
-            menuOnly ? undefined : (
+            menuOnly || !first ? undefined : (
               <button type="button" className="btn btn--sm" disabled={busy} onClick={first.onSelect} aria-label={first.name}>
                 {first.label}
               </button>
             )
           }
-          more={menuOnly ? actions : rest}
+          more={menuOnly || !first ? actions : actions.slice(1)}
         />
       )}
       {error ? (

@@ -6,6 +6,7 @@ import { actorRefKey } from '../../platform/identity.service';
 import type { RealtimePublisher } from '../realtime/realtime.publisher';
 import { CommEvent, CommEventName, room } from '../contracts/events';
 import { NotificationService } from '../notifications/notification.service';
+import { ACADEMY_CALL_TEMPLATE } from '../notifications/call-push-routing';
 import { statusUpdatesByAuthor } from '../messages/receipt-status';
 import { mentionRuleFor } from '../mentions/mention-policy';
 import { NotificationPipeline } from '../notifications/notification-pipeline.service';
@@ -651,6 +652,15 @@ export class OutboxWorker {
     // and the rule rows say which -- this only picks between them.
     const ruleKey = call.type === CallType.GROUP ? 'group_call_started' : 'incoming_call';
 
+    // THE PUSH NAMES THE ACADEMY, NEVER A PERSON (owner, 2026-12-09; the 2026-10-14 rule stands). When the server says the
+    // caller is the official academy account the card reads "Jawwid Academy" with its check; for anybody else it is the
+    // neutral label. Read from the caller's row, not from a name; a group call keeps its own generic text.
+    let academyCall = false;
+    if (call.type !== CallType.GROUP) {
+      const initiator = await this.identity.resolveActor(call.initiatorId);
+      academyCall = initiator?.officialAcademy === true;
+    }
+
     for (const participant of call.participants) {
       if (participant.actorId === call.initiatorId) continue;
 
@@ -670,6 +680,7 @@ export class OutboxWorker {
         // Push privacy (owner decision 2026-10-14): no caller name is stored
         // or rendered -- the templates are generic.
         variables: {},
+        ...(academyCall ? { templateKey: ACADEMY_CALL_TEMPLATE } : {}),
       });
     }
   }

@@ -67,11 +67,10 @@ class LearnerRef {
 /// ("Amira is covering for Noura until 3 Nov"). Straight from the server's
 /// `cover`; the client never works it out.
 class ConversationCover {
-  const ConversationCover({required this.supervisorName, required this.coverName, required this.until});
+  const ConversationCover({required this.supervisorName, required this.coverName});
 
   final String supervisorName;
   final String coverName;
-  final DateTime until;
 }
 
 /// PD-30: a family / student group locked for payment, as `GET /conversations/:id`

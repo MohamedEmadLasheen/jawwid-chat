@@ -39,6 +39,12 @@ export const CALL_EVENT_TYPES: ReadonlySet<string> = new Set([
   'group_call_started',
 ]);
 
+/**
+ * The call template that names the ACADEMY (with its check). The outbox worker picks it only when the caller is the
+ * official academy account (chat.staff.is_official_academy); every call template, this one included, names no person.
+ */
+export const ACADEMY_CALL_TEMPLATE = 'incoming_call_academy';
+
 export function isCallNotification(eventType: string): boolean {
   return CALL_EVENT_TYPES.has(eventType);
 }
@@ -122,7 +128,7 @@ export function callIdFromDedupeKey(dedupeKey: string): string | null {
 /**
  * The `data` a device receives.
  *
- * MINIMAL BY CONSTRUCTION. Four keys at most, and `callId` only for a call.
+ * MINIMAL BY CONSTRUCTION. Five keys at most; `callId` and `officialAcademy` only for a call.
  * Everything else the client fetches over the authenticated API.
  *
  * `callId` IS NOT A CAPABILITY. It exists because the native call layer must
@@ -146,6 +152,11 @@ export function buildPushData(input: {
    * on the push opens. Never for a call -- a call's payload is unchanged.
    */
   action?: unknown;
+  /**
+   * A call from the official academy account. Carries "1" and nothing else about the caller: it lets the native call
+   * card draw the academy's label without a name ever travelling. Only for a call; never a person.
+   */
+  officialAcademy?: boolean;
 }): Record<string, string> {
   const isCall = isCallNotification(input.eventType);
   const callId = isCall ? callIdFromDedupeKey(input.dedupeKey) : null;
@@ -155,6 +166,7 @@ export function buildPushData(input: {
     notificationId: input.notificationId,
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(callId ? { callId } : {}),
+    ...(isCall && input.officialAcademy ? { officialAcademy: '1' } : {}),
     ...(isCall ? {} : pushAction(input.action)),
   };
 }

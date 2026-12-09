@@ -273,9 +273,9 @@ export class AuthorizationService {
      */
     blockedByOther = false,
     /**
-     * PD-61 part 2: one of the two staff sides is an ACTIVE substitute supervisor (a live chat.group_substitution as
-     * the substitute), who may hold private conversations with other staff under her own name. Resolved by the
-     * caller; defaults to false, so every other staff pair stays closed (STAFF_STAFF_DISABLED).
+     * Both sides are staff (owner, 2026-12-08): any conversation-staff member may hold a private conversation with a
+     * colleague from their own account, a substitute included -- it does not depend on a handover. Resolved by the
+     * caller; defaults to false, so a caller that does not say keeps staff-to-staff closed (STAFF_STAFF_DISABLED).
      */
     staffDirectOpen = false,
   ): Decision {
@@ -594,17 +594,11 @@ export class AuthorizationService {
       );
     }
 
-    // A PRIVATE conversation between two other people is READ, never written, by whoever oversees it (owner,
-    // 2026-12-05). A manager or the super admin may read a supervisor's chat with a parent, but a message they sent
-    // there would reach both people as if it belonged to the conversation: nobody may speak into a private chat they
-    // are not a party to. Whoever works the thread (its members, the supervisor's ACTIVE COVER (PD-33), a seated
-    // colleague) keeps writing in their own name; only the observers -- a department manager and the super admin -- read.
-    if (conv.type === ConversationType.DIRECT && !party && (basis === StaffAccessBasis.MANAGER || basis === StaffAccessBasis.SUPER_ADMIN)) {
-      return deny(
-        CommErrorCode.NOT_CONVERSATION_MEMBER,
-        'you can read this private conversation, but only its members can write in it',
-      );
-    }
+    // A parent-facing private chat (a supervisor's direct with a parent) may be written by whoever works it AND, since
+    // owner decision 2026-12-08, by the oversight roles: a department manager and the super admin speak into it under
+    // their own name or -- by choice, per message (speakAs) -- the supervisor's, exactly as in the group. That is the
+    // ONLY private chat they write in: a staff-to-staff or teacher-to-staff direct (no family) is answerable by its two
+    // members alone and was settled above, for everyone, whatever their role.
 
     // JC-005 - FAIL CLOSED. A client-supplied mode never grants anything and
     // never chooses an attribution the facts do not support: only a manager or
@@ -626,6 +620,19 @@ export class AuthorizationService {
     }
 
     return allow(this.modeFor(basis, intent.requestedMode), Moderation.PUBLISHED);
+  }
+
+  /**
+   * What the client is told about a conversation it reads: may THIS staff viewer write in it? The same facts canSend
+   * uses for the shape of the conversation -- access (PD-8), archived, and the private-chat rule: a direct with no family
+   * (staff-to-staff, teacher-to-staff) is answerable only by its two members. It never replaces canSend (the server
+   * still decides every send); it only keeps the screen from hiding or offering a composer the server would refuse.
+   */
+  async staffMayWrite(actor: Actor, conv: Conv, isParty: boolean, now: Date): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.archivedAt) return false;
+    if (conv.type === ConversationType.DIRECT && conv.familyId === null) return isParty;
+    const basis = await this.staffAccess(actor, conv, now);
+    return basis !== null || isParty;
   }
 
   /**
@@ -737,7 +744,7 @@ export class AuthorizationService {
   moderatableAuthorKinds(actor: Actor, basis: StaffAccessBasis | null): string[] {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !isConversationStaff(actor) || basis === null) return [];
     // PD-35: a seat is presence by choice, never charge of the conversation.
-    if (basis === StaffAccessBasis.SEATED) return [];
+    if (basis === StaffAccessBasis.SEATED || basis === StaffAccessBasis.HANDOVER) return [];
     if (basis === StaffAccessBasis.MANAGER || basis === StaffAccessBasis.SUPER_ADMIN) {
       return [ActorKind.TEACHER, ActorKind.CONTACT, ActorKind.STAFF];
     }
@@ -759,6 +766,8 @@ export class AuthorizationService {
       case StaffAccessBasis.MEMBER:
       // PD-35: a seated person speaks as themselves, a party to the chat.
       case StaffAccessBasis.SEATED:
+      // A substitute holding a handover writes as herself (in a group the server then shows her as the primary).
+      case StaffAccessBasis.HANDOVER:
         return OnBehalfMode.OWNER;
       case StaffAccessBasis.BACKUP:
         return OnBehalfMode.COVERAGE;

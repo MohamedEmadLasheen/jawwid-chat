@@ -29,6 +29,11 @@ export interface Actor {
   staffRole?: StaffRole;
   /** Present when kind = contact. */
   familyId?: string;
+  /**
+   * Staff only: this is THE official academy account (chat.staff.is_official_academy). The one source of the verified
+   * check on a call; absent for every other actor.
+   */
+  officialAcademy?: boolean;
   /** chat.contact.can_message capability flag. */
   canMessage?: boolean;
 

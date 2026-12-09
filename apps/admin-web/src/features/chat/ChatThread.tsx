@@ -1208,11 +1208,11 @@ function MessageItem({
               {copy.sentBySupport}
             </span>
           )}
-          {/* PD-61: a substitute wrote this under the covered supervisor's name; an admin sees who really did. */}
+          {/* A substitute wrote this under the primary's name: everyone inside sees who really did (the parent never does). */}
           {m.sentBy && (
             <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
               <Icon name="info" size={12} />
-              {copy.sentBySubstitute(m.sentBy.name ?? '')}
+              {copy.sentBySubstitute(m.sentBy.name ?? '', m.authorDisplayName ?? '')}
             </span>
           )}
           {side === 'internal' && (

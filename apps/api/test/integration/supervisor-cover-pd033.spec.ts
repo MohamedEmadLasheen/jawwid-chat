@@ -365,7 +365,7 @@ describe('5. lines, pushes and the cover line', () => {
     const c = await covers.start(p.id, { supervisorId: p.id, until: inHours(5) });
     const during = await g.conversations.coversOf([...load.groups, ...load.directs]);
     for (const id of [...load.groups, ...load.directs]) {
-      expect(during.get(id)).toEqual({ supervisorId: p.id, supervisorName: p.name, coverId: c.backup.id, coverName: c.backup.name, until: c.endsAt });
+      expect(during.get(id)).toEqual({ supervisorId: p.id, supervisorName: p.name, coverId: c.backup.id, coverName: c.backup.name }); // names only: the line carries no date
     }
     await covers.end(p.id, c.id);
     expect((await g.conversations.coversOf(load.groups)).size).toBe(0);

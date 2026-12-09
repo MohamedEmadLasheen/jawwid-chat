@@ -14,12 +14,15 @@ export const isGroup = (c: Pick<ChatConversation, 'type'>) => c.type !== 'direct
  * here joins the people with the UI language's own separator.
  */
 /**
- * A private (1:1) chat the viewer READS but is not a member of -- the owner or a manager seeing a supervisor's chat with a
- * parent. It is not "my conversation": it is listed apart, named "A ↔ B", and has no composer. Unknown (members not
+ * A private (1:1) chat the viewer READS but may not write in -- someone else's chat between two staff, or a teacher and staff
+ * (a supervisor's chat with a parent is written by whoever the server says may: see viewerMayWrite). It is not "my conversation": it is listed apart, named "A ↔ B", and has no composer. Unknown (members not
  * listed) is never observed.
  */
-export function isObserved(c: Pick<ChatConversation, 'type' | 'members'>, selfId: string | undefined): boolean {
+export function isObserved(c: Pick<ChatConversation, 'type' | 'members' | 'viewerMayWrite'>, selfId: string | undefined): boolean {
   if (c.type !== 'direct' || !selfId) return false
+  // The server says when the viewer may write although they are not a member (a substitute, a cover, the super admin or
+  // a manager in a supervisor's chat with a parent): then it is a conversation they work, not one they only read.
+  if (c.viewerMayWrite === true) return false
   const members = c.members ?? []
   return members.length > 0 && !members.some((m) => m.actorId === selfId)
 }

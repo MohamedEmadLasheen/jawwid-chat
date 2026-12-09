@@ -11,6 +11,8 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
 import { QueryBoundary } from '@/shared/components/States'
+import { SearchField } from '@/shared/components/SearchField'
+import { nameMatches } from './search'
 import { chatApi, chatKeys, type ChatConversation } from './chatApi'
 import { chatCopyFor } from './copy'
 import { conversationName, isGroup, isMuted, toneOfKind } from './chatView'
@@ -27,7 +29,6 @@ import { ROLE_LABEL } from '@/features/profile/copy'
 import { FamilyTab, useFamily } from './FamilyContext'
 import { FilterChips } from '@/shared/components/FilterChips'
 import { LabelChip } from './LabelsDialog'
-import { SubstituteSender } from './SubstituteSender'
 
 /**
  * Contact info / group info: who is in the conversation, and this viewer's
@@ -75,7 +76,6 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {tab === 'family' && !family.pending && <FamilyTab parent={family.parent} billing={family.billing} />}
 
       {tab === 'conversation' && <>
-      {lessonGroup && (staff?.role === 'super_admin' || staff?.role === 'manager' || staff?.role === 'admin') && <SubstituteSender conversationId={c.id} />}
       <section className="dp-section">
         <div className="cw-info__members-head">
           <h3 className="dp-section__title">{copy.members}</h3>
@@ -270,6 +270,7 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
   const queryClient = useQueryClient()
   const reasonId = useId()
   const [reason, setReason] = useState('')
+  const [find, setFind] = useState('')
   const candidates = useGroupCandidates()
 
   const people = useMemo(() => {
@@ -281,8 +282,8 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
     return [
       ...family.parents.map((p) => ({ id: p.id, name: p.name, kind: 'contact' as const })),
       ...[...teachers].map(([id, name]) => ({ id, name, kind: 'teacher' as const })),
-    ].filter((p) => !present.has(p.id))
-  }, [candidates.data, familyId, c.members])
+    ].filter((p) => !present.has(p.id) && nameMatches(p.name, find))
+  }, [candidates.data, familyId, c.members, find])
 
   const add = useMutation({
     mutationFn: (p: { id: string; kind: 'contact' | 'teacher' }) =>
@@ -305,6 +306,7 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
         <label className="field__label" htmlFor={reasonId}>{copy.addMemberReason}</label>
         <input id={reasonId} className="input" value={reason} onChange={(e) => setReason(e.target.value)} dir="auto" />
       </div>
+      <SearchField value={find} onChange={setFind} label={copy.directSearch} clearLabel={copy.directClear} />
       {add.error !== null && (
         <p className="field__error" role="alert">
           {add.error instanceof ApiError ? add.error.localized(locale) : copy.actionFailed}

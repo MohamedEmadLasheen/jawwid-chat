@@ -10,6 +10,10 @@
 
 # Node / TypeScript (apps/api, apps/admin-web)
 node_modules/
+# A symlinked node_modules (a worktree sharing another's install) is a file to git, not a directory: the line above
+# does not match it, and one was committed by mistake (#656) with an absolute path that looped between worktrees.
+/apps/*/node_modules
+/node_modules
 dist/
 *.tsbuildinfo
 npm-debug.log*

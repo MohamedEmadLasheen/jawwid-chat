@@ -336,7 +336,7 @@ class L10nAr extends L10n {
   String get callHistoryConnectionLost => 'انقطع الاتصال';
 
   @override
-  String get callAccept => 'قبول';
+  String get callAccept => 'رد';
 
   @override
   String get callDecline => 'رفض';
@@ -421,6 +421,28 @@ class L10nAr extends L10n {
 
   @override
   String get callVoiceTitle => 'مكالمة جوّد الصوتية';
+
+  @override
+  String get callIncomingVoice => 'مكالمة صوتية واردة';
+
+  @override
+  String get callAcademyName => 'Jawwid Academy';
+
+  @override
+  String get callVerifiedLabel => 'الحساب الرسمي للأكاديمية';
+
+  @override
+  String get callVerifiedExplain =>
+      'هذا هو الحساب الرسمي للأكاديمية، وقد وثّقته الأكاديمية نفسها.';
+
+  @override
+  String get callRoleSupervisor => 'مشرف';
+
+  @override
+  String get callRoleManager => 'مدير';
+
+  @override
+  String get callRoleTeacher => 'معلّم';
 
   @override
   String get notificationsTitle => 'المستجدات';
@@ -1099,13 +1121,13 @@ class L10nAr extends L10n {
   String get systemGroupLearnerAddedNoName => 'انضم طفل إلى هذه المجموعة';
 
   @override
-  String systemCoverStarted(String cover, String supervisor, String date) {
-    return 'التغطية: $cover بدلًا من $supervisor حتى $date';
+  String systemCoverStarted(String cover, String supervisor) {
+    return 'التغطية: $cover بدلًا من $supervisor';
   }
 
   @override
-  String systemCoverExtended(String cover, String supervisor, String date) {
-    return 'مُدّدت التغطية: $cover بدلًا من $supervisor حتى $date';
+  String systemCoverExtended(String cover, String supervisor) {
+    return 'التغطية مستمرة: $cover بدلًا من $supervisor';
   }
 
   @override
@@ -1120,8 +1142,8 @@ class L10nAr extends L10n {
   String get systemCoverEndedNoName => 'انتهت التغطية';
 
   @override
-  String conversationCoverLine(String cover, String date) {
-    return 'التغطية: $cover حتى $date';
+  String conversationCoverLine(String cover) {
+    return 'التغطية: $cover';
   }
 
   @override
@@ -2316,6 +2338,11 @@ class L10nAr extends L10n {
 
   @override
   String get sentBySupportLabel => 'أرسلها الدعم';
+
+  @override
+  String sentByCoveringLabel(String name, String supervisor) {
+    return '$name، بدلًا من $supervisor';
+  }
 
   @override
   String get editedMark => 'معدّلة';

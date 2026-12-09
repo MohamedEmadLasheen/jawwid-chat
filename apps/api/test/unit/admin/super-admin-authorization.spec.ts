@@ -105,11 +105,14 @@ describe('super_admin takes part in conversations (PD-8, owner decision 2026-10-
     if (d.allowed) expect(d.onBehalfMode).toBe('assist');
   });
 
-  it('reads a private direct chat between two other people but is refused when it writes in it (2026-12-05)', async () => {
+  it('reads any private chat; writes in a parent-facing one (2026-12-08) but not in one with no family', async () => {
     const scoped = authzWithScope({ 'super-1': StaffAccessBasis.SUPER_ADMIN });
     expect(scoped.canRead(superAdmin(), conversation(), null, true).allowed).toBe(true);
-    const d = await scoped.canSend(superAdmin(), conversation(), null, { visibility: 'customer' }, new Date());
-    expect(d.allowed).toBe(false);
-    if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+    const parentFacing = await scoped.canSend(superAdmin(), conversation(), null, { visibility: 'customer' }, new Date());
+    expect(parentFacing.allowed).toBe(true);
+    const staffOnly = await scoped.canSend(superAdmin(), conversation({ familyId: null }), null, { visibility: 'customer' }, new Date());
+    expect(staffOnly.allowed).toBe(false);
+    if (!staffOnly.allowed) expect(staffOnly.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
   });
+
 });
