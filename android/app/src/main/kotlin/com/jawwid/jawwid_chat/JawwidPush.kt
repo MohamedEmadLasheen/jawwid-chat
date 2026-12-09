@@ -51,7 +51,7 @@ object JawwidPush {
      * editing it, so the ring lives on new channels and the legacy one is deleted
      * ([ensureChannels]).
      */
-    const val CHANNEL_CALLS = "jawwid_calls_ring"
+    const val CHANNEL_CALLS = "jawwid_calls_ring_v2"
 
     /**
      * The same heads-up, with no sound and no vibration: used while the app is in
@@ -60,6 +60,9 @@ object JawwidPush {
      */
     const val CHANNEL_CALLS_QUIET = "jawwid_calls_quiet"
     private const val LEGACY_CHANNEL_CALLS = "jawwid_calls"
+
+    /** The first ringtone channel: its sound was fixed at creation to one resolved ringtone file, see [ensureChannels]. */
+    private const val LEGACY_CHANNEL_CALLS_RING_V1 = "jawwid_calls_ring"
     const val CHANNEL_MESSAGES = "jawwid_messages"
 
     const val ACTION_ANSWER = "com.jawwid.jawwid_chat.ANSWER_CALL"
@@ -134,6 +137,7 @@ object JawwidPush {
         // The legacy channel carries the default chime and the person's old mute choices;
         // deleting it is what lets the ring below take effect on an upgraded install.
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS_RING_V1)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_calls_description)
@@ -175,11 +179,13 @@ object JawwidPush {
 
     private val RING_VIBRATION = longArrayOf(0, 1000, 1000)
 
-    /** The ringtone the person chose, else the default one, else the notification sound: never none. */
-    private fun ringtoneUri(context: Context): Uri =
-        RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: Settings.System.DEFAULT_NOTIFICATION_URI
+    /**
+     * THE PHONE'S OWN RINGTONE, whatever it is today. `Settings.System.DEFAULT_RINGTONE_URI` is the
+     * system's pointer to the current default ringtone, not one file: the sound follows the person
+     * changing their ringtone in Settings. The first ring channel stored the resolved file instead
+     * (`getActualDefaultRingtoneUri`), which a channel then keeps for good.
+     */
+    private fun ringtoneUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri = Settings.System.DEFAULT_RINGTONE_URI
 
     private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
         val caller = Person.Builder()
@@ -233,11 +239,51 @@ object JawwidPush {
         if (!canUseFullScreenIntent(context)) {
             android.util.Log.i(TAG, "ring $callId: full-screen intent not allowed; heads-up only")
         }
+        logRingReadiness(context, callId, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
         val id = notificationId(callId)
         val startedAt = SystemClock.elapsedRealtime()
         // Repeats until answered, declined or timed out; see [insistent].
         if (rings) insistent.add(id) else insistent.remove(id)
         if (notify(context, id, builder)) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
+    }
+
+    /**
+     * WHY A RING MIGHT BE SILENT, in one log line per ring (`adb logcat -s JawwidPush`).
+     * A ring that plays nothing has a handful of causes that live on the phone, not in the
+     * code: the ringer is on silent or vibrate, the ring volume is zero, Do Not Disturb is
+     * filtering calls, or the channel was muted or lost its sound. Each is read here, so a
+     * silent ring on a real device names its own cause. Reads only; nothing is changed, no
+     * permission is needed, and the call id is the only identifier written.
+     */
+    private fun logRingReadiness(context: Context, callId: String, channelId: String) {
+        try {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager?.getNotificationChannel(channelId) else null
+            val ringer = when (audio?.ringerMode) {
+                android.media.AudioManager.RINGER_MODE_NORMAL -> "normal"
+                android.media.AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+                android.media.AudioManager.RINGER_MODE_SILENT -> "SILENT"
+                else -> "unknown"
+            }
+            val filter = when (manager?.currentInterruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_ALL -> "all"
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "PRIORITY-only"
+                NotificationManager.INTERRUPTION_FILTER_ALARMS -> "ALARMS-only"
+                NotificationManager.INTERRUPTION_FILTER_NONE -> "NONE"
+                else -> "unknown"
+            }
+            val ringVolume = audio?.let { "${it.getStreamVolume(android.media.AudioManager.STREAM_RING)}/${it.getStreamMaxVolume(android.media.AudioManager.STREAM_RING)}" } ?: "?"
+            android.util.Log.i(
+                TAG,
+                "ring $callId readiness: channel=$channelId importance=${channel?.importance} hasSound=${channel?.sound != null} " +
+                    "vibrates=${channel?.shouldVibrate()} ringer=$ringer ringVolume=$ringVolume dnd=$filter " +
+                    "notificationsOn=${NotificationManagerCompat.from(context).areNotificationsEnabled()} " +
+                    "fullScreenOk=${canUseFullScreenIntent(context)} inForeground=$inForeground",
+            )
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "ring $callId readiness unreadable", e)
+        }
     }
 
     /**
