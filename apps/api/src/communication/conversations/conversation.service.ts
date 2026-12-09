@@ -790,6 +790,17 @@ export class ConversationService {
     return out;
   }
 
+  /** Whose each of these chats is (the supervisor who runs the group / holds the private chat with a parent), with names. */
+  async supervisorsOf(conversationIds: readonly string[]): Promise<Map<string, { id: string; name: string }>> {
+    const out = new Map<string, { id: string; name: string }>();
+    const resp = await responsibleSupervisors(this.prisma, conversationIds);
+    const ids = [...new Set(resp.values())];
+    if (ids.length === 0) return out;
+    const names = new Map((await this.prisma.staff.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
+    for (const [conv, sup] of resp) if (names.has(sup)) out.set(conv, { id: sup, name: names.get(sup)! });
+    return out;
+  }
+
   async ensureStudentGroup(learnerId: string, actorId?: string): Promise<Conversation> {
     const actor = await this.provisioningActor(actorId);
     const learner = await this.prisma.learner.findUnique({

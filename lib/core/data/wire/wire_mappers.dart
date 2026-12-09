@@ -492,6 +492,7 @@ abstract final class WireMappers {
       isPinned: json['pinned'] == true,
       isForwarded: json['forwarded'] == true,
       isSentBySupport: json['sentBySupport'] == true,
+      sentByName: _nonEmpty((json['sentBy'] is Map ? (json['sentBy'] as Map)['name'] : null)),
       editedAt: parseTime(json['editedAt']),
       isInternal: json['visibility'] == Wire.visibilityInternal,
       mentions: mentions(json['mentions']),

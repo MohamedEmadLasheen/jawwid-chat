@@ -164,15 +164,18 @@ describe('a parent-facing private chat is writable by oversight, with the superv
     expect(own.size).toBe(0);
   });
 
-  it('the substitute holding the chats writes in it under HER OWN name, and is offered no choice', async () => {
+  it('the substitute holding the chats writes in it shown as the primary to the parent, labelled to everyone inside, and is offered no choice', async () => {
     await startSubstitution();
     const m = await send(parentDirect, ids.sub, 'covering the thread');
     const row = await prisma.message.findUniqueOrThrow({ where: { id: m.id } });
     expect(row.authorId).toBe(ids.sub);
-    expect(row.displayAuthorId).toBeNull();
+    expect(row.displayAuthorId).toBe(ids.staff);
     const parentView = (await read(parentDirect, ids.parent)).find((x) => x.id === m.id)!;
-    expect(parentView.authorId).toBe(ids.sub);
-    expect(parentView.authorDisplayName).toBe('Substitute One');
+    expect(parentView.authorId).toBe(ids.staff);
+    expect(parentView.authorDisplayName).toBe('Supervisor One');
+    expect(JSON.stringify(parentView)).not.toContain('Substitute One');
+    const inside = (await read(parentDirect, ids.manager)).find((x) => x.id === m.id)!;
+    expect(inside.sentBy).toEqual({ id: ids.sub, name: 'Substitute One' });
     const options = await conversations.speakAsOptions((await identity.resolveActor(ids.sub)) as never, [parentDirect]);
     expect(options.size).toBe(0);
   });
@@ -335,5 +338,18 @@ describe('no notification the covering person or a parent receives mentions a da
       const rendered = r.body.replace(/\{[a-z]+\}/g, 'X');
       expect(rendered).not.toMatch(/[0-9٠-٩]/);
     }
+  });
+});
+
+describe('the chat list knows whose each chat is (supervisor tabs)', () => {
+  it('a group and a parent chat belong to their supervisor; a staff or teacher chat belongs to nobody', async () => {
+    const group = (await prisma.conversation.findFirstOrThrow({ where: { type: 'student_group', learnerId: ids.learner } })).id;
+    const staffChat = (await conversations.getOrCreateDirect(ids.staff, ids.manager)).id;
+    const teacherChat = (await conversations.getOrCreateDirect(ids.staff, ids.teacher)).id;
+    const map = await conversations.supervisorsOf([group, parentDirect, staffChat, teacherChat]);
+    expect(map.get(group)).toEqual({ id: ids.staff, name: 'Supervisor One' });
+    expect(map.get(parentDirect)).toEqual({ id: ids.staff, name: 'Supervisor One' });
+    expect(map.has(staffChat)).toBe(false);
+    expect(map.has(teacherChat)).toBe(false);
   });
 });

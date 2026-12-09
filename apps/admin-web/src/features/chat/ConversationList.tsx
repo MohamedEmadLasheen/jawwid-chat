@@ -10,6 +10,7 @@ import { Icon } from '@/shared/components/Icon'
 import { Menu } from '@/shared/components/Menu'
 import { SearchField } from '@/shared/components/SearchField'
 import { SUPERVISION_SEAT } from './SeatParts'
+import { useShiftHandovers } from './ShiftHandover'
 import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit } from './chatApi'
 import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced } from './search'
 import { Avatar } from '@/shared/components/Avatar'
@@ -66,17 +67,37 @@ export function ConversationList({
   }, [conversations])
   const activeLabel = labelId && usedLabels.some((l) => l.id === labelId) ? labelId : null
 
+  // One tab per supervisor whose chats someone holds: the substitute sees the supervisors SHE holds; the operations manager
+  // and the super admin see every supervisor with a live handover. A supervisor nobody covers has no tab. The order is by
+  // name, so it never reshuffles when the list moves.
+  const handovers = useShiftHandovers(!!staff && ['admin', 'coverage', 'manager', 'super_admin'].includes(staff.role))
+  const supTabs = useMemo(() => {
+    const rows = Array.isArray(handovers.data) ? handovers.data : []
+    const wanted = staff && (staff.role === 'admin' || staff.role === 'coverage') ? rows.filter((h) => h.substituteStaffId === staff.id) : rows
+    const byPrimary = new Map<string, string>()
+    for (const h of wanted) byPrimary.set(h.primaryStaffId, h.primaryName)
+    return [...byPrimary].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  }, [handovers.data, staff])
+  const [supTab, setSupTab] = useState('all')
+  const activeSup = supTab !== 'all' && supTabs.some((t) => t.id === supTab) ? supTab : 'all'
+  const supUnread = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + (c.unreadCount ?? 0))
+    return m
+  }, [conversations])
+
   const named = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase()
     return conversations.filter(
       (c) =>
+        (activeSup === 'all' || c.supervisor?.id === activeSup) &&
         (!activeLabel || (c.labels ?? []).some((l) => l.id === activeLabel)) &&
         (!needle ||
         [conversationName(c, staff?.id, copy), ...(c.members ?? []).map((m) => m.displayName)].some((t) =>
           t.toLocaleLowerCase().includes(needle),
         )),
     )
-  }, [conversations, search, staff?.id, copy, activeLabel])
+  }, [conversations, search, staff?.id, copy, activeLabel, activeSup])
 
   // The same box also searches message text across every chat in the list
   // (owner decision 2026-10-20); the server answers only from what this
@@ -162,6 +183,26 @@ export function ConversationList({
           <div className="cw-list__actions">{actions}</div>
         </div>
         <SearchField value={search} onChange={setSearch} label={onOpenMessage ? copy.searchList : copy.search} clearLabel={copy.clearSearch} />
+        {supTabs.length > 0 && (
+          <div className="cw-sup-tabs" role="tablist" aria-label={copy.supTabs} data-testid="sup-tabs">
+            {[{ id: 'all', name: copy.filterAll }, ...supTabs].map((t) => {
+              const n = t.id === 'all' ? 0 : supUnread.get(t.id) ?? 0
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSup === t.id}
+                  className={activeSup === t.id ? 'cw-sup-tab cw-sup-tab--on' : 'cw-sup-tab'}
+                  onClick={() => setSupTab(t.id)}
+                >
+                  <bdi>{t.name}</bdi>
+                  {n > 0 && <span className="count count--urgent" aria-label={copy.unreadOf(n)}>{number(n)}</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
         <div
           className="cw-filters"
           onWheel={(e) => {
@@ -316,6 +357,7 @@ export function ConversationList({
                             <span className="cw-hit-row__where">
                               <bdi className="cw-line">{where}</bdi>
                             </span>
+                            {c?.supervisor && c.supervisor.id !== staff?.id && <span className="cw-row__sup" data-testid="hit-supervisor">{c.supervisor.name}</span>}
                             <time className="cw-hit-row__time" dateTime={m.createdAt}>{listTime(m.createdAt, locale)}</time>
                           </span>
                           <span className="cw-hit-row__body" dir="auto">
@@ -412,6 +454,9 @@ function ConversationRow({
               </time>
             )}
           </span>
+          {c.supervisor && c.supervisor.id !== selfId && (
+            <span className="cw-row__sup" data-testid="row-supervisor">{c.supervisor.name}</span>
+          )}
           <span className="conv-row__bottom">
             <span className="conv-row__sub">
               {/* Why it is here, in words: who said what last. "You" or the writer leads in the pane's direction; what was said follows in its own. */}

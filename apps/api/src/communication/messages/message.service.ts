@@ -450,7 +450,7 @@ export class MessageService {
             // A substitute holding this chat chooses nothing: shown as the primary in a group, as herself in a private chat.
             const held = await tx.$queryRaw<Array<{ id: string | null }>>`
               SELECT chat.handover_primary(${actor.actorId}::uuid, ${conv.id}::uuid, now())::text AS id`;
-            if (held[0]?.id) throw new CommError(CommErrorCode.VALIDATION, 'a substitute writes under her own name in a private chat', 409);
+            if (held[0]?.id) throw new CommError(CommErrorCode.VALIDATION, 'a substitute is always shown as the supervisor she holds; there is no choice to make', 409);
             const may = this.authz.canSpeakAsSupervisor(actor);
             if (!may.allowed) throw new CommError(may.code, may.reason);
             const target = (await responsibleSupervisors(tx, [conv.id])).get(conv.id) ?? null;
@@ -595,7 +595,7 @@ export class MessageService {
         await this.authorsFor([created]),
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
-        actor.kind === ActorKind.STAFF,
+        actor.kind !== ActorKind.CONTACT,
       );
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
@@ -726,7 +726,7 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
     const nextBefore =
@@ -1158,7 +1158,16 @@ export class MessageService {
         FROM chat.conversation c
         JOIN chat.shift_handover h ON h.primary_staff_id = chat.conversation_responsible_supervisor(c.id)
        WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
-    for (const r of rows) {
+    // The primary's private chats with parents: the substitute is shown as the primary there too.
+    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
+      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
+             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
+             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
+        FROM chat.conversation c
+        JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
+        JOIN chat.shift_handover h ON h.primary_staff_id = cm.actor_id
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
+    for (const r of [...rows, ...directs]) {
       const list = out.get(r.conversation_id) ?? [];
       list.push({ sub: r.sub, main: r.main, from: r.from_ms, to: r.to_ms ?? Number.POSITIVE_INFINITY });
       out.set(r.conversation_id, list);
@@ -1174,7 +1183,7 @@ export class MessageService {
 
   /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
   private async aliasReactors(rows: ReadonlyArray<MessageWithRelations>, viewer: Actor): Promise<void> {
-    if (viewer.kind === ActorKind.STAFF) return;
+    if (viewer.kind !== ActorKind.CONTACT) return; // only the parent is masked: staff and the teacher see who reacted
     const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
     if (withReactions.length === 0) return;
     const map = await this.aliasMap([...new Set(withReactions.map((m) => m.conversationId as string))]);
@@ -1374,7 +1383,7 @@ export class MessageService {
     });
     const dtos = await this.dtosFor(rows, conv.id, actor);
     const byId = new Map(dtos.map((d) => [d.id, d]));
-    const aliases = actor.kind === ActorKind.STAFF ? new Map() : await this.aliasMap([conv.id]);
+    const aliases = actor.kind !== ActorKind.CONTACT ? new Map() : await this.aliasMap([conv.id]);
     return {
       pins: pins
         .filter((p) => byId.has(p.messageId))
@@ -1438,7 +1447,7 @@ export class MessageService {
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
   }
@@ -2097,7 +2106,7 @@ export class MessageService {
       await this.authorsFor([updated]),
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
-      actor.kind === ActorKind.STAFF,
+      actor.kind !== ActorKind.CONTACT,
     );
   }
 }

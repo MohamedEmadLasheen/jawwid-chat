@@ -1338,6 +1338,8 @@
   },
   "forwardedLabel": "Forwarded",
   "sentBySupportLabel": "Sent by support",
+  "sentByCoveringLabel": "{name}, covering for {supervisor}",
+  "@sentByCoveringLabel": {"placeholders": {"name": {"type": "String"}, "supervisor": {"type": "String"}}},
   "editedMark": "Edited",
   "@editedMark": {
     "description": "Shown next to a message's time when its author edited it after sending."

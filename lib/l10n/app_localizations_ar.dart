@@ -2318,6 +2318,11 @@ class L10nAr extends L10n {
   String get sentBySupportLabel => 'أرسلها الدعم';
 
   @override
+  String sentByCoveringLabel(String name, String supervisor) {
+    return '$name، بدلًا من $supervisor';
+  }
+
+  @override
   String get editedMark => 'معدّلة';
 
   @override

@@ -148,6 +148,8 @@ export interface ChatConversation {
   speakAs?: { supervisorId: string; supervisorName: string } | null
   /** On a private chat the viewer is not a member of: may they write in it? Absent = the server did not say (older API). */
   viewerMayWrite?: boolean
+  /** Whose chat this is: the supervisor who runs the group / holds the private chat with a parent (staff viewers). */
+  supervisor?: { id: string; name: string } | null
   /** PD-36: people asked to step in who are not members (detail route). */
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */

@@ -3961,6 +3961,12 @@ abstract class L10n {
   /// **'Sent by support'**
   String get sentBySupportLabel;
 
+  /// No description provided for @sentByCoveringLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, covering for {supervisor}'**
+  String sentByCoveringLabel(String name, String supervisor);
+
   /// Shown next to a message's time when its author edited it after sending.
   ///
   /// In en, this message translates to:

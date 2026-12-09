@@ -499,7 +499,7 @@ describe('PD-61 part 1: management and supervisors choose, per message, whose na
   const asSup = (senderId: string, extra: Record<string, unknown> = {}) =>
     messages.send({ conversationId: groupId, senderId, body: 'in the supervisor name', speakAs: 'supervisor', ...extra } as never);
 
-  it('the default is their own name; choosing the supervisor shows only the supervisor to the parent and the teacher, and staff see who really wrote', async () => {
+  it('the default is their own name; choosing the supervisor shows only the supervisor to the parent; staff and the teacher see who really wrote', async () => {
     const own = await send(ids.sa, 'my own name');
     expect((await prisma.message.findUniqueOrThrow({ where: { id: own.id } })).displayAuthorId).toBeNull();
     for (const who of ['sa', 'manager'] as const) {
@@ -507,14 +507,18 @@ describe('PD-61 part 1: management and supervisors choose, per message, whose na
       const row = await prisma.message.findUniqueOrThrow({ where: { id: sent.id } });
       expect(row.authorId).toBe(ids[who]); // the real author is always recorded
       expect(row.displayAuthorId).toBe(ids.staff);
-      for (const viewer of [ids.parent, ids.teacher]) {
-        const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      {
+        const seen = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
         expect(seen.authorId).toBe(ids.staff);
         expect(seen.authorDisplayName).toBe('Supervisor One');
         expect(seen.onBehalfMode).toBe('owner');
         expect(seen.sentBy ?? null).toBeNull();
         expect(JSON.stringify(seen)).not.toContain(ids[who]);
       }
+      // the teacher of the chat is inside: the name is the supervisor's, and she is told who really wrote it
+      const forTeacher = (await view(ids.teacher, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+      expect(forTeacher.authorDisplayName).toBe('Supervisor One');
+      expect(forTeacher.sentBy?.id).toBe(ids[who]);
       // staff views show the real author, so the supervisor knows who spoke in her name
       const forSupervisor = (await view(ids.staff, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
       expect(forSupervisor.sentBy?.id).toBe(ids[who]);
@@ -547,19 +551,21 @@ describe('PD-61 part 1: management and supervisors choose, per message, whose na
 });
 
 describe('PD-61 audit fixes: nothing a family can see names the real person', () => {
-  it('a substitute may react and pin: the family sees the covered supervisor on both, with no trace of her; staff see the real actor', async () => {
+  it('a substitute may react and pin: the parent sees the covered supervisor on both, with no trace of her; staff and the teacher see the real actor', async () => {
     await startSub();
     const sent = await send(ids.parent, 'a question from the parent');
     await messages.react(sent.id, ids.sub, '👍');
     await messages.pin(sent.id, ids.sub);
-    // the parent and the teacher
-    for (const viewer of [ids.parent, ids.teacher]) {
-      const seen = (await view(viewer, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
+    // the parent: only the primary
+    {
+      const seen = (await view(ids.parent, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
       expect(seen.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
-      const pins = (await messages.pins(groupId, viewer)).pins;
+      const pins = (await messages.pins(groupId, ids.parent)).pins;
       expect(pins.map((p) => p.pinnedBy)).toEqual([ids.staff]);
       expect(JSON.stringify([seen.reactions, pins.map((p) => p.pinnedBy)])).not.toContain(ids.sub);
     }
+    // the teacher is inside: she sees the real actor, like staff
+    expect((await view(ids.teacher, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
     // staff see the truth
     const staffSeen = (await view(ids.manager, String(Number(sent.seq) - 1))).find((m) => m.id === sent.id)!;
     expect(staffSeen.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
@@ -588,8 +594,8 @@ describe('PD-61 audit fixes: nothing a family can see names the real person', ()
   });
 });
 
-describe('shift handover: the primary\'s private chats with parents -- the substitute writes under HER OWN name', () => {
-  it('the parent writes, she replies from inside the same thread under her own name, nothing is masked', async () => {
+describe('shift handover: the primary\'s private chats with parents -- the parent sees only the primary, everyone inside sees the truth', () => {
+  it('the parent writes, she replies from inside the same thread, and the parent sees the primary; the primary, manager and super admin see Maryam', async () => {
     const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent); // the supervisor's own 1:1 with the parent
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'too early' })).rejects.toBeTruthy();
     await startSub();
@@ -600,26 +606,62 @@ describe('shift handover: the primary\'s private chats with parents -- the subst
     const reply = await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'an answer from the team' });
     const row = await prisma.message.findUniqueOrThrow({ where: { id: reply.id } });
     expect(row.authorId).toBe(ids.sub);
-    expect(row.displayAuthorId).toBeNull(); // her own name
+    expect(row.displayAuthorId).toBe(ids.staff); // the mask: the primary's name
+    // the PARENT: only the primary, no trace of her, and no sentBy
     const seen = (await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === reply.id)!;
-    expect(seen.authorId).toBe(ids.sub);
-    expect(seen.authorDisplayName).toBe('Substitute One');
+    expect(seen.authorId).toBe(ids.staff);
+    expect(seen.authorDisplayName).toBe('Supervisor One');
     expect(seen.sentBy ?? null).toBeNull();
-    // her reaction there is hers too
+    expect(JSON.stringify(seen)).not.toContain(ids.sub);
+    expect(JSON.stringify(seen)).not.toContain('Substitute One');
+    // the primary, the operations manager and the super admin: the truth, labelled
+    for (const viewer of [ids.staff, ids.manager, ids.sa]) {
+      const m = (await messages.list({ conversationId: direct.id, actorId: viewer })).messages.find((x) => x.id === reply.id)!;
+      expect(m.authorDisplayName).toBe('Supervisor One');
+      expect(m.sentBy).toEqual({ id: ids.sub, name: 'Substitute One' });
+    }
+    // the substitute herself sees herself
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.sub })).messages.find((x) => x.id === reply.id)!.authorId).toBe(ids.sub);
+    // a message the primary writes is NOT labelled: that is how the two are told apart
+    const mine = await messages.send({ conversationId: direct.id, senderId: ids.staff, body: 'the primary herself' });
+    for (const viewer of [ids.manager, ids.sa, ids.parent]) {
+      expect((await messages.list({ conversationId: direct.id, actorId: viewer })).messages.find((x) => x.id === mine.id)!.sentBy ?? null).toBeNull();
+    }
+    // her reaction there is the primary's to the parent, hers to everyone inside
     await messages.react(asked.id, ids.sub, '👍');
-    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
-    // the primary still writes in her own chat, as herself
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.staff, body: 'the primary again' })).resolves.toBeTruthy();
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.parent })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+    expect((await messages.list({ conversationId: direct.id, actorId: ids.manager })).messages.find((m) => m.id === asked.id)!.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
     // no new conversation with the parent was created for her
     expect(await prisma.conversation.count({ where: { type: 'direct', familyId: { not: null }, members: { some: { actorId: ids.sub } } } })).toBe(0);
   });
 
-  it('she is offered no "as the supervisor" choice there, and cannot ask for it; ending the handover closes the thread to her', async () => {
+  it('in a group, the parent sees the primary; the primary, manager, super admin AND the teacher see the real sender', async () => {
+    await startSub();
+    const sent = await send(ids.sub, 'a group message from the substitute');
+    const own = await send(ids.staff, 'a group message from the primary');
+    const after = String(Number(sent.seq) - 1);
+    const parentSees = (await view(ids.parent, after)).find((m) => m.id === sent.id)!;
+    expect(parentSees.authorDisplayName).toBe('Supervisor One');
+    expect(parentSees.sentBy ?? null).toBeNull();
+    expect(JSON.stringify(parentSees)).not.toContain('Substitute One');
+    for (const viewer of [ids.staff, ids.manager, ids.sa, ids.teacher]) {
+      const m = (await view(viewer, after)).find((x) => x.id === sent.id)!;
+      expect(m.authorDisplayName).toBe('Supervisor One');
+      expect(m.sentBy).toEqual({ id: ids.sub, name: 'Substitute One' });
+      expect((await view(viewer, after)).find((x) => x.id === own.id)!.sentBy ?? null).toBeNull();
+    }
+    // a reaction by her: the teacher sees her, the parent sees the primary
+    const q = await send(ids.parent, 'a question');
+    await messages.react(q.id, ids.sub, '👍');
+    expect((await view(ids.teacher, String(Number(q.seq) - 1))).find((m) => m.id === q.id)!.reactions.map((r) => r.actorId)).toEqual([ids.sub]);
+    expect((await view(ids.parent, String(Number(q.seq) - 1))).find((m) => m.id === q.id)!.reactions.map((r) => r.actorId)).toEqual([ids.staff]);
+  });
+
+  it('she is offered no "as the supervisor" choice there; ending the handover closes the thread to her', async () => {
     const direct = await conversations.getOrCreateDirect(ids.staff, ids.parent);
     const made = await startSub();
     const options = await conversations.speakAsOptions((await identity.resolveActor(ids.sub)) as never, [direct.id]);
     expect(options.size).toBe(0);
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'x', speakAs: 'supervisor' })).rejects.toBeTruthy();
     await messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'while holding' });
     await handovers.end(ids.manager, made.id);
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'after' })).rejects.toBeTruthy();

@@ -2277,6 +2277,11 @@ class L10nEn extends L10n {
   String get sentBySupportLabel => 'Sent by support';
 
   @override
+  String sentByCoveringLabel(String name, String supervisor) {
+    return '$name, covering for $supervisor';
+  }
+
+  @override
   String get editedMark => 'Edited';
 
   @override
