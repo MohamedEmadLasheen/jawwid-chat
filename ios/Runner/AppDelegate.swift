@@ -379,7 +379,8 @@ extension AppDelegate: PKPushRegistryDelegate {
     let callId = data["callId"] as? String
     let conversationId = data["conversationId"] as? String
 
-    callKit.reportIncoming(callId: callId, conversationId: conversationId) { [weak self] in
+    let officialAcademy = (data["officialAcademy"] as? String) == "1"
+    callKit.reportIncoming(callId: callId, conversationId: conversationId, officialAcademy: officialAcademy) { [weak self] in
       // Only now, and only if it is not already running.
       self?.ensureEngine()
       completion()

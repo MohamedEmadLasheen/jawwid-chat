@@ -54,7 +54,8 @@ class CallCallerIdentity extends StatelessWidget {
             const SizedBox(height: Spacing.spacing2),
             Text(
               role,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: CallPalette.muted),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: CallPalette.muted),
             ),
           ],
         ],
@@ -70,7 +71,10 @@ class CallCallerIdentity extends StatelessWidget {
           onTap: () => showOfficialAcademyExplanation(context),
           borderRadius: const BorderRadius.all(Radii.radiusFull),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing3, vertical: Spacing.spacing1),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.spacing3,
+              vertical: Spacing.spacing1,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -101,7 +105,7 @@ class CallCallerIdentity extends StatelessWidget {
   }
 }
 
-/// The academy's mark in a TRUE circle: a circular clip over a circular ground, so no component can round it into a
+/// The academy's logo in a TRUE circle: a circular clip of the square store icon, so no component can round it into a
 /// squircle.
 class AcademyLogo extends StatelessWidget {
   const AcademyLogo({super.key, required this.size});
@@ -115,17 +119,14 @@ class AcademyLogo extends StatelessWidget {
       width: size,
       height: size,
       child: ClipOval(
-        child: ColoredBox(
-          color: CallPalette.foreground,
-          child: Padding(
-            padding: EdgeInsets.all(size * 0.16),
-            child: Image.asset(
-              'assets/brand/jawwid-mark-derived.png',
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
-              errorBuilder: (context, _, _) => const SizedBox.shrink(),
-            ),
-          ),
+        child: Image.asset(
+          'assets/brand/play-store-icon-512.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          errorBuilder: (context, _, _) =>
+              const ColoredBox(color: CallPalette.foreground),
         ),
       ),
     );
@@ -149,7 +150,10 @@ class OfficialAcademyCheck extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => showOfficialAcademyExplanation(context),
         child: const DecoratedBox(
-          decoration: BoxDecoration(shape: BoxShape.circle, color: RewardPalette.blue),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: RewardPalette.blue,
+          ),
           child: Padding(
             padding: EdgeInsets.all(3),
             child: Icon(Icons.check, size: 16, color: CallPalette.onFill),
@@ -168,7 +172,12 @@ Future<void> showOfficialAcademyExplanation(BuildContext context) {
     context: context,
     showDragHandle: true,
     builder: (sheet) => Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, 0, Spacing.spacing5, Spacing.spacing7),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Spacing.spacing5,
+        0,
+        Spacing.spacing5,
+        Spacing.spacing7,
+      ),
       child: Row(
         children: [
           const OfficialAcademyCheck(),
@@ -195,7 +204,8 @@ class CallerPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: CallPalette.foreground);
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: CallPalette.foreground);
     return DecoratedBox(
       key: const ValueKey('call-caller-pill'),
       decoration: const BoxDecoration(
@@ -203,13 +213,23 @@ class CallerPill extends StatelessWidget {
         borderRadius: BorderRadius.all(Radii.radiusFull),
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing2, Spacing.spacing2, Spacing.spacing4, Spacing.spacing2),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Spacing.spacing2,
+          Spacing.spacing2,
+          Spacing.spacing4,
+          Spacing.spacing2,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             JawwidAvatar(displayName: name, size: 28),
             const SizedBox(width: Spacing.spacing2),
-            Flexible(child: Text(name, style: style?.copyWith(fontWeight: FontWeight.w600))),
+            Flexible(
+              child: Text(
+                name,
+                style: style?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
             if (role != null) ...[
               Text('  ·  ', style: style?.copyWith(color: CallPalette.muted)),
               Text(role!, style: style?.copyWith(color: CallPalette.muted)),
@@ -252,7 +272,8 @@ class _RingingStateLineState extends State<RingingStateLine> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(color: CallPalette.muted);
+    final style = Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(color: CallPalette.muted);
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -262,7 +283,11 @@ class _RingingStateLineState extends State<RingingStateLine> {
         ExcludeSemantics(
           child: SizedBox(
             width: 22,
-            child: Text('.' * _dots, key: const ValueKey('call-ringing-dots'), style: style),
+            child: Text(
+              '.' * _dots,
+              key: const ValueKey('call-ringing-dots'),
+              style: style,
+            ),
           ),
         ),
       ],

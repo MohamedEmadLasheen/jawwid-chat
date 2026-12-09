@@ -276,7 +276,58 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
     });
     expect(push.sent[0].title.length).toBeGreaterThan(0);
     expect(JSON.stringify(push.sent[0])).not.toContain("admin_a"); // no {caller_name}, anywhere
-    expect(push.sent[0].body).toBe("مكالمة واردة على جَوِّد."); // the generic incoming_call text (ar)
+    expect(push.sent[0].body).toBe("مكالمة صوتية واردة"); // the generic incoming_call text (ar), 2026-12-09: "Incoming voice call"
+  });
+
+  // OWNER DECISION 2026-12-09 (the 2026-10-14 rule stands): the locked-phone card and the push show only the ACADEMY.
+  // The check depends on the SERVER flag (chat.staff.is_official_academy), never on a name; a person's name appears
+  // only inside the app.
+  describe("the call push and the locked-phone card name the academy, never a person", () => {
+    const callerNames = ["admin_a", "Maryam"];
+
+    it("the flagged academy account: 'Jawwid Academy ✓', the state line, officialAcademy=1, and no caller name anywhere", async () => {
+      await g.prisma.$executeRawUnsafe(`update chat.staff set name = 'Maryam', is_official_academy = true where id = '${s.ownerId}'::uuid`);
+      await directCall();
+      await drainOutbox();
+      await notifications.dispatchDue();
+
+      const [n] = await notificationsFor(s.parentId);
+      expect(n.templateKey).toBe("incoming_call_academy");
+      expect(push.sent).toHaveLength(1);
+      const sent = push.sent[0];
+      expect(sent.title).toBe("Jawwid Academy ✓");
+      expect(sent.body).toBe("مكالمة صوتية واردة");
+      expect(sent.data.officialAcademy).toBe("1");
+      for (const name of callerNames) expect(JSON.stringify(sent)).not.toContain(name);
+      // The payload still carries nothing that identifies a person.
+      expect(Object.keys(sent.data).sort()).toEqual(["callId", "conversationId", "eventType", "notificationId", "officialAcademy"]);
+    });
+
+    it("an unflagged caller, even one NAMED 'Jawwid Academy': the neutral label, no check, no flag", async () => {
+      await g.prisma.$executeRawUnsafe(`update chat.staff set name = 'Jawwid Academy' where id = '${s.ownerId}'::uuid`);
+      await directCall();
+      await drainOutbox();
+      await notifications.dispatchDue();
+
+      const [n] = await notificationsFor(s.parentId);
+      expect(n.templateKey).toBe("incoming_call");
+      const sent = push.sent[0];
+      expect(sent.title).toBe("جَوِّد");
+      expect(sent.title).not.toContain("✓");
+      expect(sent.body).toBe("مكالمة صوتية واردة");
+      expect(sent.data).not.toHaveProperty("officialAcademy");
+      expect(JSON.stringify(sent)).not.toContain("Jawwid Academy");
+    });
+
+    it("a substitute is not the academy: the neutral label, and her name is not in the push", async () => {
+      await g.prisma.$executeRawUnsafe(`update chat.staff set name = 'Noor Substitute' where id = '${s.ownerId}'::uuid`);
+      await directCall();
+      await drainOutbox();
+      await notifications.dispatchDue();
+      const sent = push.sent[0];
+      expect(sent.title).toBe("جَوِّد");
+      expect(JSON.stringify(sent)).not.toContain("Noor");
+    });
   });
 
   it("incoming_call ignores quiet hours, because the rule says it may", async () => {

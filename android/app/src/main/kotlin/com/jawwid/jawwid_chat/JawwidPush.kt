@@ -6,6 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.BitmapShader
+import android.graphics.Shader
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -17,6 +26,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
+import androidx.core.graphics.drawable.IconCompat
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -188,9 +198,16 @@ object JawwidPush {
     private fun ringtoneUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri = Settings.System.DEFAULT_RINGTONE_URI
 
     private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
+        // THE CARD NAMES THE ACADEMY, NEVER A PERSON (owner, 2026-12-09; the 2026-10-14 rule stands). `title` is the server's
+        // generic call label -- "Jawwid Academy ✓" when the server says the caller is the official academy account, the
+        // neutral label otherwise -- so nothing here can carry a caller's name. The check is drawn from the server's text,
+        // never added by the app; the logo is the app's own, cropped to a circle.
+        val label = callLabel(context, title)
+        val logo = circularLogo(context)
         val caller = Person.Builder()
-            .setName(title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+            .setName(label)
             .setImportant(true)
+            .apply { if (logo != null) setIcon(IconCompat.createWithBitmap(logo)) }
             .build()
         val answer = activityIntent(context, ACTION_ANSWER, callId, conversationId, requestCode(callId, 1))
         val open = activityIntent(context, ACTION_OPEN_CALL, callId, conversationId, requestCode(callId, 2))
@@ -212,6 +229,7 @@ object JawwidPush {
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(caller.name)
             .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+            .apply { if (logo != null) setLargeIcon(logo) }
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
@@ -228,10 +246,18 @@ object JawwidPush {
             // checked below and offered to Dart (canUseFullScreenIntent), never assumed;
             // dropping the intent when it is denied would make build() throw instead.
             .setFullScreenIntent(open, true)
-            // Lock screen (#408 review): the caller's name is not shown to whoever
-            // holds the phone; the public version says only "Incoming call".
+            // Lock screen (#408 review): no person's name is shown to whoever holds the phone. The public version carries
+            // the same generic label -- the academy (with its check, when the server says so) and "Incoming voice call" --
+            // and the academy's logo; the caller's own name and role appear only inside the app.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET, R.string.call_incoming))
+            .setPublicVersion(
+                NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
+                    .setSmallIcon(R.drawable.ic_stat_jawwid)
+                    .setContentTitle(label)
+                    .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+                    .apply { if (logo != null) setLargeIcon(logo) }
+                    .build(),
+            )
             // A ring repeats until it is dealt with. Without FLAG_INSISTENT the ringtone
             // plays once through and the phone then sits silent on the lock screen.
             .setSilent(!rings)
@@ -420,6 +446,33 @@ object JawwidPush {
     }
 
     /** What the lock screen shows instead: the app's name and a generic line, nothing more. */
+    /** The server's generic call label, with its check (U+2713) in blue; never anything but the server's own text. */
+    private fun callLabel(context: Context, title: String?): CharSequence {
+        val text = title?.takeIf { it.isNotBlank() }?.take(80) ?: return context.getString(R.string.call_incoming)
+        val span = SpannableString(text)
+        val check = text.indexOf('\u2713')
+        if (check >= 0) {
+            span.setSpan(ForegroundColorSpan(0xFF1565C0.toInt()), check, check + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return span
+    }
+
+    /** The app's own logo as a true circle, or null when it cannot be decoded (the card then has no picture). */
+    private fun circularLogo(context: Context): Bitmap? = try {
+        val source = BitmapFactory.decodeResource(context.resources, R.drawable.academy_logo)
+        if (source == null) {
+            null
+        } else {
+            val size = minOf(source.width, source.height)
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+            Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            out
+        }
+    } catch (e: Exception) {
+        null
+    }
+
     private fun publicVersion(context: Context, channel: String, text: Int) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_jawwid)

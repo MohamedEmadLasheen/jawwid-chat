@@ -158,6 +158,8 @@ flutter:
     # the other, because each ink only clears contrast on its own background.
     - assets/brand/jawwid-lockup-dark-derived.png
     - assets/brand/jawwid-mark-derived.png
+    # The academy's square logo (the store icon), clipped to a true circle on the incoming-call screen.
+    - assets/brand/play-store-icon-512.png
 
     # PD-55: the reward sounds -- our own, made by scripts/assets/make_reward_sounds.py,
     # CC0 1.0 (assets/sounds/LICENSE.md).

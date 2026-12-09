@@ -9,7 +9,7 @@ import type { PushProvider } from './push.provider';
 import { TemplateService } from './template.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { NotificationStatus } from '../contracts/vocab';
-import { buildPushData, isCallNotification, mayDeliverTo } from './call-push-routing';
+import { ACADEMY_CALL_TEMPLATE, buildPushData, isCallNotification, mayDeliverTo } from './call-push-routing';
 import { ACADEMY_ZONE, canonicalZone, clockIn, dayIn, zoneLabel } from '../../platform/time-zone';
 
 export interface ScheduleInput {
@@ -265,6 +265,7 @@ export class NotificationService {
       conversationId: n.conversationId,
       dedupeKey: n.dedupeKey,
       action: entry?.action,
+      officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
     });
 
     let anyOk = false;
@@ -481,6 +482,11 @@ export class NotificationService {
       familyId?: string | null;
       conversationId?: string | null;
       variables?: Record<string, unknown>;
+      /**
+       * Render another template than the rule's own (the call push names the academy when the server says the caller is
+       * the official academy account). Never a way to name a person: every template for a call is generic.
+       */
+      templateKey?: string;
       now?: Date;
     },
   ): Promise<string | null> {
@@ -494,7 +500,7 @@ export class NotificationService {
     return this.schedule({
       dedupeKey: input.dedupeKey,
       ruleKey: rule.key,
-      templateKey: rule.templateKey,
+      templateKey: input.templateKey ?? rule.templateKey,
       eventType: rule.eventType,
       recipientId: input.recipientId,
       locale: input.locale,

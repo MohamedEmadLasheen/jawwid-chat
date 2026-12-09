@@ -125,6 +125,11 @@ final class CallKitBridge: NSObject {
 
   // MARK: - Incoming
 
+  /// The only name a call ever carries on the system screen. A label, never a person.
+  static func callerLabel(officialAcademy: Bool) -> String {
+    officialAcademy ? "Jawwid Academy \u{2713}" : "Jawwid"
+  }
+
   /**
    * Report an incoming call, then run `completion`.
    *
@@ -136,6 +141,7 @@ final class CallKitBridge: NSObject {
   func reportIncoming(
     callId: String?,
     conversationId: String?,
+    officialAcademy: Bool = false,
     completion: @escaping () -> Void
   ) {
     guard let callId, !callId.isEmpty else {
@@ -152,6 +158,7 @@ final class CallKitBridge: NSObject {
       let update = CXCallUpdate()
       update.hasVideo = false
       update.remoteHandle = CXHandle(type: .generic, value: callId)
+      update.localizedCallerName = CallKitBridge.callerLabel(officialAcademy: officialAcademy)
       provider.reportNewIncomingCall(with: existing, update: update) { _ in completion() }
       return
     }
@@ -166,10 +173,12 @@ final class CallKitBridge: NSObject {
     update.supportsUngrouping = false
     update.supportsHolding = false
     update.supportsDTMF = false
-    // NO CALLER NAME. The push payload carries none: adding one is B-3 and is a
-    // separate authorization. `localizedCallerName` is left unset rather than
-    // filled with a guess, because a guess appears on a lock screen.
+    // NO CALLER NAME. The push payload carries none (the 2026-10-14 rule, restated 2026-12-09). What the lock screen
+    // shows is the ACADEMY: "Jawwid Academy ✓" when the server flagged the caller as the official academy account
+    // (`officialAcademy` = "1" in the payload), the neutral "Jawwid" otherwise. The caller's own name and role appear
+    // only inside the app.
     update.remoteHandle = CXHandle(type: .generic, value: callId)
+    update.localizedCallerName = CallKitBridge.callerLabel(officialAcademy: officialAcademy)
 
     provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
       guard let self else {
