@@ -146,6 +146,18 @@ describe('what the covering colleague writes, and who is listed', () => {
     expect(JSON.stringify(asPrimary.sentBy)).toContain(backup.name);
   });
 
+  it("a reaction by the covering colleague shows the supervisor to the parent; staff still see the real one", async () => {
+    const target = await g.messages.send({ conversationId: groupId, senderId: primary.id, body: 'react to me' });
+    await g.messages.react(target.id, backup.id, '👍');
+    const reactorsFor = async (viewerId: string) =>
+      (await g.messages.list({ conversationId: groupId, actorId: viewerId })).messages.find((x) => x.id === target.id)!.reactions.map((r) => r.actorId);
+    // the parent: the supervisor (whose name her client already knows) -- never the covering colleague
+    expect(await reactorsFor(parentId)).toEqual([primary.id]);
+    // staff: the real reactor
+    expect(await reactorsFor(primary.id)).toEqual([backup.id]);
+    expect(await reactorsFor(m.superAdmin.id)).toEqual([backup.id]);
+  });
+
   it("the typing indicator names the supervisor, never the covering colleague", async () => {
     const shown = await g.conversations.typingIdentityFor(backup.id, groupId);
     expect(shown).toEqual({ actorId: primary.id, displayName: primary.name });
