@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
-import { ShiftHandoverDialog } from './ShiftHandover'
+import { ShiftHandoverDialog, takesPartInHandovers } from './ShiftHandover'
 
 /** Shift handover: pick the primary and the substitute, one button, no dates; the way back. Synthetic people only. */
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
@@ -93,5 +93,22 @@ describe('the handover screen', () => {
     renderWithProviders(<ShiftHandoverDialog onClose={() => undefined} />, { staff: makeStaff({ id: 'x', role: 'manager' }) })
     expect(await screen.findByText('There are no chats you can hand over.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hand over' })).toBeNull()
+  })
+})
+
+describe('who is offered the handover screen', () => {
+  it('supervisors and backups (their own chats), the operations manager and the super admin -- nobody else', () => {
+    for (const role of ['admin', 'coverage', 'manager', 'super_admin']) expect(takesPartInHandovers(role)).toBe(true)
+    for (const role of ['finance', 'sales', 'academic', 'teachers_manager', undefined]) expect(takesPartInHandovers(role)).toBe(false)
+  })
+
+  it('the super admin picks any supervisor and can end a handover he did not make', async () => {
+    live = [row('h-1', 'sup-2', 'Hala', 'sub-1', 'Maryam')]
+    stub({ primaries: [{ id: 'sup-1', name: 'Noor' }, { id: 'sup-2', name: 'Hala' }], substitutes: [{ id: 'sup-1', name: 'Noor' }, { id: 'sup-2', name: 'Hala' }, { id: 'sub-1', name: 'Maryam' }] })
+    renderWithProviders(<ShiftHandoverDialog onClose={() => undefined} />, { staff: makeStaff({ id: 'sa-1', name: 'Owner', role: 'super_admin' }) })
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByLabelText('Supervisor')).not.toBeDisabled()
+    await userEvent.click(within(await within(dialog).findByTestId('handover-list')).getByRole('button', { name: 'End handover' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/org/shift-handovers/h-1/end')).toBe(true))
   })
 })

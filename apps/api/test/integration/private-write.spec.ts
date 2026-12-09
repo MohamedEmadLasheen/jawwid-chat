@@ -287,3 +287,53 @@ describe('search finds registered people before any conversation exists', () => 
     expect((await conversations.searchPeopleFor(ids.sa, 'hala'))[0].conversationId).toBe(opened.id);
   });
 });
+
+describe('staff-to-staff and staff-to-teacher chats are open to any staff member, and stay private (DEC-20)', () => {
+  it('any two staff, and a staff member with a teacher, open one from their own accounts', async () => {
+    const a = await conversations.getOrCreateDirect(ids.staff, ids.manager); // supervisor <-> manager
+    const b = await conversations.getOrCreateDirect(ids.staff2, ids.sub); // two supervisors
+    const c = await conversations.getOrCreateDirect(ids.sub, ids.teacher); // a substitute with a teacher
+    for (const conv of [a, b, c]) expect(conv.familyId).toBeNull();
+  });
+
+  it('a parent, a supervisor who does not own it and a substitute holding handovers cannot read it, list it or write in it', async () => {
+    // Supervisor One's private chats with a colleague and with a teacher; Substitute One holds her handover.
+    const withColleague = (await conversations.getOrCreateDirect(ids.staff, ids.manager)).id;
+    const withTeacher = (await conversations.getOrCreateDirect(ids.staff, ids.teacher)).id;
+    await send(withColleague, ids.staff, 'a private word with a colleague');
+    await send(withTeacher, ids.staff, 'a private word with the teacher');
+    await startSubstitution();
+    for (const chat of [withColleague, withTeacher]) {
+      for (const outsider of [ids.parent, ids.staff2, ids.sub]) {
+        await expect(messages.list({ conversationId: chat, actorId: outsider })).rejects.toBeTruthy();
+        await expect(send(chat, outsider, 'let me in')).rejects.toBeTruthy();
+        await expect(send(chat, outsider, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
+        expect((await conversations.listForActor(outsider)).map((x) => x.id)).not.toContain(chat);
+      }
+    }
+    // its members read it
+    expect((await read(withColleague, ids.manager)).map((m) => m.body)).toContain('a private word with a colleague');
+    expect((await read(withTeacher, ids.teacher)).map((m) => m.body)).toContain('a private word with the teacher');
+    // and the cross-chat message search never surfaces it to an outsider
+    for (const outsider of [ids.staff2, ids.sub]) {
+      const hits = await messages.searchAll({ actorId: outsider, q: 'private word' }).catch(() => ({ hits: [] as unknown[] }));
+      expect(JSON.stringify(hits)).not.toContain('a private word');
+    }
+  });
+});
+
+describe('no notification the covering person or a parent receives mentions a date (cover and handover)', () => {
+  it('every current template about a cover, a handover, a substitute or being away has no date or time placeholder, and renders without a digit', async () => {
+    const rows = await prisma.$queryRawUnsafe<Array<{ key: string; locale: string; body: string; title: string }>>(
+      `select distinct on (key, locale) key, locale, body, title from chat.notification_template
+        where key ~* '(cover|handover|hand_over|substitut|away)' order by key, locale, version desc`,
+    );
+    expect(rows.map((r) => r.key)).toEqual(expect.arrayContaining(['cover_started', 'cover_ended']));
+    for (const r of rows) {
+      expect(`${r.title} ${r.body}`).not.toMatch(/\{(day|date|time|until|startsAt|endsAt|from|to|when)\}/);
+      expect(`${r.title} ${r.body}`).not.toMatch(/\buntil\b|حتى/i);
+      const rendered = r.body.replace(/\{[a-z]+\}/g, 'X');
+      expect(rendered).not.toMatch(/[0-9٠-٩]/);
+    }
+  });
+});

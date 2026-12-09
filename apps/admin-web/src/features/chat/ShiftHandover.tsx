@@ -10,8 +10,8 @@ import { chatCopyFor } from './copy'
 /**
  * Shift handover (owner, 2026-12-08). A primary supervisor's chats -- every group she runs and her private chats with
  * parents -- are held by a substitute until the primary takes them back or her manager ends it. No dates. Who may create
- * or end one is decided by the API (apps/api/src/org/shift-handover.service.ts): the operations manager over the
- * primary, or the primary for her own chats.
+ * or end one is decided by the API (apps/api/src/org/shift-handover.service.ts): the super admin, the operations manager
+ * over the primary, or the primary for her own chats.
  */
 export interface ShiftHandover {
   id: string
@@ -39,8 +39,8 @@ const handoverApi = {
   end: (id: string) => api.post<{ ok: true }>(`/org/shift-handovers/${encodeURIComponent(id)}/end`, {}),
 }
 
-/** Staff who can be on either side of a handover: supervisors, backups and the operations manager who sets them up. */
-export const takesPartInHandovers = (role: string | undefined) => role === 'admin' || role === 'coverage' || role === 'manager'
+/** Who is offered the screen: supervisors and backups (their own chats), the operations manager and the super admin. */
+export const takesPartInHandovers = (role: string | undefined) => role === 'admin' || role === 'coverage' || role === 'manager' || role === 'super_admin'
 
 export function useShiftHandovers(enabled: boolean) {
   return useQuery({ queryKey: handoverKeys.list, queryFn: handoverApi.list, enabled, staleTime: 15_000 })

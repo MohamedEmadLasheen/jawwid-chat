@@ -517,7 +517,7 @@ export class SupervisorCoverService {
       key: `cover_started:${cover.id}`,
       template: 'cover_started',
       recipientId: cover.backupId,
-      variables: { supervisor: names.get(cover.primaryId) ?? '', families: scope.families.length, startsAt: cover.endsAt.toISOString() },
+      variables: { supervisor: names.get(cover.primaryId) ?? '', families: scope.families.length },
     });
     return true;
   }

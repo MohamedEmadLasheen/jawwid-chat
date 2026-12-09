@@ -384,17 +384,38 @@ describe('shift handover: a substitute writes in the primary\'s groups as the pr
     expect(rows.find((r) => r.id === own.id)!.displayAuthorId).toBeNull();
   });
 
-  it('who may create it: the operations manager over the primary, or the primary herself -- nobody else; validation is the database', async () => {
+  it('who may create it: the super admin, the operations manager over the primary, or the primary herself -- nobody else; validation is the database', async () => {
     const body = { primaryStaffId: ids.staff, substituteStaffId: ids.sub };
     await expect(handovers.start(ids.parent, body)).rejects.toBeTruthy(); // a parent
     await expect(handovers.start(ids.teacher, body)).rejects.toBeTruthy(); // a teacher
     await expect(handovers.start(ids.sub, body)).rejects.toBeTruthy(); // the substitute herself
-    await expect(handovers.start(ids.sa, body)).rejects.toBeTruthy(); // not even the super admin
     await expect(handovers.start(ids.manager, { primaryStaffId: ids.sub, substituteStaffId: ids.sub })).rejects.toBeTruthy(); // not herself
     await expect(handovers.start(ids.manager, { primaryStaffId: ids.sa, substituteStaffId: ids.sub })).rejects.toBeTruthy(); // the primary must be a supervisor
     await expect(handovers.start(ids.manager, { primaryStaffId: ids.staff, substituteStaffId: ids.manager })).rejects.toBeTruthy(); // the substitute must be supervisor-side
     await expect(handovers.start(ids.manager, { primaryStaffId: 'nope', substituteStaffId: ids.sub })).rejects.toBeTruthy();
     expect((await handovers.start(ids.manager, body)).primaryStaffId).toBe(ids.staff);
+  });
+
+  it('the super admin creates and ends one, sees every live handover, and is offered every supervisor', async () => {
+    const made = await handovers.start(ids.sa, { primaryStaffId: ids.staff, substituteStaffId: ids.sub });
+    expect(made.primaryStaffId).toBe(ids.staff);
+    expect((await handovers.list(ids.sa)).map((r) => r.id)).toContain(made.id);
+    const sent = await send(ids.sub, 'under a handover the super admin made');
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: sent.id } })).displayAuthorId).toBe(ids.staff);
+    const c = await handovers.candidates(ids.sa);
+    expect(c.primaries.map((x) => x.id)).toEqual(expect.arrayContaining([ids.staff, ids.sub]));
+    await handovers.end(ids.sa, made.id);
+    await expect(send(ids.sub, 'after the super admin ended it')).rejects.toBeTruthy();
+    const audits = await prisma.$queryRawUnsafe<Array<{ actor_id: string; action: string }>>(`select actor_id::text, action from chat.audit_log where actor_id = '${ids.sa}'::uuid and action in ('handover.started','handover.ended')`);
+    expect(audits.map((a) => a.action).sort()).toEqual(['handover.ended', 'handover.started']);
+  });
+
+  it('a backup, a parent, a teacher and the substitute still cannot create or end one', async () => {
+    const live = await startSub();
+    for (const who of [ids.parent, ids.teacher, ids.sub]) {
+      await expect(handovers.start(who, { primaryStaffId: ids.staff, substituteStaffId: ids.sub })).rejects.toBeTruthy();
+      await expect(handovers.end(who, live.id)).rejects.toBeTruthy();
+    }
   });
 
   it('a parent cannot make a message look substituted, and the column cannot be rewritten', async () => {
@@ -421,12 +442,11 @@ describe('shift handover: the primary hands over her own chats, and takes them b
     expect(audits.every((a) => a.actor_id === ids.staff)).toBe(true);
   });
 
-  it("her authority is her own chats, nothing else; the manager ends one he made; the substitute and the super admin cannot end it", async () => {
+  it("her authority is her own chats, nothing else; the manager ends one he made; the substitute cannot end it", async () => {
     await expect(own({ primaryStaffId: ids.sa })).rejects.toBeTruthy(); // not someone else's chats
     await expect(own({ substituteStaffId: ids.staff })).rejects.toBeTruthy(); // not herself
     const theirs = await startSub(); // made by the manager for the same supervisor
     await expect(handovers.end(ids.sub, theirs.id)).rejects.toBeTruthy(); // the substitute cannot end it
-    await expect(handovers.end(ids.sa, theirs.id)).rejects.toBeTruthy();
     await expect(handovers.end(ids.parent, theirs.id)).rejects.toBeTruthy();
     await expect(handovers.end(ids.staff, theirs.id)).resolves.toBeUndefined(); // it is her shift: she takes it back
   });
@@ -437,7 +457,6 @@ describe('shift handover: the primary hands over her own chats, and takes them b
     expect(c.substitutes.map((x) => x.id)).toContain(ids.sub);
     expect((await handovers.candidates(ids.sub)).primaries.map((x) => x.id)).toEqual([ids.sub]);
     expect((await handovers.candidates(ids.manager)).primaries.map((x) => x.id)).toContain(ids.staff);
-    expect((await handovers.candidates(ids.sa)).primaries).toEqual([]);
   });
 });
 

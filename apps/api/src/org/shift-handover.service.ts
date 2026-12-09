@@ -25,8 +25,9 @@ const denied = (msg: string) => new CommError(CommErrorCode.ORG_STRUCTURE_DENIED
  * Shift handover (owner, 2026-12-08). A primary supervisor's chats -- every group she runs and her private chats with
  * parents -- are held by a substitute until the handover is ended. NO dates anywhere: it lasts until an explicit action.
  *
- *   who creates it   the operations manager over the primary, or the primary herself (her own chats only). Nobody else.
- *   who ends it      the same two. The substitute cannot end it; the primary never loses access while it runs.
+ *   who creates it   the operations manager over the primary, the super admin, or the primary herself (her own chats only).
+ *                    Nobody else (DEC-21, 2026-12-08).
+ *   who ends it      the same. The substitute cannot end it; the primary never loses access while it runs.
  *   how many         one substitute may hold handovers from any number of supervisors at once.
  *
  * What the substitute may then do is decided elsewhere, by the database (chat.handover_primary / active_substitution)
@@ -47,10 +48,11 @@ export class ShiftHandoverService {
     return actor as Actor & { organizationId: string };
   }
 
-  /** May this actor create or end a handover of `primaryId`'s chats? The primary herself, or the manager over her. */
+  /** May this actor create or end a handover of `primaryId`'s chats? The primary herself, the manager over her, or the super admin. */
   private async mayManage(actor: Actor, primaryId: string): Promise<boolean> {
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return true; // the organization is checked by the actor and the database guard
     if (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE) return actor.actorId === primaryId;
-    if (actor.staffRole !== StaffRole.MANAGER) return false; // not the super admin, not a backup, not a substitute
+    if (actor.staffRole !== StaffRole.MANAGER) return false; // not a backup, not a substitute
     return (await this.authz.actsFor(actor, primaryId, new Date())) === 'manager';
   }
 
@@ -71,7 +73,7 @@ export class ShiftHandoverService {
 
   /**
    * The handovers THIS person can see: a supervisor sees those of her own chats and those she holds; a manager those of
-   * the supervisors under him. Live ones only.
+   * the supervisors under him; the super admin all of them. Live ones only.
    */
   async list(actorId: string): Promise<ShiftHandoverDto[]> {
     const actor = await this.staffActor(actorId);
@@ -106,8 +108,10 @@ export class ShiftHandoverService {
     const substituteStaffId = String(body.substituteStaffId ?? '');
     if (!isUuid(primaryStaffId) || !isUuid(substituteStaffId)) throw invalid('choose both people');
     if (primaryStaffId === substituteStaffId) throw invalid('a person cannot hold her own chats for herself');
+    const primary = await this.prisma.staff.findUnique({ where: { id: primaryStaffId }, select: { organizationId: true } });
+    if (!primary || primary.organizationId !== actor.organizationId) throw denied('choose a supervisor of your organization');
     if (!(await this.mayManage(actor, primaryStaffId))) {
-      throw denied('only the operations manager, or the supervisor herself for her own chats, hands over a supervisor\'s chats');
+      throw denied('only the super admin, the operations manager, or the supervisor herself for her own chats, hands over a supervisor\'s chats');
     }
     // One live handover per pair: asking again returns it. A substitute may hold any number of supervisors.
     const live = await this.prisma.shiftHandover.findFirst({ where: { primaryStaffId, substituteStaffId, endedAt: null } });
@@ -143,7 +147,7 @@ export class ShiftHandoverService {
     const found = await this.prisma.shiftHandover.findUnique({ where: { id } });
     if (!found || found.organizationId !== actor.organizationId) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'handover not found', 404);
     if (!(await this.mayManage(actor, found.primaryStaffId))) {
-      throw denied('only the supervisor whose chats these are, or her manager, ends a handover');
+      throw denied('only the supervisor whose chats these are, her manager or the super admin ends a handover');
     }
     if (found.endedAt) return;
     await this.prisma.$transaction(async (tx) => {

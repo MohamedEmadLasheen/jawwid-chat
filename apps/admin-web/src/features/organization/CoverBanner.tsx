@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
-import { useDay } from '@/features/devices/when'
 import type { Cover } from './api'
 import { T, describeError, useCopy } from './copy'
 import { useEndCover, useExtendCover, useMyCover } from './hooks'
-import { HandOverDialog } from './HandOverDialog'
 import { BookHandoverDialog } from './BookHandoverDialog'
 import { TakeBackDialog } from './HandoversPanel'
 import { H } from './handoverCopy'
@@ -49,12 +47,10 @@ export function CoverActions({ cover }: { cover: Cover }) {
  */
 export function MyCoverBanner() {
   const tx = useCopy()
-  const date = useDay()
   const { staff } = useSession()
   // Supervisors (admin) and backup supervisors (coverage); managers act from the Organization page.
   const enabled = !!staff && (staff.role === 'admin' || staff.role === 'coverage')
   const mine = useMyCover(enabled)
-  const [handingOver, setHandingOver] = useState(false)
   const [handingBook, setHandingBook] = useState(false)
   const [takingBack, setTakingBack] = useState<HandoverView | null>(null)
   const handovers = useMyHandovers(enabled).data
@@ -95,7 +91,6 @@ export function MyCoverBanner() {
         <div key={h.id} className="banner banner--info cover-banner" role="status">
           <span dir="auto">
             {tx(H.coveringFor, { name: h.fromName, n: h.to.find((t) => t.toStaffId === staff.id)?.children ?? h.children })}
-            {h.returnOn ? ` — ${tx(H.dueBack, { date: date(h.returnOn) })}` : ''}
           </span>
         </div>
       ))}
@@ -105,9 +100,6 @@ export function MyCoverBanner() {
             {tx(H.actionSelf)}
           </button>
         </div>
-      )}
-      {handingOver && (
-        <HandOverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingOver(false)} />
       )}
       {handingBook && <BookHandoverDialog supervisor={{ id: staff.id, name: staff.name }} onClose={() => setHandingBook(false)} />}
       {takingBack && <TakeBackDialog handover={takingBack} onClose={() => setTakingBack(null)} />}

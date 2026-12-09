@@ -120,7 +120,7 @@ describe('the Organization page', () => {
     ],
   }
 
-  it('shows who is away and who covers, and offers "Hand over to backup" for the others', async () => {
+  it('shows who is away and who covers (no date), and no longer offers the dated "Hand over to backup" to anyone', async () => {
     on('GET', /\/org\/structure$/, () => json({ departments: [ops] }))
     on('GET', /\/org\/learners/, () => json({ learners: [] }))
     on('GET', /\/org\/covers\?active=true$/, () => json({ covers: [cover()] }))
@@ -129,15 +129,16 @@ describe('the Organization page', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Departments & backups' }))
 
     const noor = (await screen.findByText('Supervisor Noor')).closest('tr')!
-    expect(within(noor).getByText(/^Away until /)).toBeInTheDocument()
+    expect(within(noor).getByText('Away')).toBeInTheDocument()
+    expect(within(noor).queryByText(/until/i)).not.toBeInTheDocument()
     expect(within(noor).getByText('Backup Amira covering')).toBeInTheDocument()
     expect(within(noor).getByRole('button', { name: 'Extend' })).toBeInTheDocument()
-    const amira = screen.getAllByText('Backup Amira').map((n) => n.closest('tr')).find((r) => r && within(r).queryByText(/^Covering Supervisor Noor until /))
+    const amira = screen.getAllByText('Backup Amira').map((n) => n.closest('tr')).find((r) => r && within(r).queryByText('Covering Supervisor Noor'))
     expect(amira).toBeTruthy()
 
-    const two = screen.getByText('Supervisor Two').closest('tr')!
-    await userEvent.click(within(two).getByRole('button', { name: 'Hand over to backup — Supervisor Two' }))
-    expect(await screen.findByRole('dialog', { name: 'Hand over Supervisor Two to a backup' })).toBeInTheDocument()
+    // The dated "I'm away" is not reachable from here: no hand-over action, and no dialog, for any supervisor.
+    expect(screen.queryByRole('button', { name: /^Hand over to backup/ })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/until\s+\d|حتى/)
   })
 })
 
@@ -153,7 +154,7 @@ describe('the chat list and the cover line', () => {
     lastSeq: '3',
     lastActivityAt: '2026-10-26T10:00:00Z',
     archivedAt: null,
-    cover: { supervisorId: 'sup-1', supervisorName: 'Supervisor Noor', coverId: 'bk-1', coverName: 'Backup Amira', until: UNTIL },
+    cover: { supervisorId: 'sup-1', supervisorName: 'Supervisor Noor', coverId: 'bk-1', coverName: 'Backup Amira' },
   } as unknown as ChatConversation
 
   it('the backup sees "Covering for" on the covered chats', async () => {
