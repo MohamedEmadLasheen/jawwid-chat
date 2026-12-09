@@ -186,7 +186,7 @@ describe('a substitute who can open a group can start a call there', () => {
   it('is seated on the call (not in the chat), rings the members, and can answer and join it', async () => {
     await new ShiftHandoverService(g.prisma, g.conversations, g.authz, g.audit).start(s.ownerId, { primaryStaffId: s.ownerId, substituteStaffId: SUB });
     expect(await g.conversations.membershipOf(group, SUB)).toBeNull(); // not a member: only a handover
-    expect(await g.calls.callCapability(group, SUB)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(group, SUB)).toMatchObject({ canCall: true, code: null });
 
     const { callId } = await g.calls.start(group, SUB);
     const call = await g.prisma.call.findUniqueOrThrow({ where: { id: callId }, include: { participants: true } });
@@ -208,6 +208,26 @@ describe('a substitute who can open a group can start a call there', () => {
     const call = await g.prisma.call.findUniqueOrThrow({ where: { id: callId }, include: { participants: true } });
     expect(call.type).toBe('group');
     expect(call.participants.map((p) => p.actorId).sort()).toEqual([SUB, s.ownerId, s.parentId].sort());
+  });
+});
+
+describe('the capability says what the button starts: callType', () => {
+  it('a direct chat that stays direct, a direct chat that becomes a group call, and a group conversation', async () => {
+    await new ShiftHandoverService(g.prisma, g.conversations, g.authz, g.audit).start(s.ownerId, { primaryStaffId: s.ownerId, substituteStaffId: SUB });
+    // a member of the two-person chat: a direct call
+    expect(await g.calls.callCapability(parentDirect, s.parentId)).toEqual({ canCall: true, code: null, callType: 'direct' });
+    expect(await g.calls.callCapability(parentDirect, s.ownerId)).toEqual({ canCall: true, code: null, callType: 'direct' });
+    // the same chat, for someone who is not one of its two: a third seat, so a group call
+    expect(await g.calls.callCapability(parentDirect, SUB)).toEqual({ canCall: true, code: null, callType: 'group' });
+    expect(await g.calls.callCapability(parentDirect, superId)).toEqual({ canCall: true, code: null, callType: 'group' });
+    // a group conversation: a group call, for a member and for a non-member
+    expect(await g.calls.callCapability(group, s.parentId)).toEqual({ canCall: true, code: null, callType: 'group' });
+    expect(await g.calls.callCapability(group, SUB)).toEqual({ canCall: true, code: null, callType: 'group' });
+    // and start() makes exactly the call the capability promised
+    const { callId } = await g.calls.start(parentDirect, SUB);
+    expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
+    // a refusal carries no callType
+    expect(await g.calls.callCapability(parentDirect, s.teacherId).catch((e: CommError) => e.code)).toEqual(expect.any(String));
   });
 });
 

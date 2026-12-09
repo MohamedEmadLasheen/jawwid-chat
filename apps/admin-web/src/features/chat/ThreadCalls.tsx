@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { callApi, callKeys } from '@/features/calls/callApi'
-import { useCallCapability } from '@/features/calls/useCallCapability'
+import { startsGroupCall, useCallCapability } from '@/features/calls/useCallCapability'
 import { useCall } from '@/features/calls/CallProvider'
 import { callCopyFor } from '@/features/calls/copy'
 import { Dialog } from '@/shared/components/Dialog'
@@ -22,7 +22,8 @@ export function CallButton({ conversationId, peerLabel, isGroup }: { conversatio
   const { state, controller } = useCall()
   const capability = useCallCapability(conversationId)
   if (!capability.canCall || !controller) return null
-  const label = isGroup ? copy.groupCall : copy.call
+  const group = startsGroupCall(capability.callType, isGroup)
+  const label = group ? copy.groupCall : copy.call
   return (
     <button
       type="button"
@@ -30,7 +31,7 @@ export function CallButton({ conversationId, peerLabel, isGroup }: { conversatio
       disabled={state.phase !== 'idle'}
       aria-label={label}
       title={label}
-      onClick={() => void controller.start({ conversationId, peerLabel, isGroup })}
+      onClick={() => void controller.start({ conversationId, peerLabel, isGroup: group })}
     >
       <Icon name="phone" size={18} />
       <span className="cw-head__call-word">{label}</span>

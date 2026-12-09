@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { callApi, callKeys } from './callApi'
-import { useCallCapability } from './useCallCapability'
+import { startsGroupCall, useCallCapability } from './useCallCapability'
 import { useCall } from './CallProvider'
 import { callCopyFor } from './copy'
 import './calls.css'
@@ -38,6 +38,7 @@ export function ConversationCallControls({
   })
 
   const canCall = capability.canCall && !!controller
+  const group = startsGroupCall(capability.callType, isGroup)
   const busy = state.phase !== 'idle'
 
   return (
@@ -48,9 +49,9 @@ export function ConversationCallControls({
             type="button"
             className="btn btn--sm btn--primary"
             disabled={busy}
-            onClick={() => void controller!.start({ conversationId, peerLabel, isGroup })}
+            onClick={() => void controller!.start({ conversationId, peerLabel, isGroup: group })}
           >
-            {isGroup ? copy.groupCall : copy.call}
+            {group ? copy.groupCall : copy.call}
           </button>
         )}
         <button

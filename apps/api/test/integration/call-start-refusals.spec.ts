@@ -82,7 +82,7 @@ describe('a conversation that seats more than two without being a group kind is 
   it('capability and start agree: allowed, typed group, every member seated and rung', async () => {
     const conversationId = await officialWithThreeStaff();
 
-    expect(await g.calls.callCapability(conversationId, s.ownerId)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(conversationId, s.ownerId)).toMatchObject({ canCall: true, code: null });
     const { callId } = await g.calls.start(conversationId, s.ownerId);
     expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
     const seats = (await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId).sort();

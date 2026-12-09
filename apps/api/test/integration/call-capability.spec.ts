@@ -128,8 +128,8 @@ describe('1/2. BR-1 decides, not the relationship (PD-7)', () => {
     const admin = await controller.callCapability(s.ownerId, conversationId);
     const parent = await controller.callCapability(s.parentId, conversationId);
 
-    expect(admin).toEqual({ canCall: true, code: null });
-    expect(parent).toEqual({ canCall: true, code: null });
+    expect(admin).toMatchObject({ canCall: true, code: null });
+    expect(parent).toMatchObject({ canCall: true, code: null });
   });
 
   it('2c. the same conversation answers differently before and after a revocation',
@@ -358,7 +358,7 @@ describe('7. one policy, not two', () => {
       const capability = await controller.callCapability(s.parentId, group.id);
       const started = await g.calls.start(group.id, s.parentId);
 
-      expect(capability).toEqual({ canCall: true, code: null });
+      expect(capability).toMatchObject({ canCall: true, code: null });
       expect(started.callId).toEqual(expect.any(String));
     });
 });

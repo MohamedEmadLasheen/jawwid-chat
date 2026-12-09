@@ -134,9 +134,17 @@ class StudentGroup {
 ///
 /// Never cache it. The relationship it reflects can change at any time.
 class CallCapability {
-  const CallCapability({required this.canCall, this.code});
+  const CallCapability({required this.canCall, this.code, this.isGroupCall});
 
   final bool canCall;
+
+  /// What pressing the call button starts, when the server said (`callType`): true for a GROUP call, false for a
+  /// direct one, null when it did not (an older server, or a refusal). A direct chat that would seat a third person is
+  /// a group call (PD-63), which the conversation's kind alone cannot tell.
+  final bool? isGroupCall;
+
+  /// Is the call a GROUP call? The server's word when it gave one, else [fallback] (the conversation's kind).
+  bool startsGroup({required bool fallback}) => isGroupCall ?? fallback;
 
   /// The server's own `COMM.*` code when refused, null when allowed. A stable
   /// identifier for which rule said no, never a sentence and never a name.

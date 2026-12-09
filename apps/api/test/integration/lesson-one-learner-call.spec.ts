@@ -263,7 +263,7 @@ describe('OA-12: one learner per paid lesson call', () => {
     // paid one-to-one lesson is held in.
     await lessonNow();
 
-    await expect(g.calls.callCapability(classId, s.ownerId)).resolves.toEqual({ canCall: true, code: null });
+    await expect(g.calls.callCapability(classId, s.ownerId)).resolves.toMatchObject({ canCall: true, code: null });
     const { callId, roomName } = await g.calls.start(classId, s.teacherId);
     expect(await seatedOn(callId)).toEqual(expect.arrayContaining([s.parentId, otherGuardianId, s.teacherId]));
     await expect(g.calls.accept(callId, otherGuardianId)).resolves.toBeUndefined();
@@ -327,7 +327,7 @@ describe('OA-12: one learner per paid lesson call', () => {
     // A parent may start it too (PD-19).
     const byParent = await g.calls.start(groupId, s.parentId);
     await expect(g.calls.accept(byParent.callId, s.teacherId)).resolves.toBeUndefined();
-    await expect(g.calls.callCapability(groupId, s.parentId)).resolves.toEqual({ canCall: true, code: null });
+    await expect(g.calls.callCapability(groupId, s.parentId)).resolves.toMatchObject({ canCall: true, code: null });
   });
 
   it('outside every lesson window nothing changes: the class group\'s call seats both families', async () => {
@@ -337,7 +337,7 @@ describe('OA-12: one learner per paid lesson call', () => {
     const { callId } = await g.calls.start(classId, s.ownerId);
     expect(await seatedOn(callId)).toEqual(expect.arrayContaining([s.parentId, otherGuardianId, s.teacherId]));
     await expect(g.calls.accept(callId, otherGuardianId)).resolves.toBeUndefined();
-    await expect(g.calls.callCapability(classId, s.ownerId)).resolves.toEqual({ canCall: true, code: null });
+    await expect(g.calls.callCapability(classId, s.ownerId)).resolves.toMatchObject({ canCall: true, code: null });
 
     // And the sweep leaves it alone.
     const rooms = new FakeRooms();

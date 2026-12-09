@@ -10,8 +10,10 @@ vi.mock('@/features/calls/CallProvider', () => ({
   useCall: () => ({ state: { phase: 'idle' }, controller: { start } }),
 }))
 let canCall = true
-vi.mock('@/features/calls/useCallCapability', () => ({
-  useCallCapability: () => ({ canCall }),
+let callType: 'direct' | 'group' | undefined
+vi.mock('@/features/calls/useCallCapability', async (orig) => ({
+  ...(await orig<typeof import('@/features/calls/useCallCapability')>()),
+  useCallCapability: () => ({ canCall, callType }),
 }))
 
 const { CallButton } = await import('./ThreadCalls')
@@ -39,5 +41,39 @@ describe('the call label is decided by ONE check on the conversation kind (PD-63
     renderWithProviders(<CallButton conversationId="c1" peerLabel="X" isGroup />, { staff: makeStaff({ id: 'staff_a', role: 'admin' }) })
     expect(screen.queryByRole('button')).toBeNull()
     canCall = true
+  })
+
+  describe("the server's callType decides the wording (PD-63); the conversation's kind is only the fallback", () => {
+    const ADMIN = makeStaff({ id: 'staff_a', role: 'admin' })
+    const label = (type: string) => {
+      const r = renderWithProviders(<CallButton conversationId="c1" peerLabel="X" isGroup={isGroup(conv(type))} />, { staff: ADMIN })
+      const name = screen.getByRole('button').getAttribute('aria-label')
+      r.unmount()
+      return name
+    }
+    it('a direct chat that stays direct: "Call"', () => {
+      callType = 'direct'
+      expect(label('direct')).toBe('Call')
+    })
+    it('a direct chat that becomes a group call (it seats a third person): "Group call"', () => {
+      callType = 'group'
+      expect(label('direct')).toBe('Group call')
+    })
+    it('a group conversation: "Group call"', () => {
+      callType = 'group'
+      expect(label('family_group')).toBe('Group call')
+    })
+    it('an older server that sends no callType: the kind decides', () => {
+      callType = undefined
+      expect(label('direct')).toBe('Call')
+      expect(label('student_group')).toBe('Group call')
+    })
+    it('pressing it starts the call the label says', () => {
+      callType = 'group'
+      start.mockClear()
+      renderWithProviders(<CallButton conversationId="c1" peerLabel="X" isGroup={false} />, { staff: ADMIN })
+      screen.getByRole('button').click()
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ isGroup: true }))
+    })
   })
 })

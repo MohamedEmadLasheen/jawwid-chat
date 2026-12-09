@@ -70,7 +70,7 @@ describe('D1 -- whoever starts a call is ON it (no phantom calls); since PD-63 a
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const owner = await superAdmin();
     for (const staff of [s.managerId, s.otherAdminId, owner]) {
-      expect(await g.calls.callCapability(direct, staff)).toEqual({ canCall: true, code: null });
+      expect(await g.calls.callCapability(direct, staff)).toMatchObject({ canCall: true, code: null });
       const { callId } = await g.calls.start(direct, staff);
       const call = await g.prisma.call.findUniqueOrThrow({ where: { id: callId } });
       // A direct call has two seats; this one has three, so it is a group call (chat.assert_call_br1 still holds).
@@ -87,7 +87,7 @@ describe('D1 -- whoever starts a call is ON it (no phantom calls); since PD-63 a
     const { callId } = await g.calls.start(direct, s.ownerId);
     const participants = await g.prisma.callParticipant.findMany({ where: { callId } });
     expect(participants.map((p) => p.actorId).sort()).toEqual([s.ownerId, s.parentId].sort());
-    expect(await g.calls.callCapability(direct, s.ownerId)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(direct, s.ownerId)).toMatchObject({ canCall: true, code: null });
   });
 
   it('in a Student Group the teacher starts a call, and since PD-19 the parent may too', async () => {
@@ -103,7 +103,7 @@ describe('PD-19 amendment -- the super admin may start a GROUP call without bein
     const owner = await superAdmin();
     const membersBefore = await g.prisma.conversationMember.count({ where: { conversationId: group.id } });
 
-    expect(await g.calls.callCapability(group.id, owner)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(group.id, owner)).toMatchObject({ canCall: true, code: null });
     const { callId } = await g.calls.start(group.id, owner);
 
     const seats = (await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId);
@@ -123,7 +123,7 @@ describe('PD-19 amendment -- the super admin may start a GROUP call without bein
 
   it('a 1:1 between two other people is callable by the super admin: a group call, seat on the call only', async () => {
     const owner = await superAdmin();
-    expect(await g.calls.callCapability(direct, owner)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(direct, owner)).toMatchObject({ canCall: true, code: null });
     const { callId } = await g.calls.start(direct, owner);
     expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
   });
@@ -133,7 +133,7 @@ describe('PD-19 amendment -- the super admin may start a GROUP call without bein
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const membersBefore = await g.prisma.conversationMember.count({ where: { conversationId: group.id } });
     for (const staff of [s.managerId, s.otherAdminId]) {
-      expect(await g.calls.callCapability(group.id, staff)).toEqual({ canCall: true, code: null });
+      expect(await g.calls.callCapability(group.id, staff)).toMatchObject({ canCall: true, code: null });
       const { callId } = await g.calls.start(group.id, staff);
       expect((await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId)).toContain(staff);
       await g.calls.end(callId, staff);

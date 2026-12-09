@@ -157,7 +157,7 @@ Future<void> callConversation(
       .start(
         conversationId: c.id,
         peerLabel: conversationLabel(l10n, c),
-        isGroup: isGroupConversation(c),
+        isGroup: capability.startsGroup(fallback: isGroupConversation(c)),
       );
 }
 

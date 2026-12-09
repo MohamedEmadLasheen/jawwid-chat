@@ -5,6 +5,7 @@ import { useSession } from '@/core/auth/SessionProvider'
 import { chatApi, chatKeys, type ChatConversation } from '@/features/chat/chatApi'
 import { chatCopyFor } from '@/features/chat/copy'
 import { useCall } from '@/features/calls/CallProvider'
+import { callCapabilityQuery, startsGroupCall } from '@/features/calls/useCallCapability'
 import { callsPageApi, callsPageKeys, type CreateScheduledCall } from './api'
 import { callsPageCopyFor, type CallsPageCopy } from './copy'
 import { conversationLabel, isGroupConversation } from './model'
@@ -89,10 +90,20 @@ export function useCallActions() {
   const { byId } = useConversations()
   const busy = state.phase !== 'idle' && state.phase !== 'ended' && !(state.phase === 'failed' && !state.callId)
 
+  const queryClient = useQueryClient()
   const startCall = useCallback(
-    (c: ChatConversation) =>
-      controller?.start({ conversationId: c.id, peerLabel: name(c), isGroup: isGroupConversation(c) }),
-    [controller, name],
+    async (c: ChatConversation) => {
+      // The server's word on what this call is (a direct chat that seats a third person is a group call); the capability
+      // is usually already cached by the picker. Any failure falls back to the conversation's kind -- start() decides anyway.
+      let callType: 'direct' | 'group' | undefined
+      try {
+        callType = (await queryClient.fetchQuery(callCapabilityQuery(c.id))).callType
+      } catch {
+        callType = undefined
+      }
+      return controller?.start({ conversationId: c.id, peerLabel: name(c), isGroup: startsGroupCall(callType, isGroupConversation(c)) })
+    },
+    [controller, name, queryClient],
   )
 
   const join = useCallback(

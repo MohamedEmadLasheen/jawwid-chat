@@ -708,7 +708,7 @@ export class CallService {
   async callCapability(
     conversationId: string,
     actorId: string,
-  ): Promise<{ canCall: boolean; code: string | null }> {
+  ): Promise<{ canCall: boolean; code: string | null; callType?: CallType }> {
     const actor = await this.conversations.requireActor(actorId);
     const conv = await this.conversations.requireConversation(conversationId);
     this.requireConversationOrganization(actor, conv.organizationId);
@@ -717,9 +717,11 @@ export class CallService {
     const readable = await this.conversations.canReadResolved(actor, conv, membership);
     if (!readable.allowed) throw new CommError(readable.code, readable.reason);
 
-    const { decision } = await this.decideInitiate(actor, conv, membership, new Date());
+    const { decision, callType } = await this.decideInitiate(actor, conv, membership, new Date());
+    // `callType` is what pressing the button starts -- 'direct' or 'group' (a direct chat that would seat a third person
+    // is a group call, PD-63). Additive and present only on a yes; a client without it falls back to the conversation's kind.
     return decision.allowed
-      ? { canCall: true, code: null }
+      ? { canCall: true, code: null, callType }
       : { canCall: false, code: decision.code };
   }
 
