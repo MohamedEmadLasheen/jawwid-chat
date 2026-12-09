@@ -1532,6 +1532,25 @@ model LessonCountDecision {
   @@schema("chat")
 }
 
+/// PD-63 stage 2: the fixed reasons (absence side student/teacher, counting side supervisor). Retired, never deleted.
+model LessonReason {
+  id           String   @id @default(uuid()) @db.Uuid
+  kind         String
+  side         String
+  code         String
+  labelAr      String   @map("label_ar")
+  labelEn      String   @map("label_en")
+  requiresText Boolean  @default(false) @map("requires_text")
+  actions      String[]
+  isActive     Boolean  @default(true) @map("is_active")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([kind, side, code])
+  @@map("lesson_reason")
+  @@schema("chat")
+}
+
 /// PD-15: the academy's courses. Retired, never deleted.
 model Course {
   id             String   @id @default(uuid()) @db.Uuid

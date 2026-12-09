@@ -28,7 +28,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
     value === null || value === undefined || value === '' ? null : `${label}: ${String(value)}`;
   const join = (...parts: Array<string | null>) => parts.filter((x): x is string => x !== null).join('\n');
   // PD-50: an excuse's category is the family's to read; the free text is not (PD-15).
-  const category = line(ar ? 'السبب' : 'Reason', excuseCategoryLabel(String(p.reasonCategory ?? ''), ar));
+  const category = line(ar ? 'السبب' : 'Reason', reasonWords(p, ar));
 
   switch (kind) {
     case CardKind.LESSON_REPORT:
@@ -48,7 +48,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         counted
           ? ar ? `✅ حُسبت حصة ${learner} من الباقة` : `✅ ${learner}'s lesson is counted`
           : ar ? `↩️ لم تُحتسب حصة ${learner}` : `↩️ ${learner}'s lesson was not counted`,
-        line(ar ? 'السبب' : 'Reason', countReasonLabel(String(p.reasonCode ?? ''), ar)),
+        line(ar ? 'السبب' : 'Reason', reasonWords(p, ar)),
         line(ar ? 'ملاحظة' : 'Note', p.reason),
         !counted && wasCounted
           ? ar ? 'أُعيدت حصة واحدة إلى الباقة.' : 'One lesson was returned to the package.'
@@ -60,6 +60,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
     case CardKind.LESSON_ABSENCE:
       return join(
         ar ? `⏰ لم يحضر ${learner} الحصة` : `⏰ ${learner} did not attend the lesson`,
+        category,
         line(ar ? 'ملاحظة' : 'Note', p.note),
         ar ? 'إذا كان هناك ظرف طارئ يمكنكم تقديم اعتذار متأخر.' : 'If there was an emergency, you can send a late apology.',
       );
@@ -196,16 +197,10 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
   }
 }
 
-/** PD-50: an excuse's reason category as the family reads it; null for none or an unknown code. */
-export function excuseCategoryLabel(code: string, ar: boolean): string | null {
-  switch (code) {
-    case 'travel': return ar ? 'سفر' : 'Travel';
-    case 'illness': return ar ? 'مرض' : 'Illness';
-    case 'exams': return ar ? 'امتحانات' : 'Exams';
-    case 'emergency': return ar ? 'ظرف طارئ' : 'An emergency';
-    case 'other': return ar ? 'أخرى' : 'Other';
-    default: return null;
-  }
+/** PD-63 stage 2: a reason's words in the reader's language, from the labels the card carries (the table's, never a list here). */
+function reasonWords(p: Record<string, unknown>, ar: boolean): string | null {
+  const v = ar ? p.reasonLabelAr : p.reasonLabelEn;
+  return typeof v === 'string' && v !== '' ? v : null;
 }
 
 /** PD-30: "2 grace lessons left" / "1 grace lesson left". */
@@ -268,24 +263,6 @@ function practiceLabel(v: unknown, ar: boolean): string | null {
 }
 
 /** A lesson outcome as a family reads it. */
-const COUNT_REASON_LABELS: Record<string, [en: string, ar: string]> = {
-  technical_problem: ['A technical problem', 'مشكلة تقنية'],
-  lesson_not_given: ['The lesson was not given', 'لم تُعقد الحصة'],
-  lesson_too_short: ['The lesson was too short', 'كانت الحصة قصيرة جدًا'],
-  teacher_issue: ['A problem on the teacher\'s side', 'سبب من جهة المعلم'],
-  recorded_in_error: ['It was recorded in error', 'سُجّلت بالخطأ'],
-  goodwill: ['Goodwill from the academy', 'مراعاة من الأكاديمية'],
-  lesson_was_given: ['The lesson was given', 'الحصة أُعطيت فعلًا'],
-  report_completed: ['The report was completed', 'اكتمل التقرير'],
-  other: ['Another reason', 'سبب آخر'],
-};
-
-/** PD-63: the label of a counting reason (the fixed list), in the reader's language. */
-export function countReasonLabel(code: string, ar: boolean): string | null {
-  const l = COUNT_REASON_LABELS[code];
-  return l ? (ar ? l[1] : l[0]) : null;
-}
-
 export function outcomeLabel(outcome: string, timing: string, ar: boolean): string {
   switch (outcome) {
     case LessonOutcome.HELD: return ar ? 'حضر الطالب' : 'The student attended';

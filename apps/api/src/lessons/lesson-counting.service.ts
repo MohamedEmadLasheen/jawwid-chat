@@ -3,9 +3,10 @@ import { PrismaService } from '../platform/prisma.service';
 import { AUDIT_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import { ConversationService } from '../communication/conversations/conversation.service';
-import { CardKind, COUNT_REASONS, LessonOutcome } from '../communication/contracts/vocab';
+import { CardKind, LessonOutcome } from '../communication/contracts/vocab';
 import { LessonService, invalid, stateError, textField } from './lesson.service';
 import { ReportCorrectionService } from './report-correction.service';
+import { LessonReasonService, reasonOnCard } from './lesson-reason.service';
 
 const MAX_NOTE = 1000;
 /** Outcomes nothing counts either way: replaced, paused, or removed from the record. */
@@ -34,6 +35,7 @@ export class LessonCountingService {
     private readonly lessons: LessonService,
     private readonly conversations: ConversationService,
     private readonly corrections: ReportCorrectionService,
+    private readonly reasons: LessonReasonService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
   ) {}
 
@@ -41,13 +43,14 @@ export class LessonCountingService {
   async decide(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const action = body.action;
     if (action !== 'count' && action !== 'not_count' && action !== 'rewrite') throw invalid('action: count, not_count or rewrite');
-    const allowed: readonly string[] = COUNT_REASONS[action];
-    const reasonCode = typeof body.reasonCode === 'string' ? body.reasonCode : '';
-    if (!allowed.includes(reasonCode)) throw invalid(`reasonCode: one of ${allowed.join(', ')}`);
-    const note = textField(body, 'note', MAX_NOTE, reasonCode === 'other');
+    const rawNote = textField(body, 'note', MAX_NOTE, false);
+    // The reason is one of the supervisor's counting reasons that fits this action (chat.lesson_reason); 'other' needs words.
+    const reason = await this.reasons.pick('counting', 'supervisor', body.reasonCode, { field: 'reasonCode', text: rawNote, action });
+    const reasonCode = reason.code;
+    const note = rawNote;
 
     if (action === 'rewrite') {
-      const asked = await this.corrections.request(actorId, lessonId, { reason: note ? `${reasonCode}: ${note}` : reasonCode });
+      const asked = await this.corrections.request(actorId, lessonId, { reason: note ? `${reason.labelEn}: ${note}` : reason.labelEn });
       return { lessonId, action, request: asked };
     }
 
@@ -80,7 +83,7 @@ export class LessonCountingService {
         // The group is told what was decided AND why (the supervisor writes the note knowing the family reads it).
         await this.lessons.postCard(
           tx, lesson, actor, CardKind.LESSON_COUNT_CHANGED,
-          { ...this.lessons.cardBase(lesson), counted: want, wasCounted, reasonCode, reason: note },
+          { ...this.lessons.cardBase(lesson), counted: want, wasCounted, ...reasonOnCard(reason), reasonCode, reason: note },
           lang,
         );
         await this.audit.audit(tx, {

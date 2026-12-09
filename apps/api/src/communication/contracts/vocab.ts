@@ -472,20 +472,7 @@ export type RulingDecision = (typeof RulingDecision)[keyof typeof RulingDecision
 export const TRANSFER_REASONS: ReadonlySet<string> = new Set([
   'family_request', 'teacher_request', 'schedule_fit', 'level_fit', 'quality', 'teacher_leaving', 'other',
 ]);
-// PD-50: an excuse's reason category (20261030040000), which the family sees;
-// the free-text reason stays with staff and the lesson's teacher (PD-15).
-export const EXCUSE_CATEGORIES = ['travel', 'illness', 'exams', 'emergency', 'other'] as const;
-export type ExcuseCategory = (typeof EXCUSE_CATEGORIES)[number];
-/**
- * PD-63: why a supervisor sets a lesson's counting, the fixed list (the free text is separate). The code is stored on
- * chat.lesson_count_decision and read back as the label on the group card. 'rewrite' asks the teacher for the report again
- * through the existing correction request, so it carries a reason too.
- */
-export const COUNT_REASONS = {
-  not_count: ['technical_problem', 'lesson_not_given', 'lesson_too_short', 'teacher_issue', 'recorded_in_error', 'goodwill', 'other'],
-  count: ['lesson_was_given', 'report_completed', 'recorded_in_error', 'other'],
-  rewrite: ['report_incomplete', 'report_wrong', 'other'],
-} as const;
+// PD-50 / PD-63 stage 2: an excuse's and a counting decision's reasons are data (chat.lesson_reason, read by LessonReasonService), not a list here.
 export const SUSPENSION_REASONS: ReadonlySet<string> = new Set([
   'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'other',
 ]);

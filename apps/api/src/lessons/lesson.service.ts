@@ -15,8 +15,6 @@ import {
   ActorKind,
   CardKind,
   ConversationType,
-  EXCUSE_CATEGORIES,
-  type ExcuseCategory,
   LessonKind,
   LessonOutcome,
   MessageType,
@@ -30,6 +28,7 @@ import {
   Visibility,
 } from '../communication/contracts/vocab';
 import { renderCardBody, type CardLanguage } from './lesson-card';
+import { LessonReasonService, reasonOnCard, type ReasonRef } from './lesson-reason.service';
 import { MAKEUP_OWED_CARD_KINDS, owesMakeup } from '../communication/messages/owed-makeup';
 import { COVERED_TOPICS, NEXT_TASKS } from './report-vocab';
 import { lessonPosition } from '../billing/subscription-reads';
@@ -144,6 +143,7 @@ export const DEFAULT_ZONE = 'Africa/Cairo';
 @Injectable()
 export class LessonService {
   readonly teacherScope: TeacherScopeService;
+  readonly reasons: LessonReasonService;
   /** PD-46: every write of chat.lesson, announced in its own transaction. */
   readonly writer: LessonWriter;
 
@@ -164,8 +164,11 @@ export class LessonService {
     // PD-35: which teachers a Teachers-department member works on. Never a
     // department-wide default: a construction without it reads the real switch.
     @Optional() teacherScope?: TeacherScopeService,
+    // PD-63 stage 2: the reasons table. A positional harness without it reads the table directly.
+    @Optional() reasons?: LessonReasonService,
   ) {
     this.teacherScope = teacherScope ?? new TeacherScopeService(prisma);
+    this.reasons = reasons ?? new LessonReasonService(prisma);
     this.writer = new LessonWriter(prisma);
   }
 
@@ -789,9 +792,11 @@ export class LessonService {
   /** Case 2b: no apology and the start has passed -- an absence, credited to the teacher. */
   async absence(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const note = textField(body, 'note', MAX_TEXT, false);
+    // PD-63 stage 2: why the student was absent, from the student side of the reasons table.
+    const reason = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: note });
     return this.close(actorId, lessonId, 'absence', LessonOutcome.STUDENT_NO_SHOW, note, async (tx, lesson, actor, lang) => {
-      await this.postCard(tx, lesson, actor, CardKind.LESSON_ABSENCE, { ...this.cardBase(lesson), note }, lang);
-    });
+      await this.postCard(tx, lesson, actor, CardKind.LESSON_ABSENCE, { ...this.cardBase(lesson), note, ...reasonOnCard(reason) }, lang);
+    }, null, reason?.code ?? null);
   }
 
   /**
@@ -805,8 +810,9 @@ export class LessonService {
     const family = actor.kind === ActorKind.CONTACT;
     // PD-50: a category is what the family reads; with one, the family's own
     // words are optional and stay with staff and the teacher like anyone's.
-    const category = excuseCategoryField(body);
-    const reason = textField(body, 'reason', MAX_TEXT, family && category === null);
+    const code = reasonCodeField(body);
+    const reason = textField(body, 'reason', MAX_TEXT, family && code === null);
+    const category = await this.reasons.pickOptional('absence', 'student', code, { field: 'reasonCategory', text: reason });
     return this.close(actorId, lessonId, 'apology', LessonOutcome.STUDENT_APOLOGY, reason, async (tx, lesson, recorder, lang) => {
       const noticeMinutes = Math.max(0, Math.round((lesson.startsAt.getTime() - Date.now()) / 60_000));
       await this.postCard(
@@ -814,7 +820,7 @@ export class LessonService {
         { ...this.cardBase(lesson), timing: 'before_start', noticeMinutes, makeupOwed: true, ...excuseOnCard(category, family ? reason : null) },
         lang,
       );
-    }, reason === null ? 'student excused before the start' : null, category);
+    }, reason === null ? 'student excused before the start' : null, category?.code ?? null);
   }
 
   /**
@@ -824,7 +830,7 @@ export class LessonService {
    */
   async teacherApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const category = excuseCategoryField(body);
+    const category = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     return this.close(actorId, lessonId, 'teacher_apology', LessonOutcome.TEACHER_APOLOGY, reason, async (tx, lesson, actor, lang) => {
       await this.postCard(
         tx, lesson, actor, CardKind.LESSON_TEACHER_APOLOGY,
@@ -833,7 +839,7 @@ export class LessonService {
         { ...this.cardBase(lesson), makeupOwed: true },
         lang,
       );
-    }, null, category);
+    }, null, category?.code ?? null);
   }
 
   /**
@@ -847,7 +853,8 @@ export class LessonService {
    */
   async lateExcuse(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const picked = excuseCategoryField(body);
+    const pickedCode = reasonCodeField(body);
+    const picked = await this.reasons.pickOptional('absence', 'student', pickedCode, { field: 'reasonCategory', text: reason });
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
     this.requireAct(actor, standing, 'late_excuse');
@@ -866,7 +873,7 @@ export class LessonService {
     const existing = lesson.rulings.find((r) => r.kind === RulingKind.LATE_APOLOGY) ?? null;
     if (existing?.decision) throw stateError('a decision on an excuse for this lesson was already recorded; correct the lesson instead');
     // PD-50: the supervisor's category, else the one the family's late apology gave.
-    const category = picked ?? (existing?.excuseCategory as ExcuseCategory | null | undefined) ?? null;
+    const category = picked ?? (await this.reasons.find('absence', 'student', existing?.excuseCategory));
 
     const lang = await this.languageOf(lesson);
     await this.write(() =>
@@ -887,7 +894,7 @@ export class LessonService {
         });
         const updated = await this.writer.update(tx, 'outcome', lesson.id, {
           outcome: LessonOutcome.STUDENT_APOLOGY, outcomeNote: reason, outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: now,
-          excuseCategory: category,
+          excuseCategory: category?.code ?? null,
         });
         await this.emitClosed(tx, updated, lesson.outcome !== null);
         await this.postCard(
@@ -930,13 +937,15 @@ export class LessonService {
   /** The teacher did not come. Recorded by the Teachers department; a make-up is owed. */
   async teacherNoShow(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const note = textField(body, 'note', MAX_TEXT, true) as string;
+    // PD-63 stage 2: the teacher-side reason; staff data, never on the family's card (PD-50).
+    const reason = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: note });
     return this.close(actorId, lessonId, 'teacher_no_show', LessonOutcome.TEACHER_NO_SHOW, note, async (tx, lesson, _actor, lang) => {
       await this.postCard(
         tx, lesson, null, CardKind.LESSON_CANCELLED,
         { ...this.cardBase(lesson), outcome: LessonOutcome.TEACHER_NO_SHOW, makeupOwed: true },
         lang,
       );
-    });
+    }, null, reason?.code ?? null);
   }
 
   /**
@@ -946,7 +955,7 @@ export class LessonService {
    */
   async lateApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const category = excuseCategoryField(body);
+    const category = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
     this.requireAct(actor, standing, 'late_apology');
@@ -971,7 +980,7 @@ export class LessonService {
             openedByKind: ActorKind.CONTACT,
             openedBy: actor.actorId,
             reason,
-            excuseCategory: category,
+            excuseCategory: category?.code ?? null,
           },
         });
         await this.postCard(
@@ -1013,6 +1022,7 @@ export class LessonService {
     if (ruling.decision !== null) throw stateError('this ruling is already decided');
 
     const lang = await this.languageOf(lesson);
+    const rulingReason = await this.reasons.find('absence', 'student', ruling.excuseCategory);
     await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         await tx.lessonRuling.update({
@@ -1033,7 +1043,7 @@ export class LessonService {
           tx, lesson, null, CardKind.LESSON_RULING,
           {
             ...this.cardBase(lesson), rulingId: ruling.id, decision, note,
-            ...(decision === RulingDecision.EXCUSED ? excuseOnCard(ruling.excuseCategory as ExcuseCategory | null, null) : {}),
+            ...(decision === RulingDecision.EXCUSED ? excuseOnCard(rulingReason, null) : {}),
           },
           lang,
         );
@@ -1067,7 +1077,7 @@ export class LessonService {
     /** PD-15: audit a close that carries no note (a supervisor's excuse before the start) under this reason. */
     auditReason: string | null = null,
     /** PD-50: an excuse's reason category, written with the outcome. */
-    excuseCategory: ExcuseCategory | null = null,
+    excuseCategory: string | null = null,
     /** TEACHER-008: written in the SAME update as the outcome -- the make-up task trigger reads the row then. */
     cancelCause: TeacherCancelCause | null = null,
   ) {
@@ -1755,24 +1765,21 @@ export function categoryAfterCorrection(from: string | null, to: string, categor
   return excuse && from === to ? category : null;
 }
 
-/** PD-50: `reasonCategory`, one of EXCUSE_CATEGORIES, or null when not given. */
-export function excuseCategoryField(body: Record<string, unknown>): ExcuseCategory | null {
-  const v = body.reasonCategory;
+/** The reason code a request names: `reasonCategory` (PD-50's name) or `reasonCode`. Which codes exist is the table's. */
+export function reasonCodeField(body: Record<string, unknown>): string | null {
+  const v = body.reasonCategory ?? body.reasonCode;
   if (v === undefined || v === null || v === '') return null;
-  if (typeof v !== 'string' || !(EXCUSE_CATEGORIES as readonly string[]).includes(v)) {
-    throw invalid(`reasonCategory: one of ${EXCUSE_CATEGORIES.join(', ')}`);
-  }
-  return v as ExcuseCategory;
+  if (typeof v !== 'string') throw invalid('reasonCategory: a reason code');
+  return v;
 }
 
 /**
- * What an excuse card says about why (PD-50): the category when there is one --
- * the family's own words then stay off the card, with staff and the teacher;
- * without one (a client that predates PD-50), the family's words as before.
- * A staff member's or a teacher's words are never on it (PD-15).
+ * What an excuse card says about why (PD-50, PD-63 stage 2): the reason when there is one, with its words in both
+ * languages -- the family's own words then stay off the card, with staff and the teacher; without one (a client that predates
+ * PD-50), the family's words as before. A staff member's or a teacher's words are never on it (PD-15).
  */
-export function excuseOnCard(category: ExcuseCategory | null, familyReason: string | null): Record<string, string> {
-  if (category) return { reasonCategory: category };
+export function excuseOnCard(category: ReasonRef | null, familyReason: string | null): Record<string, string> {
+  if (category) return reasonOnCard(category);
   return familyReason ? { reason: familyReason } : {};
 }
 
