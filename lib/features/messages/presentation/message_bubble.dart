@@ -237,6 +237,16 @@ class MessageBubble extends StatelessWidget {
                         ],
                       ),
                     ),
+                  // A substitute wrote this under the covering supervisor's name; the teacher is told who really did.
+                  if (message.sentByName != null)
+                    Padding(
+                      key: const ValueKey('message-sent-by-covering'),
+                      padding: const EdgeInsets.only(bottom: Spacing.spacing1),
+                      child: Text(
+                        l10n.sentByCoveringLabel(message.sentByName!, message.authorName),
+                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
                   // PD-21: an administrator wrote this as its author, in a support session.
                   if (message.isSentBySupport)
                     Padding(

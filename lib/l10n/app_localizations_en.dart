@@ -415,6 +415,28 @@ class L10nEn extends L10n {
   String get callVoiceTitle => 'Jawwid voice call';
 
   @override
+  String get callIncomingVoice => 'Incoming voice call';
+
+  @override
+  String get callAcademyName => 'Jawwid Academy';
+
+  @override
+  String get callVerifiedLabel => 'Official academy account';
+
+  @override
+  String get callVerifiedExplain =>
+      'This is the official academy account, verified by the academy itself.';
+
+  @override
+  String get callRoleSupervisor => 'Supervisor';
+
+  @override
+  String get callRoleManager => 'Manager';
+
+  @override
+  String get callRoleTeacher => 'Teacher';
+
+  @override
   String get notificationsTitle => 'Updates';
 
   @override
@@ -1081,13 +1103,13 @@ class L10nEn extends L10n {
   String get systemGroupLearnerAddedNoName => 'A child joined this group';
 
   @override
-  String systemCoverStarted(String cover, String supervisor, String date) {
-    return '$cover is covering for $supervisor until $date';
+  String systemCoverStarted(String cover, String supervisor) {
+    return '$cover is covering for $supervisor';
   }
 
   @override
-  String systemCoverExtended(String cover, String supervisor, String date) {
-    return '$cover\'s cover for $supervisor is extended until $date';
+  String systemCoverExtended(String cover, String supervisor) {
+    return '$cover is still covering for $supervisor';
   }
 
   @override
@@ -1102,8 +1124,8 @@ class L10nEn extends L10n {
   String get systemCoverEndedNoName => 'The cover has ended';
 
   @override
-  String conversationCoverLine(String cover, String date) {
-    return '$cover is covering until $date';
+  String conversationCoverLine(String cover) {
+    return '$cover is covering';
   }
 
   @override
@@ -2275,6 +2297,11 @@ class L10nEn extends L10n {
 
   @override
   String get sentBySupportLabel => 'Sent by support';
+
+  @override
+  String sentByCoveringLabel(String name, String supervisor) {
+    return '$name, covering for $supervisor';
+  }
 
   @override
   String get editedMark => 'Edited';

@@ -239,3 +239,23 @@ describe('the payload', () => {
     expect(carried).not.toMatch(/@|\+\d{6,}/); // no contact channel
   });
 });
+
+describe('buildPushData: the academy flag (2026-12-09)', () => {
+  const base = { eventType: 'call_started', notificationId: 'n1', conversationId: 'c1', dedupeKey: 'incoming_call:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222' };
+
+  it('carries officialAcademy=1 for a call from the academy account, and nothing else about the caller', () => {
+    const data = buildPushData({ ...base, officialAcademy: true });
+    expect(data.officialAcademy).toBe('1');
+    expect(Object.keys(data).sort()).toEqual(['callId', 'conversationId', 'eventType', 'notificationId', 'officialAcademy']);
+  });
+
+  it('is absent when the caller is not the academy account', () => {
+    expect(buildPushData({ ...base })).not.toHaveProperty('officialAcademy');
+    expect(buildPushData({ ...base, officialAcademy: false })).not.toHaveProperty('officialAcademy');
+  });
+
+  it('never rides on a non-call notification', () => {
+    const data = buildPushData({ eventType: 'new_message', notificationId: 'n1', dedupeKey: 'new_message:x:y', officialAcademy: true });
+    expect(data).not.toHaveProperty('officialAcademy');
+  });
+});

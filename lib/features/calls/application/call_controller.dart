@@ -92,6 +92,8 @@ class CallUiState {
     this.callId,
     this.conversationId,
     this.peerLabel,
+    this.peerRole,
+    this.peerOfficialAcademy = false,
     this.isGroup = false,
     this.direction,
     this.microphoneMuted = false,
@@ -117,6 +119,12 @@ class CallUiState {
   /// A display name, and only ever a display name. No phone number exists in
   /// this product and none can appear here (G-07).
   final String? peerLabel;
+
+  /// The caller's own role key, for an incoming call. Presentation only.
+  final String? peerRole;
+
+  /// The server said this caller is the official academy account (the only thing that may draw the verified check).
+  final bool peerOfficialAcademy;
 
   final bool isGroup;
 
@@ -195,6 +203,8 @@ class CallUiState {
       callId: callId ?? this.callId,
       conversationId: conversationId ?? this.conversationId,
       peerLabel: peerLabel ?? this.peerLabel,
+      peerRole: peerRole,
+      peerOfficialAcademy: peerOfficialAcademy,
       isGroup: isGroup ?? this.isGroup,
       direction: direction ?? this.direction,
       microphoneMuted: microphoneMuted ?? this.microphoneMuted,
@@ -767,6 +777,8 @@ class CallController extends Notifier<CallUiState> {
           :final callId,
           :final isGroup,
           :final initiatorName,
+          :final initiatorRole,
+          :final initiatorOfficialAcademy,
           :final conversationId,
         ):
         // One call at a time. `screens/call.md` §7: a second call arriving during
@@ -788,6 +800,8 @@ class CallController extends Notifier<CallUiState> {
           callId: callId,
           conversationId: conversationId,
           peerLabel: initiatorName,
+          peerRole: initiatorRole,
+          peerOfficialAcademy: initiatorOfficialAcademy,
           isGroup: isGroup,
           canSwitchSpeaker: _audio?.canSwitch ?? false,
           speakerPreferred: _audio?.speakerPreferred ?? false,

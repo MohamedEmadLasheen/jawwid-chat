@@ -382,6 +382,13 @@ export interface CallPayload {
   initiatorId: string;
   /** Never a phone number. */
   initiatorName: string;
+  /**
+   * The caller's OWN role (staff: the role key, e.g. "supervisor"; teacher: "teacher"; null otherwise). A substitute is
+   * shown as herself -- the message mask (PD-61) deliberately does NOT apply to a voice.
+   */
+  initiatorRole: string | null;
+  /** True only for the official academy account (chat.staff.is_official_academy). Never derived from a name or a role. */
+  initiatorOfficialAcademy: boolean;
 }
 
 export interface CallEndedPayload {

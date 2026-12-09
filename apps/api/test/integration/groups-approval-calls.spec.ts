@@ -442,8 +442,8 @@ describe('notification and reminder engine', () => {
       expect({ key, title: rendered?.title }).toEqual({ key, title: 'جَوِّد' });
     }
 
-    // The generic call pushes name the brand in the body.
-    expect((await g.templates.render('incoming_call', 'ar', {}))!.body).toBe('مكالمة واردة على جَوِّد.');
+    // The generic call pushes: incoming_call is now the neutral "Incoming voice call" (20261209150000, ADR-016); missed_call still names the brand.
+    expect((await g.templates.render('incoming_call', 'ar', {}))!.body).toBe('مكالمة صوتية واردة');
     expect((await g.templates.render('missed_call', 'ar', {}))!.body).toBe('فاتتك مكالمة على جَوِّد.');
 
     // English is a separate brand string and must not have been touched.

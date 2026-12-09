@@ -198,6 +198,12 @@ class MainActivity : FlutterFragmentActivity() {
                     CallForegroundService.stop(applicationContext)
                     result.success(null)
                 }
+                // The in-app ring with the app open: the phone's own ringtone, on the ring volume.
+                "ringStart" -> result.success(SystemRing.start(applicationContext).wire)
+                "ringStop" -> {
+                    SystemRing.stop()
+                    result.success(null)
+                }
                 // LR-27: may a ring take over the screen (Android 14+), and the screen to allow it.
                 "canUseFullScreenIntent" -> result.success(JawwidPush.canUseFullScreenIntent(applicationContext))
                 "openFullScreenIntentSettings" -> result.success(openFullScreenIntentSettings())

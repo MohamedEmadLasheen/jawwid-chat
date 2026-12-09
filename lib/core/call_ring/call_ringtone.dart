@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:audio_session/audio_session.dart' show AndroidAudioAttributes, AndroidAudioContentType, AndroidAudioUsage;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -79,9 +81,83 @@ class JustAudioCallRingtone implements CallRingtone {
   }
 }
 
+/// ANDROID: the app rings with the phone's OWN ringtone, on the ring volume.
+///
+/// The bundled tone ([JustAudioCallRingtone]) is a synthetic sound, quieter than any phone ringtone and
+/// not the one the person chose. The native side (`SystemRing.kt`) plays the default ringtone with the
+/// ringtone audio attributes, so the ring volume and the ringer switch decide how loud it is, and it
+/// stays silent when Do Not Disturb says so.
+///
+/// Native answers one of three things:
+///  - `playing`: done.
+///  - `suppressed`: Do Not Disturb (or the person's choice) says no. Silence is correct, so there is NO
+///    fallback: ringing the bundled tone here would override the person's setting.
+///  - `unavailable` (or a native side that is not there): the phone gave nothing to play, so the
+///    bundled tone rings instead, so that a call is never silent for want of a ringtone.
+class AndroidSystemCallRingtone implements CallRingtone {
+  AndroidSystemCallRingtone({
+    required CallRingtone fallback,
+    MethodChannel? channel,
+  }) : _fallback = fallback,
+       _channel = channel ?? const MethodChannel(channelName);
+
+  /// Shared with `CallKitBridge.swift` and `MainActivity.kt`: the call-native channel.
+  static const channelName = 'jawwid/call_native';
+
+  final CallRingtone _fallback;
+  final MethodChannel _channel;
+  bool _wanted = false;
+  bool _usingFallback = false;
+
+  @override
+  Future<void> start() async {
+    if (_wanted) return;
+    _wanted = true;
+    String? outcome;
+    try {
+      outcome = await _channel.invokeMethod<String>('ringStart');
+    } on Object {
+      outcome = null; // no native side (missing plugin): treated as unavailable
+    }
+    // `stop()` may have run while native started: do not ring after it.
+    if (!_wanted) {
+      unawaited(_stopNative());
+      return;
+    }
+    if (outcome == 'playing' || outcome == 'suppressed') return;
+    _usingFallback = true;
+    await _fallback.start();
+  }
+
+  @override
+  Future<void> stop() async {
+    _wanted = false;
+    await _stopNative();
+    if (_usingFallback) {
+      _usingFallback = false;
+      await _fallback.stop();
+    }
+  }
+
+  Future<void> _stopNative() async {
+    try {
+      await _channel.invokeMethod<void>('ringStop');
+    } on Object {
+      // Nothing native to stop.
+    }
+  }
+}
+
 /// The ringtone for this build. Overridable, so no test touches audio.
+///
+/// Android rings with the phone's ringtone ([AndroidSystemCallRingtone]); iOS (where the system rings
+/// through CallKit and this is only the backstop) and the web keep the bundled tone, unchanged.
 final callRingtoneProvider = Provider<CallRingtone>((ref) {
-  final ringtone = JustAudioCallRingtone();
+  final bundled = JustAudioCallRingtone();
+  final CallRingtone ringtone =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? AndroidSystemCallRingtone(fallback: bundled)
+      : bundled;
   ref.onDispose(() => unawaited(ringtone.stop()));
   return ringtone;
 });

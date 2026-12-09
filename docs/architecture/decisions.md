@@ -312,3 +312,30 @@ A contact can exist with `account_id` null — a second guardian an admin
 recorded, who has never signed in. They never pass an RLS check, because no
 session can resolve to them. `chat.link_contact_account()` attaches the subject
 on first sign-in.
+
+## ADR-016 — The call card and the call push show the academy, never a person; the check is a server fact
+
+**Status:** accepted by the owner, 2026-12-09. Restates, and keeps, the push-privacy decision of 2026-10-14 (RT-037).
+
+**Decision.**
+
+1. No person's name appears in a push, on the Android call notification, or on the locked-phone call card. The card and the
+   push show only the academy: its circular logo, "Jawwid Academy" with the blue check, and "Incoming voice call" beneath
+   it (the Arabic string in the Arabic UI). For a caller who is not the official academy account the label is neutral
+   ("Jawwid" / "جَوِّد") with no check.
+2. The caller's name and role appear only after the parent opens the app, on the in-app call screen.
+3. The check is never hard-coded. It depends on `chat.staff.is_official_academy` (migration 20261209140000: set in SQL by an
+   operator, no API writes it, at most one account per organization). The outbox worker reads it from the caller's row,
+   never from a name or a role, and picks the `incoming_call_academy` template (20261209150000); the push data carries
+   `officialAcademy: "1"` for a call from that account and nothing else about the caller.
+4. The check means one thing and says only that: "the official academy account, verified by the academy itself". No copy
+   claims or implies verification by any other company, platform or carrier.
+5. A substitute who calls is shown as herself (her own name and role, in the app). The PD-61 message mask does not apply to
+   a voice. Both rules are tested together.
+
+**Why.** A lock screen is read by whoever holds the phone, and a push is held by a provider; a name is personal data in
+both. The academy's own name is not. A check that a view could draw by default would be a claim nobody backs.
+
+**Known limits.** On iOS the locked card is the system call screen: it takes a label (`localizedCallerName`), not a logo
+or a coloured check, so it reads "Jawwid Academy ✓". On Android the check is coloured on the notification's name where the
+OEM honours text styling.

@@ -44,7 +44,7 @@ import { LoggingPushProvider } from '@communication/notifications/push.provider'
 import { RelayRealtimePublisher } from '../../src/infra/realtime/relay.publisher';
 import { RealtimeRelay } from '../../src/infra/realtime/realtime-relay.service';
 import { listenForOutboxWake, OutboxPacer } from '@communication/outbox/outbox-wake';
-import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
+import { ShiftHandoverService } from '../../src/org/shift-handover.service';
 import { toLastMessageDto } from '@communication/contracts/dto';
 import { CommEvent } from '@communication/contracts/events';
 import { decodeEnvelope } from '../../src/infra/realtime/realtime-channel';
@@ -104,7 +104,8 @@ const clients: Client[] = [];
 let gateway: RealtimeGateway;
 let messages: MessageService;
 let worker: OutboxWorker;
-let substitutions: GroupSubstitutionService;
+let handovers: ShiftHandoverService;
+let authz: AuthorizationService;
 let conversations: ConversationService;
 let auth: AuthService;
 let io: Server;
@@ -197,7 +198,7 @@ beforeAll(async () => {
   const hub = new RealtimeRevocationHub();
   auth = new AuthService(prisma, identity, audit, hub);
   const coverage = new PinnedCoverage();
-  const authz = new AuthorizationService(coverage, new SqlStaffScope(prisma));
+  authz = new AuthorizationService(coverage, new SqlStaffScope(prisma));
   conversations = new ConversationService(
     prisma, authz, new OutboxService(), identity, coverage, audit, new PrismaRelationshipService(prisma), hub,
   );
@@ -208,7 +209,7 @@ beforeAll(async () => {
   gateway = new RealtimeGateway(authz, conversations, typing, presence, messages, auth, hub);
   const server = http.createServer();
   io = new Server(server, { transports: ['websocket'] });
-  substitutions = new GroupSubstitutionService(prisma, conversations, audit);
+  handovers = new ShiftHandoverService(prisma, conversations, authz, audit);
   worker = new OutboxWorker(prisma, new NotificationService(prisma, new TemplateService(prisma), new QuietHoursService(prisma), new AppConfigService(prisma), new LoggingPushProvider()), gateway as never, identity);
   gateway.server = io;
   gateway.afterInit();
@@ -236,7 +237,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   for (const c of clients.splice(0)) c.socket.close();
-  await prisma.$executeRawUnsafe(`delete from chat.group_substitution`).catch(() => undefined);
+  await prisma.$executeRawUnsafe(`delete from chat.shift_handover`).catch(() => undefined);
 });
 afterAll(async () => {
   if (inheritedRedisUrl === undefined) delete process.env.REDIS_URL;
@@ -246,18 +247,17 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-const MIN = 60_000;
-const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
-const makeSubstitute = () =>
-  substitutions.start(ids.manager, { conversationId: groupId, mainStaffId: ids.staff, substituteStaffId: ids.sub, startsAt: iso(-MIN), endsAt: iso(60 * MIN), reason: 'leave' });
+const makeSubstitute = () => handovers.start(ids.manager, { primaryStaffId: ids.staff, substituteStaffId: ids.sub });
 
-describe('PD-61 part 2: the substitute\'s private conversations, under her own name', () => {
+describe('staff private chats: any staff member, from their own account -- a handover is not involved (owner, 2026-12-08)', () => {
   it.each([
-    ['a teacher', () => ids.teacher],
-    ['a supervision-side staff member (manager)', () => ids.manager],
-    ['an admin', () => ids.sa],
-  ] as const)('she starts one with %s, sends, is answered, and both see their own names', async (_label, other) => {
-    await makeSubstitute();
+    ['a teacher', () => ids.teacher, false],
+    ['a supervision-side staff member (manager)', () => ids.manager, false],
+    ['an admin', () => ids.sa, false],
+    ['a teacher, while holding a handover', () => ids.teacher, true],
+    ['an admin, while holding a handover', () => ids.sa, true],
+  ] as const)('she starts one with %s, sends, is answered, and both see their own names', async (_label, other, held) => {
+    if (held) await makeSubstitute();
     const otherId = other();
     const direct = await conversations.getOrCreateDirect(ids.sub, otherId);
     expect(direct.type).toBe('direct');
@@ -275,46 +275,43 @@ describe('PD-61 part 2: the substitute\'s private conversations, under her own n
   });
 
   it('the conversation shows in her chat list', async () => {
-    await makeSubstitute();
     const direct = await conversations.getOrCreateDirect(ids.sub, ids.sa);
-    const listed = await conversations.listForActor(ids.sub);
-    expect(listed.map((c) => c.id)).toContain(direct.id);
+    expect((await conversations.listForActor(ids.sub)).map((c) => c.id)).toContain(direct.id);
   });
 
-  it('her picker offers teachers and colleagues, and nobody else gets one', async () => {
-    expect(await conversations.directCandidatesFor(ids.sub)).toEqual([]); // not a substitute yet
-    await makeSubstitute();
-    const people = await conversations.directCandidatesFor(ids.sub);
-    expect(people.map((p) => p.id)).toEqual(expect.arrayContaining([ids.teacher, ids.manager, ids.sa]));
-    expect(people.map((p) => p.id)).not.toContain(ids.sub);
-    expect(people.every((p) => p.kind === 'staff' || p.kind === 'teacher')).toBe(true); // never a parent
-    expect(await conversations.directCandidatesFor(ids.manager)).toEqual([]);
+  it('every staff member has the picker (teachers and colleagues, never a parent); a teacher or a parent has none', async () => {
+    for (const who of [ids.sub, ids.manager, ids.staff]) {
+      const people = await conversations.directCandidatesFor(who);
+      expect(people.map((p) => p.id)).toEqual(expect.arrayContaining([ids.teacher]));
+      expect(people.map((p) => p.id)).not.toContain(who);
+      expect(people.every((p) => p.kind === 'staff' || p.kind === 'teacher')).toBe(true);
+    }
+    await expect(conversations.directCandidatesFor(ids.parent)).resolves.toEqual([]);
   });
 
-  it('it stays closed to everyone else: two ordinary staff still cannot open a direct, and a stranger is refused', async () => {
-    await expect(conversations.getOrCreateDirect(ids.staff, ids.sa)).rejects.toBeTruthy(); // supervisor <-> super admin: not part of this change
-    await expect(conversations.getOrCreateDirect(ids.manager, ids.sa)).rejects.toBeTruthy();
-  });
-
-  it('BR-1 stands: she cannot make a teacher and a parent share a direct, and without a live substitution she is an ordinary staff member', async () => {
-    await expect(conversations.getOrCreateDirect(ids.sub, ids.sa)).rejects.toBeTruthy(); // no live substitution yet
+  it('BR-1 stands: a teacher and a parent never share a direct, and a stranger is refused', async () => {
+    await expect(conversations.getOrCreateDirect(ids.teacher, ids.parent)).rejects.toBeTruthy();
+    await expect(conversations.getOrCreateDirect(ids.sub, randomUUID())).rejects.toBeTruthy();
   });
 
   it('G: an observer (a manager who is not a party) cannot inject an internal note into a staff direct between two others', async () => {
-    await makeSubstitute();
     const direct = await conversations.getOrCreateDirect(ids.sub, ids.sa);
     await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky', visibility: 'internal' })).rejects.toBeTruthy();
     await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky' })).rejects.toBeTruthy();
-    const count = await prisma.message.count({ where: { conversationId: direct.id, authorId: ids.manager } });
-    expect(count).toBe(0);
+    expect(await prisma.message.count({ where: { conversationId: direct.id, authorId: ids.manager } })).toBe(0);
   });
 
-  it('G: nor can an observer who CAN read it (the super admin) write into it, internal note or not', async () => {
+  it('G: nor can an observer who CAN read it (the super admin) write into it, internal note or not -- a handover is no exception', async () => {
     await makeSubstitute();
-    const direct = await conversations.getOrCreateDirect(ids.sub, ids.manager);
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.manager); // the primary's own private chat with a colleague
     expect((await messages.list({ conversationId: direct.id, actorId: ids.sa })).messages).toBeDefined(); // she can read
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'note', visibility: 'internal' })).rejects.toBeTruthy();
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'plain' })).rejects.toBeTruthy();
+    // and the substitute holding the primary's chats does not get her staff chats: a handover is no exception
+    await expect(messages.list({ conversationId: direct.id, actorId: ids.sub })).rejects.toBeTruthy();
+    await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'not mine' })).rejects.toBeTruthy();
+    // nor does she read the primary's teacher chat
+    const withTeacher = await conversations.getOrCreateDirect(ids.staff, ids.teacher);
+    await expect(messages.list({ conversationId: withTeacher.id, actorId: ids.sub })).rejects.toBeTruthy();
   });
 });
-

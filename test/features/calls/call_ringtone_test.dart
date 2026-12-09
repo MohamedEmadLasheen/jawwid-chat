@@ -13,6 +13,7 @@
 library;
 
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/providers.dart';
@@ -44,6 +45,7 @@ class FakeRingtone implements CallRingtone {
 }
 
 void main() {
+  androidSystemRingtoneTests();
   const grace = Duration(milliseconds: 40);
   late FakeCalls calls;
   late FakeRingtone ringtone;
@@ -174,5 +176,94 @@ void main() {
     c.dispose();
     await settle();
     expect(ringtone.ringing, isFalse);
+  });
+}
+
+/// ANDROID: the phone's own ringtone, with a fallback only when the phone has none.
+void androidSystemRingtoneTests() {
+  group('Android system ringtone', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    late List<String> calls;
+    late MethodChannel channel;
+    late FakeRingtone fallback;
+    String? answer;
+
+    setUp(() {
+      calls = [];
+      fallback = FakeRingtone();
+      channel = const MethodChannel('jawwid/test_call_native');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call.method);
+            if (call.method == 'ringStart') {
+              if (answer == 'throw') throw PlatformException(code: 'x');
+              return answer;
+            }
+            return null;
+          });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test(
+      'rings through the phone and never touches the bundled tone',
+      () async {
+        answer = 'playing';
+        final ringtone = AndroidSystemCallRingtone(
+          fallback: fallback,
+          channel: channel,
+        );
+        await ringtone.start();
+        await ringtone.start(); // idempotent
+        expect(calls, ['ringStart']);
+        expect(fallback.log, isEmpty);
+        await ringtone.stop();
+        expect(calls, ['ringStart', 'ringStop']);
+        expect(fallback.log, isEmpty);
+      },
+    );
+
+    test('Do Not Disturb: silent, and NO bundled-tone fallback', () async {
+      answer = 'suppressed';
+      final ringtone = AndroidSystemCallRingtone(
+        fallback: fallback,
+        channel: channel,
+      );
+      await ringtone.start();
+      expect(fallback.log, isEmpty);
+      await ringtone.stop();
+      expect(fallback.log, isEmpty);
+    });
+
+    test(
+      'a phone with no ringtone: the bundled tone rings, and stops with it',
+      () async {
+        answer = 'unavailable';
+        final ringtone = AndroidSystemCallRingtone(
+          fallback: fallback,
+          channel: channel,
+        );
+        await ringtone.start();
+        expect(fallback.log, ['start']);
+        await ringtone.stop();
+        expect(fallback.log, ['start', 'stop']);
+      },
+    );
+
+    test(
+      'a native side that fails counts as unavailable, not silent',
+      () async {
+        answer = 'throw';
+        final ringtone = AndroidSystemCallRingtone(
+          fallback: fallback,
+          channel: channel,
+        );
+        await ringtone.start();
+        expect(fallback.log, ['start']);
+      },
+    );
   });
 }

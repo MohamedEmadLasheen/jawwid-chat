@@ -79,6 +79,17 @@ export class ConversationController {
     // The viewer's PRIVATE labels (staff only); families never get the field.
     const labels = actor.kind === 'staff' && this.tools ? await this.tools.labelsFor(actor.actorId, ids) : null;
     const speakAs = actor.kind === 'staff' ? await this.conversations.speakAsOptions(actor, ids) : new Map<string, { supervisorId: string; supervisorName: string }>();
+    const supervisors = actor.kind === 'staff' ? await this.conversations.supervisorsOf(ids) : new Map<string, { id: string; name: string }>();
+    // A private chat the staff viewer is not a member of: the server says whether they may write (see ConversationDto).
+    const mayWrite = new Map<string, boolean>();
+    if (actor.kind === 'staff') {
+      const now = new Date();
+      await Promise.all(
+        rows
+          .filter((c) => c.type === 'direct' && !(members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorId === actor.actorId))
+          .map(async (c) => void mayWrite.set(c.id, await this.authz.staffMayWrite(actor, c, false, now))),
+      );
+    }
 
     // Search narrows the caller's own list -- it never widens it. A row matches
     // on its title, its child's name, or a member's display name.
@@ -107,6 +118,8 @@ export class ConversationController {
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
           speakAs: speakAs.get(c.id) ?? null,
+          ...(mayWrite.has(c.id) ? { viewerMayWrite: mayWrite.get(c.id) } : {}),
+          ...(actor.kind === 'staff' ? { supervisor: supervisors.get(c.id) ?? null } : {}),
         }),
       ),
     };
@@ -120,6 +133,13 @@ export class ConversationController {
    * selects the other party; it asserts nothing about them.
    */
   /** PD-61 part 2: the picker of a live substitute supervisor (empty for everyone else). */
+  /** Find people (teachers, parents, colleagues) by name, before any conversation with them exists. */
+  @Requires('chat.use')
+  @Get('people-search')
+  async peopleSearch(@ActorId() actorId: string, @Query('q') q?: string) {
+    return { people: await this.conversations.searchPeopleFor(actorId, typeof q === 'string' ? q.slice(0, 200) : '') };
+  }
+
   @Requires('chat.use')
   @Get('direct-candidates')
   async directCandidates(@ActorId() actorId: string) {
@@ -238,6 +258,10 @@ export class ConversationController {
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
       speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
+      ...(actor.kind === 'staff' ? { supervisor: (await this.conversations.supervisorsOf([conversation.id])).get(conversation.id) ?? null } : {}),
+      ...(actor.kind === 'staff' && conversation.type === 'direct' && !members.some((m) => m.actorId === actor.actorId)
+        ? { viewerMayWrite: await this.authz.staffMayWrite(actor, conversation, false, new Date()) }
+        : {}),
       ...(this.mentions ? { summoned } : {}),
     });
     return { ...dto, paymentLock };

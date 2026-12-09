@@ -227,6 +227,7 @@ function toStaffActor(staff: {
   leftAt: Date | null;
   organizationId: string;
   avatarObjectKey?: string | null;
+  isOfficialAcademy?: boolean;
 }): Actor {
   return {
     actorId: staff.id,
@@ -237,6 +238,7 @@ function toStaffActor(staff: {
     isActive: staff.isActive && staff.leftAt === null,
     staffRole: staff.role as StaffRole,
     organizationId: staff.organizationId,
+    ...(staff.isOfficialAcademy ? { officialAcademy: true } : {}),
   };
 }
 

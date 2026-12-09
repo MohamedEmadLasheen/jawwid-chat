@@ -1,11 +1,6 @@
 import 'dart:convert';
 
-import 'package:intl/intl.dart';
-
 import '../../../l10n/app_localizations.dart';
-
-/// PD-33: "3 Nov" -- a cover's end day, in the reader's language and clock.
-String coverDay(DateTime until, L10n l10n) => DateFormat.MMMd(l10n.localeName).format(until.toLocal());
 
 /// A system message's body is the backend's `{ "kind": ..., ...facts }`
 /// (`ConversationService.systemMessage`): it is rendered, never shown raw.
@@ -58,11 +53,12 @@ String systemMessageText(String body, L10n l10n) {
     case 'cover.extended':
       final cover = facts['cover'];
       final supervisor = facts['supervisor'];
-      final until = facts['until'] is String ? DateTime.tryParse(facts['until'] as String) : null;
-      if (cover is! String || supervisor is! String || until == null) return l10n.systemCoverStartedNoName;
+      // The notice says who covers, never until when (owner, 2026-12-08); a line from an older server may still carry an
+      // `until`, which is ignored.
+      if (cover is! String || supervisor is! String) return l10n.systemCoverStartedNoName;
       return facts['kind'] == 'cover.started'
-          ? l10n.systemCoverStarted(cover, supervisor, coverDay(until, l10n))
-          : l10n.systemCoverExtended(cover, supervisor, coverDay(until, l10n));
+          ? l10n.systemCoverStarted(cover, supervisor)
+          : l10n.systemCoverExtended(cover, supervisor);
     case 'cover.ended':
       final supervisor = facts['supervisor'];
       return supervisor is String && supervisor.isNotEmpty

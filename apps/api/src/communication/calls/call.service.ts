@@ -218,6 +218,9 @@ export class CallService {
         type,
         initiatorId: initiator.actorId,
         initiatorName: initiator.displayName,
+        // The voice is the person's own: never the PD-61 message mask, even for a substitute.
+        initiatorRole: initiator.kind === 'staff' ? (initiator.staffRole ?? null) : initiator.kind === 'teacher' ? 'teacher' : null,
+        initiatorOfficialAcademy: initiator.kind === 'staff' && initiator.officialAcademy === true,
         // roomName is NOT broadcast. It comes back from POST /calls/:id/token
         // with the token that makes it usable; see CallPayload.
       });

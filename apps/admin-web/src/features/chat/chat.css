@@ -1175,3 +1175,9 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 /* The order picker's own input keeps to its slot (on a phone it ran 15px past the screen's edge). */
 .cw-admin__sort :is(input, .select, .ss__input) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
 .cw-queue__name { text-align: match-parent; }
+
+/* Supervisor tabs: a fixed row above the list; scrolls sideways when there are more supervisors than fit. */
+.cw-sup-tabs { display: flex; gap: 6px; overflow-x: auto; white-space: nowrap; padding-block: 6px; margin-inline: calc(-1 * var(--cw-pad)); padding-inline: var(--cw-pad); scrollbar-width: thin; }
+.cw-sup-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.cw-sup-tab--on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
+.cw-row__sup { display: block; font-size: var(--fs-xs, 0.75rem); color: var(--ink-2, #5a6b6b); padding-block-start: 1px; }

@@ -595,8 +595,8 @@ describe('10. a parent with one, two and three children: signs up, finds the pri
   });
 });
 
-describe('11. a private chat between two other people is READ by the owner and the manager, never written by them', () => {
-  it('both can read it; neither can write into it; its two members still can; an observer is not one of its members', async () => {
+describe('11. a supervisor\'s private chat with a parent: the owner writes in it (2026-12-08); a manager outside the department never does', () => {
+  it('the owner reads and writes (own name, or the supervisor\'s by choice); an out-of-scope manager is refused; its two members still write', async () => {
     const sup = sups[1]!; // (the fourth was suspended in section 6)
     const parent: Person = { label: 'observed-parent', email: email('observed-parent'), password: PASSWORD };
     const intake = await as(sup, 'POST', '/family-intake', { intakeId: randomUUID(), parent: { name: 'QA Observed', email: parent.email }, children: [{ name: 'QA Observed Kid' }] });
@@ -621,14 +621,20 @@ describe('11. a private chat between two other people is READ by the owner and t
     expect(detail.status).toBe(200);
     expect(((detail.json.members ?? []) as any[]).map((m) => m.id ?? m.actorId)).not.toContain(owner.staffId);
 
-    // Neither the owner nor the manager can WRITE into it: no message is sent, nothing is attributed to anyone.
-    for (const who of [owner, ops]) {
-      const before = await g.prisma.message.count({ where: { conversationId: direct.id } });
-      const wrote = await as(who, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'speaking into your chat', clientMessageId: randomUUID() });
-      // The owner reads it, so the refusal names why; the manager is out of scope here altogether: either way, refused.
-      expect({ who: who.label, status: wrote.status }).toEqual({ who: who.label, status: 403 });
-      if (who === owner) expect(wrote.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
-      expect(await g.prisma.message.count({ where: { conversationId: direct.id } })).toBe(before);
-    }
+    // The owner may WRITE in it since 2026-12-08: under his own name, or -- by choice, per message -- the supervisor's.
+    const own = await as(owner, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'from the owner', clientMessageId: randomUUID() });
+    expect({ status: own.status, code: own.code }).toEqual({ status: 201, code: undefined });
+    const asSup = await as(owner, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'in the supervisor name', clientMessageId: randomUUID(), speakAs: 'supervisor' });
+    expect({ status: asSup.status, code: asSup.code }).toEqual({ status: 201, code: undefined });
+    const parentView = await as(parent, 'GET', `/conversations/${direct.id}/messages`);
+    const seen = (parentView.json.messages as any[]).find((m) => m.body === 'in the supervisor name');
+    expect(seen.authorId).toBe(sup.staffId); // the parent sees the supervisor, never the owner
+    expect(JSON.stringify(seen)).not.toContain(owner.staffId);
+
+    // A manager outside this chat's department cannot write into it: no message is sent, nothing is attributed to anyone.
+    const before = await g.prisma.message.count({ where: { conversationId: direct.id } });
+    const wrote = await as(ops, 'POST', `/conversations/${direct.id}/messages`, { type: 'text', body: 'speaking into your chat', clientMessageId: randomUUID() });
+    expect({ who: ops.label, status: wrote.status }).toEqual({ who: ops.label, status: 403 });
+    expect(await g.prisma.message.count({ where: { conversationId: direct.id } })).toBe(before);
   });
 });

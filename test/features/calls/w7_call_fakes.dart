@@ -307,6 +307,8 @@ abstract final class Frames {
     String conversationId = 'conv_1',
     bool isGroup = false,
     String initiatorName = 'Mr. Ahmed',
+    String? initiatorRole,
+    Object? officialAcademy,
   }) =>
       {
         'callId': callId,
@@ -314,6 +316,8 @@ abstract final class Frames {
         'type': isGroup ? 'group' : 'direct',
         'initiatorId': 'actor_caller',
         'initiatorName': initiatorName,
+        'initiatorRole': ?initiatorRole,
+        'initiatorOfficialAcademy': ?officialAcademy,
       };
 
   static Map<String, Object?> participant({

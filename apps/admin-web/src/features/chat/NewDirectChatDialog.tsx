@@ -9,6 +9,7 @@ import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { SearchField } from '@/shared/components/SearchField'
 import { QueryBoundary } from '@/shared/components/States'
 import { chatApi, chatKeys } from './chatApi'
+import { searchable, useDebounced } from './search'
 import { chatCopyFor } from './copy'
 import './family-group.css'
 
@@ -33,6 +34,10 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
   const users = useQuery({ queryKey: qk.adminUsers, queryFn: adminApi.users, enabled: superAdmin })
   // A live substitute supervisor (PD-61 part 2) is offered teachers and colleagues from her own endpoint.
   const mine = useQuery({ queryKey: ['chat', 'direct-candidates'], queryFn: chatApi.directCandidates, enabled: !superAdmin })
+  // Typing a name searches every registered person this viewer may message (server-side), conversation or not.
+  const term = useDebounced(search.trim())
+  const searching = searchable(term, 2)
+  const found = useQuery({ queryKey: chatKeys.people(term), queryFn: () => chatApi.searchPeople(term), enabled: searching, staleTime: 30_000 })
   const open = useMutation({
     mutationFn: (actorId: string) => chatApi.openDirect(actorId),
     onSuccess: (conv) => {
@@ -42,6 +47,11 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
   })
 
   const people = useMemo(() => {
+    if (searching) {
+      return (found.data?.people ?? []).map(
+        (p) => ({ id: p.id, displayName: p.displayName, principalKind: p.kind, isActive: true }) as unknown as AdminUser & { principalKind: 'teacher' | 'contact' | 'staff' },
+      )
+    }
     const needle = search.trim().toLocaleLowerCase()
     if (!superAdmin) {
       return (mine.data?.people ?? [])
@@ -54,7 +64,7 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
       )
       .filter((u) => !needle || u.displayName.toLocaleLowerCase().includes(needle))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, locale))
-  }, [users.data, mine.data, superAdmin, search, locale])
+  }, [users.data, mine.data, found.data, searching, superAdmin, search, locale])
 
   const error = open.error instanceof ApiError ? open.error.localized(locale) : open.error ? copy.directFailed : null
 
@@ -68,9 +78,9 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
         </p>
       )}
       <QueryBoundary
-        isLoading={superAdmin ? users.isLoading : mine.isLoading}
-        error={superAdmin ? users.error : mine.error}
-        onRetry={() => void (superAdmin ? users : mine).refetch()}
+        isLoading={searching ? found.isLoading : superAdmin ? users.isLoading : mine.isLoading}
+        error={searching ? found.error : superAdmin ? users.error : mine.error}
+        onRetry={() => void (searching ? found : superAdmin ? users : mine).refetch()}
         isEmpty={people.length === 0}
         emptyTitle={copy.directNone}
       >
