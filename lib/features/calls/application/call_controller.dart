@@ -183,6 +183,8 @@ class CallUiState {
     String? callId,
     String? conversationId,
     String? peerLabel,
+    String? peerRole,
+    bool? peerOfficialAcademy,
     bool? isGroup,
     CallDirection? direction,
     bool? microphoneMuted,
@@ -203,8 +205,8 @@ class CallUiState {
       callId: callId ?? this.callId,
       conversationId: conversationId ?? this.conversationId,
       peerLabel: peerLabel ?? this.peerLabel,
-      peerRole: peerRole,
-      peerOfficialAcademy: peerOfficialAcademy,
+      peerRole: peerRole ?? this.peerRole,
+      peerOfficialAcademy: peerOfficialAcademy ?? this.peerOfficialAcademy,
       isGroup: isGroup ?? this.isGroup,
       direction: direction ?? this.direction,
       microphoneMuted: microphoneMuted ?? this.microphoneMuted,
@@ -792,6 +794,24 @@ class CallController extends Notifier<CallUiState> {
         // A ring for ANOTHER call replaces a stale unanswered ring: the old one can only be a ring whose
         // end was never delivered, and keeping it would swallow this call.
         final staleRing = state.phase == CallUiPhase.incomingRinging && state.callId != callId;
+        // THE NATIVE REPORT CAME FIRST (a cold wake, or a tap on the notification): the call is already on screen as a
+        // placeholder with NO identity -- the push carries none, by the privacy rule. This event is the same call's
+        // identity arriving, so it FILLS the placeholder in instead of being dropped as "a second call". Without this the
+        // incoming screen of exactly those calls never knew who was calling, nor whether it was the academy.
+        final placeholder = state.phase == CallUiPhase.incomingRinging &&
+            state.callId == callId &&
+            (state.peerLabel == null || state.peerLabel!.isEmpty);
+        if (placeholder) {
+          state = state.copyWith(
+            conversationId: conversationId,
+            peerLabel: initiatorName,
+            peerRole: initiatorRole,
+            peerOfficialAcademy: initiatorOfficialAcademy,
+            isGroup: isGroup,
+            direction: CallDirection.incoming,
+          );
+          return;
+        }
         if (state.isPresent && !_isOver && !staleRing) return;
         if (state.isPresent) unawaited(_teardownMedia());
         state = CallUiState(
