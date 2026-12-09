@@ -37,8 +37,8 @@ export const PayoutMethod = { E_WALLET: 'e_wallet', INSTAPAY: 'instapay', BANK_T
 type PayoutMethod = (typeof PayoutMethod)[keyof typeof PayoutMethod];
 const METHODS: ReadonlySet<string> = new Set(Object.values(PayoutMethod));
 
-/** Lessons the teacher is paid for on an hourly salary: they were there (PD-18 default). */
-export const PAID_OUTCOMES = ['held', 'student_no_show'] as const;
+// PD-63: which lessons the teacher is paid for is chat.lesson_counts -- the one rule the package balance and the
+// statistics read too. This file keeps no list of outcomes.
 /** Months the summary shows, ending at the month asked for. */
 const SUMMARY_MONTHS = 6;
 
@@ -534,7 +534,7 @@ export class TeacherPayrollService {
              coalesce(sum(extract(epoch from (l.ends_at - l.starts_at)) / 60), 0)::int AS minutes
         FROM chat.lesson l
        WHERE l.teacher_id = ${teacherId}::uuid
-         AND l.outcome = ANY(${[...PAID_OUTCOMES]}::text[])
+         AND chat.lesson_counts(l)
          AND l.starts_at >= (${monthDate(from)}::date - interval '1 day')
          AND l.starts_at < (${monthDate(until)}::date + interval '1 month 1 day')
        GROUP BY 1`;

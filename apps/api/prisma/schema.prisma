@@ -1434,6 +1434,7 @@ model Lesson {
   rulings      LessonRuling[]
   trialOutcome TrialOutcome?
   corrections  LessonCorrection[]
+  countDecisions LessonCountDecision[]
 
   @@map("lesson")
   @@schema("chat")
@@ -1509,6 +1510,25 @@ model LessonCorrection {
   txid           BigInt   @default(dbgenerated("txid_current()"))
 
   @@map("lesson_correction")
+  @@schema("chat")
+}
+
+/// PD-63: a supervisor's decision that a lesson counts or does not count (append-only). chat.lesson_counts reads the latest
+/// one made for the lesson's current outcome; the lesson row itself is never touched.
+model LessonCountDecision {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  lessonId       String   @map("lesson_id") @db.Uuid
+  lesson         Lesson   @relation(fields: [lessonId], references: [id])
+  decision       String
+  reasonCode     String   @map("reason_code")
+  reasonNote     String?  @map("reason_note")
+  /// The outcome the lesson had when this was decided (the database checks it against the lesson).
+  lessonOutcome  String   @map("lesson_outcome")
+  decidedBy      String   @map("decided_by") @db.Uuid
+  decidedAt      DateTime @default(now()) @map("decided_at") @db.Timestamptz
+
+  @@map("lesson_count_decision")
   @@schema("chat")
 }
 

@@ -338,6 +338,8 @@ export const CardKind = {
   LESSON_REPORT: 'lesson_report',
   /** PD-15: an outcome corrected by the Teachers or Operations department or the super admin. */
   LESSON_CORRECTED: 'lesson_corrected',
+  /** PD-63: a supervisor decided the lesson counts / does not count, and says why. */
+  LESSON_COUNT_CHANGED: 'lesson_count_changed',
   LESSON_ABSENCE: 'lesson_absence',
   LESSON_APOLOGY: 'lesson_apology',
   LESSON_TEACHER_APOLOGY: 'lesson_teacher_apology',
@@ -474,6 +476,16 @@ export const TRANSFER_REASONS: ReadonlySet<string> = new Set([
 // the free-text reason stays with staff and the lesson's teacher (PD-15).
 export const EXCUSE_CATEGORIES = ['travel', 'illness', 'exams', 'emergency', 'other'] as const;
 export type ExcuseCategory = (typeof EXCUSE_CATEGORIES)[number];
+/**
+ * PD-63: why a supervisor sets a lesson's counting, the fixed list (the free text is separate). The code is stored on
+ * chat.lesson_count_decision and read back as the label on the group card. 'rewrite' asks the teacher for the report again
+ * through the existing correction request, so it carries a reason too.
+ */
+export const COUNT_REASONS = {
+  not_count: ['technical_problem', 'lesson_not_given', 'lesson_too_short', 'teacher_issue', 'recorded_in_error', 'goodwill', 'other'],
+  count: ['lesson_was_given', 'report_completed', 'recorded_in_error', 'other'],
+  rewrite: ['report_incomplete', 'report_wrong', 'other'],
+} as const;
 export const SUSPENSION_REASONS: ReadonlySet<string> = new Set([
   'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'other',
 ]);

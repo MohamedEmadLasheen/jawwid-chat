@@ -40,6 +40,23 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         line(ar ? 'السجل الآن' : 'Now recorded as', outcomeLabel(String(p.outcome ?? ''), String(p.apologyTiming ?? ''), ar)),
         p.outcome === LessonOutcome.HELD ? reportBody(p, ar, null) || null : null,
       );
+    case CardKind.LESSON_COUNT_CHANGED: {
+      // PD-63: what a supervisor decided about whether the lesson counts, and why. The reason is on the card by design.
+      const counted = p.counted === true;
+      const wasCounted = p.wasCounted === true;
+      return join(
+        counted
+          ? ar ? `✅ حُسبت حصة ${learner} من الباقة` : `✅ ${learner}'s lesson is counted`
+          : ar ? `↩️ لم تُحتسب حصة ${learner}` : `↩️ ${learner}'s lesson was not counted`,
+        line(ar ? 'السبب' : 'Reason', countReasonLabel(String(p.reasonCode ?? ''), ar)),
+        line(ar ? 'ملاحظة' : 'Note', p.reason),
+        !counted && wasCounted
+          ? ar ? 'أُعيدت حصة واحدة إلى الباقة.' : 'One lesson was returned to the package.'
+          : counted && !wasCounted
+            ? ar ? 'خُصمت حصة واحدة من الباقة.' : 'One lesson was taken from the package.'
+            : null,
+      );
+    }
     case CardKind.LESSON_ABSENCE:
       return join(
         ar ? `⏰ لم يحضر ${learner} الحصة` : `⏰ ${learner} did not attend the lesson`,
@@ -251,6 +268,24 @@ function practiceLabel(v: unknown, ar: boolean): string | null {
 }
 
 /** A lesson outcome as a family reads it. */
+const COUNT_REASON_LABELS: Record<string, [en: string, ar: string]> = {
+  technical_problem: ['A technical problem', 'مشكلة تقنية'],
+  lesson_not_given: ['The lesson was not given', 'لم تُعقد الحصة'],
+  lesson_too_short: ['The lesson was too short', 'كانت الحصة قصيرة جدًا'],
+  teacher_issue: ['A problem on the teacher\'s side', 'سبب من جهة المعلم'],
+  recorded_in_error: ['It was recorded in error', 'سُجّلت بالخطأ'],
+  goodwill: ['Goodwill from the academy', 'مراعاة من الأكاديمية'],
+  lesson_was_given: ['The lesson was given', 'الحصة أُعطيت فعلًا'],
+  report_completed: ['The report was completed', 'اكتمل التقرير'],
+  other: ['Another reason', 'سبب آخر'],
+};
+
+/** PD-63: the label of a counting reason (the fixed list), in the reader's language. */
+export function countReasonLabel(code: string, ar: boolean): string | null {
+  const l = COUNT_REASON_LABELS[code];
+  return l ? (ar ? l[1] : l[0]) : null;
+}
+
 export function outcomeLabel(outcome: string, timing: string, ar: boolean): string {
   switch (outcome) {
     case LessonOutcome.HELD: return ar ? 'حضر الطالب' : 'The student attended';
