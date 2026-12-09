@@ -482,12 +482,13 @@ void main() {
       String? role,
       Object? official,
       Locale? locale,
+      bool isGroup = false,
     }) async {
       await tester.pumpWidget(locale == null ? harness() : harness(locale: locale));
       await tester.pump();
       socket.emit(
         CallEventNames.incoming,
-        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official),
+        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official, isGroup: isGroup),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -511,6 +512,27 @@ void main() {
       expect(find.byKey(const ValueKey('call-ringing-dots')), findsOneWidget);
       expect(find.text(l10n.callAccept), findsOneWidget);
       expect(find.text(l10n.callDecline), findsOneWidget);
+    });
+
+    testWidgets('a GROUP call from the academy account shows the same face, and still says it is a group call', (tester) async {
+      await ring(tester, name: 'Jawwid Management', role: 'super_admin', official: true, isGroup: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.text('Jawwid Academy'), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-caller-pill')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Jawwid Management')), findsOneWidget);
+      expect(find.text(l10n.callGroup), findsOneWidget);
+      expect(find.text(l10n.callIncomingVoice), findsOneWidget);
+    });
+
+    testWidgets('a group call from anybody else is unchanged: the plain avatar and name, "Group call", no check', (tester) async {
+      await ring(tester, name: 'Jawwid Management', role: 'super_admin', isGroup: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.text('Jawwid Management'), findsOneWidget);
+      expect(find.text(l10n.callGroup), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
     });
 
     testWidgets('the logo is a true circle: a circular clip, never a rounded rectangle', (tester) async {
