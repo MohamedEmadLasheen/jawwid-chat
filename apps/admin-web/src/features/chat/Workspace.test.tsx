@@ -161,7 +161,7 @@ function Where() {
   return <output data-testid="where">{pathname}</output>
 }
 
-function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en') {
+function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en', viewer = ADMIN) {
   return renderWithProviders(
     <>
       <Routes>
@@ -170,7 +170,7 @@ function renderChat(route = '/chat', locale: 'en' | 'ar' = 'en') {
       </Routes>
       <Where />
     </>,
-    { route, staff: ADMIN, locale },
+    { route, staff: viewer, locale },
   )
 }
 
@@ -297,6 +297,196 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
     renderChat('/chat/d2')
     await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
     expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+  })
+})
+
+describe('a private chat the viewer is not in: written only where the server says so (2026-12-08)', () => {
+  const MEMBERS = [
+    { actorId: 'sup-1', actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'QA Supervisor' },
+    { actorId: 'parent-9', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'QA Parent' },
+  ] as ChatConversation['members']
+  const PARENT_CHAT = conv('d1', { type: 'direct', familyId: 'fam-1', members: MEMBERS })
+
+  it('a parent-facing chat the server lets the viewer write in has the composer, the supervisor-name choice, and no read-only banner', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: true, speakAs: { supervisorId: 'sup-1', supervisorName: 'QA Supervisor' } }])
+    renderChat('/chat/d1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My name' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'As QA Supervisor' })).toBeInTheDocument()
+    // It is a chat they work, not one they only read: no "read only" section.
+    expect(screen.queryByTestId('observed-section')).not.toBeInTheDocument()
+  })
+
+  it('the substitute or a cover: writable, and no choice offered (she is always shown as the supervisor)', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: true, speakAs: null }])
+    renderChat('/chat/d1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /^As / })).not.toBeInTheDocument()
+  })
+
+  it('a chat the server says the viewer may NOT write in keeps the banner and has no composer', async () => {
+    stubApi([{ ...PARENT_CHAT, viewerMayWrite: false }])
+    renderChat('/chat/d1')
+    expect(await screen.findByTestId('observed-banner')).toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
+})
+
+describe('the list search finds registered people, not only chats (2026-12-08)', () => {
+  const PEOPLE = {
+    people: [
+      { id: 't-1', kind: 'teacher', displayName: 'Teacher Hala Nour', staffRole: null, familyName: null, conversationId: null },
+      { id: 'p-1', kind: 'contact', displayName: 'Parent Sara Ali', staffRole: null, familyName: 'Ali family', conversationId: 'd9' },
+    ],
+  }
+
+  it('typing a teacher\'s name shows that person and starts a chat with them when none exists', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], {
+      '/conversations/people-search': PEOPLE,
+      '/conversations/direct': conv('d-new', { type: 'direct', title: null }),
+    })
+    renderChat()
+    await screen.findByText('My group')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'hala' } })
+    const people = await screen.findByTestId('people-results')
+    expect(await within(people).findByText('Teacher Hala Nour')).toBeInTheDocument()
+    expect(within(people).getByText('Start a chat')).toBeInTheDocument()
+    fireEvent.click(within(people).getByText('Teacher Hala Nour'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/d-new'))
+    expect(calls).toContain('/conversations/direct')
+  })
+
+  it('a person who already has a chat with the viewer opens that chat instead of making another', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], { '/conversations/people-search': PEOPLE })
+    renderChat()
+    await screen.findByText('My group')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'sara' } })
+    const people = await screen.findByTestId('people-results')
+    expect(await within(people).findByText('Parent Sara Ali')).toBeInTheDocument()
+    fireEvent.click(within(people).getByText('Parent Sara Ali'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/d9'))
+    expect(calls).not.toContain('/conversations/direct')
+  })
+
+  it('says so plainly when nobody matches, and does not search on one letter', async () => {
+    const calls = stubApi([conv('c1', { title: 'My group' })], { '/conversations/people-search': { people: [] } })
+    renderChat()
+    await screen.findByText('My group')
+    const box = screen.getByRole('searchbox', { name: 'Search chats and messages' })
+    fireEvent.change(box, { target: { value: 'h' } })
+    expect(screen.queryByTestId('people-results')).not.toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'zzzz' } })
+    expect(await screen.findByText('Nobody you can message has that name')).toBeInTheDocument()
+    expect(calls.filter((c) => c === '/conversations/people-search').length).toBeGreaterThan(0)
+  })
+})
+
+describe('supervisor tabs when one substitute holds several supervisors', () => {
+  const SUPS = [
+    { id: 'sup-n', name: 'Noor Supervisor' },
+    { id: 'sup-h', name: 'Hala Supervisor' },
+    { id: 'sup-a', name: 'Aisha Supervisor' },
+    { id: 'sup-b', name: 'Bassma Supervisor' },
+  ]
+  const hand = (primary: { id: string; name: string }, sub = 'staff_a') => ({
+    id: `h-${primary.id}`, primaryStaffId: primary.id, primaryName: primary.name, substituteStaffId: sub, substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z',
+  })
+  const chats = () => [
+    ...SUPS.flatMap((p, i) => [
+      conv(`g-${p.id}`, { title: `Group of ${p.name}`, unreadCount: i + 1, supervisor: p }),
+      conv(`d-${p.id}`, { type: 'direct', title: `Parent of ${p.name}`, unreadCount: 0, supervisor: p }),
+    ]),
+    conv('own', { title: 'My own group', unreadCount: 0, supervisor: { id: 'staff_a', name: 'Me' } }),
+    conv('nobody', { title: 'Uncovered supervisor group', supervisor: { id: 'sup-z', name: 'Zainab Supervisor' } }),
+    conv('stf', { type: 'direct', title: 'Teacher chat', supervisor: null }),
+  ]
+  const routes = () => ({ '/org/shift-handovers': SUPS.map((p) => hand(p)) })
+
+  it('a fixed row: All first, then one tab per supervisor she holds in name order, each with a red unread count; none for an uncovered supervisor', async () => {
+    stubApi(chats(), routes())
+    renderChat()
+    const row = await screen.findByTestId('sup-tabs')
+    const tabs = within(row).getAllByRole('tab')
+    expect(tabs.map((t) => t.querySelector('bdi')!.textContent)).toEqual(['All', 'Aisha Supervisor', 'Bassma Supervisor', 'Hala Supervisor', 'Noor Supervisor'])
+    // unread per supervisor: Noor 1, Hala 2, Aisha 3, Bassma 4
+    expect(within(tabs[1]!).getByLabelText('3 unread')).toHaveTextContent('3')
+    expect(within(tabs[2]!).getByLabelText('4 unread')).toHaveTextContent('4')
+    expect(within(tabs[3]!).getByLabelText('2 unread')).toHaveTextContent('2')
+    expect(within(tabs[4]!).getByLabelText('1 unread')).toHaveTextContent('1')
+    expect(within(row).queryByText('Zainab Supervisor')).not.toBeInTheDocument()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('All keeps everything as today; a tab shows only that supervisor\'s groups and parent chats; her own and staff chats stay in All', async () => {
+    stubApi(chats(), routes())
+    renderChat()
+    const row = await screen.findByTestId('sup-tabs')
+    const list = document.getElementById('chat-list')!
+    expect(within(list).getByText('My own group')).toBeInTheDocument()
+    expect(within(list).getByText('Teacher chat')).toBeInTheDocument()
+    expect(within(list).getByText('Uncovered supervisor group')).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('tab', { name: /Hala Supervisor/ }))
+    expect(within(list).getByText('Group of Hala Supervisor')).toBeInTheDocument()
+    expect(within(list).getByText('Parent of Hala Supervisor')).toBeInTheDocument()
+    expect(within(list).queryByText('Group of Noor Supervisor')).not.toBeInTheDocument()
+    expect(within(list).queryByText('My own group')).not.toBeInTheDocument()
+    expect(within(list).queryByText('Teacher chat')).not.toBeInTheDocument()
+    // back to All with one tap
+    fireEvent.click(within(row).getByRole('tab', { name: 'All' }))
+    expect(within(list).getByText('Group of Noor Supervisor')).toBeInTheDocument()
+  })
+
+  it('every row names whose chat it is (not the viewer\'s own)', async () => {
+    stubApi(chats(), routes())
+    renderChat()
+    await screen.findByTestId('sup-tabs')
+    const names = within(document.getElementById('chat-list')!).getAllByTestId('row-supervisor').map((n) => n.textContent)
+    expect(names).toContain('Noor Supervisor')
+    expect(names).toContain('Zainab Supervisor')
+    expect(names).not.toContain('Me')
+  })
+
+  it('a search result says whose chat it is', async () => {
+    stubApi(chats(), {
+      ...routes(),
+      '/me/search': { hits: [{ conversationId: 'g-sup-n', message: { ...MESSAGE, id: 'hit-1', conversationId: 'g-sup-n', body: 'the parent asked about fees' } }] },
+    })
+    renderChat()
+    await screen.findByTestId('sup-tabs')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats and messages' }), { target: { value: 'fees' } })
+    expect(await screen.findByTestId('hit-supervisor')).toHaveTextContent('Noor Supervisor')
+  })
+
+  it('the operations manager sees the same tabs with the red counts, and each row carries its unread badge and the supervisor name', async () => {
+    const manager = makeStaff({ id: 'mgr-1', role: 'manager' })
+    stubApi(chats(), { '/org/shift-handovers': SUPS.map((p) => hand(p, 'sub-1')) })
+    renderChat('/chat', 'en', manager)
+    const row = await screen.findByTestId('sup-tabs')
+    const tabs = within(row).getAllByRole('tab')
+    expect(tabs.map((t) => t.querySelector('bdi')!.textContent)).toEqual(['All', 'Aisha Supervisor', 'Bassma Supervisor', 'Hala Supervisor', 'Noor Supervisor'])
+    expect(within(tabs[2]!).getByLabelText('4 unread')).toHaveTextContent('4')
+    fireEvent.click(tabs[2]!)
+    const list = document.getElementById('chat-list')!
+    expect(within(list).getByText('Group of Bassma Supervisor')).toBeInTheDocument()
+    expect(within(list).getAllByTestId('row-supervisor').map((n) => n.textContent)).toEqual(['Bassma Supervisor', 'Bassma Supervisor'])
+    expect(within(list).getAllByLabelText('4 unread').length).toBeGreaterThan(0) // the group row's own badge
+  })
+
+  it('the primary supervisor never sees the tab row, even though others hold her chats (and the handovers of other supervisors are not hers to see)', async () => {
+    // staff_a is the PRIMARY here: a substitute holds her chats; she holds nobody's.
+    stubApi(chats(), { '/org/shift-handovers': [{ id: 'h-me', primaryStaffId: 'staff_a', primaryName: 'Me', substituteStaffId: 'sub-1', substituteName: 'Maryam', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }] })
+    renderChat()
+    expect((await screen.findAllByText('Group of Noor Supervisor')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('sup-tabs')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
+  it('a supervisor nobody covers gets no tab, and with no handover at all there is no row', async () => {
+    stubApi(chats(), { '/org/shift-handovers': [] })
+    renderChat()
+    expect((await screen.findAllByText('Group of Noor Supervisor')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('sup-tabs')).not.toBeInTheDocument()
   })
 })
 
@@ -637,21 +827,35 @@ describe('the message box', () => {
   })
 })
 
-describe('"I\'m away" is a quiet action in the list header', () => {
-  it('is offered once, in the header, when the server says this supervisor may hand over', async () => {
-    stubApi([conv('c1')], { '/me/cover': { canHandOver: true, away: null, covering: [] } })
+describe('shift handover is one action in the list header (no dates)', () => {
+  it('is offered once, in the header, to a supervisor', async () => {
+    stubApi([conv('c1')], { '/org/shift-handovers': [] })
     renderChat()
-    const away = await screen.findByRole('button', { name: "I'm away" })
-    expect(screen.getAllByRole('button', { name: "I'm away" })).toHaveLength(1)
-    expect(away.closest('.workspace__title-row')).not.toBeNull()
-    expect(away).toHaveAttribute('title', "I'm away")
+    const open = await screen.findByRole('button', { name: 'Hand over chats' })
+    expect(screen.getAllByRole('button', { name: 'Hand over chats' })).toHaveLength(1)
+    expect(open.closest('.workspace__title-row')).not.toBeNull()
+    // the old dated "I'm away" action is gone
+    expect(screen.queryByRole('button', { name: "I'm away" })).not.toBeInTheDocument()
   })
 
-  it('is absent when the server does not offer it', async () => {
-    stubApi([conv('c1')], { '/me/cover': { canHandOver: false, away: null, covering: [] } })
+  it('the supervisor sees who holds her chats, with a one-click way back, and no date', async () => {
+    stubApi([conv('c1')], {
+      '/org/shift-handovers': [{ id: 'h1', primaryStaffId: 'staff_a', primaryName: 'Me', substituteStaffId: 's2', substituteName: 'Maryam', createdByName: 'Me', createdAt: '2026-12-08T10:00:00.000Z' }],
+    })
     renderChat()
-    await screen.findByText('Group c1')
-    expect(screen.queryByRole('button', { name: "I'm away" })).not.toBeInTheDocument()
+    const banner = await screen.findByTestId('handover-mine')
+    expect(banner).toHaveTextContent('Maryam holds your chats.')
+    expect(banner).not.toHaveTextContent(/until|\d{4}/)
+    expect(within(banner).getByRole('button', { name: 'Take my chats back' })).toBeInTheDocument()
+  })
+
+  it('the substitute sees whose chats she holds', async () => {
+    stubApi([conv('c1')], {
+      '/org/shift-handovers': [{ id: 'h1', primaryStaffId: 'sup-1', primaryName: 'Noor', substituteStaffId: 'staff_a', substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }],
+    })
+    renderChat()
+    expect(await screen.findByTestId('handover-holding')).toHaveTextContent("You are holding Noor's chats.")
+    expect(screen.queryByTestId('handover-mine')).not.toBeInTheDocument()
   })
 })
 

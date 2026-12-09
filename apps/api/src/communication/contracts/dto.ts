@@ -75,9 +75,9 @@ export interface MessageDto {
   onBehalfMode: string | null;
 
   /**
-   * PD-61: who REALLY wrote it, only when someone substituted for the named author, and only for a staff
-   * viewer. Parents and teachers never receive the field's value (it is null for them), so the mobile
-   * contract is unchanged. `authorId`/`authorDisplayName`/`authorAvatarUrl` above name the covered
+   * PD-61: who REALLY wrote it, only when someone substituted for the named author. Everyone inside gets it -- staff
+   * (the primary, the operations manager, the super admin) and the teacher of the chat; a parent never does (null),
+   * so the parent sees only the primary's name. `authorId`/`authorDisplayName`/`authorAvatarUrl` above name the covered
    * supervisor for everyone except the real sender, who sees herself.
    */
   sentBy?: { id: string; name: string | null } | null;
@@ -313,9 +313,8 @@ export interface ConversationDto {
   labels?: Array<{ id: string; name: string; color: string }>;
 
   /**
-   * PD-33: the supervisor here is away and their backup covers for them until
-   * `until` ("Amira is covering for Noura until 3 Nov"). Null when nobody is
-   * covering; absent when not computed. Every viewer of the conversation may
+   * PD-33: the supervisor here is away and their backup covers for them ("Amira is covering for Noura"; never a date --
+   * owner, 2026-12-08). Null when nobody is covering; absent when not computed. Every viewer of the conversation may
    * see it: the parent is told who answers.
    */
   cover?: ConversationCoverDto | null;
@@ -324,6 +323,18 @@ export interface ConversationDto {
    * (null/absent = no choice offered). Parents and teachers never receive it.
    */
   speakAs?: { supervisorId: string; supervisorName: string } | null;
+  /**
+   * Staff viewers, on a private chat they are not a member of: may THIS viewer write in it? (A supervisor's chat with a
+   * parent: the substitute, the PD-33 cover, a seated colleague, a department manager and the super admin: yes. A chat
+   * between two staff, or a teacher and staff: only its two members.) Absent = not computed, and the client keeps
+   * deciding from membership as before.
+   */
+  viewerMayWrite?: boolean;
+  /**
+   * Staff viewers: whose chat this is -- the supervisor who runs the group, or who holds the private chat with the parent.
+   * Null for a chat that is nobody's (a staff or teacher chat, a department room). The chat list groups by it.
+   */
+  supervisor?: { id: string; name: string } | null;
   /**
    * PD-36: people asked to step in who are not members -- the top of Group
    * Info, "Mentioned -- waiting". Computed by the detail route only.
@@ -336,8 +347,6 @@ export interface ConversationCoverDto {
   supervisorName: string;
   coverId: string;
   coverName: string;
-  /** ISO-8601: the cover ends (and the supervisor is back) at this moment. */
-  until: string;
 }
 
 export interface ConversationViewerStateDto {
@@ -487,6 +496,8 @@ export function toConversationDto(
     /** PD-33: the live cover, or null; omitted when not computed. */
     cover?: ConversationCoverDto | null;
     speakAs?: { supervisorId: string; supervisorName: string } | null;
+    viewerMayWrite?: boolean;
+    supervisor?: { id: string; name: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
   },
@@ -529,6 +540,8 @@ export function toConversationDto(
     ...(extra?.labels ? { labels: extra.labels } : {}),
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
+    ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
+    ...(extra?.supervisor !== undefined ? { supervisor: extra.supervisor } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };
 }
@@ -684,7 +697,7 @@ export function toMessageDto(
   avatarFor?: (author: Actor) => string | null,
   /** PD-37: who the viewer is and who counts as a reader; absent means `status: null`. */
   receiptView?: ReceiptView,
-  /** PD-61: a staff viewer is told who really sent a substituted message. */
+  /** PD-61: everyone inside (staff, the teacher) is told who really sent a substituted message; only a parent is not. */
   viewerIsStaff = false,
 ): MessageDto {
   const hidden = m.deletedForAll;

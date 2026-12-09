@@ -147,16 +147,29 @@ describe('canSend resolves the basis itself (no caller can forget it)', () => {
     expect(((await sendInGroup(superAdmin())) as { onBehalfMode: string }).onBehalfMode).toBe('assist');
   });
 
-  // ... but a PRIVATE direct chat between two other people is read by them, never written (owner, 2026-12-05).
-  it('a department manager and the super admin may READ a private direct chat but cannot write into it', async () => {
+  // ... and, since 2026-12-08, a PARENT-FACING private chat (a supervisor's direct with a parent) is writable by them too
+  // (own name, or the supervisor's by speakAs); a private chat with NO family (staff <-> staff, teacher <-> staff) stays
+  // answerable by its two members alone.
+  it('a department manager and the super admin may write in a parent-facing private chat (recorded as a step-in)', async () => {
     for (const who of [manager(), superAdmin()]) {
       const d = await send(who);
-      expect(d.allowed).toBe(false);
-      if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+      expect(d.allowed).toBe(true);
+      if (d.allowed) expect(d.onBehalfMode).toBe('assist');
     }
     // The responsible supervisor, and an active cover, still write in their own capacity.
     expect((await send(admin('sup'))).allowed).toBe(true);
     expect((await send(admin('bak', 'coverage'))).allowed).toBe(true);
+  });
+
+  it('...but never in a private chat with no family: only its two members, plainly or as an internal note', async () => {
+    const staffOnly = conversation({ familyId: null });
+    for (const who of [manager(), superAdmin(), admin('bak', 'coverage')]) {
+      for (const visibility of ['customer', 'internal']) {
+        const d = await authz.canSend(who, staffOnly, null, { visibility } as never, NOW);
+        expect(d.allowed).toBe(false);
+        if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+      }
+    }
   });
 
   it('an unrelated admin is refused before anything else runs', async () => {

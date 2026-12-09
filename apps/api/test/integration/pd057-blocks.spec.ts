@@ -473,7 +473,7 @@ describe('§6.4-2 and §6.4-3: calls', () => {
 });
 
 describe('§6.4-4: the blocked supervisor cannot open a direct conversation; covering staff are delivered', () => {
-  it('COMM.DIRECT_BLOCKED for the blocked supervisor; the manager covers in the group (not in the private chat) and is read', async () => {
+  it('COMM.DIRECT_BLOCKED for the blocked supervisor; the manager covers in the group and in the private chat, and is read', async () => {
     const f = family(5);
     const direct = f.directs[0]!;
     const supervisor = supervisorOf(direct.supervisorId);
@@ -483,12 +483,12 @@ describe('§6.4-4: the blocked supervisor cannot open a direct conversation; cov
     const refused = await (await as(supervisor.subject)).post('/conversations/direct', { withActorId: f.parent.id });
     expect({ status: refused.status, code: refused.code }).toEqual({ status: 403, code: CommErrorCode.DIRECT_BLOCKED });
 
-    // The manager does NOT write into the supervisor's private chat with the parent (a private chat is read by oversight,
-    // never written, 2026-12-05) ...
+    // The manager may write into the supervisor's private chat with the parent since 2026-12-08 (own name, or the
+    // supervisor's by choice): the block is the parent's against the SUPERVISOR, not against the academy ...
     const manager = await as(m.operationsManager.subject);
-    const refusedSend = await manager.post(`/conversations/${direct.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });
-    expect(refusedSend.status).toBe(403);
-    // ... the academy covers in the family's GROUP, in the manager's own name, and the parent is not cut off: it is
+    const privateSend = await manager.post(`/conversations/${direct.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });
+    expect(privateSend.status).toBe(201);
+    // ... and the academy covers in the family's GROUP, in the manager's own name, and the parent is not cut off: it is
     // delivered and read.
     const group = f.groups[0]!;
     const sent = await manager.post(`/conversations/${group.conversationId}/messages`, { body: 'The academy, covering.', clientMessageId: randomUUID() });

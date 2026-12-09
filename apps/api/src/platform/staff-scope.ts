@@ -33,6 +33,11 @@ export const StaffAccessBasis = {
    * moderation of others, no membership changes, no approvals.
    */
   SEATED: 'seated',
+  /**
+   * Shift handover: the substitute holding a primary supervisor's groups and parent chats. She reads and writes as a party
+   * but is NOT in charge: no moderation of others, no membership changes, no approvals (the same limits as SEATED).
+   */
+  HANDOVER: 'handover',
 } as const;
 export type StaffAccessBasis = (typeof StaffAccessBasis)[keyof typeof StaffAccessBasis];
 

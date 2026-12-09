@@ -1,4 +1,5 @@
 import { signActorAvatar } from '../profile/avatar-urls';
+import { responsibleSupervisors } from '../conversations/responsible-supervisor';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -52,7 +53,7 @@ import { buildReceiptView, isCountableReader, isDirectTeacherParent } from './re
 import { withOwedMakeups } from './owed-makeup';
 import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
-import { blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
+import { BLOCK_HIDEABLE_MESSAGE_TYPES, blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
 
 export interface AttachmentInput {
   kind: string;
@@ -446,11 +447,13 @@ export class MessageService {
           // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
           // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
           if (!displayAuthorId && input.speakAs === 'supervisor') {
+            // A substitute holding this chat chooses nothing: shown as the primary in a group, as herself in a private chat.
+            const held = await tx.$queryRaw<Array<{ id: string | null }>>`
+              SELECT chat.handover_primary(${actor.actorId}::uuid, ${conv.id}::uuid, now())::text AS id`;
+            if (held[0]?.id) throw new CommError(CommErrorCode.VALIDATION, 'a substitute is always shown as the supervisor she holds; there is no choice to make', 409);
             const may = this.authz.canSpeakAsSupervisor(actor);
             if (!may.allowed) throw new CommError(may.code, may.reason);
-            const resp = await tx.$queryRaw<Array<{ id: string | null }>>`
-              SELECT chat.conversation_responsible_supervisor(${conv.id}::uuid)::text AS id`;
-            const target = resp[0]?.id ?? null;
+            const target = (await responsibleSupervisors(tx, [conv.id])).get(conv.id) ?? null;
             if (!target) throw new CommError(CommErrorCode.VALIDATION, 'this conversation has no responsible supervisor to speak as', 409);
             // Speaking "as the supervisor" while being her is just speaking.
             if (target !== actor.actorId) displayAuthorId = target;
@@ -592,7 +595,7 @@ export class MessageService {
         await this.authorsFor([created]),
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
-        actor.kind === ActorKind.STAFF,
+        actor.kind !== ActorKind.CONTACT,
       );
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
@@ -723,7 +726,7 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
     const nextBefore =
@@ -1091,9 +1094,64 @@ export class MessageService {
   }
 
   async unreadCount(conversationId: string, actorId: string): Promise<number> {
+    const held = await this.heldUnread([conversationId], actorId);
+    if (held.has(conversationId)) return held.get(conversationId)!;
     return this.prisma.message.count({
       where: { conversationId, ...(await this.unreadWhere(actorId)) },
     });
+  }
+
+  /**
+   * Unread for chats UNDER A LIVE HANDOVER that this staff viewer reads without being a member: the substitute who holds
+   * them, and the operations manager (and the super admin) who oversee them. None of them has receipt rows (and none gets
+   * any: receipts feed authors' ticks), so the count comes from their own read position instead: messages other people
+   * wrote after the handover began and after what the viewer has read (conversation_participant_state.last_read_seq, which
+   * reading already advances for any reader). History before the handover is never unread. Only conversation messages count:
+   * not internal notes, not system lines, not what the viewer's blocks hide (staff never block, so that set is empty today).
+   * Members, and every chat not under a live handover, keep the receipt-based count and are untouched.
+   * The oversight roles are limited to the chats the caller has already authorised for them (the list / the open chat).
+   */
+  private async heldUnread(conversationIds: readonly string[], actorId: string): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (conversationIds.length === 0) return out;
+    const me = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
+    if (!me || !['admin', 'coverage', 'manager', 'super_admin'].includes(me.role)) return out;
+    const primaries = await responsibleSupervisors(this.prisma, conversationIds);
+    if (primaries.size === 0) return out;
+    const convIds = [...primaries.keys()];
+    const primaryIds = convIds.map((c) => primaries.get(c)!);
+    const blocked = [...(await blockedBy(this.prisma, actorId))];
+    const hideable = [...BLOCK_HIDEABLE_MESSAGE_TYPES];
+    const oversight = me.role === 'manager' || me.role === 'super_admin';
+    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; n: number }>>`
+      WITH pairs AS (
+        SELECT * FROM unnest(${convIds}::uuid[], ${primaryIds}::uuid[]) AS p(conversation_id, primary_id)
+      ), since AS (
+        SELECT p.conversation_id, min(h.created_at) AS since
+          FROM pairs p
+          JOIN chat.shift_handover h ON h.primary_staff_id = p.primary_id AND h.ended_at IS NULL
+         WHERE (h.substitute_staff_id = ${actorId}::uuid
+                AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id)
+            OR ${oversight}
+         GROUP BY p.conversation_id
+      )
+      SELECT s.conversation_id::text AS conversation_id, count(m.id)::int AS n
+        FROM since s
+        LEFT JOIN chat.conversation_participant_state ps ON ps.conversation_id = s.conversation_id AND ps.actor_id = ${actorId}::uuid
+        LEFT JOIN chat.message m ON m.conversation_id = s.conversation_id
+                                AND m.created_at > s.since
+                                AND m.seq > coalesce(ps.last_read_seq, 0)
+                                AND m.author_id IS DISTINCT FROM ${actorId}::uuid
+                                AND m.deleted_for_all = false
+                                AND m.visibility = 'customer'
+                                AND m.type <> 'system'
+                                AND NOT (m.author_id = ANY(${blocked}::uuid[]) AND m.type = ANY(${hideable}::text[]))
+                                AND NOT EXISTS (SELECT 1 FROM chat.message_hidden_for x WHERE x.message_id = m.id AND x.actor_id = ${actorId}::uuid)
+       WHERE NOT EXISTS (SELECT 1 FROM chat.conversation_member cm
+                          WHERE cm.conversation_id = s.conversation_id AND cm.actor_id = ${actorId}::uuid AND cm.left_at IS NULL)
+       GROUP BY s.conversation_id`;
+    for (const r of rows) out.set(r.conversation_id, r.n);
+    return out;
   }
 
   /**
@@ -1132,6 +1190,11 @@ export class MessageService {
     for (const row of rows) {
       if (row.conversationId) counts.set(row.conversationId, row._count._all);
     }
+    // A substitute's held chats: counted from her own read position (see heldUnread).
+    for (const [id, n] of await this.heldUnread(conversationIds, actorId)) {
+      if (n > 0) counts.set(id, n);
+      else counts.delete(id);
+    }
     return counts;
   }
 
@@ -1140,46 +1203,47 @@ export class MessageService {
   // -------------------------------------------------------------------
 
   /**
-   * PD-61: a reaction or a pin by a substitute is shown to everyone who is not staff as the covered supervisor's,
-   * exactly like her messages (staff see the real actor). Decided when read, from the substitution rows of the
-   * conversation: no column, and it holds after the substitution ends.
+   * A reaction or a pin by a substitute IN A GROUP is shown to everyone who is not staff as the primary supervisor's,
+   * exactly like her messages (staff see the real actor). In a private chat with a parent she acts under her own name, so
+   * nothing is aliased there. Decided when read, from the handover rows: no column, and it holds after the handover ends
+   * (each row carries its own window: from the handover's creation to its end).
    */
-  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number }>>> {
-    const out = new Map<string, Array<{ sub: string; main: string; from: number }>>();
+  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number; to: number }>>> {
+    const out = new Map<string, Array<{ sub: string; main: string; from: number; to: number }>>();
     if (conversationIds.length === 0) return out;
-    const rows = await this.prisma.groupSubstitution.findMany({
-      where: { conversationId: { in: [...conversationIds] } },
-      select: { conversationId: true, substituteStaffId: true, mainStaffId: true, startsAt: true },
-    });
-    for (const r of rows) {
-      const list = out.get(r.conversationId) ?? [];
-      list.push({ sub: r.substituteStaffId, main: r.mainStaffId, from: r.startsAt.getTime() });
-      out.set(r.conversationId, list);
-    }
-    // The covered supervisor's own private conversations with parents (the substitute answers inside them).
-    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number }>>`
-      SELECT c.id::text AS conversation_id, gs.substitute_staff_id::text AS sub, gs.main_staff_id::text AS main,
-             (extract(epoch FROM gs.starts_at) * 1000)::float8 AS from_ms
+    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
+      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
+             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
+             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
+        FROM chat.conversation c
+        JOIN chat.shift_handover h ON h.primary_staff_id = chat.conversation_responsible_supervisor(c.id)
+       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
+    // The primary's private chats with parents: the substitute is shown as the primary there too.
+    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
+      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
+             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
+             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
         FROM chat.conversation c
         JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
-        JOIN chat.group_substitution gs ON gs.main_staff_id = cm.actor_id
+        JOIN chat.shift_handover h ON h.primary_staff_id = cm.actor_id
        WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
-    for (const r of directs) {
+    for (const r of [...rows, ...directs]) {
       const list = out.get(r.conversation_id) ?? [];
-      list.push({ sub: r.sub, main: r.main, from: r.from_ms });
+      list.push({ sub: r.sub, main: r.main, from: r.from_ms, to: r.to_ms ?? Number.POSITIVE_INFINITY });
       out.set(r.conversation_id, list);
     }
     return out;
   }
 
-  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number }>>, conversationId: string, actorId: string, at: Date): string {
-    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= at.getTime()).sort((x, y) => y.from - x.from)[0];
+  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number; to: number }>>, conversationId: string, actorId: string, at: Date): string {
+    const t = at.getTime();
+    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= t && t <= x.to).sort((x, y) => y.from - x.from)[0];
     return hit ? hit.main : actorId;
   }
 
   /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
   private async aliasReactors(rows: ReadonlyArray<MessageWithRelations>, viewer: Actor): Promise<void> {
-    if (viewer.kind === ActorKind.STAFF) return;
+    if (viewer.kind !== ActorKind.CONTACT) return; // only the parent is masked: staff and the teacher see who reacted
     const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
     if (withReactions.length === 0) return;
     const map = await this.aliasMap([...new Set(withReactions.map((m) => m.conversationId as string))]);
@@ -1379,7 +1443,7 @@ export class MessageService {
     });
     const dtos = await this.dtosFor(rows, conv.id, actor);
     const byId = new Map(dtos.map((d) => [d.id, d]));
-    const aliases = actor.kind === ActorKind.STAFF ? new Map() : await this.aliasMap([conv.id]);
+    const aliases = actor.kind !== ActorKind.CONTACT ? new Map() : await this.aliasMap([conv.id]);
     return {
       pins: pins
         .filter((p) => byId.has(p.messageId))
@@ -1443,7 +1507,7 @@ export class MessageService {
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind === ActorKind.STAFF);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
   }
@@ -2102,7 +2166,7 @@ export class MessageService {
       await this.authorsFor([updated]),
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
-      actor.kind === ActorKind.STAFF,
+      actor.kind !== ActorKind.CONTACT,
     );
   }
 }

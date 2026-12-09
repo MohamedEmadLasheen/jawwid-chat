@@ -168,6 +168,8 @@ describe("the lifecycle a client can follow", () => {
       type: "direct",
       initiatorId: s.ownerId,
       initiatorName: expect.any(String),
+      initiatorRole: expect.any(String),
+      initiatorOfficialAcademy: false,
     });
   });
 
@@ -776,6 +778,8 @@ describe("10/11/12. routing is the security boundary", () => {
       "conversationId",
       "initiatorId",
       "initiatorName",
+      "initiatorOfficialAcademy",
+      "initiatorRole",
       "type",
     ]);
     // And no contact channel, ever (BR-2).

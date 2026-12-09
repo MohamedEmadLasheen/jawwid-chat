@@ -52,6 +52,27 @@ void main() {
       expect(incoming.initiatorName, 'teacher_t');
     });
 
+    test('call.incoming: role and the academy flag, and a payload without them (an older server) means "not the academy"', () {
+      final withBoth = decodeCallEvent(
+        CallEventNames.incoming,
+        _incoming(overrides: {'initiatorRole': 'admin', 'initiatorOfficialAcademy': true}),
+      )! as CallIncoming;
+      expect(withBoth.initiatorRole, 'admin');
+      expect(withBoth.initiatorOfficialAcademy, isTrue);
+
+      final bare = decodeCallEvent(CallEventNames.incoming, _incoming())! as CallIncoming;
+      expect(bare.initiatorRole, isNull);
+      expect(bare.initiatorOfficialAcademy, isFalse);
+
+      for (final wrong in <Object?>['true', 1, 'yes', null, false]) {
+        final e = decodeCallEvent(
+          CallEventNames.incoming,
+          _incoming(overrides: {'initiatorOfficialAcademy': wrong}),
+        )! as CallIncoming;
+        expect(e.initiatorOfficialAcademy, isFalse, reason: '$wrong');
+      }
+    });
+
     test('call.incoming carries the group flag', () {
       final event = decodeCallEvent(
         CallEventNames.incoming,

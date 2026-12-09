@@ -180,6 +180,7 @@ class Message {
     this.isPinned = false,
     this.isForwarded = false,
     this.isSentBySupport = false,
+    this.sentByName,
     this.editedAt,
     this.isInternal = false,
     this.mentions = const [],
@@ -252,6 +253,10 @@ class Message {
   /// `MessageDto.sentBySupport`). Shown to everyone as "Sent by support".
   final bool isSentBySupport;
 
+  /// A substitute wrote this under the covering supervisor's name (server `MessageDto.sentBy.name`). Sent only to people
+  /// inside the chat (the teacher, staff), never to a parent; shown as "name, covering for author".
+  final String? sentByName;
+
   /// When the author last edited it (server `MessageDto.editedAt`); null when
   /// never edited. [body] is already the edited wording. Shown as "Edited".
   final DateTime? editedAt;
@@ -312,6 +317,7 @@ class Message {
         isPinned: isPinned,
         isForwarded: isForwarded,
         isSentBySupport: isSentBySupport,
+        sentByName: sentByName,
         editedAt: editedAt,
         isInternal: isInternal,
         mentions: mentions,
@@ -358,6 +364,7 @@ class Message {
       isPinned: isPinned ?? this.isPinned,
       isForwarded: isForwarded,
       isSentBySupport: isSentBySupport,
+      sentByName: sentByName,
       editedAt: editedAt,
       isInternal: isInternal,
       mentions: mentions,

@@ -197,7 +197,7 @@ describe('3. what the parent and the backup see', () => {
 
     const list = await http(fam.parent.subject, 'GET', '/conversations');
     const row = (id: string) => list.json.conversations.find((x: { id: string }) => x.id === id);
-    const line = { supervisorId: primary().id, supervisorName: primary().name, coverId: backup().id, coverName: backup().name, until: c.json.endsAt };
+    const line = { supervisorId: primary().id, supervisorName: primary().name, coverId: backup().id, coverName: backup().name };
     expect(row(group).cover).toEqual(line);
     expect(row(direct).cover).toEqual(line);
     const detail = await http(fam.parent.subject, 'GET', `/conversations/${group}`);
@@ -206,6 +206,7 @@ describe('3. what the parent and the backup see', () => {
     const msgs = await http(fam.parent.subject, 'GET', `/conversations/${group}/messages`);
     const events = (msgs.json.messages ?? msgs.json.items ?? msgs.json).filter?.((x: { type: string }) => x.type === 'system') ?? [];
     expect(events.map((x: { systemEvent: { kind: string } }) => x.systemEvent.kind)).toContain('cover.started');
+    expect(events.find((x: { systemEvent: { kind: string } }) => x.systemEvent.kind === 'cover.started').systemEvent).not.toHaveProperty('until'); // no date, ever
 
     const backupList = await http(backup().subject, 'GET', '/conversations');
     const ids = new Set(backupList.json.conversations.map((x: { id: string }) => x.id));

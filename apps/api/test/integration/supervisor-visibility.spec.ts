@@ -44,7 +44,6 @@ import { LoggingPushProvider } from '@communication/notifications/push.provider'
 import { RelayRealtimePublisher } from '../../src/infra/realtime/relay.publisher';
 import { RealtimeRelay } from '../../src/infra/realtime/realtime-relay.service';
 import { listenForOutboxWake, OutboxPacer } from '@communication/outbox/outbox-wake';
-import { GroupSubstitutionService } from '../../src/org/group-substitution.service';
 import { toLastMessageDto } from '@communication/contracts/dto';
 import { messageAudience } from '@communication/outbox/message-audience';
 import { CommEvent } from '@communication/contracts/events';
@@ -105,7 +104,6 @@ const clients: Client[] = [];
 let gateway: RealtimeGateway;
 let messages: MessageService;
 let worker: OutboxWorker;
-let substitutions: GroupSubstitutionService;
 let conversations: ConversationService;
 let auth: AuthService;
 let io: Server;
@@ -209,7 +207,6 @@ beforeAll(async () => {
   gateway = new RealtimeGateway(authz, conversations, typing, presence, messages, auth, hub);
   const server = http.createServer();
   io = new Server(server, { transports: ['websocket'] });
-  substitutions = new GroupSubstitutionService(prisma, conversations, audit);
   worker = new OutboxWorker(prisma, new NotificationService(prisma, new TemplateService(prisma), new QuietHoursService(prisma), new AppConfigService(prisma), new LoggingPushProvider()), gateway as never, identity);
   gateway.server = io;
   gateway.afterInit();
