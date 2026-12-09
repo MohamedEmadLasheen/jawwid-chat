@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# CALLDIAG -- TEMPORARY. Build, install and capture the call-path diagnostics on a connected iPhone (development build).
+# CALLDIAG -- TEMPORARY, a local developer tool (not part of any store build: it lives outside scripts/mobile on purpose).
 #
-#   scripts/mobile/ios-call-diag.sh install          build (Profile) + install over the existing app
-#   scripts/mobile/ios-call-diag.sh capture [secs]   launch with CALL_DIAG=1, stream the device console for [secs] (default 150),
+#   scripts/dev/ios-call-diag.sh install          build (Profile) + install over the existing app
+#   scripts/dev/ios-call-diag.sh capture [secs]   launch with CALL_DIAG=1, stream the device console for [secs] (default 150),
 #                                                    then print every [CALLDIAG] line. Place ONE call while it runs.
 #
 # Needs the phone unlocked and connected by USB. DEVICE=<udid|name> overrides the first connected device. The production API
