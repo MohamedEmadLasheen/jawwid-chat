@@ -1,3 +1,4 @@
+import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from '../conversations/responsible-supervisor';
 import { Inject, Injectable, Optional } from '@nestjs/common';
@@ -444,6 +445,8 @@ export class MessageService {
           const sub = await tx.$queryRaw<Array<{ id: string | null }>>`
             SELECT chat.active_substitution(${actor.actorId}::uuid, ${conv.id}::uuid, now()) AS id`;
           displayAuthorId = sub[0]?.id ?? null;
+          // A live PD-33 cover is the same rule (owner, 2026-12-09): a family never learns a supervisor is covered.
+          if (!displayAuthorId) displayAuthorId = (await displayedAsPrimary(tx, conv.id, [actor.actorId])).get(actor.actorId) ?? null;
           // PD-61 part 1: management and supervisors may choose, per message, the responsible supervisor's name.
           // The real author is recorded in author_id regardless; staff views show it (MessageDto.sentBy).
           if (!displayAuthorId && input.speakAs === 'supervisor') {
@@ -757,6 +760,9 @@ export class MessageService {
 
     if (!this.authz.canReadInternal(actor)) {
       where.visibility = Visibility.CUSTOMER;
+      // A supervisor cover is never told to a family (owner, 2026-12-09). New lines are posted internal; this also hides
+      // the ones an earlier release posted as customer-visible, which a message that cannot be rewritten still is.
+      where.NOT = { type: MessageType.SYSTEM, body: { startsWith: COVER_LINE_PREFIX } };
     }
 
     where.hiddenFor = { none: { actorId: actor.actorId } };
@@ -1203,7 +1209,7 @@ export class MessageService {
   // -------------------------------------------------------------------
 
   /**
-   * A reaction or a pin by a substitute IN A GROUP is shown to everyone who is not staff as the primary supervisor's,
+   * A reaction or a pin by a substitute (a shift handover, or a PD-33 cover) IN A GROUP is shown to everyone who is not staff as the primary supervisor's,
    * exactly like her messages (staff see the real actor). In a private chat with a parent she acts under her own name, so
    * nothing is aliased there. Decided when read, from the handover rows: no column, and it holds after the handover ends
    * (each row carries its own window: from the handover's creation to its end).
@@ -1227,7 +1233,28 @@ export class MessageService {
         JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
         JOIN chat.shift_handover h ON h.primary_staff_id = cm.actor_id
        WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
-    for (const r of [...rows, ...directs]) {
+    // A PD-33 cover (owner, 2026-12-09): the backup is shown as the supervisor she covers, in every conversation of that
+    // supervisor, for the cover's own window -- the same rule, so a reaction or a pin made under a cover reads the same.
+    const covers = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
+      WITH ids AS (SELECT unnest(${[...conversationIds]}::uuid[]) AS id),
+           principals AS (
+             SELECT cm.conversation_id, cm.actor_id AS staff_id
+               FROM chat.conversation_member cm JOIN ids ON ids.id = cm.conversation_id
+              WHERE cm.left_at IS NULL AND cm.actor_kind = 'staff'
+             UNION
+             SELECT c.id, ls.supervisor_id
+               FROM chat.conversation c JOIN ids ON ids.id = c.id
+               JOIN chat.learner_supervision ls ON ls.learner_id = c.learner_id
+              WHERE c.type = 'student_group'
+             UNION
+             SELECT cl.conversation_id, ls.supervisor_id
+               FROM chat.conversation_learner cl JOIN ids ON ids.id = cl.conversation_id
+               JOIN chat.learner_supervision ls ON ls.learner_id = cl.learner_id)
+      SELECT p.conversation_id::text AS conversation_id, sc.backup_id::text AS sub, sc.primary_id::text AS main,
+             (extract(epoch FROM sc.starts_at) * 1000)::float8 AS from_ms,
+             (extract(epoch FROM coalesce(sc.ended_at, sc.ends_at)) * 1000)::float8 AS to_ms
+        FROM principals p JOIN chat.supervisor_cover sc ON sc.primary_id = p.staff_id`;
+    for (const r of [...rows, ...directs, ...covers]) {
       const list = out.get(r.conversation_id) ?? [];
       list.push({ sub: r.sub, main: r.main, from: r.from_ms, to: r.to_ms ?? Number.POSITIVE_INFINITY });
       out.set(r.conversation_id, list);
@@ -1258,7 +1285,8 @@ export class MessageService {
     if (actor.kind !== ActorKind.STAFF) return actor.actorId;
     const rows = await this.prisma.$queryRaw<Array<{ id: string | null }>>`
       SELECT chat.active_substitution(${actor.actorId}::uuid, ${conversationId}::uuid, now()) AS id`;
-    return rows[0]?.id ?? actor.actorId;
+    if (rows[0]?.id) return rows[0].id;
+    return (await displayedAsPrimary(this.prisma, conversationId, [actor.actorId])).get(actor.actorId) ?? actor.actorId;
   }
 
   async react(messageId: string, actorId: string, emoji: string): Promise<void> {
@@ -2020,6 +2048,9 @@ export class MessageService {
 
     // A message the actor may not see must look absent, not forbidden.
     if (message.visibility === Visibility.INTERNAL && !this.authz.canReadInternal(actor)) {
+      throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
+    }
+    if (isCoverLine(message) && !this.authz.canReadInternal(actor)) {
       throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
     }
     if (

@@ -187,26 +187,38 @@ describe('2. who may', () => {
   });
 });
 
-describe('3. what the parent and the backup see', () => {
-  it('the cover line on the parent\'s chats during the cover, null after; the system line in the messages', async () => {
+describe('3. what the parent and the backup see (the parent sees no cover at all)', () => {
+  it('OWNER DECISION 2026-12-09: a parent is told NOTHING of a cover (no field, no line, no name); staff see it, null after', async () => {
     const fam = m.families.find((f) => f.groups.some((x) => x.supervisorId === primary().id) && f.directs.some((d) => d.supervisorId === primary().id))!;
     const group = fam.groups.find((x) => x.supervisorId === primary().id)!.conversationId;
     const direct = fam.directs.find((d) => d.supervisorId === primary().id)!.conversationId;
     const c = await http(primary().subject, 'POST', '/org/covers', { supervisorId: primary().id, until: inHours(30) });
     expect(c.status).toBe(201);
 
+    // THE PARENT, over the real routes: the raw responses carry no cover, no line, and not the covering colleague.
     const list = await http(fam.parent.subject, 'GET', '/conversations');
     const row = (id: string) => list.json.conversations.find((x: { id: string }) => x.id === id);
-    const line = { supervisorId: primary().id, supervisorName: primary().name, coverId: backup().id, coverName: backup().name };
-    expect(row(group).cover).toEqual(line);
-    expect(row(direct).cover).toEqual(line);
+    expect(row(group).cover ?? null).toBeNull();
+    expect(row(direct).cover ?? null).toBeNull();
     const detail = await http(fam.parent.subject, 'GET', `/conversations/${group}`);
-    expect(detail.json.cover).toEqual(line);
-
+    expect(detail.json.cover ?? null).toBeNull();
     const msgs = await http(fam.parent.subject, 'GET', `/conversations/${group}/messages`);
-    const events = (msgs.json.messages ?? msgs.json.items ?? msgs.json).filter?.((x: { type: string }) => x.type === 'system') ?? [];
+    const parentWire = JSON.stringify([list.json, detail.json, msgs.json]);
+    expect(parentWire).not.toContain(backup().name);
+    expect(parentWire).not.toMatch(/cover\.(started|extended|ended)/);
+    expect(parentWire).not.toMatch(/covering/i);
+
+    // STAFF keep the truth: the supervisor, the backup -- header line and the system line in the chat (no date, ever).
+    const line = { supervisorId: primary().id, supervisorName: primary().name, coverId: backup().id, coverName: backup().name };
+    for (const who of [primary(), backup()]) {
+      const staffList = await http(who.subject, 'GET', '/conversations');
+      expect(staffList.json.conversations.find((x: { id: string }) => x.id === group).cover).toEqual(line);
+      expect((await http(who.subject, 'GET', `/conversations/${group}`)).json.cover).toEqual(line);
+    }
+    const staffMsgs = await http(primary().subject, 'GET', `/conversations/${group}/messages`);
+    const events = (staffMsgs.json.messages ?? staffMsgs.json.items ?? staffMsgs.json).filter?.((x: { type: string }) => x.type === 'system') ?? [];
     expect(events.map((x: { systemEvent: { kind: string } }) => x.systemEvent.kind)).toContain('cover.started');
-    expect(events.find((x: { systemEvent: { kind: string } }) => x.systemEvent.kind === 'cover.started').systemEvent).not.toHaveProperty('until'); // no date, ever
+    expect(events.find((x: { systemEvent: { kind: string } }) => x.systemEvent.kind === 'cover.started').systemEvent).not.toHaveProperty('until');
 
     const backupList = await http(backup().subject, 'GET', '/conversations');
     const ids = new Set(backupList.json.conversations.map((x: { id: string }) => x.id));
@@ -214,7 +226,9 @@ describe('3. what the parent and the backup see', () => {
 
     await http(primary().subject, 'POST', `/org/covers/${c.json.id}/end`);
     const after = await http(fam.parent.subject, 'GET', `/conversations/${group}`);
-    expect(after.json.cover).toBeNull();
+    expect(after.json.cover ?? null).toBeNull();
+    const afterMsgs = await http(fam.parent.subject, 'GET', `/conversations/${group}/messages`);
+    expect(JSON.stringify(afterMsgs.json)).not.toMatch(/cover\.(started|extended|ended)/);
     const backupAfter = await http(backup().subject, 'GET', '/conversations');
     expect(backupAfter.json.conversations.some((x: { id: string }) => x.id === group)).toBe(false);
   });

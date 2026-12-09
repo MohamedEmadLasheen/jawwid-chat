@@ -95,7 +95,7 @@ describe('the verified check on an incoming call', () => {
 });
 
 describe('a substitute calling a parent', () => {
-  it('is shown as herself on a call, while her messages keep showing the primary (both rules at once)', async () => {
+  it('the call event itself names her (staff recipients get it as is); her messages show the primary to a parent -- and a family recipient of the CALL is shown the primary too (family-cover-mask-calls.spec.ts)', async () => {
     const subId = '00000000-0000-4000-8000-0000000000a1';
     await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role)
       values ('${subId}'::uuid, (select organization_id from chat.staff where id = '${s.ownerId}'::uuid), 'Maryam Substitute', 'admin')`);

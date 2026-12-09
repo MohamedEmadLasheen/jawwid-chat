@@ -70,7 +70,7 @@ export class ConversationController {
       // A group's picture: its one child's photo (one query for the whole list).
       this.conversations.soleChildOf(rows.filter((c) => c.type !== 'direct')),
       // PD-33: which rows are under a live cover (one query for the whole list).
-      this.conversations.coversOf(ids),
+      this.conversations.coversFor(actor, ids),
       // PD-35: the staff viewer's visible seats (the "Joined" filter).
       actor.kind === 'staff' ? this.conversations.viewerSeats(ids, actor.actorId) : Promise.resolve(null),
       // PD-36: the viewer's own open or unseen mention per row (one query).
@@ -225,7 +225,7 @@ export class ConversationController {
       this.conversations.viewerStates([conversation.id], actor.actorId),
       this.messages.lastVisibleMessages([conversation.id], actor),
       conversation.type === 'direct' ? new Map() : this.conversations.soleChildOf([conversation]),
-      this.conversations.coversOf([conversation.id]),
+      this.conversations.coversFor(actor, [conversation.id]),
       actor.kind === 'staff' ? this.conversations.viewerSeats([conversation.id], actor.actorId) : Promise.resolve(null),
       this.mentions
         ? this.mentions.viewerMentions([conversation.id], actor.actorId)
