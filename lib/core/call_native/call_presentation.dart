@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../diagnostics/call_diag.dart'; // CALLDIAG
+
 /// What the person did on the system call screen, or what the system reported.
 ///
 /// These are INTENTIONS, not transitions. Nothing here says a call is ringing,
@@ -183,6 +185,7 @@ class PlatformCallPresentation implements CallPresentation {
     if (arguments is! Map) return null;
     final callId = arguments['callId'];
     if (callId is! String || callId.isEmpty) return null;
+    callDiag('dart.native_hand_off', callId: callId, note: '${call.method} conv=${arguments['conversationId'] ?? '-'}'); // CALLDIAG
     final conversationId = arguments['conversationId'];
 
     _actions.add(

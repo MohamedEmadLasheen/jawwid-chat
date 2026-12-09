@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/router.dart';
+import '../../../core/diagnostics/call_diag.dart'; // CALLDIAG
 import '../application/call_controller.dart';
 
 /// Puts a call on screen, wherever the user happens to be (W7).
@@ -41,6 +42,12 @@ class _CallPresenterState extends ConsumerState<CallPresenter> {
   bool _onScreen = false;
 
   @override
+  void initState() {
+    super.initState();
+    callDiag('app.presenter_ready', note: 'build=$kCallDiagBuild'); // CALLDIAG
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Reading the phase keeps the controller alive AND is the only thing this
     // needs: `isPresent` is false in exactly one state, `idle`.
@@ -49,6 +56,7 @@ class _CallPresenterState extends ConsumerState<CallPresenter> {
 
     if (present && !_onScreen) {
       _onScreen = true;
+      callDiag('presenter.push_call_screen', callId: ref.read(callControllerProvider).callId, note: 'phase=${phase.name}'); // CALLDIAG
       // After the frame: pushing a route during build is not allowed, and an
       // incoming call arrives whenever the server says so.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,6 +68,7 @@ class _CallPresenterState extends ConsumerState<CallPresenter> {
       });
     } else if (!present && _onScreen) {
       _onScreen = false;
+      callDiag('presenter.pop_call_screen'); // CALLDIAG
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final router = ref.read(routerProvider);
