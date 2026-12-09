@@ -350,16 +350,25 @@ No "is covering" line, no covering colleague's name, id, avatar or role, no badg
 admins (staff) and the teacher keep the truth. The substitute keeps full working access and staff still see it is her.
 
 **Where it is enforced (the API, never the UI):**
-- `conversation.cover` is not computed for a family viewer (`ConversationService.coversFor`).
+- `conversation.cover` is not computed for a family viewer (`ConversationService.coversFor`); `GET /me/cover` is refused to non-staff.
 - Cover announcement lines are posted `internal`, and `MessageService.visibilityFilter` also hides any earlier customer-visible
-  cover line (a message cannot be rewritten) from list, preview, pins, search and read-by-id.
-- `call.incoming` reaches a family recipient as the supervisor (id, name, role, academy flag); `call.accepted/declined`
-  carry the supervisor's id; staff recipients get the truth (`OutboxWorker.deliverCallEvent`). The call push shows only the
-  academy label, chosen from the displayed person.
-- Call history (per chat and per account) names the supervisor for a family viewer.
-- A covering colleague's messages, reactions' aliases and typing indicator show the supervisor, for a live PD-33 cover as
-  well as a PD-61 handover (`displayedAsPrimary`).
+  cover line (a message cannot be rewritten) from list, preview, pins, search and read-by-id; those old lines never raise a
+  family's unread badge either.
+- ONE resolver, `displayedAsPrimary(prisma, conversation, staff, at)` (`conversations/display-identity.ts`), says who a covering
+  colleague stands in for -- a shift handover or a PD-33 cover -- at a given moment. Everything below asks it.
+- A covering colleague's messages, typing indicator, reactions and pins show the supervisor (messages are stamped at send;
+  reactions and pins are aliased on read, with the window of the cover or handover they were made in; a family never sees the
+  supervisor and her colleague as two reactors).
+- **Messages written before the stamp existed are never rewritten.** A family's read masks them: a message written in coverage
+  mode with no display author is attributed through the same resolver at the message's own time. No migration, no backfill.
+- `call.incoming` reaches a family recipient as the supervisor (id, name, role, academy flag); `call.accepted/declined` carry the
+  supervisor's id; staff recipients get the truth (`OutboxWorker.deliverCallEvent`). The call push shows only the academy label,
+  chosen from the displayed person.
+- Inside the call: the name a covering colleague carries in the media room is the supervisor's (her identity stays her own, it
+  must be unique in the room); media-presence events reach a family as the supervisor and are announced once -- if the
+  supervisor is already in the room her colleague's arrival and departure are not announced to the family (`deliverPresence`).
+- Call history (per chat and per account) names the supervisor once for a family viewer.
 
-**Known limits.** `call.participant_joined/left` media-presence events keep their conversation-room routing and carry an
-opaque actor id (never a name). Seat lines ("X joined to support", PD-35) still name a seated colleague. Both are listed in
-the PD-33 hand-off for an owner decision.
+**Known limits.** Seat lines ("X joined to support", PD-35) still name a seated colleague: a seat is a visible choice, not a
+cover. The teacher no longer reads the cover lines (they are internal) but still sees the covering colleague as the real sender
+(`sentBy`). Everyone in a media room, staff included, reads the supervisor's name on a covering colleague's participant.

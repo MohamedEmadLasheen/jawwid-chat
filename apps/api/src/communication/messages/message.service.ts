@@ -715,6 +715,7 @@ export class MessageService {
     // ONE identity batch for the whole page, before the map. Resolving inside the
     // map would be one round trip per message -- the shape this whole change exists
     // to remove.
+    await this.maskCoverHistory(rows, actor);
     const authors = await this.authorsFor(rows);
     await this.aliasReactors(rows, actor);
     // The viewer's own stars and the conversation's pins on this page: two
@@ -802,6 +803,7 @@ export class MessageService {
     );
     // PD-57: a list row never previews what the viewer's block hides.
     const hidden = await this.hiddenByBlock(actor.actorId, found.filter((m): m is NonNullable<typeof m> => !!m));
+    await this.maskCoverHistory(found.filter((m): m is NonNullable<typeof m> => !!m), actor);
     for (const m of found) {
       if (m?.conversationId) out.set(m.conversationId, hidden.has(m.id) ? { ...m, body: null, hiddenByBlock: true } as typeof m : m);
     }
@@ -1085,7 +1087,10 @@ export class MessageService {
    * `GET /conversations/:id/messages/unread` cannot disagree.
    */
   private async unreadWhere(actorId: string): Promise<Prisma.MessageWhereInput> {
+    // A family is never shown a cover line, so an earlier release's (customer-visible, unrewritable) one never raises a badge.
+    const family = await this.prisma.contact.findUnique({ where: { id: actorId }, select: { id: true } });
     return {
+      ...(family ? { NOT: { type: MessageType.SYSTEM, body: { startsWith: COVER_LINE_PREFIX } } } : {}),
       // PD-57: what the viewer's block hides is never counted -- a badge is a signal of contact.
       ...notHiddenByBlock(await blockedBy(this.prisma, actorId)),
       deletedForAll: false,
@@ -1209,42 +1214,20 @@ export class MessageService {
   // -------------------------------------------------------------------
 
   /**
-   * A reaction or a pin by a substitute IN A GROUP is shown to everyone who is not staff as the primary supervisor's,
-   * exactly like her messages (staff see the real actor). In a private chat with a parent she acts under her own name, so
-   * nothing is aliased there. Decided when read, from the handover rows: no column, and it holds after the handover ends
-   * (each row carries its own window: from the handover's creation to its end).
+   * The id a PARENT is shown for a reaction or a pin: the supervisor a covering colleague stood in for AT THAT MOMENT
+   * (handover or cover, ended or not -- history keeps its mask), else the actor. Always the one resolver; only staff are
+   * ever asked about (a parent or a teacher never stands in for anyone).
    */
-  private async aliasMap(conversationIds: readonly string[]): Promise<Map<string, Array<{ sub: string; main: string; from: number; to: number }>>> {
-    const out = new Map<string, Array<{ sub: string; main: string; from: number; to: number }>>();
-    if (conversationIds.length === 0) return out;
-    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
-      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
-             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
-             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
-        FROM chat.conversation c
-        JOIN chat.shift_handover h ON h.primary_staff_id = chat.conversation_responsible_supervisor(c.id)
-       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type IN ('student_group', 'family_group')`;
-    // The primary's private chats with parents: the substitute is shown as the primary there too.
-    const directs = await this.prisma.$queryRaw<Array<{ conversation_id: string; sub: string; main: string; from_ms: number; to_ms: number | null }>>`
-      SELECT c.id::text AS conversation_id, h.substitute_staff_id::text AS sub, h.primary_staff_id::text AS main,
-             (extract(epoch FROM h.created_at) * 1000)::float8 AS from_ms,
-             (extract(epoch FROM h.ended_at) * 1000)::float8 AS to_ms
-        FROM chat.conversation c
-        JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff'
-        JOIN chat.shift_handover h ON h.primary_staff_id = cm.actor_id
-       WHERE c.id = ANY(${[...conversationIds]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NOT NULL`;
-    for (const r of [...rows, ...directs]) {
-      const list = out.get(r.conversation_id) ?? [];
-      list.push({ sub: r.sub, main: r.main, from: r.from_ms, to: r.to_ms ?? Number.POSITIVE_INFINITY });
-      out.set(r.conversation_id, list);
-    }
-    return out;
+  private async aliasStaffAt(conversationId: string, actorId: string, at: Date, staff: ReadonlySet<string>): Promise<string> {
+    if (!staff.has(actorId)) return actorId;
+    return (await displayedAsPrimary(this.prisma, conversationId, [actorId], at)).get(actorId) ?? actorId;
   }
 
-  private aliasOf(map: Map<string, Array<{ sub: string; main: string; from: number; to: number }>>, conversationId: string, actorId: string, at: Date): string {
-    const t = at.getTime();
-    const hit = (map.get(conversationId) ?? []).filter((x) => x.sub === actorId && x.from <= t && t <= x.to).sort((x, y) => y.from - x.from)[0];
-    return hit ? hit.main : actorId;
+  /** Which of these actor ids are staff (one query): the only ones a mask can apply to. */
+  private async staffAmong(ids: readonly string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.staff.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true } });
+    return new Set(rows.map((r) => r.id));
   }
 
   /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
@@ -1252,10 +1235,28 @@ export class MessageService {
     if (viewer.kind !== ActorKind.CONTACT) return; // only the parent is masked: staff and the teacher see who reacted
     const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
     if (withReactions.length === 0) return;
-    const map = await this.aliasMap([...new Set(withReactions.map((m) => m.conversationId as string))]);
-    if (map.size === 0) return;
+    const staff = await this.staffAmong(withReactions.flatMap((m) => (m.reactions ?? []).map((r) => r.actorId)));
+    if (staff.size === 0) return;
     for (const m of withReactions) {
-      m.reactions = (m.reactions ?? []).map((r) => ({ ...r, actorId: this.aliasOf(map, m.conversationId as string, r.actorId, r.createdAt) }));
+      const reactions = [];
+      for (const r of m.reactions ?? []) reactions.push({ ...r, actorId: await this.aliasStaffAt(m.conversationId as string, r.actorId, r.createdAt, staff) });
+      // The supervisor and a covering colleague are ONE person to a family: never two reactions by the same face.
+      m.reactions = reactions.filter((r, i, all) => all.findIndex((o) => o.actorId === r.actorId && o.emoji === r.emoji) === i);
+    }
+  }
+
+  /**
+   * Messages a covering colleague wrote BEFORE cover messages were stamped carry no display author, and the column cannot be
+   * rewritten (nothing in production is ever backfilled). A family's read applies the mask instead: for a message written
+   * in coverage mode with no display author, the resolver is asked who she stood in for at the message's own time.
+   * Messages stamped since are untouched.
+   */
+  private async maskCoverHistory(rows: ReadonlyArray<Message>, viewer: Actor): Promise<void> {
+    if (viewer.kind !== ActorKind.CONTACT) return;
+    for (const m of rows) {
+      if (m.authorType !== 'staff' || !m.authorId || m.displayAuthorId || m.onBehalfMode !== 'coverage' || !m.conversationId) continue;
+      const primary = (await displayedAsPrimary(this.prisma, m.conversationId, [m.authorId], m.createdAt)).get(m.authorId);
+      if (primary) (m as { displayAuthorId: string | null }).displayAuthorId = primary;
     }
   }
 
@@ -1450,12 +1451,13 @@ export class MessageService {
     });
     const dtos = await this.dtosFor(rows, conv.id, actor);
     const byId = new Map(dtos.map((d) => [d.id, d]));
-    const aliases = actor.kind !== ActorKind.CONTACT ? new Map() : await this.aliasMap([conv.id]);
-    return {
-      pins: pins
-        .filter((p) => byId.has(p.messageId))
-        .map((p) => ({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: this.aliasOf(aliases, conv.id, p.pinnedBy, p.pinnedAt), message: { ...byId.get(p.messageId)!, pinned: true } })),
-    };
+    const staffPinners = actor.kind !== ActorKind.CONTACT ? new Set<string>() : await this.staffAmong(pins.map((p) => p.pinnedBy));
+    const shown: Array<{ pinnedAt: string; pinnedBy: string; message: MessageDto }> = [];
+    for (const p of pins) {
+      if (!byId.has(p.messageId)) continue;
+      shown.push({ pinnedAt: p.pinnedAt.toISOString(), pinnedBy: await this.aliasStaffAt(conv.id, p.pinnedBy, p.pinnedAt, staffPinners), message: { ...byId.get(p.messageId)!, pinned: true } });
+    }
+    return { pins: shown };
   }
 
   /**
@@ -1510,6 +1512,7 @@ export class MessageService {
     const rows = await withOwedMakeups(this.prisma, page);
     const hidden = await this.hiddenByBlock(actor.actorId, rows);
     const signed = await this.attachments.signUrlsForMessages(rows.filter((m) => !hidden.has(m.id)).map((m) => m.id), actor.actorId);
+    await this.maskCoverHistory(rows, actor);
     const authors = await this.authorsFor(rows);
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);

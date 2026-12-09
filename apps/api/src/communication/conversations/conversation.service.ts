@@ -785,6 +785,14 @@ export class ConversationService {
       SELECT c.id::text AS id FROM chat.conversation c
        WHERE c.id = ANY(${[...resp.keys()]}::uuid[]) AND chat.handover_primary(${actor.actorId}::uuid, c.id, now()) IS NOT NULL`;
     const skip = new Set(subbed.map((r) => r.id));
+    // A covering colleague (PD-33) has nothing to choose either: she is shown as the supervisor she stands in for.
+    const now = new Date();
+    const covering = await this.prisma.supervisorCover.findFirst({ where: { backupId: actor.actorId, endedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
+    if (covering) {
+      for (const id of resp.keys()) {
+        if (!skip.has(id) && (await displayedAsPrimary(this.prisma, id, [actor.actorId])).has(actor.actorId)) skip.add(id);
+      }
+    }
     const sups = [...new Set([...resp].filter(([id, sup]) => !skip.has(id) && sup !== actor.actorId).map(([, sup]) => sup))];
     if (sups.length === 0) return out;
     const names = new Map((await this.prisma.staff.findMany({ where: { id: { in: sups } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));

@@ -758,7 +758,9 @@ export class CallService {
       return this.media.issue({
         roomName: call.roomName,
         identity: actor.actorId,
-        name: actor.displayName,
+        // The name other people in the room are shown: a covering colleague carries the supervisor's (owner, 2026-12-09),
+        // so a family never reads a substitute's name on a call. The identity stays her own: it must be unique in the room.
+        name: await this.shownCallName(actor, call.conversationId),
         canPublish: !membership?.isSilent,
         ttlSeconds: ttl,
       });
@@ -1376,6 +1378,14 @@ export class CallService {
     if (primaries.size === 0) return { byCall, directory };
     const named = await this.identity.resolveActors([...primaries].map((actorId) => ({ actorId, actorKind: ActorKind.STAFF })));
     return { byCall, directory: new Map([...directory, ...named]) as ResolvedActors };
+  }
+
+  /** The name a participant carries in the media room: the supervisor she stands in for, else her own. */
+  private async shownCallName(actor: Actor, conversationId: string): Promise<string> {
+    if (actor.kind !== ActorKind.STAFF) return actor.displayName;
+    const primaryId = (await displayedAsPrimary(this.prisma, conversationId, [actor.actorId])).get(actor.actorId);
+    if (!primaryId) return actor.displayName;
+    return (await this.identity.resolveActor(primaryId))?.displayName ?? actor.displayName;
   }
 
   /** Call history. Scoped to conversations the actor may read. */

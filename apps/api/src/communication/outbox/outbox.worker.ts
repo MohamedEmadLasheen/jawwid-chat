@@ -333,7 +333,7 @@ export class OutboxWorker {
           );
           return;
         }
-        await this.realtime.toThread(conversationId, type, payload as never);
+        await this.deliverPresence(type, payload, conversationId);
         return;
       }
 
@@ -575,6 +575,27 @@ export class OutboxWorker {
   }
 
 
+
+  /**
+   * MEDIA PRESENCE, MASKED FOR A FAMILY (owner, 2026-12-09). Someone joining or leaving the call's media room is announced
+   * to the conversation by her actor id. When she is a covering colleague, a FAMILY member is told it is the supervisor she
+   * stands in for -- and told once: if the supervisor is already in the room, her colleague's arrival or departure is not
+   * announced to the family at all. Everyone else gets the event as it is.
+   */
+  private async deliverPresence(type: CommEventName, payload: Record<string, unknown>, conversationId: string): Promise<void> {
+    const actorId = payload.actorId;
+    const callId = payload.callId;
+    const shown = typeof actorId === 'string' ? (await displayedAsPrimary(this.prisma, conversationId, [actorId])).get(actorId) : undefined;
+    if (!shown || typeof callId !== 'string' || !this.realtime.toThreadAudience) {
+      await this.realtime.toThread(conversationId, type, payload as never);
+      return;
+    }
+    const family = (await this.prisma.conversationMember.findMany({ where: { conversationId, actorKind: 'contact', leftAt: null }, select: { actorId: true } })).map((m) => m.actorId);
+    await this.realtime.toThreadAudience(conversationId, type, payload as never, { exceptActors: family });
+    const supervisor = await this.prisma.callParticipant.findFirst({ where: { callId, actorId: shown }, select: { mediaJoinedAt: true, mediaLeftAt: true } });
+    const supervisorInRoom = !!supervisor?.mediaJoinedAt && !supervisor.mediaLeftAt;
+    if (family.length > 0 && !supervisorInRoom) await this.realtime.toUsers(family, type, { ...payload, actorId: shown } as never);
+  }
 
   /**
    * DELIVER A CALL EVENT, MASKED PER RECIPIENT (owner, 2026-12-09). A parent or a student never learns that a supervisor

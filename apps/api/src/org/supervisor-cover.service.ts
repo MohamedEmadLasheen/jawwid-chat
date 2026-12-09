@@ -158,6 +158,8 @@ export class SupervisorCoverService {
   /** The signed-in staff member's own state: may they hand over, are they away, whom do they cover. */
   async mine(actorId: string) {
     const actor = await this.conversations.requireActor(actorId);
+    // A staff screen: a parent or a teacher is never told whether a cover exists (owner, 2026-12-09).
+    if (actor.kind !== ActorKind.STAFF) throw new CommError(CommErrorCode.ORG_STRUCTURE_DENIED, 'only staff see cover state');
     const org = requireOrg(actor);
     const isPrimary = await this.isOperationsPrimary(org, actor.actorId);
     const away = await this.prisma.supervisorCover.findFirst({ where: { primaryId: actor.actorId, endedAt: null } });
