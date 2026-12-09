@@ -401,15 +401,15 @@ describe('8. start remains authoritative', () => {
 
 // -------------------------------------------------------------------------
 describe('the response says only what the client needs', () => {
-  it('exactly two fields, whatever the answer', async () => {
+  it('canCall and code, plus a callType only on a yes (PD-63); a refusal stays exactly two fields', async () => {
     const conversationId = await parentAdminConversation();
     const allowed = await controller.callCapability(s.parentId, conversationId);
     await revokeParentCapability();
     const denied = await controller.callCapability(s.parentId, conversationId);
 
-    for (const body of [allowed, denied]) {
-      expect(Object.keys(body).sort()).toEqual(['canCall', 'code']);
-    }
+    expect(Object.keys(allowed).sort()).toEqual(['callType', 'canCall', 'code']);
+    expect(allowed.callType).toBe('direct'); // the parent and the admin: two seats
+    expect(Object.keys(denied).sort()).toEqual(['canCall', 'code']);
   });
 
   it('no identifier, name or relationship detail reaches the caller', async () => {
