@@ -19,7 +19,7 @@ const superAdmin = admin('super-1', 'super_admin');
 const others = [{ actorId: 'teacher-1' }, { actorId: 'admin-1' }, { actorId: 'manager-9' }];
 
 describe('GROUP_CALL_CONVERSATION_TYPES', () => {
-  it('is the family-facing groups plus the trial group and the supervision conversation -- nothing else', () => {
+  it('is the family-facing groups plus the trial group, the supervision conversation and the department room -- nothing else', () => {
     expect([...GROUP_CALL_CONVERSATION_TYPES].sort()).toEqual(
       [
         ConversationType.STUDENT_GROUP,
@@ -27,6 +27,7 @@ describe('GROUP_CALL_CONVERSATION_TYPES', () => {
         ConversationType.FAMILY_GROUP,
         ConversationType.TRIAL_GROUP,
         ConversationType.TEACHER_SUPERVISION,
+        ConversationType.DEPARTMENT_ROOM,
       ].sort(),
     );
   });
@@ -38,26 +39,28 @@ describe('GROUP_CALL_CONVERSATION_TYPES', () => {
   });
 });
 
-describe('canStartCallAsParticipant -- the super admin seat', () => {
-  it.each([ConversationType.TRIAL_GROUP, ConversationType.TEACHER_SUPERVISION, ConversationType.STUDENT_GROUP])(
-    'ALLOWS the super admin in %s without being a participant',
-    (type) => {
-      expect(authz.canStartCallAsParticipant(superAdmin, others, { type }).allowed).toBe(true);
-    },
-  );
-
-  it('still REFUSES the super admin a direct call between two other people', () => {
-    const d = authz.canStartCallAsParticipant(superAdmin, others.slice(0, 2), { type: ConversationType.DIRECT });
-    expect(d).toEqual(expect.objectContaining({ allowed: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER }));
+describe('canStartCallAsParticipant -- a staff actor who may open the conversation is seated (PD-63)', () => {
+  it.each([
+    ConversationType.TRIAL_GROUP,
+    ConversationType.TEACHER_SUPERVISION,
+    ConversationType.STUDENT_GROUP,
+    ConversationType.DEPARTMENT_ROOM,
+    ConversationType.DIRECT,
+    ConversationType.OFFICIAL,
+  ])('ALLOWS the super admin, a manager and a supervisor in %s without being a participant', (type) => {
+    for (const actor of [superAdmin, manager('manager-2'), admin('admin-2', 'admin')]) {
+      expect(authz.canStartCallAsParticipant(actor, others, { type }).allowed).toBe(true);
+    }
   });
 
-  it.each([ConversationType.TRIAL_GROUP, ConversationType.TEACHER_SUPERVISION])(
-    'REFUSES a manager or a teacher who is not a participant of %s',
-    (type) => {
-      for (const actor of [manager('manager-2'), teacher('teacher-2')]) {
-        const d = authz.canStartCallAsParticipant(actor, others, { type });
-        expect(d).toEqual(expect.objectContaining({ allowed: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER }));
-      }
-    },
-  );
+  it('a participant is always allowed', () => {
+    expect(authz.canStartCallAsParticipant(teacher('teacher-1'), others, { type: ConversationType.DIRECT }).allowed).toBe(true);
+  });
+
+  it('a teacher or a parent who is not a participant is never seated: they call only where they are a member', () => {
+    for (const actor of [teacher('teacher-2'), { actorId: 'parent-2', kind: 'contact' as const }]) {
+      const d = authz.canStartCallAsParticipant(actor, others, { type: ConversationType.TRIAL_GROUP });
+      expect(d).toEqual(expect.objectContaining({ allowed: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER }));
+    }
+  });
 });

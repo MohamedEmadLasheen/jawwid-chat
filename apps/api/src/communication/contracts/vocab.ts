@@ -107,6 +107,8 @@ export const GROUP_CALL_CONVERSATION_TYPES: ReadonlySet<string> = new Set([
   ...GROUP_CONVERSATION_TYPES,
   ConversationType.TRIAL_GROUP,
   ConversationType.TEACHER_SUPERVISION,
+  // Owner, 2026-12-09: a department room has calls too, and it seats several people.
+  ConversationType.DEPARTMENT_ROOM,
 ]);
 export type ConversationType = (typeof ConversationType)[keyof typeof ConversationType];
 

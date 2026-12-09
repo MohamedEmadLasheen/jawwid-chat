@@ -1,3 +1,4 @@
+import { isGroup } from '@/features/chat/chatView'
 import { academyWallClockToIso, isoToAcademyWallClock } from '@/core/time/academyTime'
 import type { ChatConversation } from '@/features/chat/chatApi'
 import type { ChatCopy } from '@/features/chat/copy'
@@ -33,7 +34,8 @@ export function conversationLabel(c: ChatConversation, selfId: string | undefine
   return chat.kind[c.type] ?? c.type
 }
 
-export const isGroupConversation = (c: ChatConversation | undefined): boolean => !!c && c.type !== 'direct'
+/** One check on the conversation's kind for the whole app (the chat list, the thread's call button, the Calls page): chat/chatView `isGroup`. */
+export const isGroupConversation = (c: ChatConversation | undefined): boolean => !!c && isGroup(c)
 
 /**
  * Who placed the call, from THIS account's side. The history row names the

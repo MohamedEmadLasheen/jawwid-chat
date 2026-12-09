@@ -54,7 +54,7 @@ Conversation? conversationById(List<Conversation> all, String id) {
 /// A group, for the picker's split and the call screen's wording. The server
 /// decides what kind of call it actually is.
 bool isGroupConversation(Conversation c) =>
-    c.kind == ConversationKind.studentGroup || c.isTrialGroup;
+    c.kind.isGroupCall || c.isTrialGroup;
 
 /// The name a conversation is shown under, never empty.
 String conversationLabel(L10n l10n, Conversation c) {

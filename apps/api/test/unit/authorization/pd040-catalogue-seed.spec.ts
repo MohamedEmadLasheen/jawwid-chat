@@ -267,6 +267,13 @@ const LATER: readonly Later[] = [
       ['supervisor', 'teachers', 'materials.review'],
     ],
   },
+  {
+    // Owner 2026-12-09 (PD-63): calls in every conversation -- the finance, technical and academic roles hold calls.use.
+    migration: '20261209160000_chat_calls_every_staff_role.sql',
+    tag: 'calls',
+    permissions: [],
+    bundles: [['legacy_department', 'none', 'calls.use']],
+  },
 ];
 
 const laterKey = new Set(LATER.flatMap((l) => l.permissions));

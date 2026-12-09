@@ -600,12 +600,10 @@ export class CallService {
    * caller's business, which is why start() throws and callCapability()
    * reports.
    *
-   * It also decides the CALL TYPE, and refuses a direct call with more than
-   * two seats -- the rule chat.assert_call_br1 enforces at commit. Asked here,
-   * the capability answer and start() agree on it, and a conversation type
-   * that seats several people without being a group call is refused as
-   * COMM.INVALID_PARTICIPANTS instead of failing inside the database (found
-   * 2026-10-22 in teacher_supervision, before PD-19's second amendment).
+   * It also decides the CALL TYPE. A direct call has two seats (chat.assert_call_br1), so a call in a direct
+   * conversation that would seat a third person -- a substitute, a manager or the super admin who may open it but is
+   * not one of its two members (owner, 2026-12-09, PD-63) -- becomes a GROUP call with the extra seat instead of being
+   * refused. Asked here, the capability answer and start() agree on it.
    */
   private async decideInitiate(
     initiator: Actor,
@@ -615,17 +613,7 @@ export class CallService {
   ): Promise<{ decision: Decision; participantActors: Actor[]; callType: CallType }> {
     // PD-19 second amendment: the staff-only groups around a teacher (trial
     // group, supervision) seat several people, so their calls are group calls.
-    const callType = GROUP_CALL_CONVERSATION_TYPES.has(conv.type) ? CallType.GROUP : CallType.DIRECT;
-    // PD-35 B6: no calls in a department room yet, whatever its size -- a
-    // two-member room is not a direct call. Calls there are a later PD-19 decision.
-    if (conv.type === ConversationType.DEPARTMENT_ROOM) {
-      return {
-        decision: { allowed: false, code: CommErrorCode.CALL_NOT_IN_ROOM, reason: 'calls are not available in a department room' },
-        participantActors: [],
-        callType,
-      };
-    }
-
+    let callType: CallType = GROUP_CALL_CONVERSATION_TYPES.has(conv.type) ? CallType.GROUP : CallType.DIRECT;
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id, leftAt: null },
     });
@@ -662,31 +650,31 @@ export class CallService {
     );
     if (!decision.allowed) return { decision, participantActors, callType };
 
-    // D1 (ported from 33a347a, PD-A). Whoever starts a call must be ON it. The
-    // participants are the conversation's live members; since PD-8 a department
-    // manager, an ACTIVE backup or the super admin may SEND into a conversation
-    // they are not a member of -- and so, through canCall, could start a call
-    // that rings everyone else while the caller holds no seat in it: a phantom
-    // call. Starting a call is taking part in it, so it needs membership --
-    // except the super admin in a group (PD-19 amendments), who is given a seat
-    // on the call itself below.
+    // D1 (ported from 33a347a, PD-A): whoever starts a call is ON it. A live member already is; anyone else who may
+    // open the conversation (a substitute, a department manager, a seated supervisor, the super admin -- owner,
+    // 2026-12-09, PD-63) is given a seat on the call itself, never chat membership.
     const seat = this.authz.canStartCallAsParticipant(initiator, participantActors, conv);
-    if (seat.allowed && !participantActors.some((a) => a.actorId === initiator.actorId)) {
-      participantActors.push(initiator);
-    }
-    if (seat.allowed && callType === CallType.DIRECT && participantActors.length > 2) {
+    if (!seat.allowed) return { decision: seat, participantActors, callType };
+
+    // Someone has to be rung: a conversation with nobody else in it has no call.
+    if (!participantActors.some((a) => a.actorId !== initiator.actorId)) {
       return {
-        decision: { allowed: false, code: CommErrorCode.INVALID_PARTICIPANTS, reason: 'a direct call has exactly two participants' },
+        decision: { allowed: false, code: CommErrorCode.INVALID_PARTICIPANTS, reason: 'there is nobody else in this conversation to call' },
         participantActors,
         callType,
       };
     }
+    if (!participantActors.some((a) => a.actorId === initiator.actorId)) participantActors.push(initiator);
+
+    // chat.assert_call_br1: a DIRECT call has exactly two seats. A caller who is not one of the two (or any
+    // conversation that seats more than two without being a group kind) makes it a GROUP call: the same call, with the
+    // extra seat. The other side is rung and seated as in any group call.
+    if (callType === CallType.DIRECT && participantActors.length > 2) callType = CallType.GROUP;
+
     // OA-12: one learner per paid lesson call. Asked here, so callCapability
     // and start() agree.
-    if (seat.allowed) {
-      const refusal = await this.oneLearnerAtStart(conv, participantActors, now);
-      if (refusal) return { decision: refusal, participantActors, callType };
-    }
+    const refusal = await this.oneLearnerAtStart(conv, participantActors, now);
+    if (refusal) return { decision: refusal, participantActors, callType };
     return { decision: seat, participantActors, callType };
   }
 

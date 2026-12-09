@@ -45,6 +45,14 @@ enum ConversationKind {
       this == ConversationKind.teacherParentDirect ||
       this == ConversationKind.unknownDirect;
 
+  /// True when a call here is a GROUP call (the screen's wording, the picker's split): every group the wire maps onto
+  /// [studentGroup] -- a student group, a class group, a family group (PD-8), a trial group, a department room.
+  ///
+  /// The ONE check on the conversation's kind for the call label (PD-63): the thread's header button and the Calls tab
+  /// both ask it, so a family group is never labelled one-to-one. It is wording, not permission: the server decides
+  /// whether a call may start and of what type.
+  bool get isGroupCall => this == ConversationKind.studentGroup;
+
   static ConversationKind parse(String? raw) => switch (raw) {
         'jawwid_support' => ConversationKind.jawwidSupport,
         'student_group' => ConversationKind.studentGroup,

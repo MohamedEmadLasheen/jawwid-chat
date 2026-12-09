@@ -241,18 +241,17 @@ describe('3/4/5. a counterpart who is gone — what the policy ACTUALLY does', (
     });
   }
 
-  it('a call started to a departed admin has only the live participant', async () => {
-    // The consequence, stated plainly: the call exists and rings nobody.
+  it('a call to a departed admin is refused: nobody else in the conversation is there to ring (PD-63)', async () => {
+    // Owner, 2026-12-09: a call needs at least one other person to ring. It used to be created and ring nobody.
     const conversationId = await parentAdminConversation();
     await g.prisma.staff.update({
       where: { id: s.ownerId },
       data: { leftAt: new Date() },
     });
 
-    const { callId } = await g.calls.start(conversationId, s.parentId);
-    const participants = await g.prisma.callParticipant.findMany({ where: { callId } });
-
-    expect(participants.map((p) => p.actorId)).toEqual([s.parentId]);
+    expect(await g.calls.callCapability(conversationId, s.parentId)).toEqual({ canCall: false, code: CommErrorCode.INVALID_PARTICIPANTS });
+    await expect(g.calls.start(conversationId, s.parentId)).rejects.toMatchObject({ code: CommErrorCode.INVALID_PARTICIPANTS });
+    expect(await g.prisma.call.count()).toBe(0);
   });
 
   // Cross-organization is NOT asserted here. `chat.teacher.organization_id`

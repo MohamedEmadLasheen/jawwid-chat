@@ -1715,7 +1715,7 @@ class _CallAction extends ConsumerWidget {
         ref.read(callControllerProvider.notifier).start(
               conversationId: conversationId,
               peerLabel: title,
-              isGroup: kind == ConversationKind.studentGroup,
+              isGroup: kind.isGroupCall,
             ),
       ),
     );

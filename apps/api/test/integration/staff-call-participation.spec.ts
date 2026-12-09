@@ -65,21 +65,21 @@ async function superAdmin(): Promise<string> {
   return id;
 }
 
-describe('D1 -- whoever starts a call must be on it (no phantom calls)', () => {
-  it('the ACTIVE backup, the manager and the super admin send in the 1:1; none of them may start a call in it', async () => {
+describe('D1 -- whoever starts a call is ON it (no phantom calls); since PD-63 anyone who may open the chat is seated', () => {
+  it('the ACTIVE backup, the manager and the super admin call in the 1:1: a GROUP call with the extra seat, the two members rung', async () => {
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const owner = await superAdmin();
     for (const staff of [s.managerId, s.otherAdminId, owner]) {
-      // In scope: the ACTIVE backup, the manager and the super admin all write in a parent-facing private chat (the
-      // oversight roles since 2026-12-08, under their own name or the supervisor's by choice) ...
-      const sent = await g.messages.send({ conversationId: direct, senderId: staff, body: `from ${staff}`, clientMessageId: randomUUID() });
-      expect(sent.moderation).toBe('published');
-      // ...but a call they are not on is refused, and nothing is created or rung.
-      const before = await footprint();
-      expect(await refusal(g.calls.start(direct, staff))).toEqual({ code: CommErrorCode.NOT_CONVERSATION_MEMBER, status: 403 });
-      expect(await footprint()).toEqual(before);
-      // The advisory answers the same, so no client offers the button.
-      expect(await g.calls.callCapability(direct, staff)).toEqual({ canCall: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER });
+      expect(await g.calls.callCapability(direct, staff)).toEqual({ canCall: true, code: null });
+      const { callId } = await g.calls.start(direct, staff);
+      const call = await g.prisma.call.findUniqueOrThrow({ where: { id: callId } });
+      // A direct call has two seats; this one has three, so it is a group call (chat.assert_call_br1 still holds).
+      expect(call.type).toBe('group');
+      const seats = (await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId);
+      expect(seats.sort()).toEqual([s.ownerId, s.parentId, staff].sort());
+      // The seat is on the call, never chat membership.
+      expect(await g.prisma.conversationMember.count({ where: { conversationId: direct, actorId: staff } })).toBe(0);
+      await g.calls.end(callId, staff);
     }
   });
 
@@ -121,21 +121,24 @@ describe('PD-19 amendment -- the super admin may start a GROUP call without bein
     expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).status).toBe('active');
   });
 
-  it('a 1:1 between two other people stays refused for the super admin -- a direct call has two seats', async () => {
+  it('a 1:1 between two other people is callable by the super admin: a group call, seat on the call only', async () => {
     const owner = await superAdmin();
-    expect(await refusal(g.calls.start(direct, owner))).toEqual({ code: CommErrorCode.NOT_CONVERSATION_MEMBER, status: 403 });
-    expect(await g.calls.callCapability(direct, owner)).toEqual({ canCall: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER });
+    expect(await g.calls.callCapability(direct, owner)).toEqual({ canCall: true, code: null });
+    const { callId } = await g.calls.start(direct, owner);
+    expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
   });
 
-  it('the department manager and an ACTIVE backup are unchanged: no seat, no call, nothing written', async () => {
+  it('the department manager and an ACTIVE backup in a Student Group: seated on the call, nothing written to the chat', async () => {
     const group = await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId);
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
+    const membersBefore = await g.prisma.conversationMember.count({ where: { conversationId: group.id } });
     for (const staff of [s.managerId, s.otherAdminId]) {
-      const before = await footprint();
-      expect(await refusal(g.calls.start(group.id, staff))).toEqual({ code: CommErrorCode.NOT_CONVERSATION_MEMBER, status: 403 });
-      expect(await footprint()).toEqual(before);
-      expect(await g.calls.callCapability(group.id, staff)).toEqual({ canCall: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER });
+      expect(await g.calls.callCapability(group.id, staff)).toEqual({ canCall: true, code: null });
+      const { callId } = await g.calls.start(group.id, staff);
+      expect((await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId)).toContain(staff);
+      await g.calls.end(callId, staff);
     }
+    expect(await g.prisma.conversationMember.count({ where: { conversationId: group.id } })).toBe(membersBefore);
   });
 });
 

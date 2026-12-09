@@ -262,7 +262,8 @@ const BUNDLES: Readonly<Record<string, readonly PermissionKey[]>> = {
   'supervisor:teachers': [...CONVERSATION_STAFF, ...TEACHERS_MEMBER, 'lesson_audio.view', 'lesson_content.view', 'whiteboards.view'],
   'supervisor:sales': [...CONVERSATION_STAFF, ...SALES_MEMBER],
   'supervisor:none': [...CONVERSATION_STAFF],
-  'legacy_department:none': [],
+  // Owner, 2026-12-09: calls are for everyone who has a conversation; the department roles that complete tasks hold calls.use.
+  'legacy_department:none': k('calls.use'),
 };
 
 const ALL: ReadonlySet<string> = PERMISSION_KEYS;
