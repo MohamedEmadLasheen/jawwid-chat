@@ -458,6 +458,15 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
     expect(await screen.findByTestId('hit-supervisor')).toHaveTextContent('Noor Supervisor')
   })
 
+  it('the primary supervisor never sees the tab row, even though others hold her chats (and the handovers of other supervisors are not hers to see)', async () => {
+    // staff_a is the PRIMARY here: a substitute holds her chats; she holds nobody's.
+    stubApi(chats(), { '/org/shift-handovers': [{ id: 'h-me', primaryStaffId: 'staff_a', primaryName: 'Me', substituteStaffId: 'sub-1', substituteName: 'Maryam', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }] })
+    renderChat()
+    expect((await screen.findAllByText('Group of Noor Supervisor')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('sup-tabs')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
   it('a supervisor nobody covers gets no tab, and with no handover at all there is no row', async () => {
     stubApi(chats(), { '/org/shift-handovers': [] })
     renderChat()

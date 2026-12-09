@@ -353,3 +353,47 @@ describe('the chat list knows whose each chat is (supervisor tabs)', () => {
     expect(map.has(teacherChat)).toBe(false);
   });
 });
+
+describe('a primary supervisor reaches only her own chats, even while handovers are live (list, search, direct link, API)', () => {
+  it('Supervisor One (a primary) cannot list, open, read, search, write in or react in Supervisor Two\'s group or parent chat; and Supervisor Two\'s handover is not hers to see or end', async () => {
+    const group2 = (await conversations.ensureStudentGroup(ids.learner2, ids.staff2)).id;
+    const direct2 = (await conversations.getOrCreateDirect(ids.staff2, ids.parent3)).id;
+    await send(group2, ids.staff2, 'a secret-fees remark in the other supervisor\'s group');
+    await send(direct2, ids.parent3, 'a secret-fees question to the other supervisor');
+    // live handovers on BOTH supervisors, held by the same substitute
+    await startSubstitution();
+    const second = await handovers.start(ids.manager, { primaryStaffId: ids.staff2, substituteStaffId: ids.sub });
+    const mine = ids.staff;
+    // the list
+    const listed = (await conversations.listForActor(mine)).map((c) => c.id);
+    expect(listed).not.toContain(group2);
+    expect(listed).not.toContain(direct2);
+    expect(listed).toContain(parentDirect);
+    // a direct link / the detail route
+    await expect(conversations.readWithMembers(group2, mine)).rejects.toBeTruthy();
+    await expect(conversations.readWithMembers(direct2, mine)).rejects.toBeTruthy();
+    // the API: messages, pins, writing, reacting, read marker
+    for (const chat of [group2, direct2]) {
+      await expect(messages.list({ conversationId: chat, actorId: mine })).rejects.toBeTruthy();
+      await expect(messages.pins(chat, mine)).rejects.toBeTruthy();
+      await expect(send(chat, mine, 'let me in')).rejects.toBeTruthy();
+      await expect(send(chat, mine, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
+      await expect(send(chat, mine, 'as her', { speakAs: 'supervisor' })).rejects.toBeTruthy();
+      await expect(messages.markReadUpTo(chat, mine, '999')).rejects.toBeTruthy();
+    }
+    const theirs = await prisma.message.findFirstOrThrow({ where: { conversationId: group2, authorId: ids.staff2 } });
+    await expect(messages.react(theirs.id, mine, '👍')).rejects.toBeTruthy();
+    // search
+    const hits = await messages.searchAll({ actorId: mine, q: 'secret-fees' });
+    expect(JSON.stringify(hits)).not.toContain('secret-fees');
+    expect((await conversations.searchPeopleFor(mine, 'omar')).length).toBe(0);
+    // the tab row's source: she sees only handovers of HER chats; she cannot end or make one for the other supervisor
+    const seen = await handovers.list(mine);
+    expect(seen.map((h) => h.primaryStaffId)).toEqual([ids.staff]);
+    expect((await handovers.candidates(mine)).primaries.map((p) => p.id)).toEqual([ids.staff]);
+    await expect(handovers.end(mine, second.id)).rejects.toBeTruthy();
+    await expect(handovers.start(mine, { primaryStaffId: ids.staff2, substituteStaffId: ids.manager })).rejects.toBeTruthy();
+    // and the other supervisor's conversation DTO attribution never reaches her list
+    expect((await conversations.supervisorsOf(listed)).get(group2)).toBeUndefined();
+  });
+});
