@@ -11,6 +11,8 @@ export interface ReasonRef {
   labelAr: string;
   labelEn: string;
   requiresText: boolean;
+  /** Only a screen that names old records reads a retired reason; every list offers active ones. */
+  isActive?: boolean;
 }
 
 function invalid(reason: string) {
@@ -26,17 +28,17 @@ function invalid(reason: string) {
 export class LessonReasonService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private ref(r: { code: string; labelAr: string; labelEn: string; requiresText: boolean }): ReasonRef {
-    return { code: r.code, labelAr: r.labelAr, labelEn: r.labelEn, requiresText: r.requiresText };
+  private ref(r: { code: string; labelAr: string; labelEn: string; requiresText: boolean; isActive?: boolean }): ReasonRef {
+    return { code: r.code, labelAr: r.labelAr, labelEn: r.labelEn, requiresText: r.requiresText, ...(r.isActive === undefined ? {} : { isActive: r.isActive }) };
   }
 
   /** The active reasons of a kind and side, in their order (what a client offers). */
-  async list(kind: ReasonKind, side: ReasonSide, action?: string): Promise<ReasonRef[]> {
+  async list(kind: ReasonKind, side: ReasonSide, action?: string, includeInactive = false): Promise<ReasonRef[]> {
     const rows = await this.prisma.lessonReason.findMany({
-      where: { kind, side, isActive: true, ...(action ? { actions: { has: action } } : {}) },
+      where: { kind, side, ...(includeInactive ? {} : { isActive: true }), ...(action ? { actions: { has: action } } : {}) },
       orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
     });
-    return rows.map((r) => this.ref(r));
+    return rows.map((r) => (includeInactive ? this.ref(r) : this.ref({ ...r, isActive: undefined })));
   }
 
   /**
@@ -58,6 +60,14 @@ export class LessonReasonService {
   async pickOptional(kind: ReasonKind, side: ReasonSide, code: unknown, opts: { field: string; text: string | null }): Promise<ReasonRef | null> {
     if (code === undefined || code === null || code === '') return null;
     return this.pick(kind, side, code, opts);
+  }
+
+  /** Recorded reasons by code, active or retired -- for a screen listing many records at once. Unknown codes are left out. */
+  async findMany(kind: ReasonKind, side: ReasonSide, codes: Array<string | null | undefined>): Promise<Map<string, ReasonRef>> {
+    const wanted = [...new Set(codes.filter((c): c is string => !!c))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.prisma.lessonReason.findMany({ where: { kind, side, code: { in: wanted } } });
+    return new Map(rows.map((r) => [r.code, this.ref(r)]));
   }
 
   /** A recorded reason, active or retired -- for a card about a record that already carries it. Null when unknown. */

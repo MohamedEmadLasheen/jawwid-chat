@@ -159,6 +159,17 @@ describe('the reasons route', () => {
     expect((await http(parentSubject, 'GET', '/lesson-reasons?side=supervisor')).status).toBe(400);
     expect((await http(parentSubject, 'GET', '/lesson-reasons')).status).toBe(400);
   });
+
+  it('serves the supervisor\'s counting reasons, by action, for the Admin Web panel', async () => {
+    for (const action of ['count', 'not_count', 'rewrite']) {
+      const r = await http(parentSubject, 'GET', `/lesson-reasons?kind=counting&action=${action}`);
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ kind: 'counting', action });
+      expect(r.json.reasons.length).toBeGreaterThan(0);
+      for (const x of r.json.reasons) expect(x).toEqual({ code: expect.any(String), labelAr: expect.any(String), labelEn: expect.any(String), requiresText: expect.any(Boolean) });
+    }
+    expect((await http(parentSubject, 'GET', '/lesson-reasons?kind=counting&action=bogus')).status).toBe(400);
+  });
 });
 
 describe('the allowance: the first two apologies of a month are made up, the third consumes', () => {

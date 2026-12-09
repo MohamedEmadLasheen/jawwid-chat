@@ -18,6 +18,7 @@ import { chatCopyFor } from './copy'
 import { conversationName, isGroup, isMuted, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { GroupChildren } from '@/features/journey/GroupChildren'
+import { LessonPanel } from '@/features/lesson-panel/LessonPanel'
 import { journeyKeys } from '@/features/journey/api'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
@@ -158,6 +159,8 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       )}
 
       {/* A lesson group's children in full: course, weekly times, package, teacher; edited here. */}
+      {/* PD-63 stage 4: the supervisor's package and lessons; the server shows it to staff with authority over the child only. */}
+      {lessonGroup && <LessonPanel conversationId={c.id} />}
       {lessonGroup && <GroupChildren conversationId={c.id} />}
       {lessonGroup && <GroupSupervisor c={c} name={name} />}
       {lessonGroup && <GroupTeacher c={c} name={name} />}
