@@ -129,8 +129,11 @@ class _Identity extends StatelessWidget {
 
     // A direct incoming call shows who is CALLING -- the academy's own identity when the server says so, otherwise the
     // person herself, with her own role (never a mask: her voice is audible).
-    // A GROUP call from the academy account gets the same face (it was excluded here, so the academy's group calls drew a
-    // plain avatar and "Group call"); a group call from anybody else keeps the plain identity.
+    // DO NOT GATE THE ACADEMY FACE ON `!state.isGroup`. It was (`phase == incomingRinging && !state.isGroup`), and every call
+    // from the academy account into a group -- the usual case -- fell through to the plain avatar and "Group call", on iOS
+    // and Android alike. A flagged caller gets the face on a group call too; only a group call from anybody else keeps the
+    // plain identity. The test "a GROUP call from the academy account shows the same face..." in call_screen_test.dart
+    // fails if this condition is narrowed again.
     if (state.phase == CallUiPhase.incomingRinging && (!state.isGroup || state.peerOfficialAcademy)) {
       callDiag('screen.layout', callId: state.callId, name: state.peerLabel, role: state.peerRole, academy: state.peerOfficialAcademy, group: state.isGroup, note: state.peerOfficialAcademy ? 'academy-face' : 'person-face'); // CALLDIAG
       return Padding(
