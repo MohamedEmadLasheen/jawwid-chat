@@ -1,4 +1,4 @@
--- Rollback of 20261210130000_chat_handover_teacher_chats: a handover goes back to covering groups and parent chats only.
+-- Rollback of 20261210140000_chat_handover_teacher_chats: a handover goes back to covering groups and parent chats only.
 create or replace function chat.handover_primary(p_substitute uuid, p_conversation uuid, p_at timestamptz default now())
 returns uuid language sql stable as $$
   select h.primary_staff_id

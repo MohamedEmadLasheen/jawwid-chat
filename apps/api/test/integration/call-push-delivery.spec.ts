@@ -25,6 +25,7 @@ import type {
   PushProvider,
   PushResult,
 } from "@communication/notifications/push.provider";
+import { AppConfigService } from "@platform/app-config.service";
 import { Scenario, buildGraph, seed, truncate } from "./harness";
 
 jest.setTimeout(60_000);
@@ -337,7 +338,7 @@ describe("11/12. failure handling", () => {
     expect(token.isActive).toBe(false);
   });
 
-  it("12. a failed delivery is rescheduled, not lost", async () => {
+  it("12. a failed CALL push is not retried past its ring (PD-64): the smallest retry, 60 s, would ring a dead call", async () => {
     await device(s.parentId, "parent-voip", "ios", true);
     push.rejectAs = "error";
 
@@ -348,9 +349,35 @@ describe("11/12. failure handling", () => {
     const [n] = await g.prisma.notification.findMany({
       where: { recipientId: s.parentId },
     });
-    expect(n.status).toBe("scheduled");
-    expect(n.attempts).toBeGreaterThan(0);
-    expect(n.scheduledAt.getTime()).toBeGreaterThan(Date.now());
+    // Before PD-64 this was rescheduled with backoff, so a call that failed to send could ring a phone a minute after it ended.
+    expect(n.status).toBe("failed");
+    expect(n.attempts).toBe(1);
+  });
+
+  it("12b. a failed delivery inside a LONGER ring window is still rescheduled, not lost", async () => {
+    // chat.config is not truncated between tests: put back exactly what was there.
+    const before = await g.prisma.config.findUnique({ where: { key: "call.ring_timeout_seconds" } });
+    await g.prisma.config.upsert({ where: { key: "call.ring_timeout_seconds" }, create: { key: "call.ring_timeout_seconds", value: 300 }, update: { value: 300 } });
+    try {
+      // A service with its own (empty) config cache sees the longer window at once.
+      const longer = new NotificationService(g.prisma, g.templates, g.quietHours, new AppConfigService(g.prisma), push);
+      await device(s.parentId, "parent-voip", "ios", true);
+      push.rejectAs = "error";
+
+      await directCall();
+      await drainOutbox();
+      await longer.dispatchDue();
+
+      const [n] = await g.prisma.notification.findMany({
+        where: { recipientId: s.parentId },
+      });
+      expect(n.status).toBe("scheduled");
+      expect(n.attempts).toBeGreaterThan(0);
+      expect(n.scheduledAt.getTime()).toBeGreaterThan(Date.now());
+    } finally {
+      if (before) await g.prisma.config.update({ where: { key: "call.ring_timeout_seconds" }, data: { value: before.value as never } });
+      else await g.prisma.config.deleteMany({ where: { key: "call.ring_timeout_seconds" } });
+    }
   });
 });
 

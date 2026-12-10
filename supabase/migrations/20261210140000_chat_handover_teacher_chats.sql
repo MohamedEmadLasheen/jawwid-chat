@@ -3,7 +3,7 @@
 -- family whose other live member is a teacher), and loses them the moment it ends. Staff-to-staff private chats stay
 -- private to their two members, handover or not. The substitute in a teacher chat is NOT masked (the teacher is inside:
 -- DEC-22 shows the real sender to everyone but the family), so chat.active_substitution is narrowed to family chats.
--- Forward-only. Rollback: db/rollback/20261210130000_chat_handover_teacher_chats.down.sql.
+-- Forward-only. Rollback: db/rollback/20261210140000_chat_handover_teacher_chats.down.sql.
 
 -- 1. What the substitute holds: groups, the primary's chats with parents, and now her chats with teachers.
 create or replace function chat.handover_primary(p_substitute uuid, p_conversation uuid, p_at timestamptz default now())
