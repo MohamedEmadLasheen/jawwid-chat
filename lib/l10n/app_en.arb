@@ -1894,6 +1894,16 @@
   "@lockBannerOpenSubscriptions": {
     "description": "PD-30: the banner's button, a parent only."
   },
+  "packageClosedTitle": "This package is finished",
+  "@packageClosedTitle": {"description": "PD-63 stage 4: where a parent's composer was, when the package has no lessons left."},
+  "packageClosedRead": "You can still read every message, report and card in this group. Writing opens again when the package is renewed.",
+  "@packageClosedRead": {"description": "PD-63 stage 4: what still works."},
+  "packageClosedCovered": "{name}: {count} lessons, {from} to {to}",
+  "@packageClosedCovered": {"description": "PD-63 stage 4: what the finished package covered.", "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}, "from": {"type": "String"}, "to": {"type": "String"}}},
+  "packageClosedCoveredShort": "{name}: {count} lessons",
+  "@packageClosedCoveredShort": {"description": "PD-63 stage 4: the same, when the dates are not known.", "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "packageClosedHow": "To renew, open Packages and request the next one, or tell your supervisor. The group opens again by itself as soon as the renewal is recorded.",
+  "@packageClosedHow": {"description": "PD-63 stage 4: how to renew."},
   "reportLessonOf": "Lesson {number} of {total}",
   "@reportLessonOf": {
     "description": "PD-30: the report's lesson number within the child's subscription.",

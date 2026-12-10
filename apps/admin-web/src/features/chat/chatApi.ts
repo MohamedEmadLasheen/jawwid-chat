@@ -1,5 +1,5 @@
 import { api, download } from '@/core/api/client'
-import type { PaymentLock } from '@/features/subscriptions/api'
+import type { PackageClosure, PaymentLock } from '@/features/subscriptions/api'
 
 /**
  * The conversation API Admin Web chats through -- the SAME routes the parent
@@ -154,6 +154,8 @@ export interface ChatConversation {
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */
   paymentLock?: PaymentLock | null
+  /** PD-63 stage 4: the group's package has no lessons left (detail route only); null otherwise. */
+  packageClosure?: PackageClosure | null
 }
 
 export interface ChatCover {

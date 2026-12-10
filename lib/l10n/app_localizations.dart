@@ -5749,6 +5749,36 @@ abstract class L10n {
   /// **'Go to Packages'**
   String get lockBannerOpenSubscriptions;
 
+  /// PD-63 stage 4: where a parent's composer was, when the package has no lessons left.
+  ///
+  /// In en, this message translates to:
+  /// **'This package is finished'**
+  String get packageClosedTitle;
+
+  /// PD-63 stage 4: what still works.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still read every message, report and card in this group. Writing opens again when the package is renewed.'**
+  String get packageClosedRead;
+
+  /// PD-63 stage 4: what the finished package covered.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {count} lessons, {from} to {to}'**
+  String packageClosedCovered(String name, int count, String from, String to);
+
+  /// PD-63 stage 4: the same, when the dates are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {count} lessons'**
+  String packageClosedCoveredShort(String name, int count);
+
+  /// PD-63 stage 4: how to renew.
+  ///
+  /// In en, this message translates to:
+  /// **'To renew, open Packages and request the next one, or tell your supervisor. The group opens again by itself as soon as the renewal is recorded.'**
+  String get packageClosedHow;
+
   /// PD-30: the report's lesson number within the child's subscription.
   ///
   /// In en, this message translates to:

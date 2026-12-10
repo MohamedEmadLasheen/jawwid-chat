@@ -47,6 +47,10 @@ export interface PanelPackage {
   endsOn: string | null
   planMonths: number | null
   state: 'open' | 'grace' | 'locked'
+  /** No lessons left: the package is finished and needs renewing. */
+  finished?: boolean
+  /** The parent's group is actually closed (enforcement on); false when only finished. */
+  groupClosed?: boolean
 }
 
 export interface PanelChild {
@@ -67,6 +71,8 @@ export interface OverviewChild {
   lessonsIncluded: number | null
   lessonsLeft: number | null
   state: 'open' | 'grace' | 'locked'
+  finished?: boolean
+  groupClosed?: boolean
   apologiesThisMonth: number
   waiting: { noReport: number; pendingRulings: number; owedMakeups: number; total: number }
 }

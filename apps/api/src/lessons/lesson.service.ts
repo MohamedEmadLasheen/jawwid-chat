@@ -179,12 +179,20 @@ export class LessonService {
    * the lock; staff grant it rather than booking around it. Off with
    * SUBSCRIPTION_LOCK_ENFORCED.
    */
-  async assertMayBook(learnerId: string): Promise<void> {
+  async assertMayBook(learnerId: string, opts: { makeup?: boolean } = {}): Promise<void> {
     if (!this.locks?.enforced) return;
     if (await this.locks.isLocked(learnerId)) {
       throw new CommError(
         CommErrorCode.SUBSCRIPTION_LOCKED,
         'this child\'s lessons are paused until the subscription is renewed or the overdue instalment is paid',
+      );
+    }
+    // PD-63 stage 4: a package with no lessons left takes no NEW lesson. A make-up the academy owes (a lesson that did
+    // not count) is not a new lesson of the package and is still booked.
+    if (!opts.makeup && (await this.locks.packageClosedFor(learnerId))) {
+      throw new CommError(
+        CommErrorCode.PACKAGE_CLOSED,
+        'this child\'s package has no lessons left; renew it before booking a new lesson',
       );
     }
   }
@@ -221,7 +229,7 @@ export class LessonService {
       throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'learner not found');
     }
     if (!learner.teacherId) throw stateError('the learner has no assigned teacher');
-    await this.assertMayBook(learner.id);
+    await this.assertMayBook(learner.id, { makeup: makeupFor !== null && makeupFor !== undefined });
     const lang = await this.languageOf({ learner: { familyId: learner.familyId } });
 
     const lesson = await this.write(() =>

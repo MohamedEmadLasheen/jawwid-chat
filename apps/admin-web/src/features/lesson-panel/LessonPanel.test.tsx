@@ -80,6 +80,13 @@ describe('the panel in a conversation', () => {
     expect(row.textContent).not.toMatch(/apology_within_allowance|makeup_owed|illness/)
   })
 
+  it('a finished package says so, and whether the parent\'s group is closed', async () => {
+    panel = { canAct: true, children: [child({ package: { ...child().package!, lessonsLeft: 0, finished: true, groupClosed: true } })] }
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })
+    expect(await screen.findByTestId('package-finished')).toHaveTextContent('Package finished: waiting for renewal')
+    expect(screen.getByTestId('package-finished')).toHaveTextContent('but not write')
+  })
+
   it('without a package: says there is none yet', async () => {
     panel = { canAct: true, children: [child({ package: null, lessons: [] })] }
     renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })

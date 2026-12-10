@@ -16,6 +16,7 @@ import { MentionBanner } from './MentionBanner'
 import { MentionText } from './MentionText'
 import { chatCopyFor, systemText, type ChatCopy } from './copy'
 import { ChatComposer, type ComposerSend, type EditTarget, type ReplyTarget } from './ChatComposer'
+import { PackageClosedBanner } from '@/features/subscriptions/PackageClosedBanner'
 import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
 import { ForwardDialog } from './ForwardDialog'
 import { MessageInfoDialog, Ticks } from './receipts'
@@ -855,6 +856,7 @@ export function ChatThread({
 
       {/* PD-30: which child is locked and why; the chat stays open (amendment 2026-11-06). */}
       <PaymentLockBanner lock={details.data?.paymentLock} />
+      <PackageClosedBanner closure={details.data?.packageClosure} />
 
       {selecting ? (
         <div className="cw-select-bar" role="toolbar" aria-label={copy.selectedCount(selected.length)}>

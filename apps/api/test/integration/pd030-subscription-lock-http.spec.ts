@@ -396,9 +396,9 @@ describe('PD-30 over HTTP', () => {
     await report(teacher.subject, ids[4]!);
     expect(await access(child.id)).toMatchObject({ state: 'locked', reasons: ['balance'], balance: -2, graceLeft: 0 });
 
-    // The chat stays open (owner, 2026-11-06): the parent and the teacher write,
-    // react, delete for everyone and call in the group, exactly as staff do.
-    expect((await send(parent.subject, groupId)).status).toBe(201);
+    // The chat stays open for the teacher and staff (owner, 2026-11-06). PD-63 stage 4 (owner, 2026-12-10): a package with no
+    // lessons left is the one exception -- the PARENT reads the group but cannot post (package-close-pd063.spec.ts).
+    expect((await send(parent.subject, groupId)).code).toBe(CommErrorCode.PACKAGE_CLOSED);
     const teacherSent = await send(teacher.subject, groupId);
     expect(teacherSent.status).toBe(201);
     const staffSent = await send(supervisor.subject, groupId);
@@ -408,7 +408,8 @@ describe('PD-30 over HTTP', () => {
     expect((await http(teacher.subject, 'POST', `/conversations/${groupId}/messages/${staffSent.json.id}/reactions`, { emoji: '👍' })).status)
       .toBe(201);
     expect((await http(teacher.subject, 'DELETE', `/conversations/${groupId}/messages/${teacherSent.json.id}`)).status).toBeLessThan(300);
-    expect((await http(parent.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: true });
+    // A closed group is read-only for the parent, calls included (canCall asks canSend); the teacher still calls.
+    expect((await http(parent.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: false, code: CommErrorCode.PACKAGE_CLOSED });
     expect((await http(teacher.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: true });
     expect((await send(parent.subject, directId)).status).toBe(201);
 

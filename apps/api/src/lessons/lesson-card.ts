@@ -191,6 +191,18 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         : `⏸️ New lessons for ${learner} are paused for now. Lessons already booked go ahead, and this chat stays open.`;
     case CardKind.SUBSCRIPTION_UNLOCKED:
       return ar ? `▶️ عادت الحصص الجديدة لـ${learner} إلى الجدول.` : `▶️ New lessons for ${learner} are back on the schedule.`;
+    // PD-63 stage 4. Plain words, no code and no flag: what happened and what it means for the family. The group card is read
+    // by the teacher too, so it carries nothing financial.
+    case CardKind.PACKAGE_CLOSED:
+      return ar
+        ? `🔒 انتهت حصص باقة ${learner}. تبقى المحادثة للقراءة فقط للأسرة حتى تجديد الباقة، ولا تُحجز حصص جديدة.`
+        : `🔒 ${learner}'s package is finished. The family can read this group but not write in it until the package is renewed, and no new lessons are booked.`;
+    case CardKind.PACKAGE_REOPENED:
+      return ar ? `🔓 جُدِّدت باقة ${learner}، وعادت المحادثة مفتوحة.` : `🔓 ${learner}'s package was renewed and this group is open again.`;
+    case CardKind.PACKAGE_LAST_LESSON:
+      return ar
+        ? `⏳ بقيت حصة واحدة في باقة ${learner}. جدّدوا الباقة قبل ${String(p.renewByLabel ?? '')} حتى لا تتوقف المحادثة.`
+        : `⏳ One lesson is left in ${learner}'s package. Renew before ${String(p.renewByLabel ?? '')} so the group does not close.`;
     case CardKind.RENEWAL_REQUESTED:
       return ar ? `🔁 طلب ولي الأمر تجديد اشتراك ${learner}.` : `🔁 The parent asked to renew ${learner}'s subscription.`;
     default:

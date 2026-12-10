@@ -88,6 +88,7 @@ export function LessonPackagesPage() {
                     </td>
                     <td data-label={tx(P.colRemaining)} className="lpk-num">
                       {c.lessonsLeft === null ? '—' : countLabel(c.lessonsLeft, number(c.lessonsLeft), LESSONS, locale === 'ar' ? 'ar' : 'en')}
+                      {c.finished && <Badge tone="warn">{tx(P.finished)}</Badge>}
                     </td>
                     <td data-label={tx(P.colApologies)} className="lpk-num">
                       {allowance === null ? number(c.apologiesThisMonth) : tx(P.ofTotal, { used: number(c.apologiesThisMonth), max: number(allowance) })}

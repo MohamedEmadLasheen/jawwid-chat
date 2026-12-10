@@ -58,6 +58,7 @@ import 'message_actions.dart';
 import 'message_bubble.dart';
 import 'message_composer.dart';
 import 'message_info_sheet.dart';
+import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
 import 'swipe_to_reply.dart';
@@ -1282,6 +1283,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               onOpenSubscriptions: widget.onOpenSubscriptions,
             ),
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
+          // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
+          if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
+            PackageClosedPanel(closure: closure, onOpenSubscriptions: widget.onOpenSubscriptions)
+          else
           BlockedComposerGate(
             conversationId: widget.conversationId,
             kind: widget.conversation?.kind,

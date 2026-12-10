@@ -351,7 +351,30 @@ abstract final class WireMappers {
       // is what tells them apart, so it is not replaced by "Trial lessons".
       namedByServer: viewerRole == UserRole.sales,
       paymentLock: paymentLock(json['paymentLock']),
+      packageClosure: packageClosure(json['packageClosure']),
     );
+  }
+
+  /// PD-63 stage 4: `packageClosure` off `GET /conversations/:id`. Absent, null or not closed reads as open.
+  static PackageClosure? packageClosure(Object? raw) {
+    if (raw is! Map || raw['closed'] != true) return null;
+    DateTime? day(Object? v) {
+      final m = v is String ? RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(v) : null;
+      return m == null ? null : DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    }
+
+    final children = <ClosedPackage>[];
+    for (final c in (raw['children'] is List ? raw['children'] as List : const [])) {
+      if (c is! Map || c['id'] is! String) continue;
+      children.add(ClosedPackage(
+        id: c['id'] as String,
+        name: c['name'] is String ? c['name'] as String : '',
+        lessonsIncluded: c['lessonsIncluded'] is num ? (c['lessonsIncluded'] as num).toInt() : null,
+        startsOn: day(c['startsOn']),
+        endsOn: day(c['endsOn']),
+      ));
+    }
+    return PackageClosure(canWrite: raw['canWrite'] != false, canRenew: raw['canRenew'] == true, children: children);
   }
 
   /// PD-30: `paymentLock` off `GET /conversations/:id`. Absent, null or malformed reads

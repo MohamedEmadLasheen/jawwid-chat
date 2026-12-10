@@ -3422,6 +3422,27 @@ class L10nAr extends L10n {
   String get lockBannerOpenSubscriptions => 'عرض الباقات';
 
   @override
+  String get packageClosedTitle => 'انتهت هذه الباقة';
+
+  @override
+  String get packageClosedRead =>
+      'ما زال بإمكانكم قراءة كل الرسائل والتقارير والبطاقات في هذه المجموعة. تعود الكتابة بمجرد تجديد الباقة.';
+
+  @override
+  String packageClosedCovered(String name, int count, String from, String to) {
+    return '$name: $count حصة، من $from إلى $to';
+  }
+
+  @override
+  String packageClosedCoveredShort(String name, int count) {
+    return '$name: $count حصة';
+  }
+
+  @override
+  String get packageClosedHow =>
+      'للتجديد افتحوا «الباقات» واطلبوا الباقة التالية، أو أخبروا المشرف. تفتح المجموعة من جديد تلقائيًا فور تسجيل التجديد.';
+
+  @override
   String reportLessonOf(int number, int total) {
     return 'الحصة $number من $total';
   }
