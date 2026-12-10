@@ -49,7 +49,7 @@ const REQUEST_ROLE_ALLOWLIST: Record<string, string> = {
   // 20261026140000 (PD-30) -- the one lock answer, as the department head specified; a request
   // role learns only about a child of its own family, or (staff) of its own organization:
   learner_lesson_lock: "PD-30: is this child's lesson-taking locked for payment, scoped to the caller",
-  // 20261210130000 (PD-63 stage 4) -- scoped to the caller exactly as learner_lesson_lock is:
+  // 20261210150000 (PD-63 stage 4) -- scoped to the caller exactly as learner_lesson_lock is:
   learner_package_closed: "PD-63: has this child's package no lessons left, scoped to the caller",
   conversation_package_closed: "PD-63: is this group closed because every packaged child's package is finished (reads the scoped child answer)",
 };

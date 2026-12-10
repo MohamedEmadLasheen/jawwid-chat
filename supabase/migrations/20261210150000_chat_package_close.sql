@@ -20,7 +20,7 @@
 -- WHAT THIS DOES NOT TOUCH: lessons, messages, subscriptions, the ledger, chat.learner_access's columns, the PD-30 lock
 -- (chat.compute_learner_access / chat.learner_lesson_lock), the grace lessons, and the stored data of any child. Whether
 -- anything is refused or announced is the API's, behind SUBSCRIPTION_LOCK_ENFORCED; with it off the rows are recorded and
--- marked applied unseen. Rollback: db/rollback/20261210130000_chat_package_close.down.sql.
+-- marked applied unseen. Rollback: db/rollback/20261210150000_chat_package_close.down.sql.
 
 set local lock_timeout = '5s';
 

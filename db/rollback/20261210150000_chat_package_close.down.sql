@@ -1,4 +1,4 @@
--- Rollback of 20261210130000_chat_package_close: the access refresh as it was (PD-30), then the new objects.
+-- Rollback of 20261210150000_chat_package_close: the access refresh as it was (PD-30), then the new objects.
 -- Message cards already posted under the three new kinds keep their kind rows (a message references them), so the kinds
 -- stay; nothing about lessons, subscriptions or messages changes.
 set local lock_timeout = '5s';
