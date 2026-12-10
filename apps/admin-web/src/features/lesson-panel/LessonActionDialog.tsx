@@ -104,8 +104,8 @@ export function LessonActionDialog({
           aria-invalid={touched && missingNote}
           onChange={(e) => setNote(e.target.value)}
         />
-        <span className="ts-muted">{tx(action === 'rewrite' ? P.noteTeacher : P.noteFamily)}</span>
-        {touched && missingNote && <span className="field__error">{tx(P.noteRequired)}</span>}
+        <div className="ts-muted">{tx(action === 'rewrite' ? P.noteTeacher : P.noteFamily)}</div>
+        {touched && missingNote && <div className="field__error">{tx(P.noteRequired)}</div>}
       </div>
       {error ? <div className="banner banner--danger" role="alert">{panelErrorText(error, locale)}</div> : null}
     </Dialog>
