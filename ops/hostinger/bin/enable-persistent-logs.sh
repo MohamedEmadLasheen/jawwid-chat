@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PD-63: make the api and worker logs survive a deploy AND a reboot. Run ONCE, on the box, as root. Idempotent.
+# PD-64: make the api and worker logs survive a deploy AND a reboot. Run ONCE, on the box, as root. Idempotent.
 #
 # The compose file sends the api and worker logs to journald (logging driver `journald`, tag jawwid-api / jawwid-worker), which
 # keeps them across container recreations. This makes journald itself keep them on disk rather than in /run (lost at reboot),

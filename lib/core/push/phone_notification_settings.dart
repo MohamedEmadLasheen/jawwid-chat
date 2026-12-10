@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract interface class PhoneNotificationSettings {
   Future<bool> open();
 
-  /// PD-63: the CALL channel's own page (its sound and importance) on Android; the app's page where there is no channel.
+  /// PD-64: the CALL channel's own page (its sound and importance) on Android; the app's page where there is no channel.
   Future<bool> openCallChannel();
 }
 

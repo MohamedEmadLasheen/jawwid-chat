@@ -7,7 +7,7 @@
 --                           ringer, Do Not Disturb), refreshed at registration and every app start.
 -- No raw token and no person's name is stored: rows point at chat.device_token, and go with it (account erasure deletes the
 -- token, the cascade deletes these). Retention follows the notification delivery rows (notification.delivery_retention_days).
--- Forward-only. Rollback: db/rollback/20261210100000_chat_call_push_observability.down.sql.
+-- Forward-only. Rollback: db/rollback/20261210130000_chat_call_push_observability.down.sql.
 do $pre$
 begin
   if to_regclass('chat.device_token') is null or to_regclass('chat.notification') is null or to_regclass('chat.call') is null then

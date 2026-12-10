@@ -338,7 +338,7 @@ describe("11/12. failure handling", () => {
     expect(token.isActive).toBe(false);
   });
 
-  it("12. a failed CALL push is not retried past its ring (PD-63): the smallest retry, 60 s, would ring a dead call", async () => {
+  it("12. a failed CALL push is not retried past its ring (PD-64): the smallest retry, 60 s, would ring a dead call", async () => {
     await device(s.parentId, "parent-voip", "ios", true);
     push.rejectAs = "error";
 
@@ -349,7 +349,7 @@ describe("11/12. failure handling", () => {
     const [n] = await g.prisma.notification.findMany({
       where: { recipientId: s.parentId },
     });
-    // Before PD-63 this was rescheduled with backoff, so a call that failed to send could ring a phone a minute after it ended.
+    // Before PD-64 this was rescheduled with backoff, so a call that failed to send could ring a phone a minute after it ended.
     expect(n.status).toBe("failed");
     expect(n.attempts).toBe(1);
   });

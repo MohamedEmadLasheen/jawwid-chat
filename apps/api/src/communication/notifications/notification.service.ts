@@ -232,7 +232,7 @@ export class NotificationService {
       return false;
     }
 
-    // A CALL PUSH IS NEVER SENT AFTER ITS RING (PD-63). Past the window, or once the call is no longer ringing, a ring would
+    // A CALL PUSH IS NEVER SENT AFTER ITS RING (PD-64). Past the window, or once the call is no longer ringing, a ring would
     // only put a dead call on a lock screen: the push ends here, as failed, and is not retried.
     if (isCallNotification(n.eventType)) {
       const stale = await this.callPushIsStale(n);
@@ -361,7 +361,7 @@ export class NotificationService {
     // can never become a second delivery.
     const backoffMs = Math.min(2 ** n.attempts * 30_000, 30 * 60_000);
 
-    // A CALL IS NOT RETRIED PAST ITS RING WINDOW (PD-63): a retry that can only ring a call that has already ended is worse
+    // A CALL IS NOT RETRIED PAST ITS RING WINDOW (PD-64): a retry that can only ring a call that has already ended is worse
     // than none. This attempt was the last; the failure code stays the cause.
     if (isCallNotification(n.eventType) && retryWouldRingTooLate(n.createdAt, new Date(), backoffMs, await this.ringWindowSeconds())) {
       await this.prisma.notification.update({
@@ -415,7 +415,7 @@ export class NotificationService {
     platform: string;
     isVoip?: boolean;
     locale?: string;
-    /** What the phone says about itself (PD-63). Optional and lenient: telemetry never blocks a registration. */
+    /** What the phone says about itself (PD-64). Optional and lenient: telemetry never blocks a registration. */
     state?: DeviceState;
   }): Promise<void> {
     // The actor's own organization, SET EXPLICITLY (as auth.service.ts does for
@@ -492,7 +492,7 @@ export class NotificationService {
   }
 
   /**
-   * ONE ROW PER CALL PUSH PER DEVICE (PD-63): what the provider answered for this token. The notification keeps one status
+   * ONE ROW PER CALL PUSH PER DEVICE (PD-64): what the provider answered for this token. The notification keeps one status
    * for all of a person's devices; this is how a call that rang on one phone and not on the other can be told apart. Never
    * the token value, only the device row. A failure to record is logged and never stops a push.
    */
@@ -523,7 +523,7 @@ export class NotificationService {
   }
 
   /**
-   * THE PHONE'S OWN WORD about one call's ring (PD-63): it posted the ring, or it could not and why. Only a participant of
+   * THE PHONE'S OWN WORD about one call's ring (PD-64): it posted the ring, or it could not and why. Only a participant of
    * that call may report on it, from one of their OWN registered tokens; anything else is answered like an unknown call, so
    * the endpoint cannot be used to probe call ids or tokens. One row per call per device: a later report replaces an earlier
    * one (a ring re-posted after Android dropped it).

@@ -1,7 +1,7 @@
 package com.jawwid.jawwid_chat
 
 /**
- * WHAT THE PHONE SAYS ABOUT A CALL'S RING (PD-63), kept free of Android so the JVM tests (src/test) can pin it down.
+ * WHAT THE PHONE SAYS ABOUT A CALL'S RING (PD-64), kept free of Android so the JVM tests (src/test) can pin it down.
  *
  * The server records "sent" when FCM accepts a message. That says nothing about whether this phone showed anything, so the
  * app reports it: the ring was POSTED, or it could not be, with the reason. The words are the server's

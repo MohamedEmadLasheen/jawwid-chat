@@ -16,11 +16,11 @@ import 'push_tokens.dart';
 /// receive pushes, present a call, or take any part in the call lifecycle —
 /// those remain the server's and W7's.
 abstract interface class PushRegistrationApi {
-  /// [state] is what the phone says about itself (PD-63); older servers ignore it.
+  /// [state] is what the phone says about itself (PD-64); older servers ignore it.
   Future<void> register(PushToken token, {DevicePushState? state});
   Future<void> unregister(PushToken token);
 
-  /// The phone's word about one call's ring (PD-63): posted, or not and why.
+  /// The phone's word about one call's ring (PD-64): posted, or not and why.
   Future<void> reportRing(NativeRingReport report, {DevicePushState? state});
 }
 
@@ -148,7 +148,7 @@ class PushRegistrar {
     }
   }
 
-  /// PD-63: the native side drew (or could not draw) a call's ring. Reported to the server, best effort: a failure here
+  /// PD-64: the native side drew (or could not draw) a call's ring. Reported to the server, best effort: a failure here
   /// never touches the call and is not retried, because a late report about a finished call helps nobody.
   Future<void> _onRingReport(NativeRingReport report) async {
     try {

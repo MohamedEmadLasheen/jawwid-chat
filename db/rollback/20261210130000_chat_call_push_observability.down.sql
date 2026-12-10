@@ -1,7 +1,7 @@
--- Rollback of 20261210100000_chat_call_push_observability.sql: drops the two record tables and the reported device state.
+-- Rollback of 20261210130000_chat_call_push_observability.sql: drops the two record tables and the reported device state.
 -- Nothing else reads them; the API change that writes them is rolled back with it. DESTRUCTIVE for the records themselves.
 --
---   psql -v ON_ERROR_STOP=1 -1 "$DATABASE_URL" -f db/rollback/20261210100000_chat_call_push_observability.down.sql
+--   psql -v ON_ERROR_STOP=1 -1 "$DATABASE_URL" -f db/rollback/20261210130000_chat_call_push_observability.down.sql
 drop table if exists chat.call_ring_report;
 drop table if exists chat.push_attempt;
 alter table chat.device_token

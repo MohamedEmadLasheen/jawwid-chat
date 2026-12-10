@@ -1,0 +1,18 @@
+/* PD-63 stage 4: the supervisor's lesson panel and the cross-student list. Logical properties only, so RTL needs no override. */
+.lp { display: grid; gap: var(--space-3); }
+.lp-skeleton { display: grid; gap: var(--space-2); }
+.lp-child { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block-end: 1px solid var(--hairline-soft); }
+.lp-child__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.lp-apologies { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums lining-nums; }
+.lp-package { margin: 0; }
+.lp-empty { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px dashed var(--hairline); border-radius: var(--radius); font-size: var(--fs-sm); }
+.lp-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-block-size: 28rem; overflow-y: auto; border-block-start: 1px solid var(--hairline); }
+.lp-lesson { display: grid; gap: 3px; padding: 9px 0; border-block-end: 1px solid var(--hairline-soft); font-size: var(--fs-sm); }
+.lp-lesson__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.lp-when { font-weight: 500; }
+.lp-basis, .lp-reason, .lp-decision, .lp-position { color: var(--ink); overflow-wrap: anywhere; }
+.lp-position { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums lining-nums; }
+.lp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: 2px; }
+
+.lpk-wait { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.lpk-num { font-variant-numeric: tabular-nums lining-nums; }

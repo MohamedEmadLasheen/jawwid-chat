@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * WHAT THIS PHONE CAN DO ABOUT A CALL, read from the phone itself (PD-63). Reads only; nothing is changed and no permission is
+ * WHAT THIS PHONE CAN DO ABOUT A CALL, read from the phone itself (PD-64). Reads only; nothing is changed and no permission is
  * needed. Sent to the server at registration and on every app start, and read by the in-app banner.
  *
  * The words are the server's (`device-state.ts`). Nothing personal: versions, switches and levels.

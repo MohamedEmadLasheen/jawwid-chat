@@ -3,27 +3,14 @@
  * fixed reason category the family reads; the free-text reason stays with staff
  * and the lesson's teacher (PD-15). The pure parts, plus the make-up refreshes.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { EXCUSE_CATEGORIES } from '../../../src/communication/contracts/vocab';
-import { renderCardBody, excuseCategoryLabel } from '../../../src/lessons/lesson-card';
-import { LessonService, categoryAfterCorrection, excuseCategoryField, excuseCategoryFor, excuseOnCard } from '../../../src/lessons/lesson.service';
+import { renderCardBody } from '../../../src/lessons/lesson-card';
+import { LessonService, categoryAfterCorrection, reasonCodeField, excuseCategoryFor, excuseOnCard } from '../../../src/lessons/lesson.service';
 
 const base = { lessonId: 'l1', learnerName: 'Omar', teacherName: 'T', startsAt: '2026-11-02T15:00:00.000Z' };
 
-describe('the category list', () => {
-  it('is the one both columns of 20261030040000 check, and every code has EN and AR words', () => {
-    const sql = readFileSync(join(__dirname, '../../../../../supabase/migrations/20261030040000_chat_pd050_excuse_category.sql'), 'utf8');
-    const lists = [...sql.matchAll(/check \(excuse_category in \(([^)]*)\)\)/g)].map((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')));
-    expect(lists).toHaveLength(2);
-    for (const l of lists) expect(l).toEqual([...EXCUSE_CATEGORIES]);
-    for (const c of EXCUSE_CATEGORIES) {
-      expect(excuseCategoryLabel(c, false)).toBeTruthy();
-      expect(excuseCategoryLabel(c, true)).toMatch(/[؀-ۿ]/);
-    }
-    expect(excuseCategoryLabel('secret', false)).toBeNull();
-  });
-});
+const travel = { code: 'travel', labelAr: 'سفر', labelEn: 'Travel', requiresText: false };
+const illness = { code: 'illness', labelAr: 'مرض', labelEn: 'Illness', requiresText: false };
+const label = (r: typeof travel) => ({ reasonCategory: r.code, reasonLabelAr: r.labelAr, reasonLabelEn: r.labelEn });
 
 describe('who reads the category (department head review of #298)', () => {
   it('a family reads its own excuse\'s category, never a teacher\'s; staff and the teacher read both', () => {
@@ -51,48 +38,41 @@ describe('categoryAfterCorrection', () => {
   });
 });
 
-describe('the migration\'s guard', () => {
-  it('refuses a category without its outcome on INSERT as well as on UPDATE', () => {
-    const sql = readFileSync(join(__dirname, '../../../../../supabase/migrations/20261030040000_chat_pd050_excuse_category.sql'), 'utf8');
-    expect(sql).toMatch(/before insert or update of excuse_category on chat\.lesson\b/);
-    expect(sql).toMatch(/tg_op = 'INSERT'[\s\S]*new\.excuse_category is not null and new\.outcome is null[\s\S]*raise exception/);
-  });
-});
-
-describe('excuseCategoryField', () => {
-  it('takes a known code, treats absence as none, and refuses anything else', () => {
-    expect(excuseCategoryField({ reasonCategory: 'travel' })).toBe('travel');
-    expect(excuseCategoryField({})).toBeNull();
-    expect(excuseCategoryField({ reasonCategory: '' })).toBeNull();
-    expect(() => excuseCategoryField({ reasonCategory: 'hospital' })).toThrow(/reasonCategory/);
-    expect(() => excuseCategoryField({ reasonCategory: 3 })).toThrow(/reasonCategory/);
+describe('reasonCodeField', () => {
+  it('takes a code (either name), treats absence as none; which codes exist is the table\'s, not a list here', () => {
+    expect(reasonCodeField({ reasonCategory: 'travel' })).toBe('travel');
+    expect(reasonCodeField({ reasonCode: 'travel' })).toBe('travel');
+    expect(reasonCodeField({})).toBeNull();
+    expect(reasonCodeField({ reasonCategory: '' })).toBeNull();
+    expect(() => reasonCodeField({ reasonCategory: 3 })).toThrow(/reasonCategory/);
   });
 });
 
 describe('excuseOnCard', () => {
   it('a category keeps everyone\'s words off the card; without one, only the family\'s own words show', () => {
-    expect(excuseOnCard('illness', 'the child has a fever')).toEqual({ reasonCategory: 'illness' });
+    expect(excuseOnCard(illness, 'the child has a fever')).toEqual(label(illness));
     expect(excuseOnCard(null, 'travelling')).toEqual({ reason: 'travelling' });
     expect(excuseOnCard(null, null)).toEqual({});
   });
 });
 
 describe('the plain-text body', () => {
-  it('names the category on every excuse card, in both languages', () => {
-    expect(renderCardBody('lesson_apology', { ...base, timing: 'before_start', reasonCategory: 'travel' }, 'en')).toContain('Reason: Travel');
-    expect(renderCardBody('lesson_apology', { ...base, timing: 'after_start', reasonCategory: 'exams' }, 'ar')).toContain('السبب: امتحانات');
-    expect(renderCardBody('lesson_late_apology', { ...base, reasonCategory: 'emergency' }, 'ar')).toContain('ظرف طارئ');
-    expect(renderCardBody('lesson_ruling', { ...base, decision: 'excused', reasonCategory: 'other' }, 'en')).toContain('Reason: Other');
-    expect(renderCardBody('lesson_ruling', { ...base, decision: 'teacher_credited', reasonCategory: 'other' }, 'en')).not.toContain('Reason');
+  it('names the reason on every excuse card, in both languages, from the words the card carries', () => {
+    expect(renderCardBody('lesson_apology', { ...base, timing: 'before_start', ...label(travel) }, 'en')).toContain('Reason: Travel');
+    expect(renderCardBody('lesson_apology', { ...base, timing: 'after_start', ...label({ code: 'exams', labelAr: 'امتحانات', labelEn: 'Exams', requiresText: false }) }, 'ar')).toContain('السبب: امتحانات');
+    expect(renderCardBody('lesson_late_apology', { ...base, ...label({ code: 'emergency', labelAr: 'ظرف طارئ', labelEn: 'An emergency', requiresText: false }) }, 'ar')).toContain('ظرف طارئ');
+    expect(renderCardBody('lesson_ruling', { ...base, decision: 'excused', ...label({ code: 'other', labelAr: 'أخرى', labelEn: 'Other', requiresText: true }) }, 'en')).toContain('Reason: Other');
+    expect(renderCardBody('lesson_ruling', { ...base, decision: 'teacher_credited', ...label(illness) }, 'en')).not.toContain('Reason');
   });
 
   it('a teacher apology never names a category to the family, even if a payload carried one', () => {
-    expect(renderCardBody('lesson_teacher_apology', { ...base, reasonCategory: 'illness' }, 'en')).not.toContain('Illness');
-    expect(renderCardBody('lesson_teacher_apology', { ...base, reasonCategory: 'illness' }, 'ar')).not.toContain('مرض');
+    expect(renderCardBody('lesson_teacher_apology', { ...base, ...label(illness) }, 'en')).not.toContain('Illness');
+    expect(renderCardBody('lesson_teacher_apology', { ...base, ...label(illness) }, 'ar')).not.toContain('مرض');
   });
 
-  it('a card without a category reads exactly as before', () => {
+  it('a card without a reason reads exactly as before, and a bare code is never shown', () => {
     expect(renderCardBody('lesson_teacher_apology', base, 'en')).not.toContain('Reason');
+    expect(renderCardBody('lesson_apology', { ...base, timing: 'before_start', reasonCategory: 'travel' }, 'en')).not.toContain('travel');
   });
 });
 

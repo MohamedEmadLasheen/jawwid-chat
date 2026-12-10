@@ -536,7 +536,7 @@ model DeviceToken {
   lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  /// What the phone last reported about itself (PD-63): refreshed at registration and every app start.
+  /// What the phone last reported about itself (PD-64): refreshed at registration and every app start.
   appVersion            String?   @map("app_version")
   buildSha              String?   @map("build_sha")
   notificationsEnabled  Boolean?  @map("notifications_enabled")
@@ -551,7 +551,7 @@ model DeviceToken {
   @@schema("chat")
 }
 
-/// PD-63: one row per call push PER DEVICE TOKEN -- what the provider answered. SQL owns the DDL.
+/// PD-64: one row per call push PER DEVICE TOKEN -- what the provider answered. SQL owns the DDL.
 model PushAttempt {
   organizationId   String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id               String   @id @default(uuid()) @db.Uuid
@@ -571,7 +571,7 @@ model PushAttempt {
   @@schema("chat")
 }
 
-/// PD-63: what the phone says about one call's ring (posted, or not and why). One row per call per device.
+/// PD-64: what the phone says about one call's ring (posted, or not and why). One row per call per device.
 model CallRingReport {
   organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id             String    @id @default(uuid()) @db.Uuid
@@ -1463,6 +1463,8 @@ model Lesson {
   outcomeAt            DateTime?      @map("outcome_at") @db.Timestamptz
   /// PD-15: a student apology's `before_start` / `after_start`. Written by chat.guard_lesson only.
   apologyTiming        String?        @map("apology_timing")
+  /// PD-63 stage 3: why an absent lesson is the kind of absence it is (written with the outcome by the database).
+  absenceBasis         String?        @map("absence_basis")
   /// staff / contact (a make-up the family booked) / teacher (PD-15: a make-up the
   /// teacher booked) / system (materialized from a slot).
   createdByKind        String         @default("staff") @map("created_by_kind")
@@ -1485,6 +1487,7 @@ model Lesson {
   rulings      LessonRuling[]
   trialOutcome TrialOutcome?
   corrections  LessonCorrection[]
+  countDecisions LessonCountDecision[]
 
   @@map("lesson")
   @@schema("chat")
@@ -1560,6 +1563,44 @@ model LessonCorrection {
   txid           BigInt   @default(dbgenerated("txid_current()"))
 
   @@map("lesson_correction")
+  @@schema("chat")
+}
+
+/// PD-63: a supervisor's decision that a lesson counts or does not count (append-only). chat.lesson_counts reads the latest
+/// one made for the lesson's current outcome; the lesson row itself is never touched.
+model LessonCountDecision {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  lessonId       String   @map("lesson_id") @db.Uuid
+  lesson         Lesson   @relation(fields: [lessonId], references: [id])
+  decision       String
+  reasonCode     String   @map("reason_code")
+  reasonNote     String?  @map("reason_note")
+  /// The outcome the lesson had when this was decided (the database checks it against the lesson).
+  lessonOutcome  String   @map("lesson_outcome")
+  decidedBy      String   @map("decided_by") @db.Uuid
+  decidedAt      DateTime @default(now()) @map("decided_at") @db.Timestamptz
+
+  @@map("lesson_count_decision")
+  @@schema("chat")
+}
+
+/// PD-63 stage 2: the fixed reasons (absence side student/teacher, counting side supervisor). Retired, never deleted.
+model LessonReason {
+  id           String   @id @default(uuid()) @db.Uuid
+  kind         String
+  side         String
+  code         String
+  labelAr      String   @map("label_ar")
+  labelEn      String   @map("label_en")
+  requiresText Boolean  @default(false) @map("requires_text")
+  actions      String[]
+  isActive     Boolean  @default(true) @map("is_active")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([kind, side, code])
+  @@map("lesson_reason")
   @@schema("chat")
 }
 

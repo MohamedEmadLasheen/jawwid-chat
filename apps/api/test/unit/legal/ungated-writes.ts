@@ -128,6 +128,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /lessons': 'lesson scheduling and records kept by staff; not content families see as UGC',
   'POST /lessons/:id/cancel': 'lesson scheduling and records kept by staff; not content families see as UGC',
   'POST /lessons/:id/correction': 'lesson scheduling and records kept by staff; not content families see as UGC',
+  'POST /lessons/:id/counting': 'a supervisor decides whether a lesson counts (PD-63): a staff record, not content families author; the group card is system-written',
   'POST /lessons/:id/correction-requests': 'a teacher asks staff to correct a report; only staff read it',
   'POST /lessons/:id/late-excuse': 'lesson scheduling and records kept by staff; not content families see as UGC',
   'POST /lessons/:id/lateness': 'lesson scheduling and records kept by staff; not content families see as UGC',

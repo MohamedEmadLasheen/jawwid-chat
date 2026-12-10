@@ -73,11 +73,11 @@ abstract interface class PushTokens {
   /// stops ringing.
   Stream<PushToken> tokens();
 
-  /// What this phone can do about a call right now (PD-63): app version, notification permission, call channel, ringer, Do Not
+  /// What this phone can do about a call right now (PD-64): app version, notification permission, call channel, ringer, Do Not
   /// Disturb. Null where the platform has nothing to report (iOS, the web, a test) or cannot say.
   Future<DevicePushState?> deviceState();
 
-  /// The native side's word about a ring it drew (PD-63), including those that waited while the app was closed.
+  /// The native side's word about a ring it drew (PD-64), including those that waited while the app was closed.
   Stream<NativeRingReport> ringReports();
 }
 

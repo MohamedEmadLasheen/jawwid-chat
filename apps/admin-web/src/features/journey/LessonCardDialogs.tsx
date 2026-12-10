@@ -5,7 +5,8 @@ import type { MenuItem } from '@/shared/components/Menu'
 import { describeError } from '@/features/organization/copy'
 import { chatKeys } from '@/features/chat/chatApi'
 import { journeyApi, journeyKeys, type LessonTicket } from './api'
-import { EXCUSE_CATEGORIES, EXCUSE_CATEGORY_LABEL, J, formatLessonWhen, useJourneyCopy, type ExcuseCategory } from './copy'
+import { J, formatLessonWhen, useJourneyCopy } from './copy'
+import { reasonWords, useAbsenceReasons } from '@/features/lesson-panel/reasons'
 import { academyWallClockToIso, isoToAcademyWallClock } from '@/core/time/academyTime'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 
@@ -78,7 +79,9 @@ export function LessonCardDialog({
   const acts = new Set(chosen?.tickets.map((t) => t.ticket) ?? [])
   const [timing, setTiming] = useState<'before' | 'after' | ''>('')
   const [reason, setReason] = useState('')
-  const [category, setCategory] = useState<ExcuseCategory | ''>('')
+  const [category, setCategory] = useState('')
+  // PD-63: the reasons are the server's list for the side filing them, in the reader's language.
+  const reasonList = useAbsenceReasons(kind === 'teacher_excuse' ? 'teacher' : 'student', kind !== 'makeup')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [touched, setTouched] = useState(false)
@@ -198,16 +201,16 @@ export function LessonCardDialog({
               {/* PD-50: a student excuse's category is the family's to read; a teacher's is not. */}
               <span className="field__label" id={`${base}-category`}>{tx(kind === 'teacher_excuse' ? J.reasonStaffTeacher : J.reasonCategory)}</span>
               <div className="jr-chips" role="radiogroup" aria-labelledby={`${base}-category`}>
-                {EXCUSE_CATEGORIES.map((c) => (
+                {(reasonList.data?.reasons ?? []).map((c) => (
                   <button
-                    key={c}
+                    key={c.code}
                     type="button"
                     role="radio"
                     className="jr-chip"
-                    aria-checked={category === c}
-                    onClick={() => setCategory(c)}
+                    aria-checked={category === c.code}
+                    onClick={() => setCategory(c.code)}
                   >
-                    {tx(EXCUSE_CATEGORY_LABEL[c])}
+                    {reasonWords(c, locale)}
                   </button>
                 ))}
               </div>

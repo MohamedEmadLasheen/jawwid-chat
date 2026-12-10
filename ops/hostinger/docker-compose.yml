@@ -98,7 +98,7 @@ services:
     # No `ports:` on purpose: the api is reachable only on the compose network, through caddy.
     expose:
       - "3000"
-    # PD-63: logs on the HOST, not in the container. json-file keeps them in the container's own directory, so every deploy
+    # PD-64: logs on the HOST, not in the container. json-file keeps them in the container's own directory, so every deploy
     # (which recreates the container) threw the history away -- an investigation could only see since the last deploy. journald
     # keeps them across recreations; read with `journalctl CONTAINER_NAME=jawwid-api --since "2 days ago"`. Needs
     # bin/enable-persistent-logs.sh once on the host (docs: DEPLOY.md, "Logs").
@@ -127,7 +127,7 @@ services:
       REDIS_URL: redis://redis:6379
     depends_on:
       api: { condition: service_started }
-    # PD-63: host logs that survive a deploy; see the api service above.
+    # PD-64: host logs that survive a deploy; see the api service above.
     logging:
       driver: journald
       options: { tag: "jawwid-worker" }

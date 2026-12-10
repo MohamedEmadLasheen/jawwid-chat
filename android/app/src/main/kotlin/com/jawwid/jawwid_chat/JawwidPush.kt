@@ -271,13 +271,13 @@ object JawwidPush {
         // Repeats until answered, declined or timed out; see [insistent].
         if (rings) insistent.add(id) else insistent.remove(id)
         val posted = notify(context, id, builder)
-        // PD-63: the phone's own word about this ring -- posted (and why it may be silent), or not and why.
+        // PD-64: the phone's own word about this ring -- posted (and why it may be silent), or not and why.
         reportRing(context, callId, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET, posted)
         if (posted) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
     }
 
     /**
-     * PD-63: what this phone did with the ring, written down for the server ([RingReportStore]) and handed to Dart when it is
+     * PD-64: what this phone did with the ring, written down for the server ([RingReportStore]) and handed to Dart when it is
      * listening. Reads only. A failure to report never touches the ring itself.
      */
     private fun reportRing(context: Context, callId: String, channelId: String, accepted: Boolean) {

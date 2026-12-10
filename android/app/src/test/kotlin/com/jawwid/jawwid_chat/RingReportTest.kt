@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PD-63: what the phone tells the server about a ring. The reasons are exactly the server's words. */
+/** PD-64: what the phone tells the server about a ring. The reasons are exactly the server's words. */
 class RingReportTest {
     private fun decide(
         enabled: Boolean = true,

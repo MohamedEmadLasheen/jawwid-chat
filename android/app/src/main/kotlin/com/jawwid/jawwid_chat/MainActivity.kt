@@ -138,7 +138,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    /** PD-63: the ringing channel's settings page, falling back to the app's notification settings. True when one opened. */
+    /** PD-64: the ringing channel's settings page, falling back to the app's notification settings. True when one opened. */
     private fun openCallChannelSettings(): Boolean {
         val channelPage = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -151,7 +151,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /** PD-63: the waiting ring reports, to Dart (see [RingReportStore]). Main thread. */
+    /** PD-64: the waiting ring reports, to Dart (see [RingReportStore]). Main thread. */
     private fun flushRingReports() {
         val channel = channel ?: return
         for (report in RingReportStore.take(applicationContext)) channel.invokeMethod("onRingReport", report)
@@ -196,7 +196,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "openNotificationSettings" -> {
                     result.success(openPhoneNotificationSettings())
                 }
-                // PD-63: the CALL channel's own page (sound, importance), else the app's page. For a muted or lowered ring.
+                // PD-64: the CALL channel's own page (sound, importance), else the app's page. For a muted or lowered ring.
                 "openCallChannelSettings" -> {
                     result.success(openCallChannelSettings())
                 }
@@ -243,12 +243,12 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "start" -> {
                     startRegistering()
-                    // PD-63: Dart is listening now, so ring reports that waited for it (a push while the app was closed) go.
+                    // PD-64: Dart is listening now, so ring reports that waited for it (a push while the app was closed) go.
                     pushDartReady = true
                     flushRingReports()
                     result.success(null)
                 }
-                // PD-63: what this phone can do about a call, read now (app version, notification permission, call channel,
+                // PD-64: what this phone can do about a call, read now (app version, notification permission, call channel,
                 // ringer, Do Not Disturb). The registrar sends it with the token; the in-app banner reads it on resume.
                 "deviceState" -> result.success(DeviceStateProbe.collect(applicationContext))
                 else -> result.notImplemented()
@@ -378,7 +378,7 @@ class MainActivity : FlutterFragmentActivity() {
         @Volatile
         private var attached: MainActivity? = null
 
-        /** PD-63: hand waiting ring reports to Dart, if the app is open and Dart is listening; else they wait for the next start. */
+        /** PD-64: hand waiting ring reports to Dart, if the app is open and Dart is listening; else they wait for the next start. */
         fun flushRingReportsIfReady(@Suppress("UNUSED_PARAMETER") context: android.content.Context) {
             val activity = attached ?: return
             if (!activity.pushDartReady) return

@@ -158,7 +158,7 @@ class AppShell extends ConsumerWidget {
       // PD-48: a parent acknowledges the lesson-audio notice once, at the next sign-in --
       // from Phase 2, with the lessons ([kLessonAudioNoticeLive]).
       // PD-45: a parent whose family has no location is asked once (the server decides).
-      // PD-63: a strip when the phone's own settings would keep a call from ringing (notifications off, call ring muted).
+      // PD-64: a strip when the phone's own settings would keep a call from ringing (notifications off, call ring muted).
       body: Column(
         children: [
           const PushHealthBanner(),

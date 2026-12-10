@@ -78,7 +78,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // PD-63: which commit this build is. The version number is the same for every build of 0.1.0+1, so it cannot say
+        // PD-64: which commit this build is. The version number is the same for every build of 0.1.0+1, so it cannot say
         // whether a phone has a given fix; this can. Read by DeviceStateProbe and sent to the server. "unknown" without git.
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
     }

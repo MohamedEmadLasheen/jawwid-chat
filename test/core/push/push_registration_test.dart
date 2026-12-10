@@ -33,7 +33,7 @@ class FakeTokens implements PushTokens {
   final _ring = StreamController<NativeRingReport>.broadcast();
   int starts = 0;
 
-  /// What the phone says about itself right now (PD-63); null = nothing to say.
+  /// What the phone says about itself right now (PD-64); null = nothing to say.
   DevicePushState? state;
 
   /// Make the state read itself fail (a platform error), to prove telemetry never blocks a registration.
@@ -374,7 +374,7 @@ void main() {
     });
   });
 
-  group('PD-63: the phone says what it can do about a call', () {
+  group('PD-64: the phone says what it can do about a call', () {
     const healthy = DevicePushState(appVersion: '0.1.0+1', buildSha: 'c3f8eba0f', notificationsEnabled: true, callChannelImportance: 'high');
     const denied = DevicePushState(appVersion: '0.1.0+1', buildSha: 'c3f8eba0f', notificationsEnabled: false, callChannelImportance: 'none');
 
@@ -445,7 +445,7 @@ void main() {
     });
   });
 
-  group('PD-63: the phone reports its ring', () {
+  group('PD-64: the phone reports its ring', () {
     NativeRingReport report({String outcome = 'posted', String? reason, String callId = 'call_1'}) =>
         NativeRingReport(callId: callId, token: 'android-token', outcome: outcome, reason: reason);
 

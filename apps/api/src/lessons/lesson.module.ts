@@ -22,6 +22,9 @@ import { EnrollmentService } from './enrollment.service';
 import { StudentDirectoryService } from './student-directory.service';
 import { JourneyController } from './journey.controller';
 import { LessonRecordService } from './lesson-record.service';
+import { LessonCountingService } from './lesson-counting.service';
+import { LessonReasonService } from './lesson-reason.service';
+import { LessonPanelService } from './lesson-panel.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
 import { FamilyIntakeService } from '../new-students/intake.service';
 import { SignupCodeIssuer } from '../new-students/signup-code-issuer';
@@ -51,7 +54,7 @@ import { LessonEvents } from './lesson-events';
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
     // PD-15: corrections and report edits / deletes; enrolment details and courses.
-    LessonRecordService, EnrollmentService, StudentDirectoryService,
+    LessonRecordService, LessonCountingService, LessonReasonService, LessonPanelService, EnrollmentService, StudentDirectoryService,
     // PD-16: enrolling a new student. The file lives in src/new-students (it reads
     // the confined form); it is provided here, beside the scheduling it calls.
     NewStudentEnrolmentService,

@@ -11,8 +11,9 @@ import { familyGroupTitle } from '../../../src/communication/conversations/conve
 import { AuthorizationService } from '../../../src/platform/authorization.service';
 import { CommError } from '../../../src/platform/errors';
 
-const row = (category: string, lessons: number, kind = 'regular') => ({
-  teacher_id: 't', category, kind, duration_minutes: 30, lessons, minutes: lessons * 30,
+// `counted` is what chat.lesson_counts said for the rows (PD-63); a test says it, never derives it from an outcome.
+const row = (category: string, lessons: number, kind = 'regular', counted = true) => ({
+  teacher_id: 't', category, kind, duration_minutes: 30, counted, lessons, minutes: lessons * 30,
 });
 
 describe('monthSummary', () => {
@@ -32,6 +33,15 @@ describe('monthSummary', () => {
     expect(s.totalScheduled).toBe(132);
     const lines = s.conducted + s.studentNoShow + s.studentExcuses.total + s.teacherExcuses + s.teacherNoShow + s.cancelled + s.pending.total;
     expect(lines).toBe(s.totalScheduled);
+  });
+
+  it('PD-63: `consumed` is the rows chat.lesson_counts said count, whatever their outcome; the outcome lines do not move', () => {
+    // A held lesson a supervisor set to "not counted" is still conducted, and no longer consumed.
+    const rows = [row('held', 10), row('held', 2, 'regular', false), row('student_no_show', 3), row('student_apology', 4, 'regular', false)];
+    const s = monthSummary(rows, []);
+    expect(s.consumed).toBe(13);
+    expect(s.conducted).toBe(12);
+    expect(s.studentNoShow).toBe(3);
   });
 
   it('a teacher excuse is never a lesson conducted', () => {

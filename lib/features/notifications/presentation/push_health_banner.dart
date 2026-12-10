@@ -8,7 +8,7 @@ import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/push_health.dart';
 
-/// A strip at the top of the signed-in app when the PHONE's own settings would keep a call from ringing (PD-63): notifications
+/// A strip at the top of the signed-in app when the PHONE's own settings would keep a call from ringing (PD-64): notifications
 /// are off for the app, or the call channel was switched off or turned down. It has one button, which opens the page that fixes
 /// it: the call channel's own page for a muted or lowered ring, the app's notification page when notifications are off.
 ///

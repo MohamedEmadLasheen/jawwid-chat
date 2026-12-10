@@ -4,6 +4,7 @@ import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { EnrollmentService } from './enrollment.service';
 import { StudentDirectoryService } from './student-directory.service';
 import { LessonRecordService } from './lesson-record.service';
+import { LessonCountingService } from './lesson-counting.service';
 import { LessonService } from './lesson.service';
 import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
@@ -20,6 +21,7 @@ export class JourneyController {
   constructor(
     private readonly lessons: LessonService,
     private readonly records: LessonRecordService,
+    private readonly counting: LessonCountingService,
     private readonly enrollment: EnrollmentService,
     private readonly directory: StudentDirectoryService,
   ) {}
@@ -35,6 +37,13 @@ export class JourneyController {
   @Post('lessons/:id/correction')
   correct(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.records.correct(actorId, id, body ?? {});
+  }
+
+  /** PD-63: count, not count (the lesson goes back to the package), or ask for the report again -- each with a reason. */
+  @Requires('lessons.manage')
+  @Post('lessons/:id/counting')
+  decideCounting(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.counting.decide(actorId, id, body ?? {});
   }
 
   /** PD-58: the teacher (or staff) rewrites the report card the family sees. */

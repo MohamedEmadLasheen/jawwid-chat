@@ -57,7 +57,7 @@ export function parseDeviceRegistration(body: unknown): DeviceRegistration {
     }
     out.locale = locale as DeviceRegistration['locale'];
   }
-  // PD-63: what the phone says about itself. Lenient by design: a bad diagnostic field is dropped, never a failed registration.
+  // PD-64: what the phone says about itself. Lenient by design: a bad diagnostic field is dropped, never a failed registration.
   const state = parseDeviceState(b.state);
   if (Object.keys(state).length > 0) out.state = state;
   return out;
@@ -124,7 +124,7 @@ export class NotificationController {
   }
 
   /**
-   * PD-63: the phone's own word about one call's ring: posted, or not posted and why. Only a participant of the call, from
+   * PD-64: the phone's own word about one call's ring: posted, or not posted and why. Only a participant of the call, from
    * one of their own registered tokens (anything else is answered like an unknown call).
    */
   @SelfService()

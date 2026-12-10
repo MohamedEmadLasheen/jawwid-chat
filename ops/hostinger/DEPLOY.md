@@ -142,7 +142,7 @@ Without a URL the run prints `HEALTHCHECK_URL is not set` and nothing alerts.
 for the service: a normal backup sent one success ping, a failing one sent one `/fail` ping and wrote nothing; with the endpoint unreachable the backup still exits with its own status. The real service has not been exercised
 (the check does not exist yet).
 
-## Logs (PD-63)
+## Logs (PD-64)
 
 The api and worker log to **journald** on the host (`logging.driver: journald` in `docker-compose.yml`), not to a file inside the container. A deploy recreates the container; with the old `json-file` driver that deleted the history, so an investigation could only look back to the last deploy. Now it can look back 30 days.
 
