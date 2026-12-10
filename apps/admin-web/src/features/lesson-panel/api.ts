@@ -1,0 +1,100 @@
+import { api } from '@/core/api/client'
+
+/**
+ * PD-63 stage 4: the supervisor's lesson panel and the cross-student list, mirrored from
+ * apps/api/src/lessons/lesson-panel.service.ts and lesson.controller.ts. Every state, basis and reason on screen is the
+ * server's answer; nothing here decides whether a lesson counts.
+ */
+
+export type PanelState =
+  | 'upcoming' | 'waiting_report' | 'counted' | 'not_counted' | 'returned' | 'makeup_owed' | 'made_up'
+  | 'paused' | 'moved' | 'cancelled' | 'voided'
+
+export type AbsenceBasis = 'unapologised' | 'apology_within_allowance' | 'apology_over_allowance' | 'teacher_apology' | 'paused'
+
+export interface ReasonWords {
+  code: string
+  labelAr: string
+  labelEn: string
+}
+
+export interface ReasonOption extends ReasonWords {
+  requiresText: boolean
+  isActive?: boolean
+}
+
+export interface PanelLesson {
+  id: string
+  kind: string
+  startsAt: string
+  endsAt: string
+  teacher: { id: string; name: string }
+  outcome: string | null
+  state: PanelState
+  counts: boolean
+  absenceBasis: AbsenceBasis | null
+  reason: ReasonWords | null
+  decision: { decision: 'counted' | 'not_counted'; note: string | null; decidedAt: string; reason: ReasonWords | null } | null
+  apologyPosition: { ordinal: number; allowance: number | null } | null
+  acts: { count: boolean; notCount: boolean; rewrite: boolean }
+}
+
+export interface PanelPackage {
+  lessonsIncluded: number | null
+  lessonsUsed: number | null
+  lessonsLeft: number | null
+  startsOn: string
+  endsOn: string | null
+  planMonths: number | null
+  state: 'open' | 'grace' | 'locked'
+}
+
+export interface PanelChild {
+  learner: { id: string; name: string }
+  package: PanelPackage | null
+  apologies: { used: number; allowance: number; month: string }
+  lessons: PanelLesson[]
+}
+
+export interface PanelResponse {
+  /** Whether the caller may use the three actions (lessons.manage); a reader without it is shown none. */
+  canAct: boolean
+  children: PanelChild[]
+}
+
+export interface OverviewChild {
+  learner: { id: string; name: string }
+  lessonsIncluded: number | null
+  lessonsLeft: number | null
+  state: 'open' | 'grace' | 'locked'
+  apologiesThisMonth: number
+  waiting: { noReport: number; pendingRulings: number; owedMakeups: number; total: number }
+}
+
+export interface Overview {
+  allowance?: number
+  month?: string
+  children: OverviewChild[]
+}
+
+export type CountingAction = 'count' | 'not_count' | 'rewrite'
+
+export const lessonPanelApi = {
+  panel: (conversationId: string) => api.get<PanelResponse>(`/conversations/${conversationId}/lesson-panel`),
+  overview: () => api.get<Overview>('/lesson-panel/learners'),
+  /** The active reasons an absence or apology is filed under, by side (student | teacher). */
+  absenceReasons: (side: 'student' | 'teacher', includeInactive = false) =>
+    api.get<{ side: string; reasons: ReasonOption[] }>('/lesson-reasons', { side, ...(includeInactive ? { includeInactive: 'true' } : {}) }),
+  /** The supervisor's reasons for one action. */
+  countingReasons: (action: CountingAction) =>
+    api.get<{ kind: string; reasons: ReasonOption[] }>('/lesson-reasons', { kind: 'counting', action }),
+  decide: (lessonId: string, body: { action: CountingAction; reasonCode: string; note?: string }) =>
+    api.post<unknown>(`/lessons/${lessonId}/counting`, body),
+}
+
+export const lessonPanelKeys = {
+  panel: (conversationId: string) => ['lessonPanel', 'panel', conversationId] as const,
+  overview: ['lessonPanel', 'overview'] as const,
+  absenceReasons: (side: string, all: boolean) => ['lessonPanel', 'reasons', 'absence', side, all] as const,
+  countingReasons: (action: string) => ['lessonPanel', 'reasons', 'counting', action] as const,
+}

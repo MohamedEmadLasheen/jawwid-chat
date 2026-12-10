@@ -47,7 +47,6 @@ import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { StatsService } from '../../src/lessons/stats.service';
 import { SubscriptionModule } from '../../src/subscriptions/subscription.module';
 import { SubscriptionEffects } from '../../src/subscriptions/subscription-effects.service';
-import { PAID_OUTCOMES } from '../../src/teacher-file/teacher-payroll.service';
 import { STRIPE_GATEWAY } from '../../src/billing/stripe.gateway';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { monthsOf } from '../support/academy-month';
@@ -468,7 +467,8 @@ describe('PD-30 over HTTP', () => {
     expect(await g.prisma.outboxEvent.count({ where: { idempotencyKey: { startsWith: `lesson:${kept.id}:`, endsWith: ':paused' } } })).toBe(0);
     const asTeacher = (await http(teacher.subject, 'GET', '/lessons')).json.lessons.find((l: any) => l.id === future.json.id);
     expect(asTeacher).toMatchObject({ outcome: null });
-    expect(PAID_OUTCOMES).not.toContain('suspended');
+    // A lesson suspended for payment is paid and counted by nobody: the one rule says so.
+    expect((await g.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.lesson_counts_default('regular', 'suspended', 'paused') AS c`)[0].c).toBe(false);
 
     // Nothing to pay yet: "Request renewal" instead, once a day; the supervisor and Sales hear of it.
     const billing = await http(parent.subject, 'GET', '/me/billing');

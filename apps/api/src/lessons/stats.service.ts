@@ -23,13 +23,16 @@ export const STAT_CATEGORIES = [
 ] as const;
 export type StatCategory = (typeof STAT_CATEGORIES)[number];
 
-/** Counted for or against someone. `rescheduled` / `suspended` are information only. */
-const COUNTED: ReadonlySet<string> = new Set([
+/**
+ * Attributed to the teacher, for or against. `rescheduled` / `suspended` are information only. This is NOT whether a lesson
+ * is consumed from the package or paid: that is `counted` on each row, read from chat.lesson_counts (PD-63).
+ */
+const ATTRIBUTED: ReadonlySet<string> = new Set([
   'held', 'student_apology', 'teacher_apology', 'student_no_show', 'teacher_no_show', 'admin_cancelled',
 ]);
 const CLOSED_NOT_HELD = ['student_apology', 'teacher_apology', 'student_no_show', 'teacher_no_show', 'admin_cancelled'];
 
-type Row = { teacher_id: string; category: string; kind: string; duration_minutes: number; lessons: number; minutes: number };
+type Row = { teacher_id: string; category: string; kind: string; duration_minutes: number; counted: boolean; lessons: number; minutes: number };
 type Bucket = { lessons: number; minutes: number };
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -105,13 +108,15 @@ export class StatsService {
       teachers: teachers.map((t) => {
         const mine = (byTeacher.get(t.id) ?? []).filter((r) => r.kind !== 'trial');
         const total = (c: string) => sum(mine.filter((r) => r.category === c));
-        const counted = sum(mine.filter((r) => COUNTED.has(r.category)));
+        const counted = sum(mine.filter((r) => ATTRIBUTED.has(r.category)));
         const held = total('held');
         const r = reportsOf.get(t.id);
         return {
           teacher: { id: t.id, name: t.name, isActive: t.isActive },
           held,
           scheduled: counted,
+          // PD-63: lessons that cost the package and are paid -- chat.lesson_counts, never a list of outcomes here.
+          consumed: sum(mine.filter((r) => r.counted)),
           notHeld: sum(mine.filter((x) => CLOSED_NOT_HELD.includes(x.category))),
           unreported: total('unreported'),
           upcoming: total('upcoming'),
@@ -253,21 +258,21 @@ export class StatsService {
       }
       return {
         key,
-        counted: COUNTED.has(key),
+        counted: ATTRIBUTED.has(key),
         ...sum(mine),
         byDuration: [...byDuration.entries()].sort((a, b) => a[0] - b[0]).map(([durationMinutes, b]) => ({ durationMinutes, ...b })),
       };
     });
     const total = (key: string) => categories.find((c) => c.key === key) as { lessons: number; minutes: number };
     const held = total('held');
-    const counted = sum(rows.filter((r) => COUNTED.has(r.category)));
+    const counted = sum(rows.filter((r) => ATTRIBUTED.has(r.category)));
     const closedCounted = counted.lessons;
     const teacherCaused = total('teacher_apology').lessons + total('teacher_no_show').lessons;
     const capacity = await this.capacityMinutes(org, teacherId, period);
     const scheduledMinutes = sum(allRows.filter((r) => r.category !== 'rescheduled' && r.category !== 'suspended')).minutes;
     const report = reports[0];
     const reply = replies[0];
-    const makeups = sum(rows.filter((r) => r.kind === 'makeup' && COUNTED.has(r.category)));
+    const makeups = sum(rows.filter((r) => r.kind === 'makeup' && ATTRIBUTED.has(r.category)));
     const makeupsHeld = sum(rows.filter((r) => r.kind === 'makeup' && r.category === 'held'));
 
     return {
@@ -277,7 +282,7 @@ export class StatsService {
       categories,
       // PD-15: the month as the Teachers department reads it (monthSummary).
       summary: monthSummary(rows, timings),
-      totals: { counted, scheduledMinutes },
+      totals: { counted, consumed: sum(rows.filter((r) => r.counted)), scheduledMinutes },
       makeups: { lessons: makeups.lessons, held: makeupsHeld.lessons },
       // Each trial once, by its one outcome, from Chat's records (chat.teacher_trial_stats).
       trials: trialBlock(trials[0]),
@@ -329,7 +334,7 @@ export class StatsService {
 
   private async lessonRows(org: string, p: Period, teacherId?: string): Promise<Row[]> {
     const rows = await this.prisma.$queryRaw<Row[]>`
-      SELECT teacher_id::text AS teacher_id, category, kind, duration_minutes, lessons, minutes
+      SELECT teacher_id::text AS teacher_id, category, kind, duration_minutes, counted, lessons, minutes
         FROM chat.teacher_lesson_stats(${org}::uuid, ${p.from}::timestamptz, ${p.to}::timestamptz)
        WHERE ${teacherId ?? null}::uuid IS NULL OR teacher_id = ${teacherId ?? null}::uuid`;
     return rows.map((r) => ({ ...r, duration_minutes: Number(r.duration_minutes), lessons: Number(r.lessons), minutes: Number(r.minutes) }));
@@ -494,6 +499,8 @@ export function monthSummary(rows: Row[], timings: TimingRow[]) {
   return {
     totalScheduled: n((r) => r.category !== 'rescheduled' && r.category !== 'suspended'),
     conducted: heldRegular + heldMakeup,
+    // PD-63: lessons that cost the package and are paid (chat.lesson_counts); a supervisor may set one apart from its outcome.
+    consumed: n((r) => r.counted),
     studentAttended: heldRegular + heldMakeup,
     studentNoShow: n(is('student_no_show')),
     studentExcuses: { total: n(is('student_apology')), beforeStart: before, afterStart: after },

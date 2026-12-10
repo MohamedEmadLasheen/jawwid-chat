@@ -209,10 +209,15 @@ class _LessonCard extends ConsumerWidget {
     // teacher's apology is never categorised on the card: its reason, category included,
     // is staff data (an old payload's category is ignored).
     final categoryCode = switch (card.kind) {
-      'lesson_apology' || 'lesson_late_apology' || 'lesson_ruling' => card.text('reasonCategory'),
+      'lesson_apology' || 'lesson_late_apology' || 'lesson_ruling' || 'lesson_absence' => card.text('reasonCategory'),
       _ => null,
     };
-    final category = excuseCategoryLabel(l10n, categoryCode);
+    // PD-63 stage 2: the reasons are the server's table; a card carries the words in both languages.
+    // An older card carries only the code, which the build still knows for the original five.
+    final category = categoryCode == null
+        ? null
+        : (card.text(l10n.localeName.startsWith('ar') ? 'reasonLabelAr' : 'reasonLabelEn') ??
+            excuseCategoryLabel(l10n, categoryCode));
     // PD-15: what the card leaves out, for staff and the teacher -- never fetched, never
     // shown for a parent (or an unknown role). An older card carries the family's own
     // reason; a PD-50 card carries its category instead, and the rest is fetched here.
