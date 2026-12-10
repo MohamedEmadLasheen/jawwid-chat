@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember } from '@prisma/client';
-import { COVERAGE_SERVICE, STAFF_SCOPE } from './tokens';
+import { COVERAGE_SERVICE, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { NO_SUBSCRIPTION_LOCK, type SubscriptionLockReader } from './subscription-lock';
 import type { CoverageService } from './coverage.service';
 import { NO_STAFF_SCOPE, StaffAccessBasis, type ActsFor, type StaffScope } from './staff-scope';
 import { Actor, isConversationStaff, isFamilyFacingStaff } from './types';
@@ -242,6 +243,8 @@ export class AuthorizationService {
     // PD-8: the staff conversation scope. Defaults to nobody-in-scope, so a
     // construction that forgets it narrows staff access instead of widening it.
     @Optional() @Inject(STAFF_SCOPE) private readonly scope: StaffScope = NO_STAFF_SCOPE,
+    // PD-63 stage 4: a closed package (no lessons left) keeps the parent from posting. Defaults to no locks at all.
+    @Optional() @Inject(SUBSCRIPTION_LOCK) private readonly packageLocks: SubscriptionLockReader = NO_SUBSCRIPTION_LOCK,
   ) {}
 
   // ------------------------------------------------------------------
@@ -537,6 +540,16 @@ export class AuthorizationService {
       // PD-30 amendment (owner, 2026-11-06): no payment lock on the chat. A
       // child locked for payment pauses only new lesson bookings
       // (LessonService.assertMayBook); the group stays writable and callable.
+      // PD-63 stage 4 (owner, 2026-12-10): the ONE exception is a package with no lessons left -- the parent reads
+      // everything and cannot post until it is renewed. Only with SUBSCRIPTION_LOCK_ENFORCED on; teachers and staff
+      // are untouched. canCall asks canSend, so the parent's calls into a closed group stop with it.
+      if (
+        this.packageLocks.enforced &&
+        (conv.type === ConversationType.FAMILY_GROUP || conv.type === ConversationType.STUDENT_GROUP) &&
+        (await this.packageLocks.packageClosedIn(conv.id))
+      ) {
+        return deny(CommErrorCode.PACKAGE_CLOSED, 'this package has no lessons left; renew it to write in the group again');
+      }
       return allow(null, Moderation.PUBLISHED); // PD-14: never held for approval
     }
 

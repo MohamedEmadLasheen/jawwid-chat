@@ -77,7 +77,7 @@ export class SubscriptionEffects {
     // The first pass that sees enforcement on announces every child already
     // in grace or locked -- and holds nothing: holds start on the next pass.
     if (await this.startEnforcementIfFirst()) return { refreshed, applied: 0, held: 0, released: 0 };
-    const applied = await this.applyEvents();
+    const applied = (await this.applyEvents()) + (await this.applyPackageEvents());
     const { held, released } = await this.reconcileHolds();
     return { refreshed, applied, held, released };
   }
@@ -108,6 +108,8 @@ export class SubscriptionEffects {
     const goLive = (await this.prisma.$queryRaw<Array<{ d: string | null }>>`SELECT chat.pd030_overdue_from()::text AS d`)[0]?.d;
     this.log.warn(`PD-30 payment lock enforced for the first time; go-live for overdue instalments = ${goLive}`);
     await this.prisma.learnerAccessEvent.updateMany({ where: { appliedAt: null }, data: { appliedAt: new Date() } });
+    // PD-63 stage 4: package notices recorded while it was off are superseded the same way.
+    await this.prisma.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE applied_at IS NULL`;
     await this.refreshAll();
     const current = await this.prisma.learnerAccess.findMany({
       where: { state: { in: ['grace', 'locked'] } },
@@ -179,6 +181,76 @@ export class SubscriptionEffects {
     return applied;
   }
 
+  /**
+   * PD-63 stage 4: what follows a package closing, reopening or having one lesson left. Same contract as applyEvents: the
+   * chat.package_event row is claimed FOR UPDATE SKIP LOCKED, its cards go out in the same transaction and applied_at is
+   * set there, so a worker and an API request never announce one event twice and a restart announces nothing again. With
+   * SUBSCRIPTION_LOCK_ENFORCED off the rows are marked applied unseen: nothing is posted or pushed.
+   */
+  async applyPackageEvents(max = 100): Promise<number> {
+    let applied = 0;
+    const pushes: Array<() => Promise<void>> = [];
+    try {
+      while (applied < max) {
+        const result = await this.prisma.$transaction(async (tx) => {
+          const claimed = await tx.$queryRaw<Array<{ id: string }>>`
+            SELECT e.id::text FROM chat.package_event e
+             WHERE e.applied_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM chat.package_event o
+                                WHERE o.learner_id = e.learner_id AND o.applied_at IS NULL AND o.at < e.at)
+             ORDER BY e.at
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED`;
+          if (claimed.length === 0) return null;
+          const rows = await tx.$queryRaw<PackageEventRow[]>`
+            SELECT id::text, learner_id::text AS "learnerId", kind, lessons_included AS "lessonsIncluded",
+                   to_char(renew_by, 'YYYY-MM-DD') AS "renewBy"
+              FROM chat.package_event WHERE id = ${claimed[0]!.id}::uuid`;
+          const after = this.locks.enforced ? await this.announcePackage(tx, rows[0]!) : [];
+          await tx.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE id = ${claimed[0]!.id}::uuid`;
+          return after;
+        });
+        if (result === null) break;
+        pushes.push(...result);
+        applied += 1;
+      }
+    } finally {
+      for (const push of pushes) await push().catch((e) => this.log.error(`package push failed: ${(e as Error).name}`));
+    }
+    return applied;
+  }
+
+  /** Cheap enough to run after every write request: one indexed existence probe, then the apply only when something waits. */
+  async applyPackageEventsIfPending(): Promise<number> {
+    const pending = await this.prisma.$queryRaw<Array<{ one: number }>>`SELECT 1 AS one FROM chat.package_event WHERE applied_at IS NULL LIMIT 1`;
+    if (pending.length === 0) return 0;
+    const applied = await this.applyPackageEvents();
+    // A renewal also lets the materializer run again, and a closing stops it, without waiting for the sweep.
+    await this.reconcileHolds();
+    return applied;
+  }
+
+  private async announcePackage(tx: Tx, ev: PackageEventRow): Promise<Array<() => Promise<void>>> {
+    const learner = await tx.learner.findUnique({ where: { id: ev.learnerId }, select: { id: true, name: true, familyId: true } });
+    if (!learner) return [];
+    const lang = await this.familyLanguage(learner.familyId);
+    const subject = { learnerId: learner.id, learnerName: learner.name, lessonsIncluded: ev.lessonsIncluded };
+    if (ev.kind === 'closed' || ev.kind === 'reopened') {
+      const kind = ev.kind === 'closed' ? CardKind.PACKAGE_CLOSED : CardKind.PACKAGE_REOPENED;
+      for (const group of await this.groupsOf(tx, learner.id)) {
+        await this.lessons.postCardInto(tx, group, null, null, kind, subject, lang);
+      }
+      return [];
+    }
+    // last_lesson: the family's direct chat with its supervisor, never the group (the teacher reads that), and one push.
+    const renewByLabel = ev.renewBy ? dayLabel(ev.renewBy, lang) : '';
+    const direct = await this.familyDirect(tx, learner.id);
+    if (direct) {
+      await this.lessons.postCardInto(tx, direct, null, null, CardKind.PACKAGE_LAST_LESSON, { ...subject, renewBy: ev.renewBy, renewByLabel }, lang);
+    }
+    return [() => this.pushFamily(`package:${ev.id}`, learner, 'package_last_lesson', { renew_by: renewByLabel })];
+  }
+
   /** held := locked AND enforced, for every child where that is not so yet. */
   async reconcileHolds(): Promise<{ held: number; released: number }> {
     // chat.learner_lesson_lock is the one answer to "is this child locked"
@@ -190,11 +262,11 @@ export class SubscriptionEffects {
     const toHold = enforced && announced
       ? await this.prisma.$queryRaw<Array<{ learnerId: string }>>`
           SELECT learner_id::text AS "learnerId" FROM chat.learner_access
-           WHERE NOT held AND chat.learner_lesson_lock(learner_id) IS NOT NULL`
+           WHERE NOT held AND (chat.learner_lesson_lock(learner_id) IS NOT NULL OR chat.learner_package_closed(learner_id))`
       : [];
     const toRelease = await this.prisma.$queryRaw<Array<{ learnerId: string }>>`
       SELECT learner_id::text AS "learnerId" FROM chat.learner_access
-       WHERE held AND (${!enforced} OR chat.learner_lesson_lock(learner_id) IS NULL)`;
+       WHERE held AND (${!enforced} OR (chat.learner_lesson_lock(learner_id) IS NULL AND NOT chat.learner_package_closed(learner_id)))`;
     let held = 0;
     for (const { learnerId } of toHold) if (await this.hold(learnerId)) held += 1;
     let released = 0;
@@ -306,7 +378,7 @@ export class SubscriptionEffects {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<Array<{ state: string; held: boolean }>>`
         SELECT state, held FROM chat.learner_access WHERE learner_id = ${learnerId}::uuid FOR UPDATE`;
-      if (!rows[0] || rows[0].held || !this.locks.enforced || (await lockOf(tx, learnerId)) === null) return false;
+      if (!rows[0] || rows[0].held || !this.locks.enforced || !(await holdsFor(tx, learnerId))) return false;
       await tx.learnerAccess.update({ where: { learnerId }, data: { held: true } });
       await this.audit.audit(tx, {
         action: 'subscription.lessons_held',
@@ -323,7 +395,7 @@ export class SubscriptionEffects {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<Array<{ state: string; held: boolean }>>`
         SELECT state, held FROM chat.learner_access WHERE learner_id = ${learnerId}::uuid FOR UPDATE`;
-      if (!rows[0] || !rows[0].held || (this.locks.enforced && (await lockOf(tx, learnerId)) !== null)) return false;
+      if (!rows[0] || !rows[0].held || (this.locks.enforced && (await holdsFor(tx, learnerId)))) return false;
       await tx.learnerAccess.update({ where: { learnerId }, data: { held: false } });
       await this.audit.audit(tx, {
         action: 'subscription.lessons_released',
@@ -419,6 +491,20 @@ export class SubscriptionEffects {
 
 }
 
+interface PackageEventRow {
+  id: string;
+  learnerId: string;
+  kind: 'closed' | 'reopened' | 'last_lesson';
+  lessonsIncluded: number | null;
+  renewBy: string | null;
+}
+
+/** "12 December" / "١٢ ديسمبر" in the family's language; the academy's day, so UTC of the stored date. */
+function dayLabel(iso: string, lang: CardLanguage): string {
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(new Date(`${iso}T00:00:00Z`));
+}
+
 function nextDay(d: Date): string {
   return new Date(d.getTime() + 86_400_000).toISOString().slice(0, 10);
 }
@@ -442,7 +528,10 @@ interface Change {
   overdueDueOn: Date | null;
 }
 
-async function lockOf(tx: Tx, learnerId: string): Promise<string | null> {
-  const rows = await tx.$queryRaw<Array<{ lock: string | null }>>`SELECT chat.learner_lesson_lock(${learnerId}::uuid) AS lock`;
-  return rows[0]?.lock ?? null;
+/** Whether the materializer stays held for a child: locked for payment, or (PD-63 stage 4) the package has no lessons left. */
+async function holdsFor(tx: Tx, learnerId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ held: boolean }>>`
+    SELECT (chat.learner_lesson_lock(${learnerId}::uuid) IS NOT NULL OR chat.learner_package_closed(${learnerId}::uuid)) AS held`;
+  return rows[0]?.held === true;
 }
+

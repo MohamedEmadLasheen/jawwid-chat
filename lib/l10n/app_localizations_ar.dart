@@ -3422,6 +3422,47 @@ class L10nAr extends L10n {
   String get lockBannerOpenSubscriptions => 'عرض الباقات';
 
   @override
+  String get packageClosedTitle => 'انتهت هذه الباقة';
+
+  @override
+  String get packageClosedRead =>
+      'ما زال بإمكانكم قراءة كل الرسائل والتقارير والبطاقات في هذه المجموعة. تعود الكتابة بمجرد تجديد الباقة.';
+
+  @override
+  String packageClosedCovered(String name, int count, String from, String to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة، من $from إلى $to',
+      many: '$name: $count حصة، من $from إلى $to',
+      few: '$name: $count حصص، من $from إلى $to',
+      two: '$name: حصتان، من $from إلى $to',
+      one: '$name: حصة واحدة، من $from إلى $to',
+      zero: '$name: لا حصص، من $from إلى $to',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String packageClosedCoveredShort(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة',
+      many: '$name: $count حصة',
+      few: '$name: $count حصص',
+      two: '$name: حصتان',
+      one: '$name: حصة واحدة',
+      zero: '$name: لا حصص',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get packageClosedHow =>
+      'للتجديد افتحوا «الباقات» واطلبوا الباقة التالية، أو أخبروا المشرف. تفتح المجموعة من جديد تلقائيًا فور تسجيل التجديد.';
+
+  @override
   String reportLessonOf(int number, int total) {
     return 'الحصة $number من $total';
   }

@@ -412,6 +412,12 @@ export const CardKind = {
   LESSONS_PAUSED: 'lessons_paused',
   /** PD-30, in the child's group: new lessons are back on the schedule. */
   SUBSCRIPTION_UNLOCKED: 'subscription_unlocked',
+  /** PD-63 stage 4: the package has no lessons left; the group is read-only for the family until it is renewed. */
+  PACKAGE_CLOSED: 'package_closed',
+  /** PD-63 stage 4: the package was renewed and the group is open again. */
+  PACKAGE_REOPENED: 'package_reopened',
+  /** PD-63 stage 4: one lesson is left; the family's direct chat says by when to renew. */
+  PACKAGE_LAST_LESSON: 'package_last_lesson',
   /** PD-30, in the family's direct chat: a parent asked to renew. */
   RENEWAL_REQUESTED: 'subscription_renewal_requested',
   // PD-35: report corrections and evaluations, in the teacher's supervision conversation.

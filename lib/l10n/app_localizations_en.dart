@@ -3352,6 +3352,39 @@ class L10nEn extends L10n {
   String get lockBannerOpenSubscriptions => 'Go to Packages';
 
   @override
+  String get packageClosedTitle => 'This package is finished';
+
+  @override
+  String get packageClosedRead =>
+      'You can still read every message, report and card in this group. Writing opens again when the package is renewed.';
+
+  @override
+  String packageClosedCovered(String name, int count, String from, String to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count lessons, $from to $to',
+      one: '$name: 1 lesson, $from to $to',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String packageClosedCoveredShort(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count lessons',
+      one: '$name: 1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get packageClosedHow =>
+      'To renew, open Packages and request the next one, or tell your supervisor. The group opens again by itself as soon as the renewal is recorded.';
+
+  @override
   String reportLessonOf(int number, int total) {
     return 'Lesson $number of $total';
   }

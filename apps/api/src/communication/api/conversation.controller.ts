@@ -242,6 +242,7 @@ export class ConversationController {
       actor.kind === 'staff',
     );
     const paymentLock = await this.paymentLockView(actor, conversation);
+    const packageClosure = await this.packageClosureView(actor, conversation);
     const dto = toConversationDto(conversation, members.map((m) => (away.has(m.actorId) ? { ...m, away: away.get(m.actorId) } : m)), {
       unreadCount: await this.messages.unreadCount(id, actorId),
       viewerRequiresApproval: false, // PD-14
@@ -264,7 +265,33 @@ export class ConversationController {
         : {}),
       ...(this.mentions ? { summoned } : {}),
     });
-    return { ...dto, paymentLock };
+    return { ...dto, paymentLock, packageClosure };
+  }
+
+  /**
+   * PD-63 stage 4: the package has no lessons left, so a parent reads the group and cannot post (canSend refuses with
+   * COMM.PACKAGE_CLOSED). Null when open or when SUBSCRIPTION_LOCK_ENFORCED is off. The app shows its renewal screen from
+   * this, and the Admin Web its banner. A teacher is told only that it is closed: nothing financial.
+   */
+  private async packageClosureView(actor: Actor, conversation: { id: string; type: string }) {
+    if (!this.locks?.enforced) return null;
+    if (conversation.type !== 'family_group' && conversation.type !== 'student_group') return null;
+    const closed = await this.locks.closedChildren(conversation.id);
+    if (closed.length === 0) return null;
+    if (actor.kind === 'teacher') return { closed: true, canWrite: true, canRenew: false, children: closed.map((c) => ({ id: c.learnerId, name: c.learnerName })) };
+    return {
+      closed: true,
+      // The viewer's own: a parent cannot write, staff and the teacher can.
+      canWrite: actor.kind !== 'contact',
+      canRenew: actor.kind === 'contact',
+      children: closed.map((c) => ({
+        id: c.learnerId,
+        name: c.learnerName,
+        lessonsIncluded: c.lessonsIncluded,
+        startsOn: c.startsOn,
+        endsOn: c.endsOn,
+      })),
+    };
   }
 
   /**

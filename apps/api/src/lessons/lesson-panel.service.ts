@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { subscriptionLockEnforced } from '../platform/subscription-lock';
 import { PermissionService } from '../platform/permissions/permission.service';
 import { PrismaService } from '../platform/prisma.service';
 import { AuthorizationService } from '../platform/authorization.service';
@@ -172,6 +173,7 @@ export class LessonPanelService {
       };
     });
     const apologiesThisMonth = await this.apologiesIn(l.id, month);
+    const closed = (await this.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.learner_package_closed(${l.id}::uuid) AS c`)[0]?.c === true;
     return {
       learner: { id: l.id, name: l.name },
       package: sub && sub.current
@@ -183,6 +185,9 @@ export class LessonPanelService {
             endsOn: endOf(sub.current.startsOn, sub.current.planMonths),
             planMonths: sub.current.planMonths,
             state: sub.state,
+            // PD-63 stage 4: no lessons left (the state), and whether the group is actually closed to the family (the switch).
+            finished: closed,
+            groupClosed: closed && subscriptionLockEnforced(),
             today,
           }
         : null,
@@ -236,6 +241,9 @@ export class LessonPanelService {
          AND chat.academy_month(o.starts_at) = ${month}::date
        GROUP BY o.learner_id`;
     const apologyOf = new Map(apologies.map((a) => [a.learner_id, a.used]));
+    const closedRows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT x::text AS id FROM unnest(${ids}::uuid[]) AS x WHERE chat.learner_package_closed(x)`;
+    const closedSet = new Set(closedRows.map((c) => c.id));
     const [{ allowance }] = await this.prisma.$queryRaw<Array<{ allowance: number }>>`SELECT chat.config_num('lessons.apology_allowance_per_month')::int AS allowance`;
     const families = [...new Set(learners.map((l) => l.familyId))];
     const subs = new Map<string, Awaited<ReturnType<typeof childSubscriptions>>[number]>();
@@ -254,6 +262,8 @@ export class LessonPanelService {
           lessonsIncluded: s?.lessonsIncluded ?? null,
           lessonsLeft: s?.lessonsLeft ?? null,
           state: s?.state ?? 'open',
+          finished: closedSet.has(l.id),
+          groupClosed: closedSet.has(l.id) && subscriptionLockEnforced(),
           apologiesThisMonth: apologyOf.get(l.id) ?? 0,
           waiting: { ...waits, total: waits.noReport + waits.pendingRulings + waits.owedMakeups },
         };

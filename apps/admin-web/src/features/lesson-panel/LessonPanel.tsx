@@ -97,6 +97,12 @@ function ChildPanel({ child, onAct }: { child: PanelChild; onAct: (lesson: Panel
           {tx(P.apologiesHeader, { n: number(child.apologies.used), max: number(child.apologies.allowance) })}
         </span>
       </div>
+      {pk?.finished && (
+        <div className="banner banner--info" role="status" data-testid="package-finished">
+          <strong>{tx(P.finished)}</strong>
+          {pk.groupClosed && <span> {tx(P.finishedClosed)}</span>}
+        </div>
+      )}
       {pk ? (
         <dl className="jr-facts jr-facts--compact lp-package" data-testid="lesson-package">
           <dt>{tx(P.total)}</dt>

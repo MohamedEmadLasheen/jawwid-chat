@@ -22,6 +22,8 @@ export function usePanelCopy() {
 /** PD-63 stage 4 copy. Arabic is the academy's first language; English mirrors it. */
 export const P = {
   title: { en: 'Lessons and package', ar: 'الحصص والباقة' },
+  finished: { en: 'Package finished: waiting for renewal', ar: 'انتهت الباقة: بانتظار التجديد' },
+  finishedClosed: { en: 'The parent can read the group but not write until it is renewed.', ar: 'يقرأ ولي الأمر المجموعة ولا يكتب فيها حتى يتم التجديد.' },
   loading: { en: 'Loading the lessons…', ar: 'جارٍ تحميل الحصص…' },
   packageTitle: { en: 'Package', ar: 'الباقة' },
   total: { en: 'Lessons in the package', ar: 'حصص الباقة' },

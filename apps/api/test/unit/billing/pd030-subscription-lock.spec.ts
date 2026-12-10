@@ -40,6 +40,15 @@ class FakeLock implements SubscriptionLockReader {
   async lockOf() {
     return this.locked.length > 0 ? ('balance' as const) : null;
   }
+  async packageClosedFor() {
+    return false;
+  }
+  async packageClosedIn() {
+    return false;
+  }
+  async closedChildren() {
+    return [];
+  }
 }
 
 const ADAM: LockedChild = { learnerId: 'l-1', learnerName: 'Adam', reasons: ['balance'], instalmentLabel: null, overdueDueOn: null };

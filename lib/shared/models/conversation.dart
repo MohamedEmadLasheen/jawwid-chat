@@ -92,6 +92,31 @@ class PaymentLock {
   final List<LockedChild> children;
 }
 
+/// PD-63 stage 4: a group whose package has no lessons left, as `GET /conversations/:id` describes it to THIS viewer
+/// (`packageClosure`). Null when open, when enforcement is off, or from an older server. ADVISORY: the server refuses a
+/// parent's post on its own; this only decides what the screen draws.
+class PackageClosure {
+  const PackageClosure({required this.canWrite, required this.canRenew, this.children = const []});
+
+  /// False for a parent: the group is read-only until the package is renewed.
+  final bool canWrite;
+
+  /// A parent: show what the package covered and how to renew.
+  final bool canRenew;
+  final List<ClosedPackage> children;
+}
+
+/// One child whose package is finished, with what it covered.
+class ClosedPackage {
+  const ClosedPackage({required this.id, required this.name, this.lessonsIncluded, this.startsOn, this.endsOn});
+
+  final String id;
+  final String name;
+  final int? lessonsIncluded;
+  final DateTime? startsOn;
+  final DateTime? endsOn;
+}
+
 /// One child whose lessons are paused.
 class LockedChild {
   const LockedChild({
@@ -141,6 +166,7 @@ class Conversation {
     this.cover,
     this.isMentioned = false,
     this.paymentLock,
+    this.packageClosure,
   });
 
   final String id;
@@ -221,6 +247,9 @@ class Conversation {
   /// PD-30: the group is locked for payment (only `GET /conversations/:id` says so).
   final PaymentLock? paymentLock;
 
+  /// PD-63 stage 4: the package has no lessons left (only `GET /conversations/:id` says so).
+  final PackageClosure? packageClosure;
+
   bool get hasUnread => unreadCount > 0;
 
   /// The name to show: the server's title, except for a supervision conversation, which
@@ -267,6 +296,7 @@ class Conversation {
       cover: cover,
       isMentioned: isMentioned ?? this.isMentioned,
       paymentLock: paymentLock,
+      packageClosure: packageClosure,
     );
   }
 }
