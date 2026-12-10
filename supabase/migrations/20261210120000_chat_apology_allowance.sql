@@ -96,6 +96,16 @@ update chat.lesson set absence_basis = case outcome
  where outcome in ('student_no_show', 'student_apology', 'teacher_apology', 'teacher_no_show', 'suspended')
    and absence_basis is null;
 
+-- The update above queues chat.lesson's deferred constraint triggers (lesson_held_has_report and the like) for every row it
+-- touches, and an ALTER TABLE on a table with queued trigger events fails with "cannot ALTER TABLE "lesson" because it has
+-- pending trigger events". An empty database never sees this, so CI passed; production has lesson rows (the 2026-12-10
+-- deploy rolled this migration back on it). Run the queued checks NOW instead of at commit: the same checks, the same rows,
+-- the same transaction, so nothing is weakened and a violation still aborts the migration. Same fix as 20261021000100 and
+-- 20261031160000. Chosen over splitting the ALTER into its own transaction (the runner applies one file per transaction, so
+-- that would need a second file and would leave a window where the data is filled but the constraint is missing) and over
+-- adding the constraint first (it would reject the rows the update has not filled yet).
+set constraints all immediate;
+
 alter table chat.lesson add constraint lesson_absence_basis_matches_outcome check (
   case outcome
     when 'student_no_show' then absence_basis = 'unapologised'
