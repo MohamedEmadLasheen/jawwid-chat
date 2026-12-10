@@ -601,6 +601,18 @@ export class AuthorizationService {
       if (party) {
         return allow(OnBehalfMode.OWNER, Moderation.PUBLISHED);
       }
+      // DEC-25 (owner, 2026-12-10): the one exception to "members only" is a supervisor's private chat with a TEACHER
+      // while a shift handover or a live supervisor cover of that supervisor is live -- the substitute answers the
+      // teacher in her place, and loses the chat the moment the handover or cover ends (the basis is read live from
+      // the database). Staff-to-staff private chats have no such exception.
+      // She answers the teacher; an internal note (invisible to the teacher) is not part of that.
+      if (
+        intent.visibility !== Visibility.INTERNAL &&
+        (basis === StaffAccessBasis.HANDOVER || basis === StaffAccessBasis.BACKUP) &&
+        participantKinds.includes(ActorKind.TEACHER)
+      ) {
+        return allow(this.modeFor(basis), Moderation.PUBLISHED);
+      }
       return deny(
         CommErrorCode.NOT_CONVERSATION_MEMBER,
         'a direct staff conversation is answerable only by its members',
@@ -641,9 +653,21 @@ export class AuthorizationService {
    * (staff-to-staff, teacher-to-staff) is answerable only by its two members. It never replaces canSend (the server
    * still decides every send); it only keeps the screen from hiding or offering a composer the server would refuse.
    */
-  async staffMayWrite(actor: Actor, conv: Conv, isParty: boolean, now: Date): Promise<boolean> {
+  async staffMayWrite(
+    actor: Actor,
+    conv: Conv,
+    isParty: boolean,
+    now: Date,
+    /** actor_kind of every live member (DEC-25: a teacher chat is open to a substitute holding a handover or cover). */
+    participantKinds: readonly string[] = [],
+  ): Promise<boolean> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.archivedAt) return false;
-    if (conv.type === ConversationType.DIRECT && conv.familyId === null) return isParty;
+    if (conv.type === ConversationType.DIRECT && conv.familyId === null) {
+      if (isParty) return true;
+      if (!participantKinds.includes(ActorKind.TEACHER)) return false;
+      const held = await this.staffAccess(actor, conv, now);
+      return held === StaffAccessBasis.HANDOVER || held === StaffAccessBasis.BACKUP;
+    }
     const basis = await this.staffAccess(actor, conv, now);
     return basis !== null || isParty;
   }

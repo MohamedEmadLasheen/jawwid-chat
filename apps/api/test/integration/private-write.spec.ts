@@ -28,6 +28,7 @@ import { OutboxService } from '@communication/outbox/outbox.service';
 import { AppConfigService } from '@platform/app-config.service';
 import { ShiftHandoverService } from '../../src/org/shift-handover.service';
 import { CommErrorCode } from '@platform/errors';
+import { toConversationDto } from '@communication/contracts/dto';
 import { activateBackup, PinnedCoverage, supervise, truncate, withAssignmentGate } from './harness';
 
 jest.setTimeout(60_000);
@@ -299,29 +300,57 @@ describe('staff-to-staff and staff-to-teacher chats are open to any staff member
     for (const conv of [a, b, c]) expect(conv.familyId).toBeNull();
   });
 
-  it('a parent, a supervisor who does not own it and a substitute holding handovers cannot read it, list it or write in it', async () => {
+  it('a parent, a supervisor who does not own it and a substitute holding handovers cannot read a staff chat; a teacher chat is also open to the substitute while the handover is live (DEC-25)', async () => {
     // Supervisor One's private chats with a colleague and with a teacher; Substitute One holds her handover.
     const withColleague = (await conversations.getOrCreateDirect(ids.staff, ids.manager)).id;
     const withTeacher = (await conversations.getOrCreateDirect(ids.staff, ids.teacher)).id;
     await send(withColleague, ids.staff, 'a private word with a colleague');
     await send(withTeacher, ids.staff, 'a private word with the teacher');
     await startSubstitution();
-    for (const chat of [withColleague, withTeacher]) {
-      for (const outsider of [ids.parent, ids.staff2, ids.sub]) {
-        await expect(messages.list({ conversationId: chat, actorId: outsider })).rejects.toBeTruthy();
-        await expect(send(chat, outsider, 'let me in')).rejects.toBeTruthy();
-        await expect(send(chat, outsider, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
-        expect((await conversations.listForActor(outsider)).map((x) => x.id)).not.toContain(chat);
-      }
+    // a staff-to-staff chat: closed to every outsider, the substitute included (no exception)
+    for (const outsider of [ids.parent, ids.staff2, ids.sub]) {
+      await expect(messages.list({ conversationId: withColleague, actorId: outsider })).rejects.toBeTruthy();
+      await expect(send(withColleague, outsider, 'let me in')).rejects.toBeTruthy();
+      await expect(send(withColleague, outsider, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
+      expect((await conversations.listForActor(outsider)).map((x) => x.id)).not.toContain(withColleague);
     }
+    // the teacher chat: still closed to a parent and to another supervisor ...
+    for (const outsider of [ids.parent, ids.staff2]) {
+      await expect(messages.list({ conversationId: withTeacher, actorId: outsider })).rejects.toBeTruthy();
+      await expect(send(withTeacher, outsider, 'let me in')).rejects.toBeTruthy();
+      await expect(send(withTeacher, outsider, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
+      expect((await conversations.listForActor(outsider)).map((x) => x.id)).not.toContain(withTeacher);
+    }
+    // ... but the substitute holding the handover reads and writes it (as herself; an internal note is still refused)
+    expect((await read(withTeacher, ids.sub)).map((m) => m.body)).toContain('a private word with the teacher');
+    expect((await conversations.listForActor(ids.sub)).map((x) => x.id)).toContain(withTeacher);
+    await expect(send(withTeacher, ids.sub, 'answering for the supervisor')).resolves.toBeTruthy();
+    await expect(send(withTeacher, ids.sub, 'sneaky', { visibility: 'internal' })).rejects.toBeTruthy();
     // its members read it
     expect((await read(withColleague, ids.manager)).map((m) => m.body)).toContain('a private word with a colleague');
-    expect((await read(withTeacher, ids.teacher)).map((m) => m.body)).toContain('a private word with the teacher');
-    // and the cross-chat message search never surfaces it to an outsider
+    expect((await read(withTeacher, ids.teacher)).map((m) => m.body)).toContain('answering for the supervisor');
+    // and the cross-chat message search never surfaces a staff chat to an outsider
     for (const outsider of [ids.staff2, ids.sub]) {
-      const hits = await messages.searchAll({ actorId: outsider, q: 'private word' }).catch(() => ({ hits: [] as unknown[] }));
-      expect(JSON.stringify(hits)).not.toContain('a private word');
+      const hits = await messages.searchAll({ actorId: outsider, q: 'colleague' }).catch(() => ({ hits: [] as unknown[] }));
+      expect(JSON.stringify(hits)).not.toContain('a private word with a colleague');
     }
+    const staff2Hits = await messages.searchAll({ actorId: ids.staff2, q: 'private word' }).catch(() => ({ hits: [] as unknown[] }));
+    expect(JSON.stringify(staff2Hits)).not.toContain('a private word');
+  });
+
+  // DEC-25: what the clients decide "show a sender name?" on. Two members -> memberCount 2 -> no name on either side;
+  // more than two -> the name stays. The author is stored either way (asserted on the row).
+  it('the row says two members for a private chat (no sender name) and more than two for a group (names stay); the author is stored for every message', async () => {
+    const withTeacher = (await conversations.getOrCreateDirect(ids.staff, ids.teacher)).id;
+    await startSubstitution();
+    const dto = async (id: string) => toConversationDto(await prisma.conversation.findUniqueOrThrow({ where: { id } }), await conversations.membersOf(id));
+    const group = (await prisma.conversation.findFirstOrThrow({ where: { type: 'student_group', learnerId: ids.learner } })).id;
+    // the substitute writes in the primary's teacher chat: still a chat of exactly two
+    const sent = await send(withTeacher, ids.sub, 'answering for the supervisor');
+    expect((await dto(withTeacher)).memberCount).toBe(2);
+    expect((await dto(group)).memberCount).toBeGreaterThan(2);
+    // only the display changes: the real author is recorded
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: (sent as { id: string }).id } })).authorId).toBe(ids.sub);
   });
 });
 

@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/core/data/fake_backend.dart';
 import 'package:jawwid_chat/core/data/fake_repositories.dart';
+import 'package:jawwid_chat/core/push/device_push_state.dart';
 import 'package:jawwid_chat/core/push/push_registration.dart';
 import 'package:jawwid_chat/core/push/push_tokens.dart';
 import 'package:jawwid_chat/core/storage/secure_token_store.dart';
@@ -29,7 +30,14 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 /// A token source the test drives.
 class FakeTokens implements PushTokens {
   final _tokens = StreamController<PushToken>.broadcast();
+  final _ring = StreamController<NativeRingReport>.broadcast();
   int starts = 0;
+
+  /// What the phone says about itself right now (PD-64); null = nothing to say.
+  DevicePushState? state;
+
+  /// Make the state read itself fail (a platform error), to prove telemetry never blocks a registration.
+  Object? stateThrows;
 
   @override
   Future<void> start() async => starts++;
@@ -37,25 +45,51 @@ class FakeTokens implements PushTokens {
   @override
   Stream<PushToken> tokens() => _tokens.stream;
 
+  @override
+  Future<DevicePushState?> deviceState() async {
+    if (stateThrows != null) throw stateThrows!;
+    return state;
+  }
+
+  @override
+  Stream<NativeRingReport> ringReports() => _ring.stream;
+
+  void emitRing(NativeRingReport report) {
+    if (!_ring.isClosed) _ring.add(report);
+  }
+
   void emit(PushToken token) {
     if (!_tokens.isClosed) _tokens.add(token);
   }
 
   Future<void> close() async {
     if (!_tokens.isClosed) await _tokens.close();
+    if (!_ring.isClosed) await _ring.close();
   }
 }
 
 /// Records what the registrar asked the server to do.
 class RecordingApi implements PushRegistrationApi {
   final registered = <PushToken>[];
+  final registeredStates = <DevicePushState?>[];
   final unregistered = <PushToken>[];
+  final ringReports = <NativeRingReport>[];
+  final ringReportStates = <DevicePushState?>[];
   Object? failWith;
+  Object? failRingWith;
 
   @override
-  Future<void> register(PushToken token) async {
+  Future<void> register(PushToken token, {DevicePushState? state}) async {
     if (failWith != null) throw failWith!;
     registered.add(token);
+    registeredStates.add(state);
+  }
+
+  @override
+  Future<void> reportRing(NativeRingReport report, {DevicePushState? state}) async {
+    if (failRingWith != null) throw failRingWith!;
+    ringReports.add(report);
+    ringReportStates.add(state);
   }
 
   @override
@@ -339,4 +373,124 @@ void main() {
       expect(androidToken.toString(), contains('android'));
     });
   });
+
+  group('PD-64: the phone says what it can do about a call', () {
+    const healthy = DevicePushState(appVersion: '0.1.0+1', buildSha: 'c3f8eba0f', notificationsEnabled: true, callChannelImportance: 'high');
+    const denied = DevicePushState(appVersion: '0.1.0+1', buildSha: 'c3f8eba0f', notificationsEnabled: false, callChannelImportance: 'none');
+
+    test('a registration carries the phone\'s state', () async {
+      final container = build();
+      tokens.state = denied;
+      container.read(pushRegistrarProvider);
+      await settle();
+
+      tokens.emit(androidToken);
+      await settle();
+
+      expect(api.registered, [androidToken]);
+      expect(api.registeredStates, [denied]);
+    });
+
+    test('a phone with nothing to say (iOS, a test) still registers, with no state', () async {
+      final container = build();
+      container.read(pushRegistrarProvider);
+      await settle();
+
+      tokens.emit(voipToken);
+      await settle();
+
+      expect(api.registered, [voipToken]);
+      expect(api.registeredStates, [null]);
+    });
+
+    test('refreshState sends the CURRENT state again for every token registered this session', () async {
+      final container = build();
+      tokens.state = denied;
+      final registrar = container.read(pushRegistrarProvider)!;
+      await settle();
+      tokens.emit(androidToken);
+      await settle();
+
+      tokens.state = healthy; // the person fixed it in Settings and came back
+      await registrar.refreshState();
+
+      expect(api.registered, [androidToken, androidToken]);
+      expect(api.registeredStates, [denied, healthy]);
+    });
+
+    test('refreshState with nothing to report sends nothing', () async {
+      final container = build();
+      final registrar = container.read(pushRegistrarProvider)!;
+      await settle();
+      tokens.emit(androidToken);
+      await settle();
+
+      await registrar.refreshState();
+
+      expect(api.registered, [androidToken]);
+    });
+
+    test('a failure to read the state never stops the registration', () async {
+      final container = build();
+      tokens.stateThrows = StateError('the platform could not say');
+      container.read(pushRegistrarProvider);
+      await settle();
+
+      tokens.emit(androidToken);
+      await settle();
+
+      // Registering is what makes a phone ring at all; a broken diagnostic must never be the reason it does not.
+      expect(api.registered, [androidToken]);
+      expect(api.registeredStates, [null]);
+    });
+  });
+
+  group('PD-64: the phone reports its ring', () {
+    NativeRingReport report({String outcome = 'posted', String? reason, String callId = 'call_1'}) =>
+        NativeRingReport(callId: callId, token: 'android-token', outcome: outcome, reason: reason);
+
+    test('a posted ring and a not-posted one both reach the server, with the phone\'s state', () async {
+      final container = build();
+      tokens.state = const DevicePushState(appVersion: '0.1.0+1', buildSha: 'abc123');
+      container.read(pushRegistrarProvider);
+      await settle();
+
+      tokens.emitRing(report(reason: 'do_not_disturb'));
+      tokens.emitRing(report(outcome: 'not_posted', reason: 'notifications_denied', callId: 'call_2'));
+      await settle();
+
+      expect(api.ringReports.map((r) => (r.callId, r.outcome, r.reason)), [
+        ('call_1', 'posted', 'do_not_disturb'),
+        ('call_2', 'not_posted', 'notifications_denied'),
+      ]);
+      expect(api.ringReportStates.every((s) => s?.buildSha == 'abc123'), isTrue);
+    });
+
+    test('a report the server refuses is dropped quietly: it never touches the call or the session', () async {
+      final container = build();
+      api.failRingWith = StateError('404');
+      container.read(pushRegistrarProvider);
+      await settle();
+
+      tokens.emitRing(report());
+      await settle();
+
+      expect(api.ringReports, isEmpty);
+      expect(container.read(pushRegistrarProvider), isNotNull);
+    });
+
+    test('after sign-out nothing is reported: the registrar has stopped listening', () async {
+      final container = build();
+      container.read(pushRegistrarProvider);
+      await settle();
+      auth.endSession();
+      await settle();
+
+      tokens.emitRing(report());
+      await settle();
+
+      expect(api.ringReports, isEmpty);
+    });
+  });
+
 }

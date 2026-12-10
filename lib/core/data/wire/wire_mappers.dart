@@ -180,6 +180,9 @@ abstract final class WireMappers {
   /// unknown, and the chat is treated as the viewer's own, as before).
   static bool isObservedDirect(Map<String, Object?> json, String viewerActorId) {
     if (json['type'] != 'direct' || viewerActorId.isEmpty) return false;
+    // The server says when the viewer may write although she is not a member (a substitute holding a handover, a
+    // cover): then it is a chat she works, not one she only reads (DEC-25).
+    if (json['viewerMayWrite'] == true) return false;
     final members = json['members'];
     if (members is! List || members.isEmpty) return false;
     return !members.any((m) => m is Map && m['actorId'] == viewerActorId);
@@ -345,6 +348,7 @@ abstract final class WireMappers {
       // history -- the backend refuses every send into it with BR1_TEACHER_PARENT_DIRECT.
       isReadOnly: archivedAt != null || kind == ConversationKind.teacherParentDirect || observed,
       isObserved: observed,
+      memberCount: (json['memberCount'] as num?)?.toInt(),
       isTeacherSupervision: json['type'] == Wire.conversationTeacherSupervision,
       isTrialGroup: json['type'] == Wire.conversationTrialGroup,
       // Sales sees every teacher's trial group; the server's title (the teacher's name)

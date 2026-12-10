@@ -87,7 +87,7 @@ export class ConversationController {
       await Promise.all(
         rows
           .filter((c) => c.type === 'direct' && !(members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorId === actor.actorId))
-          .map(async (c) => void mayWrite.set(c.id, await this.authz.staffMayWrite(actor, c, false, now))),
+          .map(async (c) => void mayWrite.set(c.id, await this.authz.staffMayWrite(actor, c, false, now, (members.get(c.id) ?? []).map((m: ResolvedMember) => m.actorKind)))),
       );
     }
 
@@ -261,7 +261,7 @@ export class ConversationController {
       speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
       ...(actor.kind === 'staff' ? { supervisor: (await this.conversations.supervisorsOf([conversation.id])).get(conversation.id) ?? null } : {}),
       ...(actor.kind === 'staff' && conversation.type === 'direct' && !members.some((m) => m.actorId === actor.actorId)
-        ? { viewerMayWrite: await this.authz.staffMayWrite(actor, conversation, false, new Date()) }
+        ? { viewerMayWrite: await this.authz.staffMayWrite(actor, conversation, false, new Date(), members.map((m) => m.actorKind)) }
         : {}),
       ...(this.mentions ? { summoned } : {}),
     });

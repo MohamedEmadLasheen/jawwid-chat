@@ -778,6 +778,71 @@ describe('Who wrote it (WhatsApp layout)', () => {
     expect(row.querySelector('.cw-msg__avatar')).toBeNull()
     expect(within(row).queryByText('Parent One')).not.toBeInTheDocument()
   })
+
+  // DEC-25: a name only where more than two people talk.
+  const member = (id: string, kind: string, name: string) => ({ actorId: id, actorKind: kind, memberRole: 'member', isSilent: false, displayName: name })
+  const ME = member(ADMIN.id, 'staff', 'Admin A')
+
+  it('DEC-25: a chat of exactly two members names nobody, even if it is a group, on the staff side', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One')], memberCount: 2 })],
+      messages: { c1: [msg('m1', 1)] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    const row = screen.getByText('body m1').closest('li')!
+    expect(row.querySelector('.cw-msg__avatar')).toBeNull()
+    expect(within(row).queryByText('Parent One')).not.toBeInTheDocument()
+  })
+
+  it('DEC-25: more than two members keeps each sender\'s name', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [msg('m1', 1)] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Parent One')).toBeInTheDocument()
+  })
+
+  it('DEC-25: a substitute the server lets write in the primary\'s teacher chat (not a member) sees no names in a chat of two', async () => {
+    stubApi({
+      conversations: [
+        conv('c1', {
+          type: 'direct',
+          title: null,
+          familyId: null,
+          viewerMayWrite: true,
+          memberCount: 2,
+          members: [member('sup-1', 'staff', 'Supervisor One'), member('t1', 'teacher', 'Teacher One')],
+        }),
+      ],
+      messages: { c1: [msg('m1', 1, { authorKind: 'teacher', authorId: 't1', authorDisplayName: 'Teacher One' })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    const row = screen.getByText('body m1').closest('li')!
+    expect(row.querySelector('.cw-msg__avatar')).toBeNull()
+    expect(within(row).queryByText('Teacher One')).not.toBeInTheDocument()
+  })
+
+  it('DEC-25: someone only reading a private chat of two others still sees who spoke', async () => {
+    stubApi({
+      conversations: [
+        conv('c1', {
+          type: 'direct',
+          title: null,
+          familyId: null,
+          memberCount: 2,
+          members: [member('sup-1', 'staff', 'Supervisor One'), member('t1', 'teacher', 'Teacher One')],
+        }),
+      ],
+      messages: { c1: [msg('m1', 1, { authorKind: 'teacher', authorId: 't1', authorDisplayName: 'Teacher One' })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Teacher One')).toBeInTheDocument()
+  })
 })
 
 describe('Profile photos', () => {

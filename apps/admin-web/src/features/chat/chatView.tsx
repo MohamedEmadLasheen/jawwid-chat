@@ -201,3 +201,20 @@ export const isMuted = (c: ChatConversation, now = Date.now()) => {
 
 /** An indefinite mute, expressed exactly as the mobile app does: now + 3650 days. */
 export const muteForeverUntil = (now = Date.now()) => new Date(now + 3650 * 86_400_000).toISOString()
+
+/**
+ * DEC-25 (owner, 2026-12-10): a message names its sender only where that helps. A chat of TWO members says who it is in
+ * its header (as WhatsApp does), so no name on either side; above two, every message names its sender. Someone who is
+ * only overseeing a chat (not a member of it) still sees names: the header cannot say which of two others spoke. With no
+ * member count at all (an older server), the previous rule stands: groups name, private chats do not.
+ */
+export function showsSenderNames(c: {
+  isGroup: boolean
+  memberCount?: number
+  members?: ReadonlyArray<unknown>
+  viewerIsMember: boolean
+}): boolean {
+  if (!c.viewerIsMember) return true
+  const count = c.memberCount ?? c.members?.length
+  return count === undefined || count === 0 ? c.isGroup : count > 2
+}

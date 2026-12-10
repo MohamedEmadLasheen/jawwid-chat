@@ -5775,4 +5775,19 @@ class L10nEn extends L10n {
   @override
   String get notificationSettingsOpenPhone =>
       'Open this app\'s notification settings on your phone';
+
+  @override
+  String get pushIssueNotificationsOff =>
+      'Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.';
+
+  @override
+  String get pushIssueCallChannelMuted =>
+      'The Jawwid call ring is switched off in Settings, so calls will not ring.';
+
+  @override
+  String get pushIssueCallChannelLowered =>
+      'The Jawwid call ring is turned down in Settings, so calls will arrive quietly.';
+
+  @override
+  String get pushIssueOpenSettings => 'Open settings';
 }

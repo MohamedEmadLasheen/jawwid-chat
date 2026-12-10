@@ -9900,6 +9900,30 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Open this app\'s notification settings on your phone'**
   String get notificationSettingsOpenPhone;
+
+  /// No description provided for @pushIssueNotificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.'**
+  String get pushIssueNotificationsOff;
+
+  /// No description provided for @pushIssueCallChannelMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'The Jawwid call ring is switched off in Settings, so calls will not ring.'**
+  String get pushIssueCallChannelMuted;
+
+  /// No description provided for @pushIssueCallChannelLowered.
+  ///
+  /// In en, this message translates to:
+  /// **'The Jawwid call ring is turned down in Settings, so calls will arrive quietly.'**
+  String get pushIssueCallChannelLowered;
+
+  /// No description provided for @pushIssueOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get pushIssueOpenSettings;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
