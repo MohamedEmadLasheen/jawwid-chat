@@ -132,6 +132,7 @@ class Conversation {
     this.requiresApproval = false,
     this.isReadOnly = false,
     this.isObserved = false,
+    this.memberCount,
     this.isTeacherSupervision = false,
     this.isTrialGroup = false,
     this.namedByServer = false,
@@ -182,6 +183,11 @@ class Conversation {
   /// member of. It is not "my conversation": it is listed apart, named "A ↔ B", opens read-only with no composer, and
   /// every message in it keeps its own author's name.
   final bool isObserved;
+
+  /// DEC-25: how many live members the server says this conversation has. Sender names show on a message only when
+  /// it is more than two (a chat of two says who it is in its header, as WhatsApp does). Null: the server did not say
+  /// (an older server or a row without members), and the previous rule stands.
+  final int? memberCount;
 
   /// PD-12: the teacher's private conversation with the Teachers department. It groups
   /// and behaves like a 1:1 with Jawwid ([ConversationKind.adminDirect]); this flag only
@@ -252,6 +258,7 @@ class Conversation {
       requiresApproval: requiresApproval,
       isReadOnly: isReadOnly,
       isObserved: isObserved,
+      memberCount: memberCount,
       isTeacherSupervision: isTeacherSupervision,
       isTrialGroup: isTrialGroup,
       namedByServer: namedByServer,
@@ -262,4 +269,20 @@ class Conversation {
       paymentLock: paymentLock,
     );
   }
+}
+
+/// DEC-25 (owner, 2026-12-10): does a message in this conversation name its sender? Only where that helps. A chat of
+/// TWO members says who it is in its header, so no name on either side; above two, each message names its sender.
+/// Someone who only reads a chat of two others ([isObserved]) still sees names: the header cannot say which of the two
+/// spoke. With no member count (an older server, a row without members) the previous rule stands: a group names, and a
+/// private chat names once more than one other person has spoken in it. The author is recorded either way.
+bool showsSenderNames({
+  required ConversationKind kind,
+  required int? memberCount,
+  required bool isObserved,
+  required int otherSenders,
+}) {
+  if (isObserved) return true;
+  if (memberCount != null) return memberCount > 2;
+  return kind == ConversationKind.studentGroup || otherSenders > 1;
 }

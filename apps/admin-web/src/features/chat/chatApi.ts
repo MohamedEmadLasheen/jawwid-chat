@@ -128,6 +128,8 @@ export interface ChatConversation {
   lastActivityAt: string
   archivedAt: string | null
   members?: ChatMember[]
+  /** DEC-25: live members. Sender names show only above two; absent means "not sent" and the old rule applies. */
+  memberCount?: number
   learner?: { id: string; name: string; avatarUrl?: string | null } | null
   unreadCount?: number
   viewerState?: ChatViewerState

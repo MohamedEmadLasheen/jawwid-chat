@@ -1382,19 +1382,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         .reversed
         .toList(growable: false);
 
-    // WhatsApp's rule: wherever more than one other person speaks, each run of
-    // their messages carries their picture and name. A group always does; so
-    // does a thread that is formally 1:1 with "Jawwid" but answered by several
-    // staff, or a trial or supervision chat with more than one colleague in it.
-    final showsSenders = widget.kind == ConversationKind.studentGroup ||
-        // Someone else's private chat: every message names its own author, whichever side it is on.
-        (widget.conversation?.isObserved ?? false) ||
-        state.log.messages
-                .where((m) => !m.isMine && !m.isSystem && m.authorId != null)
-                .map((m) => m.authorId)
-                .toSet()
-                .length >
-            1;
+    // WhatsApp's rule (DEC-25): a chat of two says who it is in its header, so no name on either side; a chat of
+    // more than two names each run of messages. See showsSenderNames.
+    final showsSenders = showsSenderNames(
+      kind: widget.kind,
+      memberCount: widget.conversation?.memberCount,
+      isObserved: widget.conversation?.isObserved ?? false,
+      otherSenders: state.log.messages
+          .where((m) => !m.isMine && !m.isSystem && m.authorId != null)
+          .map((m) => m.authorId)
+          .toSet()
+          .length,
+    );
 
     return Stack(
       children: [
