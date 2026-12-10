@@ -32,6 +32,7 @@ import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recove
 import { FamilyIntakeController } from '../new-students/intake.controller';
 import { ReportMaterials } from '../materials/report-materials';
 import { LessonEvents } from './lesson-events';
+import { ReportDigestService } from './report-digest.service';
 
 /**
  * PD-9 / PD-11: lessons, their one outcome, the tickets that record it, and
@@ -53,6 +54,7 @@ import { LessonEvents } from './lesson-events';
     LessonService, SchedulingService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
+    ReportDigestService,
     // PD-15: corrections and report edits / deletes; enrolment details and courses.
     LessonRecordService, LessonCountingService, LessonReasonService, LessonPanelService, EnrollmentService, StudentDirectoryService,
     // PD-16: enrolling a new student. The file lives in src/new-students (it reads
@@ -70,6 +72,6 @@ import { LessonEvents } from './lesson-events';
   ],
   // PD-35: TrialGroupService re-seats a trial group when a teacher's supervisor changes.
   // PD-44: the Dashboard's Enrolment section counts through TrialService and NewStudentEnrolmentService.
-  exports: [LessonService, LessonEvents, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
+  exports: [LessonService, LessonEvents, ReportDigestService, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
 })
 export class LessonModule {}

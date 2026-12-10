@@ -22,6 +22,13 @@ import { TEACHER_ATTENTION_THRESHOLDS as TH } from './stats/thresholds'
 import './teachers.css'
 import './stats/stats.css'
 
+const OUTCOME_WORDS: Record<string, (typeof T)['absentStudent']> = {
+  student_no_show: T.absentStudent,
+  student_apology: T.apologyStudent,
+  teacher_no_show: T.absentTeacher,
+  teacher_apology: T.apologyTeacher,
+}
+
 /**
  * PD-11 T5: teacher statistics, for the Teachers department and the super
  * admin. The list (`stats/StatsList`) answers "who needs my intervention this
@@ -216,7 +223,21 @@ function DetailBody({ detail: d }: { detail: TeacherDetail }) {
         <Fact title={tx(T.reports)}>
           <Metric label={tx(T.onTime)} value={<Pct value={d.reports.onTimeRate} />} hint={tx(TS.ofN, { a: fmt.number(d.reports.onTime), b: fmt.number(d.reports.reports) })} />
           <Metric label={tx(T.medianDelay)} value={fmt.duration(d.reports.medianDelayMinutes)} />
+          {d.reportsMissing !== undefined && (
+            <Metric label={tx(T.reportsMissing)} value={fmt.number(d.reportsMissing)} hint={tx(T.reportsMissingHint)} />
+          )}
         </Fact>
+        {d.absenceReasons && d.absenceReasons.length > 0 && (
+          <Fact title={tx(T.absenceReasons)}>
+            {d.absenceReasons.map((r) => (
+              <Metric
+                key={`${r.outcome}:${r.reason}`}
+                label={`${tx(OUTCOME_WORDS[r.outcome] ?? T.absentStudent)} · ${r.reason === 'none' ? tx(T.reasonNone) : r.reason}`}
+                value={fmt.number(r.lessons)}
+              />
+            ))}
+          </Fact>
+        )}
         <Fact title={tx(T.replies)}>
           <Metric label={tx(T.answered)} value={<Pct value={d.replies.rate} />} hint={tx(T.familyMessages, { n: fmt.number(d.replies.familyMessages) })} />
           <Metric label={tx(T.medianReply)} value={fmt.duration(d.replies.medianReplyMinutes)} />

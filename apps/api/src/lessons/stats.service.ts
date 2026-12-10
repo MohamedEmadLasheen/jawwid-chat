@@ -7,6 +7,7 @@ import { ActorKind, LessonOutcome, StaffRole } from '../communication/contracts/
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { LessonService, MAKEUP_CAUSES, invalid } from './lesson.service';
 import { SchedulingService } from './scheduling.service';
+import { childSubscriptions } from '../billing/subscription-reads';
 
 /** Every category chat.lesson_category can answer, in the order a dashboard shows them. */
 export const STAT_CATEGORIES = [
@@ -178,6 +179,14 @@ export class StatsService {
       else if (l.outcome === LessonOutcome.STUDENT_NO_SHOW || l.outcome === LessonOutcome.STUDENT_APOLOGY) break;
     }
     const owed = await this.lessons.owedMakeups(learner.organizationId, { learnerIds: [learner.id], causes: MAKEUP_CAUSES });
+    // PD-67: apologies used against the monthly allowance, make-ups given this month, and what is left in the package.
+    const [apology] = await this.prisma.$queryRaw<Array<{ used: number; allowance: number }>>`
+      SELECT (SELECT count(*)::int FROM chat.lesson o
+               WHERE o.learner_id = ${learner.id}::uuid AND o.kind <> 'trial'
+                 AND o.absence_basis IN ('apology_within_allowance', 'apology_over_allowance')
+                 AND o.starts_at >= ${period.from}::timestamptz AND o.starts_at < ${period.to}::timestamptz) AS used,
+             chat.config_num('lessons.apology_allowance_per_month')::int AS allowance`;
+    const [sub] = await childSubscriptions(this.prisma, learner.familyId, [learner.id]);
     const next = [...lessons].reverse().find((l) => l.outcome === null && l.startsAt.getTime() > now) ?? null;
     const lastReport = lessons.find((l) => l.outcome === LessonOutcome.HELD && l.report !== null && l.report.deletedAt === null) ?? null;
     // PD-12 / PD-41: the learner's sent certificates. The file itself is the
@@ -199,6 +208,9 @@ export class StatsService {
         cancelled: count([LessonOutcome.ADMIN_CANCELLED]),
       },
       allTime: { attended: count([LessonOutcome.HELD], lessons) },
+      apologies: { used: apology?.used ?? 0, allowance: apology?.allowance ?? 0 },
+      makeups: { given: inMonth.filter((l) => l.kind === 'makeup' && l.outcome === LessonOutcome.HELD).length, pending: owed.length },
+      package: sub?.current ? { lessonsLeft: sub.lessonsLeft, lessonsIncluded: sub.lessonsIncluded } : null,
       streak,
       makeupsOwed: owed.length,
       nextLesson: next ? { id: next.id, startsAt: next.startsAt.toISOString(), endsAt: next.endsAt.toISOString() } : null,
@@ -236,13 +248,14 @@ export class StatsService {
     if (!teacher) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'teacher not found');
     const period = await this.period(month);
     const previous = await this.period(shiftMonth(period.month, -1));
-    const [allRows, prevRows, reports, replies, trials, timings] = await Promise.all([
+    const [allRows, prevRows, reports, replies, trials, timings, reasonRows] = await Promise.all([
       this.lessonRows(org, period, teacherId),
       this.lessonRows(org, previous, teacherId),
       this.reportRows(org, period, teacherId),
       this.replyRows(org, period, teacherId),
       this.trialRows(org, period, teacherId),
       this.timingRows(org, period, teacherId),
+      this.reasonRows(org, period, teacherId),
     ]);
     // A trial is not a student's lesson: it has its own block below, and only
     // its time joins the workload.
@@ -295,6 +308,11 @@ export class StatsService {
         completion: rate(held.lessons, closedCounted),
         teacherReliability: closedCounted > 0 ? rate(closedCounted - teacherCaused, closedCounted) : null,
       },
+      // PD-67 (stage 6): the lesson records read as "what is still owed" and "why lessons were missed". From chat.lesson only.
+      scheduled: sum(rows.filter((r) => r.category !== 'rescheduled' && r.category !== 'suspended')).lessons,
+      reportsMissing: total('unreported').lessons,
+      apologies: { student: total('student_apology').lessons, teacher: total('teacher_apology').lessons },
+      absenceReasons: reasonRows,
       reports: report
         ? { reports: report.reports, onTime: report.on_time, onTimeRate: rate(report.on_time, report.reports), medianDelayMinutes: report.median_delay_minutes }
         : { reports: 0, onTime: 0, onTimeRate: null, medianDelayMinutes: null },
@@ -338,6 +356,18 @@ export class StatsService {
         FROM chat.teacher_lesson_stats(${org}::uuid, ${p.from}::timestamptz, ${p.to}::timestamptz)
        WHERE ${teacherId ?? null}::uuid IS NULL OR teacher_id = ${teacherId ?? null}::uuid`;
     return rows.map((r) => ({ ...r, duration_minutes: Number(r.duration_minutes), lessons: Number(r.lessons), minutes: Number(r.minutes) }));
+  }
+
+  /** PD-67: how many lessons of the month closed with each reason code, by outcome. A code is data (chat.lesson_reason); a lesson with no code is `none`. */
+  private async reasonRows(org: string, p: Period, teacherId: string): Promise<Array<{ outcome: string; reason: string; lessons: number }>> {
+    const rows = await this.prisma.$queryRaw<Array<{ outcome: string; reason: string; n: number }>>`
+      SELECT l.outcome, coalesce(l.excuse_category, 'none') AS reason, count(*)::int AS n
+        FROM chat.lesson l
+       WHERE l.organization_id = ${org}::uuid AND l.teacher_id = ${teacherId}::uuid AND l.kind <> 'trial'
+         AND l.starts_at >= ${p.from}::timestamptz AND l.starts_at < ${p.to}::timestamptz
+         AND l.outcome IN ('student_apology', 'teacher_apology', 'student_no_show', 'teacher_no_show')
+       GROUP BY 1, 2 ORDER BY 1, 2`;
+    return rows.map((r) => ({ outcome: r.outcome, reason: r.reason, lessons: Number(r.n) }));
   }
 
   /** Student apologies by when they were excused (PD-15), per teacher and kind. */
