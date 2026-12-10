@@ -697,7 +697,8 @@ export class OutboxWorker {
     // and the rule rows say which -- this only picks between them.
     const ruleKey = call.type === CallType.GROUP ? 'group_call_started' : 'incoming_call';
 
-    // THE PUSH NAMES THE ACADEMY, NEVER A PERSON (owner, 2026-12-09; the 2026-10-14 rule stands). When the server says the
+    // THE PUSH NAMES THE ACADEMY; a PERSON only for a recipient who turned lock-screen names on, and then only at send time
+    // (NotificationService.callerCard; ADR-016 amendment, 2026-12-10). Nothing is stored here. When the server says the
     // caller is the official academy account the card reads "Jawwid Academy" with its check; for anybody else it is the
     // neutral label. Read from the caller's row, not from a name; a group call keeps its own generic text.
     let academyCall = false;

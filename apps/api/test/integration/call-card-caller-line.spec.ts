@@ -1,0 +1,141 @@
+/**
+ * THE CALLER'S LINE ON THE LOCKED-PHONE CALL CARD, end to end on the server (owner, 2026-12-10).
+ *
+ * The system draws the locked call screen before the app starts, so the caller's name and role have to travel IN the VoIP
+ * push. They do, with three conditions that this file proves through the real outbox worker and the real NotificationService:
+ *   - only for a recipient who turned lock-screen names on (the privacy policy, 4.12.4) -- the default is off, and then the
+ *     card carries the academy's name alone;
+ *   - only for a direct call, and only the person the recipient is SHOWN (a covered supervisor, never her substitute);
+ *   - resolved at send time: the notification row stores no name.
+ * The language is the recipient's own, for both the role label and the academy's name.
+ */
+import { OutboxWorker } from '@communication/outbox/outbox.worker';
+import { NotificationService } from '@communication/notifications/notification.service';
+import type { PushMessage, PushProvider, PushResult } from '@communication/notifications/push.provider';
+import type { RealtimePublisher } from '@communication/realtime/realtime.publisher';
+import { ShiftHandoverService } from '../../src/org/shift-handover.service';
+import { Scenario, buildGraph, seed, truncate } from './harness';
+
+jest.setTimeout(60_000);
+
+const g = buildGraph();
+let s: Scenario;
+const SUB = '00000000-0000-4000-8000-0000000000d1';
+
+class Silent implements RealtimePublisher {
+  async toThread() {}
+  async toUsers() {}
+}
+class RecordingPush implements PushProvider {
+  readonly sent: PushMessage[] = [];
+  async send(m: PushMessage): Promise<PushResult> { this.sent.push(m); return { ok: true }; }
+}
+const push = new RecordingPush();
+let worker: OutboxWorker;
+let notifications: NotificationService;
+
+const namesOn = (actorId: string, on: boolean | null) =>
+  g.prisma.$executeRawUnsafe(
+    `insert into chat.notification_settings (actor_id, organization_id, show_previews)
+     values ('${actorId}'::uuid, (select organization_id from chat.staff where id = '${s.ownerId}'::uuid), ${on === null ? 'null' : on})
+     on conflict (actor_id) do update set show_previews = excluded.show_previews`,
+  );
+
+/** A direct call from `callerId` to the parent, drained and dispatched; returns what the parent's VoIP token received. */
+async function ringParent(callerId: string, inConversation?: string) {
+  const convId = inConversation ?? (await g.conversations.getOrCreateDirect(s.parentId, callerId)).id;
+  const conv = { id: convId };
+  const { callId } = await g.calls.start(conv.id, callerId);
+  await worker.drain(100);
+  await notifications.dispatchDue();
+  const sent = push.sent.filter((m) => m.isVoip);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].data.callId).toBe(callId);
+  return sent[0];
+}
+
+beforeAll(async () => {
+  await g.prisma.$connect();
+  notifications = new NotificationService(g.prisma, g.templates, g.quietHours, g.config, push);
+  worker = new OutboxWorker(g.prisma, notifications, new Silent(), g.identity);
+});
+afterAll(async () => { await g.prisma.$disconnect(); });
+beforeEach(async () => {
+  await truncate(g.prisma);
+  s = await seed(g.prisma);
+  push.sent.length = 0;
+  await g.prisma.$executeRawUnsafe(`update chat.staff set name = 'Maryam' where id = '${s.ownerId}'::uuid`);
+  await g.notifications.registerDevice({ actorId: s.parentId, token: 'parent-voip', platform: 'ios', isVoip: true });
+});
+
+describe('names OFF (the default): the card carries the academy alone', () => {
+  it('no setting at all -> no name, no role; only the language the card needs', async () => {
+    const m = await ringParent(s.ownerId);
+    expect(m.data).not.toHaveProperty('callerDisplayName');
+    expect(m.data).not.toHaveProperty('callerRole');
+    expect(JSON.stringify(m)).not.toContain('Maryam');
+    expect(m.data.locale).toBe('ar');
+  });
+
+  it('an explicit "off" -> the same', async () => {
+    await namesOn(s.parentId, false);
+    const m = await ringParent(s.ownerId);
+    expect(m.data).not.toHaveProperty('callerDisplayName');
+    expect(JSON.stringify(m)).not.toContain('Maryam');
+  });
+});
+
+describe('names ON: the caller line travels in the push itself', () => {
+  beforeEach(() => namesOn(s.parentId, true));
+
+  it('in Arabic: name and role in the family\'s language', async () => {
+    const m = await ringParent(s.ownerId);
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'مشرف', locale: 'ar' });
+  });
+
+  it('in English when the family\'s language is English', async () => {
+    await g.prisma.$executeRawUnsafe(`update chat.family set language = 'en' where id = '${s.familyId}'::uuid`);
+    const m = await ringParent(s.ownerId);
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'Supervisor', locale: 'en' });
+  });
+
+  it('the notification row stores no name: it is resolved at send time', async () => {
+    await ringParent(s.ownerId);
+    const rows = await g.prisma.notification.findMany({ where: { recipientId: s.parentId } });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain('Maryam');
+  });
+
+  it('a substitute\'s call: the parent\'s push carries no trace of her (a substitute calls from a group, which is generic; the send-time lookup also resolves through the cover mask)', async () => {
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role)
+      values ('${SUB}'::uuid, (select organization_id from chat.staff where id = '${s.ownerId}'::uuid), 'Rehab', 'admin')`);
+    await new ShiftHandoverService(g.prisma, g.conversations, g.authz, g.audit).start(s.ownerId, { primaryStaffId: s.ownerId, substituteStaffId: SUB });
+    const group = await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId);
+    await g.prisma.$executeRawUnsafe(`insert into chat.conversation_member (conversation_id, actor_kind, actor_id, member_role)
+      values ('${group.id}'::uuid, 'staff', '${SUB}'::uuid, 'admin')`);
+    await g.calls.start(group.id, SUB);
+    await worker.drain(100);
+    await notifications.dispatchDue();
+    const wire = JSON.stringify(push.sent);
+    expect(wire).not.toContain('Rehab');
+    expect(wire).not.toContain(SUB);
+  });
+
+  it('a group call announces itself generically: no caller line', async () => {
+    const group = await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId);
+    await g.calls.start(group.id, s.ownerId);
+    await worker.drain(100);
+    await notifications.dispatchDue();
+    const sent = push.sent.filter((m) => m.isVoip);
+    for (const m of sent) {
+      expect(m.data).not.toHaveProperty('callerDisplayName');
+      expect(JSON.stringify(m)).not.toContain('Maryam');
+    }
+  });
+
+  it('the academy account keeps its flag next to the name', async () => {
+    await g.prisma.$executeRawUnsafe(`update chat.staff set is_official_academy = true where id = '${s.ownerId}'::uuid`);
+    const m = await ringParent(s.ownerId);
+    expect(m.data).toMatchObject({ officialAcademy: '1', callerDisplayName: 'Maryam' });
+  });
+});

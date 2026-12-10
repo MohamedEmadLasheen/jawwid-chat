@@ -15,6 +15,7 @@
 import {
   buildPushData,
   callIdFromDedupeKey,
+  callerRoleLabel,
   isCallNotification,
   mayDeliverTo,
 } from '@communication/notifications/call-push-routing';
@@ -257,5 +258,57 @@ describe('buildPushData: the academy flag (2026-12-09)', () => {
   it('never rides on a non-call notification', () => {
     const data = buildPushData({ eventType: 'new_message', notificationId: 'n1', dedupeKey: 'new_message:x:y', officialAcademy: true });
     expect(data).not.toHaveProperty('officialAcademy');
+  });
+});
+
+describe('buildPushData: the caller line for the locked-phone card (2026-12-10)', () => {
+  const base = { eventType: 'call_started', notificationId: 'n1', conversationId: 'c1', dedupeKey: 'incoming_call:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222' };
+
+  it('carries the caller name, the role and the language, in Arabic', () => {
+    const data = buildPushData({ ...base, locale: 'ar', callerDisplayName: 'متصل تجريبي', callerRole: callerRoleLabel('admin', 'ar') });
+    expect(data).toMatchObject({ callerDisplayName: 'متصل تجريبي', callerRole: 'مشرف', locale: 'ar' });
+  });
+
+  it('carries the caller name, the role and the language, in English', () => {
+    const data = buildPushData({ ...base, locale: 'en', callerDisplayName: 'Sample Caller', callerRole: callerRoleLabel('admin', 'en') });
+    expect(data).toMatchObject({ callerDisplayName: 'Sample Caller', callerRole: 'Supervisor', locale: 'en' });
+  });
+
+  it('an older payload shape (no name, no language) is exactly what it was: no new key appears', () => {
+    const data = buildPushData({ ...base });
+    expect(Object.keys(data).sort()).toEqual(['callId', 'conversationId', 'eventType', 'notificationId']);
+  });
+
+  it('a name with no role is a name alone; a role with no name is dropped (a role alone is not a caller)', () => {
+    expect(buildPushData({ ...base, callerDisplayName: 'Sample Caller' })).not.toHaveProperty('callerRole');
+    const roleOnly = buildPushData({ ...base, callerRole: 'Supervisor' });
+    expect(roleOnly).not.toHaveProperty('callerRole');
+    expect(roleOnly).not.toHaveProperty('callerDisplayName');
+  });
+
+  it('only a call can carry them', () => {
+    const data = buildPushData({ eventType: 'new_message', notificationId: 'n1', dedupeKey: 'new_message:x:y', locale: 'ar', callerDisplayName: 'متصل تجريبي', callerRole: 'مشرف' });
+    for (const key of ['callerDisplayName', 'callerRole', 'locale']) expect(data).not.toHaveProperty(key);
+  });
+
+  it('is one bounded line: control characters and newlines are flattened, length is capped', () => {
+    const data = buildPushData({ ...base, callerDisplayName: `  Ma\nriam\u2028  X${'y'.repeat(200)}`, callerRole: 'Supervisor' });
+    expect(data.callerDisplayName).not.toMatch(/[\n\r\u2028]/);
+    expect(data.callerDisplayName.length).toBeLessThanOrEqual(60);
+  });
+
+  it('an unknown language is not carried', () => {
+    expect(buildPushData({ ...base, locale: 'fr' })).not.toHaveProperty('locale');
+  });
+});
+
+describe('callerRoleLabel: the words the app\'s call screen uses', () => {
+  it('names each role in both languages', () => {
+    expect([callerRoleLabel('admin', 'ar'), callerRoleLabel('manager', 'ar'), callerRoleLabel('teacher', 'ar')]).toEqual(['مشرف', 'مدير', 'معلّم']);
+    expect([callerRoleLabel('admin', 'en'), callerRoleLabel('manager', 'en'), callerRoleLabel('teacher', 'en')]).toEqual(['Supervisor', 'Manager', 'Teacher']);
+  });
+  it('an unknown role has no label, so the card shows the name alone', () => {
+    expect(callerRoleLabel('owner', 'ar')).toBeNull();
+    expect(callerRoleLabel(null, 'en')).toBeNull();
   });
 });

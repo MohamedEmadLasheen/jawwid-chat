@@ -128,7 +128,8 @@ export function callIdFromDedupeKey(dedupeKey: string): string | null {
 /**
  * The `data` a device receives.
  *
- * MINIMAL BY CONSTRUCTION. Five keys at most; `callId` and `officialAcademy` only for a call.
+ * MINIMAL BY CONSTRUCTION. Only these keys exist; `callId`, `officialAcademy`, `locale` and, for a recipient who turned lock-screen
+ * names on, `callerDisplayName` and `callerRole` only for a call.
  * Everything else the client fetches over the authenticated API.
  *
  * `callId` IS NOT A CAPABILITY. It exists because the native call layer must
@@ -157,9 +158,23 @@ export function buildPushData(input: {
    * card draw the academy's label without a name ever travelling. Only for a call; never a person.
    */
   officialAcademy?: boolean;
+  /**
+   * The recipient's language ("ar" | "en"). Only for a call: the locked-phone screen is drawn by the system before the app
+   * starts, so the academy's name on its top line must be chosen from the payload itself. A language is not personal data.
+   */
+  locale?: string;
+  /**
+   * The caller's name and role, for a call, and ONLY for a recipient who turned lock-screen names on (the privacy policy,
+   * 4.12.4; `recipientShowsNames`). The caller is who the recipient is SHOWN (a covered supervisor, never her substitute).
+   * Absent otherwise, and the card then carries the academy's name alone.
+   */
+  callerDisplayName?: string | null;
+  callerRole?: string | null;
 }): Record<string, string> {
   const isCall = isCallNotification(input.eventType);
   const callId = isCall ? callIdFromDedupeKey(input.dedupeKey) : null;
+  const name = isCall ? cleanCallerText(input.callerDisplayName) : '';
+  const role = isCall && name ? cleanCallerText(input.callerRole) : '';
 
   return {
     eventType: input.eventType,
@@ -167,8 +182,37 @@ export function buildPushData(input: {
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(callId ? { callId } : {}),
     ...(isCall && input.officialAcademy ? { officialAcademy: '1' } : {}),
+    ...(isCall && (input.locale === 'ar' || input.locale === 'en') ? { locale: input.locale } : {}),
+    ...(name ? { callerDisplayName: name } : {}),
+    ...(role ? { callerRole: role } : {}),
     ...(isCall ? {} : pushAction(input.action)),
   };
+}
+
+/** A caller's name or role as it may travel: one line, trimmed, bounded. Anything else is dropped, never passed through. */
+function cleanCallerText(value: string | null | undefined): string {
+  if (typeof value !== 'string') return '';
+  // Control characters and line/paragraph separators become spaces; whitespace collapses; one bounded line.
+  return value.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+/**
+ * The role as the card says it, in the recipient's language. The same words the app's call screen uses
+ * (`callRoleSupervisor`, `callRoleManager`, `callRoleTeacher` in the l10n files), so the lock screen and the app agree.
+ * A role with no label is simply omitted: the card shows the name alone.
+ */
+export function callerRoleLabel(role: string | null | undefined, locale: string): string | null {
+  const ar = locale !== 'en';
+  switch (role) {
+    case 'admin':
+      return ar ? 'مشرف' : 'Supervisor';
+    case 'manager':
+      return ar ? 'مدير' : 'Manager';
+    case 'teacher':
+      return ar ? 'معلّم' : 'Teacher';
+    default:
+      return null;
+  }
 }
 
 /**
