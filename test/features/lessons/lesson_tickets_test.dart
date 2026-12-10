@@ -1115,14 +1115,13 @@ const _teacherReasons = <LessonReason>[
 ];
 
 class _Reasons implements LessonReasonRepository {
-  const _Reasons({this.student = _studentReasons, this.teacher = _teacherReasons});
+  const _Reasons({this.student = _studentReasons});
 
   final List<LessonReason> student;
-  final List<LessonReason> teacher;
 
   @override
   Future<List<LessonReason>> reasons(LessonReasonSide side) async {
-    return side == LessonReasonSide.teacher ? teacher : student;
+    return side == LessonReasonSide.teacher ? _teacherReasons : student;
   }
 }
 
