@@ -9,7 +9,9 @@ import type { PushProvider } from './push.provider';
 import { TemplateService } from './template.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { NotificationStatus } from '../contracts/vocab';
-import { ACADEMY_CALL_TEMPLATE, buildPushData, isCallNotification, mayDeliverTo } from './call-push-routing';
+import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, isCallNotification, mayDeliverTo } from './call-push-routing';
+import { DEFAULT_RING_WINDOW_SECONDS, callRingWindowPassed, retryWouldRingTooLate } from './call-ring-window';
+import { deviceStateColumns, type DeviceState } from './device-state';
 import { ACADEMY_ZONE, canonicalZone, clockIn, dayIn, zoneLabel } from '../../platform/time-zone';
 
 export interface ScheduleInput {
@@ -230,6 +232,16 @@ export class NotificationService {
       return false;
     }
 
+    // A CALL PUSH IS NEVER SENT AFTER ITS RING (PD-64). Past the window, or once the call is no longer ringing, a ring would
+    // only put a dead call on a lock screen: the push ends here, as failed, and is not retried.
+    if (isCallNotification(n.eventType)) {
+      const stale = await this.callPushIsStale(n);
+      if (stale) {
+        await this.endWithoutRetry(notificationId, stale);
+        return false;
+      }
+    }
+
     const active = await this.prisma.deviceToken.findMany({
       where: { actorId: n.recipientId, isActive: true },
     });
@@ -279,6 +291,7 @@ export class NotificationService {
         platform: t.platform,
       });
       if (result.ok) anyOk = true;
+      if (isCall) await this.recordAttempt(n, t, result);
       if (result.tokenInvalid) {
         await this.prisma.deviceToken.update({
           where: { id: t.id },
@@ -347,6 +360,16 @@ export class NotificationService {
     // Retry with exponential backoff. The dedupe key is unchanged, so a retry
     // can never become a second delivery.
     const backoffMs = Math.min(2 ** n.attempts * 30_000, 30 * 60_000);
+
+    // A CALL IS NOT RETRIED PAST ITS RING WINDOW (PD-64): a retry that can only ring a call that has already ended is worse
+    // than none. This attempt was the last; the failure code stays the cause.
+    if (isCallNotification(n.eventType) && retryWouldRingTooLate(n.createdAt, new Date(), backoffMs, await this.ringWindowSeconds())) {
+      await this.prisma.notification.update({
+        where: { id: notificationId },
+        data: { status: NotificationStatus.FAILED, failedAt: new Date(), failureCode: code },
+      });
+      return;
+    }
     await this.prisma.notification.update({
       where: { id: notificationId },
       data: {
@@ -392,6 +415,8 @@ export class NotificationService {
     platform: string;
     isVoip?: boolean;
     locale?: string;
+    /** What the phone says about itself (PD-64). Optional and lenient: telemetry never blocks a registration. */
+    state?: DeviceState;
   }): Promise<void> {
     // The actor's own organization, SET EXPLICITLY (as auth.service.ts does for
     // device and session): the column default is the DEFAULT tenant, so a
@@ -413,6 +438,7 @@ export class NotificationService {
         platform: input.platform,
         isVoip: input.isVoip ?? false,
         locale: input.locale ?? 'ar',
+        ...deviceStateColumns(input.state),
       },
       // A token can move between accounts when a device is handed over.
       //
@@ -429,7 +455,114 @@ export class NotificationService {
         isActive: true,
         lastSeenAt: new Date(),
         locale: input.locale ?? 'ar',
+        ...deviceStateColumns(input.state),
       },
+    });
+  }
+
+  /** The server's own ring window, in seconds (call.ring_timeout_seconds). */
+  private async ringWindowSeconds(): Promise<number> {
+    try {
+      const v = Number(await this.config.get('call.ring_timeout_seconds'));
+      return Number.isFinite(v) && v > 0 ? v : DEFAULT_RING_WINDOW_SECONDS;
+    } catch {
+      return DEFAULT_RING_WINDOW_SECONDS;
+    }
+  }
+
+  /**
+   * Why a call push must not be sent now, or null when it may. Two reasons, both about the call and not the device:
+   * its ring window has closed, measured from when the push was FIRST created, since a retry moves scheduledAt (RING_WINDOW_PASSED), or the call is no longer ringing -- answered, declined, ended or
+   * missed (CALL_NOT_RINGING).
+   */
+  private async callPushIsStale(n: { dedupeKey: string; createdAt: Date }): Promise<'RING_WINDOW_PASSED' | 'CALL_NOT_RINGING' | null> {
+    if (callRingWindowPassed(n.createdAt, new Date(), await this.ringWindowSeconds())) return 'RING_WINDOW_PASSED';
+    const callId = callIdFromDedupeKey(n.dedupeKey);
+    if (!callId) return null;
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { status: true } });
+    return call && call.status !== 'ringing' ? 'CALL_NOT_RINGING' : null;
+  }
+
+  /** A terminal failure with no retry. */
+  private async endWithoutRetry(notificationId: string, code: string): Promise<void> {
+    await this.prisma.notification.update({
+      where: { id: notificationId },
+      data: { status: NotificationStatus.FAILED, failedAt: new Date(), failureCode: code },
+    });
+  }
+
+  /**
+   * ONE ROW PER CALL PUSH PER DEVICE (PD-64): what the provider answered for this token. The notification keeps one status
+   * for all of a person's devices; this is how a call that rang on one phone and not on the other can be told apart. Never
+   * the token value, only the device row. A failure to record is logged and never stops a push.
+   */
+  private async recordAttempt(
+    n: { id: string; eventType: string; dedupeKey: string },
+    t: { id: string; platform: string; isVoip: boolean; appVersion: string | null; organizationId: string },
+    result: { ok: boolean; tokenInvalid?: boolean; failureCode?: string },
+  ): Promise<void> {
+    try {
+      await this.prisma.pushAttempt.create({
+        data: {
+          organizationId: t.organizationId,
+          notificationId: n.id,
+          deviceTokenId: t.id,
+          eventType: n.eventType,
+          callId: callIdFromDedupeKey(n.dedupeKey),
+          platform: t.platform,
+          isVoip: t.isVoip,
+          appVersion: t.appVersion,
+          outcome: result.ok ? 'accepted' : result.tokenInvalid ? 'rejected' : 'error',
+          failureCode: result.ok ? null : (result.failureCode ?? 'UNKNOWN'),
+          tokenInvalidated: result.tokenInvalid === true,
+        },
+      });
+    } catch (e) {
+      this.log.warn(`push attempt not recorded: ${(e as Error).name}`);
+    }
+  }
+
+  /**
+   * THE PHONE'S OWN WORD about one call's ring (PD-64): it posted the ring, or it could not and why. Only a participant of
+   * that call may report on it, from one of their OWN registered tokens; anything else is answered like an unknown call, so
+   * the endpoint cannot be used to probe call ids or tokens. One row per call per device: a later report replaces an earlier
+   * one (a ring re-posted after Android dropped it).
+   */
+  async recordRingReport(input: {
+    actorId: string;
+    callId: string;
+    token: string;
+    outcome: string;
+    reason?: string;
+    appVersion?: string;
+    buildSha?: string;
+    deviceAt?: Date;
+  }): Promise<void> {
+    const device = await this.prisma.deviceToken.findFirst({
+      where: { token: input.token, actorId: input.actorId },
+      select: { id: true, platform: true, organizationId: true },
+    });
+    const seat = device
+      ? await this.prisma.callParticipant.findFirst({ where: { callId: input.callId, actorId: input.actorId }, select: { callId: true } })
+      : null;
+    if (!device || !seat) throw new CommError(CommErrorCode.CALL_NOT_FOUND, 'unknown call or device', 404);
+    // A phone clock that is wrong by minutes is kept out rather than trusted.
+    const skew = input.deviceAt ? Math.abs(input.deviceAt.getTime() - Date.now()) : Infinity;
+    const data = {
+      organizationId: device.organizationId,
+      actorId: input.actorId,
+      platform: device.platform,
+      appVersion: input.appVersion ?? null,
+      buildSha: input.buildSha ?? null,
+      outcome: input.outcome,
+      reason: input.reason ?? null,
+      deviceAt: skew < 10 * 60_000 ? input.deviceAt : null,
+      reportedAt: new Date(),
+    };
+    await this.prisma.callRingReport.upsert({
+      where: { callId_deviceTokenId: { callId: input.callId, deviceTokenId: device.id } },
+      create: { ...data, callId: input.callId, deviceTokenId: device.id },
+      update: data,
     });
   }
 

@@ -51,6 +51,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
     private var callChannel: MethodChannel? = null
 
+    /** Dart has said `start` on the push channel: reports may be handed to it. False again when the engine goes. */
+    @Volatile
+    private var pushDartReady = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A cold start from Answer or a tap on the ring: queued until Dart is ready.
@@ -128,9 +132,29 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         callChannel?.let { JawwidPush.detach(it) }
         callChannel = null
+        pushDartReady = false
         PushBridge.detach()
         if (attached === this) attached = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** PD-64: the ringing channel's settings page, falling back to the app's notification settings. True when one opened. */
+    private fun openCallChannelSettings(): Boolean {
+        val channelPage = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, JawwidPush.CHANNEL_CALLS)
+        return try {
+            startActivity(channelPage)
+            true
+        } catch (e: ActivityNotFoundException) {
+            openPhoneNotificationSettings()
+        }
+    }
+
+    /** PD-64: the waiting ring reports, to Dart (see [RingReportStore]). Main thread. */
+    private fun flushRingReports() {
+        val channel = channel ?: return
+        for (report in RingReportStore.take(applicationContext)) channel.invokeMethod("onRingReport", report)
     }
 
     /** Opens this app's notification settings in the phone's Settings. True when a settings screen opened. */
@@ -171,6 +195,10 @@ class MainActivity : FlutterFragmentActivity() {
                 // The phone's own notification settings for this app (the screen that has the last word).
                 "openNotificationSettings" -> {
                     result.success(openPhoneNotificationSettings())
+                }
+                // PD-64: the CALL channel's own page (sound, importance), else the app's page. For a muted or lowered ring.
+                "openCallChannelSettings" -> {
+                    result.success(openCallChannelSettings())
                 }
                 else -> result.notImplemented()
             }
@@ -215,8 +243,14 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "start" -> {
                     startRegistering()
+                    // PD-64: Dart is listening now, so ring reports that waited for it (a push while the app was closed) go.
+                    pushDartReady = true
+                    flushRingReports()
                     result.success(null)
                 }
+                // PD-64: what this phone can do about a call, read now (app version, notification permission, call channel,
+                // ringer, Do Not Disturb). The registrar sends it with the token; the in-app banner reads it on resume.
+                "deviceState" -> result.success(DeviceStateProbe.collect(applicationContext))
                 else -> result.notImplemented()
             }
         }
@@ -343,6 +377,13 @@ class MainActivity : FlutterFragmentActivity() {
         /** The activity whose engine is live, for a token rotated by JawwidMessagingService. */
         @Volatile
         private var attached: MainActivity? = null
+
+        /** PD-64: hand waiting ring reports to Dart, if the app is open and Dart is listening; else they wait for the next start. */
+        fun flushRingReportsIfReady(@Suppress("UNUSED_PARAMETER") context: android.content.Context) {
+            val activity = attached ?: return
+            if (!activity.pushDartReady) return
+            activity.runOnUiThread { activity.flushRingReports() }
+        }
 
         fun reportTokenIfAttached(token: String) {
             val activity = attached ?: return
