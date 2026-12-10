@@ -109,6 +109,8 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   subscription_renewal_requested: { version: 1, category: 'task', inbox: 'inbox.generic' },
   // PD-63 stage 4: one lesson left; once per package.
   package_last_lesson: { version: 1, category: 'payment', inbox: 'inbox.generic', action: 'view_payments' },
+  // PD-67: a teacher's end-of-day list of reports she has not sent. A count; children only on a lock screen that shows names.
+  report_digest: { version: 1, category: 'task', inbox: 'inbox.generic', namedPush: 'report_digest_named' },
   // PD-35 B5: escalation cases, to their owner and the target department's manager.
   case_opened: { version: 1, category: 'task', inbox: 'inbox.case_opened', action: 'open_case' },
   case_assigned: { version: 1, category: 'task', inbox: 'inbox.case_assigned', action: 'open_case' },

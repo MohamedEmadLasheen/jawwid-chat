@@ -308,6 +308,35 @@ describe('readable statistics', () => {
     expect(screen.getByText('Teaching statistics — October 2026')).toBeInTheDocument()
   })
 
+  it('PD-67: the reports still to send, and why lessons were missed, from the lesson records', async () => {
+    on(/\/stats\/teachers\/t-1\?/, () => json({
+      ...DETAIL,
+      reportsMissing: 4,
+      absenceReasons: [
+        { outcome: 'student_no_show', reason: 'illness', lessons: 3 },
+        { outcome: 'student_apology', reason: 'none', lessons: 1 },
+        { outcome: 'teacher_apology', reason: 'emergency', lessons: 2 },
+      ],
+    }))
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'manager' }), route: '/teachers?month=2026-10' })
+    await openFullRecord()
+    const reports = await screen.findByRole('article', { name: 'Lesson reports' })
+    const missing = within(reports).getByText('Still to send').closest('div')!
+    expect(within(missing).getByText('4')).toBeInTheDocument()
+    const why = screen.getByRole('article', { name: 'Why lessons were missed' })
+    expect(within(why).getByText('Student absent · illness')).toBeInTheDocument()
+    expect(within(why).getByText('Student apologised · no reason given')).toBeInTheDocument()
+    expect(within(why).getByText('Teacher apologised · emergency')).toBeInTheDocument()
+  })
+
+  it('PD-67: an older server without the new fields shows nothing extra', async () => {
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'manager' }), route: '/teachers?month=2026-10' })
+    await openFullRecord()
+    await screen.findByRole('article', { name: 'Lesson reports' })
+    expect(screen.queryByText('Still to send')).toBeNull()
+    expect(screen.queryByRole('article', { name: 'Why lessons were missed' })).toBeNull()
+  })
+
   it('in Arabic, a count agrees with its number', async () => {
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'manager' }), route: '/teachers?month=2026-10', locale: 'ar' })
     await openFullRecord('إحصائيات الشهر كاملة')
