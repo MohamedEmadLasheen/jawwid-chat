@@ -71,7 +71,10 @@ describe('no reason list in code', () => {
   it('no migration after the seed puts a CHECK back on the reason columns', () => {
     const dir = join(REPO, 'supabase', 'migrations');
     const later = readdirSync(dir).filter((n) => n > SEED_MIGRATION && n.endsWith('.sql'));
-    const offenders = later.filter((n) => /check\s*\(\s*(excuse_category|reason_code)\s+in\s*\(/i.test(read(join(dir, n))));
+    // Why a child's study is paused or stopped (chat.learner_suspension.reason_code) is a different feature, as the header says:
+    // its CHECK list is allowed, and only its statements are set aside here.
+    const withoutSuspensions = (sql: string) => sql.split(';').filter((stmt) => !/learner_suspension/i.test(stmt)).join(';');
+    const offenders = later.filter((n) => /check\s*\(\s*(excuse_category|reason_code)\s+in\s*\(/i.test(withoutSuspensions(read(join(dir, n)))));
     expect(offenders).toEqual([]);
   });
 

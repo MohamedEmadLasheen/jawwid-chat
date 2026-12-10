@@ -494,6 +494,7 @@ export class LifecycleService {
           status: kind === 'temporary' ? 'paused' : 'left',
           startsOn,
           returnOn,
+          reasonCode,
         });
         await this.audit.audit(tx, {
           actorId: actor.actorId,
@@ -531,7 +532,7 @@ export class LifecycleService {
           learnerName: learner.name, kind: 'temporary', startsOn, returnOn,
         }, lang);
         await this.outbox.enqueue(tx, CommEvent.LEARNER_ENROLLMENT_CHANGED, {
-          learnerId: learner.id, suspensionId: suspension.id, status: 'paused', startsOn, returnOn,
+          learnerId: learner.id, suspensionId: suspension.id, status: 'paused', startsOn, returnOn, reasonCode: suspension.reasonCode,
         });
         await this.audit.audit(tx, {
           actorId: actor.actorId, action: 'learner.pause_extended', entity: 'learner', entityId: learner.id,
@@ -681,6 +682,7 @@ export class LifecycleService {
           status: 'resumed',
           startsOn: iso(suspension.startsOn),
           returnOn: suspension.returnOn ? iso(suspension.returnOn) : null,
+          reasonCode: suspension.reasonCode,
         });
         await this.audit.audit(tx, {
           actorId: actor?.actorId ?? null,

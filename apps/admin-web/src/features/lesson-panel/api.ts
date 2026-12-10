@@ -46,6 +46,9 @@ export interface PanelPackage {
   startsOn: string
   endsOn: string | null
   planMonths: number | null
+  /** PD-63 stage 5: days the package was paused for, and its last day moved by them. */
+  pausedDays?: number
+  endsOnWithPauses?: string | null
   state: 'open' | 'grace' | 'locked'
   /** No lessons left: the package is finished and needs renewing. */
   finished?: boolean
@@ -53,9 +56,20 @@ export interface PanelPackage {
   groupClosed?: boolean
 }
 
+export interface PanelPause {
+  id: string
+  startsOn: string
+  returnOn: string | null
+  reasonCode: string
+  note: string | null
+  state: 'active' | 'upcoming'
+}
+
 export interface PanelChild {
   learner: { id: string; name: string }
   package: PanelPackage | null
+  /** The child's temporary pause in force or coming; null when none. */
+  pause?: PanelPause | null
   apologies: { used: number; allowance: number; month: string }
   lessons: PanelLesson[]
 }
@@ -94,6 +108,11 @@ export const lessonPanelApi = {
   /** The supervisor's reasons for one action. */
   countingReasons: (action: CountingAction) =>
     api.get<{ kind: string; reasons: ReasonOption[] }>('/lesson-reasons', { kind: 'counting', action }),
+  /** PD-63 stage 5: pause the child's package for a date range (the suspension engine of PD-11). */
+  pause: (learnerId: string, body: { reason: string; note?: string; startsOn: string; returnOn: string }) =>
+    api.post<{ id: string }>(`/learners/${encodeURIComponent(learnerId)}/suspensions`, { kind: 'temporary', ...body }),
+  movePause: (pauseId: string, returnOn: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/extend`, { returnOn }),
+  endPause: (pauseId: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/end`),
   decide: (lessonId: string, body: { action: CountingAction; reasonCode: string; note?: string }) =>
     api.post<unknown>(`/lessons/${lessonId}/counting`, body),
 }

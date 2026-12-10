@@ -692,6 +692,8 @@ export interface LearnerEnrollmentChangedPayload {
   status: 'paused' | 'resumed' | 'left';
   startsOn: string;
   returnOn: string | null;
+  /** PD-63 stage 5: why (the suspension's reason code), so Core can tell an exam break from a teacher's emergency. */
+  reasonCode?: string;
 }
 
 export interface TeacherBonusRecordedPayload {
