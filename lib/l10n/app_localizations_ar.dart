@@ -3430,12 +3430,32 @@ class L10nAr extends L10n {
 
   @override
   String packageClosedCovered(String name, int count, String from, String to) {
-    return '$name: $count حصة، من $from إلى $to';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة، من $from إلى $to',
+      many: '$name: $count حصة، من $from إلى $to',
+      few: '$name: $count حصص، من $from إلى $to',
+      two: '$name: حصتان، من $from إلى $to',
+      one: '$name: حصة واحدة، من $from إلى $to',
+      zero: '$name: لا حصص، من $from إلى $to',
+    );
+    return '$_temp0';
   }
 
   @override
   String packageClosedCoveredShort(String name, int count) {
-    return '$name: $count حصة';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة',
+      many: '$name: $count حصة',
+      few: '$name: $count حصص',
+      two: '$name: حصتان',
+      one: '$name: حصة واحدة',
+      zero: '$name: لا حصص',
+    );
+    return '$_temp0';
   }
 
   @override

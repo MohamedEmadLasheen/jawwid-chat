@@ -5764,13 +5764,13 @@ abstract class L10n {
   /// PD-63 stage 4: what the finished package covered.
   ///
   /// In en, this message translates to:
-  /// **'{name}: {count} lessons, {from} to {to}'**
+  /// **'{count, plural, one{{name}: 1 lesson, {from} to {to}} other{{name}: {count} lessons, {from} to {to}}}'**
   String packageClosedCovered(String name, int count, String from, String to);
 
   /// PD-63 stage 4: the same, when the dates are not known.
   ///
   /// In en, this message translates to:
-  /// **'{name}: {count} lessons'**
+  /// **'{count, plural, one{{name}: 1 lesson} other{{name}: {count} lessons}}'**
   String packageClosedCoveredShort(String name, int count);
 
   /// PD-63 stage 4: how to renew.

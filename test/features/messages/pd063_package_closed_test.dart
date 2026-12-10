@@ -109,7 +109,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('انتهت هذه الباقة'), findsOneWidget);
-    expect(find.text('Adam: 8 حصة'), findsOneWidget);
+    expect(find.text('Adam: 8 حصص'), findsOneWidget);
   });
 
   testWidgets('a viewer who can still write (the teacher, staff) keeps the composer', (tester) async {
