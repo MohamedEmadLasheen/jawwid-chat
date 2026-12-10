@@ -5840,4 +5840,19 @@ class L10nAr extends L10n {
   @override
   String get notificationSettingsOpenPhone =>
       'افتح إعدادات إشعارات هذا التطبيق في هاتفك';
+
+  @override
+  String get pushIssueNotificationsOff =>
+      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.';
+
+  @override
+  String get pushIssueCallChannelMuted =>
+      'رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.';
+
+  @override
+  String get pushIssueCallChannelLowered =>
+      'رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.';
+
+  @override
+  String get pushIssueOpenSettings => 'فتح الإعدادات';
 }

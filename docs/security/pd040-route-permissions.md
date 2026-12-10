@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-628 routes.
+629 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -396,6 +396,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/moderation/reports/:id/take` | moderation.act | `moderation/moderation.controller.ts#ModerationController.take` |
 | POST | `/api/v1/notifications/:id/delivered` | self-service | `communication/api/notification.controller.ts#NotificationController.delivered` |
 | POST | `/api/v1/notifications/:id/opened` | self-service | `communication/api/notification.controller.ts#NotificationController.opened` |
+| POST | `/api/v1/notifications/call-ring-reports` | self-service | `communication/api/notification.controller.ts#NotificationController.ringReport` |
 | POST | `/api/v1/notifications/devices` | self-service | `communication/api/notification.controller.ts#NotificationController.register` |
 | DELETE | `/api/v1/notifications/devices/:token` | self-service | `communication/api/notification.controller.ts#NotificationController.unregister` |
 | POST | `/api/v1/org/backups` | org.manage | `org/org-structure.controller.ts#OrgStructureController.createBackup` |

@@ -536,7 +536,58 @@ model DeviceToken {
   lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
+  /// What the phone last reported about itself (PD-63): refreshed at registration and every app start.
+  appVersion            String?   @map("app_version")
+  buildSha              String?   @map("build_sha")
+  notificationsEnabled  Boolean?  @map("notifications_enabled")
+  callChannelImportance String?   @map("call_channel_importance")
+  callChannelSound      Boolean?  @map("call_channel_sound")
+  ringerMode            String?   @map("ringer_mode")
+  dndFilter             String?   @map("dnd_filter")
+  fullScreenOk          Boolean?  @map("full_screen_ok")
+  stateReportedAt       DateTime? @map("state_reported_at") @db.Timestamptz
+
   @@map("device_token")
+  @@schema("chat")
+}
+
+/// PD-63: one row per call push PER DEVICE TOKEN -- what the provider answered. SQL owns the DDL.
+model PushAttempt {
+  organizationId   String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id               String   @id @default(uuid()) @db.Uuid
+  notificationId   String   @map("notification_id") @db.Uuid
+  deviceTokenId    String   @map("device_token_id") @db.Uuid
+  eventType        String   @map("event_type")
+  callId           String?  @map("call_id") @db.Uuid
+  platform         String
+  isVoip           Boolean  @default(false) @map("is_voip")
+  appVersion       String?  @map("app_version")
+  outcome          String
+  failureCode      String?  @map("failure_code")
+  tokenInvalidated Boolean  @default(false) @map("token_invalidated")
+  attemptedAt      DateTime @default(now()) @map("attempted_at") @db.Timestamptz
+
+  @@map("push_attempt")
+  @@schema("chat")
+}
+
+/// PD-63: what the phone says about one call's ring (posted, or not and why). One row per call per device.
+model CallRingReport {
+  organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  callId         String    @map("call_id") @db.Uuid
+  actorId        String    @map("actor_id") @db.Uuid
+  deviceTokenId  String    @map("device_token_id") @db.Uuid
+  platform       String
+  appVersion     String?   @map("app_version")
+  buildSha       String?   @map("build_sha")
+  outcome        String
+  reason         String?
+  deviceAt       DateTime? @map("device_at") @db.Timestamptz
+  reportedAt     DateTime  @default(now()) @map("reported_at") @db.Timestamptz
+
+  @@unique([callId, deviceTokenId], map: "call_ring_report_one_per_device")
+  @@map("call_ring_report")
   @@schema("chat")
 }
 

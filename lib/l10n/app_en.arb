@@ -3775,5 +3775,9 @@
   "messageNotMember": "Not sent: only the members of this private chat can write in it",
   "reportNoneOwed": "No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).",
   "groupChildRequestedWaiting": "Requested at registration. They are confirmed as soon as the teacher's working hours fit them.",
-  "notificationSettingsOpenPhone": "Open this app's notification settings on your phone"
+  "notificationSettingsOpenPhone": "Open this app's notification settings on your phone",
+  "pushIssueNotificationsOff": "Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.",
+  "pushIssueCallChannelMuted": "The Jawwid call ring is switched off in Settings, so calls will not ring.",
+  "pushIssueCallChannelLowered": "The Jawwid call ring is turned down in Settings, so calls will arrive quietly.",
+  "pushIssueOpenSettings": "Open settings"
 }

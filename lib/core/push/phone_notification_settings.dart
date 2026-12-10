@@ -9,6 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// where to go in words.
 abstract interface class PhoneNotificationSettings {
   Future<bool> open();
+
+  /// PD-63: the CALL channel's own page (its sound and importance) on Android; the app's page where there is no channel.
+  Future<bool> openCallChannel();
 }
 
 class PlatformPhoneNotificationSettings implements PhoneNotificationSettings {
@@ -17,9 +20,14 @@ class PlatformPhoneNotificationSettings implements PhoneNotificationSettings {
   final MethodChannel _channel;
 
   @override
-  Future<bool> open() async {
+  Future<bool> open() => _invoke('openNotificationSettings');
+
+  @override
+  Future<bool> openCallChannel() => _invoke('openCallChannelSettings');
+
+  Future<bool> _invoke(String method) async {
     try {
-      return await _channel.invokeMethod<bool>('openNotificationSettings') ?? false;
+      return await _channel.invokeMethod<bool>(method) ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

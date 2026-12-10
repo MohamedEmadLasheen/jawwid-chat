@@ -186,6 +186,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /notifications/:id/opened': 'notification receipts and the caller’s device tokens; no content',
   'POST /notifications/devices': 'notification receipts and the caller’s device tokens; no content',
   'DELETE /notifications/devices/:token': 'notification receipts and the caller’s device tokens; no content',
+  'POST /notifications/call-ring-reports': 'the caller’s own device reporting whether it showed a call ring; no content',
   'POST /org/backups': 'organization setup by staff; not content families see',
   'POST /org/backups/:id/activate': 'organization setup by staff; not content families see',
   'POST /org/backups/:id/deactivate': 'organization setup by staff; not content families see',

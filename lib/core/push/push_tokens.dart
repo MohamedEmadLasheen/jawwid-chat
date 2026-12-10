@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import 'device_push_state.dart';
+
 /// Which push channel a token belongs to.
 ///
 /// The distinction is not cosmetic. On iOS a PushKit (`voip`) token obliges the
@@ -70,6 +72,13 @@ abstract interface class PushTokens {
   /// controls, and a rotation that nobody was listening for is a phone that
   /// stops ringing.
   Stream<PushToken> tokens();
+
+  /// What this phone can do about a call right now (PD-63): app version, notification permission, call channel, ringer, Do Not
+  /// Disturb. Null where the platform has nothing to report (iOS, the web, a test) or cannot say.
+  Future<DevicePushState?> deviceState();
+
+  /// The native side's word about a ring it drew (PD-63), including those that waited while the app was closed.
+  Stream<NativeRingReport> ringReports();
 }
 
 /// [PushTokens] over the platform channel the native side answers.
@@ -91,6 +100,7 @@ class PlatformPushTokens implements PushTokens {
 
   final MethodChannel _channel;
   final _tokens = StreamController<PushToken>.broadcast();
+  final _ringReports = StreamController<NativeRingReport>.broadcast();
 
   @override
   Future<void> start() async {
@@ -107,7 +117,27 @@ class PlatformPushTokens implements PushTokens {
   @override
   Stream<PushToken> tokens() => _tokens.stream;
 
+  @override
+  Stream<NativeRingReport> ringReports() => _ringReports.stream;
+
+  @override
+  Future<DevicePushState?> deviceState() async {
+    try {
+      final map = await _channel.invokeMethod<Map<Object?, Object?>>('deviceState');
+      return map == null ? null : DevicePushState.fromMap(map);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<void> _onCall(MethodCall call) async {
+    if (call.method == 'onRingReport') {
+      final report = NativeRingReport.fromMap(call.arguments);
+      if (report != null && !_ringReports.isClosed) _ringReports.add(report);
+      return;
+    }
     if (call.method != 'onToken') return;
     final args = call.arguments;
     if (args is! Map) return;
@@ -133,5 +163,6 @@ class PlatformPushTokens implements PushTokens {
 
   Future<void> dispose() async {
     if (!_tokens.isClosed) await _tokens.close();
+    if (!_ringReports.isClosed) await _ringReports.close();
   }
 }

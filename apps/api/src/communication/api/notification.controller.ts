@@ -4,6 +4,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { ActorId } from './actor.decorator';
 import { CommErrorFilter } from './http-exception.filter';
 import { SelfService } from '../../platform/permissions/route-access';
+import { RING_REPORT_OUTCOMES, RING_REPORT_REASONS, parseDeviceState, type DeviceState } from '../notifications/device-state';
 
 /** The values `chat.device_token` accepts (its CHECK constraints). */
 const DEVICE_PLATFORMS = ['android', 'ios', 'web'] as const;
@@ -16,6 +17,7 @@ type DeviceRegistration = {
   platform: (typeof DEVICE_PLATFORMS)[number];
   isVoip?: boolean;
   locale?: (typeof DEVICE_LOCALES)[number];
+  state?: DeviceState;
 };
 
 function invalid(message: string): CommError {
@@ -55,6 +57,48 @@ export function parseDeviceRegistration(body: unknown): DeviceRegistration {
     }
     out.locale = locale as DeviceRegistration['locale'];
   }
+  // PD-63: what the phone says about itself. Lenient by design: a bad diagnostic field is dropped, never a failed registration.
+  const state = parseDeviceState(b.state);
+  if (Object.keys(state).length > 0) out.state = state;
+  return out;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type RingReport = {
+  callId: string;
+  token: string;
+  outcome: (typeof RING_REPORT_OUTCOMES)[number];
+  reason?: (typeof RING_REPORT_REASONS)[number];
+  appVersion?: string;
+  buildSha?: string;
+  deviceAt?: Date;
+};
+
+/** The body of `POST /notifications/call-ring-reports`. Strict: a report is deliberate, unlike device state. */
+export function parseRingReport(body: unknown): RingReport {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw invalid('body must be an object');
+  const b = body as Record<string, unknown>;
+  if (typeof b.callId !== 'string' || !UUID.test(b.callId)) throw invalid('callId must be a call id');
+  if (typeof b.token !== 'string' || b.token.trim() === '' || b.token.length > MAX_DEVICE_TOKEN_LENGTH) throw invalid('token must be this device\'s push token');
+  if (typeof b.outcome !== 'string' || !(RING_REPORT_OUTCOMES as readonly string[]).includes(b.outcome)) {
+    throw invalid(`outcome must be one of: ${RING_REPORT_OUTCOMES.join(', ')}`);
+  }
+  const out: RingReport = { callId: b.callId, token: b.token, outcome: b.outcome as RingReport['outcome'] };
+  if (b.reason !== undefined && b.reason !== null) {
+    if (typeof b.reason !== 'string' || !(RING_REPORT_REASONS as readonly string[]).includes(b.reason)) {
+      throw invalid(`reason must be one of: ${RING_REPORT_REASONS.join(', ')}`);
+    }
+    out.reason = b.reason as RingReport['reason'];
+  }
+  if (out.outcome === 'not_posted' && !out.reason) throw invalid('a ring that was not posted must say why');
+  const state = parseDeviceState(b);
+  if (state.appVersion) out.appVersion = state.appVersion;
+  if (state.buildSha) out.buildSha = state.buildSha;
+  if (typeof b.deviceAt === 'string') {
+    const at = new Date(b.deviceAt);
+    if (!Number.isNaN(at.getTime())) out.deviceAt = at;
+  }
   return out;
 }
 
@@ -76,6 +120,17 @@ export class NotificationController {
   async register(@ActorId() actorId: string, @Body() body: unknown) {
     const device = parseDeviceRegistration(body);
     await this.notifications.registerDevice({ ...device, actorId });
+    return { ok: true };
+  }
+
+  /**
+   * PD-63: the phone's own word about one call's ring: posted, or not posted and why. Only a participant of the call, from
+   * one of their own registered tokens (anything else is answered like an unknown call).
+   */
+  @SelfService()
+  @Post('call-ring-reports')
+  async ringReport(@ActorId() actorId: string, @Body() body: unknown) {
+    await this.notifications.recordRingReport({ ...parseRingReport(body), actorId });
     return { ok: true };
   }
 

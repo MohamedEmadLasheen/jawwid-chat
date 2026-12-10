@@ -270,7 +270,40 @@ object JawwidPush {
         val startedAt = SystemClock.elapsedRealtime()
         // Repeats until answered, declined or timed out; see [insistent].
         if (rings) insistent.add(id) else insistent.remove(id)
-        if (notify(context, id, builder)) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
+        val posted = notify(context, id, builder)
+        // PD-63: the phone's own word about this ring -- posted (and why it may be silent), or not and why.
+        reportRing(context, callId, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET, posted)
+        if (posted) watchRing(context, callId, id, builder, startedAt, repostsDone = 0)
+    }
+
+    /**
+     * PD-63: what this phone did with the ring, written down for the server ([RingReportStore]) and handed to Dart when it is
+     * listening. Reads only. A failure to report never touches the ring itself.
+     */
+    private fun reportRing(context: Context, callId: String, channelId: String, accepted: Boolean) {
+        try {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager?.getNotificationChannel(channelId) else null
+            submitRingReport(
+                context,
+                callId,
+                RingReport.decide(
+                    notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+                    notifyAccepted = accepted,
+                    channelImportance = channel?.importance,
+                    channelHasSound = channel?.let { it.sound != null },
+                    dndBlocksCalls = !SystemRing.allowedByDoNotDisturb(context),
+                    inForeground = inForeground,
+                ),
+            )
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "ring $callId report not written", e)
+        }
+    }
+
+    private fun submitRingReport(context: Context, callId: String, verdict: RingReport.Verdict) {
+        RingReportStore.add(context, callId, verdict)
+        MainActivity.flushRingReportsIfReady(context)
     }
 
     /**
@@ -342,10 +375,15 @@ object JawwidPush {
         val active = isRingActive(context, id)
         when (RingCheck.next(active, settled.isSettled(callId, startedAt), repostsDone, elapsed, RING_TIMEOUT_MS)) {
             RingCheck.Next.ACTIVE ->
-                if (repostsDone > 0) android.util.Log.i(TAG, "ring $callId active after re-post $repostsDone")
+                if (repostsDone > 0) {
+                    android.util.Log.i(TAG, "ring $callId active after re-post $repostsDone")
+                    reportRing(context, callId, if (inForeground) CHANNEL_CALLS_QUIET else CHANNEL_CALLS, accepted = true)
+                }
             RingCheck.Next.SETTLED, RingCheck.Next.EXPIRED -> Unit
-            RingCheck.Next.GIVE_UP ->
+            RingCheck.Next.GIVE_UP -> {
                 android.util.Log.w(TAG, "ring $callId still not active after ${RingCheck.MAX_REPOSTS} re-posts")
+                submitRingReport(context, callId, RingReport.droppedBySystem())
+            }
             RingCheck.Next.REPOST -> {
                 val attempt = repostsDone + 1
                 android.util.Log.w(TAG, "ring $callId not active; re-post $attempt of ${RingCheck.MAX_REPOSTS}")

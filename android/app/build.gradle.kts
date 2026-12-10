@@ -44,6 +44,15 @@ val releaseKeyProblem: String? = when {
         }
 }
 
+// The short commit of the checkout being built, or "unknown" when git is not there (a source tarball, a stripped CI image).
+val gitSha: String = try {
+    val proc = ProcessBuilder("git", "rev-parse", "--short=9", "HEAD").directory(rootProject.projectDir).redirectErrorStream(true).start()
+    val out = proc.inputStream.bufferedReader().readText().trim()
+    if (proc.waitFor() == 0 && out.matches(Regex("[0-9a-f]{7,40}"))) out else "unknown"
+} catch (e: Exception) {
+    "unknown"
+}
+
 android {
     namespace = "com.jawwid.jawwid_chat"
     compileSdk = flutter.compileSdkVersion
@@ -69,6 +78,13 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // PD-63: which commit this build is. The version number is the same for every build of 0.1.0+1, so it cannot say
+        // whether a phone has a given fix; this can. Read by DeviceStateProbe and sent to the server. "unknown" without git.
+        buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
