@@ -87,6 +87,50 @@ describe('the panel in a conversation', () => {
     expect(screen.getByTestId('package-finished')).toHaveTextContent('but not write')
   })
 
+  it('pausing a package (PD-63 stage 5): the button opens the dialog, and the dates and reason are sent', async () => {
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })
+    await userEvent.click(await screen.findByTestId('pause-package'))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Teacher emergency' }))
+    const until = screen.getByLabelText('Back on')
+    await userEvent.type(until, '2099-01-10')
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]!.url).toMatch(/\/learners\/k-1\/suspensions$/)
+    expect(posted[0]!.body).toMatchObject({ kind: 'temporary', reason: 'teacher_emergency', returnOn: '2099-01-10' })
+  })
+
+  it('a return date that is not after the start is refused on the screen, nothing is sent', async () => {
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })
+    await userEvent.click(await screen.findByTestId('pause-package'))
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(await screen.findByText('Choose a return date after the start date.')).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+  })
+
+  it('a paused package shows the pause, the paused days, and an end button; no pause button while one is in force', async () => {
+    panel = {
+      canAct: true,
+      children: [child({
+        pause: { id: 'p-1', startsOn: '2026-12-10', returnOn: '2026-12-20', reasonCode: 'exams', note: null, state: 'active' },
+        package: { ...child().package!, pausedDays: 10, endsOnWithPauses: '2027-01-11' },
+      })],
+    }
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })
+    expect(await screen.findByTestId('package-pause')).toHaveTextContent('Paused from')
+    expect(screen.getByTestId('paused-days')).toHaveTextContent('10')
+    expect(screen.queryByTestId('pause-package')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'End the pause now' }))
+    await waitFor(() => expect(posted.map((p) => p.url.split('/api/v1')[1] ?? p.url)).toContainEqual(expect.stringMatching(/\/suspensions\/p-1\/end$/)))
+  })
+
+  it('a reader without the permission sees the pause but no button', async () => {
+    panel = { canAct: false, children: [child({ pause: { id: 'p-1', startsOn: '2026-12-10', returnOn: '2026-12-20', reasonCode: 'exams', note: null, state: 'active' } })] }
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })
+    expect(await screen.findByTestId('package-pause')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'End the pause now' })).toBeNull()
+    expect(screen.queryByTestId('pause-package')).toBeNull()
+  })
+
   it('without a package: says there is none yet', async () => {
     panel = { canAct: true, children: [child({ package: null, lessons: [] })] }
     renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })

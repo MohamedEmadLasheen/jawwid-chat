@@ -9,6 +9,8 @@ import { lessonPanelApi, lessonPanelKeys, type CountingAction, type PanelChild, 
 import { P, usePanelCopy } from './copy'
 import { reasonWords } from './reasons'
 import { LessonActionDialog } from './LessonActionDialog'
+import { PauseDialog } from './PauseDialog'
+import { useQueryClient } from '@tanstack/react-query'
 import './panel.css'
 
 const TONE: Record<PanelState, Tone> = {
@@ -30,6 +32,7 @@ export function LessonPanel({ conversationId }: { conversationId: string }) {
     retry: (n, e) => !(e instanceof ApiError && (e.isForbidden || e.isNotFound)) && n < 1,
   })
   const [acting, setActing] = useState<{ child: PanelChild; lesson: PanelLesson; action: CountingAction } | null>(null)
+  const [pausing, setPausing] = useState<PanelChild | null>(null)
 
   // Not for this reader: nothing on screen, not even a heading.
   if (q.error instanceof ApiError && (q.error.isForbidden || q.error.isNotFound)) return null
@@ -57,10 +60,21 @@ export function LessonPanel({ conversationId }: { conversationId: string }) {
             <ChildPanel
               key={child.learner.id}
               child={child}
+              conversationId={conversationId}
+              canAct={q.data?.canAct === true}
+              onPause={() => setPausing(child)}
               onAct={(lesson, action) => setActing({ child, lesson, action })}
             />
           ))}
         </>
+      )}
+      {pausing && (
+        <PauseDialog
+          conversationId={conversationId}
+          learnerId={pausing.learner.id}
+          learnerName={pausing.learner.name}
+          onClose={() => setPausing(null)}
+        />
       )}
       {acting && (
         <LessonActionDialog
@@ -84,8 +98,27 @@ function dayOf(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`))
 }
 
-function ChildPanel({ child, onAct }: { child: PanelChild; onAct: (lesson: PanelLesson, action: CountingAction) => void }) {
+function ChildPanel({
+  child, conversationId, canAct, onPause, onAct,
+}: {
+  child: PanelChild
+  conversationId: string
+  canAct: boolean
+  onPause: () => void
+  onAct: (lesson: PanelLesson, action: CountingAction) => void
+}) {
   const { tx, locale, number } = usePanelCopy()
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const settle = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await fn()
+      await qc.invalidateQueries({ queryKey: lessonPanelKeys.panel(conversationId) })
+    } finally {
+      setBusy(false)
+    }
+  }
   const pk = child.package
   const left = pk?.lessonsLeft ?? null
   return (
@@ -103,6 +136,29 @@ function ChildPanel({ child, onAct }: { child: PanelChild; onAct: (lesson: Panel
           {pk.groupClosed && <span> {tx(P.finishedClosed)}</span>}
         </div>
       )}
+      {child.pause ? (
+        <div className="banner banner--info" role="status" data-testid="package-pause">
+          <strong>
+            {tx(child.pause.state === 'upcoming' ? P.pauseUpcoming : P.pauseActive, {
+              from: dayOf(child.pause.startsOn, locale), to: child.pause.returnOn ? dayOf(child.pause.returnOn, locale) : '',
+            })}
+          </strong>
+          {canAct && (
+            <span className="lp-pause-actions">
+              {' '}
+              <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => void settle(() => lessonPanelApi.endPause(child.pause!.id))}>
+                {tx(P.pauseEnd)}
+              </button>
+            </span>
+          )}
+        </div>
+      ) : (
+        canAct && pk && (
+          <button type="button" className="btn btn--ghost btn--sm" data-testid="pause-package" onClick={onPause}>
+            {tx(P.pauseButton)}
+          </button>
+        )
+      )}
       {pk ? (
         <dl className="jr-facts jr-facts--compact lp-package" data-testid="lesson-package">
           <dt>{tx(P.total)}</dt>
@@ -111,10 +167,11 @@ function ChildPanel({ child, onAct }: { child: PanelChild; onAct: (lesson: Panel
           <dd>{pk.lessonsUsed === null ? '—' : number(pk.lessonsUsed)}</dd>
           <dt>{tx(P.remaining)}</dt>
           <dd>{left === null ? '—' : countLabel(left, number(left), LESSONS, locale === 'ar' ? 'ar' : 'en')}</dd>
+          {pk.pausedDays ? <><dt>{tx(P.pausedDays)}</dt><dd data-testid="paused-days">{number(pk.pausedDays)}</dd></> : null}
           <dt>{tx(P.window)}</dt>
           <dd>
-            {pk.endsOn
-              ? tx(P.windowRange, { from: dayOf(pk.startsOn, locale), to: dayOf(pk.endsOn, locale) })
+            {pk.endsOnWithPauses ?? pk.endsOn
+              ? tx(P.windowRange, { from: dayOf(pk.startsOn, locale), to: dayOf((pk.endsOnWithPauses ?? pk.endsOn) as string, locale) })
               : tx(P.windowOpen, { from: dayOf(pk.startsOn, locale) })}
           </dd>
         </dl>

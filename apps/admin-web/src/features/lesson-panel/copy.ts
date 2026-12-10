@@ -22,6 +22,23 @@ export function usePanelCopy() {
 /** PD-63 stage 4 copy. Arabic is the academy's first language; English mirrors it. */
 export const P = {
   title: { en: 'Lessons and package', ar: 'الحصص والباقة' },
+  pauseButton: { en: 'Pause the package', ar: 'إيقاف الباقة مؤقتًا' },
+  pauseTitle: { en: 'Pause the package', ar: 'إيقاف الباقة مؤقتًا' },
+  pauseHint: {
+    en: 'No lesson is used while it lasts, no report is due, and the group stays open. The family sees one line in the group.',
+    ar: 'لا تُحتسب أي حصة خلالها، ولا يُطلب تقرير، وتبقى المجموعة مفتوحة. تظهر للأسرة رسالة واحدة في المجموعة.',
+  },
+  pauseFrom: { en: 'From', ar: 'من' },
+  pauseUntil: { en: 'Back on', ar: 'العودة في' },
+  pauseReason: { en: 'Why', ar: 'السبب' },
+  pauseSave: { en: 'Pause', ar: 'إيقاف مؤقت' },
+  pauseDatesInvalid: { en: 'Choose a return date after the start date.', ar: 'اختر تاريخ عودة بعد تاريخ البدء.' },
+  pauseActive: { en: 'Paused from {from} until {to}', ar: 'موقوفة من {from} حتى {to}' },
+  pauseUpcoming: { en: 'Will be paused from {from} until {to}', ar: 'ستُوقف من {from} حتى {to}' },
+  pauseMove: { en: 'Move the return date', ar: 'تغيير تاريخ العودة' },
+  pauseEnd: { en: 'End the pause now', ar: 'إنهاء الإيقاف الآن' },
+  pausedDays: { en: 'Paused days', ar: 'أيام الإيقاف' },
+  windowWithPauses: { en: 'Window, with the pauses', ar: 'المدة مع الإيقاف' },
   finished: { en: 'Package finished: waiting for renewal', ar: 'انتهت الباقة: بانتظار التجديد' },
   finishedClosed: { en: 'The parent can read the group but not write until it is renewed.', ar: 'يقرأ ولي الأمر المجموعة ولا يكتب فيها حتى يتم التجديد.' },
   loading: { en: 'Loading the lessons…', ar: 'جارٍ تحميل الحصص…' },

@@ -480,7 +480,7 @@ export const TRANSFER_REASONS: ReadonlySet<string> = new Set([
 ]);
 // PD-50 / PD-63 stage 2: an excuse's and a counting decision's reasons are data (chat.lesson_reason, read by LessonReasonService), not a list here.
 export const SUSPENSION_REASONS: ReadonlySet<string> = new Set([
-  'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'other',
+  'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'teacher_emergency', 'other',
 ]);
 export const SupervisionKind = {
   BONUS: 'bonus',

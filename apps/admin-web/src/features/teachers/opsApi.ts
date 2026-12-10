@@ -208,7 +208,7 @@ export interface SuspensionDto {
 export type MakeupAction = 'substitute_teacher' | 'family_credit' | 'package_extension' | 'waived'
 export type TransferReason = 'family_request' | 'teacher_request' | 'schedule_fit' | 'level_fit' | 'quality' | 'teacher_leaving' | 'other'
 export type SuspensionReason =
-  | 'travel' | 'exams' | 'health' | 'holiday' | 'financial' | 'schedule' | 'quality' | 'finished' | 'moved_elsewhere' | 'other'
+  | 'travel' | 'exams' | 'health' | 'holiday' | 'financial' | 'schedule' | 'quality' | 'finished' | 'moved_elsewhere' | 'teacher_emergency' | 'other'
 
 const id = (v: string) => encodeURIComponent(v)
 

@@ -174,6 +174,21 @@ export class LessonPanelService {
     });
     const apologiesThisMonth = await this.apologiesIn(l.id, month);
     const closed = (await this.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.learner_package_closed(${l.id}::uuid) AS c`)[0]?.c === true;
+    // PD-63 stage 5: the child's study paused for a date range, and the days the package window moves by.
+    const pauses = await this.prisma.learnerSuspension.findMany({
+      where: { learnerId: l.id, kind: 'temporary' },
+      orderBy: { startsOn: 'desc' },
+      take: 50,
+    });
+    const active = pauses.find((p) => p.status === 'active') ?? null;
+    const pausedDays = sub?.current
+      ? pausedDaysOf(pauses.map((p) => ({
+          startsOn: p.startsOn.toISOString().slice(0, 10),
+          returnOn: p.returnOn ? p.returnOn.toISOString().slice(0, 10) : null,
+          endedOn: p.endedAt ? p.endedAt.toISOString().slice(0, 10) : null,
+        })), sub.current.startsOn)
+      : 0;
+    const endsOn = sub?.current ? endOf(sub.current.startsOn, sub.current.planMonths) : null;
     return {
       learner: { id: l.id, name: l.name },
       package: sub && sub.current
@@ -182,13 +197,27 @@ export class LessonPanelService {
             lessonsUsed: sub.lessonsUsed,
             lessonsLeft: sub.lessonsLeft,
             startsOn: sub.current.startsOn,
-            endsOn: endOf(sub.current.startsOn, sub.current.planMonths),
+            endsOn,
+            // The days this package was paused for: the window runs that many days longer.
+            pausedDays,
+            endsOnWithPauses: endsOn && pausedDays > 0 ? addDays(endsOn, pausedDays) : endsOn,
             planMonths: sub.current.planMonths,
             state: sub.state,
             // PD-63 stage 4: no lessons left (the state), and whether the group is actually closed to the family (the switch).
-            finished: closed,
+            finished: closed || (active !== null && sub.lessonsLeft !== null && sub.lessonsLeft <= 0),
             groupClosed: closed && subscriptionLockEnforced(),
             today,
+          }
+        : null,
+      // The pause in force or coming (a temporary one); null when none. The supervisor ends or moves it from here.
+      pause: active
+        ? {
+            id: active.id,
+            startsOn: active.startsOn.toISOString().slice(0, 10),
+            returnOn: active.returnOn ? active.returnOn.toISOString().slice(0, 10) : null,
+            reasonCode: active.reasonCode,
+            note: active.note,
+            state: active.startsOn.toISOString().slice(0, 10) > today ? 'upcoming' : 'active',
           }
         : null,
       apologies: apologiesThisMonth,
@@ -279,6 +308,28 @@ function pick(r: ReasonRef | undefined): { code: string; labelAr: string; labelE
 async function academyMonth(prisma: PrismaService): Promise<string> {
   const [r] = await prisma.$queryRaw<Array<{ m: string }>>`SELECT chat.academy_month(now())::text AS m`;
   return r!.m;
+}
+
+/** `date` plus `n` days (YYYY-MM-DD). */
+export function addDays(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * PD-63 stage 5: how many days a package was paused for -- every temporary pause that began on or after the package's first day,
+ * from its start to its return date, or to the day it was ended when that came first. Pure.
+ */
+export function pausedDaysOf(
+  pauses: Array<{ startsOn: string; returnOn: string | null; endedOn: string | null }>,
+  packageStartsOn: string,
+): number {
+  let days = 0;
+  for (const p of pauses) {
+    if (p.returnOn === null || p.startsOn < packageStartsOn) continue;
+    const until = p.endedOn !== null && p.endedOn < p.returnOn ? p.endedOn : p.returnOn;
+    days += Math.max(0, Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${p.startsOn}T00:00:00Z`)) / 86_400_000));
+  }
+  return days;
 }
 
 /** The last day a package covers: its start plus its months, less a day; null for an open-ended one. */
