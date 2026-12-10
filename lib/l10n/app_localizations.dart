@@ -9924,6 +9924,42 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get pushIssueOpenSettings;
+
+  /// PD-68: on the family's apology sheet, before it is sent: which apology of the month this would be, and that the lesson can be made up.
+  ///
+  /// In en, this message translates to:
+  /// **'This would be apology {n} of {max} this month. The lesson can be made up.'**
+  String apologyOutlookPosition(String n, String max);
+
+  /// PD-68: the last apology of the month the allowance makes up; any later one counts the lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.'**
+  String apologyOutlookLast(String n, String max);
+
+  /// PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.
+  ///
+  /// In en, this message translates to:
+  /// **'All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.'**
+  String apologyOutlookWillCount(String max);
+
+  /// PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'The reasons could not be loaded.'**
+  String get reasonsLoadFailed;
+
+  /// PD-68: label above the optional reason chips on an absence.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get ticketAbsenceReasonOptional;
+
+  /// PD-68: staff only, under a student's apology card: the label of which apology of the month it was (the value reads "2 of 2").
+  ///
+  /// In en, this message translates to:
+  /// **'Apology this month'**
+  String get cardApologyPositionLabel;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

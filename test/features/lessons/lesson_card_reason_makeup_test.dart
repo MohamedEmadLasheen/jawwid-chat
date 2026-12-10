@@ -182,18 +182,49 @@ void main() {
       expect(find.text('Reason (staff and the teacher only)'), findsNothing);
     });
 
-    testWidgets('the family\'s own reason is not fetched again for staff', (tester) async {
+    testWidgets('the family\'s own reason is not shown twice for staff (the lesson is fetched once, for the apology position)', (tester) async {
       final lessons = _Notes();
       await tester.pumpWidget(app(familyExcuse(), role: UserRole.teacher, lessons: lessons));
       await tester.pumpAndSettle();
       expect(find.text('Yusuf has a fever today.'), findsOneWidget);
       expect(find.text('Reason (staff and the teacher only)'), findsNothing);
-      expect(lessons.asked, isEmpty);
+      expect(lessons.asked, hasLength(1));
     });
   });
 
   /// PD-50: "Parents see a category." The card names the excuse's category to everyone;
   /// the free-text note stays with staff and the lesson's teacher.
+  group('PD-68: which apology of the month it was (staff only)', () {
+    const position = LessonStaffDetails(apologyOrdinal: 2, apologyAllowance: 2);
+    for (final lang in ['en', 'ar']) {
+      testWidgets('staff read "2 of 2" under a student apology ($lang)', (tester) async {
+        final lessons = _Notes(details: position);
+        await tester.pumpWidget(app(staffExcuse, role: UserRole.sales, lessons: lessons, locale: Locale(lang)));
+        await tester.pumpAndSettle();
+        final l10n = L10n.of(tester.element(find.byType(Builder).first));
+        expect(find.text(l10n.cardApologyPositionLabel), findsOneWidget);
+        expect(find.text(l10n.cardLessonNumberOf(2, 2)), findsOneWidget);
+        expect(lessons.asked, ['l2']);
+      });
+
+      testWidgets('a parent never reads it and never asks for it ($lang)', (tester) async {
+        final lessons = _Notes(details: position);
+        await tester.pumpWidget(app(staffExcuse, role: UserRole.parent, lessons: lessons, locale: Locale(lang)));
+        await tester.pumpAndSettle();
+        final l10n = L10n.of(tester.element(find.byType(Builder).first));
+        expect(find.text(l10n.cardApologyPositionLabel), findsNothing);
+        expect(lessons.asked, isEmpty);
+      });
+    }
+
+    testWidgets('a lesson that is no apology (or a server that does not say) shows no position row', (tester) async {
+      await tester.pumpWidget(app(staffExcuse, role: UserRole.teacher, lessons: _Notes()));
+      await tester.pumpAndSettle();
+      final l10n = L10n.of(tester.element(find.byType(Builder).first));
+      expect(find.text(l10n.cardApologyPositionLabel), findsNothing);
+    });
+  });
+
   group('an excuse with a category', () {
     MessageCard categorised(String kind, {String lessonId = 'l5', Map<String, Object?> extra = const {}}) =>
         MessageCard(kind: kind, lessonId: lessonId, payload: {
@@ -295,7 +326,7 @@ void main() {
         expect(find.text('Our flight was delayed by six hours.'), findsNothing);
       });
 
-      testWidgets('an older late apology with the family\'s reason on the card shows it to everyone, no fetch ($lang)',
+      testWidgets('an older late apology with the family\'s reason on the card shows it to everyone, a parent fetches nothing ($lang)',
           (tester) async {
         for (final role in [UserRole.parent, UserRole.teacher, UserRole.sales]) {
           final lessons = _Notes(details: _lateApologyDetails);
@@ -312,7 +343,8 @@ void main() {
           expect(find.text(l10n.cardReason), findsOneWidget, reason: role.name);
           expect(find.text('Stuck in traffic.'), findsOneWidget, reason: role.name);
           expect(find.text(l10n.cardFamilyDetails), findsNothing, reason: role.name);
-          expect(lessons.asked, isEmpty, reason: role.name);
+          // A parent never fetches; staff do (PD-68: for which apology of the month it was), and the words are not repeated.
+          expect(lessons.asked, role == UserRole.parent ? isEmpty : hasLength(1), reason: role.name);
         }
       });
 
@@ -357,13 +389,13 @@ void main() {
       expect(find.text('Reason'), findsNothing);
     });
 
-    testWidgets('an older card without a category keeps the family\'s reason and fetches nothing', (tester) async {
+    testWidgets('an older card without a category keeps the family\'s reason and shows no second one', (tester) async {
       final lessons = _Notes();
       await tester.pumpWidget(app(familyExcuse(), role: UserRole.teacher, lessons: lessons));
       await tester.pumpAndSettle();
       expect(find.text('Yusuf has a fever today.'), findsOneWidget);
       expect(find.text('Illness'), findsNothing);
-      expect(lessons.asked, isEmpty);
+      expect(lessons.asked, hasLength(1)); // PD-68: fetched for the apology position, never repeated as a second reason
     });
 
     testWidgets('a category code this build does not know shows no row', (tester) async {

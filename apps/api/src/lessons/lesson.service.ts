@@ -380,6 +380,13 @@ export class LessonService {
     return r ? { ordinal: r.ordinal, allowance: r.allowance, month: r.month.toISOString().slice(0, 7) } : null;
   }
 
+  /** PD-68: what an apology filed now for this lesson would be (chat.apology_outlook); null for a lesson no package counts. */
+  async apologyOutlook(lessonId: string): Promise<{ used: number; allowance: number; month: string; willCount: boolean } | null> {
+    const [r] = await this.prisma.$queryRaw<Array<{ used: number; allowance: number; month: Date; will_count: boolean }>>`
+      SELECT used, allowance, month, will_count FROM chat.apology_outlook(${lessonId}::uuid)`;
+    return r ? { used: r.used, allowance: r.allowance, month: r.month.toISOString().slice(0, 7), willCount: r.will_count } : null;
+  }
+
   async get(actorId: string, lessonId: string) {
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
@@ -390,6 +397,8 @@ export class LessonService {
       acts,
       // PD-63 stage 3: which apology of the month this is, out of the allowance -- the supervisor's panel.
       ...(standing === 'manager' || standing === 'supervisor' ? { apologyAllowance: await this.apologyPosition(lesson.id) } : {}),
+      // PD-68: what an apology filed now would be, for whoever may file one (the family, or staff for it).
+      ...(acts.includes('apology') || acts.includes('late_apology') ? { apologyOutlook: await this.apologyOutlook(lesson.id) } : {}),
       // PD-15: the number the report form starts from, as "+" offers it.
       // PD-30: with M, the lessons of the subscription it falls in.
       ...(acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : {}),
@@ -616,6 +625,11 @@ export class LessonService {
       suggestedLessonNumber?: number;
       /** PD-30: the M of "Lesson N of M", when the child has a subscription. */
       suggestedLessonTotal?: number;
+      /**
+       * PD-68, an apology ticket only: how many apologies the child has used in the lesson's month, the allowance, and whether
+       * this one would count (be taken from the package, with no make-up) -- so the sheet can say so BEFORE it is sent.
+       */
+      apologyOutlook?: { used: number; allowance: number; month: string; willCount: boolean };
     }> = [];
     // PD-15: a staff member's standing is computed exactly as load() computes
     // it, so the child's supervisor sees the excuse cards in the group.
@@ -638,6 +652,7 @@ export class LessonService {
             if (!lessonNumbers.has(l.learnerId)) lessonNumbers.set(l.learnerId, await this.suggestedNumbering(l.learnerId));
             numbering = lessonNumbers.get(l.learnerId);
           }
+          const outlook = act === 'apology' || act === 'late_apology' ? await this.apologyOutlook(l.id) : null;
           tickets.push({
             ticket: act,
             lessonId: l.id,
@@ -645,6 +660,7 @@ export class LessonService {
             startsAt: l.startsAt.toISOString(),
             endsAt: l.endsAt.toISOString(),
             ...(numbering ?? {}),
+            ...(outlook ? { apologyOutlook: outlook } : {}),
           });
         }
       }

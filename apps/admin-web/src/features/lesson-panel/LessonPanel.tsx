@@ -22,8 +22,11 @@ const TONE: Record<PanelState, Tone> = {
  * PD-63 stage 4: the supervisor's lesson panel in a conversation's side panel -- each child's package, this month's apologies,
  * and every lesson with its state, basis and reason, with the three actions. Everything is the server's answer. A parent or a
  * teacher is refused by the server and sees nothing; a reader without the permission sees the lessons and no action.
+ *
+ * PD-68: `readOnly` is the Admin Portal's oversight list, which cannot act on a conversation: the same answer, no pause and no
+ * count / not count / write again, whatever the server says this reader may do (the server still decides again on any request).
  */
-export function LessonPanel({ conversationId }: { conversationId: string }) {
+export function LessonPanel({ conversationId, readOnly = false }: { conversationId: string; readOnly?: boolean }) {
   const { tx } = usePanelCopy()
   const q = useQuery({
     queryKey: lessonPanelKeys.panel(conversationId),
@@ -55,13 +58,13 @@ export function LessonPanel({ conversationId }: { conversationId: string }) {
         </div>
       ) : (
         <>
-          {q.data && !q.data.canAct && <p className="ts-muted">{tx(P.readOnly)}</p>}
+          {q.data && (readOnly || !q.data.canAct) && <p className="ts-muted">{tx(P.readOnly)}</p>}
           {(q.data?.children ?? []).map((child) => (
             <ChildPanel
               key={child.learner.id}
               child={child}
               conversationId={conversationId}
-              canAct={q.data?.canAct === true}
+              canAct={!readOnly && q.data?.canAct === true}
               onPause={() => setPausing(child)}
               onAct={(lesson, action) => setActing({ child, lesson, action })}
             />
@@ -186,7 +189,7 @@ function ChildPanel({
       ) : (
         <ul className="lp-lessons" aria-label={tx(P.lessons)}>
           {child.lessons.map((l) => (
-            <LessonRow key={l.id} lesson={l} onAct={onAct} />
+            <LessonRow key={l.id} lesson={l} onAct={canAct ? onAct : undefined} />
           ))}
         </ul>
       )}
@@ -194,15 +197,14 @@ function ChildPanel({
   )
 }
 
-function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct: (lesson: PanelLesson, action: CountingAction) => void }) {
+function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct?: (lesson: PanelLesson, action: CountingAction) => void }) {
   const { tx, locale, number } = usePanelCopy()
   const reason = reasonWords(l.reason, locale)
   const decided = l.decision
-  const actions: Array<[CountingAction, boolean]> = [
-    ['count', l.acts.count],
-    ['not_count', l.acts.notCount],
-    ['rewrite', l.acts.rewrite],
-  ]
+  // No handler (the read-only oversight list, or a reader who may not act): no button, whatever `acts` says.
+  const actions: Array<[CountingAction, boolean]> = onAct
+    ? [['count', l.acts.count], ['not_count', l.acts.notCount], ['rewrite', l.acts.rewrite]]
+    : []
   return (
     <li className="lp-lesson" data-testid={`lesson-row-${l.id}`}>
       <div className="lp-lesson__top">
@@ -234,7 +236,7 @@ function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct: (lesson: 
       {actions.some(([, on]) => on) && (
         <div className="lp-actions">
           {actions.filter(([, on]) => on).map(([action]) => (
-            <button key={action} type="button" className="btn btn--sm" onClick={() => onAct(l, action)}>
+            <button key={action} type="button" className="btn btn--sm" onClick={() => onAct?.(l, action)}>
               {tx(action === 'count' ? P.count : action === 'not_count' ? P.notCount : P.rewrite)}
             </button>
           ))}

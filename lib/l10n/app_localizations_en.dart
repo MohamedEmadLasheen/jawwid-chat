@@ -5802,4 +5802,28 @@ class L10nEn extends L10n {
 
   @override
   String get pushIssueOpenSettings => 'Open settings';
+
+  @override
+  String apologyOutlookPosition(String n, String max) {
+    return 'This would be apology $n of $max this month. The lesson can be made up.';
+  }
+
+  @override
+  String apologyOutlookLast(String n, String max) {
+    return 'This is the last apology this month that can be made up ($n of $max). A later one counts the lesson.';
+  }
+
+  @override
+  String apologyOutlookWillCount(String max) {
+    return 'All $max apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.';
+  }
+
+  @override
+  String get reasonsLoadFailed => 'The reasons could not be loaded.';
+
+  @override
+  String get ticketAbsenceReasonOptional => 'Reason (optional)';
+
+  @override
+  String get cardApologyPositionLabel => 'Apology this month';
 }

@@ -234,6 +234,9 @@ List<Override> _httpOverrides() {
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),
     ),
+    lessonReasonRepositoryProvider.overrideWithValue(
+      HttpLessonReasonRepository(client: client),
+    ),
     taskRepositoryProvider.overrideWithValue(
       HttpTaskRepository(client: client),
     ),

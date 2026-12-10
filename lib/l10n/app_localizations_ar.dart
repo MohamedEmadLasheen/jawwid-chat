@@ -5896,4 +5896,28 @@ class L10nAr extends L10n {
 
   @override
   String get pushIssueOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String apologyOutlookPosition(String n, String max) {
+    return 'هذا هو الاعتذار $n من $max هذا الشهر، ويمكن تعويض حصته.';
+  }
+
+  @override
+  String apologyOutlookLast(String n, String max) {
+    return 'هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ($n من $max). وأي اعتذار بعده تُحتسب حصته.';
+  }
+
+  @override
+  String apologyOutlookWillCount(String max) {
+    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
+  String get reasonsLoadFailed => 'تعذّر تحميل الأسباب.';
+
+  @override
+  String get ticketAbsenceReasonOptional => 'السبب (اختياري)';
+
+  @override
+  String get cardApologyPositionLabel => 'الاعتذار هذا الشهر';
 }
