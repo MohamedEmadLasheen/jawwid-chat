@@ -16,7 +16,7 @@ export interface CallCapability {
   code: string | null
   /**
    * What pressing the button starts, present only when `canCall`: 'group' also for a direct chat that would seat a
-   * third person (PD-63). Absent from an older server: the client falls back to the conversation's kind.
+   * third person (PD-69). Absent from an older server: the client falls back to the conversation's kind.
    */
   callType?: 'direct' | 'group'
 }

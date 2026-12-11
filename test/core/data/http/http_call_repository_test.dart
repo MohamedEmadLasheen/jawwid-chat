@@ -64,7 +64,7 @@ void main() {
 
   // -----------------------------------------------------------------------
   group('capability', () {
-    test('callType is read as the server said it, and absent means not said (PD-63)', () async {
+    test('callType is read as the server said it, and absent means not said (PD-69)', () async {
       for (final (type, expected) in <(String?, bool?)>[('group', true), ('direct', false), (null, null), ('weird', null)]) {
         reply('capability', Reply.ok({'canCall': true, 'code': null, 'callType': ?type}));
         final result = await repository().capability(conversationId: 'c_1');

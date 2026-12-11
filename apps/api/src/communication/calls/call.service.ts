@@ -602,7 +602,7 @@ export class CallService {
    *
    * It also decides the CALL TYPE. A direct call has two seats (chat.assert_call_br1), so a call in a direct
    * conversation that would seat a third person -- a substitute, a manager or the super admin who may open it but is
-   * not one of its two members (owner, 2026-12-09, PD-63) -- becomes a GROUP call with the extra seat instead of being
+   * not one of its two members (owner, 2026-12-09, PD-69) -- becomes a GROUP call with the extra seat instead of being
    * refused. Asked here, the capability answer and start() agree on it.
    */
   private async decideInitiate(
@@ -652,7 +652,7 @@ export class CallService {
 
     // D1 (ported from 33a347a, PD-A): whoever starts a call is ON it. A live member already is; anyone else who may
     // open the conversation (a substitute, a department manager, a seated supervisor, the super admin -- owner,
-    // 2026-12-09, PD-63) is given a seat on the call itself, never chat membership.
+    // 2026-12-09, PD-69) is given a seat on the call itself, never chat membership.
     const seat = this.authz.canStartCallAsParticipant(initiator, participantActors, conv);
     if (!seat.allowed) return { decision: seat, participantActors, callType };
 
@@ -719,7 +719,7 @@ export class CallService {
 
     const { decision, callType } = await this.decideInitiate(actor, conv, membership, new Date());
     // `callType` is what pressing the button starts -- 'direct' or 'group' (a direct chat that would seat a third person
-    // is a group call, PD-63). Additive and present only on a yes; a client without it falls back to the conversation's kind.
+    // is a group call, PD-69). Additive and present only on a yes; a client without it falls back to the conversation's kind.
     return decision.allowed
       ? { canCall: true, code: null, callType }
       : { canCall: false, code: decision.code };

@@ -18,6 +18,7 @@ import '@/features/profiles/profiles.css'
 
 const S = {
   title: { en: 'Students', ar: 'الطلاب' },
+  packages: { en: 'Packages and lessons', ar: 'الباقات والحصص' },
   subtitle: {
     en: 'Every student you may open, with family, teacher and weekly times.',
     ar: 'كل طالب يحق لك فتح ملفه، مع عائلته ومعلمه ومواعيده الأسبوعية.',
@@ -138,7 +139,7 @@ export function StudentDirectoryPage() {
   return (
     <div className="page dir">
       <div className="page__inner">
-        <PageHeader title={tx(S.title)} />
+        <PageHeader title={tx(S.title)} actions={<Link className="btn btn--sm" to="/students/packages">{tx(S.packages)}</Link>} />
         <section className="sheet dir-sheet">
           <div className="sheet-bar">
             <SearchField value={q} onChange={setQ} label={tx(S.search)} clearLabel={t('common.cancel')} />

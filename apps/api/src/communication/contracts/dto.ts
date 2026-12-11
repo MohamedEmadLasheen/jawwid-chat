@@ -263,6 +263,13 @@ export interface ConversationDto {
   members?: ConversationMemberDto[];
 
   /**
+   * DEC-25: how many LIVE members this conversation has. A client names the sender on a message only when it is more
+   * than two (a chat of two says who it is in its header, as WhatsApp does). Additive and optional: present whenever
+   * `members` is, so a client that does not know it keeps its own rule; the author is recorded either way.
+   */
+  memberCount?: number;
+
+  /**
    * Resolved learner, when the caller loaded one. Optional like `members`:
    * absent means "not loaded here", never "this conversation has no learner" --
    * `learnerId` remains the authority on that, and stays for existing
@@ -515,6 +522,7 @@ export function toConversationDto(
     archivedAt: c.archivedAt?.toISOString() ?? null,
     teacherRequiresApproval: c.teacherRequiresApproval,
     parentRequiresApproval: c.parentRequiresApproval,
+    ...(members ? { memberCount: members.length } : {}),
     members: members?.map((m) => ({
       actorId: m.actorId,
       actorKind: m.actorKind,

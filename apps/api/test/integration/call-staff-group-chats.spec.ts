@@ -162,7 +162,7 @@ describe.each(CHATS)('%s', (type, open) => {
   });
 });
 
-describe('trial_group -- a non-member who may open it may start a call, and is seated on it (PD-63)', () => {
+describe('trial_group -- a non-member who may open it may start a call, and is seated on it (PD-69)', () => {
   it('the Sales supervisor reads and writes the group and is given a seat on the call, not chat membership', async () => {
     const conversationId = (await trialGroups.openOwn(s.teacherId)).conversationId;
     expect(await liveMemberIds(conversationId)).not.toContain(salesId);

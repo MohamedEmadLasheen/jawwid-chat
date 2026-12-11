@@ -3422,6 +3422,47 @@ class L10nAr extends L10n {
   String get lockBannerOpenSubscriptions => 'عرض الباقات';
 
   @override
+  String get packageClosedTitle => 'انتهت هذه الباقة';
+
+  @override
+  String get packageClosedRead =>
+      'ما زال بإمكانكم قراءة كل الرسائل والتقارير والبطاقات في هذه المجموعة. تعود الكتابة بمجرد تجديد الباقة.';
+
+  @override
+  String packageClosedCovered(String name, int count, String from, String to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة، من $from إلى $to',
+      many: '$name: $count حصة، من $from إلى $to',
+      few: '$name: $count حصص، من $from إلى $to',
+      two: '$name: حصتان، من $from إلى $to',
+      one: '$name: حصة واحدة، من $from إلى $to',
+      zero: '$name: لا حصص، من $from إلى $to',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String packageClosedCoveredShort(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name: $count حصة',
+      many: '$name: $count حصة',
+      few: '$name: $count حصص',
+      two: '$name: حصتان',
+      one: '$name: حصة واحدة',
+      zero: '$name: لا حصص',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get packageClosedHow =>
+      'للتجديد افتحوا «الباقات» واطلبوا الباقة التالية، أو أخبروا المشرف. تفتح المجموعة من جديد تلقائيًا فور تسجيل التجديد.';
+
+  @override
   String reportLessonOf(int number, int total) {
     return 'الحصة $number من $total';
   }
@@ -5840,4 +5881,43 @@ class L10nAr extends L10n {
   @override
   String get notificationSettingsOpenPhone =>
       'افتح إعدادات إشعارات هذا التطبيق في هاتفك';
+
+  @override
+  String get pushIssueNotificationsOff =>
+      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.';
+
+  @override
+  String get pushIssueCallChannelMuted =>
+      'رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.';
+
+  @override
+  String get pushIssueCallChannelLowered =>
+      'رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.';
+
+  @override
+  String get pushIssueOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String apologyOutlookPosition(String n, String max) {
+    return 'هذا هو الاعتذار $n من $max هذا الشهر، ويمكن تعويض حصته.';
+  }
+
+  @override
+  String apologyOutlookLast(String n, String max) {
+    return 'هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ($n من $max). وأي اعتذار بعده تُحتسب حصته.';
+  }
+
+  @override
+  String apologyOutlookWillCount(String max) {
+    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
+  String get reasonsLoadFailed => 'تعذّر تحميل الأسباب.';
+
+  @override
+  String get ticketAbsenceReasonOptional => 'السبب (اختياري)';
+
+  @override
+  String get cardApologyPositionLabel => 'الاعتذار هذا الشهر';
 }

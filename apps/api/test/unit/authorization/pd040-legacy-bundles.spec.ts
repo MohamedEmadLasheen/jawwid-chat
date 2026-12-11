@@ -176,7 +176,7 @@ describe('PD-40: legacy bundles agree with the service rules', () => {
     expect(got).toEqual(want);
   });
 
-  it('the super admin holds every key; finance, technical and academic hold calls.use and nothing else (PD-63)', () => {
+  it('the super admin holds every key; finance, technical and academic hold calls.use and nothing else (PD-69)', () => {
     expect(legacyBundle('super_admin', NO_PLACEMENT)).toEqual(PERMISSION_KEYS);
     for (const role of [StaffRole.FINANCE, StaffRole.TECHNICAL, StaffRole.ACADEMIC]) {
       expect([...legacyBundle(legacyTierOf(role), NO_PLACEMENT)]).toEqual(['calls.use']);

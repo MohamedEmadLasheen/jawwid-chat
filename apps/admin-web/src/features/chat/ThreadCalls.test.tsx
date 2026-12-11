@@ -21,7 +21,7 @@ const { CallButton } = await import('./ThreadCalls')
 const KINDS = ['direct', 'student_group', 'class_group', 'family_group', 'trial_group', 'teacher_supervision', 'department_room', 'official'] as const
 const conv = (type: string) => ({ id: 'c1', type }) as unknown as ChatConversation
 
-describe('the call label is decided by ONE check on the conversation kind (PD-63)', () => {
+describe('the call label is decided by ONE check on the conversation kind (PD-69)', () => {
   it.each(KINDS)('%s: the thread, the list and the Calls page agree', (type) => {
     expect(isGroupConversation(conv(type))).toBe(isGroup(conv(type)))
     expect(isGroup(conv(type))).toBe(type !== 'direct')
@@ -43,7 +43,7 @@ describe('the call label is decided by ONE check on the conversation kind (PD-63
     canCall = true
   })
 
-  describe("the server's callType decides the wording (PD-63); the conversation's kind is only the fallback", () => {
+  describe("the server's callType decides the wording (PD-69); the conversation's kind is only the fallback", () => {
     const ADMIN = makeStaff({ id: 'staff_a', role: 'admin' })
     const label = (type: string) => {
       const r = renderWithProviders(<CallButton conversationId="c1" peerLabel="X" isGroup={isGroup(conv(type))} />, { staff: ADMIN })

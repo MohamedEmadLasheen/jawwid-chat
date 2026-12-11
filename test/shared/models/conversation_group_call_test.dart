@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/core/data/wire/wire_mappers.dart';
 import 'package:jawwid_chat/shared/models/conversation.dart';
 
-// PD-63: one check on the conversation kind decides the call label, so a family group is never labelled one-to-one.
+// PD-69: one check on the conversation kind decides the call label, so a family group is never labelled one-to-one.
 void main() {
   group('ConversationKind.isGroupCall', () {
     test('every group the server sends is a group call, however the wire names it', () {

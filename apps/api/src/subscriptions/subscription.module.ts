@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CommunicationModule } from '../communication/communication.module';
 import { LessonModule } from '../lessons/lesson.module';
 import { BillingModule } from '../billing/billing.module';
 import { SubscriptionEffects } from './subscription-effects.service';
+import { PackageEventsInterceptor } from './package-events.interceptor';
 import { SubscriptionRenewalController } from './subscription-effects.controller';
 
 /**
@@ -15,7 +17,7 @@ import { SubscriptionRenewalController } from './subscription-effects.controller
 @Module({
   imports: [CommunicationModule, LessonModule, BillingModule],
   controllers: [SubscriptionRenewalController],
-  providers: [SubscriptionEffects],
+  providers: [SubscriptionEffects, { provide: APP_INTERCEPTOR, useClass: PackageEventsInterceptor }],
   exports: [SubscriptionEffects],
 })
 export class SubscriptionModule {}

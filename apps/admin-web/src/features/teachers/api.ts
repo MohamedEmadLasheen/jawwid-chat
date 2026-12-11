@@ -89,6 +89,11 @@ export interface TeacherDetail {
   trials: TrialStats
   rates: { attendance: number | null; completion: number | null; teacherReliability: number | null }
   reports: { reports: number; onTime: number; onTimeRate: number | null; medianDelayMinutes: number | null }
+  /** PD-67 (stage 6), from the lesson records. Optional for an older server. */
+  scheduled?: number
+  reportsMissing?: number
+  apologies?: { student: number; teacher: number }
+  absenceReasons?: Array<{ outcome: string; reason: string; lessons: number }>
   replies: { familyMessages: number; answeredWithin: number; rate: number | null; medianReplyMinutes: number | null }
   /**
    * PD-38: one partition of the working hours --

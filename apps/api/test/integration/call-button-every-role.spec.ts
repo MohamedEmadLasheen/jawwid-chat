@@ -1,5 +1,5 @@
 /**
- * EVERY CHAT HAS A CALL BUTTON, FOR EVERY ROLE (owner, 2026-12-09, PD-63).
+ * EVERY CHAT HAS A CALL BUTTON, FOR EVERY ROLE (owner, 2026-12-09, PD-69).
  *
  * The rule: anyone who can open a conversation can call in it. The button is drawn from
  * `GET /conversations/:id/call-capability` (callCapability), so "the button exists" is "callCapability says canCall".

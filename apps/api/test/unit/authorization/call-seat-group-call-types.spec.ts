@@ -39,7 +39,7 @@ describe('GROUP_CALL_CONVERSATION_TYPES', () => {
   });
 });
 
-describe('canStartCallAsParticipant -- a staff actor who may open the conversation is seated (PD-63)', () => {
+describe('canStartCallAsParticipant -- a staff actor who may open the conversation is seated (PD-69)', () => {
   it.each([
     ConversationType.TRIAL_GROUP,
     ConversationType.TEACHER_SUPERVISION,

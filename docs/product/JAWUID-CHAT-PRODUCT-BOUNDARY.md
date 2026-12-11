@@ -826,6 +826,9 @@ New Students (needs Core's subscription events); **T5** statistics.
   ingestion.
 - New Chat → Core events: `lesson.closed`, `enrollment.paused`,
   `enrollment.resumed`, `enrollment.left`, `learner.transferred`.
+- PD-68: `lesson.counting_changed` (outbox type) is sent in the same transaction as each supervisor counting decision
+  (`chat.lesson_count_decision`): lesson, learner, teacher, decision id, `counts`/`wasCounted`, the recorded outcome and the
+  reason code. Never the supervisor's free text or a name. Core holds the package, so it reads this to return or take one lesson.
 
 **T2 as built (2026-10-18).** Migration `20261018140000_chat_pd011_scheduling.sql`.
 - Weekly availability and dated days off are recorded by the Teachers department,
@@ -3490,7 +3493,7 @@ Canonical: `supabase/migrations/20261026160007_chat_pd035_supervision_cases.sql`
 1. **One room per department.** The conversation type is `department_room` with `chat.conversation.department_id`, for Operations, Teachers and Sales alike. It is staff-only: the department's manager and its members, as admin. The database refuses a contact, a teacher, or staff of another department at the row.
 2. **Access is live.** The PD-8 decision has its own branch: `'member'` while `chat.department_room_party` holds (active staff, the department's manager or a member of it). Leaving the department ends access at once, whatever the member rows say. Below the super admin, nobody else stands to a room.
 3. **Kept in line.** `DepartmentRoomService` opens the room and syncs its members in the same transaction as every structure change: a department created or updated (its manager), a member set or moved, a member removed. People removed leave the live room after commit (RT-009). The worker heals the rooms every 5 minutes, for anything changed elsewhere, such as a staff member deactivated.
-4. **Messages** are a group's, and moderation is PD-14 (published on send). **Calls in a room (PD-63, owner 2026-12-09, supersedes "no calls in a room yet").** A room has calls like every conversation: it is a group call (`DEPARTMENT_ROOM` is in `GROUP_CALL_CONVERSATION_TYPES`), the members are rung, and `CALL_NOT_IN_ROOM` is no longer raised.
+4. **Messages** are a group's, and moderation is PD-14 (published on send). **Calls in a room (PD-69, owner 2026-12-09, supersedes "no calls in a room yet").** A room has calls like every conversation: it is a group call (`DEPARTMENT_ROOM` is in `GROUP_CALL_CONVERSATION_TYPES`), the members are rung, and `CALL_NOT_IN_ROOM` is no longer raised.
 5. **B5's card.** A case opened to a department posts `case_escalated` in that department's room, with who opened it, who owns it and the case id. It never carries the case's title, body or subject, because most of the room may not see the case: the card links to Escalations (`/cases?case=<id>`), which decides who sees it.
 6. **Clients:**
    - **Admin Web:** the room in Chats ("Department room"), and the card with its link.

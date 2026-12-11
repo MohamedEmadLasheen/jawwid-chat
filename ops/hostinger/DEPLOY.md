@@ -141,3 +141,25 @@ Without a URL the run prints `HEALTHCHECK_URL is not set` and nothing alerts.
 **What alerts and when:** a failed backup, immediately (the `/fail` ping); no backup at all, about 7 hours after the last good one (period 6 h + grace 1 h). Tested on 2026-12-07 on the box with a local stand-in
 for the service: a normal backup sent one success ping, a failing one sent one `/fail` ping and wrote nothing; with the endpoint unreachable the backup still exits with its own status. The real service has not been exercised
 (the check does not exist yet).
+
+## Logs (PD-64)
+
+The api and worker log to **journald** on the host (`logging.driver: journald` in `docker-compose.yml`), not to a file inside the container. A deploy recreates the container; with the old `json-file` driver that deleted the history, so an investigation could only look back to the last deploy. Now it can look back 30 days.
+
+One-time, on the box, as root (idempotent; changes only journald's own drop-in and creates `/var/log/journal`):
+
+```
+bash ops/hostinger/bin/enable-persistent-logs.sh --check     # what is in place
+bash ops/hostinger/bin/enable-persistent-logs.sh             # make journald persistent: 2G cap, 30 days
+```
+
+Read them, across deploys:
+
+```
+journalctl CONTAINER_NAME=jawwid-worker --since "2 days ago" --no-pager | grep -E 'fcm:|apns:'
+journalctl CONTAINER_NAME=jawwid-api    --since "1 hour ago"  --no-pager | grep -E '"level":"(error|fatal)"'
+docker logs jawwid-worker                                    # still works: the journald driver supports it
+```
+
+The first deploy after this change recreates the api and worker (the logging driver changed); logs before that are in the old containers only. Push attempts per device and the phones' ring reports are also in the database (`chat.push_attempt`, `chat.call_ring_report`), which is the better first place to look.
+

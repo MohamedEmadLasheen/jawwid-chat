@@ -241,7 +241,7 @@ describe('3/4/5. a counterpart who is gone — what the policy ACTUALLY does', (
     });
   }
 
-  it('a call to a departed admin is refused: nobody else in the conversation is there to ring (PD-63)', async () => {
+  it('a call to a departed admin is refused: nobody else in the conversation is there to ring (PD-69)', async () => {
     // Owner, 2026-12-09: a call needs at least one other person to ring. It used to be created and ring nobody.
     const conversationId = await parentAdminConversation();
     await g.prisma.staff.update({
@@ -401,7 +401,7 @@ describe('8. start remains authoritative', () => {
 
 // -------------------------------------------------------------------------
 describe('the response says only what the client needs', () => {
-  it('canCall and code, plus a callType only on a yes (PD-63); a refusal stays exactly two fields', async () => {
+  it('canCall and code, plus a callType only on a yes (PD-69); a refusal stays exactly two fields', async () => {
     const conversationId = await parentAdminConversation();
     const allowed = await controller.callCapability(s.parentId, conversationId);
     await revokeParentCapability();

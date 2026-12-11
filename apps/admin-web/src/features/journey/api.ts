@@ -167,7 +167,7 @@ export const journeyKeys = {
 /** The kinds of card that are about one lesson, and so open its record. */
 export const LESSON_CARD_KINDS: ReadonlySet<string> = new Set([
   'lesson_report', 'lesson_absence', 'lesson_apology', 'lesson_teacher_apology', 'lesson_cancelled',
-  'lesson_late_apology', 'lesson_ruling', 'lesson_corrected', 'lesson_makeup_booked',
+  'lesson_late_apology', 'lesson_ruling', 'lesson_corrected', 'lesson_count_changed', 'lesson_makeup_booked',
   // PD-31: a moved lesson's card opens the NEW lesson's record.
   'lesson_moved',
 ])

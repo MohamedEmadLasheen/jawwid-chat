@@ -21,8 +21,10 @@ export const MAKEUP_OWED_CARD_KINDS: readonly string[] = [
 export function owesMakeup(kind: string, p: Record<string, unknown>): boolean {
   // TEACHER-008: a cancellation because of the teacher (leave, suspension, leaving) says so with makeupOwed.
   if (kind === CardKind.LESSON_CANCELLED) return p.outcome === LessonOutcome.TEACHER_NO_SHOW || p.makeupOwed === true;
-  if (kind === CardKind.LESSON_RULING) return p.decision === RulingDecision.EXCUSED;
-  return kind === CardKind.LESSON_APOLOGY || kind === CardKind.LESSON_TEACHER_APOLOGY;
+  // PD-63 stage 3: a student's apology past the month's allowance consumes the lesson -- no make-up (older cards lack the field).
+  if (kind === CardKind.LESSON_RULING) return p.decision === RulingDecision.EXCUSED && p.madeUp !== false;
+  if (kind === CardKind.LESSON_APOLOGY) return p.madeUp !== false;
+  return kind === CardKind.LESSON_TEACHER_APOLOGY;
 }
 
 /**

@@ -228,7 +228,7 @@ void main() {
   });
 
   // =======================================================================
-  // PD-63: the server's callType decides whether the call is a group call; the conversation's kind is the fallback.
+  // PD-69: the server's callType decides whether the call is a group call; the conversation's kind is the fallback.
   group('the call type the button starts', () {
     Future<bool> startedAsGroup(
       WidgetTester tester, {

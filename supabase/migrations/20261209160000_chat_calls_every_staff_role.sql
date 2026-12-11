@@ -1,4 +1,4 @@
--- PD-63 (owner, 2026-12-09): every conversation has a call button, and anyone who can open it can call in it.
+-- PD-69 (owner, 2026-12-09): every conversation has a call button, and anyone who can open it can call in it.
 --
 -- The finance, technical and academic roles (the `legacy_department` tier, no department placement) held no calls.use,
 -- so even a role that is later allowed into a conversation would be refused at the route. They now hold it, like every

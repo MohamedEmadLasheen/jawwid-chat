@@ -1,3 +1,4 @@
+import '../../features/lessons/domain/lesson_reason.dart';
 import '../../features/lessons/domain/working_hours.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
@@ -140,7 +141,7 @@ class CallCapability {
 
   /// What pressing the call button starts, when the server said (`callType`): true for a GROUP call, false for a
   /// direct one, null when it did not (an older server, or a refusal). A direct chat that would seat a third person is
-  /// a group call (PD-63), which the conversation's kind alone cannot tell.
+  /// a group call (PD-69), which the conversation's kind alone cannot tell.
   final bool? isGroupCall;
 
   /// Is the call a GROUP call? The server's word when it gave one, else [fallback] (the conversation's kind).
@@ -986,6 +987,21 @@ abstract interface class CallRepository {
 ///
 /// Submitting returns nothing to draw: the card the ticket posts arrives in the chat
 /// through the ordinary message path, exactly like anyone else's message.
+/// PD-63 stage 2 / PD-68: the reasons an absence or an apology is filed under, as the server holds
+/// them (`chat.lesson_reason`). The phone keeps no list of its own.
+abstract interface class LessonReasonRepository {
+  /// `GET /lesson-reasons?side=student|teacher`: the active reasons, in the server's order.
+  Future<List<LessonReason>> reasons(LessonReasonSide side);
+}
+
+/// A build with no lesson server: no reasons, so nothing can be filed.
+class NoLessonReasonRepository implements LessonReasonRepository {
+  const NoLessonReasonRepository();
+
+  @override
+  Future<List<LessonReason>> reasons(LessonReasonSide side) async => const [];
+}
+
 abstract interface class LessonRepository {
   /// `GET /conversations/:id/lesson-tickets` -- what "+" may offer here, now. Advisory.
   Future<List<LessonTicket>> tickets(String conversationId);
@@ -998,7 +1014,8 @@ abstract interface class LessonRepository {
   Future<void> report(String lessonId, LessonReportDraft draft);
 
   /// `POST /lessons/:id/absence`
-  Future<void> absence(String lessonId, {String? note});
+  /// PD-68: [category] is an optional reason code of the student side (`GET /lesson-reasons?side=student`).
+  Future<void> absence(String lessonId, {String? note, String? category});
 
   /// `POST /lessons/:id/apology`, `/teacher-apology` or `/late-apology`, by [kind].
   /// PD-50: [category] is the fixed reason the family sees on the card
@@ -1139,7 +1156,7 @@ class NoLessonRepository implements LessonRepository {
       throw UnsupportedError('no lesson server in this build');
 
   @override
-  Future<void> absence(String lessonId, {String? note}) =>
+  Future<void> absence(String lessonId, {String? note, String? category}) =>
       throw UnsupportedError('no lesson server in this build');
 
   @override

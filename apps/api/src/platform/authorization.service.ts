@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember } from '@prisma/client';
-import { COVERAGE_SERVICE, STAFF_SCOPE } from './tokens';
+import { COVERAGE_SERVICE, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { NO_SUBSCRIPTION_LOCK, type SubscriptionLockReader } from './subscription-lock';
 import type { CoverageService } from './coverage.service';
 import { NO_STAFF_SCOPE, StaffAccessBasis, type ActsFor, type StaffScope } from './staff-scope';
 import { Actor, isConversationStaff, isFamilyFacingStaff } from './types';
@@ -241,6 +242,8 @@ export class AuthorizationService {
     // PD-8: the staff conversation scope. Defaults to nobody-in-scope, so a
     // construction that forgets it narrows staff access instead of widening it.
     @Optional() @Inject(STAFF_SCOPE) private readonly scope: StaffScope = NO_STAFF_SCOPE,
+    // PD-63 stage 4: a closed package (no lessons left) keeps the parent from posting. Defaults to no locks at all.
+    @Optional() @Inject(SUBSCRIPTION_LOCK) private readonly packageLocks: SubscriptionLockReader = NO_SUBSCRIPTION_LOCK,
   ) {}
 
   // ------------------------------------------------------------------
@@ -536,6 +539,16 @@ export class AuthorizationService {
       // PD-30 amendment (owner, 2026-11-06): no payment lock on the chat. A
       // child locked for payment pauses only new lesson bookings
       // (LessonService.assertMayBook); the group stays writable and callable.
+      // PD-63 stage 4 (owner, 2026-12-10): the ONE exception is a package with no lessons left -- the parent reads
+      // everything and cannot post until it is renewed. Only with SUBSCRIPTION_LOCK_ENFORCED on; teachers and staff
+      // are untouched. canCall asks canSend, so the parent's calls into a closed group stop with it.
+      if (
+        this.packageLocks.enforced &&
+        (conv.type === ConversationType.FAMILY_GROUP || conv.type === ConversationType.STUDENT_GROUP) &&
+        (await this.packageLocks.packageClosedIn(conv.id))
+      ) {
+        return deny(CommErrorCode.PACKAGE_CLOSED, 'this package has no lessons left; renew it to write in the group again');
+      }
       return allow(null, Moderation.PUBLISHED); // PD-14: never held for approval
     }
 
@@ -587,6 +600,18 @@ export class AuthorizationService {
       if (party) {
         return allow(OnBehalfMode.OWNER, Moderation.PUBLISHED);
       }
+      // DEC-25 (owner, 2026-12-10): the one exception to "members only" is a supervisor's private chat with a TEACHER
+      // while a shift handover or a live supervisor cover of that supervisor is live -- the substitute answers the
+      // teacher in her place, and loses the chat the moment the handover or cover ends (the basis is read live from
+      // the database). Staff-to-staff private chats have no such exception.
+      // She answers the teacher; an internal note (invisible to the teacher) is not part of that.
+      if (
+        intent.visibility !== Visibility.INTERNAL &&
+        (basis === StaffAccessBasis.HANDOVER || basis === StaffAccessBasis.BACKUP) &&
+        participantKinds.includes(ActorKind.TEACHER)
+      ) {
+        return allow(this.modeFor(basis), Moderation.PUBLISHED);
+      }
       return deny(
         CommErrorCode.NOT_CONVERSATION_MEMBER,
         'a direct staff conversation is answerable only by its members',
@@ -627,9 +652,21 @@ export class AuthorizationService {
    * (staff-to-staff, teacher-to-staff) is answerable only by its two members. It never replaces canSend (the server
    * still decides every send); it only keeps the screen from hiding or offering a composer the server would refuse.
    */
-  async staffMayWrite(actor: Actor, conv: Conv, isParty: boolean, now: Date): Promise<boolean> {
+  async staffMayWrite(
+    actor: Actor,
+    conv: Conv,
+    isParty: boolean,
+    now: Date,
+    /** actor_kind of every live member (DEC-25: a teacher chat is open to a substitute holding a handover or cover). */
+    participantKinds: readonly string[] = [],
+  ): Promise<boolean> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.archivedAt) return false;
-    if (conv.type === ConversationType.DIRECT && conv.familyId === null) return isParty;
+    if (conv.type === ConversationType.DIRECT && conv.familyId === null) {
+      if (isParty) return true;
+      if (!participantKinds.includes(ActorKind.TEACHER)) return false;
+      const held = await this.staffAccess(actor, conv, now);
+      return held === StaffAccessBasis.HANDOVER || held === StaffAccessBasis.BACKUP;
+    }
     const basis = await this.staffAccess(actor, conv, now);
     return basis !== null || isParty;
   }

@@ -1,3 +1,4 @@
+import { reasonsAnswer } from '@/test/reasons'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -66,6 +67,8 @@ beforeEach(() => {
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
+    const reasons = reasonsAnswer(url)
+    if (reasons) return json(reasons)
     for (const [pattern, m, handler] of routes) {
       if (m === method && pattern.test(url)) return handler(url, init)
     }
@@ -143,7 +146,7 @@ describe('PD-52: the page offers what the server answers', () => {
   it('excuses show PD-50\'s reason, the Decide button and Record an absence', async () => {
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-attendance?section=excuses' })
     const row = (await screen.findByText('Teacher One')).closest('tr')!
-    expect(within(row).getByText('Illness')).toBeInTheDocument()
+    expect(await within(row).findByText('Illness')).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: 'Decide' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Record an absence' })).toBeInTheDocument()
   })

@@ -78,7 +78,7 @@ async function officialWithThreeStaff(): Promise<string> {
   return id;
 }
 
-describe('a conversation that seats more than two without being a group kind is a GROUP call (PD-63)', () => {
+describe('a conversation that seats more than two without being a group kind is a GROUP call (PD-69)', () => {
   it('capability and start agree: allowed, typed group, every member seated and rung', async () => {
     const conversationId = await officialWithThreeStaff();
 

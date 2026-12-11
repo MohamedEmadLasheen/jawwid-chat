@@ -1,5 +1,5 @@
 /**
- * PD-63: an explicit deny on calls.use still removes the call button. The button is drawn from
+ * PD-69: an explicit deny on calls.use still removes the call button. The button is drawn from
  * GET /conversations/:id/call-capability, whose only key is calls.use; a staff account that holds it (every tier, since
  * the finance/technical/academic bundle gained it) but is denied it is refused at the route, so no capability answer
  * and no button. Asked against the REAL controller routes, so a rename or a changed key shows here.

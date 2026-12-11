@@ -65,7 +65,7 @@ async function superAdmin(): Promise<string> {
   return id;
 }
 
-describe('D1 -- whoever starts a call is ON it (no phantom calls); since PD-63 anyone who may open the chat is seated', () => {
+describe('D1 -- whoever starts a call is ON it (no phantom calls); since PD-69 anyone who may open the chat is seated', () => {
   it('the ACTIVE backup, the manager and the super admin call in the 1:1: a GROUP call with the extra seat, the two members rung', async () => {
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     const owner = await superAdmin();

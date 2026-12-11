@@ -211,7 +211,7 @@ describe('R2. a push reaches only the room\'s live department', () => {
   });
 });
 
-describe('R5. a department room has calls (PD-63, supersedes "no calls in a room")', () => {
+describe('R5. a department room has calls (PD-69, supersedes "no calls in a room")', () => {
   it('with a second member: the manager may call, the other member is rung, and it is a group call', async () => {
     const room = (await roomOf(teachersDept)) as string; // the manager alone
     await org.setDepartmentMember(sa, teachersDept, { staffId: tsupA, position: 'supervisor', reason: 'joins' }); // two members

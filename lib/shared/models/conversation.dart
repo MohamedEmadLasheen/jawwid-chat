@@ -48,7 +48,7 @@ enum ConversationKind {
   /// True when a call here is a GROUP call (the screen's wording, the picker's split): every group the wire maps onto
   /// [studentGroup] -- a student group, a class group, a family group (PD-8), a trial group, a department room.
   ///
-  /// The ONE check on the conversation's kind for the call label (PD-63): the thread's header button and the Calls tab
+  /// The ONE check on the conversation's kind for the call label (PD-69): the thread's header button and the Calls tab
   /// both ask it, so a family group is never labelled one-to-one. It is wording, not permission: the server decides
   /// whether a call may start and of what type.
   bool get isGroupCall => this == ConversationKind.studentGroup;
@@ -100,6 +100,31 @@ class PaymentLock {
   final List<LockedChild> children;
 }
 
+/// PD-63 stage 4: a group whose package has no lessons left, as `GET /conversations/:id` describes it to THIS viewer
+/// (`packageClosure`). Null when open, when enforcement is off, or from an older server. ADVISORY: the server refuses a
+/// parent's post on its own; this only decides what the screen draws.
+class PackageClosure {
+  const PackageClosure({required this.canWrite, required this.canRenew, this.children = const []});
+
+  /// False for a parent: the group is read-only until the package is renewed.
+  final bool canWrite;
+
+  /// A parent: show what the package covered and how to renew.
+  final bool canRenew;
+  final List<ClosedPackage> children;
+}
+
+/// One child whose package is finished, with what it covered.
+class ClosedPackage {
+  const ClosedPackage({required this.id, required this.name, this.lessonsIncluded, this.startsOn, this.endsOn});
+
+  final String id;
+  final String name;
+  final int? lessonsIncluded;
+  final DateTime? startsOn;
+  final DateTime? endsOn;
+}
+
 /// One child whose lessons are paused.
 class LockedChild {
   const LockedChild({
@@ -140,6 +165,7 @@ class Conversation {
     this.requiresApproval = false,
     this.isReadOnly = false,
     this.isObserved = false,
+    this.memberCount,
     this.isTeacherSupervision = false,
     this.isTrialGroup = false,
     this.namedByServer = false,
@@ -148,6 +174,7 @@ class Conversation {
     this.cover,
     this.isMentioned = false,
     this.paymentLock,
+    this.packageClosure,
   });
 
   final String id;
@@ -191,6 +218,11 @@ class Conversation {
   /// every message in it keeps its own author's name.
   final bool isObserved;
 
+  /// DEC-25: how many live members the server says this conversation has. Sender names show on a message only when
+  /// it is more than two (a chat of two says who it is in its header, as WhatsApp does). Null: the server did not say
+  /// (an older server or a row without members), and the previous rule stands.
+  final int? memberCount;
+
   /// PD-12: the teacher's private conversation with the Teachers department. It groups
   /// and behaves like a 1:1 with Jawwid ([ConversationKind.adminDirect]); this flag only
   /// gives it its own name and its own tickets under "+". Taken from the server's type,
@@ -222,6 +254,9 @@ class Conversation {
   final bool isMentioned;
   /// PD-30: the group is locked for payment (only `GET /conversations/:id` says so).
   final PaymentLock? paymentLock;
+
+  /// PD-63 stage 4: the package has no lessons left (only `GET /conversations/:id` says so).
+  final PackageClosure? packageClosure;
 
   bool get hasUnread => unreadCount > 0;
 
@@ -260,6 +295,7 @@ class Conversation {
       requiresApproval: requiresApproval,
       isReadOnly: isReadOnly,
       isObserved: isObserved,
+      memberCount: memberCount,
       isTeacherSupervision: isTeacherSupervision,
       isTrialGroup: isTrialGroup,
       namedByServer: namedByServer,
@@ -268,6 +304,23 @@ class Conversation {
       cover: cover,
       isMentioned: isMentioned ?? this.isMentioned,
       paymentLock: paymentLock,
+      packageClosure: packageClosure,
     );
   }
+}
+
+/// DEC-25 (owner, 2026-12-10): does a message in this conversation name its sender? Only where that helps. A chat of
+/// TWO members says who it is in its header, so no name on either side; above two, each message names its sender.
+/// Someone who only reads a chat of two others ([isObserved]) still sees names: the header cannot say which of the two
+/// spoke. With no member count (an older server, a row without members) the previous rule stands: a group names, and a
+/// private chat names once more than one other person has spoken in it. The author is recorded either way.
+bool showsSenderNames({
+  required ConversationKind kind,
+  required int? memberCount,
+  required bool isObserved,
+  required int otherSenders,
+}) {
+  if (isObserved) return true;
+  if (memberCount != null) return memberCount > 2;
+  return kind == ConversationKind.studentGroup || otherSenders > 1;
 }
