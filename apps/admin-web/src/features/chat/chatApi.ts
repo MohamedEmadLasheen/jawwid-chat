@@ -1,5 +1,5 @@
 import { api, download } from '@/core/api/client'
-import type { PaymentLock } from '@/features/subscriptions/api'
+import type { PackageClosure, PaymentLock } from '@/features/subscriptions/api'
 
 /**
  * The conversation API Admin Web chats through -- the SAME routes the parent
@@ -128,6 +128,8 @@ export interface ChatConversation {
   lastActivityAt: string
   archivedAt: string | null
   members?: ChatMember[]
+  /** DEC-25: live members. Sender names show only above two; absent means "not sent" and the old rule applies. */
+  memberCount?: number
   learner?: { id: string; name: string; avatarUrl?: string | null } | null
   unreadCount?: number
   viewerState?: ChatViewerState
@@ -154,6 +156,8 @@ export interface ChatConversation {
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */
   paymentLock?: PaymentLock | null
+  /** PD-63 stage 4: the group's package has no lessons left (detail route only); null otherwise. */
+  packageClosure?: PackageClosure | null
 }
 
 export interface ChatCover {

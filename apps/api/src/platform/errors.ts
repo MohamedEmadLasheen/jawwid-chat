@@ -371,6 +371,11 @@ export enum CommErrorCode {
    * booking a lesson for the child. 403. Retry after paying.
    */
   SUBSCRIPTION_LOCKED = 'COMM.SUBSCRIPTION_LOCKED',
+  /**
+   * PD-63 stage 4: the child's package has no lessons left, so the parent may read the group but not post in it, and no new
+   * lesson is booked for it. Only with SUBSCRIPTION_LOCK_ENFORCED on. Staff and teachers still write. 403. Renew to reopen.
+   */
+  PACKAGE_CLOSED = 'COMM.PACKAGE_CLOSED',
   /** PD-30: granting or revoking an exception is the super admin's, the Operations Manager's and the Sales Manager's alone; the ledger is the payment recorders'. 403. */
   SUBSCRIPTION_DENIED = 'COMM.SUBSCRIPTION_DENIED',
   /** PD-30: already voided / revoked, or a renewal was already asked for today. 409. */

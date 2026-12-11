@@ -180,6 +180,9 @@ abstract final class WireMappers {
   /// unknown, and the chat is treated as the viewer's own, as before).
   static bool isObservedDirect(Map<String, Object?> json, String viewerActorId) {
     if (json['type'] != 'direct' || viewerActorId.isEmpty) return false;
+    // The server says when the viewer may write although she is not a member (a substitute holding a handover, a
+    // cover): then it is a chat she works, not one she only reads (DEC-25).
+    if (json['viewerMayWrite'] == true) return false;
     final members = json['members'];
     if (members is! List || members.isEmpty) return false;
     return !members.any((m) => m is Map && m['actorId'] == viewerActorId);
@@ -345,13 +348,37 @@ abstract final class WireMappers {
       // history -- the backend refuses every send into it with BR1_TEACHER_PARENT_DIRECT.
       isReadOnly: archivedAt != null || kind == ConversationKind.teacherParentDirect || observed,
       isObserved: observed,
+      memberCount: (json['memberCount'] as num?)?.toInt(),
       isTeacherSupervision: json['type'] == Wire.conversationTeacherSupervision,
       isTrialGroup: json['type'] == Wire.conversationTrialGroup,
       // Sales sees every teacher's trial group; the server's title (the teacher's name)
       // is what tells them apart, so it is not replaced by "Trial lessons".
       namedByServer: viewerRole == UserRole.sales,
       paymentLock: paymentLock(json['paymentLock']),
+      packageClosure: packageClosure(json['packageClosure']),
     );
+  }
+
+  /// PD-63 stage 4: `packageClosure` off `GET /conversations/:id`. Absent, null or not closed reads as open.
+  static PackageClosure? packageClosure(Object? raw) {
+    if (raw is! Map || raw['closed'] != true) return null;
+    DateTime? day(Object? v) {
+      final m = v is String ? RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(v) : null;
+      return m == null ? null : DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    }
+
+    final children = <ClosedPackage>[];
+    for (final c in (raw['children'] is List ? raw['children'] as List : const [])) {
+      if (c is! Map || c['id'] is! String) continue;
+      children.add(ClosedPackage(
+        id: c['id'] as String,
+        name: c['name'] is String ? c['name'] as String : '',
+        lessonsIncluded: c['lessonsIncluded'] is num ? (c['lessonsIncluded'] as num).toInt() : null,
+        startsOn: day(c['startsOn']),
+        endsOn: day(c['endsOn']),
+      ));
+    }
+    return PackageClosure(canWrite: raw['canWrite'] != false, canRenew: raw['canRenew'] == true, children: children);
   }
 
   /// PD-30: `paymentLock` off `GET /conversations/:id`. Absent, null or malformed reads

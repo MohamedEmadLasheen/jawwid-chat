@@ -1,3 +1,4 @@
+import '../../../features/lessons/domain/lesson_reason.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/models/my_calendar.dart';
 import '../../../shared/models/student_profile.dart';
@@ -44,6 +45,7 @@ class HttpLessonRepository implements LessonRepository {
         learnerName: learner['name'] as String? ?? '',
         suggestedLessonNumber: (row['suggestedLessonNumber'] as num?)?.toInt(),
         suggestedLessonTotal: (row['suggestedLessonTotal'] as num?)?.toInt(),
+        apologyOutlook: ApologyOutlook.parse(row['apologyOutlook']),
       ));
     }
     return tickets;
@@ -98,10 +100,14 @@ class HttpLessonRepository implements LessonRepository {
     final d = (await _client.get<Map<String, Object?>>('/lessons/$lessonId')).data ?? const {};
     String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
     final ruling = d['ruling'];
+    final position = d['apologyAllowance'];
     return LessonStaffDetails(
       note: text(d['outcomeNote']),
       category: text(d['excuseCategory']),
       familyWords: ruling is Map ? text(ruling['reason']) : null,
+      // PD-68: which apology of the month ("2 of 2"); the server says it to staff only.
+      apologyOrdinal: position is Map && position['ordinal'] is num ? (position['ordinal'] as num).toInt() : null,
+      apologyAllowance: position is Map && position['allowance'] is num ? (position['allowance'] as num).toInt() : null,
     );
   }
 
@@ -176,9 +182,10 @@ class HttpLessonRepository implements LessonRepository {
   }
 
   @override
-  Future<void> absence(String lessonId, {String? note}) async {
+  Future<void> absence(String lessonId, {String? note, String? category}) async {
     await _client.post<Object?>('/lessons/$lessonId/absence', data: {
       'note': ?note,
+      'reasonCategory': ?category,
     });
   }
 
@@ -357,6 +364,7 @@ class HttpLessonRepository implements LessonRepository {
             learnerName: learner['name'] as String? ?? '',
             suggestedLessonNumber: kind == LessonTicketKind.report ? (d['suggestedLessonNumber'] as num?)?.toInt() : null,
             suggestedLessonTotal: kind == LessonTicketKind.report ? (d['suggestedLessonTotal'] as num?)?.toInt() : null,
+            apologyOutlook: kind == LessonTicketKind.apology || kind == LessonTicketKind.lateApology ? ApologyOutlook.parse(d['apologyOutlook']) : null,
           ),
     ];
   }
@@ -419,5 +427,24 @@ class HttpLessonRepository implements LessonRepository {
       availableMinutes: (workload['availableMinutes'] as num?)?.toInt(),
       movesByTeacher: (d['movesByTeacher'] as num?)?.toInt(),
     );
+  }
+}
+
+/// PD-63 stage 2 / PD-68: the reasons an absence or an apology is filed under, from the server.
+class HttpLessonReasonRepository implements LessonReasonRepository {
+  HttpLessonReasonRepository({required ApiClient client}) : _client = client;
+
+  final ApiClient _client;
+
+  @override
+  Future<List<LessonReason>> reasons(LessonReasonSide side) async {
+    final d = (await _client.get<Map<String, Object?>>(
+      '/lesson-reasons',
+      query: {'side': side.name},
+    )).data;
+    return [
+      for (final raw in (d?['reasons'] as List?) ?? const [])
+        ?LessonReason.parse(raw),
+    ];
   }
 }

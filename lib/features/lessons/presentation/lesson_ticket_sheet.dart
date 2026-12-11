@@ -8,7 +8,7 @@ import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/utils/clock_time.dart';
-import '../domain/excuse_category.dart';
+import '../domain/lesson_reason.dart';
 import 'change_lesson_time_sheet.dart';
 import 'lesson_report_sheet.dart';
 import 'makeup_sheet.dart';
@@ -20,6 +20,16 @@ final lessonTicketsProvider =
     FutureProvider.autoDispose.family<List<LessonTicket>, String>((ref, conversationId) {
   return ref.watch(lessonRepositoryProvider).tickets(conversationId);
 });
+
+/// PD-68: the reasons a sheet offers -- the server's list for the side that files them (the
+/// family's for an absence or an apology, the teacher's for her own apology). The phone holds no
+/// list of codes.
+final lessonReasonsProvider =
+    FutureProvider.autoDispose.family<List<LessonReason>, LessonReasonSide>(
+  (ref, side) => ref.watch(lessonReasonRepositoryProvider).reasons(side),
+  // A failure is shown, with a button: no silent background retries behind an open sheet.
+  retry: (_, _) => null,
+);
 
 /// The label of a ticket in the "+" menu.
 String lessonTicketLabel(L10n l10n, LessonTicketKind kind) => switch (kind) {
@@ -96,7 +106,7 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
   bool _sending = false;
   String? _error;
 
-  /// PD-50: the excuse category an apology is sent under (excuse_category.dart).
+  /// PD-50 / PD-68: the reason code an apology (or an absence) is sent under -- one of the server's list.
   String? _category;
 
   LessonTicketKind get _kind => widget.ticket.kind;
@@ -117,15 +127,31 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
     super.dispose();
   }
 
-  /// What a ticket cannot be sent without: nothing for an absence; a category for every
-  /// apology (PD-50); and the note too, except on a family's apology before the start.
-  bool get _canSend =>
-      !_sending &&
-      switch (_kind) {
-        LessonTicketKind.absence => true,
-        LessonTicketKind.apology => _category != null,
-        _ => _category != null && _main.text.trim().isNotEmpty,
-      };
+  /// PD-68: a family files its reason from the student side; the teacher's own apology from hers.
+  LessonReasonSide get _side => _kind == LessonTicketKind.teacherApology ? LessonReasonSide.teacher : LessonReasonSide.student;
+
+  /// The reason chosen, from the server's list (null while none is chosen or the list is not loaded).
+  LessonReason? get _chosen {
+    final code = _category;
+    if (code == null) return null;
+    for (final r in ref.read(lessonReasonsProvider(_side)).value ?? const <LessonReason>[]) {
+      if (r.code == code) return r;
+    }
+    return null;
+  }
+
+  /// What a ticket cannot be sent without: nothing for an absence (its reason is optional); a
+  /// reason for every apology (PD-50); the note too, except on a family's apology before the
+  /// start; and words whenever the reason chosen asks for them (`other`, PD-63 stage 2).
+  bool get _canSend {
+    if (_sending) return false;
+    final needsWords = _chosen?.requiresText == true && _main.text.trim().isEmpty;
+    return switch (_kind) {
+      LessonTicketKind.absence => !needsWords,
+      LessonTicketKind.apology => _category != null && !needsWords,
+      _ => _category != null && _main.text.trim().isNotEmpty,
+    };
+  }
 
   String? _optional(TextEditingController c) {
     final t = c.text.trim();
@@ -145,7 +171,7 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
         case LessonTicketKind.report:
           return; // the quick report (showLessonReportEntry)
         case LessonTicketKind.absence:
-          await repo.absence(id, note: _optional(_main));
+          await repo.absence(id, note: _optional(_main), category: _category);
         case LessonTicketKind.apology || LessonTicketKind.teacherApology || LessonTicketKind.lateApology:
           await repo.apologise(id, _kind, reason: _optional(_main), category: _category);
         case LessonTicketKind.bookMakeup || LessonTicketKind.changeLessonTime:
@@ -196,27 +222,29 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
                 const SizedBox(height: Spacing.spacing3),
                 Text(hint, style: theme.textTheme.bodySmall),
               ],
-              if (_isApology) ...[
+              if (_isApology && widget.ticket.apologyOutlook != null && _kind != LessonTicketKind.teacherApology) ...[
+                const SizedBox(height: Spacing.spacing3),
+                _ApologyOutlookNote(outlook: widget.ticket.apologyOutlook!),
+              ],
+              if (_isApology || _kind == LessonTicketKind.absence) ...[
                 const SizedBox(height: Spacing.spacing4),
-                // PD-50: the label says who reads the category -- the family group for a
-                // family's apology; staff and the teacher only for a teacher's own.
+                // PD-50: the label says who reads the reason -- the family group for a
+                // family's apology; staff and the teacher only for a teacher's own. An
+                // absence's reason is optional (PD-63 stage 2).
                 Text(
-                  _kind == LessonTicketKind.teacherApology ? l10n.ticketCategoryStaffLabel : l10n.ticketCategoryLabel,
+                  switch (_kind) {
+                    LessonTicketKind.teacherApology => l10n.ticketCategoryStaffLabel,
+                    LessonTicketKind.absence => l10n.ticketAbsenceReasonOptional,
+                    _ => l10n.ticketCategoryLabel,
+                  },
                   style: theme.textTheme.labelLarge,
                 ),
                 const SizedBox(height: Spacing.spacing2),
-                Wrap(
-                  spacing: Spacing.spacing2,
-                  runSpacing: Spacing.spacing2,
-                  children: [
-                    for (final code in excuseCategoryCodes)
-                      ChoiceChip(
-                        key: ValueKey('excuse-category-$code'),
-                        label: Text(excuseCategoryLabel(l10n, code)!),
-                        selected: _category == code,
-                        onSelected: _sending ? null : (_) => setState(() => _category = code),
-                      ),
-                  ],
+                _ReasonChips(
+                  side: _side,
+                  selected: _category,
+                  enabled: !_sending,
+                  onSelected: (code) => setState(() => _category = code),
                 ),
               ],
               const SizedBox(height: Spacing.spacing4),
@@ -266,4 +294,100 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
 String ticketErrorText(L10n l10n, Object error) {
   final code = error is AppError ? error.code : null;
   return code == 'COMM.LESSON_STATE' || code == 'COMM.LESSON_NOT_FOUND' ? l10n.ticketNoLongerAllowed : l10n.ticketFailed;
+}
+
+/// PD-68: the reason chips, from the server's list. A failure says so and offers a retry; an
+/// apology cannot be sent without a reason, so it never silently offers none.
+class _ReasonChips extends ConsumerWidget {
+  const _ReasonChips({required this.side, required this.selected, required this.enabled, required this.onSelected});
+
+  final LessonReasonSide side;
+  final String? selected;
+  final bool enabled;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final reasons = ref.watch(lessonReasonsProvider(side));
+    return reasons.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: Spacing.spacing2),
+        child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      error: (_, _) => Row(
+        children: [
+          Expanded(child: Text(l10n.reasonsLoadFailed, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))),
+          TextButton(
+            key: const ValueKey('excuse-reasons-retry'),
+            onPressed: () => ref.invalidate(lessonReasonsProvider(side)),
+            child: Text(l10n.retryAction),
+          ),
+        ],
+      ),
+      data: (list) => Wrap(
+        spacing: Spacing.spacing2,
+        runSpacing: Spacing.spacing2,
+        children: [
+          for (final r in list)
+            ChoiceChip(
+              key: ValueKey('excuse-category-${r.code}'),
+              label: Text(r.label(l10n.localeName)),
+              selected: selected == r.code,
+              onSelected: enabled ? (_) => onSelected(r.code) : null,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// PD-68: what the apology about to be sent would be -- "apology 2 of 2" -- and, past the
+/// allowance, the warning that the lesson will be taken from the package and not made up.
+class _ApologyOutlookNote extends StatelessWidget {
+  const _ApologyOutlookNote({required this.outlook});
+
+  final ApologyOutlook outlook;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final n = '${outlook.ordinal}';
+    final max = '${outlook.allowance}';
+    final text = outlook.willCount
+        ? l10n.apologyOutlookWillCount(max)
+        : outlook.isLastMadeUp
+            ? l10n.apologyOutlookLast(n, max)
+            : l10n.apologyOutlookPosition(n, max);
+    final warn = outlook.willCount;
+    return Container(
+      key: ValueKey(warn ? 'apology-outlook-warning' : 'apology-outlook'),
+      padding: const EdgeInsets.all(Spacing.spacing3),
+      decoration: BoxDecoration(
+        color: warn ? theme.colorScheme.errorContainer : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            warn ? Icons.warning_amber_rounded : Icons.info_outline,
+            size: 18,
+            color: warn ? theme.colorScheme.onErrorContainer : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: Spacing.spacing2),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: warn ? theme.colorScheme.onErrorContainer : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

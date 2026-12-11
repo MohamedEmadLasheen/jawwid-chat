@@ -65,9 +65,15 @@ class LessonTicket {
     this.learnerName = '',
     this.suggestedLessonNumber,
     this.suggestedLessonTotal,
+    this.apologyOutlook,
   });
 
   final LessonTicketKind kind;
+
+  /// PD-68, an apology ticket only: how many apologies the child has used this month, the
+  /// allowance, and whether this one would count -- so the sheet can say so before it is
+  /// sent. Null when the server does not say (an older server, or a lesson no package counts).
+  final ApologyOutlook? apologyOutlook;
 
   /// PD-15, a report ticket only: the lesson number the form starts from.
   final int? suggestedLessonNumber;
@@ -84,6 +90,32 @@ class LessonTicket {
   final String learnerName;
   final DateTime? startsAt;
   final DateTime? endsAt;
+}
+
+/// PD-68: what an apology filed now would be (`apologyOutlook` of a ticket). [used] is how many
+/// the child has used in the lesson's month BEFORE this one; [willCount] is true when this one
+/// is beyond the allowance -- the lesson is then taken from the package and not made up.
+class ApologyOutlook {
+  const ApologyOutlook({required this.used, required this.allowance, required this.willCount});
+
+  final int used;
+  final int allowance;
+  final bool willCount;
+
+  /// Which apology of the month this one would be ("2" of 2).
+  int get ordinal => used + 1;
+
+  /// The last one the allowance makes up.
+  bool get isLastMadeUp => !willCount && ordinal == allowance;
+
+  static ApologyOutlook? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final used = raw['used'];
+    final allowance = raw['allowance'];
+    final willCount = raw['willCount'];
+    if (used is! num || allowance is! num || willCount is! bool) return null;
+    return ApologyOutlook(used: used.toInt(), allowance: allowance.toInt(), willCount: willCount);
+  }
 }
 
 /// The free times a make-up may be booked into, as instants (shown in the reader's clock).
@@ -340,7 +372,12 @@ class LessonNow {
 /// excuse that the group card deliberately leaves out. The server decides who reads
 /// each field; a blank one arrives here as null. NEVER fetched for a parent.
 class LessonStaffDetails {
-  const LessonStaffDetails({this.note, this.category, this.familyWords});
+  const LessonStaffDetails({this.note, this.category, this.familyWords, this.apologyOrdinal, this.apologyAllowance});
+
+  /// PD-68: which apology of the month this lesson's was ("2"), out of [apologyAllowance]. Staff
+  /// only (the server never says it to a family); null for a lesson that is no student apology.
+  final int? apologyOrdinal;
+  final int? apologyAllowance;
 
   /// The internal reason (`outcomeNote`): a supervisor's excuse, a teacher's apology.
   final String? note;

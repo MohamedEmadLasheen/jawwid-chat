@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/core/data/http/http_lesson_repository.dart';
+import 'package:jawwid_chat/features/lessons/domain/lesson_reason.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/core/network/api_client.dart';
 import 'package:jawwid_chat/core/network/api_config.dart';
@@ -42,6 +43,58 @@ void main() {
     ]);
     final d = await HttpLessonRepository(client: client()).staffDetails('l1');
     expect((d.note, d.category, d.familyWords), ('Out of town', 'travel', 'Our flight was delayed.'));
+  });
+
+  test('PD-68: reads which apology of the month it was, for staff', () async {
+    server.on('GET', '/lessons/l9', [
+      const Reply.ok({'id': 'l9', 'apologyAllowance': {'ordinal': 2, 'allowance': 2, 'month': '2026-12'}}),
+    ]);
+    final d = await HttpLessonRepository(client: client()).staffDetails('l9');
+    expect((d.apologyOrdinal, d.apologyAllowance), (2, 2));
+    server.on('GET', '/lessons/l10', [const Reply.ok({'id': 'l10'})]);
+    final e = await HttpLessonRepository(client: client()).staffDetails('l10');
+    expect((e.apologyOrdinal, e.apologyAllowance), (null, null));
+  });
+
+  test('PD-68: the apology outlook of a ticket, and the reasons route', () async {
+    server.on('GET', '/conversations/c1/lesson-tickets', [
+      const Reply.ok({
+        'tickets': [
+          {
+            'ticket': 'apology', 'lessonId': 'l1', 'startsAt': '2026-12-12T10:00:00.000Z', 'endsAt': '2026-12-12T10:30:00.000Z',
+            'learner': {'id': 'k1', 'name': 'Child'},
+            'apologyOutlook': {'used': 2, 'allowance': 2, 'month': '2026-12', 'willCount': true},
+          },
+          {
+            'ticket': 'absence', 'lessonId': 'l2', 'startsAt': '2026-12-12T12:00:00.000Z', 'endsAt': '2026-12-12T12:30:00.000Z',
+            'learner': {'id': 'k1', 'name': 'Child'},
+          },
+        ],
+      }),
+    ]);
+    final t = await HttpLessonRepository(client: client()).tickets('c1');
+    expect(t[0].apologyOutlook?.used, 2);
+    expect(t[0].apologyOutlook?.allowance, 2);
+    expect(t[0].apologyOutlook?.willCount, isTrue);
+    expect(t[1].apologyOutlook, isNull);
+
+    server.on('GET', '/lesson-reasons', [
+      const Reply.ok({
+        'side': 'student',
+        'reasons': [
+          {'code': 'illness', 'labelAr': 'مرض', 'labelEn': 'Illness', 'requiresText': false},
+          {'code': 'other', 'labelAr': 'أخرى', 'labelEn': 'Other', 'requiresText': true},
+          {'code': '', 'labelAr': 'x', 'labelEn': 'x', 'requiresText': false},
+          'not a reason',
+        ],
+      }),
+    ]);
+    final r = await HttpLessonReasonRepository(client: client()).reasons(LessonReasonSide.student);
+    expect(r.map((x) => x.code), ['illness', 'other']);
+    expect(r.last.requiresText, isTrue);
+    expect(r.first.label('ar'), 'مرض');
+    expect(r.first.label('en'), 'Illness');
+    expect(server.requests.last.query['side'], 'student');
   });
 
   test('withheld or blank fields are null', () async {

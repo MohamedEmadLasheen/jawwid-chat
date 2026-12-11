@@ -41,6 +41,15 @@ import PushKit
  * nobody to take it down. Dart says `ready` when it is listening, and the queue
  * drains then.
  */
+/// CALLDIAG -- TEMPORARY. One switch for the call-path diagnostics: launch the app with the environment variable CALL_DIAG=1
+/// (the same variable the Dart side reads). TO REMOVE: delete this enum and every line marked CALLDIAG (git grep -n CALLDIAG).
+enum CallDiag {
+  static let on = ProcessInfo.processInfo.environment["CALL_DIAG"] == "1"
+  static func log(_ path: String, _ fields: String) {
+    if on { NSLog("[CALLDIAG] path=%@ %@", path, fields) }
+  }
+}
+
 final class CallKitBridge: NSObject {
   /// Shared with `call_presentation.dart`. One string, two places.
   static let channelName = "jawwid/call_native"
@@ -144,6 +153,7 @@ final class CallKitBridge: NSObject {
     officialAcademy: Bool = false,
     completion: @escaping () -> Void
   ) {
+    CallDiag.log("callkit.report", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) label=\(CallKitBridge.callerLabel(officialAcademy: officialAcademy))") // CALLDIAG
     guard let callId, !callId.isEmpty else {
       reportAndEndUnidentified(completion: completion)
       return
@@ -181,6 +191,7 @@ final class CallKitBridge: NSObject {
     update.localizedCallerName = CallKitBridge.callerLabel(officialAcademy: officialAcademy)
 
     provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
+      CallDiag.log("callkit.reported", "callId=\(callId) error=\(error.map { String(describing: $0) } ?? "none")") // CALLDIAG
       guard let self else {
         completion()
         return
@@ -195,6 +206,7 @@ final class CallKitBridge: NSObject {
         if let conversationId, !conversationId.isEmpty {
           arguments["conversationId"] = conversationId
         }
+        CallDiag.log("callkit.onIncoming_to_dart", "callId=\(callId) conv=\(conversationId ?? "-")") // CALLDIAG
         self.send("onIncoming", arguments)
       }
       completion()

@@ -10,7 +10,7 @@ import { describeError } from '@/features/discipline/copy'
 import { useViolations } from '@/features/discipline/hooks'
 import { ViolationRow } from '@/features/discipline/ViolationRow'
 import { AbsenceDialog, DecideDialog, LatenessDialog } from '@/features/discipline/DisciplineDialogs'
-import { excuseCategoryLabel } from '@/features/journey/copy'
+import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import '@/features/discipline/discipline.css'
 import { AwayBadge } from '@/features/teacher-files/Complaint'
 import { H, useCopy } from './copy'
@@ -219,6 +219,7 @@ function ViolationTable({
 /** The teacher's apology, a no-show, a late apology and an absence with no lesson -- with PD-50's reason, for staff. */
 export function ExcusesSection({ canRecord, canDecide }: AttendanceRights) {
   const tx = useCopy()
+  const categoryWords = useAnyReasonLookup()
   const w = useWindow()
   const [recording, setRecording] = useState(false)
   const query: ViolationQuery = w.window === 'open' ? { state: 'open', kind: 'absences' } : { state: 'all', month: w.month, kind: 'absences' }
@@ -243,8 +244,8 @@ export function ExcusesSection({ canRecord, canDecide }: AttendanceRights) {
         empty={w.window === 'open' ? { title: tx(H.emptyOpen), hint: tx(H.emptyOpenHint) } : { title: tx(H.emptyMonth), hint: tx(H.emptyMonthHint) }}
         extraHead={<th scope="col">{tx(H.excuseCategory)}</th>}
         extraCell={(v) => {
-          const label = excuseCategoryLabel(v.lesson?.excuseCategory)
-          return <td data-label={tx(H.excuseCategory)}>{label ? tx(label) : <span className="th-muted">—</span>}</td>
+          const label = categoryWords(v.lesson?.excuseCategory)
+          return <td data-label={tx(H.excuseCategory)}>{label || <span className="th-muted">—</span>}</td>
         }}
       />
       </section>

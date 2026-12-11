@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-628 routes.
+633 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -152,6 +152,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/learners` | chat.use | `lessons/journey.controller.ts#JourneyController.groupLearners` |
 | POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/seats/seat.controller.ts#SeatController.leave` |
 | GET | `/api/v1/conversations/:id/lesson-now` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonNow` |
+| GET | `/api/v1/conversations/:id/lesson-panel` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanel` |
 | GET | `/api/v1/conversations/:id/lesson-tickets` | chat.use | `lessons/lesson.controller.ts#LessonController.tickets` |
 | POST | `/api/v1/conversations/:id/members` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.setMember` |
 | GET | `/api/v1/conversations/:id/mention-candidates` | chat.use | `communication/api/mention.controller.ts#MentionController.candidates` |
@@ -261,6 +262,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/approve` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.approve` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/reject` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.reject` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/withdraw` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.withdraw` |
+| GET | `/api/v1/lesson-panel/learners` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanelLearners` |
+| GET | `/api/v1/lesson-reasons` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonReasons` |
 | POST | `/api/v1/lesson-rulings/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decide` |
 | GET | `/api/v1/lessons` | lessons.view | `lessons/lesson.controller.ts#LessonController.list` |
 | POST | `/api/v1/lessons` | lessons.manage | `lessons/lesson.controller.ts#LessonController.schedule` |
@@ -270,6 +273,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/:id/cancel` | lessons.manage | `lessons/lesson.controller.ts#LessonController.cancel` |
 | POST | `/api/v1/lessons/:id/correction` | lessons.manage | `lessons/journey.controller.ts#JourneyController.correct` |
 | POST | `/api/v1/lessons/:id/correction-requests` | lessons.manage | `lessons/report-correction.controller.ts#ReportCorrectionController.request` |
+| POST | `/api/v1/lessons/:id/counting` | lessons.manage | `lessons/journey.controller.ts#JourneyController.decideCounting` |
 | GET | `/api/v1/lessons/:id/history` | lessons.view | `lessons/journey.controller.ts#JourneyController.history` |
 | POST | `/api/v1/lessons/:id/late-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.lateApology` |
 | POST | `/api/v1/lessons/:id/late-excuse` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lateExcuse` |
@@ -396,6 +400,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/moderation/reports/:id/take` | moderation.act | `moderation/moderation.controller.ts#ModerationController.take` |
 | POST | `/api/v1/notifications/:id/delivered` | self-service | `communication/api/notification.controller.ts#NotificationController.delivered` |
 | POST | `/api/v1/notifications/:id/opened` | self-service | `communication/api/notification.controller.ts#NotificationController.opened` |
+| POST | `/api/v1/notifications/call-ring-reports` | self-service | `communication/api/notification.controller.ts#NotificationController.ringReport` |
 | POST | `/api/v1/notifications/devices` | self-service | `communication/api/notification.controller.ts#NotificationController.register` |
 | DELETE | `/api/v1/notifications/devices/:token` | self-service | `communication/api/notification.controller.ts#NotificationController.unregister` |
 | POST | `/api/v1/org/backups` | org.manage | `org/org-structure.controller.ts#OrgStructureController.createBackup` |

@@ -1312,6 +1312,11 @@
   "lockBannerChildPaused": "{name}: توقّف حجز الحصص الجديدة",
   "lockBannerGeneric": "المحادثة تبقى مفتوحة، والحصص المحجوزة مسبقًا تُقام في موعدها.",
   "lockBannerOpenSubscriptions": "عرض الباقات",
+  "packageClosedTitle": "انتهت هذه الباقة",
+  "packageClosedRead": "ما زال بإمكانكم قراءة كل الرسائل والتقارير والبطاقات في هذه المجموعة. تعود الكتابة بمجرد تجديد الباقة.",
+  "packageClosedCovered": "{count, plural, zero{{name}: لا حصص، من {from} إلى {to}} one{{name}: حصة واحدة، من {from} إلى {to}} two{{name}: حصتان، من {from} إلى {to}} few{{name}: {count} حصص، من {from} إلى {to}} many{{name}: {count} حصة، من {from} إلى {to}} other{{name}: {count} حصة، من {from} إلى {to}}}",
+  "packageClosedCoveredShort": "{count, plural, zero{{name}: لا حصص} one{{name}: حصة واحدة} two{{name}: حصتان} few{{name}: {count} حصص} many{{name}: {count} حصة} other{{name}: {count} حصة}}",
+  "packageClosedHow": "للتجديد افتحوا «الباقات» واطلبوا الباقة التالية، أو أخبروا المشرف. تفتح المجموعة من جديد تلقائيًا فور تسجيل التجديد.",
   "reportLessonOf": "الحصة {number} من {total}",
   "cardLessonNumberOf": "{number} من {total}",
   "outcomeSuspended": "موقوفة",
@@ -2201,5 +2206,15 @@
   "messageNotMember": "لم تُرسل: وحدهم أعضاء هذه المحادثة الخاصة يمكنهم الكتابة فيها",
   "reportNoneOwed": "لا توجد حصة تنتظر تقريرًا الآن. بعد أن تبدأ الحصة يمكنك كتابة تقريرها من هنا (ومن جدولك).",
   "groupChildRequestedWaiting": "مطلوبة عند التسجيل. تُثبَّت فور أن تناسبها ساعات عمل المعلم.",
-  "notificationSettingsOpenPhone": "افتح إعدادات إشعارات هذا التطبيق في هاتفك"
+  "notificationSettingsOpenPhone": "افتح إعدادات إشعارات هذا التطبيق في هاتفك",
+  "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.",
+  "pushIssueCallChannelMuted": "رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.",
+  "pushIssueCallChannelLowered": "رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.",
+  "pushIssueOpenSettings": "فتح الإعدادات",
+  "apologyOutlookPosition": "هذا هو الاعتذار {n} من {max} هذا الشهر، ويمكن تعويض حصته.",
+  "apologyOutlookLast": "هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ({n} من {max}). وأي اعتذار بعده تُحتسب حصته.",
+  "apologyOutlookWillCount": "استُخدمت اعتذارات هذا الشهر كلها ({max}). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.",
+  "reasonsLoadFailed": "تعذّر تحميل الأسباب.",
+  "ticketAbsenceReasonOptional": "السبب (اختياري)",
+  "cardApologyPositionLabel": "الاعتذار هذا الشهر"
 }

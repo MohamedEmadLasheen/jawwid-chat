@@ -98,9 +98,13 @@ services:
     # No `ports:` on purpose: the api is reachable only on the compose network, through caddy.
     expose:
       - "3000"
+    # PD-64: logs on the HOST, not in the container. json-file keeps them in the container's own directory, so every deploy
+    # (which recreates the container) threw the history away -- an investigation could only see since the last deploy. journald
+    # keeps them across recreations; read with `journalctl CONTAINER_NAME=jawwid-api --since "2 days ago"`. Needs
+    # bin/enable-persistent-logs.sh once on the host (docs: DEPLOY.md, "Logs").
     logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+      driver: journald
+      options: { tag: "jawwid-api" }
 
   worker:
     image: ${JAWWID_API_IMAGE:-jawwid-api:local}
@@ -123,9 +127,10 @@ services:
       REDIS_URL: redis://redis:6379
     depends_on:
       api: { condition: service_started }
+    # PD-64: host logs that survive a deploy; see the api service above.
     logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+      driver: journald
+      options: { tag: "jawwid-worker" }
 
   # The Admin Web (Vite bundle + the PD-28 teacher portal under /teacher/ + the legal pages), served by nginx.
   # Built the way deploy-production.yml builds it: the bundle has the production URLs compiled in. The teacher

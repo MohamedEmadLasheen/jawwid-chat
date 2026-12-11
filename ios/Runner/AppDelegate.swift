@@ -380,6 +380,7 @@ extension AppDelegate: PKPushRegistryDelegate {
     let conversationId = data["conversationId"] as? String
 
     let officialAcademy = (data["officialAcademy"] as? String) == "1"
+    CallDiag.log("pushkit.received", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) keys=\(data.keys.map { "\($0)" }.sorted().joined(separator: ",")) appState=\(UIApplication.shared.applicationState.rawValue)") // CALLDIAG
     callKit.reportIncoming(callId: callId, conversationId: conversationId, officialAcademy: officialAcademy) { [weak self] in
       // Only now, and only if it is not already running.
       self?.ensureEngine()

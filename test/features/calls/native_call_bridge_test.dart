@@ -159,6 +159,59 @@ void main() {
   });
 
   // =======================================================================
+  group('N1c. the native report comes first, the realtime event brings the identity', () {
+    test('a call CallKit / the notification reported before the socket was up takes the caller\'s identity when call.incoming lands', () async {
+      final container = await ready();
+      // Cold wake / notification tap: native reports the call with NO identity (the push carries none).
+      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.incomingRinging);
+      expect(stateOf(container).peerLabel, isNull);
+      expect(stateOf(container).peerOfficialAcademy, isFalse);
+
+      // The server's event for THE SAME call arrives afterwards: it must fill the identity in, not be dropped.
+      socket.emit(
+        CallEventNames.incoming,
+        Frames.incoming(callId: 'call_9', conversationId: 'conv_1', initiatorName: 'Maryam', initiatorRole: 'admin', officialAcademy: true),
+      );
+      await settle();
+
+      final state = stateOf(container);
+      expect(state.callId, 'call_9');
+      expect(state.phase, CallUiPhase.incomingRinging);
+      expect(state.peerLabel, 'Maryam');
+      expect(state.peerRole, 'admin');
+      expect(state.peerOfficialAcademy, isTrue);
+      expect(state.direction, CallDirection.incoming);
+    });
+
+    test('...and an unflagged caller stays unflagged', () async {
+      final container = await ready();
+      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      await settle();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Noor', initiatorRole: 'admin'));
+      await settle();
+      expect(stateOf(container).peerLabel, 'Noor');
+      expect(stateOf(container).peerOfficialAcademy, isFalse);
+    });
+
+    test('...but a LATER event never rewrites a call that is already answered or live', () async {
+      final container = await ready();
+      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      await settle();
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Maryam', officialAcademy: true));
+      await settle();
+      await controllerOf(container).accept();
+      await settle();
+      final before = stateOf(container);
+      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Someone Else'));
+      await settle();
+      expect(stateOf(container).phase, before.phase);
+      expect(stateOf(container).peerLabel, before.peerLabel);
+    });
+  });
+
+  // =======================================================================
   group('N2. a native action is FORWARDED, never acted on locally', () {
     test('N2a. answer sends the server the same accept the button does',
         () async {

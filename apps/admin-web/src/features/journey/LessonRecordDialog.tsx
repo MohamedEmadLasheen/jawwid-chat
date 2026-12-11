@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { Menu, type MenuItem } from '@/shared/components/Menu'
 import { QueryBoundary } from '@/shared/components/States'
@@ -23,7 +24,6 @@ import {
   TASK_LABELS,
   TIMING_LABELS,
   TOPIC_LABELS,
-  excuseCategoryLabel,
   formatLessonWhen,
   useJourneyCopy,
 } from './copy'
@@ -96,6 +96,7 @@ function outcomeText(l: LessonRecord, tx: (p: { en: string; ar: string } | undef
 }
 
 function RecordView({ l, onClose, onMode }: { l: LessonRecord; onClose: () => void; onMode: (m: Mode) => void }) {
+  const categoryWords = useAnyReasonLookup()
   const { tx, locale } = useJourneyCopy()
   const r = l.report
   const liveReport = l.outcome === 'held' && r && !r.deletedAt
@@ -136,10 +137,10 @@ function RecordView({ l, onClose, onMode }: { l: LessonRecord; onClose: () => vo
         <dd>{formatLessonWhen(l.startsAt, locale)} · {l.teacher.name}</dd>
         <dt>{tx(J.outcome)}</dt>
         <dd>{outcomeText(l, tx)}</dd>
-        {excuseCategoryLabel(l.excuseCategory) && (
+        {categoryWords(l.excuseCategory) && (
           <>
             <dt>{tx(J.reason)}</dt>
-            <dd>{tx(excuseCategoryLabel(l.excuseCategory)!)}</dd>
+            <dd>{categoryWords(l.excuseCategory)}</dd>
           </>
         )}
         {l.outcomeNote && (

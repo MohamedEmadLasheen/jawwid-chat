@@ -209,17 +209,23 @@ class _LessonCard extends ConsumerWidget {
     // teacher's apology is never categorised on the card: its reason, category included,
     // is staff data (an old payload's category is ignored).
     final categoryCode = switch (card.kind) {
-      'lesson_apology' || 'lesson_late_apology' || 'lesson_ruling' => card.text('reasonCategory'),
+      'lesson_apology' || 'lesson_late_apology' || 'lesson_ruling' || 'lesson_absence' => card.text('reasonCategory'),
       _ => null,
     };
-    final category = excuseCategoryLabel(l10n, categoryCode);
+    // PD-63 stage 2: the reasons are the server's table; a card carries the words in both languages.
+    // An older card carries only the code, which the build still knows for the original five.
+    final category = categoryCode == null
+        ? null
+        : (card.text(l10n.localeName.startsWith('ar') ? 'reasonLabelAr' : 'reasonLabelEn') ??
+            excuseCategoryLabel(l10n, categoryCode));
     // PD-15: what the card leaves out, for staff and the teacher -- never fetched, never
     // shown for a parent (or an unknown role). An older card carries the family's own
     // reason; a PD-50 card carries its category instead, and the rest is fetched here.
     // The role is read only for a card that could leave such details out.
     final staffNoteCard = lessonId != null &&
         switch (card.kind) {
-          'lesson_apology' || 'lesson_late_apology' => card.text('reason') == null,
+          // PD-68: staff also read which apology of the month this was ("2 of 2"), which a card never carries.
+          'lesson_apology' || 'lesson_late_apology' => true,
           'lesson_teacher_apology' => true,
           'lesson_cancelled' => card.text('outcome') == 'teacher_no_show',
           _ => false,
@@ -230,9 +236,15 @@ class _LessonCard extends ConsumerWidget {
     // A late apology's fetched details are the family's words; its outcome note (set by
     // a ruling, from those same words) is not repeated.
     final lateApology = card.kind == 'lesson_late_apology';
-    final staffNote = lateApology ? null : staff?.note;
-    final familyWords = lateApology ? staff?.familyWords : null;
+    // An older card that already carries the family's own reason is fetched ONLY for the apology position (PD-68): the words
+    // are on the card, so the fetched note and details are not shown a second time.
+    final reasonOnCard = (card.kind == 'lesson_apology' || lateApology) && card.text('reason') != null;
+    final staffNote = lateApology || reasonOnCard ? null : staff?.note;
+    final familyWords = lateApology && !reasonOnCard ? staff?.familyWords : null;
     final staffCategory = teacherApology ? excuseCategoryLabel(l10n, staff?.category) : null;
+    final position = staff?.apologyOrdinal != null && staff?.apologyAllowance != null
+        ? l10n.cardLessonNumberOf(staff!.apologyOrdinal!, staff.apologyAllowance!)
+        : null;
     final rating = card.integer('rating');
     // CHATSCHED-002: a card is history; under it, where the lesson stands now when that
     // is no longer what the card says. The time it showed: the make-up's, else the lesson's.
@@ -331,6 +343,7 @@ class _LessonCard extends ConsumerWidget {
       if (staffNote != null)
         (categoryCode != null || staffCategory != null ? l10n.cardStaffNote : l10n.cardStaffReason, staffNote),
       if (card.text('note') case final v?) (l10n.cardNote, v),
+      ?position == null ? null : (l10n.cardApologyPositionLabel, position),
     ];
 
     return Semantics(

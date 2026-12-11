@@ -58,6 +58,7 @@ import 'message_actions.dart';
 import 'message_bubble.dart';
 import 'message_composer.dart';
 import 'message_info_sheet.dart';
+import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
 import 'swipe_to_reply.dart';
@@ -1282,6 +1283,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               onOpenSubscriptions: widget.onOpenSubscriptions,
             ),
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
+          // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
+          if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
+            PackageClosedPanel(closure: closure, onOpenSubscriptions: widget.onOpenSubscriptions)
+          else
           BlockedComposerGate(
             conversationId: widget.conversationId,
             kind: widget.conversation?.kind,
@@ -1382,19 +1387,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         .reversed
         .toList(growable: false);
 
-    // WhatsApp's rule: wherever more than one other person speaks, each run of
-    // their messages carries their picture and name. A group always does; so
-    // does a thread that is formally 1:1 with "Jawwid" but answered by several
-    // staff, or a trial or supervision chat with more than one colleague in it.
-    final showsSenders = widget.kind == ConversationKind.studentGroup ||
-        // Someone else's private chat: every message names its own author, whichever side it is on.
-        (widget.conversation?.isObserved ?? false) ||
-        state.log.messages
-                .where((m) => !m.isMine && !m.isSystem && m.authorId != null)
-                .map((m) => m.authorId)
-                .toSet()
-                .length >
-            1;
+    // WhatsApp's rule (DEC-25): a chat of two says who it is in its header, so no name on either side; a chat of
+    // more than two names each run of messages. See showsSenderNames.
+    final showsSenders = showsSenderNames(
+      kind: widget.kind,
+      memberCount: widget.conversation?.memberCount,
+      isObserved: widget.conversation?.isObserved ?? false,
+      otherSenders: state.log.messages
+          .where((m) => !m.isMine && !m.isSystem && m.authorId != null)
+          .map((m) => m.authorId)
+          .toSet()
+          .length,
+    );
 
     return Stack(
       children: [

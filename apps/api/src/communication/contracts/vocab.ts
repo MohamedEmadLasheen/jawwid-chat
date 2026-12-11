@@ -338,6 +338,8 @@ export const CardKind = {
   LESSON_REPORT: 'lesson_report',
   /** PD-15: an outcome corrected by the Teachers or Operations department or the super admin. */
   LESSON_CORRECTED: 'lesson_corrected',
+  /** PD-63: a supervisor decided the lesson counts / does not count, and says why. */
+  LESSON_COUNT_CHANGED: 'lesson_count_changed',
   LESSON_ABSENCE: 'lesson_absence',
   LESSON_APOLOGY: 'lesson_apology',
   LESSON_TEACHER_APOLOGY: 'lesson_teacher_apology',
@@ -410,6 +412,12 @@ export const CardKind = {
   LESSONS_PAUSED: 'lessons_paused',
   /** PD-30, in the child's group: new lessons are back on the schedule. */
   SUBSCRIPTION_UNLOCKED: 'subscription_unlocked',
+  /** PD-63 stage 4: the package has no lessons left; the group is read-only for the family until it is renewed. */
+  PACKAGE_CLOSED: 'package_closed',
+  /** PD-63 stage 4: the package was renewed and the group is open again. */
+  PACKAGE_REOPENED: 'package_reopened',
+  /** PD-63 stage 4: one lesson is left; the family's direct chat says by when to renew. */
+  PACKAGE_LAST_LESSON: 'package_last_lesson',
   /** PD-30, in the family's direct chat: a parent asked to renew. */
   RENEWAL_REQUESTED: 'subscription_renewal_requested',
   // PD-35: report corrections and evaluations, in the teacher's supervision conversation.
@@ -470,12 +478,9 @@ export type RulingDecision = (typeof RulingDecision)[keyof typeof RulingDecision
 export const TRANSFER_REASONS: ReadonlySet<string> = new Set([
   'family_request', 'teacher_request', 'schedule_fit', 'level_fit', 'quality', 'teacher_leaving', 'other',
 ]);
-// PD-50: an excuse's reason category (20261030040000), which the family sees;
-// the free-text reason stays with staff and the lesson's teacher (PD-15).
-export const EXCUSE_CATEGORIES = ['travel', 'illness', 'exams', 'emergency', 'other'] as const;
-export type ExcuseCategory = (typeof EXCUSE_CATEGORIES)[number];
+// PD-50 / PD-63 stage 2: an excuse's and a counting decision's reasons are data (chat.lesson_reason, read by LessonReasonService), not a list here.
 export const SUSPENSION_REASONS: ReadonlySet<string> = new Set([
-  'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'other',
+  'travel', 'exams', 'health', 'holiday', 'financial', 'schedule', 'quality', 'finished', 'moved_elsewhere', 'teacher_emergency', 'other',
 ]);
 export const SupervisionKind = {
   BONUS: 'bonus',
