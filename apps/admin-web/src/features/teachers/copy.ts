@@ -55,6 +55,14 @@ export const T = {
 
   reports: { en: 'Lesson reports', ar: 'تقارير الحصص' },
   onTime: { en: 'On time (within 24 h)', ar: 'في موعدها (خلال 24 ساعة)' },
+  reportsMissing: { en: 'Still to send', ar: 'لم تُرسَل بعد' },
+  reportsMissingHint: { en: 'Lessons that ended with no report; she is sent this list each evening', ar: 'حصص انتهت بلا تقرير؛ يصلها هذا البيان كل مساء' },
+  absenceReasons: { en: 'Why lessons were missed', ar: 'أسباب ضياع الحصص' },
+  reasonNone: { en: 'no reason given', ar: 'بلا سبب' },
+  absentStudent: { en: 'Student absent', ar: 'غاب الطالب' },
+  apologyStudent: { en: 'Student apologised', ar: 'اعتذر الطالب' },
+  absentTeacher: { en: 'Teacher absent', ar: 'غاب المعلم' },
+  apologyTeacher: { en: 'Teacher apologised', ar: 'اعتذر المعلم' },
   medianDelay: { en: 'Median delay', ar: 'وسيط التأخير' },
 
   replies: { en: 'Replies to families', ar: 'الرد على الأسر' },

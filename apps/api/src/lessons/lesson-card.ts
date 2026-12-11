@@ -28,7 +28,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
     value === null || value === undefined || value === '' ? null : `${label}: ${String(value)}`;
   const join = (...parts: Array<string | null>) => parts.filter((x): x is string => x !== null).join('\n');
   // PD-50: an excuse's category is the family's to read; the free text is not (PD-15).
-  const category = line(ar ? 'السبب' : 'Reason', excuseCategoryLabel(String(p.reasonCategory ?? ''), ar));
+  const category = line(ar ? 'السبب' : 'Reason', reasonWords(p, ar));
 
   switch (kind) {
     case CardKind.LESSON_REPORT:
@@ -40,9 +40,27 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         line(ar ? 'السجل الآن' : 'Now recorded as', outcomeLabel(String(p.outcome ?? ''), String(p.apologyTiming ?? ''), ar)),
         p.outcome === LessonOutcome.HELD ? reportBody(p, ar, null) || null : null,
       );
+    case CardKind.LESSON_COUNT_CHANGED: {
+      // PD-63: what a supervisor decided about whether the lesson counts, and why. The reason is on the card by design.
+      const counted = p.counted === true;
+      const wasCounted = p.wasCounted === true;
+      return join(
+        counted
+          ? ar ? `✅ حُسبت حصة ${learner} من الباقة` : `✅ ${learner}'s lesson is counted`
+          : ar ? `↩️ لم تُحتسب حصة ${learner}` : `↩️ ${learner}'s lesson was not counted`,
+        line(ar ? 'السبب' : 'Reason', reasonWords(p, ar)),
+        line(ar ? 'ملاحظة' : 'Note', p.reason),
+        !counted && wasCounted
+          ? ar ? 'أُعيدت حصة واحدة إلى الباقة.' : 'One lesson was returned to the package.'
+          : counted && !wasCounted
+            ? ar ? 'خُصمت حصة واحدة من الباقة.' : 'One lesson was taken from the package.'
+            : null,
+      );
+    }
     case CardKind.LESSON_ABSENCE:
       return join(
         ar ? `⏰ لم يحضر ${learner} الحصة` : `⏰ ${learner} did not attend the lesson`,
+        category,
         line(ar ? 'ملاحظة' : 'Note', p.note),
         ar ? 'إذا كان هناك ظرف طارئ يمكنكم تقديم اعتذار متأخر.' : 'If there was an emergency, you can send a late apology.',
       );
@@ -52,13 +70,13 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         ? join(
             ar ? `🙏 سُجّل اعتذار ${learner} عن حصة اليوم بعد بدايتها` : `🙏 ${learner}'s absence from today's lesson is excused`,
             category,
-            ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.',
+            madeUpLine(p, ar),
           )
         : join(
             ar ? `🙏 لدى ${learner} عذر ولن يتمكن من حضور الحصة` : `🙏 ${learner} has an excuse and will not attend the lesson`,
             category,
             line(ar ? 'السبب' : 'Reason', p.reason),
-            ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.',
+            madeUpLine(p, ar),
           );
     case CardKind.LESSON_TEACHER_APOLOGY:
       // The teacher's reason is internal (PD-15): the family is told only that a make-up follows.
@@ -90,6 +108,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
           : ar ? `ℹ️ سُجّلت حصة ${learner} غيابًا` : `ℹ️ ${learner}'s lesson is recorded as an absence`,
         p.decision === RulingDecision.EXCUSED ? category : null,
         line(ar ? 'ملاحظة' : 'Note', p.note),
+        p.decision === RulingDecision.EXCUSED && typeof p.madeUp === 'boolean' ? madeUpLine(p, ar) : null,
       );
     case CardKind.LESSON_SCHEDULED:
       // The time is the card's own startsAt, which clients draw in the reader's zone.
@@ -172,6 +191,18 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         : `⏸️ New lessons for ${learner} are paused for now. Lessons already booked go ahead, and this chat stays open.`;
     case CardKind.SUBSCRIPTION_UNLOCKED:
       return ar ? `▶️ عادت الحصص الجديدة لـ${learner} إلى الجدول.` : `▶️ New lessons for ${learner} are back on the schedule.`;
+    // PD-63 stage 4. Plain words, no code and no flag: what happened and what it means for the family. The group card is read
+    // by the teacher too, so it carries nothing financial.
+    case CardKind.PACKAGE_CLOSED:
+      return ar
+        ? `🔒 انتهت حصص باقة ${learner}. تبقى المحادثة للقراءة فقط للأسرة حتى تجديد الباقة، ولا تُحجز حصص جديدة.`
+        : `🔒 ${learner}'s package is finished. The family can read this group but not write in it until the package is renewed, and no new lessons are booked.`;
+    case CardKind.PACKAGE_REOPENED:
+      return ar ? `🔓 جُدِّدت باقة ${learner}، وعادت المحادثة مفتوحة.` : `🔓 ${learner}'s package was renewed and this group is open again.`;
+    case CardKind.PACKAGE_LAST_LESSON:
+      return ar
+        ? `⏳ بقيت حصة واحدة في باقة ${learner}. جدّدوا الباقة قبل ${String(p.renewByLabel ?? '')} حتى لا تتوقف المحادثة.`
+        : `⏳ One lesson is left in ${learner}'s package. Renew before ${String(p.renewByLabel ?? '')} so the group does not close.`;
     case CardKind.RENEWAL_REQUESTED:
       return ar ? `🔁 طلب ولي الأمر تجديد اشتراك ${learner}.` : `🔁 The parent asked to renew ${learner}'s subscription.`;
     default:
@@ -179,16 +210,23 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
   }
 }
 
-/** PD-50: an excuse's reason category as the family reads it; null for none or an unknown code. */
-export function excuseCategoryLabel(code: string, ar: boolean): string | null {
-  switch (code) {
-    case 'travel': return ar ? 'سفر' : 'Travel';
-    case 'illness': return ar ? 'مرض' : 'Illness';
-    case 'exams': return ar ? 'امتحانات' : 'Exams';
-    case 'emergency': return ar ? 'ظرف طارئ' : 'An emergency';
-    case 'other': return ar ? 'أخرى' : 'Other';
-    default: return null;
+/**
+ * PD-63 stage 3: the one sentence that says what became of an apologised lesson -- made up, or consumed because the month's
+ * apology allowance was used. A card from before this field (no `madeUp`) reads as it always did: a make-up can be arranged.
+ */
+function madeUpLine(p: Record<string, unknown>, ar: boolean): string {
+  if (p.madeUp === false) {
+    return ar
+      ? 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض، لأن حدّ الاعتذارات المُعوَّضة لهذا الشهر قد استُنفد.'
+      : 'This lesson counts toward the package and will not be made up, because this month\'s allowance of made-up apologies is used.';
   }
+  return ar ? 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' : 'A make-up lesson can be arranged with the teacher.';
+}
+
+/** PD-63 stage 2: a reason's words in the reader's language, from the labels the card carries (the table's, never a list here). */
+function reasonWords(p: Record<string, unknown>, ar: boolean): string | null {
+  const v = ar ? p.reasonLabelAr : p.reasonLabelEn;
+  return typeof v === 'string' && v !== '' ? v : null;
 }
 
 /** PD-30: "2 grace lessons left" / "1 grace lesson left". */

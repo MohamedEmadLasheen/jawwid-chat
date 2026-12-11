@@ -314,6 +314,7 @@ export const SUSPENSION_REASON: Record<string, Pair> = {
   quality: { en: 'Quality', ar: 'الجودة' },
   finished: { en: 'Finished their goal', ar: 'أنهى هدفه' },
   moved_elsewhere: { en: 'Moved elsewhere', ar: 'انتقل إلى جهة أخرى' },
+  teacher_emergency: { en: 'Teacher emergency', ar: 'ظرف طارئ للمعلم' },
   other: { en: 'Other', ar: 'أخرى' },
 }
 

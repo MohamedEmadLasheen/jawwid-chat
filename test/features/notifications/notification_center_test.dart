@@ -289,4 +289,7 @@ class _FakePhoneSettings implements PhoneNotificationSettings {
     opened++;
     return result;
   }
+
+  @override
+  Future<bool> openCallChannel() async => result;
 }

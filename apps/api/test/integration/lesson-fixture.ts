@@ -30,7 +30,9 @@ export async function addLesson(
     where: { id: body.learnerId }, select: { teacherId: true, familyId: true },
   });
   if (!learner.teacherId) throw new Error('addLesson: the learner has no teacher');
-  await lessons.assertMayBook(body.learnerId);
+  // A lesson added "before it began" is not a new booking against a closed package (PD-63 stage 4): that check is about
+  // booking forward. The payment lock still applies as it did.
+  await lessons.assertMayBook(body.learnerId, { makeup: true });
   const lang = await lessons.languageOf({ learner: { familyId: learner.familyId } });
   const lesson = await lessons.write(() =>
     deps.prisma.$transaction(async (tx) => {

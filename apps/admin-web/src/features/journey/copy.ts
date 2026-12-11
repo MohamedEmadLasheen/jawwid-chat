@@ -215,16 +215,5 @@ export function formatLessonWhen(iso: string, locale: 'ar' | 'en'): string {
   return `${when} (${zoneLabel(ACADEMY_ZONE, locale)})`
 }
 
-/** PD-50: an excuse's reason category -- the same codes as EXCUSE_CATEGORIES (apps/api vocab.ts). */
-export const EXCUSE_CATEGORIES = ['travel', 'illness', 'exams', 'emergency', 'other'] as const
-export type ExcuseCategory = (typeof EXCUSE_CATEGORIES)[number]
-export const EXCUSE_CATEGORY_LABEL: Record<ExcuseCategory, Pair> = {
-  travel: { en: 'Travel', ar: 'سفر' },
-  illness: { en: 'Illness', ar: 'مرض' },
-  exams: { en: 'Exams', ar: 'امتحانات' },
-  emergency: { en: 'An emergency', ar: 'ظرف طارئ' },
-  other: { en: 'Other', ar: 'أخرى' },
-}
-export function excuseCategoryLabel(code: unknown): Pair | null {
-  return typeof code === 'string' && code in EXCUSE_CATEGORY_LABEL ? EXCUSE_CATEGORY_LABEL[code as ExcuseCategory] : null
-}
+// PD-63: an excuse's reason is the server's table (GET /lesson-reasons); no screen keeps a list or a label of its own.
+// See features/lesson-panel/reasons.ts (useAbsenceReasons, useAnyReasonLookup).

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
+import { reasonsAnswer } from '@/test/reasons'
 import { LessonExcuseCard, readLessonExcuseCard } from './LessonExcuseCard'
 
 /**
@@ -26,7 +27,7 @@ beforeEach(() => {
   excuseCategory = null
   ruling = null
   fetchMock = vi.fn(async (input: RequestInfo | URL) =>
-    /\/lessons\/l-1$/.test(String(input))
+    reasonsAnswer(String(input)) ? json(reasonsAnswer(String(input))) : /\/lessons\/l-1$/.test(String(input))
       ? json({ id: 'l-1', outcome: 'student_apology', outcomeNote, excuseCategory, ruling })
       : json({ error: { code: 'unrouted', message: 'no mock' } }, 404),
   )
@@ -78,7 +79,7 @@ describe('an excused lesson\'s card', () => {
       { staff },
     )
     const group = screen.getByRole('group')
-    expect(group).toHaveTextContent('ReasonIllness')
+    await waitFor(() => expect(group).toHaveTextContent('ReasonIllness'))
     await waitFor(() => expect(group).toHaveTextContent('Note (staff and the teacher only)Fever since yesterday'))
   })
 
@@ -97,7 +98,7 @@ describe('an excused lesson\'s card', () => {
     ruling = { id: 'r-1', reason: 'Power cut at home', decision: null }
     renderWithProviders(<LessonExcuseCard card={readLessonExcuseCard('lesson_late_apology', { ...base, reasonCategory: 'emergency', rulingId: 'r-1' })!} />, { staff })
     const group = screen.getByRole('group', { name: "Late apology for Child Alpha's lesson" })
-    expect(group).toHaveTextContent('ReasonAn emergency')
+    await waitFor(() => expect(group).toHaveTextContent('ReasonAn emergency'))
     await waitFor(() => expect(group).toHaveTextContent('Details from the family (staff and the teacher only)Power cut at home'))
     expect(group).toHaveTextContent('The supervision team will review it.')
   })

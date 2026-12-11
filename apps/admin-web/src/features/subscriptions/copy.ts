@@ -84,6 +84,10 @@ export const S = {
   askedBy: { en: '{name} asked to renew', ar: 'طلب {name} التجديد' },
   waiting: { en: 'Waiting for a renewal link', ar: 'بانتظار رابط التجديد' },
   // The chat banner (staff view)
+  packageClosedBanner: {
+    en: 'The package is finished. The parent can read this group but cannot write in it, and no new lesson can be scheduled, until it is renewed. It reopens by itself when the renewal is recorded.',
+    ar: 'انتهت الباقة. يقرأ ولي الأمر هذه المجموعة ولا يكتب فيها، ولا يمكن جدولة حصة جديدة، حتى يتم التجديد. وتُفتح تلقائيًا فور تسجيل التجديد.',
+  },
   lockedBanner: {
     // PD-30 amendment, D-3 wording (owner, 2026-11-06).
     en: 'New lesson bookings are paused. Lessons already booked go ahead, and the chat stays open for everyone.',

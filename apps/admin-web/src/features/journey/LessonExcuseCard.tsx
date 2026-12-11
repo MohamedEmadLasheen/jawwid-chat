@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ACADEMY_ZONE, whenIn, zoneLabel } from '@/core/time/academyTime'
 import { journeyApi, journeyKeys } from './api'
-import { J, excuseCategoryLabel } from './copy'
+import { J } from './copy'
+import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import { Icon, type IconName } from '@/shared/components/Icon'
 import './journey.css'
 
@@ -66,7 +67,7 @@ export function readLessonExcuseCard(cardKind: string, payload: Record<string, u
     durationMinutes: typeof p.durationMinutes === 'number' ? p.durationMinutes : null,
     reason: str(p.reason),
     // A teacher's category is staff data (PD-50): never drawn from a card, even an odd one.
-    category: kind !== 'teacher' && excuseCategoryLabel(p.reasonCategory) ? (p.reasonCategory as string) : null,
+    category: kind !== 'teacher' ? str(p.reasonCategory) : null,
     note: str(p.note),
     makeupStartsAt: str(p.makeupStartsAt),
     missedStartsAt: str(p.missedStartsAt),
@@ -129,6 +130,7 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
   const { locale, number } = useI18n()
   const tx = (p: { en: string; ar: string }) => (locale === 'ar' ? p.ar : p.en)
   const when = (iso: string) => `${whenIn(iso, ACADEMY_ZONE, locale)} · ${zoneLabel(ACADEMY_ZONE, locale)}`
+  const categoryWords = useAnyReasonLookup()
   const record = useQuery({
     queryKey: journeyKeys.lesson(card.lessonId),
     queryFn: () => journeyApi.lesson(card.lessonId),
@@ -138,12 +140,12 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
     select: (r) => ({
       note: card.kind === 'late' ? null : str(r.outcomeNote),
       // A teacher apology's category, staff-only; a student excuse's is on the card.
-      teacherCategory: card.kind === 'teacher' && excuseCategoryLabel(r.excuseCategory) ? (r.excuseCategory as string) : null,
+      teacherCategory: card.kind === 'teacher' ? str(r.excuseCategory) : null,
       familyWords: card.kind === 'late' ? str(r.ruling?.reason) : null,
     }),
   }).data
   const staffReason = record?.note ?? null
-  const teacherCategory = record?.teacherCategory ?? null
+  const teacherCategory = record?.teacherCategory && categoryWords(record.teacherCategory) ? record.teacherCategory : null
   const title = tx(COPY.title[card.kind]).replace('{learner}', card.learnerName)
   const isMakeup = card.kind === 'makeup'
   const footnote =
@@ -159,9 +161,9 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
       ]
     : [
         ['lesson', tx(COPY.lesson), when(card.startsAt)],
-        ...(card.category ? [['category', tx(J.reason), tx(excuseCategoryLabel(card.category)!)] as [string, string, string]] : []),
+        ...(card.category && categoryWords(card.category) ? [['category', tx(J.reason), categoryWords(card.category)] as [string, string, string]] : []),
         ...(teacherCategory
-          ? [['staff-category', tx(J.reasonStaffTeacher), tx(excuseCategoryLabel(teacherCategory)!)] as [string, string, string]]
+          ? [['staff-category', tx(J.reasonStaffTeacher), categoryWords(teacherCategory)] as [string, string, string]]
           : []),
         ...(card.reason ? [['reason', tx(J.reason), card.reason] as [string, string, string]] : []),
         ...(record?.familyWords

@@ -8,6 +8,7 @@ import { LessonRecordDialog } from './LessonRecordDialog'
 import { GroupChildren } from './GroupChildren'
 import type { GroupLearner, LessonRecord, LessonTicket } from './api'
 import { chooseOption } from '@/test/select'
+import { reasonsAnswer } from '@/test/reasons'
 
 /**
  * PD-15's Admin Web side, with `fetch` answered at the network boundary: the
@@ -61,6 +62,8 @@ beforeEach(() => {
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
+    const reasons = reasonsAnswer(url)
+    if (reasons) return json(reasons)
     for (const [m, pattern, handler] of routes) if (m === method && pattern.test(url)) return handler(url, init)
     return json({ error: { code: 'unrouted', message: `no mock for ${method} ${url}` } }, 404)
   })
@@ -132,7 +135,7 @@ describe('the supervisor\'s Student excuse card', () => {
     const dialog = await screen.findByRole('dialog', { name: 'عذر المعلم' })
     // A teacher's reason is staff data: the picker says so (PD-50, head review).
     expect(within(dialog).getByRole('radiogroup', { name: 'السبب (للإدارة والمعلم فقط)' })).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'مرض' }))
+    await userEvent.click(await within(dialog).findByRole('radio', { name: 'مرض' }))
     await userEvent.type(within(dialog).getByLabelText('ملاحظة (للإدارة والمعلم فقط)'), 'موعد طبيب')
     await userEvent.click(within(dialog).getByRole('button', { name: 'إرسال' }))
     await waitFor(() => expect(sent('POST', /\/lessons\/l-5\/teacher-apology$/)).toEqual([{ reason: 'موعد طبيب', reasonCategory: 'illness' }]))

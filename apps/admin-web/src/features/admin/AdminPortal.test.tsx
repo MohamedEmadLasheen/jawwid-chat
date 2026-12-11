@@ -327,6 +327,39 @@ describe('Conversations', () => {
     expect(fetchMock.mock.calls.every(([, init]) => !init || !init.method || init.method === 'GET')).toBe(true)
   })
 
+  it('PD-68: a student group shows each child\'s package and lessons in its details, read-only; a direct chat shows none', async () => {
+    const group = CONVERSATIONS.conversations.find((c) => c.type === 'student_group')!
+    const direct = CONVERSATIONS.conversations[0]!
+    const panel = {
+      canAct: true,
+      children: [{
+        learner: { id: 'k-1', name: 'Child Alpha' },
+        package: { lessonsIncluded: 8, lessonsUsed: 3, lessonsLeft: 5, startsOn: '2026-12-01', endsAt: null, endsOn: '2027-01-01', planMonths: 1, state: 'open' },
+        apologies: { used: 1, allowance: 2, month: '2026-12' },
+        lessons: [],
+      }],
+    }
+    const fetchMock = routeFetch({
+      '/admin/conversations': CONVERSATIONS,
+      [`/admin/conversations/${group.id}/messages`]: { messages: [] },
+      [`/admin/conversations/${direct.id}/messages`]: { messages: [] },
+      [`/conversations/${group.id}/lesson-panel`]: panel,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const view = renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${group.id}` })
+    await userEvent.click(await screen.findByRole('button', { name: 'Conversation details' }))
+    expect(await screen.findByTestId('lesson-panel')).toBeInTheDocument()
+    expect(screen.getByText('You can read this, but not change it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pause|Count it|Do not count it/ })).toBeNull()
+    view.unmount()
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${direct.id}` })
+    await userEvent.click(await screen.findByRole('button', { name: 'Conversation details' }))
+    await screen.findAllByText('Conversation')
+    expect(screen.queryByTestId('lesson-panel')).toBeNull()
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`${direct.id}/lesson-panel`))).toBe(false)
+  })
+
   it('renders a system message from its { kind, ...facts } body, never the raw JSON', async () => {
     const id = CONVERSATIONS.conversations[0]!.id
     vi.stubGlobal('fetch', routeFetch({

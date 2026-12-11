@@ -7,6 +7,7 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import type { StudentProfile } from '@/features/profiles/api'
 import type { SubscriptionView } from './api'
+import { PackageClosedBanner } from './PackageClosedBanner'
 import { PaymentLockBanner } from './PaymentLockBanner'
 import { packageLabel } from './copy'
 import { chooseOption } from '@/test/select'
@@ -257,5 +258,34 @@ describe('Instalment Payments: overdue before go-live', () => {
     await userEvent.click(filter)
     expect(await screen.findByText('Before go-live')).toBeInTheDocument()
     expect(calls('GET', /beforeGoLive=true/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the finished-package banner (PD-63 stage 4)', () => {
+  const closure = { closed: true as const, canWrite: true, canRenew: false, children: [{ id: 'k-1', name: 'Adam' }] }
+  it('says the parent reads but cannot write, until renewal; nothing when open', () => {
+    const { rerender } = render(
+      <I18nProvider initialLocale="en">
+        <PackageClosedBanner closure={closure} />
+      </I18nProvider>,
+    )
+    const banner = screen.getByTestId('package-closed-banner')
+    expect(banner).toHaveTextContent('The package is finished.')
+    expect(banner).toHaveTextContent('Adam')
+    expect(banner).not.toHaveTextContent(/SUBSCRIPTION|ENFORCED|COMM\./)
+    rerender(
+      <I18nProvider initialLocale="en">
+        <PackageClosedBanner closure={null} />
+      </I18nProvider>,
+    )
+    expect(screen.queryByTestId('package-closed-banner')).toBeNull()
+  })
+  it('in Arabic', () => {
+    render(
+      <I18nProvider initialLocale="ar">
+        <PackageClosedBanner closure={closure} />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('package-closed-banner')).toHaveTextContent('انتهت الباقة.')
   })
 })

@@ -38,6 +38,24 @@ export interface SubscriptionLockReader {
    * The state, whatever the switch says; check `enforced` before refusing.
    */
   lockOf(learnerId: string): Promise<'balance' | 'overdue' | null>;
+  /**
+   * PD-63 stage 4: has this child's package run out (0 counted lessons left, no balance exception)? The state, whatever
+   * the switch says; check `enforced` before refusing.
+   */
+  packageClosedFor(learnerId: string): Promise<boolean>;
+  /** PD-63 stage 4: is this family or student group closed -- every child in it that has a package is out of lessons? */
+  packageClosedIn(conversationId: string): Promise<boolean>;
+  /** PD-63 stage 4: the closed children of a group, with what their package covered; [] when it is not closed. */
+  closedChildren(conversationId: string): Promise<ClosedChild[]>;
+}
+
+export interface ClosedChild {
+  learnerId: string;
+  learnerName: string;
+  lessonsIncluded: number | null;
+  /** The package's first day, and its last day when it has a plan length (YYYY-MM-DD). */
+  startsOn: string;
+  endsOn: string | null;
 }
 
 /** 'true' / '1' / 'yes' / 'on', any case: enforced. Anything else, or unset: off. */
@@ -51,6 +69,9 @@ export const NO_SUBSCRIPTION_LOCK: SubscriptionLockReader = Object.freeze({
   lockedChildren: async () => [],
   isLocked: async () => false,
   lockOf: async () => null,
+  packageClosedFor: async () => false,
+  packageClosedIn: async () => false,
+  closedChildren: async () => [],
 });
 
 @Injectable()
@@ -96,6 +117,41 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
       instalmentLabel: r.label,
       overdueDueOn: r.due,
     }));
+  }
+
+  async packageClosedFor(learnerId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ closed: boolean }>>`SELECT chat.learner_package_closed(${learnerId}::uuid) AS closed`;
+    return rows[0]?.closed === true;
+  }
+
+  async packageClosedIn(conversationId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ closed: boolean }>>`SELECT chat.conversation_package_closed(${conversationId}::uuid) AS closed`;
+    return rows[0]?.closed === true;
+  }
+
+  async closedChildren(conversationId: string): Promise<ClosedChild[]> {
+    if (!(await this.packageClosedIn(conversationId))) return [];
+    const rows = await this.prisma.$queryRaw<
+      Array<{ learner_id: string; name: string; included: number | null; starts_on: string; ends_on: string | null }>
+    >`
+      WITH conv AS (
+        SELECT c.id, c.family_id, c.learner_id FROM chat.conversation c WHERE c.id = ${conversationId}::uuid
+      ), named AS (
+        SELECT cl.learner_id FROM chat.conversation_learner cl JOIN conv ON conv.id = cl.conversation_id
+        UNION SELECT conv.learner_id FROM conv WHERE conv.learner_id IS NOT NULL
+      ), children AS (
+        SELECT learner_id FROM named
+        UNION SELECT l.id FROM chat.learner l JOIN conv ON conv.family_id = l.family_id WHERE NOT EXISTS (SELECT 1 FROM named)
+      )
+      SELECT l.id::text AS learner_id, l.name,
+             (SELECT sum(s.lessons_included)::int FROM chat.learner_subscription s WHERE s.learner_id = l.id AND s.voided_at IS NULL) AS included,
+             to_char((SELECT min(s.starts_on) FROM chat.learner_subscription s WHERE s.learner_id = l.id AND s.voided_at IS NULL), 'YYYY-MM-DD') AS starts_on,
+             to_char((SELECT max((s.starts_on + make_interval(months => s.plan_months::int))::date - 1) FROM chat.learner_subscription s
+                       WHERE s.learner_id = l.id AND s.voided_at IS NULL AND s.plan_months IS NOT NULL), 'YYYY-MM-DD') AS ends_on
+        FROM children ch JOIN chat.learner l ON l.id = ch.learner_id
+       WHERE chat.learner_package_closed(l.id)
+       ORDER BY l.name, l.id`;
+    return rows.map((r) => ({ learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on }));
   }
 
   async isLocked(learnerId: string): Promise<boolean> {

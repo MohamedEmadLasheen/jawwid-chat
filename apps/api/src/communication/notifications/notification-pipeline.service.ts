@@ -826,6 +826,8 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
     const deliveries = await this.prisma.notification.deleteMany({
       where: { createdAt: { lt: new Date(now.getTime() - deliveryDays * DAY_MS) }, status: { not: NotificationStatus.SCHEDULED } },
     });
+    // PD-64: the phones' ring reports follow the delivery rows' retention (push attempts go with their notification).
+    await this.prisma.callRingReport.deleteMany({ where: { reportedAt: { lt: new Date(now.getTime() - deliveryDays * DAY_MS) } } });
     const items = await this.prisma.notificationItem.deleteMany({
       where: { createdAt: { lt: new Date(now.getTime() - itemDays * DAY_MS) } },
     });

@@ -16,6 +16,7 @@ import { MentionBanner } from './MentionBanner'
 import { MentionText } from './MentionText'
 import { chatCopyFor, systemText, type ChatCopy } from './copy'
 import { ChatComposer, type ComposerSend, type EditTarget, type ReplyTarget } from './ChatComposer'
+import { PackageClosedBanner } from '@/features/subscriptions/PackageClosedBanner'
 import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
 import { ForwardDialog } from './ForwardDialog'
 import { MessageInfoDialog, Ticks } from './receipts'
@@ -27,7 +28,7 @@ import { ExportDialog } from './ExportDialog'
 import { ThemeDialog } from './ThemeDialog'
 import { ThreadSearch } from './ThreadSearch'
 import { Highlighted, searchable } from './search'
-import { ConversationAvatar, callWhen, cardFallbackText, conversationName, isGroup, isMuted, isObserved, toneOfKind, westernDigits } from './chatView'
+import { ConversationAvatar, callWhen, cardFallbackText, conversationName, isGroup, isMuted, isObserved, showsSenderNames, toneOfKind, westernDigits } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { VoiceNotePlayer } from './VoiceRecorder'
 import { CallButton, CallHistoryDialog } from './ThreadCalls'
@@ -587,9 +588,15 @@ export function ChatThread({
   const memberCount = conv?.members?.length ?? 0
   const trialGroup = conv?.type === 'trial_group'
   const trialCopy = (p: { en: string; ar: string }) => (locale === 'ar' ? p.ar : p.en)
-  // A group always names its senders; so does a 1:1 the viewer is only
-  // overseeing (two other people talking), but not one the viewer is in.
-  const showsSenders = group || !(conv?.members ?? []).some((x) => x.actorId === staff?.id)
+  // DEC-25: names only where more than two people talk (a chat of two says who it is in its header); someone only
+  // overseeing a chat still sees them. The author is recorded either way.
+  const showsSenders = showsSenderNames({
+    isGroup: group,
+    memberCount: conv?.memberCount,
+    members: conv?.members,
+    // A substitute or cover the server lets write here works this chat as much as a member does.
+    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || conv?.viewerMayWrite === true,
+  })
   // PD-36: asked in while not a member -- the banner asks them to join (or step
   // into a 1:1) visibly; until then the composer waits (a client choice, PD-8 unchanged).
   const isMember = (conv?.members ?? []).some((x) => x.actorId === staff?.id)
@@ -855,6 +862,7 @@ export function ChatThread({
 
       {/* PD-30: which child is locked and why; the chat stays open (amendment 2026-11-06). */}
       <PaymentLockBanner lock={details.data?.paymentLock} />
+      <PackageClosedBanner closure={details.data?.packageClosure} />
 
       {selecting ? (
         <div className="cw-select-bar" role="toolbar" aria-label={copy.selectedCount(selected.length)}>

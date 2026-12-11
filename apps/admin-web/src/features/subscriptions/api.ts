@@ -83,6 +83,14 @@ export interface PaymentLock {
   children: Array<{ id: string; name: string; reasons?: LockReason[]; overdue?: { label: string | null; dueDate: string } | null }>
 }
 
+/** GET /conversations/:id -> packageClosure (null when the package has lessons left, or enforcement is off). */
+export interface PackageClosure {
+  closed: true
+  canWrite: boolean
+  canRenew: boolean
+  children: Array<{ id: string; name: string; lessonsIncluded?: number | null; startsOn?: string | null; endsOn?: string | null }>
+}
+
 export type NewSubscription = { lessonsIncluded: number; reason: string; planMonths?: number | null; startsOn?: string }
 export type NewException = { kind: ExceptionKind; reason: string; validUntil: string }
 
