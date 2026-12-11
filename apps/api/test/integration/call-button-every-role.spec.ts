@@ -54,7 +54,8 @@ const SUB = '00000000-0000-4000-8000-0000000000f1';
 let superId: string;
 let group: string; // the student group: the teacher, the parent and the supervisor are members
 let parentDirect: string; // the supervisor's private chat with the parent
-let teacherDirect: string; // the supervisor's private chat with the teacher (staff-private, DEC-20)
+let teacherDirect: string; // the supervisor's private chat with the teacher (staff-private, DEC-20; open to a handover's substitute, DEC-25)
+let staffDirect: string; // the supervisor's private chat with a colleague (staff-private: two members alone, even for a substitute)
 
 beforeAll(async () => {
   await g.prisma.$connect();
@@ -93,6 +94,7 @@ beforeEach(async () => {
   group = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
   parentDirect = (await g.conversations.getOrCreateDirect(s.parentId, s.ownerId)).id;
   teacherDirect = (await g.conversations.getOrCreateDirect(s.teacherId, s.ownerId)).id;
+  staffDirect = (await g.conversations.getOrCreateDirect(s.managerId, s.ownerId)).id;
 });
 
 /** May this actor OPEN this conversation (read access, the same decision the read path makes)? */
@@ -134,8 +136,10 @@ describe('the call button exists in every conversation a role can open', () => {
         await new ShiftHandoverService(g.prisma, g.conversations, g.authz, g.audit).start(s.ownerId, { primaryStaffId: s.ownerId, substituteStaffId: SUB });
         return SUB;
       },
-      () => [group, parentDirect],
-      () => [teacherDirect], // a staff-private chat is open to its two members alone (DEC-20)
+      // A live handover covers the primary's private chats with a teacher (DEC-25, merged after this spec was written), so the
+      // substitute opens that one and gets the button; a staff-to-staff chat is still open to its two members alone (DEC-20).
+      () => [group, parentDirect, teacherDirect],
+      () => [staffDirect],
     ],
     [
       'substitute supervisor (PD-33 cover backup)',
