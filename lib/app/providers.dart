@@ -110,6 +110,11 @@ final lessonRepositoryProvider = Provider<LessonRepository>((ref) {
   return const NoLessonRepository();
 });
 
+/// PD-68: the reasons an absence or an apology is filed under -- the server's list, never the app's.
+final lessonReasonRepositoryProvider = Provider<LessonReasonRepository>((ref) {
+  return const NoLessonReasonRepository();
+});
+
 /// PD-47: the person's own tasks (the teacher's "To do"). A harmless default like the
 /// lesson repository's: a build without a task server has nothing to do.
 final taskRepositoryProvider = Provider<TaskRepository>((ref) {

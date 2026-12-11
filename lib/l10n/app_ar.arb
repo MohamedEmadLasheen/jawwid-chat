@@ -2210,5 +2210,11 @@
   "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.",
   "pushIssueCallChannelMuted": "رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.",
   "pushIssueCallChannelLowered": "رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.",
-  "pushIssueOpenSettings": "فتح الإعدادات"
+  "pushIssueOpenSettings": "فتح الإعدادات",
+  "apologyOutlookPosition": "هذا هو الاعتذار {n} من {max} هذا الشهر، ويمكن تعويض حصته.",
+  "apologyOutlookLast": "هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ({n} من {max}). وأي اعتذار بعده تُحتسب حصته.",
+  "apologyOutlookWillCount": "استُخدمت اعتذارات هذا الشهر كلها ({max}). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.",
+  "reasonsLoadFailed": "تعذّر تحميل الأسباب.",
+  "ticketAbsenceReasonOptional": "السبب (اختياري)",
+  "cardApologyPositionLabel": "الاعتذار هذا الشهر"
 }

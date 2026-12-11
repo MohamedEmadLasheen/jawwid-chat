@@ -3789,5 +3789,17 @@
   "pushIssueNotificationsOff": "Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.",
   "pushIssueCallChannelMuted": "The Jawwid call ring is switched off in Settings, so calls will not ring.",
   "pushIssueCallChannelLowered": "The Jawwid call ring is turned down in Settings, so calls will arrive quietly.",
-  "pushIssueOpenSettings": "Open settings"
+  "pushIssueOpenSettings": "Open settings",
+  "apologyOutlookPosition": "This would be apology {n} of {max} this month. The lesson can be made up.",
+  "@apologyOutlookPosition": {"description": "PD-68: on the family's apology sheet, before it is sent: which apology of the month this would be, and that the lesson can be made up.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
+  "apologyOutlookLast": "This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.",
+  "@apologyOutlookLast": {"description": "PD-68: the last apology of the month the allowance makes up; any later one counts the lesson.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
+  "apologyOutlookWillCount": "All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.",
+  "@apologyOutlookWillCount": {"description": "PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.", "placeholders": {"max": {"type": "String"}}},
+  "reasonsLoadFailed": "The reasons could not be loaded.",
+  "@reasonsLoadFailed": {"description": "PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet."},
+  "ticketAbsenceReasonOptional": "Reason (optional)",
+  "@ticketAbsenceReasonOptional": {"description": "PD-68: label above the optional reason chips on an absence."},
+  "cardApologyPositionLabel": "Apology this month",
+  "@cardApologyPositionLabel": {"description": "PD-68: staff only, under a student's apology card: the label of which apology of the month it was (the value reads \"2 of 2\")."}
 }

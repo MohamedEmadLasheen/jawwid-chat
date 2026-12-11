@@ -201,6 +201,12 @@ export const CommEvent = {
    * report, the reporter, the message or the conversation.
    */
   CONDUCT_WARNING: 'moderation.conduct_warning',
+  /**
+   * PD-68, for Core: a supervisor decided whether a lesson counts (counted / not counted). Core holds the package and the
+   * payment, so it must hear that one lesson went back to the package, or was taken from it, and why. Ids, the decision and
+   * the reason code only: never the supervisor's free text, a child's name or a family.
+   */
+  LESSON_COUNTING_CHANGED: 'lesson.counting_changed',
   /** PD-11 T3, for Core: a learner changed teacher in Chat. */
   LEARNER_TRANSFERRED: 'learner.transferred',
   /** PD-11 T3, for Core: a learner's study paused, resumed or stopped -- Core holds the package. */
@@ -543,6 +549,7 @@ export interface CommEventPayloads {
   [CommEvent.LESSON_MAKEUP_RESOLVED]: LessonMakeupResolvedPayload;
   [CommEvent.LESSON_CHANGED]: LessonChangedPayload;
   [CommEvent.SCHEDULE_REFRESHED]: ScheduleRefreshedPayload;
+  [CommEvent.LESSON_COUNTING_CHANGED]: LessonCountingChangedPayload;
   [CommEvent.LEARNER_TRANSFERRED]: LearnerTransferredPayload;
   [CommEvent.LEARNER_ENROLLMENT_CHANGED]: LearnerEnrollmentChangedPayload;
   [CommEvent.TEACHER_BONUS_RECORDED]: TeacherBonusRecordedPayload;
@@ -684,6 +691,23 @@ export interface LearnerTransferredPayload {
   fromTeacherId: string | null;
   toTeacherId: string;
   reasonCode: string;
+}
+
+export interface LessonCountingChangedPayload {
+  lessonId: string;
+  learnerId: string;
+  teacherId: string;
+  /** The append-only chat.lesson_count_decision row: one event per decision, so Core can de-duplicate on it. */
+  decisionId: string;
+  /** What the lesson is now: taken from the package (true) or returned to it (false). */
+  counts: boolean;
+  wasCounted: boolean;
+  /** The lesson's recorded outcome (what happened); a decision never changes it. */
+  outcome: string;
+  /** The supervisor's reason, a code of chat.lesson_reason (kind counting). */
+  reasonCode: string;
+  startsAt: string;
+  decidedAt: string;
 }
 
 export interface LearnerEnrollmentChangedPayload {

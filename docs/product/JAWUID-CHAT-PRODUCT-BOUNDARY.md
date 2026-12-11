@@ -826,6 +826,9 @@ New Students (needs Core's subscription events); **T5** statistics.
   ingestion.
 - New Chat → Core events: `lesson.closed`, `enrollment.paused`,
   `enrollment.resumed`, `enrollment.left`, `learner.transferred`.
+- PD-68: `lesson.counting_changed` (outbox type) is sent in the same transaction as each supervisor counting decision
+  (`chat.lesson_count_decision`): lesson, learner, teacher, decision id, `counts`/`wasCounted`, the recorded outcome and the
+  reason code. Never the supervisor's free text or a name. Core holds the package, so it reads this to return or take one lesson.
 
 **T2 as built (2026-10-18).** Migration `20261018140000_chat_pd011_scheduling.sql`.
 - Weekly availability and dated days off are recorded by the Teachers department,

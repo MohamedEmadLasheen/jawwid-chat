@@ -41,6 +41,7 @@ import {
 import type { AdminSection } from './sections'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { LessonPanel } from '@/features/lesson-panel/LessonPanel'
 
 /**
  * The inbox's views by kind. Groups gathers both group types; there is no
@@ -752,6 +753,9 @@ function ConversationDetails({ c }: { c: AdminConversation }) {
           )}
         </dl>
       </section>
+
+      {/* PD-68: each child's package and lessons, read-only here (no pause, no count / not count / write again). The server shows it to staff with authority over the child and says nothing to anyone else. */}
+      {(c.type === 'student_group' || c.type === 'family_group') && <LessonPanel conversationId={c.id} readOnly />}
 
       <section className="dp-section">
         <h3 className="dp-section__title">{tx(TEXT.reference)}</h3>

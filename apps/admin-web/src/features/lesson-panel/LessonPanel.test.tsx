@@ -167,6 +167,15 @@ describe('the panel in a conversation', () => {
     expect(screen.queryByRole('button', { name: /Count it|Do not count it|Write the report again/ })).toBeNull()
   })
 
+  it('PD-68: in the read-only oversight list no pause and no action is offered, even when the server says this reader may act', async () => {
+    panel = { canAct: true, children: [child()] }
+    renderWithProviders(<LessonPanel conversationId="c-1" readOnly />, { staff })
+    expect(await screen.findByTestId('lesson-row-l-1')).toBeInTheDocument()
+    expect(screen.getByText('You can read this, but not change it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Count it|Do not count it|Write the report again|Pause/ })).toBeNull()
+    expect(screen.getByText(/Apology 2 of 2/)).toBeInTheDocument()
+  })
+
   it('only the actions the server offers for a lesson are shown', async () => {
     panel = { canAct: true, children: [child({ lessons: [lesson({ acts: { count: true, notCount: false, rewrite: false } })] })] }
     renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })

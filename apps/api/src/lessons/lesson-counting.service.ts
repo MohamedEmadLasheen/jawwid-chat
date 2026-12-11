@@ -4,6 +4,8 @@ import { AUDIT_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import { ConversationService } from '../communication/conversations/conversation.service';
 import { CardKind, LessonOutcome } from '../communication/contracts/vocab';
+import { CommEvent } from '../communication/contracts/events';
+import { OutboxService } from '../communication/outbox/outbox.service';
 import { LessonService, invalid, stateError, textField } from './lesson.service';
 import { ReportCorrectionService } from './report-correction.service';
 import { LessonReasonService, reasonOnCard } from './lesson-reason.service';
@@ -36,6 +38,7 @@ export class LessonCountingService {
     private readonly conversations: ConversationService,
     private readonly corrections: ReportCorrectionService,
     private readonly reasons: LessonReasonService,
+    private readonly outbox: OutboxService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
   ) {}
 
@@ -87,6 +90,20 @@ export class LessonCountingService {
           { ...this.lessons.cardBase(lesson), counted: want, wasCounted, ...reasonOnCard(reason), reasonCode, reason: note },
           lang,
         );
+        // PD-68: Core holds the package, so it is told in the same transaction (an event with no row, or a row with no event,
+        // cannot happen). Ids and the reason code only.
+        await this.outbox.enqueue(tx, CommEvent.LESSON_COUNTING_CHANGED, {
+          lessonId: lesson.id,
+          learnerId: lesson.learnerId as string,
+          teacherId: lesson.teacherId,
+          decisionId: decision.id,
+          counts: want,
+          wasCounted,
+          outcome: lesson.outcome as string,
+          reasonCode,
+          startsAt: lesson.startsAt.toISOString(),
+          decidedAt: decision.decidedAt.toISOString(),
+        });
         await this.audit.audit(tx, {
           actorId: actor.actorId,
           action: 'lesson.counting_decided',

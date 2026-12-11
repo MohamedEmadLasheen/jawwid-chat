@@ -224,7 +224,8 @@ class _LessonCard extends ConsumerWidget {
     // The role is read only for a card that could leave such details out.
     final staffNoteCard = lessonId != null &&
         switch (card.kind) {
-          'lesson_apology' || 'lesson_late_apology' => card.text('reason') == null,
+          // PD-68: staff also read which apology of the month this was ("2 of 2"), which a card never carries.
+          'lesson_apology' || 'lesson_late_apology' => true,
           'lesson_teacher_apology' => true,
           'lesson_cancelled' => card.text('outcome') == 'teacher_no_show',
           _ => false,
@@ -235,9 +236,15 @@ class _LessonCard extends ConsumerWidget {
     // A late apology's fetched details are the family's words; its outcome note (set by
     // a ruling, from those same words) is not repeated.
     final lateApology = card.kind == 'lesson_late_apology';
-    final staffNote = lateApology ? null : staff?.note;
-    final familyWords = lateApology ? staff?.familyWords : null;
+    // An older card that already carries the family's own reason is fetched ONLY for the apology position (PD-68): the words
+    // are on the card, so the fetched note and details are not shown a second time.
+    final reasonOnCard = (card.kind == 'lesson_apology' || lateApology) && card.text('reason') != null;
+    final staffNote = lateApology || reasonOnCard ? null : staff?.note;
+    final familyWords = lateApology && !reasonOnCard ? staff?.familyWords : null;
     final staffCategory = teacherApology ? excuseCategoryLabel(l10n, staff?.category) : null;
+    final position = staff?.apologyOrdinal != null && staff?.apologyAllowance != null
+        ? l10n.cardLessonNumberOf(staff!.apologyOrdinal!, staff.apologyAllowance!)
+        : null;
     final rating = card.integer('rating');
     // CHATSCHED-002: a card is history; under it, where the lesson stands now when that
     // is no longer what the card says. The time it showed: the make-up's, else the lesson's.
@@ -336,6 +343,7 @@ class _LessonCard extends ConsumerWidget {
       if (staffNote != null)
         (categoryCode != null || staffCategory != null ? l10n.cardStaffNote : l10n.cardStaffReason, staffNote),
       if (card.text('note') case final v?) (l10n.cardNote, v),
+      ?position == null ? null : (l10n.cardApologyPositionLabel, position),
     ];
 
     return Semantics(
