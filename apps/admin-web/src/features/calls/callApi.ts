@@ -14,6 +14,11 @@ export interface CallCapability {
   canCall: boolean
   /** A stable COMM.* code when refused; nothing about who or why. */
   code: string | null
+  /**
+   * What pressing the button starts, present only when `canCall`: 'group' also for a direct chat that would seat a
+   * third person (PD-69). Absent from an older server: the client falls back to the conversation's kind.
+   */
+  callType?: 'direct' | 'group'
 }
 
 export interface StartedCall {

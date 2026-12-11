@@ -62,7 +62,7 @@ const footprint = async () => ({
   outbox: await g.prisma.outboxEvent.count({ where: { type: 'call.incoming' } }),
 });
 
-/** An `official` conversation seating three staff: not a group call, and not two seats. */
+/** An `official` conversation seating three staff: not a group KIND, and not two seats. */
 async function officialWithThreeStaff(): Promise<string> {
   const [{ id }] = await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(
     `insert into chat.conversation (type, title) values ('official', 'official_x') returning id::text as id`,
@@ -78,17 +78,15 @@ async function officialWithThreeStaff(): Promise<string> {
   return id;
 }
 
-describe('a direct call never has more than two seats -- refused before anything is written', () => {
-  it('capability and start agree: COMM.INVALID_PARTICIPANTS, 403, nothing written', async () => {
+describe('a conversation that seats more than two without being a group kind is a GROUP call (PD-69)', () => {
+  it('capability and start agree: allowed, typed group, every member seated and rung', async () => {
     const conversationId = await officialWithThreeStaff();
 
-    expect(await g.calls.callCapability(conversationId, s.ownerId)).toEqual({
-      canCall: false,
-      code: CommErrorCode.INVALID_PARTICIPANTS,
-    });
-    const before = await footprint();
-    expect(await refusal(g.calls.start(conversationId, s.ownerId))).toEqual([CommErrorCode.INVALID_PARTICIPANTS, 403]);
-    expect(await footprint()).toEqual(before);
+    expect(await g.calls.callCapability(conversationId, s.ownerId)).toMatchObject({ canCall: true, code: null });
+    const { callId } = await g.calls.start(conversationId, s.ownerId);
+    expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
+    const seats = (await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId).sort();
+    expect(seats).toEqual([s.ownerId, s.otherAdminId, s.managerId].sort());
   });
 });
 

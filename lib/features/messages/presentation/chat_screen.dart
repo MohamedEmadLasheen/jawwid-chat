@@ -1705,6 +1705,13 @@ class _CallAction extends ConsumerWidget {
     if (!ref.watch(canCallProvider(conversationId))) {
       return const SizedBox.shrink();
     }
+    // What the button starts: the server's callType (a direct chat that would seat a third person is a group call),
+    // else the one check on the conversation's kind.
+    final isGroup = ref.watch(callCapabilityProvider(conversationId)).maybeWhen(
+          data: (capability) =>
+              capability.startsGroup(fallback: kind.isGroupCall),
+          orElse: () => kind.isGroupCall,
+        );
 
     final l10n = L10n.of(context);
     return IconButton(
@@ -1719,7 +1726,7 @@ class _CallAction extends ConsumerWidget {
         ref.read(callControllerProvider.notifier).start(
               conversationId: conversationId,
               peerLabel: title,
-              isGroup: kind == ConversationKind.studentGroup,
+              isGroup: isGroup,
             ),
       ),
     );

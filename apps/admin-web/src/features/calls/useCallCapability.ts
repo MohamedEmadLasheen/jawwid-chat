@@ -19,5 +19,12 @@ export const callCapabilityQuery = (conversationId: string) => ({
 /** `callCapabilityQuery` for a component; `canCall` is false while loading, on error and on "no". */
 export function useCallCapability(conversationId: string) {
   const query = useQuery(callCapabilityQuery(conversationId))
-  return { ...query, canCall: query.data?.canCall === true }
+  return { ...query, canCall: query.data?.canCall === true, callType: query.data?.callType }
 }
+
+/**
+ * Is the call this button starts a GROUP call? The server's `callType` when it sent one (a direct chat that would seat
+ * a third person is a group call); else the one check on the conversation's kind (`isGroup` of chat/chatView).
+ */
+export const startsGroupCall = (callType: 'direct' | 'group' | undefined, kindIsGroup: boolean): boolean =>
+  callType === undefined ? kindIsGroup : callType === 'group'

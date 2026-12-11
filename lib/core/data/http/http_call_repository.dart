@@ -44,9 +44,16 @@ class HttpCallRepository implements CallRepository {
       );
     }
     final code = data['code'];
+    final callType = data['callType'];
     return CallCapability(
       canCall: canCall,
       code: code is String && code.isNotEmpty ? code : null,
+      // Additive: only 'group' and 'direct' mean anything; anything else is "not said".
+      isGroupCall: canCall && callType == 'group'
+          ? true
+          : canCall && callType == 'direct'
+              ? false
+              : null,
     );
   }
 

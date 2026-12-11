@@ -20,7 +20,6 @@ import {
   ActorKind,
   CONVERSATION_STAFF_ROLES,
   ConversationType,
-  GROUP_CALL_CONVERSATION_TYPES,
   GROUP_CONVERSATION_TYPES,
   MemberRole,
   Moderation,
@@ -1699,37 +1698,25 @@ export class AuthorizationService {
   }
 
   /**
-   * D1 (PD-A, ported from 33a347a). Whoever STARTS a call must be one of the
-   * participants it rings -- a live member of the conversation. Since PD-8 a
-   * department manager, an active backup or the super admin may send into a
-   * conversation without being a member; through canCall they could otherwise
-   * start a call that rings everyone else while they hold no seat in it (a
-   * phantom call). Joining is unaffected: it already requires a participant row.
+   * Whoever STARTS a call is ON it. A live member of the conversation already is; anyone else who may open the
+   * conversation is given a seat on the call itself -- a call participant row, never chat membership -- so no call is
+   * ever started by someone who holds no seat in it (D1, PD-A: the "phantom call").
    *
-   * PD-19 amendment (2026-10-21): the SUPER ADMIN may start a GROUP call in a
-   * conversation they are not a member of, and CallService then gives them a
-   * seat on that call -- a call participant row, not chat membership. That keeps
-   * D1's point (the caller is on the call they start). A 1:1 between two other
-   * people stays refused: a direct call has exactly two seats (the database
-   * enforces it). Managers and backups are unchanged.
+   * Owner, 2026-12-09 ("every chat has a call button, no exceptions"): a staff actor who may open the conversation is
+   * seated whatever the basis (substitute, department manager, seated supervisor, super admin) and whatever the kind of
+   * conversation. This is only the SEAT: whether the caller may open the conversation, BR-1 and C-4 are decided by
+   * canCall before this is asked. A direct call has two seats, so CallService turns a direct call that would seat a
+   * third person into a group call (decideInitiate).
    *
-   * Second amendment (2026-10-22): "group" here means every conversation whose
-   * call is a GROUP call (GROUP_CALL_CONVERSATION_TYPES), so the teacher's trial
-   * group and supervision conversation are included.
+   * A teacher or a parent is never seated this way: they call only where they are a member.
    */
   canStartCallAsParticipant(
     actor: Pick<Actor, 'actorId' | 'kind' | 'staffRole'>,
     participants: ReadonlyArray<Pick<Actor, 'actorId'>>,
-    conv: Pick<Conv, 'type'>,
+    _conv?: Pick<Conv, 'type'>,
   ): Decision {
     if (participants.some((p) => p.actorId === actor.actorId)) return allow();
-    if (
-      actor.kind === ActorKind.STAFF &&
-      actor.staffRole === StaffRole.SUPER_ADMIN &&
-      GROUP_CALL_CONVERSATION_TYPES.has(conv.type)
-    ) {
-      return allow();
-    }
+    if (actor.kind === ActorKind.STAFF) return allow();
     return deny(CommErrorCode.NOT_CONVERSATION_MEMBER, 'the caller would not be a participant of this call');
   }
 
@@ -1753,17 +1740,28 @@ export class AuthorizationService {
      *  future start-only rule has exactly one place to go. */
     intent: CallIntent = CallIntent.INITIATE,
   ): Promise<Decision> {
-    const sendable = await this.canSend(
-      actor,
-      conv,
-      membership,
-      { visibility: Visibility.CUSTOMER },
-      now,
-      familyOwnerId,
-      participants.map((p) => p.kind),
-      liveMembers,
-    );
-    if (!sendable.allowed) return sendable;
+    // Owner, 2026-12-09: whoever may OPEN a conversation may call in it. For staff that is read access (scope, a
+    // substitute's handover or cover, a seat, the manager, the super admin) and a conversation that is not archived --
+    // not canSend's "answerable only by its members" rule for a staff-to-staff direct, which is about who may WRITE.
+    // A teacher and a parent still go through canSend (membership, silence, can_message, C-4 admin presence).
+    if (actor.kind === ActorKind.STAFF) {
+      const basis = await this.staffAccess(actor, conv, now);
+      const readable = this.canRead(actor, conv, membership, basis !== null);
+      if (!readable.allowed) return readable;
+      if (conv.archivedAt) return deny(CommErrorCode.CONVERSATION_ARCHIVED, 'conversation is archived');
+    } else {
+      const sendable = await this.canSend(
+        actor,
+        conv,
+        membership,
+        { visibility: Visibility.CUSTOMER },
+        now,
+        familyOwnerId,
+        participants.map((p) => p.kind),
+        liveMembers,
+      );
+      if (!sendable.allowed) return sendable;
+    }
 
     // BR-1 (PD-7). canSend already refused a direct teacher/parent
     // conversation, so a call cannot be more permissive than a message in the

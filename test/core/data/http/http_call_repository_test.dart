@@ -64,6 +64,21 @@ void main() {
 
   // -----------------------------------------------------------------------
   group('capability', () {
+    test('callType is read as the server said it, and absent means not said (PD-69)', () async {
+      for (final (type, expected) in <(String?, bool?)>[('group', true), ('direct', false), (null, null), ('weird', null)]) {
+        reply('capability', Reply.ok({'canCall': true, 'code': null, 'callType': ?type}));
+        final result = await repository().capability(conversationId: 'c_1');
+        expect(result.isGroupCall, expected, reason: 'callType=$type');
+        expect(result.startsGroup(fallback: true), expected ?? true);
+        expect(result.startsGroup(fallback: false), expected ?? false);
+      }
+    });
+
+    test('a refusal carries no call type even if one is sent', () async {
+      reply('capability', const Reply.ok({'canCall': false, 'code': 'COMM.X', 'callType': 'group'}));
+      expect((await repository().capability(conversationId: 'c_1')).isGroupCall, isNull);
+    });
+
     test('asks the conversation route and decodes an allowance', () async {
       reply('capability', const Reply.ok({'canCall': true, 'code': null}));
 

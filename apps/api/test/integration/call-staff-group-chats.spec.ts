@@ -125,7 +125,7 @@ describe.each(CHATS)('%s', (type, open) => {
   });
 
   it('the teacher is offered the call, starts it as a GROUP call, and every member is rung', async () => {
-    expect(await g.calls.callCapability(conversationId, s.teacherId)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(conversationId, s.teacherId)).toMatchObject({ canCall: true, code: null });
 
     const { callId } = await g.calls.start(conversationId, s.teacherId);
 
@@ -139,7 +139,7 @@ describe.each(CHATS)('%s', (type, open) => {
   });
 
   it('a staff member starts one too, and another member answers it', async () => {
-    expect(await g.calls.callCapability(conversationId, tsupId)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(conversationId, tsupId)).toMatchObject({ canCall: true, code: null });
     const { callId } = await g.calls.start(conversationId, tsupId);
     await g.calls.accept(callId, s.teacherId);
     expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).status).toBe('active');
@@ -151,7 +151,7 @@ describe.each(CHATS)('%s', (type, open) => {
     const membersBefore = await liveMemberIds(conversationId);
     expect(membersBefore).not.toContain(owner);
 
-    expect(await g.calls.callCapability(conversationId, owner)).toEqual({ canCall: true, code: null });
+    expect(await g.calls.callCapability(conversationId, owner)).toMatchObject({ canCall: true, code: null });
     const { callId } = await g.calls.start(conversationId, owner);
 
     expect((await g.prisma.call.findUniqueOrThrow({ where: { id: callId } })).type).toBe('group');
@@ -162,22 +162,16 @@ describe.each(CHATS)('%s', (type, open) => {
   });
 });
 
-describe('trial_group -- a non-member who may write there still may not start a call (D1)', () => {
-  it('the Sales supervisor reads and writes the group, but is refused a call, and the capability agrees', async () => {
+describe('trial_group -- a non-member who may open it may start a call, and is seated on it (PD-69)', () => {
+  it('the Sales supervisor reads and writes the group and is given a seat on the call, not chat membership', async () => {
     const conversationId = (await trialGroups.openOwn(s.teacherId)).conversationId;
     expect(await liveMemberIds(conversationId)).not.toContain(salesId);
     const sent = await g.messages.send({ conversationId, senderId: salesId, body: 'about the trial', clientMessageId: randomUUID() });
     expect(sent.moderation).toBe('published');
 
-    const before = await footprint();
-    expect(await refusal(g.calls.start(conversationId, salesId))).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
-    expect(await footprint()).toEqual(before);
-    expect(await g.calls.callCapability(conversationId, salesId)).toEqual({ canCall: false, code: CommErrorCode.NOT_CONVERSATION_MEMBER });
-
-    // Joining the group is what makes the call theirs to start.
-    const actor = await g.conversations.requireActor(salesId);
-    await trialGroups.join(actor, conversationId);
-    expect(await g.calls.callCapability(conversationId, salesId)).toEqual({ canCall: true, code: null });
-    await expect(g.calls.start(conversationId, salesId)).resolves.toEqual(expect.objectContaining({ callId: expect.any(String) }));
+    expect(await g.calls.callCapability(conversationId, salesId)).toMatchObject({ canCall: true, code: null });
+    const { callId } = await g.calls.start(conversationId, salesId);
+    expect((await g.prisma.callParticipant.findMany({ where: { callId } })).map((p) => p.actorId)).toContain(salesId);
+    expect(await liveMemberIds(conversationId)).not.toContain(salesId); // a seat on the call, never membership
   });
 });

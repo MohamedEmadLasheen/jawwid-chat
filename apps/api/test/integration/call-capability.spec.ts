@@ -128,8 +128,8 @@ describe('1/2. BR-1 decides, not the relationship (PD-7)', () => {
     const admin = await controller.callCapability(s.ownerId, conversationId);
     const parent = await controller.callCapability(s.parentId, conversationId);
 
-    expect(admin).toEqual({ canCall: true, code: null });
-    expect(parent).toEqual({ canCall: true, code: null });
+    expect(admin).toMatchObject({ canCall: true, code: null });
+    expect(parent).toMatchObject({ canCall: true, code: null });
   });
 
   it('2c. the same conversation answers differently before and after a revocation',
@@ -241,18 +241,17 @@ describe('3/4/5. a counterpart who is gone — what the policy ACTUALLY does', (
     });
   }
 
-  it('a call started to a departed admin has only the live participant', async () => {
-    // The consequence, stated plainly: the call exists and rings nobody.
+  it('a call to a departed admin is refused: nobody else in the conversation is there to ring (PD-69)', async () => {
+    // Owner, 2026-12-09: a call needs at least one other person to ring. It used to be created and ring nobody.
     const conversationId = await parentAdminConversation();
     await g.prisma.staff.update({
       where: { id: s.ownerId },
       data: { leftAt: new Date() },
     });
 
-    const { callId } = await g.calls.start(conversationId, s.parentId);
-    const participants = await g.prisma.callParticipant.findMany({ where: { callId } });
-
-    expect(participants.map((p) => p.actorId)).toEqual([s.parentId]);
+    expect(await g.calls.callCapability(conversationId, s.parentId)).toEqual({ canCall: false, code: CommErrorCode.INVALID_PARTICIPANTS });
+    await expect(g.calls.start(conversationId, s.parentId)).rejects.toMatchObject({ code: CommErrorCode.INVALID_PARTICIPANTS });
+    expect(await g.prisma.call.count()).toBe(0);
   });
 
   // Cross-organization is NOT asserted here. `chat.teacher.organization_id`
@@ -359,7 +358,7 @@ describe('7. one policy, not two', () => {
       const capability = await controller.callCapability(s.parentId, group.id);
       const started = await g.calls.start(group.id, s.parentId);
 
-      expect(capability).toEqual({ canCall: true, code: null });
+      expect(capability).toMatchObject({ canCall: true, code: null });
       expect(started.callId).toEqual(expect.any(String));
     });
 });
@@ -402,15 +401,15 @@ describe('8. start remains authoritative', () => {
 
 // -------------------------------------------------------------------------
 describe('the response says only what the client needs', () => {
-  it('exactly two fields, whatever the answer', async () => {
+  it('canCall and code, plus a callType only on a yes (PD-69); a refusal stays exactly two fields', async () => {
     const conversationId = await parentAdminConversation();
     const allowed = await controller.callCapability(s.parentId, conversationId);
     await revokeParentCapability();
     const denied = await controller.callCapability(s.parentId, conversationId);
 
-    for (const body of [allowed, denied]) {
-      expect(Object.keys(body).sort()).toEqual(['canCall', 'code']);
-    }
+    expect(Object.keys(allowed).sort()).toEqual(['callType', 'canCall', 'code']);
+    expect(allowed.callType).toBe('direct'); // the parent and the admin: two seats
+    expect(Object.keys(denied).sort()).toEqual(['canCall', 'code']);
   });
 
   it('no identifier, name or relationship detail reaches the caller', async () => {

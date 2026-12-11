@@ -343,8 +343,9 @@ export class ConversationController {
    * conversation the caller cannot open: that case returns the read path's own
    * error, not a capability answer.
    *
-   * Response: `{ canCall, code }` -- the code a stable COMM.* value or null,
-   * and nothing else. No ids, no names, no relationship detail.
+   * Response: `{ canCall, code, callType? }` -- the code a stable COMM.* value or null;
+   * `callType` ('direct' | 'group', present only on a yes) is what pressing the button
+   * starts, so the client words it right (PD-69); and nothing else. No ids, no names, no relationship detail.
    */
   @Requires('calls.use')
   @Get(':id/call-capability')

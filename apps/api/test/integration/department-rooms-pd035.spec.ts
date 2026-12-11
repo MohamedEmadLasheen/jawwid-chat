@@ -211,12 +211,22 @@ describe('R2. a push reaches only the room\'s live department', () => {
   });
 });
 
-describe('R5. no calls in a department room', () => {
-  it('is refused, whatever the room\'s size', async () => {
+describe('R5. a department room has calls (PD-69, supersedes "no calls in a room")', () => {
+  it('with a second member: the manager may call, the other member is rung, and it is a group call', async () => {
     const room = (await roomOf(teachersDept)) as string; // the manager alone
     await org.setDepartmentMember(sa, teachersDept, { staffId: tsupA, position: 'supervisor', reason: 'joins' }); // two members
-    expect(await code(g.calls.start(room, tmgr))).toBe(CommErrorCode.CALL_NOT_IN_ROOM);
-    expect((await g.calls.callCapability(room, tmgr)).canCall).toBe(false);
+    expect((await g.calls.callCapability(room, tmgr)).canCall).toBe(true);
+    const { callId } = await g.calls.start(room, tmgr);
+    const call = await g.prisma.call.findUniqueOrThrow({ where: { id: callId }, include: { participants: true } });
+    expect(call.type).toBe('group');
+    expect(call.participants.map((p) => p.actorId).sort()).toEqual([tmgr, tsupA].sort());
+  });
+
+  it('a room with the manager alone has nobody to ring: refused, nothing written', async () => {
+    const room = (await roomOf(teachersDept)) as string;
+    expect(await code(g.calls.start(room, tmgr))).toBe(CommErrorCode.INVALID_PARTICIPANTS);
+    expect(await g.calls.callCapability(room, tmgr)).toEqual({ canCall: false, code: CommErrorCode.INVALID_PARTICIPANTS });
+    expect(await g.prisma.call.count()).toBe(0);
   });
 });
 

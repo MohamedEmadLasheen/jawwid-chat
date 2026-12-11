@@ -25,6 +25,7 @@ import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/data/wire/wire_vocab.dart';
 import 'package:jawwid_chat/design/theme.dart';
+import 'package:jawwid_chat/features/calls/application/call_controller.dart';
 import 'package:jawwid_chat/features/calls/application/call_media_providers.dart';
 import 'package:jawwid_chat/features/calls/presentation/call_card.dart';
 import 'package:jawwid_chat/features/messages/presentation/chat_screen.dart';
@@ -223,6 +224,81 @@ void main() {
       // The kind comes from the conversation the header already describes, not
       // from counting participants.
       expect(find.byType(ChatScreen), findsOneWidget);
+    });
+  });
+
+  // =======================================================================
+  // PD-69: the server's callType decides whether the call is a group call; the conversation's kind is the fallback.
+  group('the call type the button starts', () {
+    Future<bool> startedAsGroup(
+      WidgetTester tester, {
+      required CallCapability capability,
+      required ConversationKind kind,
+    }) async {
+      calls.capabilityAnswer = capability;
+      await tester.pumpWidget(harness(kind: kind));
+      await tester.pumpAndSettle();
+      await tester.tap(callButton());
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ChatScreen)),
+      );
+      return container.read(callControllerProvider).isGroup;
+    }
+
+    testWidgets('a direct chat that stays direct is a direct call',
+        (tester) async {
+      expect(
+        await startedAsGroup(
+          tester,
+          capability: const CallCapability(canCall: true, isGroupCall: false),
+          kind: ConversationKind.adminDirect,
+        ),
+        isFalse,
+      );
+    });
+
+    testWidgets('a direct chat that seats a third person is a GROUP call',
+        (tester) async {
+      expect(
+        await startedAsGroup(
+          tester,
+          capability: const CallCapability(canCall: true, isGroupCall: true),
+          kind: ConversationKind.adminDirect,
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('a group conversation is a group call', (tester) async {
+      expect(
+        await startedAsGroup(
+          tester,
+          capability: const CallCapability(canCall: true, isGroupCall: true),
+          kind: ConversationKind.studentGroup,
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('an older server that sends no callType: the kind decides',
+        (tester) async {
+      expect(
+        await startedAsGroup(
+          tester,
+          capability: const CallCapability(canCall: true),
+          kind: ConversationKind.studentGroup,
+        ),
+        isTrue,
+      );
+      expect(
+        await startedAsGroup(
+          tester,
+          capability: const CallCapability(canCall: true),
+          kind: ConversationKind.adminDirect,
+        ),
+        isFalse,
+      );
     });
   });
 
