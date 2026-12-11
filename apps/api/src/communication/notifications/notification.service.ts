@@ -9,9 +9,11 @@ import type { PushProvider } from './push.provider';
 import { TemplateService } from './template.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { NotificationStatus } from '../contracts/vocab';
-import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, isCallNotification, mayDeliverTo } from './call-push-routing';
+import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, callerRoleLabel, isCallNotification, mayDeliverTo } from './call-push-routing';
 import { DEFAULT_RING_WINDOW_SECONDS, callRingWindowPassed, retryWouldRingTooLate } from './call-ring-window';
 import { deviceStateColumns, type DeviceState } from './device-state';
+import { displayedAsPrimary } from '../conversations/display-identity';
+import { recipientShowsNames } from './lock-screen-names';
 import { ACADEMY_ZONE, canonicalZone, clockIn, dayIn, zoneLabel } from '../../platform/time-zone';
 
 export interface ScheduleInput {
@@ -278,6 +280,7 @@ export class NotificationService {
       dedupeKey: n.dedupeKey,
       action: entry?.action,
       officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
+      ...(isCall ? { locale: n.locale, ...(await this.callerCard(n)) } : {}),
     });
 
     let anyOk = false;
@@ -310,6 +313,43 @@ export class NotificationService {
     // delivery metrics lie. DELIVERED/OPENED are set only by markDelivered /
     // markOpened, driven by a real client or provider callback.
     return true;
+  }
+
+  /**
+   * THE CALLER'S LINE FOR THE LOCKED-PHONE CALL CARD -- resolved at SEND time and never stored (the notification row keeps
+   * no name). The system draws that card before the app starts, so the name has to be in the push itself.
+   *
+   * Three conditions, all required, else `{}` and the card carries the academy's name alone:
+   *   1. the recipient turned lock-screen names on (privacy policy 4.12.4; the same switch every other push follows);
+   *   2. the call is a direct call (a group call announces itself generically);
+   *   3. the caller is staff or a teacher -- a family member's name never goes to a staff phone's lock screen.
+   * The caller is who the recipient is SHOWN: the covered supervisor, never her substitute (ADR-017), exactly as the in-app
+   * call and the call history are masked.
+   */
+  private async callerCard(n: { recipientId: string; dedupeKey: string; locale: string }): Promise<{ callerDisplayName?: string; callerRole?: string }> {
+    try {
+      const callId = callIdFromDedupeKey(n.dedupeKey);
+      if (!callId) return {};
+      if (!(await recipientShowsNames(this.prisma, this.config, n.recipientId))) return {};
+      const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { type: true, conversationId: true, initiatorId: true, organizationId: true } });
+      if (!call || call.type === 'group') return {};
+      const shownId = (await displayedAsPrimary(this.prisma, call.conversationId, [call.initiatorId])).get(call.initiatorId) ?? call.initiatorId;
+      const staff = await this.prisma.staff.findUnique({ where: { id: shownId }, select: { name: true, role: true, organizationId: true } });
+      if (staff && staff.organizationId === call.organizationId) {
+        const role = callerRoleLabel(staff.role, n.locale);
+        return { callerDisplayName: staff.name, ...(role ? { callerRole: role } : {}) };
+      }
+      const teacher = await this.prisma.teacher.findUnique({ where: { id: shownId }, select: { name: true, organizationId: true } });
+      if (teacher && teacher.organizationId === call.organizationId) {
+        const role = callerRoleLabel('teacher', n.locale);
+        return { callerDisplayName: teacher.name, ...(role ? { callerRole: role } : {}) };
+      }
+      return {};
+    } catch (e) {
+      // The card is better without a name than not at all: a call must still ring.
+      this.log.warn(`call card caller line not resolved; academy name only: ${(e as Error).name}`);
+      return {};
+    }
   }
 
   /**

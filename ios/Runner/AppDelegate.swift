@@ -381,7 +381,16 @@ extension AppDelegate: PKPushRegistryDelegate {
 
     let officialAcademy = (data["officialAcademy"] as? String) == "1"
     CallDiag.log("pushkit.received", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) keys=\(data.keys.map { "\($0)" }.sorted().joined(separator: ",")) appState=\(UIApplication.shared.applicationState.rawValue)") // CALLDIAG
-    callKit.reportIncoming(callId: callId, conversationId: conversationId, officialAcademy: officialAcademy) { [weak self] in
+    // The caller's line and the language ride IN the push (the locked screen is drawn before Flutter starts). Absent for a
+    // recipient who keeps lock-screen names off, and for an older server: the card then carries the academy's name alone.
+    callKit.reportIncoming(
+      callId: callId,
+      conversationId: conversationId,
+      officialAcademy: officialAcademy,
+      callerDisplayName: data["callerDisplayName"] as? String,
+      callerRole: data["callerRole"] as? String,
+      locale: data["locale"] as? String
+    ) { [weak self] in
       // Only now, and only if it is not already running.
       self?.ensureEngine()
       completion()

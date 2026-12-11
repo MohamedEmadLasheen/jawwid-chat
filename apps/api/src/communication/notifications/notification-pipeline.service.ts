@@ -13,6 +13,7 @@ import { suppressedByBlock, catalogEntry, severityOf, type NotificationCategory 
 import { ACADEMY_ZONE } from '../../platform/time-zone';
 import { blockedBy, hasBlocked, notHiddenByBlock } from '../../platform/blocks';
 import { messageAudience } from '../outbox/message-audience';
+import { recipientShowsNames } from './lock-screen-names';
 import { capFreesAt, deferForQuiet, heldAdd, heldCount, heldKeep, heldRead, heldTemplate, type HeldChats } from './chat-push-policy';
 
 /** One logical notification for one person. */
@@ -1098,9 +1099,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
    * (billing/lock-screen-push.ts), so their pushes follow the same rule.
    */
   async showsNames(recipientId: string): Promise<boolean> {
-    const own = await this.prisma.notificationSettings.findUnique({ where: { actorId: recipientId }, select: { showPreviews: true } });
-    if (own?.showPreviews !== null && own?.showPreviews !== undefined) return own.showPreviews;
-    return Boolean(await this.config.get('notification.lock_screen_names_default'));
+    return recipientShowsNames(this.prisma, this.config, recipientId);
   }
 
   async quietDefaults(): Promise<{ enabled: boolean; startMinute: number; endMinute: number }> {

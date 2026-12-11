@@ -340,6 +340,27 @@ both. The academy's own name is not. A check that a view could draw by default w
 or a coloured check, so it reads "Jawwid Academy ✓". On Android the check is coloured on the notification's name where the
 OEM honours text styling.
 
+### Amendment to ADR-016, 2026-12-10 (owner request: the iOS locked-phone card names the person)
+
+The owner asked for the iOS locked-phone call screen to show the academy on its top line and the person on its big line, with
+the values inside the VoIP push (the system draws that screen before Flutter starts). Points 1 and 2 above change as follows;
+everything else in ADR-016 stands.
+
+1. **Default unchanged.** The push carries no name unless the recipient turned lock-screen names on in the app. That is the same
+   switch every other push follows (`recipientShowsNames`) and the promise in the published privacy policy, 4.12.4. With names
+   off, or on an older server, the card shows the academy's name alone ("أكاديمية جود" / "Jawwid Academy"), never "Jawwid".
+2. **With names on**, a direct call from staff or a teacher adds `callerDisplayName`, `callerRole` (the role in the recipient's
+   language, the same words as the in-app call screen) and `locale` to the push data. `locale` is sent on every call push, because
+   the academy's name on the top line needs a language; it is not personal data.
+3. **Resolved at send time, never stored.** `NotificationService.callerCard` reads the name when the push is built; the
+   notification row keeps none (the 2026-10-14 storage rule stands).
+4. **Cover mask (ADR-017) applies.** The caller is who the recipient is shown (`displayedAsPrimary`). A group call stays generic.
+5. **Scope.** iOS only. Android keeps its card (the academy label and logo); the data keys are ignored there.
+
+**Known limits.** A name in a push is held by Apple's push service for the push's lifetime; the privacy policy's provider table
+(Apple Push Notification service: "notification title and text") should be reviewed by the owner and counsel before names are
+turned on for real families. Arabic role words are the masculine forms the app already uses; no gender is stored for staff.
+
 ## ADR-017 — A family never learns that a supervisor is covered; the server decides, per viewer
 
 **Status:** accepted by the owner, 2026-12-09. Reverses PD-33's "the parent is told who answers" and extends PD-61's message

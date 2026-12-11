@@ -300,7 +300,8 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
       expect(sent.data.officialAcademy).toBe("1");
       for (const name of callerNames) expect(JSON.stringify(sent)).not.toContain(name);
       // The payload still carries nothing that identifies a person.
-      expect(Object.keys(sent.data).sort()).toEqual(["callId", "conversationId", "eventType", "notificationId", "officialAcademy"]);
+      // `locale` (2026-12-10): the recipient's language, which the system-drawn call card needs to name the academy. Not personal data.
+      expect(Object.keys(sent.data).sort()).toEqual(["callId", "conversationId", "eventType", "locale", "notificationId", "officialAcademy"]);
     });
 
     it("an unflagged caller, even one NAMED 'Jawwid Academy': the neutral label, no check, no flag", async () => {
@@ -720,10 +721,12 @@ describe("N/O/P/Q — security", () => {
     // correlate an accept or a decline to it. It is data-only, never rendered,
     // and authorizes nothing -- accept/decline/end each re-run the full server
     // chain. Every other assertion in this test is unchanged.
+    // `locale` (2026-12-10): the recipient's language only, so the system-drawn call card can name the academy.
     expect(Object.keys(message.data).sort()).toEqual([
       "callId",
       "conversationId",
       "eventType",
+      "locale",
       "notificationId",
     ]);
     // And it is the call this notification is about, not an arbitrary string.

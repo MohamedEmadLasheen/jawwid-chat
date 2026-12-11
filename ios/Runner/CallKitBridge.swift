@@ -50,11 +50,52 @@ enum CallDiag {
   }
 }
 
+/**
+ * WHAT THE SYSTEM CALL SCREEN SAYS -- pure, so it can be tested without CallKit (owner, 2026-12-10).
+ *
+ * The locked-phone call screen is drawn by iOS before Flutter exists and takes only two lines of text from us:
+ *   - the TOP line is the provider's `localizedName`: always the ACADEMY, never the app name;
+ *   - the BIG line is the call's `localizedCallerName`: the PERSON ("Maryam -- Supervisor") when the push carries one, and the
+ *     academy's name alone when it does not. Never "Jawwid".
+ * Everything here comes from the VoIP push itself; nothing is loaded after launch. The server puts a name in the push only
+ * for a recipient who turned lock-screen names on, so a missing name is the normal, private default, not a failure.
+ */
+enum CallCardText {
+  static let academyNameArabic = "أكاديمية جود"
+  static let academyNameEnglish = "Jawwid Academy"
+  static let separator = " \u{2014} "
+
+  /// "ar" or "en": the push's own `locale` when it has a known one, else the phone's first preferred language.
+  static func languageCode(payloadLocale: String?, preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+    if let payloadLocale, payloadLocale == "ar" || payloadLocale == "en" { return payloadLocale }
+    return (preferredLanguages.first ?? "").lowercased().hasPrefix("ar") ? "ar" : "en"
+  }
+
+  static func academyName(languageCode: String) -> String {
+    languageCode == "ar" ? academyNameArabic : academyNameEnglish
+  }
+
+  private static func clean(_ value: String?) -> String {
+    (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// The big line, which is also the handle's value. The blue-check mark follows the server's `officialAcademy` flag only.
+  static func callerLine(name: String?, role: String?, officialAcademy: Bool, languageCode: String) -> String {
+    let name = clean(name)
+    let role = clean(role)
+    var line = academyName(languageCode: languageCode)
+    if !name.isEmpty { line = role.isEmpty ? name : name + separator + role }
+    return officialAcademy ? line + " \u{2713}" : line
+  }
+}
+
 final class CallKitBridge: NSObject {
   /// Shared with `call_presentation.dart`. One string, two places.
   static let channelName = "jawwid/call_native"
 
   private let provider: CXProvider
+  /// Kept so the TOP line (`localizedName`) can follow the push's language: CXProvider takes a whole replacement.
+  private var configuration: CXProviderConfiguration
   private var channel: FlutterMethodChannel?
 
   /// The only state here, and it is presentation correlation, not lifecycle.
@@ -65,8 +106,11 @@ final class CallKitBridge: NSObject {
   private var pending: [(method: String, arguments: [String: String])] = []
   private var dartIsReady = false
 
-  override init() {
-    let configuration = CXProviderConfiguration()
+  /// The one place the provider configuration is built. `localizedName` is get-only on `CXProviderConfiguration`: it can be
+  /// set only here, through the initializer, which is why a new name means a new configuration.
+  static func makeConfiguration(academyName: String) -> CXProviderConfiguration {
+    // The top line of the locked screen is the ACADEMY, not the app name (which is what iOS shows by default).
+    let configuration = CXProviderConfiguration(localizedName: academyName)
     configuration.supportsVideo = false
     configuration.maximumCallsPerCallGroup = 1
     configuration.maximumCallGroups = 1
@@ -74,6 +118,13 @@ final class CallKitBridge: NSObject {
     // is no dialable address anywhere in this product, so the handle is opaque
     // and carries no contact channel -- see the phone-privacy control (G-07).
     configuration.supportedHandleTypes = [.generic]
+    return configuration
+  }
+
+  override init() {
+    // The language is the phone's until a push says otherwise; `reportIncoming` follows the push's own language.
+    let configuration = CallKitBridge.makeConfiguration(academyName: CallCardText.academyName(languageCode: CallCardText.languageCode(payloadLocale: nil)))
+    self.configuration = configuration
     provider = CXProvider(configuration: configuration)
     super.init()
     provider.setDelegate(self, queue: nil)
@@ -134,11 +185,6 @@ final class CallKitBridge: NSObject {
 
   // MARK: - Incoming
 
-  /// The only name a call ever carries on the system screen. A label, never a person.
-  static func callerLabel(officialAcademy: Bool) -> String {
-    officialAcademy ? "Jawwid Academy \u{2713}" : "Jawwid"
-  }
-
   /**
    * Report an incoming call, then run `completion`.
    *
@@ -151,9 +197,15 @@ final class CallKitBridge: NSObject {
     callId: String?,
     conversationId: String?,
     officialAcademy: Bool = false,
+    callerDisplayName: String? = nil,
+    callerRole: String? = nil,
+    locale: String? = nil,
     completion: @escaping () -> Void
   ) {
-    CallDiag.log("callkit.report", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) label=\(CallKitBridge.callerLabel(officialAcademy: officialAcademy))") // CALLDIAG
+    let language = CallCardText.languageCode(payloadLocale: locale)
+    let line = CallCardText.callerLine(name: callerDisplayName, role: callerRole, officialAcademy: officialAcademy, languageCode: language)
+    applyAcademyName(languageCode: language)
+    CallDiag.log("callkit.report", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) lang=\(language) named=\(!(callerDisplayName ?? "").isEmpty)") // CALLDIAG
     guard let callId, !callId.isEmpty else {
       reportAndEndUnidentified(completion: completion)
       return
@@ -167,8 +219,8 @@ final class CallKitBridge: NSObject {
     if let existing = uuidByCall[callId] {
       let update = CXCallUpdate()
       update.hasVideo = false
-      update.remoteHandle = CXHandle(type: .generic, value: callId)
-      update.localizedCallerName = CallKitBridge.callerLabel(officialAcademy: officialAcademy)
+      update.remoteHandle = CXHandle(type: .generic, value: line)
+      update.localizedCallerName = line
       provider.reportNewIncomingCall(with: existing, update: update) { _ in completion() }
       return
     }
@@ -183,12 +235,12 @@ final class CallKitBridge: NSObject {
     update.supportsUngrouping = false
     update.supportsHolding = false
     update.supportsDTMF = false
-    // NO CALLER NAME. The push payload carries none (the 2026-10-14 rule, restated 2026-12-09). What the lock screen
-    // shows is the ACADEMY: "Jawwid Academy ✓" when the server flagged the caller as the official academy account
-    // (`officialAcademy` = "1" in the payload), the neutral "Jawwid" otherwise. The caller's own name and role appear
-    // only inside the app.
-    update.remoteHandle = CXHandle(type: .generic, value: callId)
-    update.localizedCallerName = CallKitBridge.callerLabel(officialAcademy: officialAcademy)
+    // THE CARD'S TWO LINES (owner, 2026-12-10). Top: the academy (the provider's `localizedName`, set above). Big: the caller's
+    // name and role when the push carries them -- the server sends them only to a recipient who turned lock-screen names on and
+    // only as the person that recipient is shown -- and the academy's name alone when it does not. Never "Jawwid". The handle
+    // carries the same line; there is no dialable address anywhere in this product (G-07), so a name is all it ever holds.
+    update.remoteHandle = CXHandle(type: .generic, value: line)
+    update.localizedCallerName = line
 
     provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
       CallDiag.log("callkit.reported", "callId=\(callId) error=\(error.map { String(describing: $0) } ?? "none")") // CALLDIAG
@@ -211,6 +263,14 @@ final class CallKitBridge: NSObject {
       }
       completion()
     }
+  }
+
+  /// The provider's top line, in the push's language. Only a changed name replaces the configuration.
+  private func applyAcademyName(languageCode: String) {
+    let name = CallCardText.academyName(languageCode: languageCode)
+    guard configuration.localizedName != name else { return }
+    configuration = CallKitBridge.makeConfiguration(academyName: name)
+    provider.configuration = configuration
   }
 
   /**

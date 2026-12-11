@@ -223,6 +223,8 @@ describe("3/4/5. the call id in the payload", () => {
       notificationId: expect.any(String),
       conversationId,
       callId,
+      // 2026-12-10: the recipient's language, so the system-drawn call card can name the academy. Not personal data.
+      locale: expect.stringMatching(/^(ar|en)$/),
     });
   });
 
@@ -432,7 +434,7 @@ describe("15. nothing secret travels", () => {
       expect(carried).not.toMatch(/@|\+\d{6,}/); // BR-2
     });
 
-  it("the payload is four keys at most", async () => {
+  it("the payload is five keys at most (the four routing keys plus the recipient's language)", async () => {
     await device(s.parentId, "parent-voip", "ios", true);
 
     await directCall();
@@ -443,6 +445,7 @@ describe("15. nothing secret travels", () => {
       "callId",
       "conversationId",
       "eventType",
+      "locale",
       "notificationId",
     ]);
   });
