@@ -42,6 +42,20 @@ export interface RulingDto {
   lesson: LessonDto
 }
 
+/**
+ * PD-70: a parent's or a teacher's apology request waiting for supervision. Nothing counts until it is approved; `warning`
+ * (a student's request only) says whether approving it makes this the apology that counts.
+ */
+export interface ApologyRequestDto {
+  id: string
+  side: 'student' | 'teacher'
+  requestedAt: string
+  reason: string | null
+  reasonCode: string | null
+  warning?: { used: number; allowance: number; willCount: boolean }
+  lesson: LessonDto
+}
+
 export interface ScheduleRequestDto {
   id: string
   learner: { id: string; name: string }
@@ -76,6 +90,8 @@ export interface NeedsAction {
   overdue: LessonDto[]
   awaitingClose: LessonDto[]
   rulings: RulingDto[]
+  /** PD-70 (optional: an older server omits it). */
+  apologyRequests?: ApologyRequestDto[]
   makeupsOverdue: LessonDto[]
   returningSoon: Array<{ suspensionId: string; learner: { id: string; name: string }; returnOn: string }>
   scheduleRequests: ScheduleRequestDto[]
@@ -222,6 +238,8 @@ export const opsApi = {
   absence: (lessonId: string, note?: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/absence`, note ? { note } : {}),
   teacherNoShow: (lessonId: string, note: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/teacher-no-show`, { note }),
   cancel: (lessonId: string, reason: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/cancel`, { reason }),
+  decideApologyRequest: (requestId: string, body: { decision: 'approved' | 'rejected'; note?: string }) =>
+    api.post<LessonDto>(`/apology-requests/${id(requestId)}/decide`, body),
   decideRuling: (rulingId: string, body: { decision: 'excused' | 'teacher_credited'; note?: string }) =>
     api.post<LessonDto>(`/lesson-rulings/${id(rulingId)}/decide`, body),
   resolveMakeup: (lessonId: string, body: { action: MakeupAction; note?: string }) =>

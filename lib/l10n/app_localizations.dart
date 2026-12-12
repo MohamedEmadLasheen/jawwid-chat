@@ -9937,10 +9937,118 @@ abstract class L10n {
   /// **'This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.'**
   String apologyOutlookLast(String n, String max);
 
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Apology request'**
+  String get cardApologyRequestTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher asked to be excused'**
+  String get cardApologyRequestTeacherTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Apology request not accepted'**
+  String get cardApologyRejectedTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get apologyRequestStatusLabel;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for supervision'**
+  String get apologyRequestStatusPending;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get apologyRequestStatusApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted'**
+  String get apologyRequestStatusRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get apologyRequestApprove;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get apologyRequestReject;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was approved'**
+  String get apologyRequestApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was rejected'**
+  String get apologyRequestRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get apologyRequestSentTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.'**
+  String get apologyRequestSentBody;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a request. Nothing is counted until supervision approves it.'**
+  String get apologyRequestHint;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get apologyRequestDone;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson counts toward the package and will not be made up.'**
+  String get cardCountedNoMakeup;
+
+  /// PD-70: apology request warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: all {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.'**
+  String apologyRequestWarning(String max);
+
+  /// PD-70: apology request warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.'**
+  String apologyRequestApproveWarning(String n, String max);
+
   /// PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.
   ///
   /// In en, this message translates to:
-  /// **'All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.'**
+  /// **'All {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.'**
   String apologyOutlookWillCount(String max);
 
   /// PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet.

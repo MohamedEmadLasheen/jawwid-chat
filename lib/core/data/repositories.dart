@@ -1077,6 +1077,14 @@ abstract interface class LessonRepository {
   /// client never asks.
   Future<LessonStaffDetails> staffDetails(String lessonId);
 
+  /// PD-70: `GET /lessons/:id` read for its `apologyRequest` -- where a parent's or a teacher's apology request stands.
+  /// Null when the lesson has none.
+  Future<ApologyRequestView?> apologyRequest(String lessonId);
+
+  /// PD-70: `POST /apology-requests/:id/decide` -- supervision approves (the apology is recorded and counted by the usual rule)
+  /// or rejects (the lesson stays as it was).
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note});
+
   /// PD-15: `POST /lessons/:id/report/edit` -- the whole report again; its card is
   /// rewritten in place and the previous version is kept.
   Future<void> editReport(String lessonId, LessonReportDraft draft);
@@ -1200,6 +1208,13 @@ class NoLessonRepository implements LessonRepository {
 
   @override
   Future<LessonStaffDetails> staffDetails(String lessonId) async => const LessonStaffDetails();
+
+  @override
+  Future<ApologyRequestView?> apologyRequest(String lessonId) async => null;
+
+  @override
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note}) =>
+      throw UnsupportedError('no lesson server in this build');
 
   @override
   Future<ChildProgress> progress(String learnerId) =>

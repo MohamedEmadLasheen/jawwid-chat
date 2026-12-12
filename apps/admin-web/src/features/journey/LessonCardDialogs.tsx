@@ -194,6 +194,23 @@ export function LessonCardDialog({
             </fieldset>
           )}
 
+          {kind === 'student_excuse' && timing !== '' && (() => {
+            // PD-68/PD-70: what recording this apology now would be -- and, when it is the one that counts, the warning first.
+            const o = chosen?.tickets.find((t) => t.ticket === (timing === 'before' ? 'apology' : 'late_excuse'))?.apologyOutlook
+            if (!o) return null
+            return (
+              <p
+                className={o.willCount ? 'jr-warn' : 'ts-muted'}
+                role={o.willCount ? 'alert' : undefined}
+                data-testid={o.willCount ? 'apology-outlook-warning' : 'apology-outlook'}
+              >
+                {tx(o.willCount ? J.outlookWillCount : J.outlookPosition)
+                  .replace('{n}', String(o.used + 1))
+                  .replace('{max}', String(o.allowance))}
+              </p>
+            )
+          })()}
+
           {kind === 'teacher_excuse' && <p className="ts-muted">{tx(J.teacherExcuseHint)}</p>}
 
           {needsCategory && (

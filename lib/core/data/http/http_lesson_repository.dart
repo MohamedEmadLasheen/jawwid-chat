@@ -112,6 +112,20 @@ class HttpLessonRepository implements LessonRepository {
   }
 
   @override
+  Future<ApologyRequestView?> apologyRequest(String lessonId) async {
+    final d = (await _client.get<Map<String, Object?>>('/lessons/$lessonId')).data ?? const {};
+    return ApologyRequestView.parse(d['apologyRequest']);
+  }
+
+  @override
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note}) async {
+    await _client.post<Object?>('/apology-requests/$requestId/decide', data: {
+      'decision': approve ? 'approved' : 'rejected',
+      'note': ?note,
+    });
+  }
+
+  @override
   Future<List<GroupChild>> groupChildren(String conversationId) async {
     final d = (await _client.get<Map<String, Object?>>('/conversations/$conversationId/learners')).data ?? const {};
     final out = <GroupChild>[];

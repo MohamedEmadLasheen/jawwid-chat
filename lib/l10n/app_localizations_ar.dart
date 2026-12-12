@@ -5908,8 +5908,68 @@ class L10nAr extends L10n {
   }
 
   @override
+  String get cardApologyRequestTitle => 'طلب اعتذار';
+
+  @override
+  String get cardApologyRequestTeacherTitle => 'طلب المعلم الاعتذار عن الحصة';
+
+  @override
+  String get cardApologyRejectedTitle => 'لم يُقبل طلب الاعتذار';
+
+  @override
+  String get apologyRequestStatusLabel => 'الحالة';
+
+  @override
+  String get apologyRequestStatusPending => 'بانتظار موافقة الإدارة';
+
+  @override
+  String get apologyRequestStatusApproved => 'تمت الموافقة';
+
+  @override
+  String get apologyRequestStatusRejected => 'لم يُقبل';
+
+  @override
+  String get apologyRequestApprove => 'موافقة';
+
+  @override
+  String get apologyRequestReject => 'رفض';
+
+  @override
+  String get apologyRequestApproved => 'تمت الموافقة على الطلب';
+
+  @override
+  String get apologyRequestRejected => 'تم رفض الطلب';
+
+  @override
+  String get apologyRequestSentTitle => 'تم إرسال الطلب';
+
+  @override
+  String get apologyRequestSentBody =>
+      'ستراجع الإدارة طلبكم. لا يُحتسب شيء ولا تُنشأ حصة تعويضية إلا بعد موافقتها.';
+
+  @override
+  String get apologyRequestHint =>
+      'هذا طلب اعتذار؛ لا يُحتسب شيء إلا بعد موافقة الإدارة.';
+
+  @override
+  String get apologyRequestDone => 'تم';
+
+  @override
+  String get cardCountedNoMakeup => 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض.';
+
+  @override
+  String apologyRequestWarning(String max) {
+    return 'تنبيه: استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'الموافقة على هذا الطلب تجعله الاعتذار $n من $max: ستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
   String apologyOutlookWillCount(String max) {
-    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
   }
 
   @override

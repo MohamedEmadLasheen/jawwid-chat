@@ -345,6 +345,10 @@ export const CardKind = {
   LESSON_ABSENCE: 'lesson_absence',
   LESSON_APOLOGY: 'lesson_apology',
   LESSON_TEACHER_APOLOGY: 'lesson_teacher_apology',
+  /** PD-70: a parent's or a teacher's apology REQUEST -- it changes nothing until supervision approves it. */
+  LESSON_APOLOGY_REQUESTED: 'lesson_apology_requested',
+  /** PD-70: supervision turned an apology request down; the lesson stays as it was. */
+  LESSON_APOLOGY_REJECTED: 'lesson_apology_rejected',
   /** An admin cancellation or a teacher absence: the lesson will not happen. */
   LESSON_CANCELLED: 'lesson_cancelled',
   LESSON_LATE_APOLOGY: 'lesson_late_apology',

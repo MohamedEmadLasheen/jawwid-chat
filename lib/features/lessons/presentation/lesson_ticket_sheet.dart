@@ -7,6 +7,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
+import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/clock_time.dart';
 import '../domain/lesson_reason.dart';
 import 'change_lesson_time_sheet.dart';
@@ -158,6 +159,15 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
     return t.isEmpty ? null : t;
   }
 
+  /// PD-70: whether this ticket files a request (a parent's apology, a teacher's own) rather than recording the apology.
+  bool get _isRequest {
+    final role = ref.read(currentRoleProvider);
+    return (_kind == LessonTicketKind.apology && role == UserRole.parent) ||
+        (_kind == LessonTicketKind.teacherApology && role == UserRole.teacher);
+  }
+
+  bool _sent = false;
+
   Future<void> _submit() async {
     if (!_canSend) return;
     setState(() {
@@ -177,6 +187,15 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
         case LessonTicketKind.bookMakeup || LessonTicketKind.changeLessonTime:
           return; // their own sheets (openLessonTicket)
       }
+      // PD-70: a parent's or a teacher's apology is only a REQUEST. It is not counted and creates no make-up until
+      // supervision approves it, so the sheet says so (and repeats the warning) instead of closing as if it were done.
+      if (mounted && _isRequest) {
+        setState(() {
+          _sending = false;
+          _sent = true;
+        });
+        return;
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -195,10 +214,12 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
+    if (_sent) return _RequestSent(outlook: _kind == LessonTicketKind.apology ? widget.ticket.apologyOutlook : null);
     final hint = switch (_kind) {
       LessonTicketKind.absence => l10n.ticketAbsenceConfirm,
       LessonTicketKind.lateApology => l10n.ticketLateApologyHint,
-      LessonTicketKind.teacherApology => l10n.ticketTeacherApologyHint,
+      LessonTicketKind.teacherApology => _isRequest ? '${l10n.ticketTeacherApologyHint}\n${l10n.apologyRequestHint}' : l10n.ticketTeacherApologyHint,
+      LessonTicketKind.apology when _isRequest => l10n.apologyRequestHint,
       _ => null,
     };
 
@@ -387,6 +408,63 @@ class _ApologyOutlookNote extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// PD-70: what the requester sees right after sending: the request is with supervision, nothing is counted yet -- and, when
+/// approval would make this the apology that counts, the warning again, now that it is sent.
+class _RequestSent extends StatelessWidget {
+  const _RequestSent({this.outlook});
+
+  final ApologyOutlook? outlook;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final warn = outlook != null && outlook!.willCount;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, 0, Spacing.spacing5, Spacing.spacing5),
+        child: Column(
+          key: const ValueKey('apology-request-sent'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.apologyRequestSentTitle, style: theme.textTheme.titleLarge),
+            const SizedBox(height: Spacing.spacing2),
+            Text(l10n.apologyRequestSentBody, style: theme.textTheme.bodyMedium),
+            if (warn) ...[
+              const SizedBox(height: Spacing.spacing3),
+              Container(
+                key: const ValueKey('apology-request-warning'),
+                padding: const EdgeInsets.all(Spacing.spacing3),
+                decoration: BoxDecoration(color: theme.colorScheme.errorContainer, borderRadius: BorderRadius.circular(8)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.warning_amber_rounded, size: 18, color: theme.colorScheme.onErrorContainer),
+                    const SizedBox(width: Spacing.spacing2),
+                    Expanded(
+                      child: Text(
+                        l10n.apologyRequestWarning('${outlook!.allowance}'),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onErrorContainer),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: Spacing.spacing4),
+            FilledButton(
+              key: const ValueKey('apology-request-done'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.apologyRequestDone),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ACADEMY_ZONE, whenIn, zoneLabel } from '@/core/time/academyTime'
 import { journeyApi, journeyKeys } from './api'
@@ -18,7 +18,10 @@ import './journey.css'
  * - `lesson_makeup_booked` carries the make-up's `startsAt` and the lesson it
  *   replaces, `missedStartsAt`.
  */
-export type ExcuseCardKind = 'student_before' | 'student_after' | 'teacher' | 'teacher_absent' | 'accepted' | 'late' | 'makeup'
+export type ExcuseCardKind =
+  | 'student_before' | 'student_after' | 'teacher' | 'teacher_absent' | 'accepted' | 'late' | 'makeup'
+  // PD-70: a request is not an apology; a rejected one leaves the lesson as it was.
+  | 'request_student' | 'request_teacher' | 'rejected'
 
 export interface LessonExcusePayload {
   kind: ExcuseCardKind
@@ -36,6 +39,8 @@ export interface LessonExcusePayload {
   makeupStartsAt: string | null
   missedStartsAt: string | null
   makeupOwed: boolean
+  /** PD-63: false when the apology was past the month's allowance -- the lesson counts and is not made up. */
+  counted: boolean
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim().length > 0 ? v : null)
@@ -47,6 +52,8 @@ function excuseKindOf(cardKind: string, p: Record<string, unknown>): ExcuseCardK
     case 'lesson_cancelled': return p.outcome === 'teacher_no_show' ? 'teacher_absent' : null
     case 'lesson_ruling': return p.decision === 'excused' ? 'accepted' : null
     case 'lesson_late_apology': return 'late'
+    case 'lesson_apology_requested': return p.side === 'teacher' ? 'request_teacher' : 'request_student'
+    case 'lesson_apology_rejected': return 'rejected'
     case 'lesson_makeup_booked': return 'makeup'
     default: return null
   }
@@ -67,11 +74,13 @@ export function readLessonExcuseCard(cardKind: string, payload: Record<string, u
     durationMinutes: typeof p.durationMinutes === 'number' ? p.durationMinutes : null,
     reason: str(p.reason),
     // A teacher's category is staff data (PD-50): never drawn from a card, even an odd one.
-    category: kind !== 'teacher' ? str(p.reasonCategory) : null,
+    category: kind !== 'teacher' && kind !== 'request_teacher' ? str(p.reasonCategory) : null,
     note: str(p.note),
     makeupStartsAt: str(p.makeupStartsAt),
     missedStartsAt: str(p.missedStartsAt),
-    makeupOwed: kind !== 'late' && (p.makeupOwed === true || kind === 'accepted'),
+    makeupOwed: kind !== 'late' && kind !== 'request_student' && kind !== 'request_teacher' && kind !== 'rejected'
+      && (p.makeupOwed === true || (kind === 'accepted' && p.madeUp !== false)),
+    counted: (kind === 'accepted' || kind === 'student_before' || kind === 'student_after') && p.madeUp === false,
   }
 }
 
@@ -84,6 +93,9 @@ const KIND_ICON: Record<string, IconName> = {
   accepted: 'check',
   late: 'clock',
   makeup: 'calendar',
+  request_student: 'clock',
+  request_teacher: 'clock',
+  rejected: 'info',
 }
 
 const COPY = {
@@ -95,6 +107,9 @@ const COPY = {
     accepted: { en: "The apology for {learner}'s lesson was accepted", ar: 'قُبل الاعتذار عن حصة {learner}' },
     late: { en: "Late apology for {learner}'s lesson", ar: 'اعتذار متأخر عن حصة {learner}' },
     makeup: { en: 'A make-up lesson is scheduled for {learner}', ar: 'تم تحديد موعد حصة تعويضية لـ {learner}' },
+    request_student: { en: "Apology request for {learner}'s lesson", ar: 'طلب اعتذار عن حصة {learner}' },
+    request_teacher: { en: "The teacher asked to be excused from {learner}'s lesson", ar: 'طلب المعلم الاعتذار عن حصة {learner}' },
+    rejected: { en: "The apology request for {learner}'s lesson was not accepted", ar: 'لم يُقبل طلب الاعتذار عن حصة {learner}' },
   },
   lesson: { en: 'Lesson', ar: 'الحصة' },
   makeup: { en: 'Make-up lesson', ar: 'الحصة التعويضية' },
@@ -104,6 +119,18 @@ const COPY = {
   owedStudent: { en: 'A make-up lesson can be arranged with the teacher.', ar: 'يمكن ترتيب حصة تعويضية بالاتفاق مع المعلم.' },
   owedTeacher: { en: 'A make-up lesson will be arranged.', ar: 'سيتم ترتيب حصة تعويضية.' },
   underReview: { en: 'The supervision team will review it.', ar: 'ستراجعه الإدارة.' },
+  counted: { en: 'This lesson counts toward the package and will not be made up.', ar: 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض.' },
+  status: { en: 'Status', ar: 'الحالة' },
+  statusPending: { en: 'Waiting for supervision', ar: 'بانتظار موافقة الإدارة' },
+  statusApproved: { en: 'Approved', ar: 'تمت الموافقة' },
+  statusRejected: { en: 'Not accepted', ar: 'لم يُقبل' },
+  approve: { en: 'Approve', ar: 'موافقة' },
+  reject: { en: 'Reject', ar: 'رفض' },
+  approveWarning: {
+    en: 'Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.',
+    ar: 'الموافقة على هذا الطلب تجعله الاعتذار {n} من {max}: ستُحتسب الحصة من الباقة ولن تُعوَّض.',
+  },
+  staysScheduled: { en: 'The lesson stays as scheduled.', ar: 'تبقى الحصة في موعدها.' },
 }
 
 /**
@@ -113,6 +140,8 @@ const COPY = {
  * apology names a category -- the family's own words, kept on its ruling.
  */
 function needsRecord(card: LessonExcusePayload): boolean {
+  // PD-70: a request card reads where its request stands now, whatever words it carries.
+  if (card.kind === 'request_student' || card.kind === 'request_teacher') return true
   if (card.reason) return false
   return card.kind === 'student_before' || card.kind === 'student_after' || card.kind === 'teacher' || card.kind === 'teacher_absent' || card.kind === 'late'
 }
@@ -142,16 +171,29 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
       // A teacher apology's category, staff-only; a student excuse's is on the card.
       teacherCategory: card.kind === 'teacher' ? str(r.excuseCategory) : null,
       familyWords: card.kind === 'late' ? str(r.ruling?.reason) : null,
+      requestStatus: r.apologyRequest?.status ?? null,
+      request: r.apologyRequest ?? null,
     }),
   }).data
+  const qc = useQueryClient()
+  const decide = useMutation({
+    mutationFn: (v: { id: string; decision: 'approved' | 'rejected' }) => journeyApi.decideApologyRequest(v.id, v.decision),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: journeyKeys.lesson(card.lessonId) }),
+  })
   const staffReason = record?.note ?? null
   const teacherCategory = record?.teacherCategory && categoryWords(record.teacherCategory) ? record.teacherCategory : null
   const title = tx(COPY.title[card.kind]).replace('{learner}', card.learnerName)
   const isMakeup = card.kind === 'makeup'
+  const requestKind = card.kind === 'request_student' || card.kind === 'request_teacher'
+  const requestStatus = record?.requestStatus ?? null
   const footnote =
-    card.kind === 'late'
-      ? tx(COPY.underReview)
-      : !isMakeup && card.makeupOwed && !card.makeupStartsAt
+    card.kind === 'late' || (requestKind && (requestStatus === null || requestStatus === 'pending'))
+      ? tx(card.kind === 'late' ? COPY.underReview : COPY.statusPending)
+      : card.kind === 'rejected'
+        ? tx(COPY.staysScheduled)
+        : card.counted
+          ? tx(COPY.counted)
+          : !isMakeup && card.makeupOwed && !card.makeupStartsAt
         ? tx(card.kind === 'teacher' || card.kind === 'teacher_absent' ? COPY.owedTeacher : COPY.owedStudent)
         : null
   const rows: Array<[string, string, string]> = isMakeup
@@ -174,6 +216,9 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
           ? [['staff-reason', tx(card.category || teacherCategory ? J.noteStaffTeacher : J.reasonStaffTeacher), staffReason] as [string, string, string]]
           : []),
         ...(card.note ? [['note', tx(COPY.note), card.note] as [string, string, string]] : []),
+        ...(requestKind && requestStatus
+          ? [['status', tx(COPY.status), tx(requestStatus === 'approved' ? COPY.statusApproved : requestStatus === 'rejected' ? COPY.statusRejected : COPY.statusPending)] as [string, string, string]]
+          : []),
         ...(card.makeupStartsAt ? [['makeup', tx(COPY.makeup), when(card.makeupStartsAt)] as [string, string, string]] : []),
       ]
   return (
@@ -195,6 +240,23 @@ export function LessonExcuseCard({ card }: { card: LessonExcusePayload }) {
         </div>
       )}
       {footnote && <div className="jr-moved__sub">{footnote}</div>}
+      {requestKind && record?.request?.canDecide && (
+        <div className="jr-excuse__decide" data-testid="apology-request-actions">
+          {record.request.warning?.willCount && (
+            <div className="jr-moved__sub" role="alert" data-warning="counts">
+              {tx(COPY.approveWarning)
+                .replace('{n}', number(record.request.warning.used + 1))
+                .replace('{max}', number(record.request.warning.allowance))}
+            </div>
+          )}
+          <button type="button" className="btn btn--sm" disabled={decide.isPending} onClick={() => decide.mutate({ id: record.request!.id, decision: 'approved' })}>
+            {tx(COPY.approve)}
+          </button>{' '}
+          <button type="button" className="btn btn--sm btn--ghost" disabled={decide.isPending} onClick={() => decide.mutate({ id: record.request!.id, decision: 'rejected' })}>
+            {tx(COPY.reject)}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
