@@ -1217,11 +1217,22 @@ function MessageItem({
             </span>
           )}
           {/* A substitute wrote this under the primary's name: everyone inside sees who really did (the parent never does). */}
-          {m.sentBy && (
-            <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
+          {m.attribution?.viaCover ? (
+            <span className="cw-forwarded cw-support" title={m.attribution.sender.name ?? undefined} data-attribution={m.attribution.mine ? 'mine-covering' : m.attribution.underMyName ? 'under-my-name' : 'covering'}>
               <Icon name="info" size={12} />
-              {copy.sentBySubstitute(m.sentBy.name ?? '', m.authorDisplayName ?? '')}
+              {m.attribution.mine
+                ? copy.sentByYouCovering(m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')
+                : m.attribution.underMyName
+                  ? copy.sentByForYou(m.attribution.sender.name ?? '')
+                  : copy.sentBySubstitute(m.attribution.sender.name ?? '', m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')}
             </span>
+          ) : (
+            m.sentBy && (
+              <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
+                <Icon name="info" size={12} />
+                {copy.sentBySubstitute(m.sentBy.name ?? '', m.authorDisplayName ?? '')}
+              </span>
+            )
           )}
           {side === 'internal' && (
             <span className="bubble__flag" title={copy.internal}>

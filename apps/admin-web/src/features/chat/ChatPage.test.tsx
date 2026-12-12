@@ -826,6 +826,46 @@ describe('Who wrote it (WhatsApp layout)', () => {
     expect(within(row).queryByText('Teacher One')).not.toBeInTheDocument()
   })
 
+  // DEC-26: the staff side says who really wrote a message sent under the supervisor's name.
+  const covered = (o: Record<string, unknown>) => ({ authorKind: 'staff', authorId: 'sup-1', authorDisplayName: 'Maryam', ...o })
+  it('DEC-26: a manager sees "Rehab, covering for Maryam" on the substitute\'s message and nothing on the primary\'s own', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [
+        msg('m1', 1, covered({ attribution: { sender: { id: 'sub-1', name: 'Rehab' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: false, underMyName: false } })),
+        msg('m2', 2, covered({ attribution: { sender: { id: 'sup-1', name: 'Maryam' }, shownAs: null, viaCover: false, mine: false, underMyName: false } })),
+      ] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Rehab, covering for Maryam')).toBeInTheDocument()
+    expect(within(screen.getByText('body m2').closest('li')!).queryByText(/covering for|Sent by/)).not.toBeInTheDocument()
+  })
+
+  it('DEC-26: the primary sees which messages were written under her name by her substitute', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [msg('m1', 1, covered({ attribution: { sender: { id: 'sub-1', name: 'Rehab' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: false, underMyName: true } }))] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Sent by Rehab for you')).toBeInTheDocument()
+  })
+
+  it('DEC-26: the substitute sees her own covering messages as hers, and a parent-side message carries no covering word', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [
+        msg('m1', 1, covered({ authorId: 'sup-1', attribution: { sender: { id: ADMIN.id, name: 'Admin A' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: true, underMyName: false } })),
+        msg('m2', 2, { authorKind: 'contact', authorId: 'parent-1', authorDisplayName: 'Parent One' }),
+      ] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('You, covering for Maryam')).toBeInTheDocument()
+    expect(within(screen.getByText('body m2').closest('li')!).queryByText(/covering/)).not.toBeInTheDocument()
+  })
+
   it('DEC-25: someone only reading a private chat of two others still sees who spoke', async () => {
     stubApi({
       conversations: [

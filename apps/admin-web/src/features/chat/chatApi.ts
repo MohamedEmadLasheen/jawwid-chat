@@ -239,6 +239,14 @@ export interface ChatMessage {
    * to no parent or teacher. The author fields name the covered supervisor.
    */
   sentBy?: { id: string; name: string | null } | null
+  /** DEC-26, staff only: who really wrote it and whether it went out under the supervisor's name. Never present for a parent. */
+  attribution?: {
+    sender: { id: string; name: string | null }
+    shownAs: { id: string; name: string | null } | null
+    viaCover: boolean
+    mine: boolean
+    underMyName: boolean
+  }
   /** PD-36: the "@..." chips in `body`. */
   mentions?: ChatMention[]
   /** PD-36: this viewer is one of the people mentioned. */
