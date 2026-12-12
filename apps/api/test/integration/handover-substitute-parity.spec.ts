@@ -78,6 +78,7 @@ let child: { id: string; name: string; supervisorId: string; teacherId: string }
 let colleagueChild: { id: string; name: string; supervisorId: string; teacherId: string };
 let teacher: SeedManifest['teachers'][number];
 let handoverId: string;
+let primaryTeacherChat: string;
 
 const future = (days: number) => {
   const start = Date.now() + days * DAY;
@@ -128,6 +129,8 @@ beforeAll(async () => {
   family = m.families.find((f) => f.children.some((c) => c.supervisorId === primary.id) && f.groups.some((x) => x.supervisorId === primary.id))!;
   child = family.children.find((c) => c.supervisorId === primary.id)!;
   teacher = m.teachers.find((t) => t.id === child.teacherId)!;
+  // The primary's own private chat with her child's teacher (DEC-25): the seed only has the Teachers department's, so open hers.
+  primaryTeacherChat = (await g.conversations.getOrCreateDirect(teacher.id, primary.id)).id;
   colleagueChild = m.families.flatMap((f) => f.children).find((c) => c.supervisorId === colleague.id)!;
 });
 
@@ -150,7 +153,7 @@ describe('the three moments, for every supervisor action', () => {
   let colleagueLesson: string;
   let groupId: string;
   let directId: string;
-  let teacherChatId: string | undefined;
+  let teacherChatId: string;
 
   beforeAll(async () => {
     apologyLesson = await lessonFor(child.id, future(2));
@@ -161,8 +164,7 @@ describe('the three moments, for every supervisor action', () => {
     colleagueLesson = await lessonFor(colleagueChild.id, future(2));
     groupId = family.groups.find((x) => x.supervisorId === primary.id)!.conversationId;
     directId = family.directs.find((x) => x.supervisorId === primary.id)!.conversationId;
-    teacherChatId = m.teacherDirects.find((x) => x.supervisorId === primary.id && x.teacherId === teacher.id)?.conversationId
-      ?? m.teacherDirects.find((x) => x.supervisorId === primary.id)?.conversationId;
+    teacherChatId = primaryTeacherChat;
   });
 
   it('BEFORE the handover she is refused every one of them', async () => {
@@ -174,7 +176,7 @@ describe('the three moments, for every supervisor action', () => {
     expect(JSON.stringify(directory.json)).not.toContain(child.id);
     expect(refused((await send(sub.subject, groupId, 'before')).status)).toBe(true);
     expect(refused((await send(sub.subject, directId, 'before')).status)).toBe(true);
-    if (teacherChatId) expect(refused((await send(sub.subject, teacherChatId, 'before')).status)).toBe(true);
+    expect(refused((await send(sub.subject, teacherChatId, 'before')).status)).toBe(true);
     expect(refused((await http(sub.subject, 'POST', '/calls', { conversationId: groupId })).status)).toBe(true);
   });
 
@@ -207,7 +209,7 @@ describe('the three moments, for every supervisor action', () => {
     // Messaging: the parent's group, the parent's private chat, her teacher's private chat, and a call.
     expect(ok((await send(sub.subject, groupId, 'from the substitute, group')).status)).toBe(true);
     expect(ok((await send(sub.subject, directId, 'from the substitute, private')).status)).toBe(true);
-    if (teacherChatId) expect(ok((await send(sub.subject, teacherChatId, 'from the substitute, teacher')).status)).toBe(true);
+    expect(ok((await send(sub.subject, teacherChatId, 'from the substitute, teacher')).status)).toBe(true);
     expect(ok((await http(sub.subject, 'POST', '/calls', { conversationId: groupId })).status)).toBe(true);
   });
 
@@ -236,7 +238,7 @@ describe('the three moments, for every supervisor action', () => {
     expect(JSON.stringify((await http(sub.subject, 'GET', '/learners')).json)).not.toContain(child.id);
     expect(refused((await send(sub.subject, groupId, 'after')).status)).toBe(true);
     expect(refused((await send(sub.subject, directId, 'after')).status)).toBe(true);
-    if (teacherChatId) expect(refused((await send(sub.subject, teacherChatId, 'after')).status)).toBe(true);
+    expect(refused((await send(sub.subject, teacherChatId, 'after')).status)).toBe(true);
     expect(refused((await http(sub.subject, 'POST', '/calls', { conversationId: groupId })).status)).toBe(true);
     // The primary herself never lost any of it.
     expect(ok((await http(primary.subject, 'GET', `/lessons/${later}`)).status)).toBe(true);
@@ -315,5 +317,74 @@ describe('staff-side attribution (DEC-26)', () => {
   it('the teacher of the chat keeps sentBy (DEC-22) but gets no attribution field', async () => {
     const rows = await thread(teacher.subject, groupId);
     if (rows.length) for (const r of rows) expect(r).not.toHaveProperty('attribution');
+  });
+});
+
+/**
+ * DEC-26 -- ANY NEW MESSAGE LIFTS ITS CHAT TO THE TOP OF THE LIST, in groups, private chats and teacher chats, for every role, and the
+ * order is the server's: it survives a refresh and a fresh login because it is stored (chat.conversation.last_activity_at), not computed
+ * by the screen. The clients (Admin Web, Flutter) sort by that same time; their own tests prove the sort.
+ */
+describe('the chat list order (DEC-26)', () => {
+  let groupId: string;
+  let directId: string;
+  let teacherChatId: string;
+
+  const order = async (who: string) => {
+    const list = await http(who, 'GET', '/conversations');
+    return ((list.json.conversations ?? list.json) as Array<{ id: string }>).map((c) => c.id);
+  };
+  const firstOf = async (who: string) => (await order(who))[0];
+  const tick = () => new Promise((r) => setTimeout(r, 15));
+
+  beforeAll(async () => {
+    groupId = family.groups.find((x) => x.supervisorId === primary.id)!.conversationId;
+    directId = family.directs.find((x) => x.supervisorId === primary.id)!.conversationId;
+    teacherChatId = primaryTeacherChat;
+  });
+
+  it('a new message in the private chat puts it first for the parent and the supervisor; the next one in the group puts the group first', async () => {
+    expect((await send(family.parent.subject, directId, 'private one')).status).toBeLessThan(300);
+    await tick();
+    expect(await firstOf(family.parent.subject)).toBe(directId);
+    expect(await firstOf(primary.subject)).toBe(directId);
+
+    expect((await send(primary.subject, groupId, 'group one')).status).toBeLessThan(300);
+    await tick();
+    expect(await firstOf(family.parent.subject)).toBe(groupId);
+    expect(await firstOf(primary.subject)).toBe(groupId);
+    expect(await firstOf(teacher.subject)).toBe(groupId);
+
+    expect((await send(family.parent.subject, directId, 'private two')).status).toBeLessThan(300);
+    await tick();
+    expect(await firstOf(family.parent.subject)).toBe(directId);
+    expect(await firstOf(primary.subject)).toBe(directId);
+  });
+
+  it('a new message in the supervisor-teacher chat leads for both of them', async () => {
+    expect((await send(teacher.subject, teacherChatId, 'a question for the supervisor')).status).toBeLessThan(300);
+    await tick();
+    expect(await firstOf(teacher.subject)).toBe(teacherChatId);
+    expect(await firstOf(primary.subject)).toBe(teacherChatId);
+  });
+
+  it('the super admin and the operations manager see it too, and a re-login gives the very same order', async () => {
+    for (const who of [m.superAdmin.subject, m.operationsManager.subject, primary.subject, teacher.subject, family.parent.subject]) {
+      const before = await order(who);
+      tokens.delete(who); // a fresh login
+      const after = await order(who);
+      expect(after).toEqual(before);
+    }
+    expect(await firstOf(primary.subject)).toBe(teacherChatId);
+  });
+
+  it('a covering substitute\'s message lifts the chat for the family as well, exactly like the primary\'s', async () => {
+    const start = await http(m.operationsManager.subject, 'POST', '/org/shift-handovers', { primaryStaffId: primary.id, substituteStaffId: sub.id, reason: 'order' });
+    const id = start.json.handover?.id ?? start.json.id;
+    expect((await send(sub.subject, groupId, 'from the substitute')).status).toBeLessThan(300);
+    await tick();
+    expect(await firstOf(family.parent.subject)).toBe(groupId);
+    expect(await firstOf(primary.subject)).toBe(groupId);
+    await http(primary.subject, 'POST', `/org/shift-handovers/${id}/end`);
   });
 });
