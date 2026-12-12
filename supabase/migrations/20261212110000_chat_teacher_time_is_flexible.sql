@@ -15,7 +15,7 @@
 -- The working-hours tables (chat.teacher_availability, its archive, chat.teacher_work_pattern, chat.teacher_day_off)
 -- keep their rows, readable for reporting; nothing here depends on them.
 -- No table, column, constraint or data changes. Idempotent (create or replace).
--- Rollback: db/rollback/20261212100000_chat_teacher_time_is_flexible.down.sql restores the 20261207130000 bodies.
+-- Rollback: db/rollback/20261212110000_chat_teacher_time_is_flexible.down.sql restores the 20261207130000 bodies.
 
 create or replace function chat.teacher_bookable_windows(p_teacher uuid)
 returns table (weekday smallint, start_minute integer, end_minute integer, timezone text, source text)

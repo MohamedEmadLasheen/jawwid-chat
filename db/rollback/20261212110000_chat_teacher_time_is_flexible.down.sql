@@ -1,4 +1,4 @@
--- Rollback of 20261212100000_chat_teacher_time_is_flexible.sql.
+-- Rollback of 20261212110000_chat_teacher_time_is_flexible.sql.
 -- Restores the bodies of 20261207130000_chat_teacher_bookable_hours.sql VERBATIM: availability windows (else an
 -- in-force work pattern) bound the bookable times again, and a day off closes its day. Nothing was stored.
 -- Run it ONLY after the API of this change is rolled back too.

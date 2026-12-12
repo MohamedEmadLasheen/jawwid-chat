@@ -130,9 +130,9 @@ bookable at every free time.
   (Teachers -> Schedules) are removed, with `POST /teachers/me/availability` and `POST /teachers/:id/availability`.
 - `chat.teacher_availability`, its archive, `chat.teacher_work_pattern` and `chat.teacher_day_off` keep their rows and stay
   readable (`GET /teachers/:id/availability`, the calendar and statistics capacity); **nothing books against them**.
-- Migration `20261212100000_chat_teacher_time_is_flexible.sql`: `chat.teacher_bookable_windows` = every day, all day, in the
+- Migration `20261212110000_chat_teacher_time_is_flexible.sql`: `chat.teacher_bookable_windows` = every day, all day, in the
   zone of the teacher's latest work pattern else the academy's; `chat.teacher_free_slots` no longer skips a day off.
-  Rollback: `db/rollback/20261212100000_chat_teacher_time_is_flexible.down.sql`.
+  Rollback: `db/rollback/20261212110000_chat_teacher_time_is_flexible.down.sql`.
 - A trial's time rule lives in `apps/api/src/lessons/trial-times.ts` (overlap with another lesson, or the past -- nothing
   else); `GET /trials/slots?teacherId&durationMinutes&from&days` returns every day with the lessons that close times.
 - Tests: `apps/api/test/integration/trial-stage.spec.ts`, `lessons-scheduling.spec.ts`, `persona-journeys-e2e.spec.ts`;
