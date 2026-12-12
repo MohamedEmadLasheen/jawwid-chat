@@ -1,7 +1,7 @@
 name: jawwid_chat
 description: Jawwid Chat — the parent and teacher mobile application for the Jawwid Quran and Arabic academy.
 publish_to: none
-version: 0.1.0+1
+version: 1.0.0+5
 
 environment:
   sdk: ^3.13.0
