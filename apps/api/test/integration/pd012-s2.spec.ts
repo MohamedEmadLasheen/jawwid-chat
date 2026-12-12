@@ -26,7 +26,7 @@ import { TrialService } from '../../src/lessons/trial.service';
 import { NewStudentsService } from '../../src/new-students/new-students.service';
 import { TrialGroupService } from '../../src/lessons/trial-group.service';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -76,7 +76,7 @@ async function lesson(ms: number): Promise<string> {
 /** A violation the database records: the teacher apologises for a lesson tomorrow-ish. */
 async function apology(): Promise<string> {
   const id = await lesson(3 * HOUR);
-  await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+  await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
   return (await g.prisma.teacherViolation.findFirstOrThrow({ where: { lessonId: id } })).id;
 }
 
@@ -158,7 +158,7 @@ beforeEach(async () => {
 describe('1. what is a violation', () => {
   it('the teacher\'s apology and absence are recorded by the database; the academy\'s cancellation is not', async () => {
     const apologised = await lesson(3 * HOUR);
-    await lessons.teacherApology(s.teacherId, apologised, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised, { reason: 'ill' });
     const missed = await lesson(-2 * HOUR);
     await lessons.teacherNoShow(tsupId, missed, { note: 'did not join' });
     const cancelled = await lesson(5 * HOUR);

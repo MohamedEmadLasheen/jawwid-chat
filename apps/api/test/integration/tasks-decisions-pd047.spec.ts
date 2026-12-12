@@ -33,6 +33,7 @@ import { LessonRecordService } from '../../src/lessons/lesson-record.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { TaskService } from '../../src/tasks/task.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(120_000);
 
@@ -124,8 +125,8 @@ async function owedLesson(cause: 'teacher' | 'student' = 'teacher'): Promise<str
   lessonsMade += 1;
   const start = (40 + 3 * lessonsMade) * HOUR;
   const id = (await lessons.schedule(tsup, { learnerId: s.learnerId, startsAt: at(start), endsAt: at(start + HOUR / 2) })).id;
-  if (cause === 'teacher') await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
-  else await lessons.apology(s.parentId, id, { reason: 'travel' });
+  if (cause === 'teacher') await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
+  else await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'travel' });
   return id;
 }
 async function code(p: Promise<unknown>): Promise<string> {
@@ -355,7 +356,7 @@ describe('a lesson that owes a make-up', () => {
     await tasks.sweep();
     const first = (await taskFor(`makeup_owed:${lesson}`)) as string;
     const booked = await book(s.teacherId, lesson);
-    await lessons.teacherApology(s.teacherId, booked.id, { reason: 'ill again' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, booked.id, { reason: 'ill again' });
     await tasks.sweep();
     expect(await stateOf(first)).toMatchObject({ state: 'completed' });
     expect(await stateOf((await taskFor(`makeup_owed:${booked.id}`)) as string)).toMatchObject({ state: 'open', source_state: 'pending' });
@@ -418,7 +419,7 @@ describe('a lesson that owes a make-up', () => {
     const lesson = await owedLesson();
     await tasks.sweep();
     const first = await book(s.teacherId, lesson);
-    await lessons.teacherApology(s.teacherId, first.id, { reason: 'ill again' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, first.id, { reason: 'ill again' });
     await tasks.sweep();
     const second = (await taskFor(`makeup_owed:${first.id}`)) as string;
     expect(await stateOf(second)).toMatchObject({ state: 'open', source_state: 'pending' });

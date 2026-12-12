@@ -21,6 +21,7 @@ import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { SupervisionService } from '../../src/lessons/supervision.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -302,7 +303,7 @@ describe('4. Teacher Supervision', () => {
       .toBe(CommErrorCode.VALIDATION);
     await supervision.addEntry(tsupId, s.teacherId, { kind: 'monthly_comment', body: 'good month', period: '2026-10' });
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(2 * DAY), endsAt: at(2 * DAY + HOUR / 2) })).id;
-    await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
 
     const bonus = await supervision.bonus(tsupId, s.teacherId, { reason: 'every report on time in October' });
     const conv = await g.prisma.conversation.findUniqueOrThrow({ where: { id: bonus.conversationId } });

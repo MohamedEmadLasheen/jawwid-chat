@@ -665,7 +665,8 @@ void main() {
     });
 
     Widget scheduleApp(_RecordingLessons repo) => ProviderScope(
-          overrides: [lessonRepositoryProvider.overrideWithValue(repo)],
+          // PD-70: the sheet asks who is filing (a teacher's apology is a request); this is the teacher's Schedule.
+          overrides: [lessonRepositoryProvider.overrideWithValue(repo), currentRoleProvider.overrideWithValue(UserRole.teacher)],
           child: MaterialApp(
             locale: const Locale('en'),
             theme: JawwidTheme.light(isArabic: false),
