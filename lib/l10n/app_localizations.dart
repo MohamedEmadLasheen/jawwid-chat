@@ -5173,12 +5173,6 @@ abstract class L10n {
   /// **'Forgot your password?'**
   String get recoveryOpen;
 
-  /// TEACHER-023: under the parents' recovery link on the sign-in screen; self-service recovery is for parents only.
-  ///
-  /// In en, this message translates to:
-  /// **'Teachers and staff: your supervisor sends you a code. Tap “First time? Set up your account” to use it, or “Forgot your password?” if you have signed in before.'**
-  String get signInStaffResetHint;
-
   /// TEACHER-023: Settings row and screen title.
   ///
   /// In en, this message translates to:
@@ -9865,11 +9859,11 @@ abstract class L10n {
   /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
 
-  /// No description provided for @signupParentTicksHint.
+  /// Above the family-document boxes on the first-time form; count is how many documents the server lists.
   ///
   /// In en, this message translates to:
-  /// **'Parents only: tick both boxes. Teachers and staff leave them empty.'**
-  String get signupParentTicksHint;
+  /// **'Parents only: {count, plural, =1{tick the box} =2{tick both boxes} other{tick all the boxes}}. Teachers and staff tick nothing.'**
+  String signupParentTicksHint(int count);
 
   /// No description provided for @conversationObservedTag.
   ///

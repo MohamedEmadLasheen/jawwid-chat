@@ -206,12 +206,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       onPressed: isBusy ? null : _openSignup,
                       child: Text(l10n.signupOpen),
                     ),
-                    Text(
-                      l10n.signInStaffResetHint,
-                      key: const ValueKey('staff-reset-hint'),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                     // PD-56: the privacy policy and the terms, before anyone signs in.
                     const LegalLinksRow(),
                   ],

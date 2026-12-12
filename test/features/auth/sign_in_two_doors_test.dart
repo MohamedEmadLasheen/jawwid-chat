@@ -180,9 +180,8 @@ void main() {
       final firstY = tester.getTopLeft(find.text(l10n.signupOpen)).dy;
       expect(forgotY, greaterThan(signInY));
       expect(firstY, greaterThan(forgotY));
-      // Everything else on the screen is still there.
-      expect(find.byKey(const ValueKey('staff-reset-hint')), findsOneWidget);
-      expect(find.text(l10n.signInStaffResetHint), findsOneWidget);
+      // The two buttons say what they are: no hint paragraph under them.
+      expect(find.byKey(const ValueKey('staff-reset-hint')), findsNothing);
     });
   }
 
@@ -243,12 +242,24 @@ void main() {
     await tester.pumpWidget(_app(overrides(signup: signup, reset: reset)));
     await tester.tap(find.byKey(const ValueKey('parent-signup-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Parents only: tick both boxes. Teachers and staff leave them empty.'), findsOneWidget);
+    expect(find.text('Parents only: tick both boxes. Teachers and staff tick nothing.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-legal-terms_family')), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-legal-code_of_conduct')), findsOneWidget);
 
     await fillAndSubmit(tester, email: 'teacher@example.test', code: '735201', password: 'teacher-pass');
     expect(signup.verified, isEmpty, reason: 'no parent sign-up without the parent\'s ticks');
     expect(reset.completed, ['teacher@example.test 735201 teacher-pass']);
     expect(signIns, ['teacher@example.test teacher-pass']);
+  });
+
+  testWidgets('the line above the boxes matches what is shown: one document, one box, "tick the box"', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(_app(overrides(signup: _Signup(legal: const [_terms]))));
+    await tester.tap(find.byKey(const ValueKey('parent-signup-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Parents only: tick the box. Teachers and staff tick nothing.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-legal-terms_family')), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-legal-code_of_conduct')), findsNothing);
   });
 
   testWidgets('a parent who forgot the boxes: nothing signs in and the form stays', (tester) async {

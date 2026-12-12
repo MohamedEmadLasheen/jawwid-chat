@@ -2948,10 +2948,6 @@ class L10nEn extends L10n {
   String get recoveryOpen => 'Forgot your password?';
 
   @override
-  String get signInStaffResetHint =>
-      'Teachers and staff: your supervisor sends you a code. Tap “First time? Set up your account” to use it, or “Forgot your password?” if you have signed in before.';
-
-  @override
   String get changePasswordTitle => 'Change password';
 
   @override
@@ -5765,8 +5761,16 @@ class L10nEn extends L10n {
       'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
 
   @override
-  String get signupParentTicksHint =>
-      'Parents only: tick both boxes. Teachers and staff leave them empty.';
+  String signupParentTicksHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tick all the boxes',
+      two: 'tick both boxes',
+      one: 'tick the box',
+    );
+    return 'Parents only: $_temp0. Teachers and staff tick nothing.';
+  }
 
   @override
   String get conversationObservedTag =>

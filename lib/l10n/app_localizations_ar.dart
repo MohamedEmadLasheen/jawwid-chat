@@ -2995,10 +2995,6 @@ class L10nAr extends L10n {
   String get recoveryOpen => 'نسيت كلمة المرور؟';
 
   @override
-  String get signInStaffResetHint =>
-      'المعلمون والموظفون: يرسل لك مشرفك رمزًا. اضغط «أول مرة؟ جهّز حسابك» لاستخدامه، أو «نسيت كلمة المرور؟» إن كنت قد سجّلت الدخول من قبل.';
-
-  @override
   String get changePasswordTitle => 'تغيير كلمة المرور';
 
   @override
@@ -5859,8 +5855,16 @@ class L10nAr extends L10n {
       'إذا كان هناك رمز ولي أمر بانتظار هذا البريد فقد صدر رمز جديد، ويصلك بالبريد أو من مشرفك. المعلمون والموظفون: اطلبوا رمزًا جديدًا من مشرفكم.';
 
   @override
-  String get signupParentTicksHint =>
-      'لأولياء الأمور فقط: ضعوا علامة على المربعين. المعلمون والموظفون يتركونهما فارغين.';
+  String signupParentTicksHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ضعوا علامة على كل المربعات',
+      two: 'ضعوا علامة على المربعين',
+      one: 'ضعوا علامة على المربع',
+    );
+    return 'لأولياء الأمور فقط: $_temp0. المعلمون والموظفون لا يضعون علامة.';
+  }
 
   @override
   String get conversationObservedTag =>
