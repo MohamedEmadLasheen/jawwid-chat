@@ -4,6 +4,7 @@
  * count, the make-up and the cards are the existing ones); rejected, the lesson stays as it was. The requester reads where it
  * stands, and is warned when approving would make it the apology that counts (the third, with an allowance of 2).
  */
+import { setTeacherZone } from '../support/teacher-time';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
@@ -151,11 +152,8 @@ describe('the cast and the weekly schedules (real data, two time zones)', () => 
     kids = picks.map((c) => ({ ...c, parent: parentOf(c.id) }));
     expect(new Set(kids.map((k) => k.id)).size).toBe(3);
     for (const [i, t] of teachers.entries()) {
-      const set = await http(sup, 'POST', `/teachers/${t.id}/availability`, {
-        timezone: i === 0 ? ZONE.A : ZONE.B,
-        windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-      });
-      expect(set.status).toBe(201);
+      // A teacher's time is flexible (2026-12-12); only her zone is set, as a work pattern.
+      await setTeacherZone(g.prisma, t.id, supId, i === 0 ? ZONE.A : ZONE.B);
     }
     for (const k of kids) {
       await g.prisma.learnerSubscription.create({
