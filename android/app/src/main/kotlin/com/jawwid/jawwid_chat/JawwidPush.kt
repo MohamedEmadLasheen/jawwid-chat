@@ -73,7 +73,13 @@ object JawwidPush {
 
     /** The first ringtone channel: its sound was fixed at creation to one resolved ringtone file, see [ensureChannels]. */
     private const val LEGACY_CHANNEL_CALLS_RING_V1 = "jawwid_calls_ring"
-    const val CHANNEL_MESSAGES = "jawwid_messages"
+    /**
+     * HIGH importance (heads-up) so a message shows on screen while the phone is unlocked and another app is in front;
+     * a DEFAULT channel only adds a status-bar icon, which reads as "nothing arrived". A channel's importance cannot be
+     * raised once created, hence a new id and the old one deleted ([LEGACY_CHANNEL_MESSAGES]).
+     */
+    const val CHANNEL_MESSAGES = "jawwid_messages_v2"
+    private const val LEGACY_CHANNEL_MESSAGES = "jawwid_messages"
 
     const val ACTION_ANSWER = "com.jawwid.jawwid_chat.ANSWER_CALL"
     const val ACTION_DECLINE = "com.jawwid.jawwid_chat.DECLINE_CALL"
@@ -148,6 +154,7 @@ object JawwidPush {
         // deleting it is what lets the ring below take effect on an upgraded install.
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS_RING_V1)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_MESSAGES)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_calls_description)
@@ -174,7 +181,7 @@ object JawwidPush {
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CHANNEL_MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_messages_description)
             },
         )
