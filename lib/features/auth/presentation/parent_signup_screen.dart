@@ -326,10 +326,6 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
                     ),
                     // PD-58: one required box per document (the family terms, the Code of
                     // Conduct), each opening its page. Separate from the PD-48 box below.
-                    if ((_legal ?? const <LegalDocument>[]).isNotEmpty) ...[
-                      const SizedBox(height: Spacing.spacing4),
-                      Text(l10n.signupParentTicksHint((_legal ?? const <LegalDocument>[]).length), key: const ValueKey('signup-ticks-hint'), style: theme.textTheme.bodySmall),
-                    ],
                     for (final doc in _legal ?? const <LegalDocument>[]) ...[
                       const SizedBox(height: Spacing.spacing4),
                       LegalDocumentTile(

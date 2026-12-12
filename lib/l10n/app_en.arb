@@ -3778,8 +3778,6 @@
   "notificationSettingsOsNote": "Your phone has the last word: if notifications are off for Jawwid in your phone's Settings, none of these reach you, whatever is chosen here. Open Settings > Notifications > Jawwid on your phone.",
   "signupOneScreenIntro": "Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.",
   "signupCodeResent": "If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.",
-  "signupParentTicksHint": "Parents only: {count, plural, =1{tick the box} =2{tick both boxes} other{tick all the boxes}}. Teachers and staff tick nothing.",
-  "@signupParentTicksHint": {"description": "Above the family-document boxes on the first-time form; count is how many documents the server lists.", "placeholders": {"count": {"type": "int"}}},
   "conversationObservedTag": "Read only · someone else's private chat",
   "conversationObservedBanner": "You are reading this private chat. It is not yours: only its two members can write in it.",
   "messageNotMember": "Not sent: only the members of this private chat can write in it",

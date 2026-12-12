@@ -9859,12 +9859,6 @@ abstract class L10n {
   /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
 
-  /// Above the family-document boxes on the first-time form; count is how many documents the server lists.
-  ///
-  /// In en, this message translates to:
-  /// **'Parents only: {count, plural, =1{tick the box} =2{tick both boxes} other{tick all the boxes}}. Teachers and staff tick nothing.'**
-  String signupParentTicksHint(int count);
-
   /// No description provided for @conversationObservedTag.
   ///
   /// In en, this message translates to:

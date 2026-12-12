@@ -5761,18 +5761,6 @@ class L10nEn extends L10n {
       'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
 
   @override
-  String signupParentTicksHint(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'tick all the boxes',
-      two: 'tick both boxes',
-      one: 'tick the box',
-    );
-    return 'Parents only: $_temp0. Teachers and staff tick nothing.';
-  }
-
-  @override
   String get conversationObservedTag =>
       'Read only · someone else\'s private chat';
 

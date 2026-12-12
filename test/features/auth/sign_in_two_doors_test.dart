@@ -242,7 +242,7 @@ void main() {
     await tester.pumpWidget(_app(overrides(signup: signup, reset: reset)));
     await tester.tap(find.byKey(const ValueKey('parent-signup-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Parents only: tick both boxes. Teachers and staff tick nothing.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-ticks-hint')), findsNothing, reason: 'no instruction line above the boxes');
     expect(find.byKey(const ValueKey('signup-legal-terms_family')), findsOneWidget);
     expect(find.byKey(const ValueKey('signup-legal-code_of_conduct')), findsOneWidget);
 
@@ -252,12 +252,12 @@ void main() {
     expect(signIns, ['teacher@example.test teacher-pass']);
   });
 
-  testWidgets('the line above the boxes matches what is shown: one document, one box, "tick the box"', (tester) async {
+  testWidgets('one document listed: one box and its label, with no instruction line above it', (tester) async {
     phone(tester);
     await tester.pumpWidget(_app(overrides(signup: _Signup(legal: const [_terms]))));
     await tester.tap(find.byKey(const ValueKey('parent-signup-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Parents only: tick the box. Teachers and staff tick nothing.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-ticks-hint')), findsNothing);
     expect(find.byKey(const ValueKey('signup-legal-terms_family')), findsOneWidget);
     expect(find.byKey(const ValueKey('signup-legal-code_of_conduct')), findsNothing);
   });
