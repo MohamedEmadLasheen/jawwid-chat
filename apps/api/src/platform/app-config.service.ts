@@ -78,6 +78,13 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    * Mentions are exempt. Every message is in the Notification Center regardless.
    */
   'notification.chat.pushes_per_hour': 6,
+  /**
+   * 2026-12-12 (owner): a person-to-person chat (direct, student group, family group, official) notifies PROMPTLY. A burst
+   * of messages is grouped only within this many seconds, and the hourly cap does not apply (0 = no cap). Other chat
+   * types (a class group, staff rooms) keep the two keys above. A push is never dropped either way.
+   */
+  'notification.chat.prompt_coalesce_seconds': 5,
+  'notification.chat.prompt_pushes_per_hour': 0,
   'notification.quiet_hours.default_start_minute': 1320,
   'notification.quiet_hours.default_end_minute': 480,
   /** PD-34 (proposed: 6): pushes an hour per person in a rate-limited category before the rest go to the Center only. 0 = no cap. */

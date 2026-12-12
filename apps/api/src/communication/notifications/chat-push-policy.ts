@@ -107,3 +107,24 @@ export function heldKeep(chats: HeldChats, allowed: (conversationId: string) => 
 export function heldTemplate(chats: HeldChats): 'new_message' | 'new_messages_summary' {
   return heldCount(chats) <= 1 ? 'new_message' : 'new_messages_summary';
 }
+
+/**
+ * 2026-12-12 (owner): the chat types a person talks to a person in. A message in one of these notifies promptly (a few
+ * seconds of grouping, no hourly cap); every other type keeps the PD-34 amendment's window and cap.
+ */
+const PROMPT_CHAT_TYPES: ReadonlySet<string> = new Set(['direct', 'student_group', 'family_group', 'official']);
+
+export interface ChatPushLimits {
+  windowMs: number;
+  /** 0 = no cap. */
+  capPerHour: number;
+}
+
+export function chatPushLimits(
+  conversationType: string,
+  cfg: { windowSeconds: number; capPerHour: number; promptWindowSeconds: number; promptCapPerHour: number },
+): ChatPushLimits {
+  return PROMPT_CHAT_TYPES.has(conversationType)
+    ? { windowMs: cfg.promptWindowSeconds * 1000, capPerHour: cfg.promptCapPerHour }
+    : { windowMs: cfg.windowSeconds * 1000, capPerHour: cfg.capPerHour };
+}
