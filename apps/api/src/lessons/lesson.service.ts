@@ -34,6 +34,7 @@ import { COVERED_TOPICS, NEXT_TASKS } from './report-vocab';
 import { lessonPosition } from '../billing/subscription-reads';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform/teacher-scope';
+import { StaffAccessBasis } from '../platform/staff-scope';
 import { LessonWriter, changeOfOutcome } from './lesson-writer';
 import { ReportMaterials, hasMaterials, parseReportMaterials, type CardPractice, type ReportMaterialsInput } from '../materials/report-materials';
 
@@ -621,7 +622,11 @@ export class LessonService {
     // reader who is not a member (staff in scope) still gets none to act on.
     const read = await this.conversations.canReadResolved(actor, conv, membership);
     if (!read.allowed) throw new CommError(read.code, read.reason);
-    if (!membership || conv.archivedAt) return { tickets: [] };
+    // PD-70: the primary is seated in her families' chats; the substitute who holds her handover reads them through the handover
+    // (basis 'handover', read live) and is given the same cards -- otherwise the apology, teacher apology, late excuse and make-up
+    // cards never appear for her. Any other reader who is not a member (the super admin, a manager) still gets none to act on.
+    const covering = actor.kind === ActorKind.STAFF && (await this.conversations.staffAccess(actor, conv)) === StaffAccessBasis.HANDOVER;
+    if ((!membership && !covering) || conv.archivedAt) return { tickets: [] };
     const learnerIds = await this.learnersOf(conv);
     if (learnerIds.length === 0) return { tickets: [] };
     const now = new Date();
