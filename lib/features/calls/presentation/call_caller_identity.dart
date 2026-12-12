@@ -20,12 +20,14 @@ String? callRoleLabel(L10n l10n, String? role) => switch (role) {
 
 /// Who is calling, on the incoming-call screen.
 ///
-/// TWO LAYOUTS, chosen by what the SERVER said, never by a name:
+/// ONE LAYOUT for every incoming call, on both phones, whether the app was open, in the background or closed (owner,
+/// 2026-12-12): the academy's circular logo, "Jawwid Academy", and under it a pill with the caller's initial, her name
+/// and her role once the server has told the app who is calling. Never a "?" avatar: a call that arrives before its
+/// identity (a cold start from the notification) still shows the logo and the academy's name.
 ///
-///  * the official academy account -- the academy's circular logo, "Jawwid Academy" with the verified check beside it,
-///    and under it a pill with the caller's initial, her name and her role;
-///  * anybody else (staff, a substitute, a teacher) -- her own avatar, her own name and her own role. No check. A
-///    substitute is shown as herself because her voice is audible: the PD-61 message mask does not apply to a call.
+/// The verified check is the SERVER's word, never the layout's: it is drawn only for the official academy account
+/// (`peerOfficialAcademy`). A substitute or any other caller appears as herself in the pill -- her voice is audible, so
+/// the PD-61 message mask does not apply to a call -- under the academy's name, without the check.
 class CallCallerIdentity extends ConsumerWidget {
   const CallCallerIdentity({super.key, required this.state});
 
@@ -38,31 +40,6 @@ class CallCallerIdentity extends ConsumerWidget {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
     final role = callRoleLabel(l10n, state.peerRole);
-
-    if (!state.peerOfficialAcademy) {
-      return Column(
-        children: [
-          JawwidAvatar(displayName: name, size: _avatar),
-          const SizedBox(height: Spacing.spacing6),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: CallPalette.foreground,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (role != null) ...[
-            const SizedBox(height: Spacing.spacing2),
-            Text(
-              role,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: CallPalette.muted),
-            ),
-          ],
-        ],
-      );
-    }
 
     return Column(
       children: [
@@ -92,8 +69,11 @@ class CallCallerIdentity extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: Spacing.spacing2),
-                const OfficialAcademyCheck(),
+                // The check is the server's word, never the layout's: only the official academy account carries it.
+                if (state.peerOfficialAcademy) ...[
+                  const SizedBox(width: Spacing.spacing2),
+                  const OfficialAcademyCheck(),
+                ],
               ],
             ),
           ),

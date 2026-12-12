@@ -49,6 +49,18 @@ object PushPayload {
             if (ok) key to v else null
         }.toMap()
 
+    /**
+     * The call card's caller line, the SAME one the iPhone card shows (CallCardText.callerLine): "Name — Role" when the
+     * server put a name in the push, null when it did not. The server includes a name only for a recipient who turned
+     * lock-screen names on, so null is the normal, private default and the card then carries the academy alone.
+     */
+    fun callerLine(data: Map<String, String>): String? {
+        val name = data["callerDisplayName"]?.trim()?.take(80).orEmpty()
+        if (name.isEmpty()) return null
+        val role = data["callerRole"]?.trim()?.take(40).orEmpty()
+        return if (role.isEmpty()) name else "$name \u2014 $role"
+    }
+
     /** The banner's text: the server's rendered (generic) text, or the app's name. */
     fun title(data: Map<String, String>): String = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: "Jawwid"
 

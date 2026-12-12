@@ -535,13 +535,21 @@ void main() {
       expect(find.textContaining('Chat Audio'), findsNothing);
     });
 
-    testWidgets('a group call from anybody else is unchanged: the plain avatar and name, "Group call", no check', (tester) async {
+    testWidgets('a group call from anybody else shows the same academy face, the caller in the pill, "Group call", no check', (tester) async {
       await ring(tester, name: 'Jawwid Management', role: 'super_admin', isGroup: true);
       final l10n = await L10n.delegate.load(const Locale('en'));
-      expect(find.text('Jawwid Management'), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Jawwid Management')), findsOneWidget);
       expect(find.text(l10n.callGroup), findsOneWidget);
       expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
-      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
+    });
+
+    testWidgets('a call that arrives before its identity (a cold start) shows the logo and the academy name, never a "?"', (tester) async {
+      await ring(tester, name: '', role: null);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.text('Jawwid Academy'), findsOneWidget);
+      expect(find.text('?'), findsNothing);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
     });
 
     testWidgets('the logo is a true circle: a circular clip, never a rounded rectangle', (tester) async {
@@ -556,7 +564,6 @@ void main() {
     testWidgets('an unflagged staff caller never shows the check, even named "Jawwid Academy"', (tester) async {
       await ring(tester, name: 'Jawwid Academy', role: 'admin');
       expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
-      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
       expect(find.byType(OfficialAcademyCheck), findsNothing);
     });
 

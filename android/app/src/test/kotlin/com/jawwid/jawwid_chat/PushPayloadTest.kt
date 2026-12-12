@@ -88,4 +88,14 @@ class PushPayloadTest {
         assertFalse(PushPayload.isTrustedTap("", ""))
         assertFalse(PushPayload.isTrustedTap("s3cret", null))
     }
+
+    @Test
+    fun theCallCardsCallerLineIsTheSameAsTheIphoneCards() {
+        // "Name — Role" when the server named the caller; null (the academy alone) when it did not.
+        assertEquals("Maryam \u2014 Supervisor", PushPayload.callerLine(mapOf("callerDisplayName" to "Maryam", "callerRole" to "Supervisor")))
+        assertEquals("Maryam", PushPayload.callerLine(mapOf("callerDisplayName" to " Maryam ")))
+        assertNull(PushPayload.callerLine(mapOf("callerRole" to "Supervisor")))
+        assertNull(PushPayload.callerLine(mapOf("callerDisplayName" to "  ")))
+        assertNull(PushPayload.callerLine(emptyMap()))
+    }
 }

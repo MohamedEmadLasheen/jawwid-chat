@@ -133,7 +133,7 @@ object JawwidPush {
     fun show(context: Context, data: Map<String, String>) {
         ensureChannels(context)
         if (isCall(data)) {
-            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"])
+            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"], PushPayload.callerLine(data))
         } else {
             // PD-32: its own rule decides, in front or not -- chat stays quiet while the app
             // is open (already on screen), other kinds are drawn once (PushPayload.shouldDisplay).
@@ -197,7 +197,7 @@ object JawwidPush {
      */
     private fun ringtoneUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri = Settings.System.DEFAULT_RINGTONE_URI
 
-    private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
+    private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?, callerLine: String?) {
         // THE CARD NAMES THE ACADEMY, NEVER A PERSON (owner, 2026-12-09; the 2026-10-14 rule stands). `title` is the server's
         // generic call label -- "Jawwid Academy ✓" when the server says the caller is the official academy account, the
         // neutral label otherwise -- so nothing here can carry a caller's name. The check is drawn from the server's text,
@@ -228,7 +228,7 @@ object JawwidPush {
         val builder = NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(caller.name)
-            .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+            .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
             .apply { if (logo != null) setLargeIcon(logo) }
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -254,7 +254,7 @@ object JawwidPush {
                 NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
                     .setSmallIcon(R.drawable.ic_stat_jawwid)
                     .setContentTitle(label)
-                    .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+                    .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
                     .apply { if (logo != null) setLargeIcon(logo) }
                     .build(),
             )
