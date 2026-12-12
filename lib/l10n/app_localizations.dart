@@ -9757,78 +9757,6 @@ abstract class L10n {
   /// **'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.'**
   String get billingReviewModeTransferNotice;
 
-  /// No description provided for @myHoursTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'My working hours'**
-  String get myHoursTitle;
-
-  /// No description provided for @myHoursIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.'**
-  String get myHoursIntro;
-
-  /// No description provided for @myHoursEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.'**
-  String get myHoursEmpty;
-
-  /// No description provided for @myHoursZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Times are in {zone}.'**
-  String myHoursZone(String zone);
-
-  /// No description provided for @myHoursAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add hours'**
-  String get myHoursAdd;
-
-  /// No description provided for @myHoursRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get myHoursRemove;
-
-  /// No description provided for @myHoursPickStart.
-  ///
-  /// In en, this message translates to:
-  /// **'From'**
-  String get myHoursPickStart;
-
-  /// No description provided for @myHoursPickEnd.
-  ///
-  /// In en, this message translates to:
-  /// **'Until'**
-  String get myHoursPickEnd;
-
-  /// No description provided for @myHoursSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save my hours'**
-  String get myHoursSave;
-
-  /// No description provided for @myHoursSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Your working hours are saved.'**
-  String get myHoursSaved;
-
-  /// No description provided for @myHoursEndAfterStart.
-  ///
-  /// In en, this message translates to:
-  /// **'The end must be after the start.'**
-  String get myHoursEndAfterStart;
-
-  /// No description provided for @myHoursOverlap.
-  ///
-  /// In en, this message translates to:
-  /// **'Two of your hours overlap on the same day.'**
-  String get myHoursOverlap;
-
   /// No description provided for @chatUnavailable.
   ///
   /// In en, this message translates to:
@@ -9892,7 +9820,7 @@ abstract class L10n {
   /// No description provided for @groupChildRequestedWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.'**
+  /// **'Requested at registration. They are confirmed as soon as a time is free with the teacher.'**
   String get groupChildRequestedWaiting;
 
   /// No description provided for @notificationSettingsOpenPhone.

@@ -57,8 +57,8 @@ const S: Record<string, Pair> = {
   },
   signedUp: { en: 'Signed up', ar: 'أنشأ حسابه' },
   timesNotSet: {
-    en: 'Assigned. Some weekly lesson times could not be set yet. They are saved, and are set automatically as soon as the teacher has working hours that fit (or the Teachers department sets them in Schedules):',
-    ar: 'تم التعيين. تعذّر ضبط بعض مواعيد الحصص الأسبوعية الآن. هي محفوظة وستُضبط تلقائيًا فور أن يكون لدى المعلم ساعات عمل مناسبة (أو يضبطها قسم المعلمين من صفحة الجداول):',
+    en: 'Assigned. Some weekly lesson times could not be set yet. They are saved, and are set automatically as soon as a time is free with the teacher (or the Teachers department sets them in Schedules):',
+    ar: 'تم التعيين. تعذّر ضبط بعض مواعيد الحصص الأسبوعية الآن. هي محفوظة وستُضبط تلقائيًا فور أن يتوفر وقت خالٍ لدى المعلم (أو يضبطها قسم المعلمين من صفحة الجداول):',
   },
 }
 

@@ -1491,25 +1491,13 @@ export class LessonService {
   }
 
   /**
-   * TEACHER-API-002 / CHATSCHED-005: a lesson at a time a person chose (a
-   * one-off, a make-up, an agreed move) starts in the future and not on one of
-   * the teacher's days off -- an approved leave IS its days off (PD-12) -- in
-   * the teacher's own zone. The weekly schedule and the free-slot lists keep to
-   * both already.
+   * A lesson at a time a person chose (a one-off, a make-up, an agreed move) starts in the future. Nothing else about
+   * the teacher's time is checked here: a day off or working hours never close a time (owner, 2026-12-12); only
+   * another lesson of the teacher does, and the database's exclusion constraint refuses that.
    */
-  async assertOpenTime(teacherId: string, startsAt: Date, what: string, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
-    const [r] = await db.$queryRaw<Array<{ future: boolean; day_off: boolean }>>`
-      SELECT ${startsAt}::timestamptz > now() AS future,
-             EXISTS (
-               SELECT 1 FROM chat.teacher_day_off o
-                WHERE o.teacher_id = ${teacherId}::uuid
-                  AND o.day = (${startsAt}::timestamptz AT TIME ZONE coalesce(
-                        chat.teacher_zone(${teacherId}::uuid),
-                        (SELECT c.value #>> '{}' FROM chat.config c WHERE c.key = 'schedule.timezone'),
-                        'Africa/Cairo'))::date
-             ) AS day_off`;
+  async assertOpenTime(_teacherId: string, startsAt: Date, what: string, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
+    const [r] = await db.$queryRaw<Array<{ future: boolean }>>`SELECT ${startsAt}::timestamptz > now() AS future`;
     if (!r.future) throw stateError(`${what} is scheduled in the future`);
-    if (r.day_off) throw stateError('that is one of the teacher\'s days off; agree on another day');
   }
 
   async languageOf(lesson: { learner: { familyId: string } }): Promise<CardLanguage> {

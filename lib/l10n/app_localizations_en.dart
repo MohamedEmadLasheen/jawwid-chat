@@ -5702,46 +5702,6 @@ class L10nEn extends L10n {
       'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.';
 
   @override
-  String get myHoursTitle => 'My working hours';
-
-  @override
-  String get myHoursIntro =>
-      'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.';
-
-  @override
-  String get myHoursEmpty =>
-      'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'Times are in $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'Add hours';
-
-  @override
-  String get myHoursRemove => 'Remove';
-
-  @override
-  String get myHoursPickStart => 'From';
-
-  @override
-  String get myHoursPickEnd => 'Until';
-
-  @override
-  String get myHoursSave => 'Save my hours';
-
-  @override
-  String get myHoursSaved => 'Your working hours are saved.';
-
-  @override
-  String get myHoursEndAfterStart => 'The end must be after the start.';
-
-  @override
-  String get myHoursOverlap => 'Two of your hours overlap on the same day.';
-
-  @override
   String get chatUnavailable => 'That chat is no longer available.';
 
   @override
@@ -5782,7 +5742,7 @@ class L10nEn extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.';
+      'Requested at registration. They are confirmed as soon as a time is free with the teacher.';
 
   @override
   String get notificationSettingsOpenPhone =>

@@ -13,6 +13,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { StatsService } from '../../src/lessons/stats.service';
+import { recordHours, setTeacherZone } from '../support/teacher-time';
 import { buildGraph, seed, truncate, Scenario } from './harness';
 import { addLesson } from './lesson-fixture';
 
@@ -167,14 +168,11 @@ describe('the numbers', () => {
   });
 
   it('workload: available hours are the weekly windows over the month, minus days off', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: TZ,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '10:00', end: '12:00' })),
-    });
+    await recordHours(g.prisma, s.teacherId, tsupId, TZ, [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: 600, end: 720 })));
     await scheduling.addDayOff(tsupId, s.teacherId, { date: '2026-09-15', reason: 'leave' });
     const d = await stats.teacher(tsupId, s.teacherId, '2026-09');
     expect(d.workload.availableMinutes).toBe((30 - 1) * 120);
-    // No availability recorded: unknown, not zero.
+    // No hours on record: unknown, not zero.
     expect((await stats.teacher(tsupId, s.newTeacherId, '2026-09')).workload.availableMinutes).toBeNull();
   });
 });

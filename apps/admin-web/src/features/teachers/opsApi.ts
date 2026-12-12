@@ -110,7 +110,7 @@ export interface ScheduleOptions {
 }
 
 /** Why a picker is empty: the server says exactly, so staff never face a silent empty list. */
-export type NoTimesReason = 'no_teacher' | 'no_hours' | 'booked_up' | 'no_free_time' | 'locked'
+export type NoTimesReason = 'no_teacher' | 'booked_up' | 'no_free_time' | 'locked'
 
 export interface FreeSlots {
   durationMinutes: number
@@ -234,8 +234,6 @@ export const opsApi = {
   schedule: (body: { learnerId: string; startsAt: string; endsAt: string }, idempotencyKey?: string) =>
     api.post<LessonDto>('/lessons', body, idempotencyKey),
   availability: (teacherId: string) => api.get<Availability>(`/teachers/${id(teacherId)}/availability`),
-  setAvailability: (teacherId: string, body: { timezone: string; windows: Availability['windows'] }) =>
-    api.post<Availability>(`/teachers/${id(teacherId)}/availability`, body),
   addDayOff: (teacherId: string, body: { date: string; reason?: string }) =>
     api.post<Availability>(`/teachers/${id(teacherId)}/days-off`, body),
   removeDayOff: (teacherId: string, date: string) =>

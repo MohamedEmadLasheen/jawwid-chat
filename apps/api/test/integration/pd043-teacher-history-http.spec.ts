@@ -169,10 +169,6 @@ async function signedInTeacher(label: string) {
 
 /** A trial booked with the teacher (Sales books it), so the teacher has an open lesson and no student. */
 async function bookTrial(teacherId: string) {
-  await app.get(SchedulingService).setAvailability(m.teachersManager.id, teacherId, {
-    timezone: 'Africa/Cairo',
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
   const trials = app.get(TrialService);
   const prospect = await trials.createProspect(m.salesManager.id, { displayName: 'prospect_off', level: 'beginner' });
   const { slots } = await trials.slots(m.salesManager.id, teacherId, '30');

@@ -305,15 +305,11 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     expect(ok.json.outcome).toBe('student_apology');
   });
 
-  it('T2: the Teachers department sets availability; the parent books the make-up the teacher owes them', async () => {
+  it('T2: no working hours are needed; the parent books the make-up the teacher owes them', async () => {
     expect((await http(null, 'GET', `/teachers/${fam.child.teacherId}/availability`)).status).toBe(401);
-    const set = await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, {
-      timezone: 'Africa/Cairo',
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '08:00', end: '22:00' })),
-    });
-    expect(set.status).toBe(201);
-    expect((await http(fam.teacher, 'GET', '/teachers/me/availability')).json.timezone).toBe('Africa/Cairo');
-    expect((await http(fam.parent, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(403);
+    // Working hours cannot be written any more (2026-12-12): the route is gone, whoever asks, and nothing needs them.
+    expect((await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
+    expect((await http(fam.parent, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
 
     const id = await schedule(5 * 24 * 60 * MIN);
     expect((await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(201);

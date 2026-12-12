@@ -217,7 +217,7 @@ const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString()
 let ops: Person, opsSup: Person, teachersMgr: Person, teachersSup: Person, salesMgr: Person, salesMember: Person, marketingMgr: Person;
 let dept: { operations: string; teachers: string; sales: string; marketing: string };
 
-/** A teacher, created by the Teachers manager, who signs in and enters their OWN working hours (a lesson needs them). */
+/** A teacher, created by the Teachers manager, who signs in. No working hours are needed for a lesson or a trial. */
 async function newTeacher(label: string, hours: Array<{ weekday: number; start: string; end: string }> | null): Promise<Person> {
   const id = randomUUID();
   const address = email(label);
@@ -227,11 +227,8 @@ async function newTeacher(label: string, hours: Array<{ weekday: number; start: 
   expect(code).toMatch(/^[0-9]{6}$/);
   const teacher: Person = { label, email: address, password: PASSWORD, id };
   await firstLogin(teacher, code);
-  if (hours) {
-    const saved = await as(teacher, 'POST', '/teachers/me/availability', { timezone: 'Africa/Cairo', windows: hours });
-    expect({ label, status: saved.status, code: saved.code }).toEqual({ label, status: 201, code: undefined });
-    expect(saved.json.windows).toHaveLength(hours.length);
-  }
+  // Working hours are gone (owner, 2026-12-12): nothing is entered, and nothing depends on them. `hours` is ignored.
+  void hours;
   return teacher;
 }
 const ALL_WEEK = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '09:00', end: '21:00' }));
@@ -345,7 +342,7 @@ describe('0. the academy: the super admin names the managers; each manager build
 });
 
 describe('1. teachers, a man and a woman: from the account to a lesson and its report', () => {
-  it.each([['teacher-man'], ['teacher-woman']])('%s: created, signs in, enters their own hours, has bookable times', async (label) => {
+  it.each([['teacher-man'], ['teacher-woman']])('%s: created, signs in, has bookable times without entering any hours', async (label) => {
     const teacher = await newTeacher(label, ALL_WEEK);
     if (label === 'teacher-man') teacherMan = teacher;
     else teacherWoman = teacher;
@@ -353,19 +350,20 @@ describe('1. teachers, a man and a woman: from the account to a lesson and its r
     const slots = await as(salesMember, 'GET', `/trials/slots?teacherId=${teacher.id}&durationMinutes=30`);
     expect(slots.status).toBe(200);
     expect((slots.json.slots as string[]).length).toBeGreaterThan(0);
-    expect(slots.json.reason).toBeNull();
-    // The Teachers supervisor reads (and could change) them too.
-    expect((await as(teachersSup, 'GET', `/teachers/${teacher.id}/availability`)).json.windows).toHaveLength(7);
+    // The Teachers supervisor reads the (empty) hours record: nothing was entered, nothing was needed.
+    expect((await as(teachersSup, 'GET', `/teachers/${teacher.id}/availability`)).json.windows).toEqual([]);
   });
 
-  it('a teacher with NO hours gets a clear reason instead of a silent empty picker', async () => {
+  it('a teacher with NO hours is fully bookable: the picker offers every day and a trial is saved', async () => {
     const none = await newTeacher('teacher-no-hours', null);
     const slots = await as(salesMember, 'GET', `/trials/slots?teacherId=${none.id}&durationMinutes=30`);
-    expect(slots.json.slots).toEqual([]);
-    expect(slots.json.reason).toBe('no_hours');
-    // ... and the Teachers supervisor can enter them FOR the teacher: the picker fills.
-    expect((await as(teachersSup, 'POST', `/teachers/${none.id}/availability`, { timezone: 'Africa/Cairo', windows: ALL_WEEK })).status).toBe(201);
-    expect(((await as(salesMember, 'GET', `/trials/slots?teacherId=${none.id}&durationMinutes=30`)).json.slots as string[]).length).toBeGreaterThan(0);
+    expect(slots.status).toBe(200);
+    expect((slots.json.slots as string[]).length).toBeGreaterThan(0);
+    expect(slots.json.days).toHaveLength(14);
+    const booked = await as(salesMember, 'POST', '/trials', { students: [{ name: 'QA Trial no-hours' }], teacherId: none.id, startsAt: (slots.json.slots as string[])[5], durationMinutes: 30 });
+    expect({ status: booked.status, code: booked.code }).toEqual({ status: 201, code: undefined });
+    // The route that used to set hours is gone.
+    expect((await as(teachersSup, 'POST', `/teachers/${none.id}/availability`, { timezone: 'Africa/Cairo', windows: ALL_WEEK })).status).toBe(404);
   });
 
   it.each([['man'], ['woman']])('the %s teacher teaches a child: a lesson happens and the report is filed', async (who) => {
@@ -381,7 +379,7 @@ describe('2. parents: three children, two children, one child', () => {
     await familyJourney(`parent-${n}`, Array.from({ length: n }, (_, i) => `QA Kid ${n}-${i + 1}`), teacherMan);
   });
 
-  it('the weekly times typed at registration are kept when the teacher had no hours, and set when the hours arrive', async () => {
+  it('the weekly times typed at registration are set at once for a teacher with no hours', async () => {
     const lateTeacher = await newTeacher('teacher-late-hours', null);
     const parent = { name: 'QA parent-late', email: email('parent-late') };
     const intake = await as(opsSup, 'POST', '/family-intake', {
@@ -390,26 +388,10 @@ describe('2. parents: three children, two children, one child', () => {
     });
     expect(intake.status).toBe(201);
     const learnerId = intake.json.learnerIds[0] as string;
-    // The teacher had no hours: the time could not be set -- and was NOT lost.
-    expect(intake.json.schedules[0]).toMatchObject({ learnerId, set: false, kept: true });
-    expect(await g.prisma.learnerScheduleSlot.count({ where: { learnerId, validTo: null } })).toBe(0);
-    expect(await g.prisma.learnerRequestedTime.count({ where: { learnerId } })).toBe(1);
-    // The group's info says what was ASKED FOR ("requested"), never "no fixed times".
-    const group = await g.conversations.ensureStudentGroup(learnerId, opsSup.staffId!);
-    const before = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
-    expect(before.schedule).toEqual([]);
-    expect(before.requestedTimes).toEqual([{ weekday: 2, start: '17:00', durationMinutes: 30, reason: expect.stringMatching(/no working hours yet/) }]);
-
-    // The teacher enters their hours: the kept time becomes the child's regular time, by itself.
-    const saved = await as(lateTeacher, 'POST', '/teachers/me/availability', { timezone: 'Africa/Cairo', windows: ALL_WEEK });
-    expect(saved.status).toBe(201);
-    expect(saved.json.appliedRequestedTimes).toBe(1);
+    expect(intake.json.schedules[0]).toMatchObject({ learnerId, set: true });
     const slot = await g.prisma.learnerScheduleSlot.findFirstOrThrow({ where: { learnerId, validTo: null } });
     expect({ weekday: slot.weekday, startMinute: slot.startMinute }).toEqual({ weekday: 2, startMinute: 17 * 60 });
     expect(await g.prisma.learnerRequestedTime.count({ where: { learnerId } })).toBe(0);
-    const after = (await as(opsSup, 'GET', `/conversations/${group.id}/learners`)).json.learners[0];
-    expect(after.schedule).toHaveLength(1);
-    expect(after.requestedTimes).toEqual([]);
   });
 });
 
@@ -441,21 +423,20 @@ describe('4. the supervisor: from a new family to a paid enrolment with sessions
 });
 
 describe('5. the managers: Teachers, Sales, Operations and Marketing each run their department', () => {
-  it('the Teachers manager adds a teacher, who enters hours; the manager reads and changes them', async () => {
-    const t = await newTeacher('teacher-by-manager', ALL_WEEK);
+  it('the Teachers manager adds a teacher and reads the (empty) hours record; hours cannot be written any more', async () => {
+    const t = await newTeacher('teacher-by-manager', null);
     const read = await as(teachersMgr, 'GET', `/teachers/${t.id}/availability`);
     expect(read.status).toBe(200);
-    const changed = await as(teachersMgr, 'POST', `/teachers/${t.id}/availability`, { timezone: 'Africa/Cairo', windows: [{ weekday: 1, start: '10:00', end: '12:00' }] });
-    expect(changed.status).toBe(201);
-    expect(changed.json.windows).toEqual([{ weekday: 1, start: '10:00', end: '12:00' }]);
+    expect(read.json.windows).toEqual([]);
+    expect((await as(teachersMgr, 'POST', `/teachers/${t.id}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
   });
 
-  it('the Sales manager\'s team sees the real free times of a teacher, and why when there are none', async () => {
+  it('the Sales manager\'s team sees the real free times of a teacher, with or without hours', async () => {
     const free = await as(salesMgr, 'GET', `/trials/slots?teacherId=${teacherMan.id}&durationMinutes=30`);
     expect(free.status).toBe(200);
     expect((free.json.slots as string[]).length).toBeGreaterThan(0);
     const none = await newTeacher('teacher-sales-none', null);
-    expect((await as(salesMgr, 'GET', `/trials/slots?teacherId=${none.id}&durationMinutes=30`)).json.reason).toBe('no_hours');
+    expect(((await as(salesMgr, 'GET', `/trials/slots?teacherId=${none.id}&durationMinutes=30`)).json.slots as string[]).length).toBeGreaterThan(0);
   });
 
   it('the Operations manager\'s supervisor works at first sign-in; the manager has the team', async () => {
@@ -474,55 +455,27 @@ describe('5. the managers: Teachers, Sales, Operations and Marketing each run th
   });
 });
 
-describe('6. THE TRIAL PICKER shows real bookable times for hours entered by every means, and says so when there are none', () => {
+describe('6. THE TRIAL PICKER offers real bookable times to every teacher, whatever hours are on record', () => {
   /** Slots the Sales picker offers for a teacher; and the first of them is accepted when the trial is SAVED. */
   async function pickerOffersAndSaves(teacher: Person, label: string) {
     const picker = await as(salesMember, 'GET', `/trials/slots?teacherId=${teacher.id}&durationMinutes=30`);
     expect({ label, status: picker.status }).toEqual({ label, status: 200 });
-    expect({ label, reason: picker.json.reason }).toEqual({ label, reason: null });
     const slots = picker.json.slots as string[];
     expect({ label, offered: slots.length > 0 }).toEqual({ label, offered: true });
-    // What the picker offered is accepted by the save (the other half of "the picker showed it unavailable").
     const booked = await as(salesMember, 'POST', '/trials', { students: [{ name: `QA Trial ${label}` }], teacherId: teacher.id, startsAt: slots[0], durationMinutes: 30 });
     expect({ label, status: booked.status, code: booked.code }).toEqual({ label, status: 201, code: undefined });
   }
-  const none = async (label: string) => {
-    const t = await newTeacher(label, null);
-    const picker = await as(salesMember, 'GET', `/trials/slots?teacherId=${t.id}&durationMinutes=30`);
-    expect(picker.json.slots).toEqual([]);
-    expect(picker.json.reason).toBe('no_hours');
-    return t;
-  };
 
-  it('a teacher with NO hours: the picker says there are no hours (never a silent empty list)', async () => {
-    await none('picker-none');
+  it('a teacher with NO hours', async () => {
+    await pickerOffersAndSaves(await newTeacher('picker-none', null), 'no hours');
   });
 
-  it('hours entered by the TEACHER in Settings', async () => {
-    await pickerOffersAndSaves(await newTeacher('picker-self', ALL_WEEK), 'teacher');
-  });
-
-  it.each([['Teachers supervisor'], ['Teachers manager'], ['super admin']])('hours entered in Admin Web by the %s', async (who) => {
-    const t = await none(`picker-${who.replace(/\s/g, '-')}`);
-    const by = who === 'Teachers supervisor' ? teachersSup : who === 'Teachers manager' ? teachersMgr : owner;
-    const saved = await as(by, 'POST', `/teachers/${t.id}/availability`, { timezone: 'Africa/Cairo', windows: ALL_WEEK });
-    expect({ who, status: saved.status, code: saved.code }).toEqual({ who, status: 201, code: undefined });
-    await pickerOffersAndSaves(t, who);
-  });
-
-  it('a FIRST shift starting on a later day leaves the picker offering every day, all day (shift hours never bound booking)', async () => {
-    const t = await none('picker-future-shift');
+  it('a FIRST shift starting on a later day changes nothing: every day, all day (shift hours never bound booking)', async () => {
+    const t = await newTeacher('picker-future-shift', null);
     const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     const set = await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later });
     expect({ status: set.status, code: set.code }).toEqual({ status: 201, code: undefined });
     await pickerOffersAndSaves(t, 'first shift, later start');
-  });
-
-  it('a later shift does NOT replace hours the teacher already has (they change on its first day)', async () => {
-    const t = await newTeacher('picker-keeps-hours', [{ weekday: 2, start: '10:00', end: '12:00' }]);
-    const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-    expect((await as(owner, 'POST', `/teachers/${t.id}/work-pattern`, { category: 'full_shift', timezone: 'Africa/Cairo', validFrom: later })).status).toBe(201);
-    expect((await as(teachersMgr, 'GET', `/teachers/${t.id}/availability`)).json.windows).toEqual([{ weekday: 2, start: '10:00', end: '12:00' }]);
   });
 });
 
