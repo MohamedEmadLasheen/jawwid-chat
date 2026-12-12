@@ -56,6 +56,7 @@ object PushPayload {
      */
     fun callerLine(data: Map<String, String>, academyName: String? = null): String? {
         val official = data["officialAcademy"] == "1"
+        val verified = official || data["verified"] == "1"
         val name = data["callerDisplayName"]?.trim()?.take(80).orEmpty()
         val role = data["callerRole"]?.trim()?.take(40).orEmpty()
         val base = when {
@@ -65,7 +66,7 @@ object PushPayload {
         }
         // The blue check follows the server's `officialAcademy` flag only, exactly as on the iPhone card (a text mark: a
         // notification has no image slot for a badge).
-        return if (official) "$base \u2713" else base
+        return if (verified) "$base \u2713" else base
     }
 
     /** The banner's text: the server's rendered (generic) text, or the app's name. */

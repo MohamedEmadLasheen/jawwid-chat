@@ -223,7 +223,7 @@ export class PrismaIdentityService implements IdentityService {
     switch (account.kind) {
       case 'staff': {
         const staff = await this.prisma.staff.findFirst({ where: { accountId: account.id } });
-        return staff ? toStaffActor(staff) : null;
+        return staff ? toStaffActor(staff, await this.isVerifiedOrganization(staff.organizationId)) : null;
       }
       case 'family': {
         const contact = await this.prisma.contact.findFirst({
@@ -236,7 +236,7 @@ export class PrismaIdentityService implements IdentityService {
         const teacher = await this.prisma.teacher.findUnique({
           where: { accountId: account.id },
         });
-        return teacher ? toTeacherActor(teacher) : null;
+        return teacher ? toTeacherActor(teacher, await this.isVerifiedOrganization(teacher.organizationId)) : null;
       }
       default:
         return null;

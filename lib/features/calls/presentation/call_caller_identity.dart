@@ -26,8 +26,9 @@ String? callRoleLabel(L10n l10n, String? role) => switch (role) {
 /// identity (a cold start from the notification) still shows the logo and the academy's name.
 ///
 /// The verified check is the SERVER's word, never the layout's: it is drawn only for the official academy account
-/// (`peerOfficialAcademy`). A substitute or any other caller appears as herself in the pill -- her voice is audible, so
-/// the PD-61 message mask does not apply to a call -- under the academy's name, without the check.
+/// (`peerOfficialAcademy`, or `peerVerified` for any staff member or teacher of the verified organization). A caller who is
+/// neither appears as herself in the pill -- her voice is audible, so the PD-61 message mask does not apply to a call --
+/// under the academy's name, without the check.
 class CallCallerIdentity extends ConsumerWidget {
   const CallCallerIdentity({super.key, required this.state});
 
@@ -70,7 +71,7 @@ class CallCallerIdentity extends ConsumerWidget {
                   ),
                 ),
                 // The check is the server's word, never the layout's: only the official academy account carries it.
-                if (state.peerOfficialAcademy) ...[
+                if (state.peerOfficialAcademy || state.peerVerified) ...[
                   const SizedBox(width: Spacing.spacing2),
                   const OfficialAcademyCheck(),
                 ],

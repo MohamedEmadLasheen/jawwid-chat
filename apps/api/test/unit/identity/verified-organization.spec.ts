@@ -74,6 +74,18 @@ describe('verified organization', () => {
     expect((await identity.resolveActor('parent'))?.verifiedOrganization).toBeUndefined();
   });
 
+  it('the call initiator path (resolveForAccount) carries it too, for staff and for a teacher', async () => {
+    // The call invite is built from the account's own actor, not from resolveActors.
+    const asStaff = (id: string) => ({ ...person(id, ORG_A), accountId: 'acc-' + id });
+    const withAccounts = fakePrisma() as unknown as { staff: Record<string, unknown>; teacher: Record<string, unknown> };
+    const staffRows = [asStaff('manager')];
+    withAccounts.staff.findFirst = async () => staffRows[0];
+    withAccounts.teacher.findUnique = async () => person('teacher', ORG_A);
+    const svc = new PrismaIdentityService(withAccounts as unknown as PrismaService);
+    expect((await svc.resolveForAccount({ id: 'acc-manager', kind: 'staff', organizationId: ORG_A }))?.verifiedOrganization).toBe(true);
+    expect((await svc.resolveForAccount({ id: 'acc-teacher', kind: 'teacher', organizationId: ORG_A }))?.verifiedOrganization).toBe(true);
+  });
+
   it('a message carries authorVerified for the DISPLAYED author, and nothing for anyone else', async () => {
     const authors = await identity.resolveActors([
       ref('manager', ActorKind.STAFF), ref('supervisor', ActorKind.STAFF), ref('parent', ActorKind.CONTACT), ref('other-org-staff', ActorKind.STAFF),

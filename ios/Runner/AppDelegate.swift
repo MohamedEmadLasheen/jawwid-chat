@@ -387,6 +387,7 @@ extension AppDelegate: PKPushRegistryDelegate {
       callId: callId,
       conversationId: conversationId,
       officialAcademy: officialAcademy,
+      verified: (data["verified"] as? String) == "1",
       callerDisplayName: data["callerDisplayName"] as? String,
       callerRole: data["callerRole"] as? String,
       locale: data["locale"] as? String

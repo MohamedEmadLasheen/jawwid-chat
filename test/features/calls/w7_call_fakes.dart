@@ -309,6 +309,7 @@ abstract final class Frames {
     String initiatorName = 'Mr. Ahmed',
     String? initiatorRole,
     Object? officialAcademy,
+    Object? verified,
   }) =>
       {
         'callId': callId,
@@ -318,6 +319,7 @@ abstract final class Frames {
         'initiatorName': initiatorName,
         'initiatorRole': ?initiatorRole,
         'initiatorOfficialAcademy': ?officialAcademy,
+        'initiatorVerified': ?verified,
       };
 
   static Map<String, Object?> participant({

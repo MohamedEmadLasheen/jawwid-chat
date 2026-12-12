@@ -483,12 +483,13 @@ void main() {
       Object? official,
       Locale? locale,
       bool isGroup = false,
+      Object? verified,
     }) async {
       await tester.pumpWidget(locale == null ? harness() : harness(locale: locale));
       await tester.pump();
       socket.emit(
         CallEventNames.incoming,
-        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official, isGroup: isGroup),
+        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official, verified: verified, isGroup: isGroup),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -524,6 +525,26 @@ void main() {
       expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Jawwid Management')), findsOneWidget);
       expect(find.text(l10n.callGroup), findsOneWidget);
       expect(find.text(l10n.callIncomingVoice), findsOneWidget);
+    });
+
+    testWidgets('a teacher of the verified organization ringing 1:1 shows the check, though she is not the flagged row', (tester) async {
+      await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: true);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Teacher Tala')), findsOneWidget);
+    });
+
+    testWidgets('a teacher of the verified organization starting a GROUP call shows the check and still says group call', (tester) async {
+      await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: true, isGroup: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      expect(find.text(l10n.callGroup), findsOneWidget);
+    });
+
+    testWidgets('only the server saying `true` draws it: "true", 1 and absent do not', (tester) async {
+      for (final wrong in <Object?>['true', 1, null, false]) {
+        await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: wrong);
+        expect(find.byKey(const ValueKey('call-academy-check')), findsNothing, reason: '$wrong');
+      }
     });
 
     testWidgets('the header of the call screen reads "Jawwid", not "Jawwid voice call" or "Jawwid Chat Audio"', (tester) async {
