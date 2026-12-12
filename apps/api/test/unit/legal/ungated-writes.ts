@@ -125,6 +125,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /lesson-content/review/:scope/:itemId/reject': 'staff review of lesson content',
   'POST /lesson-content/review/:scope/:itemId/withdraw': 'staff review of lesson content',
   'POST /lesson-rulings/:id/decide': 'staff decide a lesson ruling',
+  'POST /apology-requests/:id/decide': 'staff approve or reject an apology request; the request itself is the gated apology',
   'POST /lessons': 'lesson scheduling and records kept by staff; not content families see as UGC',
   'POST /lessons/:id/cancel': 'lesson scheduling and records kept by staff; not content families see as UGC',
   'POST /lessons/:id/correction': 'lesson scheduling and records kept by staff; not content families see as UGC',

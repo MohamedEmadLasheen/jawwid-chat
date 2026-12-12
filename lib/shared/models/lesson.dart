@@ -118,6 +118,54 @@ class ApologyOutlook {
   }
 }
 
+/// PD-70: where an apology request stands (`apologyRequest` of a lesson). A request only asks: it is `pending` until
+/// supervision answers, `approved` once the apology is recorded, `rejected` when the lesson stays as it was.
+enum ApologyRequestStatus { pending, approved, rejected }
+
+class ApologyRequestView {
+  const ApologyRequestView({
+    required this.id,
+    required this.status,
+    required this.side,
+    this.warning,
+    this.canDecide = false,
+    this.decisionNote,
+  });
+
+  final String id;
+  final ApologyRequestStatus status;
+
+  /// `student` (a parent asked) or `teacher` (the teacher asked).
+  final String side;
+
+  /// What the requester was shown when sending: [ApologyOutlook.willCount] is true when approval makes this the apology
+  /// that counts (the lesson is taken from the package, with no make-up). A teacher's request has none.
+  final ApologyOutlook? warning;
+
+  /// True for staff who may approve or reject it now.
+  final bool canDecide;
+  final String? decisionNote;
+
+  static ApologyRequestView? parse(Object? raw) {
+    if (raw is! Map || raw['id'] is! String) return null;
+    final status = switch (raw['status']) {
+      'approved' => ApologyRequestStatus.approved,
+      'rejected' => ApologyRequestStatus.rejected,
+      'pending' => ApologyRequestStatus.pending,
+      _ => null,
+    };
+    if (status == null) return null;
+    return ApologyRequestView(
+      id: raw['id'] as String,
+      status: status,
+      side: raw['side'] as String? ?? 'student',
+      warning: ApologyOutlook.parse(raw['warning']),
+      canDecide: raw['canDecide'] == true,
+      decisionNote: raw['decisionNote'] is String ? raw['decisionNote'] as String : null,
+    );
+  }
+}
+
 /// The free times a make-up may be booked into, as instants (shown in the reader's clock).
 class MakeupOffer {
   const MakeupOffer({required this.durationMinutes, required this.slots, this.locked});

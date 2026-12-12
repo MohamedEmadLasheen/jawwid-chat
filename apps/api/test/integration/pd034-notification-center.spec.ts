@@ -22,6 +22,7 @@ import { ReminderService } from '@communication/notifications/reminder.service';
 import { LessonService, cancelReminders } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(60_000);
 
@@ -204,7 +205,7 @@ describe('2. the reason gone: withdrawn; a lifecycle re-emit: revived', () => {
   it('a lesson apology cancels the delivery and the entry with it (trigger)', async () => {
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: new Date(Date.now() + 3 * HOUR).toISOString(), endsAt: new Date(Date.now() + 3.5 * HOUR).toISOString() })).id;
     await scheduling.scheduleDueReminders();
-    await lessons.apology(s.parentId, id, { reason: 'travel' });
+    await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'travel' });
     const items = await g.prisma.notificationItem.findMany({ where: { subjectId: id } });
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.cancelledAt !== null)).toBe(true);

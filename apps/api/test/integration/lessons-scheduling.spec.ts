@@ -21,7 +21,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -157,7 +157,7 @@ describe('3. the make-up a family books', () => {
     // Nothing is owed yet.
     expect(await code(scheduling.makeupSlots(s.parentId, id))).toBe(CommErrorCode.LESSON_STATE);
 
-    await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
     const tickets = await lessons.ticketsFor(s.parentId, groupId);
     expect(tickets.tickets.filter((t) => t.ticket === 'book_makeup').map((t) => t.lessonId)).toEqual([id]);
 
@@ -177,7 +177,7 @@ describe('3. the make-up a family books', () => {
     const made = await g.prisma.lesson.findUniqueOrThrow({ where: { id: booked.id } });
     expect(made.createdByKind).toBe('contact');
     // PD-46 / CHATSCHED-001: the family first heard of the lesson itself, when it was added.
-    expect((await cards()).map((c) => c.card?.kind)).toEqual(['lesson_scheduled', 'lesson_teacher_apology', 'lesson_makeup_booked']);
+    expect((await cards()).map((c) => c.card?.kind)).toEqual(['lesson_scheduled', 'lesson_apology_requested', 'lesson_teacher_apology', 'lesson_makeup_booked']); // PD-70: the teacher's apology was a request first
 
     // Once replaced, nothing more is owed.
     expect(await code(scheduling.bookMakeup(s.parentId, id, { startsAt: after.slots[30] }))).toBe(CommErrorCode.LESSON_STATE);
@@ -187,7 +187,7 @@ describe('3. the make-up a family books', () => {
   it('a day off closes nothing: a make-up is offered and recorded on it; a student apology owes a make-up too (PD-15); the database refuses a make-up nobody owed', async () => {
     await openAllWeek();
     const id = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(48 * HOUR), endsAt: at(48.5 * HOUR) })).id;
-    await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
     const [{ d }] = await g.prisma.$queryRawUnsafe<Array<{ d: string }>>(
       `select to_char((now() at time zone '${TZ}')::date + 3, 'YYYY-MM-DD') as d`,
     );
@@ -209,7 +209,7 @@ describe('3. the make-up a family books', () => {
     // A family's own apology owes a make-up too, and its "+" offers it. (Not at
     // +72 h: that is the day off above, where no lesson is added -- TEACHER-API-002.)
     const apologised = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(120 * HOUR), endsAt: at(120.5 * HOUR) })).id;
-    await lessons.apology(s.parentId, apologised, { reason: 'travel' });
+    await asked(lessons, s.ownerId).apology(s.parentId, apologised, { reason: 'travel' });
     expect((await lessons.ticketsFor(s.parentId, groupId)).tickets.some((x) => x.ticket === 'book_makeup' && x.lessonId === apologised)).toBe(true);
 
     // A lesson that owes nothing (still open) cannot be "replaced" by a family.
@@ -230,7 +230,7 @@ describe('4. the make-up follow-up', () => {
     const sched0 = new SchedulingService(g.prisma, g.authz, g.conversations, now0, g.outbox, config, g.reminders, audit);
 
     const id = (await now0.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(48 * HOUR), endsAt: at(48.5 * HOUR) })).id;
-    await now0.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(now0, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
     const queue = await now0.needsAction(tsupId);
     expect(queue.makeupsOverdue.map((l) => l.id)).toEqual([id]);
 
@@ -301,7 +301,7 @@ describe('6. reminders', () => {
       'lesson_parent_t30m>parent',
       'lesson_teacher_t15m>teacher',
     ]);
-    await lessons.apology(s.parentId, id, { reason: 'travel' });
+    await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'travel' });
     const after = await g.prisma.notification.findMany({ where: { dedupeKey: { contains: `:${id}:` } } });
     expect(after.every((r) => r.status === 'cancelled')).toBe(true);
   });

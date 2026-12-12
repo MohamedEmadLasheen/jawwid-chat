@@ -54,3 +54,21 @@ export async function addLesson(
   );
   return lessons.toDto(lesson, 'manager', new Date(), await lessons.escalationMs());
 }
+
+/**
+ * PD-70: a parent's or a teacher's apology is a REQUEST that supervision performs. A spec whose story needs the apology
+ * RECORDED (a lesson excused, a make-up owed, a month's count) asks as the parent or the teacher and has `decider` (a
+ * supervisor or the owner) approve it -- the path the product now has. A staff member asking is already supervision, so
+ * the apology is recorded at once and there is nothing to approve. Errors are the service's own, from the request.
+ */
+export function asked(lessons: LessonService, decider: string) {
+  const approve = async (dto: Awaited<ReturnType<LessonService['get']>>) => {
+    const request = (dto as { apologyRequest?: { id: string; status: string } | null }).apologyRequest;
+    if (!request || request.status !== 'pending') return dto;
+    return lessons.decideApologyRequest(decider, request.id, { decision: 'approved' });
+  };
+  return {
+    apology: async (asker: string, lessonId: string, body: Record<string, unknown>) => approve(await lessons.apology(asker, lessonId, body)),
+    teacherApology: async (asker: string, lessonId: string, body: Record<string, unknown>) => approve(await lessons.teacherApology(asker, lessonId, body)),
+  };
+}

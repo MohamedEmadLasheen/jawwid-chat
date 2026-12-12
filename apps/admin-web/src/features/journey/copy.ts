@@ -15,6 +15,11 @@ export function useJourneyCopy() {
 /** PD-15 copy. Arabic is the academy's first language; English mirrors it. */
 export const J = {
   // The chat's "+" cards (supervisors).
+  outlookPosition: { en: 'This would be apology {n} of {max} this month; the lesson can be made up.', ar: 'هذا هو الاعتذار {n} من {max} هذا الشهر؛ يمكن تعويض الحصة.' },
+  outlookWillCount: {
+    en: 'All {max} apologies this month are used. Recording this one takes the lesson from the package, and it will not be made up.',
+    ar: 'استُخدمت اعتذارات هذا الشهر كلها ({max}). تسجيل هذا الاعتذار يحتسب الحصة من الباقة ولن تُعوَّض.',
+  },
   menuStudentExcuse: { en: 'Student excuse', ar: 'عذر الطالب' },
   menuTeacherExcuse: { en: 'Teacher excuse', ar: 'عذر المعلم' },
   menuMakeup: { en: 'Reschedule a make-up class', ar: 'جدولة حصة تعويضية' },

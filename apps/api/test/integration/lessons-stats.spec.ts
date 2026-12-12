@@ -15,7 +15,7 @@ import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { StatsService } from '../../src/lessons/stats.service';
 import { recordHours, setTeacherZone } from '../support/teacher-time';
 import { buildGraph, seed, truncate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -141,8 +141,8 @@ describe('the numbers', () => {
     const day = new Date(Date.now() + 40 * DAY);
     const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 9));
     const month = await monthOf(at);
-    await lessons.apology(s.parentId, await lessonAt(at, 30), { reason: 'travel' });
-    await lessons.teacherApology(s.teacherId, await lessonAt(new Date(at.getTime() + 2 * HOUR), 30), { reason: 'ill' });
+    await asked(lessons, s.ownerId).apology(s.parentId, await lessonAt(at, 30), { reason: 'travel' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, await lessonAt(new Date(at.getTime() + 2 * HOUR), 30), { reason: 'ill' });
     const moved = await lessonAt(new Date(at.getTime() + 4 * HOUR), 30);
     await g.prisma.lesson.update({
       where: { id: moved },
@@ -199,7 +199,7 @@ describe('who reads what (PD-10)', () => {
     await lessons.report(s.teacherId, await lessonAt(day(3), 30), { covered: 'Al-Ikhlas' });
     await lessons.report(s.teacherId, await lessonAt(day(4), 30), { covered: 'Al-Falaq' });
     const missed = await lessonAt(new Date(Date.now() + 3 * DAY), 30);
-    await lessons.teacherApology(s.teacherId, missed, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, missed, { reason: 'ill' });
 
     const p = await stats.progress(s.parentId, s.learnerId, '2026-09');
     expect(p.thisMonth).toMatchObject({ attended: 3, absent: 1, apologised: 0 });

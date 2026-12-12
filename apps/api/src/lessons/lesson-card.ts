@@ -84,6 +84,25 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
         ar ? `🙏 اعتذر المعلم عن حصة ${learner}` : `🙏 The teacher cannot teach ${learner}'s lesson`,
         ar ? 'سيتم ترتيب حصة تعويضية.' : 'A make-up lesson will be arranged.',
       );
+    // PD-70: a request is not an apology. It says what was asked and that nothing is decided; the decision follows.
+    case CardKind.LESSON_APOLOGY_REQUESTED:
+      return p.side === 'teacher'
+        ? join(
+            ar ? `📨 طلب المعلم الاعتذار عن حصة ${learner}` : `📨 The teacher asked to be excused from ${learner}'s lesson`,
+            ar ? 'بانتظار موافقة الإدارة.' : 'Waiting for the supervision team.',
+          )
+        : join(
+            ar ? `📨 طلب اعتذار عن حصة ${learner}` : `📨 Apology request for ${learner}'s lesson`,
+            category,
+            line(ar ? 'السبب' : 'Reason', p.reason),
+            ar ? 'بانتظار موافقة الإدارة.' : 'Waiting for the supervision team.',
+          );
+    case CardKind.LESSON_APOLOGY_REJECTED:
+      return join(
+        ar ? `ℹ️ لم يُقبل طلب الاعتذار عن حصة ${learner}` : `ℹ️ The apology request for ${learner}'s lesson was not accepted`,
+        line(ar ? 'ملاحظة' : 'Note', p.note),
+        ar ? 'تبقى الحصة في موعدها.' : 'The lesson stays as scheduled.',
+      );
     case CardKind.LESSON_CANCELLED:
       return p.outcome === LessonOutcome.TEACHER_NO_SHOW
         ? join(

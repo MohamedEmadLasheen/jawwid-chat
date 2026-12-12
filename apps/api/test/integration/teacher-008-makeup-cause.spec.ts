@@ -38,6 +38,7 @@ import { LessonRecordService } from '../../src/lessons/lesson-record.service';
 import { TaskService } from '../../src/tasks/task.service';
 import type { MailSender } from '../../src/account-recovery/recovery-delivery';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -145,7 +146,7 @@ describe('TEACHER-008: cancelled because of the teacher, a make-up is owed', () 
 
   it('a suspension: the colliding lesson is cancelled for teacher_suspended and owes a make-up', async () => {
     const apologised = await lessonIn(3 * HOUR);
-    await lessons.teacherApology(s.teacherId, apologised.id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised.id, { reason: 'ill' });
     const v = (await g.prisma.teacherViolation.findFirstOrThrow({ where: { lessonId: apologised.id } })).id;
     const inside = await lessonIn(26 * HOUR);
     await discipline.decide(tsupId, v, { decision: 'temporary_suspension', note: 'repeated absences', cancelCollidingLessons: true });

@@ -77,6 +77,8 @@ describe('the plain-text body', () => {
 });
 
 describe('a make-up that changes refreshes the card that owed it', () => {
+  // PD-70: closing a lesson settles any apology request still waiting on it; here none waits.
+  const tx = { apologyRequest: { findMany: jest.fn().mockResolvedValue([]) } };
   function service() {
     const svc = Object.create(LessonService.prototype) as LessonService;
     const enqueue = jest.fn().mockResolvedValue(undefined);
@@ -91,14 +93,14 @@ describe('a make-up that changes refreshes the card that owed it', () => {
 
   it('when a make-up is closed (cancelled, voided, excused, corrected)', async () => {
     const { svc, announce, enqueue } = service();
-    await svc.emitClosed({} as never, lesson('makeup', 'l1') as never, false);
-    expect(announce).toHaveBeenCalledWith({}, 'l1');
-    expect(enqueue).toHaveBeenCalledWith({}, 'lesson.closed', expect.objectContaining({ lessonId: 'm1' }));
+    await svc.emitClosed(tx as never, lesson('makeup', 'l1') as never, false);
+    expect(announce).toHaveBeenCalledWith(tx, 'l1');
+    expect(enqueue).toHaveBeenCalledWith(tx, 'lesson.closed', expect.objectContaining({ lessonId: 'm1' }));
   });
 
   it('never for a regular lesson', async () => {
     const { svc, announce } = service();
-    await svc.emitClosed({} as never, lesson('regular', null) as never, false);
+    await svc.emitClosed(tx as never, lesson('regular', null) as never, false);
     expect(announce).not.toHaveBeenCalled();
   });
 

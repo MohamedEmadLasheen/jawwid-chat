@@ -19,6 +19,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(180_000);
 
@@ -94,7 +95,7 @@ describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
     const onTheDay = await lessons.schedule(tsupId, body(off.tenAm));
     expect(new Date(onTheDay.startsAt).getTime()).toBe(off.tenAm.getTime());
     // A make-up for it, booked by hand on the day off, is accepted too -- only a clash with another lesson refuses.
-    await lessons.teacherApology(s.teacherId, onTheDay.id, { reason: 'medical appointment' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, onTheDay.id, { reason: 'medical appointment' });
     const makeup = await lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: onTheDay.id });
     expect(new Date(makeup.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN);
     expect((await refusal(lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN))))).code).toBe('COMM.LESSON_TEACHER_BUSY');

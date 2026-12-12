@@ -5774,8 +5774,70 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get cardApologyRequestTitle => 'Apology request';
+
+  @override
+  String get cardApologyRequestTeacherTitle =>
+      'The teacher asked to be excused';
+
+  @override
+  String get cardApologyRejectedTitle => 'Apology request not accepted';
+
+  @override
+  String get apologyRequestStatusLabel => 'Status';
+
+  @override
+  String get apologyRequestStatusPending => 'Waiting for supervision';
+
+  @override
+  String get apologyRequestStatusApproved => 'Approved';
+
+  @override
+  String get apologyRequestStatusRejected => 'Not accepted';
+
+  @override
+  String get apologyRequestApprove => 'Approve';
+
+  @override
+  String get apologyRequestReject => 'Reject';
+
+  @override
+  String get apologyRequestApproved => 'The request was approved';
+
+  @override
+  String get apologyRequestRejected => 'The request was rejected';
+
+  @override
+  String get apologyRequestSentTitle => 'Request sent';
+
+  @override
+  String get apologyRequestSentBody =>
+      'Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.';
+
+  @override
+  String get apologyRequestHint =>
+      'This is a request. Nothing is counted until supervision approves it.';
+
+  @override
+  String get apologyRequestDone => 'Done';
+
+  @override
+  String get cardCountedNoMakeup =>
+      'This lesson counts toward the package and will not be made up.';
+
+  @override
+  String apologyRequestWarning(String max) {
+    return 'Warning: all $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
+  }
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'Approving this makes it apology $n of $max: the lesson counts toward the package and will not be made up.';
+  }
+
+  @override
   String apologyOutlookWillCount(String max) {
-    return 'All $max apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.';
+    return 'All $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
   }
 
   @override

@@ -137,11 +137,31 @@ const balance = async () => (await g.prisma.learnerAccess.findUniqueOrThrow({ wh
 const counts = async (id: string) => (await g.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.lesson_counts(l) AS c FROM chat.lesson l WHERE l.id = ${id}::uuid`)[0].c;
 const owesMakeup = async (id: string) =>
   (await g.prisma.$queryRaw<Array<{ o: boolean }>>`SELECT chat.lesson_owes_makeup(${id}::uuid, ARRAY['teacher_apology','teacher_no_show','teacher_cancelled','student_apology']) AS o`)[0].o;
-const apologise = (id: string, code = 'illness') => http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
+const apologise = async (id: string, code = 'illness') => {
+  // PD-70: a parent's apology is a request; supervision approves it, and only then is the lesson apologised.
+  const r = await http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
+  const request = r.json.apologyRequest as { id: string; status: string } | undefined;
+  if (r.status === 201 && request?.status === 'pending') {
+    const d = await http(owner(), 'POST', `/apology-requests/${request.id}/decide`, { decision: 'approved' });
+    if (d.status !== 201) return d;
+  }
+  return r;
+};
 const cardBody = async (id: string, kind = 'lesson_apology') => {
   const c = await g.prisma.messageCard.findFirstOrThrow({ where: { lessonId: id, kind }, include: { message: true } });
   return { payload: c.payload as Record<string, unknown>, body: c.message.body as string };
 };
+
+/** PD-70: the family's or the teacher's apology is a request; supervision (the owner here) approves it, and only then is it recorded. */
+async function askAndApprove(subject: string, path: string, body: Record<string, unknown>) {
+  const r = await http(subject, 'POST', path, body);
+  const request = r.json.apologyRequest as { id: string; status: string } | undefined;
+  if (r.status === 201 && request?.status === 'pending') {
+    const d = await http(owner(), 'POST', `/apology-requests/${request.id}/decide`, { decision: 'approved' });
+    if (d.status !== 201) return d;
+  }
+  return r;
+}
 const MADE_UP_AR = 'يمكن ترتيب حصة تعويضية';
 const CONSUMED_AR = 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض';
 
@@ -285,7 +305,7 @@ describe('the other absences', () => {
   it('a teacher apology never touches the package, and still owes a make-up', async () => {
     const id = await at('2027-08-03T10:00:00Z');
     const before = await balance();
-    expect((await http(teacher.subject, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'unwell', reasonCategory: 'illness' })).status).toBe(201);
+    expect((await askAndApprove(teacher.subject, `/lessons/${id}/teacher-apology`, { reason: 'unwell', reasonCategory: 'illness' })).status).toBe(201);
     expect(await row(id)).toMatchObject({ outcome: 'teacher_apology', absenceBasis: 'teacher_apology' });
     expect(await counts(id)).toBe(false);
     expect(await balance()).toBe(before);

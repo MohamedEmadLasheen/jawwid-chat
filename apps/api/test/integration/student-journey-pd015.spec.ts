@@ -27,7 +27,7 @@ import { StatsService } from '../../src/lessons/stats.service';
 import { EnrollmentService } from '../../src/lessons/enrollment.service';
 import { monthOf as academyMonth, sumCounts } from '../support/academy-month';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -157,7 +157,7 @@ describe('1. the supervisor\'s excuse cards', () => {
     expect(card.card?.payload).not.toHaveProperty('reason');
     expect(card.authorType).toBe('staff');
     // A parent still must say why.
-    expect(await code(lessons.apology(s.parentId, await lesson(5 * HOUR), {}))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(asked(lessons, s.ownerId).apology(s.parentId, await lesson(5 * HOUR), {}))).toBe(CommErrorCode.VALIDATION);
   });
 
   it('an excuse after the start is excused at once, and its reason stays with staff', async () => {
@@ -416,7 +416,7 @@ describe('5. corrections', () => {
 
   it('a correction away from a teacher\'s excuse withdraws its open violation from the ladder', async () => {
     const id = await lesson(3 * HOUR);
-    await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
     expect(await g.prisma.teacherViolation.count({ where: { lessonId: id } })).toBe(1);
     await records.correct(tsupId, id, { outcome: 'student_apology', apologyTiming: 'before_start', reason: 'it was the family who cancelled' });
     const outcome = (await g.prisma.lesson.findUniqueOrThrow({ where: { id } })).outcome;
@@ -465,7 +465,7 @@ describe('6. make-ups after any apology', () => {
 
   it('a make-up counts as completed only once held; regular + make-up = total completed', async () => {
     const missed = await lesson(3 * HOUR);
-    await lessons.teacherApology(s.teacherId, missed, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, missed, { reason: 'ill' });
     const makeup = (await scheduling.bookMakeup(s.ownerId, missed, { startsAt: at(28 * HOUR) })).id;
     const regular = await lesson(-3 * HOUR);
     await lessons.report(s.teacherId, regular, REPORT);
@@ -499,8 +499,8 @@ describe('7. the month in numbers', () => {
     await lessons.report(s.teacherId, held, REPORT);
     await lessons.absence(s.teacherId, noShow, {});
     await lessons.lateExcuse(s.ownerId, lateExcused, { reason: 'r' });
-    await lessons.apology(s.parentId, before, { reason: 'travel' });
-    await lessons.teacherApology(s.teacherId, teacherEx, { reason: 'ill' });
+    await asked(lessons, s.ownerId).apology(s.parentId, before, { reason: 'travel' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, teacherEx, { reason: 'ill' });
 
     // -6 h .. +6 h: on a month's first or last hours these straddle two months.
     const summary = await summaryOver([held, noShow, lateExcused, pendingReport, before, teacherEx, upcoming]);
