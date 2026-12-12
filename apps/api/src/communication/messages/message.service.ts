@@ -264,6 +264,7 @@ export class MessageService {
         conv.id,
         actor.actorId,
         input.clientMessageId,
+        actor.kind,
       );
       if (existing) return existing;
     }
@@ -599,6 +600,7 @@ export class MessageService {
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
         actor.kind !== ActorKind.CONTACT,
+        actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined,
       );
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
@@ -612,6 +614,7 @@ export class MessageService {
           conv.id,
           actor.actorId,
           input.clientMessageId,
+          actor.kind,
         );
         if (existing) return existing;
       }
@@ -623,6 +626,7 @@ export class MessageService {
     conversationId: string,
     authorId: string,
     clientMessageId: string,
+    authorKind: string,
   ): Promise<MessageDto | null> {
     const found = await this.prisma.message.findFirst({
       where: { conversationId, authorId, clientMessageId },
@@ -638,6 +642,7 @@ export class MessageService {
       (author) => signActorAvatar(author, conversationId, authorId),
       await this.receiptViewFor(authorId, [found]),
       true, // the author of a replayed send is the viewer; a staff sender may see sentBy
+      authorKind === ActorKind.STAFF ? { viewerId: authorId } : undefined,
     );
   }
 
@@ -730,7 +735,7 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
     const nextBefore =
@@ -1517,7 +1522,7 @@ export class MessageService {
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
   }
@@ -2180,6 +2185,7 @@ export class MessageService {
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
       actor.kind !== ActorKind.CONTACT,
+      actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined,
     );
   }
 }

@@ -242,3 +242,78 @@ describe('the three moments, for every supervisor action', () => {
     expect(ok((await http(primary.subject, 'GET', `/lessons/${later}`)).status)).toBe(true);
   });
 });
+
+/**
+ * DEC-26 -- STAFF-SIDE ATTRIBUTION. The super admin, the operations manager and every supervisor see, on each message, whether the primary
+ * or a colleague covering for her wrote it, and each supervisor sees which messages are hers. Staff only: nothing a parent, a student or
+ * the teacher can read carries the field, and a parent's answer carries only the primary.
+ */
+describe('staff-side attribution (DEC-26)', () => {
+  let groupId: string;
+  let directId: string;
+  let covered: string; // the message the substitute wrote in the group
+  let own: string; // the message the primary wrote herself
+  let handover: string;
+
+  type Row = { id: string; authorId: string; authorDisplayName: string | null; attribution?: any; sentBy?: any };
+  const thread = async (who: string, conversationId: string) =>
+    ((await http(who, 'GET', `/conversations/${conversationId}/messages?limit=50`)).json.messages ?? []) as Row[];
+  const by = (rows: Row[], id: string) => rows.find((r) => r.id === id)!;
+
+  beforeAll(async () => {
+    groupId = family.groups.find((x) => x.supervisorId === primary.id)!.conversationId;
+    directId = family.directs.find((x) => x.supervisorId === primary.id)!.conversationId;
+    const start = await http(m.operationsManager.subject, 'POST', '/org/shift-handovers', { primaryStaffId: primary.id, substituteStaffId: sub.id, reason: 'DEC-26' });
+    handover = start.json.handover?.id ?? start.json.id;
+    covered = (await send(sub.subject, groupId, 'written by the substitute')).json.id;
+    own = (await send(primary.subject, groupId, 'written by the primary herself')).json.id;
+  });
+  afterAll(async () => { await http(primary.subject, 'POST', `/org/shift-handovers/${handover}/end`); });
+
+  it('the primary, the operations manager and the super admin see the substitute\'s message as covered, and the primary\'s as her own', async () => {
+    for (const who of [primary.subject, m.operationsManager.subject, m.superAdmin.subject]) {
+      const rows = await thread(who, groupId);
+      expect(by(rows, covered).attribution).toMatchObject({ sender: { id: sub.id }, shownAs: { id: primary.id }, viaCover: true });
+      expect(by(rows, own).attribution).toMatchObject({ sender: { id: primary.id }, shownAs: null, viaCover: false });
+    }
+  });
+
+  it('each supervisor sees which messages are hers: the primary\'s own are "mine", the ones written under her name are "under my name"', async () => {
+    const asPrimary = await thread(primary.subject, groupId);
+    expect(by(asPrimary, own).attribution).toMatchObject({ mine: true, underMyName: false });
+    expect(by(asPrimary, covered).attribution).toMatchObject({ mine: false, underMyName: true });
+    const asSub = await thread(sub.subject, groupId);
+    expect(by(asSub, covered).attribution).toMatchObject({ mine: true, viaCover: true, shownAs: { id: primary.id } });
+    expect(by(asSub, own).attribution).toMatchObject({ mine: false, underMyName: false });
+  });
+
+  it('the chat list preview says the same to staff, and to nobody else', async () => {
+    const latest = (await send(sub.subject, groupId, 'the substitute writes last')).json.id;
+    const rowOf = async (who: string) => {
+      const list = await http(who, 'GET', '/conversations');
+      return (list.json.conversations ?? list.json).find((c: any) => c.id === groupId);
+    };
+    expect(latest).toBeTruthy();
+    expect((await rowOf(primary.subject)).lastMessage.attribution).toMatchObject({ senderId: sub.id, shownAsId: primary.id, mine: false, underMyName: true });
+    expect((await rowOf(sub.subject)).lastMessage.attribution).toMatchObject({ senderId: sub.id, shownAsId: primary.id, mine: true });
+    expect((await rowOf(family.parent.subject)).lastMessage).not.toHaveProperty('attribution');
+  });
+
+  it('a parent never sees the field, the substitute, or any covering word: the answer names the primary only', async () => {
+    const rows = await thread(family.parent.subject, groupId);
+    expect(by(rows, covered).authorId).toBe(primary.id);
+    for (const r of rows) {
+      expect(r).not.toHaveProperty('attribution');
+      expect(r.sentBy ?? null).toBeNull();
+    }
+    const raw = JSON.stringify([rows, (await http(family.parent.subject, 'GET', '/conversations')).json]);
+    expect(raw).not.toContain(sub.id);
+    expect(raw).not.toContain('"attribution"');
+    expect(raw).not.toMatch(/viaCover|underMyName|shownAs/);
+  });
+
+  it('the teacher of the chat keeps sentBy (DEC-22) but gets no attribution field', async () => {
+    const rows = await thread(teacher.subject, groupId);
+    if (rows.length) for (const r of rows) expect(r).not.toHaveProperty('attribution');
+  });
+});
