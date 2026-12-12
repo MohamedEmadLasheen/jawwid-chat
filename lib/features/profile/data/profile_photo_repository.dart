@@ -36,11 +36,11 @@ abstract interface class ProfilePhotoRepository {
 
   Future<MyPhotos> mine();
 
-  /// Upload and commit. [childId] null means the caller's own photo.
-  /// Returns the new signed link.
-  Future<String?> set(PendingAttachment photo, {String? childId});
+  /// Upload and commit. [childId] null means the caller's own photo; [groupId] a group's own photo (PD-71: the server decides
+  /// who may). Returns the new signed link.
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId});
 
-  Future<void> remove({String? childId});
+  Future<void> remove({String? childId, String? groupId});
 }
 
 /// A build without a photo server simply offers no photo controls.
@@ -54,10 +54,10 @@ class NoProfilePhotoRepository implements ProfilePhotoRepository {
   Future<MyPhotos> mine() async => const MyPhotos();
 
   @override
-  Future<String?> set(PendingAttachment photo, {String? childId}) async => null;
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId}) async => null;
 
   @override
-  Future<void> remove({String? childId}) async {}
+  Future<void> remove({String? childId, String? groupId}) async {}
 }
 
 /// `/me/photo`, `/me/avatar…`, `/me/children/:id/avatar…`.
@@ -76,7 +76,11 @@ class HttpProfilePhotoRepository implements ProfilePhotoRepository {
   @override
   bool get isAvailable => true;
 
-  String _base(String? childId) => childId == null ? '/me/avatar' : '/me/children/$childId/avatar';
+  String _base(String? childId, String? groupId) => groupId != null
+      ? '/conversations/$groupId/avatar'
+      : childId == null
+          ? '/me/avatar'
+          : '/me/children/$childId/avatar';
 
   @override
   Future<MyPhotos> mine() async {
@@ -97,9 +101,9 @@ class HttpProfilePhotoRepository implements ProfilePhotoRepository {
   }
 
   @override
-  Future<String?> set(PendingAttachment photo, {String? childId}) async {
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId}) async {
     final authorized = await _client.post<Map<String, Object?>>(
-      '${_base(childId)}/upload',
+      '${_base(childId, groupId)}/upload',
       data: {'mimeType': photo.mimeType, 'byteSize': photo.byteSize},
     );
     final grant = authorized.data;
@@ -128,13 +132,13 @@ class HttpProfilePhotoRepository implements ProfilePhotoRepository {
       });
     }
     await _uploads.put(uploadUrl, bytes: bytes, headers: headers);
-    final committed = await _client.post<Map<String, Object?>>(_base(childId), data: {'objectKey': objectKey});
+    final committed = await _client.post<Map<String, Object?>>(_base(childId, groupId), data: {'objectKey': objectKey});
     return _url(committed.data?['avatarUrl']);
   }
 
   @override
-  Future<void> remove({String? childId}) async {
-    await _client.delete<Object?>(_base(childId));
+  Future<void> remove({String? childId, String? groupId}) async {
+    await _client.delete<Object?>(_base(childId, groupId));
   }
 
   static String? _url(Object? raw) => raw is String && raw.isNotEmpty ? raw : null;

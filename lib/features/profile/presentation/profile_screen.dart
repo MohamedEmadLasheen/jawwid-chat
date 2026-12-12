@@ -31,6 +31,7 @@ import '../../moderation/presentation/report_sheet.dart';
 import '../../teacher_profile/presentation/teacher_profile_screen.dart';
 import '../application/profile_controller.dart';
 import '../domain/profile_view.dart';
+import 'group_photo_actions.dart';
 import 'my_profile_screen.dart';
 import 'profile_photos_section.dart';
 import 'profile_sections.dart';
@@ -178,6 +179,10 @@ class ProfileBody extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: Spacing.spacing9),
       children: [
         ProfileHeader(view: view, avatarUrl: headerAvatarUrl),
+
+        // PD-71: the group's own photo, for the people the server says may change it.
+        if (view.isGroup && view.mayChangePhoto)
+          GroupPhotoActions(groupId: view.subject.id, hasOwnPhoto: view.hasOwnPhoto),
 
         if (actions.isNotEmpty) ...[
           const ProfileDivider(),

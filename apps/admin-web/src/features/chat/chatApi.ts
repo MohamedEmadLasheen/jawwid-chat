@@ -140,8 +140,12 @@ export interface ChatConversation {
    */
   viewerModerates?: string[]
   lastMessage?: ChatLastMessage | null
-  /** A group's picture: its one child's photo, signed for this viewer; null otherwise. */
+  /** A group's picture: its own photo, else its one child's, signed for this viewer; null otherwise. */
   avatarUrl?: string | null
+  /** PD-71, detail route, groups: this viewer may set or remove the group's own photo (the API decides again on every write). */
+  viewerMayChangePhoto?: boolean
+  /** PD-71: with `viewerMayChangePhoto`, the group has a photo of its OWN (so Remove means something). */
+  hasOwnPhoto?: boolean
   /** The viewer's OWN private labels on this chat (staff only). */
   labels?: ChatLabel[]
   /** PD-33: the supervisor here is away and this backup covers (no date); null when nobody covers. */
@@ -393,6 +397,11 @@ async function uploadWallpaper(conversationId: string, blob: Blob): Promise<{ wa
 export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
+  /** PD-71: a group's own photo -- a signed PUT grant, then the commit once the bytes are stored; the server decides who may. */
+  authorizeGroupPhoto: (id: string, mimeType: string, byteSize: number) =>
+    api.post<{ objectKey: string; uploadUrl: string; method: string; headers: Record<string, string> }>(`${conv(id)}/avatar/upload`, { mimeType, byteSize }),
+  commitGroupPhoto: (id: string, objectKey: string) => api.post<{ avatarUrl: string | null }>(`${conv(id)}/avatar`, { objectKey }),
+  removeGroupPhoto: (id: string) => api.delete<{ avatarUrl: null }>(`${conv(id)}/avatar`),
   /** Get or create the 1:1 with another actor; the server decides whether the pair may talk. */
   /** PD-61: who a live substitute supervisor may start a private chat with; empty for everyone else. */
   directCandidates: () => api.get<{ people: Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }> }>('/conversations/direct-candidates'),

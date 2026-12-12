@@ -114,6 +114,8 @@ class ProfileView {
     this.requiresApproval = false,
     this.isTrialGroup = false,
     this.summoned = const [],
+    this.mayChangePhoto = false,
+    this.hasOwnPhoto = false,
   });
 
   final ProfileAudience audience;
@@ -142,6 +144,10 @@ class ProfileView {
 
   /// PD-32: a trial group, labelled "Trial" beside its name. From the server's type.
   final bool isTrialGroup;
+
+  /// PD-71: a group the viewer may give a photo of its own (server-decided), and whether it already has one.
+  final bool mayChangePhoto;
+  final bool hasOwnPhoto;
 
   /// Whether a contact file may be shown at all.
   ///
@@ -199,6 +205,8 @@ abstract final class ProfileViewBuilder {
       requiresApproval: conversation.requiresApproval || (group?.requiresApproval ?? false),
       isTrialGroup: conversation.isTrialGroup,
       summoned: group?.summoned ?? const [],
+      mayChangePhoto: isGroup && conversation.mayChangePhoto,
+      hasOwnPhoto: isGroup && conversation.hasOwnPhoto,
     );
   }
 

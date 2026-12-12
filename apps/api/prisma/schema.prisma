@@ -225,6 +225,10 @@ model Conversation {
   learner        Learner? @relation(fields: [learnerId], references: [id])
   title          String?
 
+  /// A group's own photo (20261212120000): avatars/conversation/<this id>/<uuid>, set by supervision or a teacher. NULL: the
+  /// group shows its one child's photo, if it has exactly one. SQL owns the format CHECK.
+  avatarObjectKey String? @map("avatar_object_key")
+
   /// Canonical id of a 1:1 channel; makes a duplicate direct conversation impossible.
   directKey String? @unique @map("direct_key")
 

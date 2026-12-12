@@ -101,7 +101,7 @@ function world() {
     stored.set(key, { head: image, byteSize: image.length, contentType: 'image/png' });
     return key;
   };
-  return { service, conversations, readable, deleted, audits, updates, staff, person, group, upload };
+  return { service, conversations, readable, stored, deleted, audits, updates, staff, person, group, upload };
 }
 
 const denied = expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_DENIED, status: 403 });
@@ -230,7 +230,7 @@ describe('who may change a group photo -- decided by the API, not the client', (
     await expect(w.service.mayChangeGroupPhoto(sup, g)).resolves.toBe(true);
     await expect(w.service.mayChangeGroupPhoto(teacher, g)).resolves.toBe(true);
     await expect(w.service.mayChangeGroupPhoto(parent, g)).resolves.toBe(false);
-    await expect(w.service.mayChangeGroupPhoto(sup, { ...g, type: 'direct' })).resolves.toBe(false);
+    await expect(w.service.mayChangeGroupPhoto(sup, w.group({ type: 'direct' }, [sup]))).resolves.toBe(false);
   });
 });
 

@@ -350,6 +350,13 @@ export interface ConversationDto {
    */
   viewerMayWrite?: boolean;
   /**
+   * Detail only, and only on a group: whether THIS viewer may set or remove the group's own photo (a supervisor, a manager or a
+   * teacher in it). The API enforces the rule on every write; this only tells the screens whether to show the control.
+   */
+  viewerMayChangePhoto?: boolean;
+  /** Only with `viewerMayChangePhoto`: the group has a photo of its OWN (so Remove means something), as opposed to showing its child's. */
+  hasOwnPhoto?: boolean;
+  /**
    * Staff viewers: whose chat this is -- the supervisor who runs the group, or who holds the private chat with the parent.
    * Null for a chat that is nobody's (a staff or teacher chat, a department room). The chat list groups by it.
    */
@@ -522,7 +529,7 @@ export function toConversationDto(
     lastMessage?: LastMessageDto | null;
     /** The learner's photo link, signed by the caller for the viewer; omitted when unknown. */
     learnerAvatarUrl?: string | null;
-    /** The group's picture (its one child's photo), signed by the caller. */
+    /** The group's picture (its own photo, else its one child's), signed by the caller. */
     avatarUrl?: string | null;
     /** The VIEWER's own private labels (staff only). Omitted for anyone else. */
     labels?: Array<{ id: string; name: string; color: string }>;
@@ -530,6 +537,8 @@ export function toConversationDto(
     cover?: ConversationCoverDto | null;
     speakAs?: { supervisorId: string; supervisorName: string } | null;
     viewerMayWrite?: boolean;
+    viewerMayChangePhoto?: boolean;
+    hasOwnPhoto?: boolean;
     supervisor?: { id: string; name: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
@@ -575,6 +584,8 @@ export function toConversationDto(
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
+    ...(extra?.viewerMayChangePhoto !== undefined ? { viewerMayChangePhoto: extra.viewerMayChangePhoto } : {}),
+    ...(extra?.hasOwnPhoto !== undefined ? { hasOwnPhoto: extra.hasOwnPhoto } : {}),
     ...(extra?.supervisor !== undefined ? { supervisor: extra.supervisor } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };

@@ -356,6 +356,8 @@ abstract final class WireMappers {
       namedByServer: viewerRole == UserRole.sales,
       paymentLock: paymentLock(json['paymentLock']),
       packageClosure: packageClosure(json['packageClosure']),
+      mayChangePhoto: json['viewerMayChangePhoto'] == true,
+      hasOwnPhoto: json['hasOwnPhoto'] == true,
     );
   }
 

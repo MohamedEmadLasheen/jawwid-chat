@@ -175,6 +175,8 @@ class Conversation {
     this.isMentioned = false,
     this.paymentLock,
     this.packageClosure,
+    this.mayChangePhoto = false,
+    this.hasOwnPhoto = false,
   });
 
   final String id;
@@ -257,6 +259,13 @@ class Conversation {
 
   /// PD-63 stage 4: the package has no lessons left (only `GET /conversations/:id` says so).
   final PackageClosure? packageClosure;
+
+  /// PD-71: this viewer may set or remove the group's own photo (only `GET /conversations/:id` says so, and only a supervisor,
+  /// manager or teacher in the group gets true). The server enforces it on every write; this only shows the control.
+  final bool mayChangePhoto;
+
+  /// PD-71: the group has a photo of its OWN (so "Remove" means something), as opposed to showing its one child's photo.
+  final bool hasOwnPhoto;
 
   bool get hasUnread => unreadCount > 0;
 

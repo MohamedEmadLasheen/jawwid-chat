@@ -354,6 +354,11 @@ export const chatCopy = {
     famProfile: 'ملف ولي الأمر',
     famMoreChildren: (n: number) => `+${n}`,
     members: 'المشاركون',
+    groupPhotoAdd: 'إضافة صورة للمجموعة',
+    groupPhotoReplace: 'تغيير صورة المجموعة',
+    groupPhotoRemove: 'إزالة صورة المجموعة',
+    groupPhotoSaving: 'جارٍ الحفظ…',
+    groupPhotoFailed: 'تعذّر حفظ الصورة. استخدم صورة JPEG أو PNG أو WebP لا يقل حجمها عن 64×64 بكسل، ثم حاول مرة أخرى.',
     offline: 'غير متصل بالتحديثات الفورية — تُعرض آخر نسخة محفوظة.',
     kind: {
       direct: 'محادثة مباشرة',
@@ -713,6 +718,11 @@ export const chatCopy = {
     famProfile: 'Parent file',
     famMoreChildren: (n: number) => `+${n}`,
     members: 'Members',
+    groupPhotoAdd: 'Add group photo',
+    groupPhotoReplace: 'Change group photo',
+    groupPhotoRemove: 'Remove group photo',
+    groupPhotoSaving: 'Saving…',
+    groupPhotoFailed: 'The photo could not be saved. Use a JPEG, PNG or WebP image of at least 64×64 px, then try again.',
     offline: 'Live updates are disconnected — showing the last loaded state.',
     kind: {
       direct: 'Direct conversation',

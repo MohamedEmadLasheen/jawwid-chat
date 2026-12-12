@@ -895,7 +895,7 @@ class _FakePhotos implements ProfilePhotoRepository {
   Future<MyPhotos> mine() async => MyPhotos(avatarUrl: profiles.profile.photoUrl);
 
   @override
-  Future<String?> set(PendingAttachment photo, {String? childId}) async {
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId}) async {
     setCalls.add(photo);
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (error != null) throw error!;
@@ -904,7 +904,7 @@ class _FakePhotos implements ProfilePhotoRepository {
   }
 
   @override
-  Future<void> remove({String? childId}) async {
+  Future<void> remove({String? childId, String? groupId}) async {
     removeCalls += 1;
     if (error != null) throw error!;
     profiles.profile = _withPhoto(profiles.profile, null);
