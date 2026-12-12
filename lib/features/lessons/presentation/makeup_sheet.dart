@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/app_clock.dart';
+import '../../../shared/utils/clock_time.dart';
 import 'lesson_ticket_sheet.dart';
 import 'slot_chip_picker.dart';
 
@@ -98,7 +99,7 @@ class _MakeupSheetState extends ConsumerState<MakeupSheet> {
       initialDate: _picked ?? now,
     );
     if (day == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))));
+    final time = await showTime12(context, initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))));
     if (time == null || !mounted) return;
     setState(() {
       // PD-22: the picked wall clock is the account's zone, which may not be the phone's.

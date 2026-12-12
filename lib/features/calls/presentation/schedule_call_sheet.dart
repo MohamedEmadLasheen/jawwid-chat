@@ -107,7 +107,7 @@ class _ScheduleCallSheetState extends ConsumerState<ScheduleCallSheet> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time);
+    final picked = await showTime12(context, initialTime: _time);
     if (picked != null && mounted) setState(() => _time = picked);
   }
 
@@ -150,7 +150,6 @@ class _ScheduleCallSheetState extends ConsumerState<ScheduleCallSheet> {
     final tokens = JawwidTokens.of(context);
     final material = MaterialLocalizations.of(context);
     final label = conversationLabel(l10n, widget.conversation);
-    final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
@@ -199,9 +198,7 @@ class _ScheduleCallSheetState extends ConsumerState<ScheduleCallSheet> {
                   key: const ValueKey('schedule-time'),
                   icon: Icons.schedule_outlined,
                   label: l10n.callScheduleTime,
-                  value: formatClockTime(context, _time,
-                    alwaysUse24HourFormat: use24h,
-                  ),
+                  value: formatClockTime(context, _time),
                   onTap: _saving ? null : _pickTime,
                 ),
               ),

@@ -8,6 +8,7 @@ import '../../../core/time/time_zone_controller.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/clock_time.dart';
 import '../domain/working_hours.dart';
 
 /// The teacher's own working hours.
@@ -41,14 +42,14 @@ class _MyHoursScreenState extends ConsumerState<MyHoursScreen> {
   }
 
   Future<void> _add(int weekday) async {
-    final start = await showTimePicker(
-      context: context,
+    final start = await showTime12(
+      context,
       helpText: L10n.of(context).myHoursPickStart,
       initialTime: const TimeOfDay(hour: 16, minute: 0),
     );
     if (start == null || !mounted) return;
-    final end = await showTimePicker(
-      context: context,
+    final end = await showTime12(
+      context,
       helpText: L10n.of(context).myHoursPickEnd,
       initialTime: TimeOfDay(hour: (start.hour + 2) % 24, minute: start.minute),
     );
