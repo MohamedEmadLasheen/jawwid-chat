@@ -30,16 +30,13 @@ class HttpLessonRepository implements LessonRepository {
       final endsAt = row['endsAt'] is String ? DateTime.tryParse(row['endsAt'] as String) : null;
       final learner = row['learner'] is Map ? row['learner'] as Map : const {};
       final learnerId = learner['id'] as String? ?? '';
-      // A ticket this build does not know, or a malformed row, is not offered: a
-      // lesson ticket needs its lesson, a child ticket its child.
-      if (kind == null) continue;
-      if (kind == LessonTicketKind.changeLessonTime ? learnerId.isEmpty : (lessonId == null || startsAt == null)) {
-        continue;
-      }
+      // A ticket this build does not know (make-up booking, "Change lesson time"), or a malformed row, is not offered:
+      // a lesson ticket needs its lesson.
+      if (kind == null || lessonId == null || startsAt == null) continue;
       tickets.add(LessonTicket(
         kind: kind,
         lessonId: lessonId,
-        startsAt: startsAt == null ? null : AppClock.view(startsAt),
+        startsAt: AppClock.view(startsAt),
         endsAt: endsAt == null ? null : AppClock.view(endsAt),
         learnerId: learnerId,
         learnerName: learner['name'] as String? ?? '',

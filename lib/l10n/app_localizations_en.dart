@@ -5813,6 +5813,9 @@ class L10nEn extends L10n {
       'This is a request. Nothing is counted until supervision approves it.';
 
   @override
+  String get apologyPickStudent => 'Choose the student';
+
+  @override
   String get apologyRequestDone => 'Done';
 
   @override

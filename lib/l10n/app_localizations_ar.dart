@@ -5905,6 +5905,9 @@ class L10nAr extends L10n {
       'هذا طلب اعتذار؛ لا يُحتسب شيء إلا بعد موافقة الإدارة.';
 
   @override
+  String get apologyPickStudent => 'اختر الطالب';
+
+  @override
   String get apologyRequestDone => 'تم';
 
   @override

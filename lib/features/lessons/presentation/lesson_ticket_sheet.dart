@@ -10,9 +10,7 @@ import '../../../shared/models/lesson.dart';
 import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/clock_time.dart';
 import '../domain/lesson_reason.dart';
-import 'change_lesson_time_sheet.dart';
 import 'lesson_report_sheet.dart';
-import 'makeup_sheet.dart';
 
 /// The tickets "+" may offer in one conversation. Prefetched while the chat is open so
 /// the menu opens instantly; invalidated after every submission, because a ticket
@@ -39,8 +37,6 @@ String lessonTicketLabel(L10n l10n, LessonTicketKind kind) => switch (kind) {
       LessonTicketKind.apology => l10n.ticketApology,
       LessonTicketKind.teacherApology => l10n.ticketTeacherApology,
       LessonTicketKind.lateApology => l10n.ticketLateApology,
-      LessonTicketKind.bookMakeup => l10n.ticketBookMakeup,
-      LessonTicketKind.changeLessonTime => l10n.ticketChangeLessonTime,
     };
 
 IconData lessonTicketIcon(LessonTicketKind kind) => switch (kind) {
@@ -48,8 +44,6 @@ IconData lessonTicketIcon(LessonTicketKind kind) => switch (kind) {
       LessonTicketKind.absence => Icons.event_busy_outlined,
       LessonTicketKind.apology || LessonTicketKind.teacherApology => Icons.front_hand_outlined,
       LessonTicketKind.lateApology => Icons.schedule_outlined,
-      LessonTicketKind.bookMakeup => Icons.event_available_outlined,
-      LessonTicketKind.changeLessonTime => Icons.edit_calendar_outlined,
     };
 
 /// Which lesson a ticket is about, in the reader's own calendar and clock.
@@ -66,13 +60,14 @@ String weeklyLabel(BuildContext context, DateTime nextStartsAt) {
 }
 
 /// Open whichever sheet a ticket needs. Resolves true when something was sent.
-Future<bool> openLessonTicket(BuildContext context, LessonTicket ticket) {
+///
+/// [choices]: for an apology, each child's own next lesson in this chat (lessonMenu). With more than one, the sheet asks
+/// which student first -- one student, one request.
+Future<bool> openLessonTicket(BuildContext context, LessonTicket ticket, {List<LessonTicket> choices = const []}) {
   return switch (ticket.kind) {
     // PD-15: one entry -- Student attended (the quick report) or did not attend.
     LessonTicketKind.report => showLessonReportEntry(context, ticket),
-    LessonTicketKind.bookMakeup => showMakeupSheet(context, ticket),
-    LessonTicketKind.changeLessonTime => showChangeLessonTimeSheet(context, ticket),
-    _ => showLessonTicketSheet(context, ticket),
+    _ => showLessonTicketSheet(context, ticket, choices: choices),
   };
 }
 
@@ -82,21 +77,25 @@ Future<bool> openLessonTicket(BuildContext context, LessonTicket ticket) {
 /// The server decides again on submit, so a ticket that stopped being allowed while
 /// the form was open (another device closed the lesson) is refused with its own
 /// message rather than silently dropped.
-Future<bool> showLessonTicketSheet(BuildContext context, LessonTicket ticket) async {
+Future<bool> showLessonTicketSheet(BuildContext context, LessonTicket ticket, {List<LessonTicket> choices = const []}) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => LessonTicketForm(ticket: ticket),
+    builder: (_) => LessonTicketForm(ticket: ticket, choices: choices),
   );
   return sent == true;
 }
 
 class LessonTicketForm extends ConsumerStatefulWidget {
-  const LessonTicketForm({super.key, required this.ticket});
+  const LessonTicketForm({super.key, required this.ticket, this.choices = const []});
 
   final LessonTicket ticket;
+
+  /// Owner 2026-12-13: with more than one, the sheet asks which student the request is for (each child's own next lesson);
+  /// with one or none it opens straight in on [ticket].
+  final List<LessonTicket> choices;
 
   @override
   ConsumerState<LessonTicketForm> createState() => _LessonTicketFormState();
@@ -111,6 +110,13 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
   String? _category;
 
   LessonTicketKind get _kind => widget.ticket.kind;
+
+  /// A group of several children: the student is picked first, and the request goes to THAT child's lesson.
+  bool get _picksStudent => widget.choices.length > 1;
+  LessonTicket? _picked;
+
+  /// The ticket this sheet sends: the one picked, or -- one child -- the ticket it was opened on.
+  LessonTicket? get _ticket => _picksStudent ? _picked : widget.ticket;
 
   /// PD-50: every apology names a category, which the family reads on the card.
   bool get _isApology =>
@@ -145,7 +151,7 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
   /// reason for every apology (PD-50); the note too, except on a family's apology before the
   /// start; and words whenever the reason chosen asks for them (`other`, PD-63 stage 2).
   bool get _canSend {
-    if (_sending) return false;
+    if (_sending || _ticket == null) return false;
     final needsWords = _chosen?.requiresText == true && _main.text.trim().isEmpty;
     return switch (_kind) {
       LessonTicketKind.absence => !needsWords,
@@ -175,7 +181,7 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
       _error = null;
     });
     final repo = ref.read(lessonRepositoryProvider);
-    final id = widget.ticket.lessonId!;
+    final id = _ticket!.lessonId!;
     try {
       switch (_kind) {
         case LessonTicketKind.report:
@@ -184,8 +190,6 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
           await repo.absence(id, note: _optional(_main), category: _category);
         case LessonTicketKind.apology || LessonTicketKind.teacherApology || LessonTicketKind.lateApology:
           await repo.apologise(id, _kind, reason: _optional(_main), category: _category);
-        case LessonTicketKind.bookMakeup || LessonTicketKind.changeLessonTime:
-          return; // their own sheets (openLessonTicket)
       }
       // PD-70: a parent's or a teacher's apology is only a REQUEST. It is not counted and creates no make-up until
       // supervision approves it, so the sheet says so (and repeats the warning) instead of closing as if it were done.
@@ -214,7 +218,7 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
-    if (_sent) return _RequestSent(outlook: _kind == LessonTicketKind.apology ? widget.ticket.apologyOutlook : null);
+    if (_sent) return _RequestSent(outlook: _kind == LessonTicketKind.apology ? _ticket?.apologyOutlook : null);
     final hint = switch (_kind) {
       LessonTicketKind.absence => l10n.ticketAbsenceConfirm,
       LessonTicketKind.lateApology => l10n.ticketLateApologyHint,
@@ -234,18 +238,38 @@ class _LessonTicketFormState extends ConsumerState<LessonTicketForm> {
             children: [
               Text(lessonTicketLabel(l10n, _kind), style: theme.textTheme.titleLarge),
               const SizedBox(height: Spacing.spacing1),
-              if (widget.ticket.startsAt != null)
+              if (_picksStudent) ...[
+                const SizedBox(height: Spacing.spacing3),
+                Text(l10n.apologyPickStudent, style: theme.textTheme.labelLarge),
+                const SizedBox(height: Spacing.spacing2),
+                Wrap(
+                  key: const ValueKey('apology-student-picker'),
+                  spacing: Spacing.spacing2,
+                  runSpacing: Spacing.spacing2,
+                  children: [
+                    for (final c in widget.choices)
+                      ChoiceChip(
+                        key: ValueKey('apology-student-${c.learnerId}'),
+                        label: Text(c.learnerName),
+                        selected: identical(_picked, c),
+                        onSelected: _sending ? null : (_) => setState(() => _picked = c),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Spacing.spacing2),
+              ],
+              if (_ticket?.startsAt != null)
                 Text(
-                  l10n.ticketLessonAt(lessonWhen(context, widget.ticket.startsAt!)),
+                  l10n.ticketLessonAt(lessonWhen(context, _ticket!.startsAt!)),
                   style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               if (hint != null) ...[
                 const SizedBox(height: Spacing.spacing3),
                 Text(hint, style: theme.textTheme.bodySmall),
               ],
-              if (_isApology && widget.ticket.apologyOutlook != null && _kind != LessonTicketKind.teacherApology) ...[
+              if (_isApology && _ticket?.apologyOutlook != null && _kind != LessonTicketKind.teacherApology) ...[
                 const SizedBox(height: Spacing.spacing3),
-                _ApologyOutlookNote(outlook: widget.ticket.apologyOutlook!),
+                _ApologyOutlookNote(outlook: _ticket!.apologyOutlook!),
               ],
               if (_isApology || _kind == LessonTicketKind.absence) ...[
                 const SizedBox(height: Spacing.spacing4),

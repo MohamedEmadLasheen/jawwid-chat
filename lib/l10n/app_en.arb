@@ -3805,6 +3805,7 @@
   "apologyRequestSentBody": "Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.",
   "@apologyRequestSentBody": {"description": "PD-70: apology request card / status / sheet wording."},
   "apologyRequestHint": "This is a request. Nothing is counted until supervision approves it.",
+  "apologyPickStudent": "Choose the student",
   "@apologyRequestHint": {"description": "PD-70: apology request card / status / sheet wording."},
   "apologyRequestDone": "Done",
   "@apologyRequestDone": {"description": "PD-70: apology request card / status / sheet wording."},

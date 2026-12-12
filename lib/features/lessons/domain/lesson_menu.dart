@@ -1,92 +1,80 @@
 import '../../../shared/models/lesson.dart';
 
-/// What the "+" menu's Lesson section shows in one chat (owner 2026-10-24; narrowed 2026-12-12).
+/// What the "+" menu's Lesson section shows in one chat (owner 2026-10-24; final rules 2026-12-13).
 ///
 /// The server offers every ticket the clock allows -- an apology for each of a child's
-/// lessons in the next two weeks, a report for each lesson still open, a make-up for
-/// each lesson still owed one. Listing them all made the section a column of
-/// "I can't teach this lesson" / "Apologise for the lesson" for every date, so the menu
-/// shows THE relevant lesson here:
+/// lessons in the next two weeks, a report for each lesson still open. Listing them all
+/// made the section a column of "I can't teach this lesson" / "Apologise for the lesson"
+/// for every date, so the menu shows THE relevant lesson here:
 ///
 /// * teacher: a lesson that started (in progress or ended) and has no report gets
 ///   "Write lesson report" -- the most recent one when several are owed; the rest are
 ///   counted in [otherUnreported] and reached from the Schedule. Otherwise "I can't
 ///   teach this lesson";
-/// * parent: "Apologise for the lesson", and one "Book the make-up lesson" per child (the
-///   oldest lesson still owed one);
-/// * ONE apology entry in all (owner 2026-12-12): for the next upcoming lesson of THIS chat,
-///   whichever of its children it belongs to. Every other lesson's apology is simply not
-///   offered here -- not even behind "Other lessons", which holds make-ups only;
-/// * "Change lesson time" is not in this menu at all (it stays on the child's Schedule).
+/// * ONE apology entry per group chat, whoever asks (parent or teacher). It stands for the chat's next upcoming
+///   lesson; [apologyChoices] is each child's own next lesson, so that a group of several children opens a student
+///   picker (one student, one request) and a group of one child opens straight in. Every later lesson's apology is
+///   simply not offered;
+/// * no "Change lesson time" and no make-up booking: a parent or a teacher does neither from the app (the supervisor,
+///   the manager and staff do, in the Admin Web), so those tickets never reach this menu -- see
+///   [LessonTicketKind.parse] -- and there is no "Other lessons" entry to hold them.
 ///
 /// A late apology passes through as offered. This decides what is drawn, never what is
 /// allowed -- the server decides each ticket again on submit.
 class LessonMenu {
-  const LessonMenu({this.tickets = const [], this.otherUnreported = 0, this.more = const []});
+  const LessonMenu({this.tickets = const [], this.otherUnreported = 0, this.apologyChoices = const []});
 
   final List<LessonTicket> tickets;
 
   /// Lessons still owed a report beyond the one offered, across the children here.
   final int otherUnreported;
 
-  /// The owed make-ups not shown in [tickets], soonest first. Make-ups only: no apology is ever here.
-  final List<LessonTicket> more;
+  /// Each child's own next apology (or "I can't teach") ticket, soonest first -- the picker's rows. The first of them
+  /// is the one in [tickets]. One element: the group has one child with a lesson to apologise for.
+  final List<LessonTicket> apologyChoices;
 }
 
-/// The kinds narrowed to one per child, and which end of the dates is "the" one.
-const _oneEach = {
-  LessonTicketKind.report: _Pick.latest,
-  LessonTicketKind.bookMakeup: _Pick.earliest,
-};
-
-enum _Pick { earliest, latest }
-
 LessonMenu lessonMenu(List<LessonTicket> offered) {
-  // The same lesson offered twice is one entry (a make-up ticket names its lesson).
-  // "Change lesson time" is not a composer entry (owner 2026-12-12): it is dropped here.
+  // The same lesson offered twice is one entry.
   final seen = <String>{};
   final unique = [
     for (final t in offered)
-      if (t.kind != LessonTicketKind.changeLessonTime && (t.lessonId == null || seen.add('${t.kind.name}:${t.lessonId}'))) t,
+      if (t.lessonId == null || seen.add('${t.kind.name}:${t.lessonId}')) t,
   ];
 
-  final byChild = <(LessonTicketKind, String), List<LessonTicket>>{};
-  for (final t in unique) {
-    if (_oneEach.containsKey(t.kind)) (byChild[(t.kind, t.learnerId)] ??= []).add(t);
-  }
   int byStart(LessonTicket a, LessonTicket b) => (a.startsAt ?? DateTime(0)).compareTo(b.startsAt ?? DateTime(0));
 
-  final keep = <LessonTicket>{};
-  for (final MapEntry(key: (kind, _), value: group) in byChild.entries) {
-    group.sort(byStart);
-    keep.add(_oneEach[kind] == _Pick.latest ? group.last : group.first);
+  // The most recent report still owed, per child.
+  final reports = <String, LessonTicket>{};
+  for (final t in unique.where((t) => t.kind == LessonTicketKind.report)) {
+    final seenOne = reports[t.learnerId];
+    if (seenOne == null || byStart(t, seenOne) > 0) reports[t.learnerId] = t;
   }
-  // A child still owed a report is asked for it, not offered "I can't teach".
-  final reported = {for (final t in keep) if (t.kind == LessonTicketKind.report) t.learnerId};
+  final keptReports = reports.values.toSet();
 
-  // ONE apology entry for this chat: the earliest upcoming lesson among those that may be apologised for here.
-  final apologies = [
-    for (final t in unique)
-      if (t.kind == LessonTicketKind.apology || (t.kind == LessonTicketKind.teacherApology && !reported.contains(t.learnerId))) t,
-  ]..sort(byStart);
-  final apology = apologies.isEmpty ? null : apologies.first;
+  // A child still owed a report is asked for it, not offered "I can't teach".
+  // One apology per CHILD: its next lesson -- the rows of the student picker.
+  final nextPerChild = <String, LessonTicket>{};
+  for (final t in [...unique]..sort(byStart)) {
+    final isApology =
+        t.kind == LessonTicketKind.apology || (t.kind == LessonTicketKind.teacherApology && !reports.containsKey(t.learnerId));
+    if (isApology) nextPerChild.putIfAbsent(t.learnerId, () => t);
+  }
+  final choices = nextPerChild.values.toList()..sort(byStart);
+  final entry = choices.isEmpty ? null : choices.first;
 
   bool shown(LessonTicket t) => switch (t.kind) {
-        LessonTicketKind.apology || LessonTicketKind.teacherApology => identical(t, apology),
-        LessonTicketKind.report || LessonTicketKind.bookMakeup => keep.contains(t),
+        LessonTicketKind.apology || LessonTicketKind.teacherApology => identical(t, entry),
+        LessonTicketKind.report => keptReports.contains(t),
         // PD-15: an absence is reached from inside its lesson's report entry; a teacher
         // is offered one only together with that report.
-        LessonTicketKind.absence => !byChild.containsKey((LessonTicketKind.report, t.learnerId)),
-        _ => true,
+        LessonTicketKind.absence => !reports.containsKey(t.learnerId),
+        LessonTicketKind.lateApology => true,
       };
 
   return LessonMenu(
     tickets: [for (final t in unique) if (shown(t)) t],
-    otherUnreported: unique.where((t) => t.kind == LessonTicketKind.report).length -
-        keep.where((t) => t.kind == LessonTicketKind.report).length,
-    more: [
-      for (final t in unique)
-        if (t.kind == LessonTicketKind.bookMakeup && !keep.contains(t)) t,
-    ]..sort(byStart),
+    otherUnreported: unique.where((t) => t.kind == LessonTicketKind.report).length - keptReports.length,
+    apologyChoices: choices,
   );
 }

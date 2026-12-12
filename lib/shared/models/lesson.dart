@@ -23,16 +23,7 @@ enum LessonTicketKind {
   teacherApology,
 
   /// Parent: an emergency apology after the start. A supervisor rules on it.
-  lateApology,
-
-  /// "Book the make-up lesson" (PD-15, renamed by PD-31): after any apology, the time
-  /// the family and the teacher agreed. A parent picks from the teacher's free times; a
-  /// teacher may record another agreed time.
-  bookMakeup,
-
-  /// PD-31: "Change lesson time" -- about a child, not one lesson (no lessonId). Family
-  /// and teacher: move this lesson only, or ask for new weekly times.
-  changeLessonTime;
+  lateApology;
 
   /// The server's spelling, or null for a ticket this build does not know --
   /// which is then simply not offered.
@@ -42,10 +33,10 @@ enum LessonTicketKind {
         'apology' => LessonTicketKind.apology,
         'teacher_apology' => LessonTicketKind.teacherApology,
         'late_apology' => LessonTicketKind.lateApology,
-        'book_makeup' => LessonTicketKind.bookMakeup,
-        'change_lesson_time' => LessonTicketKind.changeLessonTime,
-        // PD-31: still emitted for old builds; "Change lesson time" replaces it here.
-        'request_schedule_change' => null,
+        // Owner 2026-12-13 (final): a parent or a teacher no longer books a make-up or changes a lesson's time from the
+        // app -- the supervisor, the manager and staff do, from the Admin Web. The server still offers these tickets
+        // (and the old 'request_schedule_change'); this build does not know them, so it never draws them.
+        'book_makeup' || 'change_lesson_time' || 'request_schedule_change' => null,
         _ => null,
       };
 

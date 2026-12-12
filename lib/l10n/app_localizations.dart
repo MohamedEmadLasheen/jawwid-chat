@@ -9937,6 +9937,12 @@ abstract class L10n {
   /// **'This is a request. Nothing is counted until supervision approves it.'**
   String get apologyRequestHint;
 
+  /// No description provided for @apologyPickStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the student'**
+  String get apologyPickStudent;
+
   /// PD-70: apology request card / status / sheet wording.
   ///
   /// In en, this message translates to:

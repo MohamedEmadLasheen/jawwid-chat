@@ -13,7 +13,6 @@ import 'package:jawwid_chat/features/lessons/presentation/child_progress_card.da
 import 'package:jawwid_chat/features/lessons/presentation/group_children_section.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_report_sheet.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_ticket_sheet.dart';
-import 'package:jawwid_chat/features/lessons/presentation/makeup_sheet.dart';
 import 'package:jawwid_chat/features/lessons/presentation/teacher_schedule_screen.dart';
 import 'package:jawwid_chat/features/materials/data/materials_repository.dart';
 import 'package:jawwid_chat/features/messages/presentation/message_bubble.dart';
@@ -202,10 +201,9 @@ void main() {
     // teacher: a real report when a lesson is owed one, otherwise itself, saying why nothing can be written yet.
     testWidgets('a teacher\'s menu ALWAYS has the lesson report entry; with nothing owed it says why', (tester) async {
       ComposerChoice? picked;
-      final changeTime = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k1');
       await tester.pumpWidget(app(Builder(
         builder: (context) => TextButton(
-          onPressed: () async => picked = await showComposerMenu(context, tickets: [changeTime], offerReportEntry: true),
+          onPressed: () async => picked = await showComposerMenu(context, tickets: const [], offerReportEntry: true),
           child: const Text('+'),
         ),
       )));
@@ -254,65 +252,31 @@ void main() {
       expect(picked, isA<UnreportedLessonsChoice>());
     });
 
-    testWidgets('later lessons are one "Other lessons" entry, and each can still be picked', (tester) async {
-      final later = LessonTicket(kind: LessonTicketKind.apology, lessonId: 'l9', learnerName: 'Adam', startsAt: DateTime(2026, 11, 3, 17));
-      ComposerChoice? picked;
-      LessonTicket? chosen;
-      await tester.pumpWidget(app(Builder(
-        builder: (context) => TextButton(
-          onPressed: () async {
-            picked = await showComposerMenu(context, tickets: [report], moreLessons: [later]);
-            if (picked case MoreLessonsChoice(:final tickets) when context.mounted) {
-              chosen = await showMoreLessonTickets(context, tickets);
-            }
-          },
-          child: const Text('+'),
-        ),
-      )));
-      await tester.tap(find.text('+'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Other lessons (1)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Apologise for the lesson'), findsOneWidget);
-      await tester.tap(find.text('Apologise for the lesson'));
-      await tester.pumpAndSettle();
-      expect(chosen?.lessonId, 'l9');
-    });
-
-    // 2026-12-12: one apology per group chat -- its own next lesson -- no "Change lesson time", and no apology behind "Other lessons".
+    // Owner 2026-12-13 (final): a group chat's "+" shows ONE apology, no "Change lesson time", no make-up and no "Other lessons".
     group('the "+" menu of three group chats (the lesson tickets the server offered each)', () {
-      LessonTicket lesson(LessonTicketKind kind, String id, int days, String learner) => LessonTicket(
-            kind: kind, lessonId: id, learnerId: learner, learnerName: learner,
-            startsAt: DateTime(2026, 12, 12, 17).add(Duration(days: days)),
-            endsAt: DateTime(2026, 12, 12, 17, 30).add(Duration(days: days)),
+      LessonTicket lesson(String wire, String id, int days, String learner) => LessonTicket(
+            kind: LessonTicketKind.parse(wire)!, lessonId: id, learnerId: learner, learnerName: learner,
+            startsAt: DateTime(2026, 12, 13, 17).add(Duration(days: days)),
+            endsAt: DateTime(2026, 12, 13, 17, 30).add(Duration(days: days)),
           );
-      LessonTicket change(String learner) => LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: learner, learnerName: learner);
       final chats = <String, List<LessonTicket>>{
-        'adam': [
-          lesson(LessonTicketKind.apology, 'a14', 2, 'adam'), lesson(LessonTicketKind.apology, 'a20', 8, 'adam'),
-          lesson(LessonTicketKind.apology, 'a21', 9, 'adam'), change('adam'),
-          lesson(LessonTicketKind.bookMakeup, 'a-old1', -5, 'adam'), lesson(LessonTicketKind.bookMakeup, 'a-old2', -4, 'adam'),
-        ],
-        'huda': [lesson(LessonTicketKind.apology, 'h15', 3, 'huda'), lesson(LessonTicketKind.apology, 'h22', 10, 'huda'), change('huda')],
-        'omar': [lesson(LessonTicketKind.apology, 'o16', 4, 'omar'), lesson(LessonTicketKind.apology, 'o23', 11, 'omar'), change('omar')],
+        'adam': [lesson('apology', 'a14', 2, 'adam'), lesson('apology', 'a20', 8, 'adam'), lesson('apology', 'a21', 9, 'adam')],
+        'huda': [lesson('apology', 'h15', 3, 'huda'), lesson('apology', 'h22', 10, 'huda')],
+        'omar': [lesson('apology', 'o16', 4, 'omar'), lesson('apology', 'o23', 11, 'omar')],
       };
 
-      for (final (locale, apology, changeTime) in [
-        (const Locale('en'), 'Apologise for the lesson', 'Change lesson time'),
-        (const Locale('ar'), 'اعتذار عن الحصة', 'تغيير موعد الحصة'),
+      for (final (locale, apology, changeTime, makeup) in [
+        (const Locale('en'), 'Apologise for the lesson', 'Change lesson time', 'Book the make-up lesson'),
+        (const Locale('ar'), 'اعتذار عن الحصة', 'تغيير موعد الحصة', 'حجز حصة التعويض'),
       ]) {
         for (final chat in chats.entries) {
-          testWidgets('${locale.languageCode} / ${chat.key}: exactly one apology, no change-time entry, no apology behind "Other lessons"', (tester) async {
+          testWidgets('${locale.languageCode} / ${chat.key}: exactly one apology; no change-time, make-up or "Other lessons" entry', (tester) async {
             final menu = lessonMenu(chat.value);
-            ComposerChoice? picked;
             await tester.pumpWidget(app(
               locale: locale,
               Builder(
                 builder: (context) => TextButton(
-                  onPressed: () async {
-                    picked = await showComposerMenu(context, tickets: menu.tickets, otherUnreportedLessons: menu.otherUnreported, moreLessons: menu.more);
-                    if (picked case MoreLessonsChoice(:final tickets) when context.mounted) await showMoreLessonTickets(context, tickets);
-                  },
+                  onPressed: () => showComposerMenu(context, tickets: menu.tickets, otherUnreportedLessons: menu.otherUnreported),
                   child: const Text('+'),
                 ),
               ),
@@ -321,15 +285,8 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text(apology), findsOneWidget);
             expect(find.text(changeTime), findsNothing);
-            if (menu.more.isEmpty) {
-              expect(find.byKey(const ValueKey('ticket-more-lessons')), findsNothing);
-            } else {
-              await tester.tap(find.byKey(const ValueKey('ticket-more-lessons')));
-              await tester.pumpAndSettle();
-              expect(find.text(apology), findsNothing);
-              expect(find.text(changeTime), findsNothing);
-              expect(find.byKey(const ValueKey('more-ticket-bookMakeup-a-old2')), findsOneWidget);
-            }
+            expect(find.text(makeup), findsNothing);
+            expect(find.byKey(const ValueKey('ticket-more-lessons')), findsNothing);
           });
         }
       }
@@ -680,47 +637,6 @@ void main() {
     });
   });
   group('T2: make-ups, regular times and the Schedule', () {
-    testWidgets('a make-up is picked day first, then time, in the reader\'s clock, and booked as offered', (tester) async {
-      final day1 = DateTime(2026, 10, 20, 17);
-      final day2 = DateTime(2026, 10, 21, 9);
-      final repo = _RecordingLessons()
-        ..offer = MakeupOffer(durationMinutes: 30, slots: [day1, day1.add(const Duration(minutes: 30)), day2]);
-      const ticket = LessonTicket(kind: LessonTicketKind.bookMakeup, lessonId: 'l9', learnerName: 'learner_l');
-      await tester.pumpWidget(app(const MakeupSheet(ticket: ticket), lessons: repo));
-      await tester.pumpAndSettle();
-      // The first day is chosen: its two times show, the other day's does not.
-      expect(find.byKey(ValueKey('makeup-time-${day1.toUtc().toIso8601String()}')), findsOneWidget);
-      expect(find.byKey(ValueKey('makeup-time-${day2.toUtc().toIso8601String()}')), findsNothing);
-      final book = find.byKey(const ValueKey('makeup-book'));
-      expect(tester.widget<FilledButton>(book).onPressed, isNull);
-
-      await tester.tap(find.byKey(ValueKey('makeup-day-${DateTime(2026, 10, 21).toIso8601String()}')));
-      await tester.pump();
-      await tester.tap(find.byKey(ValueKey('makeup-time-${day2.toUtc().toIso8601String()}')));
-      await tester.pump();
-      await tester.tap(book);
-      await tester.pumpAndSettle();
-      expect(repo.booked, [day2]);
-    });
-
-    testWidgets('PD-15: a teacher may record another agreed time; a parent only picks a free one', (tester) async {
-      const ticket = LessonTicket(kind: LessonTicketKind.bookMakeup, lessonId: 'l9');
-      await tester.pumpWidget(app(const MakeupSheet(ticket: ticket), lessons: _RecordingLessons(), role: UserRole.teacher));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('makeup-other-time')), findsOneWidget);
-      expect(find.text('Book the make-up lesson'), findsOneWidget);
-      await tester.pumpWidget(app(const MakeupSheet(ticket: ticket), lessons: _RecordingLessons(), role: UserRole.parent));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('makeup-other-time')), findsNothing);
-    });
-
-    testWidgets('no free time says the supervision team will arrange it', (tester) async {
-      const ticket = LessonTicket(kind: LessonTicketKind.bookMakeup, lessonId: 'l9');
-      await tester.pumpWidget(app(const MakeupSheet(ticket: ticket), lessons: _RecordingLessons()));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('supervision team will arrange'), findsOneWidget);
-    });
-
     Widget scheduleApp(_RecordingLessons repo) => ProviderScope(
           // PD-70: the sheet asks who is filing (a teacher's apology is a request); this is the teacher's Schedule.
           overrides: [lessonRepositoryProvider.overrideWithValue(repo), currentRoleProvider.overrideWithValue(UserRole.teacher)],

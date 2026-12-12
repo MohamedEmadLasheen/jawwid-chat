@@ -150,18 +150,19 @@ void main() {
     expect((lessons.last.teacherName, lessons.last.movedFrom, lessons.last.movedBy, lessons.last.durationMinutes), ('teacher_t', 'old', 'family', 30));
   });
 
-  test('tickets: "change_lesson_time" is offered per child; the legacy request is not', () async {
+  test('tickets: "change_lesson_time", "book_makeup" and the legacy request are not offered by this build (owner 2026-12-13)', () async {
     server.on('GET', '/conversations/c1/lesson-tickets', [
       const Reply.ok({
         'tickets': [
           {'ticket': 'change_lesson_time', 'lessonId': null, 'learner': {'id': 'k1', 'name': 'learner_k'}},
           {'ticket': 'request_schedule_change', 'lessonId': null, 'learner': {'id': 'k1', 'name': 'learner_k'}},
-          {'ticket': 'change_lesson_time', 'lessonId': null, 'learner': {'id': '', 'name': ''}}, // no child: dropped
+          {'ticket': 'book_makeup', 'lessonId': 'l1', 'startsAt': '2026-12-14T15:00:00.000Z', 'learner': {'id': 'k1', 'name': 'learner_k'}},
+          {'ticket': 'apology', 'lessonId': 'l2', 'startsAt': '2026-12-15T15:00:00.000Z', 'learner': {'id': 'k1', 'name': 'learner_k'}},
         ],
       }),
     ]);
     final tickets = await repository().tickets('c1');
-    expect(tickets.map((t) => (t.kind, t.learnerId, t.lessonId)), [(LessonTicketKind.changeLessonTime, 'k1', null)]);
+    expect(tickets.map((t) => (t.kind, t.learnerId, t.lessonId)), [(LessonTicketKind.apology, 'k1', 'l2')]);
   });
 
   test('GET /stats/me reads movesByTeacher', () async {

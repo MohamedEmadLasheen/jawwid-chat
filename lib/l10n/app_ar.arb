@@ -2212,6 +2212,7 @@
   "apologyRequestSentTitle": "تم إرسال الطلب",
   "apologyRequestSentBody": "ستراجع الإدارة طلبكم. لا يُحتسب شيء ولا تُنشأ حصة تعويضية إلا بعد موافقتها.",
   "apologyRequestHint": "هذا طلب اعتذار؛ لا يُحتسب شيء إلا بعد موافقة الإدارة.",
+  "apologyPickStudent": "اختر الطالب",
   "apologyRequestDone": "تم",
   "cardCountedNoMakeup": "احتُسبت هذه الحصة من الباقة ولن تُعوَّض.",
   "apologyRequestWarning": "تنبيه: استُخدمت اعتذارات هذا الشهر كلها ({max}). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.",

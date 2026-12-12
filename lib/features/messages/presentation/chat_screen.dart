@@ -383,7 +383,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       context,
       tickets: lessons.tickets,
       otherUnreportedLessons: lessons.otherUnreported,
-      moreLessons: lessons.more,
       supervisionTickets: supervision.kinds,
       trialTickets: trials,
       offerReportEntry: ref.read(currentRoleProvider) == UserRole.teacher && widget.kind == ConversationKind.studentGroup,
@@ -392,7 +391,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final AttachmentSource source;
     switch (choice) {
       case TicketChoice(:final ticket):
-        await _openTicket(ticket);
+        await _openTicket(ticket, choices: lessons.apologyChoices);
         return;
       case NoReportOwedChoice():
         // The entry is always there; when no lesson is owed a report it says so, and where reports come from.
@@ -400,10 +399,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         return;
       case UnreportedLessonsChoice():
         openScheduleNeedingReport(context, ref);
-        return;
-      case MoreLessonsChoice(:final tickets):
-        final picked = await showMoreLessonTickets(context, tickets);
-        if (picked != null && mounted) await _openTicket(picked);
         return;
       case SupervisionChoice(:final kind):
         await _openSupervisionTicket(kind, supervision.learners);
@@ -451,8 +446,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   /// Open a lesson ticket's form. Its card arrives through the ordinary message path;
   /// the tickets are refetched because the one just used is no longer offered.
-  Future<void> _openTicket(LessonTicket ticket) async {
-    final sent = await openLessonTicket(context, ticket);
+  Future<void> _openTicket(LessonTicket ticket, {List<LessonTicket> choices = const []}) async {
+    final sent = await openLessonTicket(context, ticket, choices: choices);
     if (!mounted) return;
     ref.invalidate(lessonTicketsProvider(widget.conversationId));
     if (!sent) return;

@@ -7,7 +7,6 @@ import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/design/theme.dart';
-import 'package:jawwid_chat/features/lessons/presentation/change_lesson_time_sheet.dart';
 import 'package:jawwid_chat/features/lessons/presentation/child_schedule_screen.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_card_view.dart';
 import 'package:jawwid_chat/features/lessons/presentation/slot_chip_picker.dart';
@@ -141,223 +140,6 @@ void main() {
     });
   });
 
-  group('Change lesson time: this lesson only', () {
-    const ticket = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k');
-    final now = DateTime.now();
-    final lessonAt = DateTime(now.year, now.month, now.day + 2, 17);
-    final slot = DateTime(now.year, now.month, now.day + 4, 18, 30);
-    final other = DateTime(now.year, now.month, now.day + 4, 19);
-    ScheduledLesson lesson(String id, DateTime at, {String? outcome}) => ScheduledLesson(
-          id: id, learnerId: 'k1', learnerName: 'learner_k', startsAt: at, endsAt: at.add(const Duration(minutes: 30)),
-          kind: 'regular', phase: 'upcoming', outcome: outcome,
-        );
-
-    testWidgets('both scopes are offered first', (tester) async {
-      await tester.pumpWidget(app(const ChangeLessonTimeSheet(ticket: ticket), lessons: _Lessons()));
-      await tester.pumpAndSettle();
-      expect(find.text('Change lesson time'), findsOneWidget);
-      expect(find.text('This lesson only'), findsOneWidget);
-      expect(find.text('Every week'), findsOneWidget);
-    });
-
-    testWidgets('pick a lesson, then a free time; the summary reads before -> after; the move is sent as offered', (tester) async {
-      final repo = _Lessons()
-        ..lessons = [lesson('l1', lessonAt), lesson('gone', lessonAt.add(const Duration(days: 1)), outcome: 'student_apology')]
-        ..offers = [MoveOffer(lessonId: 'l1', startsAt: lessonAt, durationMinutes: 30, slots: [slot, other], familyMovesLeft: 3)];
-      bool? result;
-      await tester.pumpWidget(app(
-        Builder(builder: (context) => TextButton(onPressed: () async => result = await showChangeLessonTimeSheet(context, ticket), child: const Text('open'))),
-        lessons: repo,
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('change-scope-once')));
-      await tester.pumpAndSettle();
-      expect(repo.lessonWindows.single.$1, 'k1');
-      // A lesson already closed (apologised for) is not offered.
-      expect(find.byKey(const ValueKey('move-lesson-gone')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('move-lesson-l1')));
-      await tester.pumpAndSettle();
-      expect(find.text('3 moves left this month'), findsOneWidget);
-      final confirm = find.byKey(const ValueKey('move-confirm'));
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-
-      await tester.tap(find.byKey(ValueKey(timeKey('move', slot))));
-      await tester.pump();
-      expect(find.textContaining('→'), findsOneWidget);
-      await tester.ensureVisible(confirm);
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
-      expect(repo.moved, [('l1', slot)]);
-      expect(result, isTrue);
-    });
-
-    testWidgets('a refusal is said before anything is picked', (tester) async {
-      final cases = {
-        'family_monthly_limit': 'This month\'s limit of moves for this child has been reached.',
-        'family_already_moved': 'This lesson has already been moved once.',
-        'too_late': 'It\'s too close to the start to move this lesson.',
-        'started': 'This lesson has already started.',
-      };
-      for (final MapEntry(key: refusal, value: text) in cases.entries) {
-        final repo = _Lessons()
-          ..lessons = [lesson('l1', lessonAt)]
-          ..offers = [MoveOffer(lessonId: 'l1', startsAt: lessonAt, durationMinutes: 30, refusal: refusal, familyMovesLeft: 0)];
-        await tester.pumpWidget(app(ChangeLessonTimeSheet(key: ValueKey(refusal), ticket: ticket), lessons: repo));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('change-scope-once')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('move-lesson-l1')));
-        await tester.pumpAndSettle();
-        expect(find.text(text), findsOneWidget, reason: refusal);
-        expect(find.byType(ChoiceChip), findsNothing);
-        expect(tester.widget<FilledButton>(find.byKey(const ValueKey('move-confirm'))).onPressed, isNull);
-      }
-    });
-
-    testWidgets('a time taken meanwhile: the free times reload and the sheet says so', (tester) async {
-      final repo = _Lessons()
-        ..lessons = [lesson('l1', lessonAt)]
-        ..offers = [
-          MoveOffer(lessonId: 'l1', startsAt: lessonAt, durationMinutes: 30, slots: [slot, other]),
-          MoveOffer(lessonId: 'l1', startsAt: lessonAt, durationMinutes: 30, slots: [other]),
-        ]
-        ..moveFails = const AppError(AppErrorKind.forbidden, code: 'COMM.LESSON_STATE');
-      await tester.pumpWidget(app(const ChangeLessonTimeSheet(ticket: ticket), lessons: repo));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('change-scope-once')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('move-lesson-l1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey(timeKey('move', slot))));
-      await tester.pump();
-      await tester.ensureVisible(find.byKey(const ValueKey('move-confirm')));
-      await tester.tap(find.byKey(const ValueKey('move-confirm')));
-      await tester.pumpAndSettle();
-      expect(repo.offerReads, 2);
-      expect(find.text('That time was just taken. Please choose another.'), findsOneWidget);
-      expect(find.byKey(ValueKey(timeKey('move', slot))), findsNothing);
-      expect(find.byKey(ValueKey(timeKey('move', other))), findsOneWidget);
-    });
-
-    testWidgets('locked lessons: no chip, "Lessons paused — payment"', (tester) async {
-      final repo = _Lessons()
-        ..lessons = [lesson('l1', lessonAt)]
-        ..offers = [MoveOffer(lessonId: 'l1', startsAt: lessonAt, durationMinutes: 30, locked: 'overdue')];
-      await tester.pumpWidget(app(const ChangeLessonTimeSheet(ticket: ticket), lessons: repo));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('change-scope-once')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('move-lesson-l1')));
-      await tester.pumpAndSettle();
-      expect(find.text('Lessons paused — payment'), findsOneWidget);
-    });
-  });
-
-  group('Change lesson time: every week', () {
-    const ticket = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k');
-    // Monday 26 Oct 2026; the child has Monday 17:00 and Thursday 17:00.
-    final mon = GroupChildSlot(weekday: 1, start: '17:00', durationMinutes: 30, nextStartsAt: DateTime(2026, 11, 2, 17));
-    final thu = GroupChildSlot(weekday: 4, start: '17:00', durationMinutes: 30, nextStartsAt: DateTime(2026, 10, 29, 17));
-    final tue = WeeklyOption(weekday: 2, start: '18:00', nextStartsAt: DateTime(2026, 10, 27, 18), except: [DateTime(2026, 11, 10, 18)]);
-    final wed = WeeklyOption(weekday: 3, start: '16:00', nextStartsAt: DateTime(2026, 10, 28, 16));
-    ScheduleOptions options() => ScheduleOptions(
-          durationMinutes: 30,
-          current: [mon, thu],
-          options: [
-            WeeklyOption(weekday: 1, start: '17:00', nextStartsAt: mon.nextStartsAt!),
-            WeeklyOption(weekday: 4, start: '17:00', nextStartsAt: thu.nextStartsAt!),
-            tue,
-            wed,
-          ],
-        );
-
-    Future<void> openWeekly(WidgetTester tester, _Lessons repo) async {
-      await tester.pumpWidget(app(const ChangeLessonTimeSheet(ticket: ticket), lessons: repo));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('change-scope-weekly')));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('replace one time: the summary says what changes, from when, what stays and which week is skipped', (tester) async {
-      final repo = _Lessons()..weekly = options();
-      await openWeekly(tester, repo);
-      expect(find.text('Monday 5:00 PM'), findsOneWidget);
-      expect(find.text('Thursday 5:00 PM'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('weekly-change-1-17:00')));
-      await tester.pumpAndSettle();
-      expect(find.text('New time instead of Monday 5:00 PM'), findsOneWidget);
-      // The child's own times are not offered again.
-      expect(find.byKey(const ValueKey('weekly-1-17:00')), findsNothing);
-      expect(find.byKey(const ValueKey('weekly-4-17:00')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('weekly-2-18:00')));
-      await tester.pumpAndSettle();
-
-      final summary = find.byKey(const ValueKey('weekly-summary'));
-      String lines() => tester.widgetList<Text>(find.descendant(of: summary, matching: find.byType(Text))).map((t) => t.data).join('\n');
-      expect(lines(), [
-        'Monday 5:00 PM → Tuesday 6:00 PM',
-        'From Mon, Nov 2',
-        'Thursday 5:00 PM unchanged',
-        'Tue, Nov 10 will be skipped',
-      ].join('\n'));
-
-      // A later start: the skipped week before it is no longer mentioned.
-      await tester.ensureVisible(find.byKey(const ValueKey('weekly-from-2')));
-      await tester.tap(find.byKey(const ValueKey('weekly-from-2')));
-      await tester.pumpAndSettle();
-      expect(lines(), contains('From Mon, Nov 16'));
-      expect(lines(), isNot(contains('skipped')));
-
-      await tester.tap(find.byKey(const ValueKey('weekly-from-0')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('weekly-send')));
-      await tester.tap(find.byKey(const ValueKey('weekly-send')));
-      await tester.pumpAndSettle();
-      // The FULL new set, and the first affected lesson's date.
-      expect(repo.requested.single.$1, [(weekday: 2, start: '18:00'), (weekday: 4, start: '17:00')]);
-      expect(repo.requested.single.$2, '2026-11-02');
-    });
-
-    testWidgets('add and remove: the set sent is current minus removed plus added', (tester) async {
-      final repo = _Lessons()..weekly = options();
-      await openWeekly(tester, repo);
-      await tester.tap(find.byKey(const ValueKey('weekly-remove-4-17:00')));
-      await tester.pumpAndSettle();
-      expect(find.text('Will stop'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('weekly-add')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('weekly-day-3')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('weekly-3-16:00')));
-      await tester.pumpAndSettle();
-      final summary = find.byKey(const ValueKey('weekly-summary'));
-      expect(find.descendant(of: summary, matching: find.text('Stop Thursday 5:00 PM')), findsOneWidget);
-      expect(find.descendant(of: summary, matching: find.text('Add Wednesday 4:00 PM')), findsOneWidget);
-      expect(find.descendant(of: summary, matching: find.text('Monday 5:00 PM unchanged')), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('weekly-send')));
-      await tester.tap(find.byKey(const ValueKey('weekly-send')));
-      await tester.pumpAndSettle();
-      expect(repo.requested.single.$1, [(weekday: 1, start: '17:00'), (weekday: 3, start: '16:00')]);
-      // From the removed Thursday's next lesson.
-      expect(repo.requested.single.$2, '2026-10-29');
-    });
-
-    testWidgets('nothing changed: nothing to send', (tester) async {
-      final repo = _Lessons()..weekly = options();
-      await openWeekly(tester, repo);
-      expect(find.byKey(const ValueKey('weekly-send')), findsNothing);
-      expect(find.byKey(const ValueKey('weekly-summary')), findsNothing);
-    });
-
-    test('effectiveFrom is the date in the TEACHER\'s zone', () {
-      final lateMonday = DateTime.utc(2026, 11, 2, 22, 30);
-      expect(teacherDate(lateMonday, 'Asia/Riyadh'), '2026-11-03');
-      expect(teacherDate(lateMonday, 'America/New_York'), '2026-11-02');
-    });
-  });
-
   group('the child\'s schedule', () {
     final now = DateTime.now();
     DateTime at(int days, int hour) => DateTime(now.year, now.month, now.day + days, hour);
@@ -369,7 +151,7 @@ void main() {
           movedFrom: movedFrom, movedFromStartsAt: movedFromStartsAt,
         );
 
-    testWidgets('weekly times, then each lesson with its status; one "Change lesson time" button', (tester) async {
+    testWidgets('weekly times, then each lesson with its status; no action button', (tester) async {
       // A tall screen, so every row of the lazily built list exists.
       tester.view.physicalSize = const Size(1170, 6000);
       tester.view.devicePixelRatio = 3;
@@ -423,11 +205,9 @@ void main() {
       expect(repo.lessonWindows.single.$1, 'k1');
       expect(repo.lessonWindows.single.$3.difference(repo.lessonWindows.single.$2).inDays, 28);
 
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('child-schedule-change')), 200);
-      await tester.tap(find.byKey(const ValueKey('child-schedule-change')));
-      await tester.pumpAndSettle();
-      expect(find.text('This lesson only'), findsOneWidget);
-      expect(find.text('Every week'), findsOneWidget);
+      // Owner 2026-12-13: no "Change lesson time" on a parent's Schedule -- the screen only reads.
+      expect(find.byKey(const ValueKey('child-schedule-change')), findsNothing);
+      expect(find.text('Change lesson time'), findsNothing);
     });
 
     testWidgets('the entry on a child\'s card is offered only with a lesson server', (tester) async {
