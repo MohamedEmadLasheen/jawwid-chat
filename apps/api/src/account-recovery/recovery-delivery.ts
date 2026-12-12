@@ -94,7 +94,7 @@ export function firstLoginMail(code: string, hours: number, signIn: string): { s
     // Never the code in the subject: subjects are shown in notifications and kept in mail logs.
     subject: 'رمز الدخول الأول إلى جوّد | Your Jawwid sign-in code',
     text: [
-      'أُنشئ لك حساب في جوّد. لتختار كلمة مرورك، افتح التطبيق واختر «لديّ رمز»، ثم أدخل:',
+      'أُنشئ لك حساب في جوّد. لتختار كلمة مرورك، افتح التطبيق واضغط «أول مرة؟ جهّز حسابك»، ثم أدخل بريدك والرمز وكلمة المرور التي تختارها:',
       '',
       `اسم الدخول: ${signIn}`,
       'الرمز:',
@@ -104,7 +104,7 @@ export function firstLoginMail(code: string, hours: number, signIn: string): { s
       '',
       '---',
       '',
-      'A Jawwid account has been created for you. To choose your password, open the app, tap "I have a code" and enter:',
+      'A Jawwid account has been created for you. To choose your password, open the app, tap "First time? Set up your account", and enter your e-mail, this code and the password you choose:',
       `Sign-in: ${signIn}`,
       `Code: ${code}`,
       `It works once, for ${hours} hours. Never share this code with anyone, including the Jawwid team.`,

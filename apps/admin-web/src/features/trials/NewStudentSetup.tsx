@@ -48,8 +48,8 @@ const S: Record<string, Pair> = {
   groupMade: { en: 'Created', ar: 'أُنشئت' },
   parent: { en: 'Parent\'s account', ar: 'حساب ولي الأمر' },
   notStarted: {
-    en: 'Ask the parent to download the app and choose "I\'m a new parent" with their e-mail.',
-    ar: 'اطلب من ولي الأمر تنزيل التطبيق واختيار «ولي أمر جديد» ببريده الإلكتروني.',
+    en: 'Ask the parent to download the app and tap "First time? Set up your account" and enter their e-mail.',
+    ar: 'اطلب من ولي الأمر تنزيل التطبيق والضغط على «أول مرة؟ جهّز حسابك» وكتابة بريده الإلكتروني.',
   },
   codeWaiting: {
     en: 'The sign-up code was issued with the registration and e-mailed to the parent. If it did not arrive, give them this code:',

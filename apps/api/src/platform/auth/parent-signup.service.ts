@@ -59,7 +59,7 @@ export function parentSignupMail(code: string, signIn: string): { subject: strin
   return {
     subject: 'رمز إنشاء حسابك في جوّد | Your Jawwid sign-up code',
     text: [
-      'سجّلتك الأكاديمية في جوّد. لإنشاء حسابك افتح التطبيق، واختر «إنشاء حساب ولي الأمر»، ثم أدخل بريدك والرمز وكلمة المرور التي تختارها:',
+      'سجّلتك الأكاديمية في جوّد. لإنشاء حسابك افتح التطبيق، واضغط «أول مرة؟ جهّز حسابك»، ثم أدخل بريدك والرمز وكلمة المرور التي تختارها:',
       '',
       `البريد: ${signIn}`,
       'الرمز:',
@@ -69,7 +69,7 @@ export function parentSignupMail(code: string, signIn: string): { subject: strin
       '',
       '---',
       '',
-      'The academy has registered you on Jawwid. To create your account, open the app, tap "Create parent account", and enter your e-mail, this code and the password you choose:',
+      'The academy has registered you on Jawwid. To create your account, open the app, tap "First time? Set up your account", and enter your e-mail, this code and the password you choose:',
       `E-mail: ${signIn}`,
       `Code: ${code}`,
       'Never share this code with anyone.',

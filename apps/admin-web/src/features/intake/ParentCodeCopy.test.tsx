@@ -5,10 +5,10 @@ import { renderWithProviders } from '@/test/utils'
 import { ParentCodeCopy, parentCodeMessage } from './ParentCodeCopy'
 
 describe('the parent sign-up code, ready to send on WhatsApp', () => {
-  it('the message carries the code and points to "Create parent account" in the app', () => {
+  it('the message carries the code and points to "First time? Set up your account" in the app', () => {
     const message = parentCodeMessage('654321')
     expect(message).toContain('654321')
-    expect(message).toContain('إنشاء حساب ولي الأمر')
+    expect(message).toContain('أول مرة؟ جهّز حسابك')
     expect(message).toContain('نفس البريد الإلكتروني')
   })
 

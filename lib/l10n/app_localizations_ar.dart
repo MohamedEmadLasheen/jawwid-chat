@@ -2911,10 +2911,10 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get signupOpen => 'ولي أمر جديد؟ أنشئ حسابك';
+  String get signupOpen => 'أول مرة؟ جهّز حسابك';
 
   @override
-  String get signupTitle => 'إنشاء حساب ولي الأمر';
+  String get signupTitle => 'تجهيز حسابك';
 
   @override
   String get signupEmailIntro =>
@@ -2949,7 +2949,7 @@ class L10nAr extends L10n {
   String get signupPasswordsDiffer => 'كلمتا المرور غير متطابقتين.';
 
   @override
-  String get signupFinish => 'إنشاء الحساب';
+  String get signupFinish => 'جهّز حسابي';
 
   @override
   String get signupCodeInvalid =>
@@ -2992,11 +2992,7 @@ class L10nAr extends L10n {
   String get resetFinish => 'تعيين كلمة المرور';
 
   @override
-  String get recoveryOpen => 'أولياء الأمور: لا تستطيع تسجيل الدخول؟';
-
-  @override
-  String get signInStaffResetHint =>
-      'المعلمون والموظفون: اطلب رمز الدخول الأول أو رمز إعادة التعيين من مشرفك.';
+  String get recoveryOpen => 'نسيت كلمة المرور؟';
 
   @override
   String get changePasswordTitle => 'تغيير كلمة المرور';
@@ -3037,7 +3033,7 @@ class L10nAr extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
+      'أولياء الأمور: سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
 
   @override
   String get recoveryForgotEmail => 'نسيت بريدي الإلكتروني';
@@ -3097,7 +3093,7 @@ class L10nAr extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'أدخل البريد الإلكتروني الذي تسجّل الدخول به، وسنرسل لك رمزًا من 6 أرقام.';
+      'أولياء الأمور: اكتبوا البريد الإلكتروني الذي تسجّلون الدخول به وسنرسل لكم رمزًا من 6 أرقام. المعلمون والموظفون: لا يُرسل شيء من هنا، فرمزكم يأتي من مشرفكم؛ ارجعوا واختاروا «لديّ رمز الدخول الأول أو رمز إعادة التعيين».';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3110,7 +3106,7 @@ class L10nAr extends L10n {
       two: 'دقيقتين',
       one: 'دقيقة واحدة',
     );
-    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة.';
+    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة. المعلمون والموظفون: لا يُرسل شيء من هنا؛ رمزكم يأتي من مشرفكم.';
   }
 
   @override
@@ -5812,11 +5808,11 @@ class L10nAr extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'اكتب البريد الإلكتروني الذي قدّمته للأكاديمية والرمز المكوّن من 6 أرقام الذي أرسلناه إليه، واختر كلمة مرور، وتدخل مباشرة.';
+      'اكتب بريدك الإلكتروني والرمز المكوّن من 6 أرقام الذي أرسلته لك الأكاديمية أو مشرفك، ثم اختر كلمة مرور، وتدخل مباشرة.';
 
   @override
   String get signupCodeResent =>
-      'رمز جديد في طريقه إلى بريدك الإلكتروني. ويمكن للمشرف أن يعطيك إياه أيضًا.';
+      'إذا كان هناك رمز ولي أمر بانتظار هذا البريد فقد صدر رمز جديد، ويصلك بالبريد أو من مشرفك. المعلمون والموظفون: اطلبوا رمزًا جديدًا من مشرفكم.';
 
   @override
   String get conversationObservedTag =>
