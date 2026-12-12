@@ -188,6 +188,16 @@ describe('the three moments, for every supervisor action', () => {
     handoverId = start.json.handover?.id ?? start.json.id;
     expect(handoverId).toBeTruthy();
 
+    // Owner, 2026-12-12: the apology is raised by supervision only -- and the substitute sees EXACTLY what the principal sees on
+    // the same lesson: the same acts (the apology, the teacher's apology, the late excuse) and the same apology outlook.
+    const open = await lessonFor(child.id, future(4));
+    const asPrimary = (await http(primary.subject, 'GET', `/lessons/${open}`)).json;
+    const asSub = (await http(sub.subject, 'GET', `/lessons/${open}`)).json;
+    expect(asSub.acts).toEqual(asPrimary.acts);
+    expect(asSub.acts).toEqual(expect.arrayContaining(['apology', 'teacher_apology']));
+    expect(asSub.apologyOutlook).toEqual(asPrimary.apologyOutlook);
+    expect(asSub.apologyOutlook).toBeDefined();
+
     // The lesson acts: the apology is the one the owner named.
     expect(ok((await http(sub.subject, 'GET', `/lessons/${apologyLesson}`)).status)).toBe(true);
     const apology = await http(sub.subject, 'POST', `/lessons/${apologyLesson}/apology`, { reason: 'travel' });

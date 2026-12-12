@@ -226,19 +226,17 @@ describe('flow 1: a session on the clock, an apology requested and approved, the
     expect(await counts(id)).toBe(true);
   });
 
-  it('a lesson ahead: the parent requests the apology; nothing changes; supervision approves; counts and make-up follow', async () => {
+  it('a lesson ahead: the parent has no apology to raise; supervision raises it; counts and make-up follow', async () => {
     const k = kids[0];
     const start = new Date(Date.now() + 3 * 24 * 3_600_000);
     const ahead = (await addLesson(g, app.get(LessonService), supId, { learnerId: k.id, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 30 * 60_000).toISOString() })).id;
     const before = await balanceOf(k.id);
-    const req = await http(k.parent, 'POST', `/lessons/${ahead}/apology`, { reasonCategory: 'travel' });
-    expect(req.status).toBe(201);
-    expect(req.json.apologyRequest).toMatchObject({ status: 'pending' });
+    expect((await http(k.parent, 'POST', `/lessons/${ahead}/apology`, { reasonCategory: 'travel' })).status).toBe(403);
     expect(await row(ahead)).toMatchObject({ outcome: null, absenceBasis: null });
     expect(await counts(ahead)).toBe(false);
     expect(await owesMakeup(ahead)).toBe(false);
     expect((await http(k.parent, 'GET', `/lessons/${ahead}/makeup-slots`)).status).not.toBe(200); // nothing is owed yet
-    const ok = await http(sup, 'POST', `/apology-requests/${req.json.apologyRequest.id}/decide`, { decision: 'approved' });
+    const ok = await http(sup, 'POST', `/lessons/${ahead}/apology`, { reasonCategory: 'travel' });
     expect(ok.status).toBe(201);
     expect(await row(ahead)).toMatchObject({ outcome: 'student_apology', absenceBasis: 'apology_within_allowance' });
     expect(await counts(ahead)).toBe(false);
@@ -317,17 +315,17 @@ describe('flow 3: a session the teacher cancels', () => {
     expect(await owesMakeup(id)).toBe(false);
   });
 
-  it('a teacher who asks to cancel (a request) changes nothing until supervision approves; then a make-up is owed and it never counts', async () => {
+  it('a teacher has no apology to raise; supervision raises it for the teacher: a make-up is owed and it never counts', async () => {
     const k = kids[1];
     const t = teachers.find((x) => x.id === k.teacherId)!;
     const start = new Date(Date.now() + 4 * 24 * 3_600_000 + 3_600_000);
     const id = (await addLesson(g, app.get(LessonService), supId, { learnerId: k.id, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 45 * 60_000).toISOString() })).id;
     const before = await balanceOf(k.id);
     const r = await http(t.subject, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'a hospital visit', reasonCategory: 'illness' });
-    expect(r.status).toBe(201);
+    expect(r.status).toBe(403);
     expect(await row(id)).toMatchObject({ outcome: null });
     expect(await owesMakeup(id)).toBe(false);
-    expect((await http(sup, 'POST', `/apology-requests/${r.json.apologyRequest.id}/decide`, { decision: 'approved' })).status).toBe(201);
+    expect((await http(sup, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'a hospital visit', reasonCategory: 'illness' })).status).toBe(201);
     expect(await row(id)).toMatchObject({ outcome: 'teacher_apology' });
     expect(await counts(id)).toBe(false);
     expect(await balanceOf(k.id)).toBe(before);

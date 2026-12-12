@@ -1266,15 +1266,6 @@ class L10nAr extends L10n {
   String get ticketAbsence => 'غياب الطالب';
 
   @override
-  String get ticketApology => 'اعتذار عن الحصة';
-
-  @override
-  String get ticketTeacherApology => 'اعتذار المعلم عن الحصة';
-
-  @override
-  String get ticketLateApology => 'اعتذار متأخر (ظرف طارئ)';
-
-  @override
   String ticketLessonAt(String when) {
     return 'حصة $when';
   }
@@ -1292,17 +1283,7 @@ class L10nAr extends L10n {
   String get reportNoteLabel => 'ملاحظة (اختياري)';
 
   @override
-  String get ticketReasonLabel => 'السبب';
-
-  @override
   String get ticketAbsenceHint => 'لم يصل اعتذار وانتهى وقت الحصة.';
-
-  @override
-  String get ticketLateApologyHint =>
-      'ستراجعه الإدارة، وحتى ذلك الحين تُحتسب الحصة غيابًا.';
-
-  @override
-  String get ticketTeacherApologyHint => 'سيتم ترتيب حصة تعويضية مع الأسرة.';
 
   @override
   String get ticketSubmit => 'إرسال';
@@ -1370,12 +1351,6 @@ class L10nAr extends L10n {
   String get cardReason => 'السبب';
 
   @override
-  String get ticketCategoryLabel => 'السبب (يظهر في المجموعة)';
-
-  @override
-  String get ticketCategoryStaffLabel => 'السبب (للإدارة والمعلم فقط)';
-
-  @override
   String get cardMakeupLesson => 'الحصة التعويضية';
 
   @override
@@ -1406,18 +1381,7 @@ class L10nAr extends L10n {
   String get excuseCategoryOther => 'أخرى';
 
   @override
-  String get ticketFamilyNoteOptional => 'ملاحظة للمعلم والإدارة (اختياري)';
-
-  @override
-  String get ticketFamilyDetails => 'تفاصيل للمعلم والإدارة';
-
-  @override
   String get ticketBookMakeup => 'حجز حصة التعويض';
-
-  @override
-  String ticketFor(String name) {
-    return 'لـ $name';
-  }
 
   @override
   String get makeupPickDay => 'اختر يومًا';
@@ -1438,13 +1402,7 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get scheduleChangeHint => 'ستؤكد الإدارة التغيير.';
-
-  @override
   String get scheduleChangeNoOptions => 'لا توجد مواعيد أخرى متاحة حاليًا.';
-
-  @override
-  String get scheduleChangeSend => 'إرسال الطلب';
 
   @override
   String get ticketLoadFailed => 'تعذّر تحميل الأوقات المتاحة. حاول مرة أخرى.';
@@ -4035,9 +3993,6 @@ class L10nAr extends L10n {
   String get reportPickerEmpty => 'لا توجد مواد منشورة مطابقة.';
 
   @override
-  String get ticketChangeLessonTime => 'تغيير موعد الحصة';
-
-  @override
   String get slotsMorning => 'الصباح';
 
   @override
@@ -4073,128 +4028,12 @@ class L10nAr extends L10n {
   String get slotsNone => 'لا توجد أوقات متاحة حاليًا.';
 
   @override
-  String get changeTimeOnce => 'هذه الحصة فقط';
-
-  @override
-  String get changeTimeOnceHint => 'انقل حصة واحدة إلى وقت متاح آخر';
-
-  @override
-  String get changeTimeWeekly => 'كل أسبوع';
-
-  @override
-  String get changeTimeWeeklyHint => 'غيّر المواعيد الأسبوعية الثابتة';
-
-  @override
-  String get changeTimePickLesson => 'أيّ حصة؟';
-
-  @override
-  String get changeTimeNoLessons =>
-      'لا توجد حصص قادمة خلال الأسابيع الأربعة القادمة.';
-
-  @override
-  String changeTimeCurrent(String when) {
-    return 'الموعد الحالي: $when';
-  }
-
-  @override
   String changeTimeSummary(String from, String to) {
     return '$from ← $to';
   }
 
   @override
-  String get changeTimeConfirm => 'تأكيد';
-
-  @override
-  String changeTimeMovesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'تبقّى $count تغيير هذا الشهر',
-      many: 'تبقّى $count تغييرًا هذا الشهر',
-      few: 'تبقّت $count تغييرات هذا الشهر',
-      two: 'تبقّى تغييران هذا الشهر',
-      one: 'تبقّى تغيير واحد هذا الشهر',
-      zero: 'لم يتبقَّ أي تغيير هذا الشهر',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get changeTimeTaken => 'حُجز هذا الوقت للتو. اختر وقتًا آخر من فضلك.';
-
-  @override
-  String get moveRefusedStarted => 'بدأت هذه الحصة بالفعل.';
-
-  @override
-  String get moveRefusedNotMovable => 'لا يمكن نقل هذه الحصة.';
-
-  @override
-  String get moveRefusedAlreadyMoved => 'سبق نقل هذه الحصة مرة واحدة.';
-
-  @override
-  String get moveRefusedMonthlyLimit =>
-      'بلغتَ الحدّ الشهري لتغيير مواعيد حصص هذا الطفل.';
-
-  @override
-  String get moveRefusedTooLate =>
-      'اقترب موعد الحصة كثيرًا، فلا يمكن نقلها الآن.';
-
-  @override
-  String get weeklyCurrentTitle => 'المواعيد الأسبوعية الحالية';
-
-  @override
   String get weeklyNoCurrent => 'لا توجد مواعيد أسبوعية بعد.';
-
-  @override
-  String get weeklyChange => 'تغيير';
-
-  @override
-  String get weeklyRemove => 'إزالة';
-
-  @override
-  String get weeklyUndo => 'تراجع';
-
-  @override
-  String get weeklyAdd => 'إضافة موعد';
-
-  @override
-  String weeklyPickReplacement(String when) {
-    return 'الموعد الجديد بدلًا من $when';
-  }
-
-  @override
-  String get weeklyPickAdded => 'اختر موعدًا لإضافته';
-
-  @override
-  String get weeklyWillStop => 'سيتوقف';
-
-  @override
-  String get weeklyFrom => 'ابتداءً من';
-
-  @override
-  String weeklySummaryFrom(String date) {
-    return 'ابتداءً من $date';
-  }
-
-  @override
-  String weeklySummaryAdded(String when) {
-    return 'إضافة $when';
-  }
-
-  @override
-  String weeklySummaryRemoved(String when) {
-    return 'إيقاف $when';
-  }
-
-  @override
-  String weeklySummaryUnchanged(String when) {
-    return '$when دون تغيير';
-  }
-
-  @override
-  String weeklySummarySkipped(String date) {
-    return 'لن تُعقد حصة $date';
-  }
 
   @override
   String get childScheduleTitle => 'المواعيد';
@@ -5851,16 +5690,6 @@ class L10nAr extends L10n {
   String get pushIssueOpenSettings => 'فتح الإعدادات';
 
   @override
-  String apologyOutlookPosition(String n, String max) {
-    return 'هذا هو الاعتذار $n من $max هذا الشهر، ويمكن تعويض حصته.';
-  }
-
-  @override
-  String apologyOutlookLast(String n, String max) {
-    return 'هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ($n من $max). وأي اعتذار بعده تُحتسب حصته.';
-  }
-
-  @override
   String get cardApologyRequestTitle => 'طلب اعتذار';
 
   @override
@@ -5894,35 +5723,11 @@ class L10nAr extends L10n {
   String get apologyRequestRejected => 'تم رفض الطلب';
 
   @override
-  String get apologyRequestSentTitle => 'تم إرسال الطلب';
-
-  @override
-  String get apologyRequestSentBody =>
-      'ستراجع الإدارة طلبكم. لا يُحتسب شيء ولا تُنشأ حصة تعويضية إلا بعد موافقتها.';
-
-  @override
-  String get apologyRequestHint =>
-      'هذا طلب اعتذار؛ لا يُحتسب شيء إلا بعد موافقة الإدارة.';
-
-  @override
-  String get apologyRequestDone => 'تم';
-
-  @override
   String get cardCountedNoMakeup => 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض.';
-
-  @override
-  String apologyRequestWarning(String max) {
-    return 'تنبيه: استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
-  }
 
   @override
   String apologyRequestApproveWarning(String n, String max) {
     return 'الموافقة على هذا الطلب تجعله الاعتذار $n من $max: ستُحتسب الحصة من الباقة ولن تُعوَّض.';
-  }
-
-  @override
-  String apologyOutlookWillCount(String max) {
-    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
   }
 
   @override

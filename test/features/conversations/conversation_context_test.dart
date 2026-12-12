@@ -258,10 +258,7 @@ void main() {
       expect(rows, containsAllInOrder(['Group two', 'Group one']));
     });
 
-    test('the section key is the learner id from the payload', () {
-      // Asserted on the domain rather than through a pumped screen, because
-      // the screen flattens sections for rendering — the grouping is real and
-      // is what orders the list.
+    test('the learner is the payload\'s, and the list has no section per child', () {
       final conversations = [
         for (final row in [
           dto(id: 'c_1', title: 'Ahmed · Jawwid',
@@ -275,10 +272,10 @@ void main() {
         conversations: conversations,
       );
 
-      // "Ahmed" is in the title and is NOT the child. Grouping by anything
-      // parsed from the title would key this section on the wrong person.
-      expect(sections.single.key, 'learner:l_real');
-      expect(sections.single.learner?.displayName, 'Mohamed Junior');
+      // "Ahmed" is in the title and is NOT the child: the child is what the server sent.
+      expect(sections.single.key, 'all');
+      expect(sections.single.conversations.single.learner?.id, 'l_real');
+      expect(sections.single.conversations.single.learner?.displayName, 'Mohamed Junior');
     });
 
     testWidgets('a conversation with no learner still renders', (tester) async {

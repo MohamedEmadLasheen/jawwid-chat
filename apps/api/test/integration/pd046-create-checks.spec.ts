@@ -144,7 +144,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
     const lesson = await lessons.schedule(tsupId, {
       learnerId: s.learnerId, startsAt: tenAm.toISOString(), endsAt: new Date(tenAm.getTime() + 30 * MIN).toISOString(),
     });
-    const offer = await scheduling.moveSlots(s.teacherId, lesson.id);
+    const offer = await scheduling.moveSlots(tsupId, lesson.id);
     const times = offer.slots.map((x) => new Date(x).getTime());
     const horizon = Number(await g.config.get('lesson.makeup_horizon_days'));
     // Around its own date, the horizon either side -- not now .. now + horizon.
@@ -154,7 +154,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
 
     const dayAfter = tenAm.getTime() + DAY;
     expect(times).toContain(dayAfter);
-    const moved = await scheduling.moveLesson(s.teacherId, lesson.id, { startsAt: new Date(dayAfter).toISOString() });
+    const moved = await scheduling.moveLesson(tsupId, lesson.id, { startsAt: new Date(dayAfter).toISOString() });
     expect(new Date(moved.startsAt).getTime()).toBe(dayAfter);
   });
 
@@ -163,7 +163,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
     const lesson = await lessons.schedule(tsupId, {
       learnerId: s.learnerId, startsAt: tenAm.toISOString(), endsAt: new Date(tenAm.getTime() + 30 * MIN).toISOString(),
     });
-    const times = (await scheduling.moveSlots(s.teacherId, lesson.id)).slots.map((x) => new Date(x).getTime());
+    const times = (await scheduling.moveSlots(tsupId, lesson.id)).slots.map((x) => new Date(x).getTime());
     const lead = Number(await g.config.get('lesson.booking_lead_minutes'));
     expect(Math.min(...times)).toBeGreaterThanOrEqual(Date.now() + lead * MIN - MIN);
     expect(Math.min(...times)).toBeLessThan(tenAm.getTime());

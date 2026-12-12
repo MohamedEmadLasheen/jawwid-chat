@@ -102,11 +102,11 @@ describe('a change of teacher, and back', () => {
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
     const makeupOffer = await scheduling.makeupSlots(s.parentId, apologised.id);
     await scheduling.bookMakeup(s.parentId, apologised.id, { startsAt: makeupOffer.slots[3] });
-    // Moved by staff, and moved by the teacher.
+    // Moved twice, by staff (a teacher no longer moves a lesson, 2026-12-12).
     const staffOffer = await scheduling.moveSlots(tsupId, staffMoved.id);
     await scheduling.moveLesson(tsupId, staffMoved.id, { startsAt: staffOffer.slots.find((x) => !weekly.some((w) => w.startsAt.toISOString() === x)) });
-    const teacherOffer = await scheduling.moveSlots(s.teacherId, teacherMoved.id);
-    await scheduling.moveLesson(s.teacherId, teacherMoved.id, { startsAt: teacherOffer.slots.find((x) => !weekly.some((w) => w.startsAt.toISOString() === x)) });
+    const teacherOffer = await scheduling.moveSlots(tsupId, teacherMoved.id);
+    await scheduling.moveLesson(tsupId, teacherMoved.id, { startsAt: teacherOffer.slots.find((x) => !weekly.some((w) => w.startsAt.toISOString() === x)) });
 
     const before = await future();
     const openBefore = before.filter((l) => l.outcome === null).map((l) => `${l.id}@${l.startsAt.toISOString()}`).sort();

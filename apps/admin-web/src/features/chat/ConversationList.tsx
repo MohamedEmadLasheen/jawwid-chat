@@ -146,18 +146,20 @@ export function ConversationList({
     : v === 'favorites' ? active.filter((c) => c.viewerState?.favorite)
     : v === 'groups' ? active.filter(isGroup)
     : active
-  // DEC-26 (owner, 2026-12-12): ANY new message lifts its chat to the top of the list, in every tab and for every role. So the list
-  // is ONE list, newest activity first (the column the server orders by), pinned chats above. What is owed an answer, and an
-  // unseen summons, are marked on the row (badge, wait time) and filtered by their own tabs; they no longer sit above a chat that
-  // has a newer message. The work queue still shows the longest wait first on the empty pane.
+  // Owner, 2026-12-12: ONE list, in every tab and for every role -- pinned chats first, then every chat by the time of its
+  // newest message, newest first. No grouping by chat type anywhere: a message in a group lifts only that group, a message in a
+  // private chat only that chat, and the private chats the viewer only reads (tagged "read only" on the row) sit in the same
+  // order. What is owed an answer, and an unseen summons, are marked on the row (badge, wait time) and filtered by their own tabs.
+  // The work queue still shows the longest wait first on the empty pane.
   const rank = (c: ChatConversation) => (c.viewerState?.pinned ? 1 : 0)
+  const newestMessage = (c: ChatConversation) => new Date(c.lastMessage?.createdAt ?? c.lastActivityAt).getTime()
   const byNewest = (a: ChatConversation, b: ChatConversation) =>
-    rank(b) - rank(a) || new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime()
+    rank(b) - rank(a) || newestMessage(b) - newestMessage(a) || a.id.localeCompare(b.id)
   const sections: QueueSection<ChatConversation>[] = (() => {
-    const all = [...inView(view)].sort(byNewest)
+    const all = [...inView(view), ...(view === 'all' ? observed : [])].sort(byNewest)
     return all.length > 0 ? [{ key: 'rest', rows: all }] : []
   })()
-  const rows = [...sections.flatMap((s) => s.rows), ...(view === 'all' ? observed : [])]
+  const rows = sections.flatMap((s) => s.rows)
   // A single list needs no heading.
   const headed: boolean = false
 
@@ -264,27 +266,6 @@ export function ConversationList({
               </ul>
             </section>
           ))}
-          {view === 'all' && observed.length > 0 && (
-            <section className="cw-sec cw-sec--observed" data-testid="observed-section">
-              <h2 className="cw-sec__title">
-                {copy.section.observed}
-                <span className="count count--quiet">{number(observed.length)}</span>
-              </h2>
-              <ul className="conv-list" aria-label={copy.section.observed}>
-                {observed.map((c) => (
-                  <ConversationRow
-                    key={c.id}
-                    c={c}
-                    selected={c.id === selectedId}
-                    onSelect={() => onSelect(c.id)}
-                    selfId={staff?.id}
-                    locale={locale}
-                    onLabel={() => setLabelling(c.id)}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
           </>
         )}
         {peopleSearch && (

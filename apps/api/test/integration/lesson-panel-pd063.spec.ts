@@ -145,11 +145,9 @@ describe('the lesson panel', () => {
     expect((await http(teacher.subject, 'POST', `/lessons/${held}/report`, { covered: 'Al-Fatiha', rating: 5 })).status).toBe(201);
     apology1 = await mk(60 * 24 * 2); apology2 = await mk(60 * 24 * 2 + 60); apology3 = await mk(60 * 24 * 2 + 120);
     for (const a of [apology1, apology2, apology3]) {
-      // PD-70: the parent asks; supervision approves, and only then is it an apology of the month.
-      const asked = await http(parentSubject, 'POST', `/lessons/${a}/apology`, { reasonCategory: 'travel' });
-      expect(asked.status).toBe(201);
-      expect(asked.json.outcome).toBeNull();
-      expect((await http(owner(), 'POST', `/apology-requests/${asked.json.apologyRequest.id}/decide`, { decision: 'approved' })).status).toBe(201);
+      // Owner, 2026-12-12: supervision raises the apology; the parent has none to raise.
+      expect((await http(parentSubject, 'POST', `/lessons/${a}/apology`, { reasonCategory: 'travel' })).status).toBe(403);
+      expect((await http(owner(), 'POST', `/lessons/${a}/apology`, { reasonCategory: 'travel' })).status).toBe(201);
     }
     waiting = await mk(-60 * 24 * 2);
     upcoming = await mk(60 * 24);

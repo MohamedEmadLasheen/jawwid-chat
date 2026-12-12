@@ -16,42 +16,21 @@ enum LessonTicketKind {
   /// Teacher: no apology, and the lesson time has passed.
   absence,
 
-  /// Parent: the learner cannot attend, sent before the lesson starts.
-  apology,
-
-  /// Teacher: cannot teach this lesson, sent before it starts.
-  teacherApology,
-
-  /// Parent: an emergency apology after the start. A supervisor rules on it.
-  lateApology,
-
   /// "Book the make-up lesson" (PD-15, renamed by PD-31): after any apology, the time
   /// the family and the teacher agreed. A parent picks from the teacher's free times; a
   /// teacher may record another agreed time.
-  bookMakeup,
-
-  /// PD-31: "Change lesson time" -- about a child, not one lesson (no lessonId). Family
-  /// and teacher: move this lesson only, or ask for new weekly times.
-  changeLessonTime;
+  bookMakeup;
 
   /// The server's spelling, or null for a ticket this build does not know --
   /// which is then simply not offered.
   static LessonTicketKind? parse(String? raw) => switch (raw) {
         'report' => LessonTicketKind.report,
         'absence' => LessonTicketKind.absence,
-        'apology' => LessonTicketKind.apology,
-        'teacher_apology' => LessonTicketKind.teacherApology,
-        'late_apology' => LessonTicketKind.lateApology,
         'book_makeup' => LessonTicketKind.bookMakeup,
-        'change_lesson_time' => LessonTicketKind.changeLessonTime,
-        // PD-31: still emitted for old builds; "Change lesson time" replaces it here.
-        'request_schedule_change' => null,
+        // Owner, 2026-12-12: a parent and a teacher have no apology, no late apology and no "change lesson time". An older server
+        // that still names one is not believed: the ticket is simply not offered.
         _ => null,
       };
-
-  /// Whether the form asks for a reason (and refuses to submit without one).
-  bool get needsReason =>
-      this == apology || this == teacherApology || this == lateApology;
 }
 
 /// One ticket the server offers: for one lesson, or -- a regular-time change -- for a child.
@@ -65,15 +44,9 @@ class LessonTicket {
     this.learnerName = '',
     this.suggestedLessonNumber,
     this.suggestedLessonTotal,
-    this.apologyOutlook,
   });
 
   final LessonTicketKind kind;
-
-  /// PD-68, an apology ticket only: how many apologies the child has used this month, the
-  /// allowance, and whether this one would count -- so the sheet can say so before it is
-  /// sent. Null when the server does not say (an older server, or a lesson no package counts).
-  final ApologyOutlook? apologyOutlook;
 
   /// PD-15, a report ticket only: the lesson number the form starts from.
   final int? suggestedLessonNumber;

@@ -137,30 +137,17 @@ const balance = async () => (await g.prisma.learnerAccess.findUniqueOrThrow({ wh
 const counts = async (id: string) => (await g.prisma.$queryRaw<Array<{ c: boolean }>>`SELECT chat.lesson_counts(l) AS c FROM chat.lesson l WHERE l.id = ${id}::uuid`)[0].c;
 const owesMakeup = async (id: string) =>
   (await g.prisma.$queryRaw<Array<{ o: boolean }>>`SELECT chat.lesson_owes_makeup(${id}::uuid, ARRAY['teacher_apology','teacher_no_show','teacher_cancelled','student_apology']) AS o`)[0].o;
-const apologise = async (id: string, code = 'illness') => {
-  // PD-70: a parent's apology is a request; supervision approves it, and only then is the lesson apologised.
-  const r = await http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
-  const request = r.json.apologyRequest as { id: string; status: string } | undefined;
-  if (r.status === 201 && request?.status === 'pending') {
-    const d = await http(owner(), 'POST', `/apology-requests/${request.id}/decide`, { decision: 'approved' });
-    if (d.status !== 201) return d;
-  }
-  return r;
-};
+const apologise = async (id: string, code = 'illness') =>
+  // Owner, 2026-12-12: the apology is raised by supervision only; the parent has none to raise.
+  http(owner(), 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
 const cardBody = async (id: string, kind = 'lesson_apology') => {
   const c = await g.prisma.messageCard.findFirstOrThrow({ where: { lessonId: id, kind }, include: { message: true } });
   return { payload: c.payload as Record<string, unknown>, body: c.message.body as string };
 };
 
-/** PD-70: the family's or the teacher's apology is a request; supervision (the owner here) approves it, and only then is it recorded. */
-async function askAndApprove(subject: string, path: string, body: Record<string, unknown>) {
-  const r = await http(subject, 'POST', path, body);
-  const request = r.json.apologyRequest as { id: string; status: string } | undefined;
-  if (r.status === 201 && request?.status === 'pending') {
-    const d = await http(owner(), 'POST', `/apology-requests/${request.id}/decide`, { decision: 'approved' });
-    if (d.status !== 201) return d;
-  }
-  return r;
+/** Owner, 2026-12-12: the apology -- the family's or the teacher's -- is raised by supervision only (the owner here). */
+async function askAndApprove(_subject: string, path: string, body: Record<string, unknown>) {
+  return http(owner(), 'POST', path, body);
 }
 const MADE_UP_AR = 'يمكن ترتيب حصة تعويضية';
 const CONSUMED_AR = 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض';
