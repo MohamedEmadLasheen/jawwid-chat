@@ -1485,6 +1485,7 @@ model Lesson {
 
   report       LessonReport?
   rulings      LessonRuling[]
+  apologyRequests ApologyRequest[]
   trialOutcome TrialOutcome?
   corrections  LessonCorrection[]
   countDecisions LessonCountDecision[]
@@ -1658,6 +1659,30 @@ model LessonRuling {
 
   @@unique([lessonId, kind])
   @@map("lesson_ruling")
+  @@schema("chat")
+}
+
+/// PD-70: a parent's or a teacher's apology is a request supervision performs; pending changes nothing.
+model ApologyRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  lessonId         String    @map("lesson_id") @db.Uuid
+  lesson           Lesson    @relation(fields: [lessonId], references: [id])
+  side             String
+  requestedByKind  String    @map("requested_by_kind")
+  requestedBy      String    @map("requested_by") @db.Uuid
+  requestedAt      DateTime  @default(now()) @map("requested_at") @db.Timestamptz
+  reasonCode       String?   @map("reason_code")
+  reasonNote       String?   @map("reason_note")
+  status           String    @default("pending")
+  warnedUsed       Int?      @map("warned_used")
+  warnedAllowance  Int?      @map("warned_allowance")
+  warnedWillCount  Boolean?  @map("warned_will_count")
+  decidedBy        String?   @map("decided_by") @db.Uuid
+  decidedAt        DateTime? @map("decided_at") @db.Timestamptz
+  decisionNote     String?   @map("decision_note")
+
+  @@map("apology_request")
   @@schema("chat")
 }
 

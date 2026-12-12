@@ -81,6 +81,18 @@ export interface MessageDto {
    * supervisor for everyone except the real sender, who sees herself.
    */
   sentBy?: { id: string; name: string | null } | null;
+  /**
+   * PD-70 / DEC-26, STAFF ONLY: who actually wrote the message and whether it went out under someone else's name. Present only for a
+   * viewer who is a staff member (the super admin, the operations manager, a supervisor, a coverage member); NEVER on anything a parent,
+   * a student or a teacher reads. A parent's responses carry no such key at all.
+   *   sender       the real author;
+   *   shownAs      the name the family sees when it is not the author's (the primary supervisor), else null;
+   *   viaCover     a colleague covering the supervisor shown (a handover substitute or a backup) wrote it -- not the primary herself, and not
+   *                management speaking as the supervisor;
+   *   mine         the viewer wrote it;
+   *   underMyName  the viewer is the supervisor shown, and someone covering for her wrote it.
+   */
+  attribution?: MessageAttributionDto;
   type: string;
   body: string | null;
   /** For `type: 'system'`: the parsed event (`{ kind, ...details }`); otherwise null. */
@@ -394,11 +406,22 @@ export interface LastMessageDto {
   createdAt: string;
   /** PD-57: the viewer blocked its author; `text` is null. Present only then. */
   hiddenByBlock?: true;
+  /**
+   * PD-70 / DEC-26, STAFF ONLY (never on a parent's, a student's or a teacher's list): the real sender when the preview went out under
+   * another name. `senderId` is the author; `shownAsId` is the name the family sees (null when it is the author's own).
+   */
+  attribution?: { senderId: string; shownAsId: string | null; mine: boolean; underMyName: boolean };
 }
 
 /** A list-row preview of a message. Text is capped: a row shows a line, not a page. */
-export function toLastMessageDto(m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean }, viewerId?: string): LastMessageDto {
-  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }, viewerId), hiddenByBlock: true };
+export function toLastMessageDto(
+  m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean },
+  viewerId?: string,
+  /** PD-70: true only when the viewer is a STAFF member; it switches `attribution` on. */
+  staffViewer = false,
+): LastMessageDto {
+  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }, viewerId, staffViewer), hiddenByBlock: true };
+  const shownAsId = m.displayAuthorId && m.displayAuthorId !== m.authorId ? m.displayAuthorId : null;
   const deleted = m.deletedForAll;
   const system = m.type === 'system';
   return {
@@ -412,6 +435,9 @@ export function toLastMessageDto(m: Message & { card?: { kind: string } | null; 
     authorId: m.displayAuthorId && viewerId !== m.authorId ? m.displayAuthorId : m.authorId,
     deleted,
     createdAt: m.createdAt.toISOString(),
+    ...(staffViewer && m.authorId
+      ? { attribution: { senderId: m.authorId, shownAsId, mine: m.authorId === viewerId, underMyName: shownAsId !== null && shownAsId === viewerId && m.authorId !== viewerId } }
+      : {}),
   };
 }
 
@@ -697,6 +723,29 @@ function toMentionDtos(
  *   never a service: resolving an identity is a query, and a mapper must not
  *   make one.
  */
+function toAttribution(m: MessageWithRelations, realAuthor: ActorRef, authors: ResolvedActors, viewerId: string): MessageAttributionDto {
+  const real = authors.get(actorRefKey(realAuthor));
+  const shownId = m.displayAuthorId && m.displayAuthorId !== m.authorId ? m.displayAuthorId : null;
+  const shownRef = shownId ? ({ actorId: shownId, actorKind: 'staff' } as ActorRef) : null;
+  const supervisorSide = real?.staffRole === 'admin' || real?.staffRole === 'coverage';
+  return {
+    sender: { id: realAuthor.actorId, name: real?.displayName ?? null },
+    shownAs: shownRef ? { id: shownRef.actorId, name: authors.get(actorRefKey(shownRef))?.displayName ?? null } : null,
+    // A cover written before the stamp existed has no shown name, but the row still says it was a cover.
+    viaCover: supervisorSide && (shownId !== null || m.onBehalfMode === 'coverage'),
+    mine: m.authorId === viewerId,
+    underMyName: shownId === viewerId && m.authorId !== viewerId,
+  };
+}
+
+export interface MessageAttributionDto {
+  sender: { id: string; name: string | null };
+  shownAs: { id: string; name: string | null } | null;
+  viaCover: boolean;
+  mine: boolean;
+  underMyName: boolean;
+}
+
 export function toMessageDto(
   m: MessageWithRelations,
   signedUrls: Map<string, { url: string; thumbnailUrl: string | null }> = new Map(),
@@ -707,6 +756,8 @@ export function toMessageDto(
   receiptView?: ReceiptView,
   /** PD-61: everyone inside (staff, the teacher) is told who really sent a substituted message; only a parent is not. */
   viewerIsStaff = false,
+  /** PD-70: set only when the viewer is a STAFF member (not a teacher, parent or student); it switches `attribution` on. */
+  staffView?: { viewerId: string },
 ): MessageDto {
   const hidden = m.deletedForAll;
   const realAuthor = messageAuthorRef(m);
@@ -729,6 +780,7 @@ export function toMessageDto(
     sentBy: substituted && viewerIsStaff && realAuthor
       ? { id: realAuthor.actorId, name: authors.get(actorRefKey(realAuthor))?.displayName ?? null }
       : null,
+    ...(staffView && realAuthor ? { attribution: toAttribution(m, realAuthor, authors, staffView.viewerId) } : {}),
     type: m.type,
     // A message deleted for everyone keeps its row for auditability, but its
     // body is never served again.

@@ -66,10 +66,6 @@ beforeEach(async () => {
      values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsupId, dept,
   );
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }, TRUNCATING_HOOK_MS);
 
 describe('CHATSCHED-002: where a carded lesson stands now', () => {

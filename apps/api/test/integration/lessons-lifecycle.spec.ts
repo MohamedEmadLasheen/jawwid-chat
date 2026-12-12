@@ -20,7 +20,9 @@ import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { SupervisionService } from '../../src/lessons/supervision.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
+import { recordHours, setTeacherZone } from '../support/teacher-time';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -64,10 +66,6 @@ async function weekdayIn(days: number): Promise<number> {
 }
 
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 
 async function cards(conversationId = groupId) {
@@ -254,10 +252,7 @@ describe('2. a temporary pause', () => {
     );
     const ahead = hour >= 11;
     const zone = ahead ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: zone,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
+    await setTeacherZone(g.prisma, s.teacherId, tsupId, zone);
     const days = Number(await g.config.get('lesson.return_notice_days'));
     // Ahead: due back exactly at the edge of the notice window locally -- noticed.
     // Behind: one day past the edge locally, but inside it by the UTC date -- not yet.
@@ -302,7 +297,7 @@ describe('4. Teacher Supervision', () => {
       .toBe(CommErrorCode.VALIDATION);
     await supervision.addEntry(tsupId, s.teacherId, { kind: 'monthly_comment', body: 'good month', period: '2026-10' });
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(2 * DAY), endsAt: at(2 * DAY + HOUR / 2) })).id;
-    await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
 
     const bonus = await supervision.bonus(tsupId, s.teacherId, { reason: 'every report on time in October' });
     const conv = await g.prisma.conversation.findUniqueOrThrow({ where: { id: bonus.conversationId } });

@@ -406,13 +406,6 @@ export async function provisionReviewCohort(prisma: PrismaClient, opts: ReviewCo
   // --- the weekly timetable, set by the Teachers manager (canManageLessons:
   // the Teachers department). The worker materializes lessons ahead from these slots for as long as the
   // schedule stands, so upcoming lessons never run out.
-  const hasAvailability = await prisma.teacherAvailability.count({ where: { teacherId: teacher.id } });
-  if (hasAvailability === 0) {
-    await scheduling.setAvailability(teachersManagerId, teacher.id, {
-      timezone: REVIEW_SCHEDULE.timezone,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '08:00', end: '22:00' })),
-    });
-  }
   const standing = await prisma.learnerScheduleSlot.count({
     where: { learnerId: learner.id, teacherId: teacher.id, validTo: null },
   });

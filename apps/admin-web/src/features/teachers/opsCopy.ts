@@ -26,6 +26,16 @@ export const O = {
   awaiting: { en: 'Awaiting report', ar: 'بانتظار التقرير' },
   rulings: { en: 'Late apologies', ar: 'اعتذارات متأخرة' },
   rulingsHint: { en: 'The lesson counts for the teacher until you excuse it.', ar: 'تُحتسب الحصة للمعلم حتى تقبل الاعتذار.' },
+  apologyRequests: { en: 'Apology requests', ar: 'طلبات الاعتذار' },
+  apologyRequestsHint: { en: 'Nothing is counted and no make-up is created until you approve a request.', ar: 'لا يُحتسب شيء ولا تُنشأ حصة تعويضية إلا بعد موافقتك على الطلب.' },
+  whyApologyStudent: { en: 'The family asks to excuse the lesson of {when}: “{reason}”', ar: 'تطلب الأسرة الاعتذار عن حصة {when}: «{reason}»' },
+  whyApologyTeacher: { en: '{teacher} asks to be excused from the lesson of {when}: “{reason}”', ar: 'يطلب {teacher} الاعتذار عن حصة {when}: «{reason}»' },
+  rejectRequest: { en: 'Reject', ar: 'رفض الطلب' },
+  approveWarning: {
+    en: 'Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.',
+    ar: 'الموافقة على هذا الطلب تجعله الاعتذار {n} من {max}: ستُحتسب الحصة من الباقة ولن تُعوَّض.',
+  },
+  approveOutlook: { en: 'Apology {n} of {max} this month; the lesson can be made up.', ar: 'الاعتذار {n} من {max} هذا الشهر؛ يمكن تعويض الحصة.' },
   makeups: { en: 'Make-ups not arranged', ar: 'حصص تعويضية لم تُرتّب' },
   makeupsHint: { en: 'The teacher did not give these lessons and no make-up was booked within a week.', ar: 'لم يقدّم المعلم هذه الحصص ولم تُحجز حصة تعويضية خلال أسبوع.' },
   requests: { en: 'Regular-time requests', ar: 'طلبات تغيير المواعيد' },
@@ -172,14 +182,10 @@ export const O = {
   freeTime: { en: 'Free time', ar: 'الوقت المتاح' },
   requestedWhy: { en: 'Why they are not set yet:', ar: 'سبب عدم تثبيتها بعد:' },
   requestedWaiting: {
-    en: 'Times asked for at registration are saved and will be set as soon as the teacher has working hours that fit: {times}.',
-    ar: 'الأوقات المطلوبة عند التسجيل محفوظة وسيتم تثبيتها فور أن يكون لدى المعلم ساعات عمل مناسبة: {times}.',
+    en: 'Times asked for at registration are saved and will be set as soon as the teacher has a free time for them: {times}.',
+    ar: 'الأوقات المطلوبة عند التسجيل محفوظة وسيتم تثبيتها فور أن يتوفر لدى المعلم وقت خالٍ لها: {times}.',
   },
   noTimesNoTeacher: { en: 'This child has no teacher yet, so there are no times to offer. Assign a teacher first.', ar: 'ليس لهذا الطفل معلم بعد، فلا أوقات لعرضها. عيّن معلمًا أولًا.' },
-  noTimesNoHours: {
-    en: "This teacher has no working hours recorded and no work pattern in force, so there is nothing to book. Give her a work pattern (a shift or hourly) or set her working hours under Teachers > Schedules, or ask the teacher to enter them in the app.",
-    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم ولا يوجد نمط عمل ساري، فلا وقت متاح للحجز. حدّد له نمط عمل (دوام أو بالساعة) أو ساعات عمل من المعلمون > الجداول، أو اطلب من المعلم إدخالها من التطبيق.',
-  },
   noTimesBookedUp: { en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.', ar: 'هذا المعلم محجوز بالكامل خلال الأسبوعين القادمين. أقرب أوقات متاحة: {times}.' },
   noTimesOther: {
     en: 'This teacher has working hours but no free time in the next three months (days off, or a lesson length too long for any gap).',
@@ -323,8 +329,17 @@ export function describeOpsError(error: unknown, locale: 'ar' | 'en'): string {
   const pick = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
   if (error instanceof ApiError) {
     switch (error.code) {
-      case 'COMM.LESSON_TEACHER_BUSY':
-        return pick({ en: 'The teacher already has a lesson at that time.', ar: 'لدى المعلم حصة في هذا الوقت.' })
+      case 'COMM.LESSON_TEACHER_BUSY': {
+        // The server names the lesson that closes the time: say which, on the academy's clock.
+        const d = error.detail as { startsAt?: string; endsAt?: string } | undefined
+        const at = (iso: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(iso))
+        return d?.startsAt && d.endsAt
+          ? pick({
+              en: `The teacher already has a lesson from ${at(d.startsAt)} to ${at(d.endsAt)}. Choose a time that does not overlap it.`,
+              ar: `لدى المعلم حصة من ${at(d.startsAt)} إلى ${at(d.endsAt)}. اختر وقتًا لا يتداخل معها.`,
+            })
+          : pick({ en: 'The teacher already has a lesson at that time.', ar: 'لدى المعلم حصة في هذا الوقت.' })
+      }
       case 'COMM.LESSON_DENIED':
         return pick({ en: 'This belongs to the Teachers department.', ar: 'هذا من صلاحيات قسم المعلمين.' })
       case 'COMM.LESSON_NOT_FOUND':
@@ -377,7 +392,6 @@ export function noTimesText(
 ): string | undefined {
   switch (reason) {
     case 'no_teacher': return tx(O.noTimesNoTeacher)
-    case 'no_hours': return tx(O.noTimesNoHours)
     case 'booked_up': return tx(O.noTimesBookedUp).replace('{times}', (later ?? []).map(timeLabel).join(' · '))
     case 'no_free_time': return tx(O.noTimesOther)
     default: return undefined

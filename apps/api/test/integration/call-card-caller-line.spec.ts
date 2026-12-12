@@ -74,7 +74,7 @@ describe('names OFF (the default): the card carries the academy alone', () => {
     expect(m.data).not.toHaveProperty('callerDisplayName');
     expect(m.data).not.toHaveProperty('callerRole');
     expect(JSON.stringify(m)).not.toContain('Maryam');
-    expect(m.data.locale).toBe('ar');
+    expect(m.data.locale).toBe('en'); // every push is in English (owner, 2026-12-12)
   });
 
   it('an explicit "off" -> the same', async () => {
@@ -88,9 +88,9 @@ describe('names OFF (the default): the card carries the academy alone', () => {
 describe('names ON: the caller line travels in the push itself', () => {
   beforeEach(() => namesOn(s.parentId, true));
 
-  it('in Arabic: name and role in the family\'s language', async () => {
+  it('an Arabic-language family still gets the push in English (owner, 2026-12-12)', async () => {
     const m = await ringParent(s.ownerId);
-    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'مشرف', locale: 'ar' });
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'Supervisor', locale: 'en' });
   });
 
   it('in English when the family\'s language is English', async () => {

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/repositories.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/relative_time.dart';
+import '../../conversations/application/conversations_controller.dart';
 
 /// A call, in the conversation thread.
 ///
@@ -17,7 +19,7 @@ import '../../../shared/utils/relative_time.dart';
 /// record's own `title` — a display name, never a number (G-07, §2 "people are
 /// named, never dialled"). There is no call id, no room name and no outcome code
 /// on screen.
-class CallCard extends StatelessWidget {
+class CallCard extends ConsumerWidget {
   const CallCard({super.key, required this.call, this.onTap});
 
   final CallHistoryEntry call;
@@ -28,7 +30,8 @@ class CallCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groupWording = ref.watch(callWordingIsGroupProvider((conversationId: call.conversationId, serverIsGroup: call.isGroup)));
     final l10n = L10n.of(context);
     final tokens = JawwidTokens.of(context);
     final (icon, colour) = _appearance(tokens);
@@ -60,7 +63,7 @@ class CallCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _headline(l10n),
+                      _headline(l10n, groupWording),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: tokens.colorTextPrimary,
                             fontWeight: FontWeight.w600,
@@ -84,7 +87,7 @@ class CallCard extends StatelessWidget {
     );
   }
 
-  String _headline(L10n l10n) {
+  String _headline(L10n l10n, bool groupWording) {
     // CHATSCHED-016: a call that has not ended is "In progress", never "Missed".
     final outcome = call.inProgress
         ? l10n.callOutcomeInProgress
@@ -95,7 +98,7 @@ class CallCard extends StatelessWidget {
           };
     // CHATSCHED-013: said in words, beside the outcome, when the line dropped.
     final how = call.connectionLost ? '$outcome · ${l10n.callHistoryConnectionLost}' : outcome;
-    return call.isGroup ? '${l10n.callGroup} · $how' : '${l10n.callVoice} · $how';
+    return groupWording ? '${l10n.callGroup} · $how' : '${l10n.callVoice} · $how';
   }
 
   /// When, and for how long. The duration is the SERVER's — derived from

@@ -29,12 +29,6 @@ export class SchedulingController {
   }
 
   @Requires('schedule.manage')
-  @Post('teachers/:id/availability')
-  setAvailability(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
-    return this.scheduling.setAvailability(actorId, id, body ?? {});
-  }
-
-  @Requires('schedule.manage')
   @Post('teachers/:id/days-off')
   addDayOff(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.scheduling.addDayOff(actorId, id, body ?? {});

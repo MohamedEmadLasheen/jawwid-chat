@@ -137,7 +137,7 @@ void main() {
   });
 
   for (final locale in const [Locale('en'), Locale('ar')]) {
-    testWidgets('sign-in: the recovery link is the parents\'; a teacher or staff member is pointed to a supervisor (${locale.languageCode})', (tester) async {
+    testWidgets('sign-in: "Forgot your password?" is there (${locale.languageCode})', (tester) async {
       await tester.pumpWidget(_app([
         authControllerProvider.overrideWith(_SignedOut.new),
         tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
@@ -145,7 +145,6 @@ void main() {
       await tester.pump();
       final l10n = await L10n.delegate.load(locale);
       expect(find.text(l10n.recoveryOpen), findsOneWidget);
-      expect(find.text(l10n.signInStaffResetHint), findsOneWidget);
       expect(l10n.changePasswordTitle, isNotEmpty);
       expect(l10n.changePasswordDone, isNotEmpty);
     });

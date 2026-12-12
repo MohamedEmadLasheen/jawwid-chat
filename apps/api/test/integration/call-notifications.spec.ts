@@ -276,7 +276,7 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
     });
     expect(push.sent[0].title.length).toBeGreaterThan(0);
     expect(JSON.stringify(push.sent[0])).not.toContain("admin_a"); // no {caller_name}, anywhere
-    expect(push.sent[0].body).toBe("مكالمة صوتية واردة"); // the generic incoming_call text (ar), 2026-12-09: "Incoming voice call"
+    expect(push.sent[0].body).toBe("Incoming voice call"); // the generic incoming_call text (ar), 2026-12-09: "Incoming voice call"
   });
 
   // OWNER DECISION 2026-12-09 (the 2026-10-14 rule stands): the locked-phone card and the push show only the ACADEMY.
@@ -296,7 +296,7 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
       expect(push.sent).toHaveLength(1);
       const sent = push.sent[0];
       expect(sent.title).toBe("Jawwid Academy ✓");
-      expect(sent.body).toBe("مكالمة صوتية واردة");
+      expect(sent.body).toBe("Incoming voice call");
       expect(sent.data.officialAcademy).toBe("1");
       for (const name of callerNames) expect(JSON.stringify(sent)).not.toContain(name);
       // The payload still carries nothing that identifies a person.
@@ -313,9 +313,9 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
       const [n] = await notificationsFor(s.parentId);
       expect(n.templateKey).toBe("incoming_call");
       const sent = push.sent[0];
-      expect(sent.title).toBe("جَوِّد");
+      expect(sent.title).toBe("Jawwid");
       expect(sent.title).not.toContain("✓");
-      expect(sent.body).toBe("مكالمة صوتية واردة");
+      expect(sent.body).toBe("Incoming voice call");
       expect(sent.data).not.toHaveProperty("officialAcademy");
       expect(JSON.stringify(sent)).not.toContain("Jawwid Academy");
     });
@@ -326,7 +326,7 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
       await drainOutbox();
       await notifications.dispatchDue();
       const sent = push.sent[0];
-      expect(sent.title).toBe("جَوِّد");
+      expect(sent.title).toBe("Jawwid");
       expect(JSON.stringify(sent)).not.toContain("Noor");
     });
   });

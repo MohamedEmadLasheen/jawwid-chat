@@ -188,15 +188,12 @@ describe('1. Assign', () => {
     const audits = await g.prisma.auditLog.findMany({ select: { before: true, after: true, reason: true } });
     expect(JSON.stringify(audits)).not.toContain('333 444');
     expect(await g.prisma.auditLog.count({ where: { action: 'new_student.enrolled' } })).toBe(1);
-    // Weekly times: the teacher has no availability yet, so they wait (and the answer says so).
-    expect(done.schedules.every((x) => !x.set && x.reason)).toBe(true);
+    // Weekly times: the teacher has no working hours at all, and that decides nothing -- every time is set.
+    expect(done.schedules.length).toBeGreaterThan(0);
+    expect(done.schedules.every((x) => x.set)).toBe(true);
   });
 
   it('sets the weekly times from the form where the teacher is free', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: 'Africa/Cairo',
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '08:00', end: '22:00' })),
-    });
     const done = await enrolment.assign(s.managerId, trialId, { supervisorId: s.ownerId });
     expect(done.schedules.map((x) => x.set)).toEqual([true, true]);
     const slots = await g.prisma.learnerScheduleSlot.findMany({ where: { learnerId: { in: done.learnerIds } } });

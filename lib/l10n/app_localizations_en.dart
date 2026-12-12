@@ -412,9 +412,6 @@ class L10nEn extends L10n {
   String get callMessage => 'Message';
 
   @override
-  String get callVoiceTitle => 'Jawwid voice call';
-
-  @override
   String get callIncomingVoice => 'Incoming voice call';
 
   @override
@@ -480,7 +477,8 @@ class L10nEn extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'Follow device';
+  String get settingsLanguageSystem =>
+      'Automatic (account language, then phone)';
 
   @override
   String get settingsNotifications => 'Notifications';
@@ -2865,10 +2863,10 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get signupOpen => 'New parent? Create your account';
+  String get signupOpen => 'First time? Set up your account';
 
   @override
-  String get signupTitle => 'Create your parent account';
+  String get signupTitle => 'Set up your account';
 
   @override
   String get signupEmailIntro =>
@@ -2903,7 +2901,7 @@ class L10nEn extends L10n {
   String get signupPasswordsDiffer => 'The passwords do not match.';
 
   @override
-  String get signupFinish => 'Create account';
+  String get signupFinish => 'Set up my account';
 
   @override
   String get signupCodeInvalid =>
@@ -2945,11 +2943,7 @@ class L10nEn extends L10n {
   String get resetFinish => 'Set password';
 
   @override
-  String get recoveryOpen => 'Parents: trouble signing in?';
-
-  @override
-  String get signInStaffResetHint =>
-      'Teachers and staff: ask your supervisor for a set-up or reset code.';
+  String get recoveryOpen => 'Forgot your password?';
 
   @override
   String get changePasswordTitle => 'Change password';
@@ -2990,7 +2984,7 @@ class L10nEn extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'We\'ll e-mail a code to the address you sign in with.';
+      'Parents: we\'ll e-mail a code to the address you sign in with.';
 
   @override
   String get recoveryForgotEmail => 'I forgot my e-mail';
@@ -3051,7 +3045,7 @@ class L10nEn extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.';
+      'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3061,7 +3055,7 @@ class L10nEn extends L10n {
       other: '$minutes minutes',
       one: '1 minute',
     );
-    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password.';
+    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.';
   }
 
   @override
@@ -5702,46 +5696,6 @@ class L10nEn extends L10n {
       'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.';
 
   @override
-  String get myHoursTitle => 'My working hours';
-
-  @override
-  String get myHoursIntro =>
-      'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.';
-
-  @override
-  String get myHoursEmpty =>
-      'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'Times are in $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'Add hours';
-
-  @override
-  String get myHoursRemove => 'Remove';
-
-  @override
-  String get myHoursPickStart => 'From';
-
-  @override
-  String get myHoursPickEnd => 'Until';
-
-  @override
-  String get myHoursSave => 'Save my hours';
-
-  @override
-  String get myHoursSaved => 'Your working hours are saved.';
-
-  @override
-  String get myHoursEndAfterStart => 'The end must be after the start.';
-
-  @override
-  String get myHoursOverlap => 'Two of your hours overlap on the same day.';
-
-  @override
   String get chatUnavailable => 'That chat is no longer available.';
 
   @override
@@ -5758,11 +5712,11 @@ class L10nEn extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.';
+      'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.';
 
   @override
   String get signupCodeResent =>
-      'A new code is on its way to your e-mail. Your supervisor can also give it to you.';
+      'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
 
   @override
   String get conversationObservedTag =>
@@ -5782,7 +5736,7 @@ class L10nEn extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.';
+      'Requested at registration. They are confirmed as soon as a time is free with the teacher.';
 
   @override
   String get notificationSettingsOpenPhone =>
@@ -5814,8 +5768,70 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get cardApologyRequestTitle => 'Apology request';
+
+  @override
+  String get cardApologyRequestTeacherTitle =>
+      'The teacher asked to be excused';
+
+  @override
+  String get cardApologyRejectedTitle => 'Apology request not accepted';
+
+  @override
+  String get apologyRequestStatusLabel => 'Status';
+
+  @override
+  String get apologyRequestStatusPending => 'Waiting for supervision';
+
+  @override
+  String get apologyRequestStatusApproved => 'Approved';
+
+  @override
+  String get apologyRequestStatusRejected => 'Not accepted';
+
+  @override
+  String get apologyRequestApprove => 'Approve';
+
+  @override
+  String get apologyRequestReject => 'Reject';
+
+  @override
+  String get apologyRequestApproved => 'The request was approved';
+
+  @override
+  String get apologyRequestRejected => 'The request was rejected';
+
+  @override
+  String get apologyRequestSentTitle => 'Request sent';
+
+  @override
+  String get apologyRequestSentBody =>
+      'Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.';
+
+  @override
+  String get apologyRequestHint =>
+      'This is a request. Nothing is counted until supervision approves it.';
+
+  @override
+  String get apologyRequestDone => 'Done';
+
+  @override
+  String get cardCountedNoMakeup =>
+      'This lesson counts toward the package and will not be made up.';
+
+  @override
+  String apologyRequestWarning(String max) {
+    return 'Warning: all $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
+  }
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'Approving this makes it apology $n of $max: the lesson counts toward the package and will not be made up.';
+  }
+
+  @override
   String apologyOutlookWillCount(String max) {
-    return 'All $max apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.';
+    return 'All $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
   }
 
   @override

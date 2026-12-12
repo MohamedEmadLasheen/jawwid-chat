@@ -81,3 +81,7 @@
 .jr-excuse__row dt { color: var(--ink-muted); font-size: var(--fs-xs); }
 .jr-excuse__row dd { margin: 0; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere; }
 .jr-excuse__row--makeup dd { font-weight: 600; color: var(--teal-dark); }
+
+/* PD-70: the warning before an apology that will count against the package. */
+.jr-warn { color: var(--danger, #b3261e); font-weight: 600; }
+.jr-excuse__decide { margin-top: 8px; }

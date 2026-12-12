@@ -10,6 +10,7 @@ import '../../../core/realtime/call_event.dart' show CallEndReason;
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../conversations/application/conversations_controller.dart';
 import '../application/call_controller.dart';
 import 'call_caller_identity.dart';
 import 'call_controls.dart';
@@ -69,7 +70,7 @@ class ActiveCallScreen extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: Spacing.spacing4),
-              _Title(label: l10n.callVoiceTitle),
+              _Title(label: l10n.appName),
               const Spacer(),
               _Identity(state: state),
               const SizedBox(height: Spacing.spacing4),
@@ -115,7 +116,7 @@ class _Title extends StatelessWidget {
 }
 
 /// Who the call is with. Present in every state, including the terminal ones.
-class _Identity extends StatelessWidget {
+class _Identity extends ConsumerWidget {
   const _Identity({required this.state});
 
   final CallUiState state;
@@ -123,18 +124,16 @@ class _Identity extends StatelessWidget {
   static const double _avatar = 128;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
+    final groupWording = ref.watch(callWordingIsGroupProvider((conversationId: state.conversationId, serverIsGroup: state.isGroup)));
 
-    // A direct incoming call shows who is CALLING -- the academy's own identity when the server says so, otherwise the
-    // person herself, with her own role (never a mask: her voice is audible).
-    // DO NOT GATE THE ACADEMY FACE ON `!state.isGroup`. It was (`phase == incomingRinging && !state.isGroup`), and every call
-    // from the academy account into a group -- the usual case -- fell through to the plain avatar and "Group call", on iOS
-    // and Android alike. A flagged caller gets the face on a group call too; only a group call from anybody else keeps the
-    // plain identity. The test "a GROUP call from the academy account shows the same face..." in call_screen_test.dart
-    // fails if this condition is narrowed again.
-    if (state.phase == CallUiPhase.incomingRinging && (!state.isGroup || state.peerOfficialAcademy)) {
+    // EVERY incoming call, direct or group, from anybody, shows the same face: the academy's logo and name, the caller in a
+    // pill under it, the check only when the server says the caller is the official academy account (owner, 2026-12-12).
+    // DO NOT GATE THIS ON isGroup or on the flag: that is what produced a different screen per call and a "?" avatar on a
+    // cold start. call_screen_test.dart fails if it is narrowed again.
+    if (state.phase == CallUiPhase.incomingRinging) {
       callDiag('screen.layout', callId: state.callId, name: state.peerLabel, role: state.peerRole, academy: state.peerOfficialAcademy, group: state.isGroup, note: state.peerOfficialAcademy ? 'academy-face' : 'person-face'); // CALLDIAG
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
@@ -142,24 +141,24 @@ class _Identity extends StatelessWidget {
       );
     }
 
-    if (state.phase == CallUiPhase.incomingRinging) {
-      callDiag('screen.layout', callId: state.callId, name: name, role: state.peerRole, academy: state.peerOfficialAcademy, group: state.isGroup, note: 'plain-face (group, not academy)'); // CALLDIAG
-    }
+    // A call answered from the notification before the server has said who it is with has no name yet: the academy's logo
+    // and name stand in, never a "?" avatar.
+    final unnamed = name.isEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing7),
       child: Column(
         children: [
-          JawwidAvatar(displayName: name, size: _avatar),
+          if (unnamed) const AcademyLogo(size: _avatar) else JawwidAvatar(displayName: name, size: _avatar),
           const SizedBox(height: Spacing.spacing6),
           Text(
-            name,
+            unnamed ? l10n.callAcademyName : name,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
               color: CallPalette.foreground,
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (state.isGroup) ...[
+          if (groupWording) ...[
             const SizedBox(height: Spacing.spacing2),
             Text(
               l10n.callGroup,

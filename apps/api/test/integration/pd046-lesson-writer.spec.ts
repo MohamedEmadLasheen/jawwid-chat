@@ -73,10 +73,6 @@ beforeEach(async () => {
      values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsupId, dept,
   );
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
   await g.prisma.lessonChangeUnannounced.deleteMany({});
   await g.prisma.outboxEvent.deleteMany({});
 }, TRUNCATING_HOOK_MS);

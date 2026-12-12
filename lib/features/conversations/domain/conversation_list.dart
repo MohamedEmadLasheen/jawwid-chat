@@ -25,8 +25,11 @@ class ConversationSection {
 
 /// Arranges conversations into the sectioned chat list.
 ///
-/// Parent layout (§11): the Jawwid support thread is pinned to the very top, then each
-/// child's student groups under that child's name, then any remaining staff conversations.
+/// Parent layout (§11): the Jawwid support thread, each child's student groups under that child's name, the family
+/// groups and the staff conversations. DEC-26 (owner, 2026-12-12): ANY new message lifts its chat to the top of the list,
+/// whatever it is -- so the sections are ordered by the newest activity inside each (a section that holds a pinned chat
+/// first), and every chat inside a section by its own newest activity (pinned first). No section sits above another
+/// by kind.
 ///
 /// Teacher layout (§13): assigned student groups, then admin conversations. A teacher is
 /// never grouped by child in a way that would read as a family directory (§25).
@@ -44,13 +47,13 @@ abstract final class ConversationListBuilder {
     final mine = visible.where((c) => !c.isObserved).toList(growable: false);
     final observed = visible.where((c) => c.isObserved).toList()..sort(_byRecency);
 
-    final sections = switch (role) {
+    final sections = _bySectionRecency(switch (role) {
       UserRole.parent => _buildForParent(mine),
       UserRole.teacher => _buildForTeacher(mine),
       // PD-20: Sales reads like a teacher -- groups (the trial groups, any group they
-      // supervise) first, then their 1:1s. Never by child: Sales sees many families.
+      // supervise) and their 1:1s. Never by child: Sales sees many families.
       UserRole.sales => _buildForTeacher(mine),
-    };
+    });
     if (observed.isEmpty) return sections;
     return List.unmodifiable([...sections, ConversationSection(key: 'observed', conversations: observed)]);
   }
@@ -146,17 +149,35 @@ abstract final class ConversationListBuilder {
   static int _byRecency(Conversation a, Conversation b) {
     if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
 
-    final left = a.lastMessageAt ?? a.updatedAt;
-    final right = b.lastMessageAt ?? b.updatedAt;
-    final byTime = right.compareTo(left);
+    final byTime = _activity(b).compareTo(_activity(a));
     if (byTime != 0) return byTime;
 
     return a.title.compareTo(b.title);
   }
 
+  /// When a chat last moved: the later of its last message and the server's activity time (the column the server
+  /// orders the list by), so a message the preview does not show still lifts the chat.
+  static DateTime _activity(Conversation c) {
+    final message = c.lastMessageAt;
+    return message != null && message.isAfter(c.updatedAt) ? message : c.updatedAt;
+  }
+
   static DateTime _mostRecent(List<Conversation> conversations) {
-    return conversations
-        .map((c) => c.lastMessageAt ?? c.updatedAt)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return conversations.map(_activity).reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
+  /// Sections by the newest activity inside them -- the section that holds a pinned chat first -- so a new message in any
+  /// chat puts that chat at the top of the whole list, not only at the top of its own section. Dart's sort is not stable:
+  /// the position is the tie-break.
+  static List<ConversationSection> _bySectionRecency(List<ConversationSection> sections) {
+    final indexed = [for (var i = 0; i < sections.length; i++) (i, sections[i])];
+    indexed.sort((a, b) {
+      final aPinned = a.$2.conversations.any((c) => c.isPinned);
+      final bPinned = b.$2.conversations.any((c) => c.isPinned);
+      if (aPinned != bPinned) return aPinned ? -1 : 1;
+      final byTime = _mostRecent(b.$2.conversations).compareTo(_mostRecent(a.$2.conversations));
+      return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+    });
+    return List.unmodifiable([for (final entry in indexed) entry.$2]);
   }
 }

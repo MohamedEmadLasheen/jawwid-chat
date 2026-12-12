@@ -82,13 +82,6 @@ describe('shift hours never bound an hourly teacher (owner correction, 2026-12-0
     expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '23:00'))).slots.length).toBeGreaterThan(0);
   });
 
-  it('with availability windows, those windows are the only bound', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '14:00' }] });
-    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '12:30'))).slots).toHaveLength(1);
-    expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '15:00')))).code).toBe(CommErrorCode.LESSON_STATE);
-    expect((await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(FRI, '11:00')))).code).toBe(CommErrorCode.LESSON_STATE);
-  });
-
   it('the set-up checklist says availability is set from the pattern alone', async () => {
     const [{ state }] = await g.prisma.$queryRawUnsafe<Array<{ state: Record<string, boolean> }>>(`select chat.teacher_setup_state($1::uuid) as state`, s.teacherId);
     expect(state.availability).toBe(true);

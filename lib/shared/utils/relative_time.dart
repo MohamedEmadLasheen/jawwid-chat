@@ -23,7 +23,7 @@ abstract final class RelativeTime {
   }) {
     final difference = calendarDaysBetween(when, now);
 
-    if (difference <= 0) return DateFormat.Hm(locale).format(when);
+    if (difference <= 0) return _clock(locale, when);
     if (difference == 1) return yesterdayLabel;
     if (difference < 7) return DateFormat.EEEE(locale).format(when);
     return DateFormat.yMd(locale).format(when);
@@ -45,5 +45,10 @@ abstract final class RelativeTime {
   }
 
   static String forBubble(DateTime when, {required String locale}) =>
-      DateFormat.Hm(locale).format(when);
+      _clock(locale, when);
+
+  /// 12-hour with AM / PM, in the locale's own digits (owner, 2026-12-12). The narrow no-break space CLDR puts before
+  /// "PM" is written as a plain one, as [formatClockTime] does.
+  static String _clock(String locale, DateTime when) =>
+      DateFormat.jm(locale).format(when).replaceAll('\u202F', ' ');
 }

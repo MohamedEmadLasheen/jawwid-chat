@@ -10,7 +10,7 @@ class L10nAr extends L10n {
   L10nAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'جَوِّد';
+  String get appName => 'Jawwid';
 
   @override
   String get signInTitle => 'تسجيل الدخول إلى جَوِّد';
@@ -420,9 +420,6 @@ class L10nAr extends L10n {
   String get callMessage => 'رسالة';
 
   @override
-  String get callVoiceTitle => 'مكالمة جوّد الصوتية';
-
-  @override
   String get callIncomingVoice => 'مكالمة صوتية واردة';
 
   @override
@@ -488,7 +485,7 @@ class L10nAr extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'حسب إعدادات الجهاز';
+  String get settingsLanguageSystem => 'تلقائي (لغة الحساب ثم الجهاز)';
 
   @override
   String get settingsNotifications => 'الإشعارات';
@@ -2911,10 +2908,10 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get signupOpen => 'ولي أمر جديد؟ أنشئ حسابك';
+  String get signupOpen => 'أول مرة؟ جهّز حسابك';
 
   @override
-  String get signupTitle => 'إنشاء حساب ولي الأمر';
+  String get signupTitle => 'تجهيز حسابك';
 
   @override
   String get signupEmailIntro =>
@@ -2949,7 +2946,7 @@ class L10nAr extends L10n {
   String get signupPasswordsDiffer => 'كلمتا المرور غير متطابقتين.';
 
   @override
-  String get signupFinish => 'إنشاء الحساب';
+  String get signupFinish => 'جهّز حسابي';
 
   @override
   String get signupCodeInvalid =>
@@ -2992,11 +2989,7 @@ class L10nAr extends L10n {
   String get resetFinish => 'تعيين كلمة المرور';
 
   @override
-  String get recoveryOpen => 'أولياء الأمور: لا تستطيع تسجيل الدخول؟';
-
-  @override
-  String get signInStaffResetHint =>
-      'المعلمون والموظفون: اطلب رمز الدخول الأول أو رمز إعادة التعيين من مشرفك.';
+  String get recoveryOpen => 'نسيت كلمة المرور؟';
 
   @override
   String get changePasswordTitle => 'تغيير كلمة المرور';
@@ -3037,7 +3030,7 @@ class L10nAr extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
+      'أولياء الأمور: سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
 
   @override
   String get recoveryForgotEmail => 'نسيت بريدي الإلكتروني';
@@ -3097,7 +3090,7 @@ class L10nAr extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'أدخل البريد الإلكتروني الذي تسجّل الدخول به، وسنرسل لك رمزًا من 6 أرقام.';
+      'أولياء الأمور: اكتبوا البريد الإلكتروني الذي تسجّلون الدخول به وسنرسل لكم رمزًا من 6 أرقام. المعلمون والموظفون: لا يُرسل شيء من هنا، فرمزكم يأتي من مشرفكم؛ ارجعوا واختاروا «لديّ رمز الدخول الأول أو رمز إعادة التعيين».';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3110,7 +3103,7 @@ class L10nAr extends L10n {
       two: 'دقيقتين',
       one: 'دقيقة واحدة',
     );
-    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة.';
+    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة. المعلمون والموظفون: لا يُرسل شيء من هنا؛ رمزكم يأتي من مشرفكم.';
   }
 
   @override
@@ -5796,46 +5789,6 @@ class L10nAr extends L10n {
       'حساب تجريبي لمراجعة المتجر: هذه البيانات البنكية ليست حقيقية. لا يمكن إجراء أي تحويل ولا إرسال أي إيصال من هذا الحساب.';
 
   @override
-  String get myHoursTitle => 'ساعات عملي';
-
-  @override
-  String get myHoursIntro =>
-      'أخبرنا متى يمكنك التدريس. تُحجز الحصص والحصص التجريبية داخل هذه الساعات فقط.';
-
-  @override
-  String get myHoursEmpty =>
-      'ليست لديك ساعات عمل بعد. إلى أن تضيف بعضها لا يمكن حجز أي حصة أو حصة تجريبية معك.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'الأوقات بتوقيت $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'إضافة ساعات';
-
-  @override
-  String get myHoursRemove => 'حذف';
-
-  @override
-  String get myHoursPickStart => 'من';
-
-  @override
-  String get myHoursPickEnd => 'إلى';
-
-  @override
-  String get myHoursSave => 'حفظ ساعاتي';
-
-  @override
-  String get myHoursSaved => 'تم حفظ ساعات عملك.';
-
-  @override
-  String get myHoursEndAfterStart => 'يجب أن تكون النهاية بعد البداية.';
-
-  @override
-  String get myHoursOverlap => 'ساعتان من ساعاتك تتداخلان في اليوم نفسه.';
-
-  @override
   String get chatUnavailable => 'هذه المحادثة لم تعد متاحة.';
 
   @override
@@ -5852,11 +5805,11 @@ class L10nAr extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'اكتب البريد الإلكتروني الذي قدّمته للأكاديمية والرمز المكوّن من 6 أرقام الذي أرسلناه إليه، واختر كلمة مرور، وتدخل مباشرة.';
+      'اكتب بريدك الإلكتروني والرمز المكوّن من 6 أرقام الذي أرسلته لك الأكاديمية أو مشرفك، ثم اختر كلمة مرور، وتدخل مباشرة.';
 
   @override
   String get signupCodeResent =>
-      'رمز جديد في طريقه إلى بريدك الإلكتروني. ويمكن للمشرف أن يعطيك إياه أيضًا.';
+      'إذا كان هناك رمز ولي أمر بانتظار هذا البريد فقد صدر رمز جديد، ويصلك بالبريد أو من مشرفك. المعلمون والموظفون: اطلبوا رمزًا جديدًا من مشرفكم.';
 
   @override
   String get conversationObservedTag =>
@@ -5876,7 +5829,7 @@ class L10nAr extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'مطلوبة عند التسجيل. تُثبَّت فور أن تناسبها ساعات عمل المعلم.';
+      'مطلوبة عند التسجيل. تُثبَّت فور أن يتوفر لها وقت خالٍ لدى المعلم.';
 
   @override
   String get notificationSettingsOpenPhone =>
@@ -5908,8 +5861,68 @@ class L10nAr extends L10n {
   }
 
   @override
+  String get cardApologyRequestTitle => 'طلب اعتذار';
+
+  @override
+  String get cardApologyRequestTeacherTitle => 'طلب المعلم الاعتذار عن الحصة';
+
+  @override
+  String get cardApologyRejectedTitle => 'لم يُقبل طلب الاعتذار';
+
+  @override
+  String get apologyRequestStatusLabel => 'الحالة';
+
+  @override
+  String get apologyRequestStatusPending => 'بانتظار موافقة الإدارة';
+
+  @override
+  String get apologyRequestStatusApproved => 'تمت الموافقة';
+
+  @override
+  String get apologyRequestStatusRejected => 'لم يُقبل';
+
+  @override
+  String get apologyRequestApprove => 'موافقة';
+
+  @override
+  String get apologyRequestReject => 'رفض';
+
+  @override
+  String get apologyRequestApproved => 'تمت الموافقة على الطلب';
+
+  @override
+  String get apologyRequestRejected => 'تم رفض الطلب';
+
+  @override
+  String get apologyRequestSentTitle => 'تم إرسال الطلب';
+
+  @override
+  String get apologyRequestSentBody =>
+      'ستراجع الإدارة طلبكم. لا يُحتسب شيء ولا تُنشأ حصة تعويضية إلا بعد موافقتها.';
+
+  @override
+  String get apologyRequestHint =>
+      'هذا طلب اعتذار؛ لا يُحتسب شيء إلا بعد موافقة الإدارة.';
+
+  @override
+  String get apologyRequestDone => 'تم';
+
+  @override
+  String get cardCountedNoMakeup => 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض.';
+
+  @override
+  String apologyRequestWarning(String max) {
+    return 'تنبيه: استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'الموافقة على هذا الطلب تجعله الاعتذار $n من $max: ستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  }
+
+  @override
   String apologyOutlookWillCount(String max) {
-    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن وافقت الإدارة على هذا الطلب فستُحتسب الحصة من الباقة ولن تُعوَّض.';
   }
 
   @override

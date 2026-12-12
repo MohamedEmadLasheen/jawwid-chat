@@ -18,7 +18,7 @@ import { chatCopyFor } from './copy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
-import { asksViewer, groupQueue, isUnseenSummons, waitTone, waitedFor } from './queue'
+import { waitTone, waitedFor, type QueueSection } from './queue'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
 
 export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'waiting'
@@ -146,18 +146,20 @@ export function ConversationList({
     : v === 'favorites' ? active.filter((c) => c.viewerState?.favorite)
     : v === 'groups' ? active.filter(isGroup)
     : active
-  // PD-36: a chat that has asked the viewer in, not yet opened, leads -- above
-  // pinned. Then pinned; otherwise the server's order (most recent activity first).
-  // Within "Needs a reply" a family owed an answer comes first (longest wait
-  // first), then a summons -- the same order as the empty pane's queue.
-  const rank = (c: ChatConversation) => (c.needsReply ? 3 : isUnseenSummons(c) ? 2 : c.viewerState?.pinned ? 1 : 0)
-  // A work queue, not a flat inbox: owed an answer (longest wait first), then
-  // unread, then the rest by recency. The tabs filter within this grouping.
-  // A summons asks this viewer to act, so it sits with what is owed an answer.
-  const sections = groupQueue(inView(view), rank, asksViewer)
+  // DEC-26 (owner, 2026-12-12): ANY new message lifts its chat to the top of the list, in every tab and for every role. So the list
+  // is ONE list, newest activity first (the column the server orders by), pinned chats above. What is owed an answer, and an
+  // unseen summons, are marked on the row (badge, wait time) and filtered by their own tabs; they no longer sit above a chat that
+  // has a newer message. The work queue still shows the longest wait first on the empty pane.
+  const rank = (c: ChatConversation) => (c.viewerState?.pinned ? 1 : 0)
+  const byNewest = (a: ChatConversation, b: ChatConversation) =>
+    rank(b) - rank(a) || new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime()
+  const sections: QueueSection<ChatConversation>[] = (() => {
+    const all = [...inView(view)].sort(byNewest)
+    return all.length > 0 ? [{ key: 'rest', rows: all }] : []
+  })()
   const rows = [...sections.flatMap((s) => s.rows), ...(view === 'all' ? observed : [])]
-  // One quiet section alone needs no heading: it is simply the list.
-  const headed = sections.length > 1 || (sections.length === 1 && sections[0]!.key !== 'rest')
+  // A single list needs no heading.
+  const headed: boolean = false
 
   const options = [
     { value: 'all' as const, label: copy.filterAll, count: inView('all').length },

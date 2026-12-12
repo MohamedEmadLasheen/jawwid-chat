@@ -174,7 +174,7 @@ class _EntryTile extends ConsumerWidget {
     final now = ref.watch(notificationsClockProvider)();
     final locale = Localizations.localeOf(context).toLanguageTag();
     final sameDay = entry.at.year == now.year && entry.at.month == now.month && entry.at.day == now.day;
-    final when = sameDay ? DateFormat.Hm(locale).format(entry.at) : DateFormat.MMMd(locale).format(entry.at);
+    final when = sameDay ? DateFormat.jm(locale).format(entry.at).replaceAll('\u202F', ' ') : DateFormat.MMMd(locale).format(entry.at);
     final action = entry.action;
     final route = action == null ? null : routeFor(action, ref.read(currentRoleProvider));
 

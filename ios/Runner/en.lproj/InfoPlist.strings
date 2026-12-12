@@ -1,3 +1,6 @@
+/* The app's name is "Jawwid" in every language (owner, 2026-12-12). */
+"CFBundleDisplayName" = "Jawwid";
+"CFBundleName" = "Jawwid";
 /* The permission prompts iOS shows, in English (PARENT-017). Info.plist holds the same English text as the fallback. */
 "NSCameraUsageDescription" = "Jawwid uses the camera to take a photo or record a video to send in a conversation.";
 "NSMicrophoneUsageDescription" = "Jawwid uses the microphone to record voice messages and the sound of videos you record, and to make voice calls.";

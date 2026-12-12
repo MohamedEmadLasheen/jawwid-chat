@@ -80,6 +80,7 @@ export type LessonAct =
   | 'cancel'
   | 'teacher_no_show'
   | 'late_apology'
+  | 'decide_apology_request'
   | 'decide_ruling'
   | 'book_makeup'
   | 'request_schedule_change'
@@ -123,6 +124,9 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   cancel: ['manager'],
   teacher_no_show: ['manager'],
   late_apology: ['family'],
+  // PD-70: a parent's or a teacher's apology is a request; supervision (the child's supervisor, the Teachers department, the
+  // super admin) approves or rejects it.
+  decide_apology_request: ['manager', 'supervisor'],
   decide_ruling: ['manager'],
   // PD-11 T2: a family books the make-up it is owed itself, instantly; a
   // regular-time change it may only ask for. PD-15: the teacher and the

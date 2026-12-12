@@ -22,6 +22,7 @@ import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(180_000);
 
@@ -45,10 +46,6 @@ async function weekdayIn(days: number): Promise<number> {
   return d;
 }
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 /** The learner's lessons from now on, as (start, outcome, moved-from) -- the family's view of them. */
 async function future() {
@@ -102,7 +99,7 @@ describe('a change of teacher, and back', () => {
     const [apologised, staffMoved, teacherMoved] = weekly;
 
     // An apology by the teacher, with its make-up booked by the family.
-    await lessons.teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
     const makeupOffer = await scheduling.makeupSlots(s.parentId, apologised.id);
     await scheduling.bookMakeup(s.parentId, apologised.id, { startsAt: makeupOffer.slots[3] });
     // Moved by staff, and moved by the teacher.
@@ -142,10 +139,10 @@ describe('a change of teacher, and back', () => {
     const weekly = (await future()).filter((l) => l.outcome === null && l.kind === 'regular');
     expect(weekly.length).toBeGreaterThanOrEqual(3);
     const [apologised, absent, moved] = weekly;
-    await lessons.teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
     // The learner's absence, excused ahead (a no-show can only be recorded after
     // the start, and only future occurrences are ever re-created).
-    await lessons.apology(s.parentId, absent.id, { reason: 'travelling' });
+    await asked(lessons, s.ownerId).apology(s.parentId, absent.id, { reason: 'travelling' });
     const offer = await scheduling.moveSlots(tsupId, moved.id);
     await scheduling.moveLesson(tsupId, moved.id, { startsAt: offer.slots.find((x) => !weekly.some((w) => w.startsAt.toISOString() === x)) });
 

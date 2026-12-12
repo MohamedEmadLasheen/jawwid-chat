@@ -58,6 +58,18 @@ const TRIALS: TrialDto[] = [
 
 const SLOTS = ['2026-11-02T15:00:00Z', '2026-11-02T15:30:00Z']
 
+/** The server's answer: every day of the strip, the free times listed, nothing hidden (a lesson at 18:00 closes 18:00). */
+function slotsAnswer(free: string[]) {
+  const dates = ['2026-11-02', '2026-11-03', '2026-11-04']
+  return {
+    teacherId: 't-2', durationMinutes: 30, stepMinutes: 30, zone: 'Africa/Cairo', from: dates[0], slots: free,
+    days: dates.map((date, i) => ({
+      date, dayOff: false, usualHours: [], busy: [],
+      times: i === 0 ? free.map((startsAt) => ({ startsAt, free: true })) : [],
+    })),
+  }
+}
+
 /** PD-31: the free times as chips, once they are offered (the block says what comes first until then). */
 async function freeTimes(dialog: HTMLElement): Promise<HTMLElement[]> {
   const picker = await within(dialog).findByRole('group', { name: 'Free time' })
@@ -120,7 +132,7 @@ beforeEach(() => {
     json({ prospects: [{ id: 'p-9', displayName: 'Prospect Delta', level: null, note: null, learnerId: null, createdAt: '2026-10-19T09:00:00Z' }] }),
   )
   on('GET', /\/trials\/teachers$/, () => json({ teachers: [{ id: 't-1', name: 'Teacher One' }, { id: 't-2', name: 'Teacher Two' }] }))
-  on('GET', /\/trials\/slots\?/, () => json({ teacherId: 't-2', durationMinutes: 30, slots: SLOTS }))
+  on('GET', /\/trials\/slots\?/, () => json(slotsAnswer(SLOTS)))
   mockGeo(on, json)
 })
 afterEach(() => {
@@ -292,11 +304,12 @@ describe('Trial lessons, as Sales', () => {
     await chooseOption(userEvent, within(dialog).getByLabelText('Teacher'), 't-2')
     const times = await freeTimes(dialog)
     expect(times).toHaveLength(SLOTS.length)
-    // PD-31 chips: the day with its count, then its times under Evening (17:00 and 17:30 Cairo).
-    expect(within(dialog).getByRole('radio', { name: 'Mon 2 · 2 times' })).toHaveAttribute('aria-checked', 'true')
+    // Every day of the strip is a button (a day with no lessons is open too), then the times under Evening (17:00 and 17:30 Cairo).
+    expect(within(within(dialog).getByRole('radiogroup', { name: 'Day' })).getAllByRole('radio').map((d) => d.textContent)).toEqual(['Mon 2 Nov', 'Tue 3 Nov', 'Wed 4 Nov'])
+    expect(within(dialog).getByRole('radio', { name: 'Mon 2 Nov' })).toHaveAttribute('aria-checked', 'true')
     expect(within(within(dialog).getByRole('radiogroup', { name: 'Evening' })).getAllByRole('radio')).toHaveLength(2)
     // A 12-hour clock with AM / PM, as the academy reads it.
-    for (const o of times) expect(o.textContent).toMatch(/^\d{2}:\d{2}\s?(AM|PM)$/)
+    for (const o of times) expect(o.textContent).toMatch(/^\d{1,2}:\d{2}\s?(AM|PM)$/)
     await pickTime(dialog, SLOTS[1]!)
     await userEvent.click(book)
     await waitFor(() =>

@@ -81,10 +81,6 @@ async function cairo(days: number, hhmm: string): Promise<Date> {
 }
 
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 
 async function cards(conversationId = groupId) {
@@ -488,11 +484,13 @@ describe('5. tickets and the payment lock', () => {
 });
 
 describe('6. review fixes', () => {
+  /** A teacher's zone comes from her work pattern (working hours no longer exist): an hourly pattern in `timezone`. */
   async function zoneAllWeek(teacherId: string, timezone: string) {
-    await scheduling.setAvailability(tsupId, teacherId, {
-      timezone,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.teacher_work_pattern (organization_id, teacher_id, category, timezone, valid_from, created_by)
+       select organization_id, id, 'hourly', $2, current_date - 30, $3::uuid from chat.teacher where id = $1::uuid`,
+      teacherId, timezone, tsupId,
+    );
   }
   async function openStarts(learnerId: string): Promise<string[]> {
     const rows = await g.prisma.lesson.findMany({

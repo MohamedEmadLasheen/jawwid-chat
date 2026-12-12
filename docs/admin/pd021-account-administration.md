@@ -58,7 +58,7 @@ included. Now only the departments that do that work keep it:
 2. The server supersedes any live code and stores a new one, **hash only**
    (`chat.password_reset_code`): 6 digits, 10 minutes, 5 tries. The plain code is in the
    response and nowhere else. The administrator gives it to the person by hand.
-3. The person opens **"Forgot your password? I have a reset code"** in the app or on the
+3. The person opens **"Forgot your password?"** (then **"I have a set-up or reset code"**) in the app or on the
    Admin Web sign-in page and enters their login, the code and a password of their own.
 4. In one transaction the code is spent, the password set, the lockout cleared, and every
    session of the account revoked. The person then signs in normally.

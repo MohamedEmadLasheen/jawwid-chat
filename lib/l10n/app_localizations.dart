@@ -805,12 +805,6 @@ abstract class L10n {
   /// **'Message'**
   String get callMessage;
 
-  /// No description provided for @callVoiceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Jawwid voice call'**
-  String get callVoiceTitle;
-
   /// The state line of a ringing call, before the animated dots.
   ///
   /// In en, this message translates to:
@@ -940,7 +934,7 @@ abstract class L10n {
   /// No description provided for @settingsLanguageSystem.
   ///
   /// In en, this message translates to:
-  /// **'Follow device'**
+  /// **'Automatic (account language, then phone)'**
   String get settingsLanguageSystem;
 
   /// No description provided for @settingsNotifications.
@@ -5020,13 +5014,13 @@ abstract class L10n {
   /// No description provided for @signupOpen.
   ///
   /// In en, this message translates to:
-  /// **'New parent? Create your account'**
+  /// **'First time? Set up your account'**
   String get signupOpen;
 
   /// No description provided for @signupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your parent account'**
+  /// **'Set up your account'**
   String get signupTitle;
 
   /// No description provided for @signupEmailIntro.
@@ -5092,7 +5086,7 @@ abstract class L10n {
   /// No description provided for @signupFinish.
   ///
   /// In en, this message translates to:
-  /// **'Create account'**
+  /// **'Set up my account'**
   String get signupFinish;
 
   /// No description provided for @signupCodeInvalid.
@@ -5170,14 +5164,8 @@ abstract class L10n {
   /// No description provided for @recoveryOpen.
   ///
   /// In en, this message translates to:
-  /// **'Parents: trouble signing in?'**
+  /// **'Forgot your password?'**
   String get recoveryOpen;
-
-  /// TEACHER-023: under the parents' recovery link on the sign-in screen; self-service recovery is for parents only.
-  ///
-  /// In en, this message translates to:
-  /// **'Teachers and staff: ask your supervisor for a set-up or reset code.'**
-  String get signInStaffResetHint;
 
   /// TEACHER-023: Settings row and screen title.
   ///
@@ -5248,7 +5236,7 @@ abstract class L10n {
   /// No description provided for @recoveryForgotPasswordHint.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll e-mail a code to the address you sign in with.'**
+  /// **'Parents: we\'ll e-mail a code to the address you sign in with.'**
   String get recoveryForgotPasswordHint;
 
   /// No description provided for @recoveryForgotEmail.
@@ -5350,13 +5338,13 @@ abstract class L10n {
   /// No description provided for @forgotPasswordIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.'**
+  /// **'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.'**
   String get forgotPasswordIntro;
 
   /// No description provided for @forgotPasswordCodeSent.
   ///
   /// In en, this message translates to:
-  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password.'**
+  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.'**
   String forgotPasswordCodeSent(String email, int minutes);
 
   /// No description provided for @forgotEmailTitle.
@@ -9757,78 +9745,6 @@ abstract class L10n {
   /// **'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.'**
   String get billingReviewModeTransferNotice;
 
-  /// No description provided for @myHoursTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'My working hours'**
-  String get myHoursTitle;
-
-  /// No description provided for @myHoursIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.'**
-  String get myHoursIntro;
-
-  /// No description provided for @myHoursEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.'**
-  String get myHoursEmpty;
-
-  /// No description provided for @myHoursZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Times are in {zone}.'**
-  String myHoursZone(String zone);
-
-  /// No description provided for @myHoursAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add hours'**
-  String get myHoursAdd;
-
-  /// No description provided for @myHoursRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get myHoursRemove;
-
-  /// No description provided for @myHoursPickStart.
-  ///
-  /// In en, this message translates to:
-  /// **'From'**
-  String get myHoursPickStart;
-
-  /// No description provided for @myHoursPickEnd.
-  ///
-  /// In en, this message translates to:
-  /// **'Until'**
-  String get myHoursPickEnd;
-
-  /// No description provided for @myHoursSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save my hours'**
-  String get myHoursSave;
-
-  /// No description provided for @myHoursSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Your working hours are saved.'**
-  String get myHoursSaved;
-
-  /// No description provided for @myHoursEndAfterStart.
-  ///
-  /// In en, this message translates to:
-  /// **'The end must be after the start.'**
-  String get myHoursEndAfterStart;
-
-  /// No description provided for @myHoursOverlap.
-  ///
-  /// In en, this message translates to:
-  /// **'Two of your hours overlap on the same day.'**
-  String get myHoursOverlap;
-
   /// No description provided for @chatUnavailable.
   ///
   /// In en, this message translates to:
@@ -9856,13 +9772,13 @@ abstract class L10n {
   /// No description provided for @signupOneScreenIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.'**
+  /// **'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.'**
   String get signupOneScreenIntro;
 
   /// No description provided for @signupCodeResent.
   ///
   /// In en, this message translates to:
-  /// **'A new code is on its way to your e-mail. Your supervisor can also give it to you.'**
+  /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
 
   /// No description provided for @conversationObservedTag.
@@ -9892,7 +9808,7 @@ abstract class L10n {
   /// No description provided for @groupChildRequestedWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.'**
+  /// **'Requested at registration. They are confirmed as soon as a time is free with the teacher.'**
   String get groupChildRequestedWaiting;
 
   /// No description provided for @notificationSettingsOpenPhone.
@@ -9937,10 +9853,118 @@ abstract class L10n {
   /// **'This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.'**
   String apologyOutlookLast(String n, String max);
 
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Apology request'**
+  String get cardApologyRequestTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher asked to be excused'**
+  String get cardApologyRequestTeacherTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Apology request not accepted'**
+  String get cardApologyRejectedTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get apologyRequestStatusLabel;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for supervision'**
+  String get apologyRequestStatusPending;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get apologyRequestStatusApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted'**
+  String get apologyRequestStatusRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get apologyRequestApprove;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get apologyRequestReject;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was approved'**
+  String get apologyRequestApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was rejected'**
+  String get apologyRequestRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get apologyRequestSentTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.'**
+  String get apologyRequestSentBody;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a request. Nothing is counted until supervision approves it.'**
+  String get apologyRequestHint;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get apologyRequestDone;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson counts toward the package and will not be made up.'**
+  String get cardCountedNoMakeup;
+
+  /// PD-70: apology request warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: all {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.'**
+  String apologyRequestWarning(String max);
+
+  /// PD-70: apology request warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.'**
+  String apologyRequestApproveWarning(String n, String max);
+
   /// PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.
   ///
   /// In en, this message translates to:
-  /// **'All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.'**
+  /// **'All {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.'**
   String apologyOutlookWillCount(String max);
 
   /// PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet.

@@ -193,50 +193,28 @@ describe('a shift teacher with no availability windows (shift hours never bound 
   });
 });
 
-describe('availability windows still take precedence', () => {
-  beforeEach(async () => {
-    await hourlyPattern();
-    await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '12:00' }] });
-  });
-
-  it('offers and accepts only the windows, even though an open hourly pattern exists', async () => {
-    const options = await scheduling.scheduleOptions(tsupId, s.learnerId);
-    expect(options.options.every((o) => o.weekday === MON && o.start >= '10:00' && o.start < '12:00')).toBe(true);
-    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '10:30'))).slots).toHaveLength(1);
-    const outside = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:30')));
-    expect(outside.code).toBe(CommErrorCode.LESSON_STATE);
-    const otherDay = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(TUE, '10:30')));
-    expect(otherDay.code).toBe(CommErrorCode.LESSON_STATE);
-  });
-});
-
 describe('a teacher with neither windows nor a pattern in force', () => {
-  it('is refused with a reason that says what to set', async () => {
-    const e = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:30')));
-    expect(e.code).toBe(CommErrorCode.LESSON_STATE);
-    expect(e.message).toMatch(/working hours/i);
-    expect(e.message).toMatch(/work pattern/i);
-    expect(await g.prisma.learnerScheduleSlot.count({ where: { learnerId: s.learnerId } })).toBe(0);
+  it('is NOT refused: working hours decide nothing, so any weekly time can be set', async () => {
+    expect((await scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '13:30'))).slots).toHaveLength(1);
   });
 
-  it('is told why in the options too, never a silent empty list', async () => {
+  it('is offered every weekday and time, never an empty list', async () => {
     const options = await scheduling.scheduleOptions(tsupId, s.learnerId);
-    expect(options.options).toHaveLength(0);
-    expect(options.reason).toBe('no_hours');
+    expect(options.options.length).toBeGreaterThan(0);
+    expect(options.reason).toBeNull();
   });
 });
 
 describe('the set-up checklist tells the truth: availability is true exactly when a weekly time can be set', () => {
   // The probe, Monday 12:30, lies inside every scenario that can schedule at all .
   const cases: Array<[string, () => Promise<void>, boolean]> = [
-    ['nothing set', async () => undefined, false],
+    ['nothing set (no hours, no pattern)', async () => undefined, true],
     ['an hourly pattern in force', async () => hourlyPattern(), true],
     ['a shift in force, no windows', async () => shiftFrom(await academyDay()), true],
     ['a shift that only begins tomorrow (shift hours never matter; only its zone is read)', async () => shiftFrom(await academyDay(1)), true],
     [
       'availability windows only',
       async () => {
-        await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '12:00', end: '14:00' }] });
       },
       true,
     ],
@@ -276,12 +254,6 @@ describe('a schedule that cannot be applied says why, in the places Admin reads'
     expect(options.requestedTimes).toEqual([
       { weekday: MON, start: '13:30', durationMinutes: 30, reason: 'Monday 13:30 is not a free time for this teacher' },
     ]);
-  });
-
-  it('a time outside her availability windows is refused with the reason "outside her working hours"', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, { timezone: TZ, windows: [{ weekday: MON, start: '10:00', end: '12:00' }] });
-    const e = await refusal(scheduling.setSchedule(tsupId, s.learnerId, slot(MON, '20:00')));
-    expect(e.message).toMatch(/outside/i);
   });
 
   it('a time already held by another child is refused with that reason', async () => {

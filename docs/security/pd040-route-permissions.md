@@ -54,6 +54,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/admin/staff-accounts/:staffId/setup-code` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.setupCode` |
 | GET | `/api/v1/admin/stories` | admin.inspect | `admin/admin.controller.ts#AdminController.stories` |
 | GET | `/api/v1/admin/users` | admin.inspect | `admin/admin.controller.ts#AdminController.users` |
+| POST | `/api/v1/apology-requests/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decideApologyRequest` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |
 | POST | `/api/v1/approvals/:id/reject` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.reject` |
 | GET | `/api/v1/approvals/history/:conversationId` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.history` |
@@ -578,7 +579,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teachers` | teachers.create | `teacher-file/teacher-onboarding.controller.ts#TeacherOnboardingController.add` |
 | POST | `/api/v1/teachers/:id/absences` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.absence` |
 | GET | `/api/v1/teachers/:id/availability` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.availability` |
-| POST | `/api/v1/teachers/:id/availability` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setAvailability` |
 | POST | `/api/v1/teachers/:id/bonus` | teacher_supervision.record | teacher_grants.record | `lessons/lifecycle.controller.ts#LifecycleController.bonus` |
 | POST | `/api/v1/teachers/:id/days-off` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.addDayOff` |
 | POST | `/api/v1/teachers/:id/days-off/:date/remove` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.removeDayOff` |

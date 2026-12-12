@@ -300,23 +300,28 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     const denied = await http(fam.parent, 'POST', `/lessons/${id}/report`, { covered: 'x' });
     expect(denied.status).toBe(403);
     expect(denied.code).toBe(CommErrorCode.LESSON_DENIED);
+    // PD-70: the parent's apology is a request. The lesson is not touched until supervision approves it.
     const ok = await http(fam.parent, 'POST', `/lessons/${id}/apology`, { reason: 'travel' });
     expect(ok.status).toBe(201);
-    expect(ok.json.outcome).toBe('student_apology');
+    expect(ok.json.outcome).toBeNull();
+    expect(ok.json.apologyRequest).toMatchObject({ status: 'pending', side: 'student' });
+    const approved = await http(tsup, 'POST', `/apology-requests/${(ok.json as any).apologyRequest.id}/decide`, { decision: 'approved' });
+    expect(approved.status).toBe(201);
+    expect(approved.json.outcome).toBe('student_apology');
   });
 
-  it('T2: the Teachers department sets availability; the parent books the make-up the teacher owes them', async () => {
+  it('T2: no working hours are needed; the parent books the make-up the teacher owes them', async () => {
     expect((await http(null, 'GET', `/teachers/${fam.child.teacherId}/availability`)).status).toBe(401);
-    const set = await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, {
-      timezone: 'Africa/Cairo',
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '08:00', end: '22:00' })),
-    });
-    expect(set.status).toBe(201);
-    expect((await http(fam.teacher, 'GET', '/teachers/me/availability')).json.timezone).toBe('Africa/Cairo');
-    expect((await http(fam.parent, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(403);
+    // Working hours cannot be written any more (2026-12-12): the route is gone, whoever asks, and nothing needs them.
+    expect((await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
+    expect((await http(fam.parent, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
 
     const id = await schedule(5 * 24 * 60 * MIN);
-    expect((await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(201);
+    // PD-70: the teacher asks; the Teachers department approves; only then is a make-up owed.
+    const asked = await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' });
+    expect(asked.status).toBe(201);
+    expect(asked.json.apologyRequest).toMatchObject({ status: 'pending', side: 'teacher' });
+    expect((await http(tsup, 'POST', `/apology-requests/${(asked.json as any).apologyRequest.id}/decide`, { decision: 'approved' })).status).toBe(201);
     const offered = await http(fam.parent, 'GET', `/conversations/${fam.groupId}/lesson-tickets`);
     expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(true);
     const slots = await http(fam.parent, 'GET', `/lessons/${id}/makeup-slots`);

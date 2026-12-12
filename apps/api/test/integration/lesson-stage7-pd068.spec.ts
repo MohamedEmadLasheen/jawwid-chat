@@ -133,7 +133,16 @@ async function at(iso: string): Promise<string> {
   return l.id;
 }
 const outlook = (id: string) => app.get(LessonService).apologyOutlook(id);
-const apologise = (id: string, code = 'illness') => http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
+const apologise = async (id: string, code = 'illness') => {
+  // PD-70: a parent's apology is a request; supervision approves it, and only then is the lesson apologised.
+  const r = await http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
+  const request = r.json.apologyRequest as { id: string; status: string } | undefined;
+  if (r.status === 201 && request?.status === 'pending') {
+    const d = await http(owner(), 'POST', `/apology-requests/${request.id}/decide`, { decision: 'approved' });
+    if (d.status !== 201) return d;
+  }
+  return r;
+};
 const setAllowance = (n: number) => g.prisma.$executeRawUnsafe(`update chat.config set value = to_jsonb(${n}::int) where key = 'lessons.apology_allowance_per_month'`);
 const MAY = (day: number, hourUtc = 10) => `2027-05-${String(day).padStart(2, '0')}T${String(hourUtc).padStart(2, '0')}:00:00Z`;
 const JUNE = (day: number, hourUtc = 10) => `2027-06-${String(day).padStart(2, '0')}T${String(hourUtc).padStart(2, '0')}:00:00Z`;

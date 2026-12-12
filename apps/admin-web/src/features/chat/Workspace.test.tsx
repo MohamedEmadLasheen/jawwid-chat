@@ -225,28 +225,41 @@ describe('the thread pane before a conversation is chosen', () => {
     expect(screen.queryByRole('button', { name: /^Open:/ })).not.toBeInTheDocument()
   })
 
-  it('the list is the same queue in sections: needs a reply, unread, everything else, each with its count', async () => {
+  it('DEC-26: the list is ONE list, newest activity first, pinned above; needs-a-reply and unread are marks on the row, not sections', async () => {
     stubApi([
-      conv('c1', { title: 'Read already' }),
+      conv('c1', { title: 'Read already', lastActivityAt: '2026-10-13T00:00:00.000Z' }),
       conv('c2', { title: 'Wrote today', needsReply: true, lastActivityAt: '2026-10-14T09:00:00.000Z' }),
       conv('c3', { title: 'Waited longest', needsReply: true, lastActivityAt: '2026-10-12T08:00:00.000Z' }),
-      conv('c4', { title: 'Not read yet', unreadCount: 2 }),
-      conv('c5', { title: 'Pinned and read', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
+      conv('c4', { title: 'Not read yet', unreadCount: 2, lastActivityAt: '2026-10-14T12:00:00.000Z' }),
+      conv('c5', { title: 'Pinned and read', lastActivityAt: '2026-10-01T00:00:00.000Z', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
     ])
     renderChat()
     await screen.findByRole('button', { name: 'Open: Waited longest' })
     const list = document.getElementById('chat-list')!
-    expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Needs a reply2', 'Unread1', 'Everything else2'])
+    expect(within(list).queryAllByRole('heading', { level: 2 })).toHaveLength(0)
     expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual([
-      'Waited longest', 'Wrote today', 'Not read yet', 'Pinned and read', 'Read already',
+      'Pinned and read', 'Not read yet', 'Wrote today', 'Read already', 'Waited longest',
     ])
     // A row carries ONE state at its end: how long it has waited, or what is unread.
     const waited = within(list).getByText('Waited longest').closest('.conv-row') as HTMLElement
     expect(waited.querySelector('.cw-row__waited')).not.toBeNull()
     expect(within(list).getByLabelText('2 unread')).toBeInTheDocument()
-    // The tabs filter within the grouping.
+    // The tabs filter the same order.
     fireEvent.click(within(list).getByRole('button', { name: /^Unread/ }))
     expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['Not read yet'])
+  })
+
+  it('DEC-26: a new message lifts its chat to the top, whether the chat was read, unread or owed an answer', async () => {
+    const rows = ['2026-10-14T10:00:00.000Z', '2026-10-14T09:00:00.000Z', '2026-10-14T08:00:00.000Z']
+    stubApi([
+      conv('a', { title: 'Alpha', needsReply: true, lastActivityAt: rows[0] }),
+      conv('b', { title: 'Bravo', unreadCount: 1, lastActivityAt: rows[1] }),
+      conv('c', { title: 'Charlie', lastActivityAt: '2026-10-14T11:00:00.000Z' }), // a read chat that just received a message
+    ])
+    renderChat()
+    await screen.findByRole('button', { name: 'Open: Alpha' })
+    const list = document.getElementById('chat-list')!
+    expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['Charlie', 'Alpha', 'Bravo'])
   })
 })
 

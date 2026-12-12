@@ -1,5 +1,4 @@
 import '../../features/lessons/domain/lesson_reason.dart';
-import '../../features/lessons/domain/working_hours.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
 import '../../shared/models/legal.dart';
@@ -1077,6 +1076,14 @@ abstract interface class LessonRepository {
   /// client never asks.
   Future<LessonStaffDetails> staffDetails(String lessonId);
 
+  /// PD-70: `GET /lessons/:id` read for its `apologyRequest` -- where a parent's or a teacher's apology request stands.
+  /// Null when the lesson has none.
+  Future<ApologyRequestView?> apologyRequest(String lessonId);
+
+  /// PD-70: `POST /apology-requests/:id/decide` -- supervision approves (the apology is recorded and counted by the usual rule)
+  /// or rejects (the lesson stays as it was).
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note});
+
   /// PD-15: `POST /lessons/:id/report/edit` -- the whole report again; its card is
   /// rewritten in place and the previous version is kept.
   Future<void> editReport(String lessonId, LessonReportDraft draft);
@@ -1200,6 +1207,13 @@ class NoLessonRepository implements LessonRepository {
 
   @override
   Future<LessonStaffDetails> staffDetails(String lessonId) async => const LessonStaffDetails();
+
+  @override
+  Future<ApologyRequestView?> apologyRequest(String lessonId) async => null;
+
+  @override
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note}) =>
+      throw UnsupportedError('no lesson server in this build');
 
   @override
   Future<ChildProgress> progress(String learnerId) =>
@@ -1455,24 +1469,4 @@ class NoTaskRepository implements TaskRepository {
 
   @override
   Future<void> comment(String id, String body) => throw UnsupportedError('no task server in this build');
-}
-
-/// A teacher's OWN working hours: read them, and replace them as a whole. Every method is one endpoint; the server
-/// decides who may write and tells the caller why it refused.
-abstract interface class TeacherHoursRepository {
-  Future<WorkingHours> mine();
-  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows});
-}
-
-/// A build without the server: no hours to show, and nothing can be saved, so a fixture schedule can never be mistaken
-/// for the teacher's real one.
-class NoTeacherHoursRepository implements TeacherHoursRepository {
-  const NoTeacherHoursRepository();
-
-  @override
-  Future<WorkingHours> mine() async => const WorkingHours(timezone: null, windows: []);
-
-  @override
-  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows}) =>
-      throw UnsupportedError('no teacher-hours server in this build');
 }

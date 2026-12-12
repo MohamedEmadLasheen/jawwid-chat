@@ -27,6 +27,8 @@ String? cardPreviewTitle(String kind, L10n l10n) => switch (kind) {
       'lesson_corrected' => l10n.cardCorrectedTitle,
       'lesson_teacher_apology' => l10n.cardTeacherApologyTitle,
       'lesson_late_apology' => l10n.cardLateApologyTitle,
+      'lesson_apology_requested' => l10n.cardApologyRequestTitle,
+      'lesson_apology_rejected' => l10n.cardApologyRejectedTitle,
       'lesson_makeup_booked' => l10n.cardMakeupBookedTitle,
       'lesson_moved' => l10n.cardMovedTitle,
       'lesson_makeup_resolved' => l10n.cardMakeupResolvedTitle,
@@ -62,6 +64,12 @@ Widget? lessonCardView(BuildContext context, MessageCard card, Color foreground,
         ? (Icons.person_off_outlined, l10n.cardTeacherAbsentTitle)
         : (Icons.event_busy_outlined, l10n.cardCancelledTitle),
     'lesson_late_apology' => (Icons.schedule_outlined, l10n.cardLateApologyTitle),
+    // PD-70: a request is not an apology -- it asks, and supervision answers.
+    'lesson_apology_requested' => (
+        Icons.forward_to_inbox_outlined,
+        card.text('side') == 'teacher' ? l10n.cardApologyRequestTeacherTitle : l10n.cardApologyRequestTitle,
+      ),
+    'lesson_apology_rejected' => (Icons.info_outline, l10n.cardApologyRejectedTitle),
     'lesson_ruling' => card.text('decision') == 'excused'
         ? (Icons.check_circle_outline, l10n.cardRulingExcusedTitle)
         : (Icons.info_outline, l10n.cardRulingCreditedTitle),
@@ -109,6 +117,18 @@ final lessonNowProvider = FutureProvider.autoDispose.family<Map<String, LessonNo
     return await ref.watch(lessonRepositoryProvider).lessonNow(conversationId);
   } catch (_) {
     return const {};
+  }
+});
+
+/// PD-70: where the apology request a card announced stands now (pending, approved, rejected) -- a request card is
+/// history, so the live answer is read from the lesson. Null on any failure: a missing status is never an error on a card.
+/// Bound to the principal so one account's answer is never served to the next.
+final apologyRequestProvider = FutureProvider.autoDispose.family<ApologyRequestView?, String>((ref, lessonId) async {
+  ref.watch(principalIdProvider);
+  try {
+    return await ref.watch(lessonRepositoryProvider).apologyRequest(lessonId);
+  } catch (_) {
+    return null;
   }
 });
 
@@ -245,6 +265,20 @@ class _LessonCard extends ConsumerWidget {
     final position = staff?.apologyOrdinal != null && staff?.apologyAllowance != null
         ? l10n.cardLessonNumberOf(staff!.apologyOrdinal!, staff.apologyAllowance!)
         : null;
+    // PD-70: the request this card announced, where it stands now, and -- for supervision -- the means to answer it.
+    final requestCard = card.kind == 'lesson_apology_requested' && lessonId != null;
+    final request = requestCard ? ref.watch(apologyRequestProvider(lessonId)).value : null;
+    final requestStatus = switch (request?.status) {
+      ApologyRequestStatus.pending => l10n.apologyRequestStatusPending,
+      ApologyRequestStatus.approved => l10n.apologyRequestStatusApproved,
+      ApologyRequestStatus.rejected => l10n.apologyRequestStatusRejected,
+      null => null,
+    };
+    // After approval the lesson is an apology: made up (the line below) or, past the allowance, counted.
+    final madeUpFlag = card.payload['madeUp'];
+    final excusedCard = card.kind == 'lesson_apology' || (card.kind == 'lesson_ruling' && card.text('decision') == 'excused');
+    final makeupLine = card.flag('makeupOwed') || (excusedCard && madeUpFlag == true);
+    final countedLine = excusedCard && madeUpFlag == false;
     final rating = card.integer('rating');
     // CHATSCHED-002: a card is history; under it, where the lesson stands now when that
     // is no longer what the card says. The time it showed: the make-up's, else the lesson's.
@@ -344,6 +378,7 @@ class _LessonCard extends ConsumerWidget {
         (categoryCode != null || staffCategory != null ? l10n.cardStaffNote : l10n.cardStaffReason, staffNote),
       if (card.text('note') case final v?) (l10n.cardNote, v),
       ?position == null ? null : (l10n.cardApologyPositionLabel, position),
+      ?requestStatus == null ? null : (l10n.apologyRequestStatusLabel, requestStatus),
     ];
 
     return Semantics(
@@ -409,13 +444,17 @@ class _LessonCard extends ConsumerWidget {
             ),
           // PD-55 PR-5: the child's rewards in this lesson -- shown only when there are any.
           if (card.kind == 'lesson_report' && lessonId != null) LessonRewardsRow(lessonId: lessonId, color: foreground),
-          if (card.kind == 'lesson_late_apology' || card.kind == 'schedule_change_requested')
+          if (card.kind == 'lesson_late_apology' || card.kind == 'schedule_change_requested' ||
+              (requestCard && (request == null || request.status == ApologyRequestStatus.pending)))
             _Footnote(text: l10n.cardUnderReview, color: muted),
+          if (request != null && request.canDecide && lessonId != null)
+            _ApologyRequestActions(request: request, lessonId: lessonId, foreground: foreground),
           if (movedBy != null) _Footnote(text: movedBy, color: muted),
           ?now == null ? null : _Footnote(key: const ValueKey('lesson-now'), text: now, color: muted),
           // Owed until booked: every read of the card carries its live make-up (makeupStartsAt).
-          if (card.flag('makeupOwed') && makeupStarts == null)
-            _Footnote(text: l10n.cardMakeupOwed, color: muted),
+          if (makeupLine && makeupStarts == null) _Footnote(text: l10n.cardMakeupOwed, color: muted),
+          // The apology was past the month's allowance: the lesson counts and is not made up -- say so, never leave it blank.
+          if (countedLine) _Footnote(text: l10n.cardCountedNoMakeup, color: muted),
           if (card.flag('corrected'))
             _Footnote(text: l10n.cardReportCorrected, color: muted),
           if (editable)
@@ -453,6 +492,82 @@ class _Footnote extends StatelessWidget {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontStyle: FontStyle.italic),
+      ),
+    );
+  }
+}
+
+/// PD-70: supervision's two answers to an apology request, on the request's own card. The server decides who may (`canDecide`
+/// is true only for the child's supervisor, the Teachers department and the super admin) and decides again on submit. When
+/// approving would make this the apology that counts, the card says so before the button is pressed.
+class _ApologyRequestActions extends ConsumerStatefulWidget {
+  const _ApologyRequestActions({required this.request, required this.lessonId, required this.foreground});
+
+  final ApologyRequestView request;
+  final String lessonId;
+  final Color foreground;
+
+  @override
+  ConsumerState<_ApologyRequestActions> createState() => _ApologyRequestActionsState();
+}
+
+class _ApologyRequestActionsState extends ConsumerState<_ApologyRequestActions> {
+  bool _busy = false;
+
+  Future<void> _decide(bool approve) async {
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref.read(lessonRepositoryProvider).decideApologyRequest(widget.request.id, approve: approve);
+      ref.invalidate(apologyRequestProvider(widget.lessonId));
+      ref.invalidate(lessonStaffDetailsProvider(widget.lessonId));
+      messenger.showSnackBar(SnackBar(content: Text(approve ? l10n.apologyRequestApproved : l10n.apologyRequestRejected)));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.ticketFailed)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final warning = widget.request.warning;
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.spacing2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (warning != null && warning.willCount)
+            Container(
+              key: const ValueKey('apology-request-approve-warning'),
+              padding: const EdgeInsets.all(Spacing.spacing2),
+              margin: const EdgeInsets.only(bottom: Spacing.spacing2),
+              decoration: BoxDecoration(color: theme.colorScheme.errorContainer, borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                l10n.apologyRequestApproveWarning('${warning.ordinal}', '${warning.allowance}'),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onErrorContainer),
+              ),
+            ),
+          Wrap(
+            spacing: Spacing.spacing2,
+            children: [
+              FilledButton(
+                key: const ValueKey('apology-request-approve'),
+                onPressed: _busy ? null : () => _decide(true),
+                child: Text(l10n.apologyRequestApprove),
+              ),
+              OutlinedButton(
+                key: const ValueKey('apology-request-reject'),
+                style: OutlinedButton.styleFrom(foregroundColor: widget.foreground),
+                onPressed: _busy ? null : () => _decide(false),
+                child: Text(l10n.apologyRequestReject),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

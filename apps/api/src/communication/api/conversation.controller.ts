@@ -2,6 +2,7 @@ import { StaffToolsService } from '../staff-tools/staff-tools.service';
 import { signAvatar } from '../profile/avatar-urls';
 import { Body, Controller, Inject, Optional, Get, Param, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
+import { ActorKind } from '../contracts/vocab';
 import { MessageService } from '../messages/message.service';
 import { CallService } from '../calls/call.service';
 import { toConversationDto, toLastMessageDto, type ConversationViewerStateDto, type ResolvedMember } from '../contracts/dto';
@@ -108,7 +109,7 @@ export class ConversationController {
           // clients built before it.
           viewerRequiresApproval: false,
           viewerState: withMention(viewerState(states.get(c.id), c.id, actor.actorId, seats?.get(c.id)), mentions.get(c.id)),
-          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId) : null,
+          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId, actor.kind === ActorKind.STAFF) : null,
           learnerAvatarUrl: c.learner
             ? signAvatar('learner', c.learner.id, c.id, actor.actorId, c.learner.avatarObjectKey)
             : null,
@@ -251,7 +252,7 @@ export class ConversationController {
         viewerState(states.get(conversation.id), conversation.id, actor.actorId, seats?.get(conversation.id)),
         mentions.get(conversation.id),
       ),
-      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId) : null,
+      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId, actor.kind === ActorKind.STAFF) : null,
       learnerAvatarUrl: conversation.learner
         ? signAvatar('learner', conversation.learner.id, conversation.id, actor.actorId, conversation.learner.avatarObjectKey)
         : null,

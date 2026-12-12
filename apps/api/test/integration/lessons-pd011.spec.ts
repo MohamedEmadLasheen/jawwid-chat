@@ -18,7 +18,7 @@ import { PrismaAuditService } from '@platform/audit.service';
 import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService, REPORT_LOOKBACK_DAYS } from '../../src/lessons/lesson.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const lessons = new LessonService(g.prisma, g.authz, g.conversations, g.outbox, g.config, new PrismaAuditService());
@@ -106,7 +106,7 @@ describe('1. scheduling', () => {
     const first = await lesson(2 * HOUR);
     expect(await code(addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(2.25 * HOUR), endsAt: at(2.75 * HOUR) })))
       .toBe(CommErrorCode.LESSON_TEACHER_BUSY);
-    await lessons.apology(s.parentId, first, { reason: 'travel' });
+    await asked(lessons, s.ownerId).apology(s.parentId, first, { reason: 'travel' });
     await expect(lesson(2 * HOUR)).resolves.toBeDefined();
   });
 });
@@ -167,18 +167,25 @@ describe('2. the lesson report', () => {
 describe('3. absence, apology, teacher apology, cancellation', () => {
   it('a parent apologises before the start: closed as a student apology, no report, card from the parent', async () => {
     const id = await lesson(3 * HOUR);
-    const dto = await lessons.apology(s.parentId, id, { reason: 'fever' });
-    expect(dto.outcome).toBe('student_apology');
-    expect(dto.report).toBeNull();
-    const [card] = await cardsInGroup();
-    expect(card.authorType).toBe('contact');
-    expect(card.card?.kind).toBe('lesson_apology');
+    // PD-70: the parent's apology is a request; the lesson is untouched until supervision approves it.
+    const filed = await lessons.apology(s.parentId, id, { reason: 'fever' });
+    expect(filed.outcome).toBeNull();
+    const [requestCard] = await cardsInGroup();
+    expect(requestCard.authorType).toBe('contact');
+    expect(requestCard.card?.kind).toBe('lesson_apology_requested');
+    const dto = await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'fever' }).catch(() => null);
+    expect(dto).toBeNull(); // a second request while one waits is refused
+    const approved = await lessons.decideApologyRequest(s.ownerId, (filed as any).apologyRequest.id, { decision: 'approved' });
+    expect(approved.outcome).toBe('student_apology');
+    expect(approved.report).toBeNull();
+    const card = (await cardsInGroup()).find((c) => c.card?.kind === 'lesson_apology')!;
+    expect(card).toBeDefined();
     expect((card.card?.payload as { noticeMinutes: number }).noticeMinutes).toBeGreaterThan(170);
   });
 
   it('an apology after the start is refused and pointed at the late apology', async () => {
     const id = await lesson(-HOUR / 4);
-    await expect(lessons.apology(s.parentId, id, { reason: 'x' })).rejects.toThrow(/late apology/);
+    await expect(asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'x' })).rejects.toThrow(/late apology/);
   });
 
   it('the teacher records an absence after the start; it counts as the student\'s', async () => {
@@ -191,11 +198,14 @@ describe('3. absence, apology, teacher apology, cancellation', () => {
 
   it('a teacher apology is accepted only before the start, and owes a make-up', async () => {
     const started = await lesson(-HOUR / 4);
-    expect(await code(lessons.teacherApology(s.teacherId, started, { reason: 'ill' }))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(asked(lessons, s.ownerId).teacherApology(s.teacherId, started, { reason: 'ill' }))).toBe(CommErrorCode.LESSON_STATE);
     const id = await lesson(HOUR);
-    const dto = await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    const filed = await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+    expect(filed.outcome).toBeNull(); // PD-70: a request until supervision approves it
+    expect((await cardsInGroup())[0].card?.kind).toBe('lesson_apology_requested');
+    const dto = await lessons.decideApologyRequest(s.ownerId, (filed as any).apologyRequest.id, { decision: 'approved' });
     expect(dto.outcome).toBe('teacher_apology');
-    expect((await cardsInGroup())[0].card?.payload).toMatchObject({ makeupOwed: true });
+    expect((await cardsInGroup()).find((c) => c.card?.kind === 'lesson_teacher_apology')?.card?.payload).toMatchObject({ makeupOwed: true });
   });
 
   it('only the Teachers department cancels or records a teacher absence, and a cancellation names its reason', async () => {

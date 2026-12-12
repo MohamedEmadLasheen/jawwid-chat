@@ -57,13 +57,6 @@ const MOVE_REFUSALS: Readonly<Record<MoveRefusal, string>> = {
 type MoveWindow = { from: Date; to: Date };
 const DAY_MS = 86_400_000;
 
-/**
- * What staff read when a teacher cannot be given a weekly time because she has no hours at all: no availability
- * windows and no work pattern in force today. It names both ways out, in the words Admin uses.
- */
-export const NO_HOURS_MESSAGE =
-  "this teacher has no working hours yet: set her availability, or give her a work pattern (a shift or hourly) that is in force today";
-
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAKEUP_ACTIONS: ReadonlySet<string> = new Set(Object.values(MakeupAction));
@@ -139,25 +132,6 @@ export class SchedulingService {
     };
   }
 
-  /** Replace a teacher's weekly windows as a whole. */
-  async setAvailability(actorId: string, teacherId: string, body: Record<string, unknown>) {
-    const actor = await this.conversations.requireActor(actorId);
-    // A teacher enters their OWN hours ('me' or their id); the Teachers department (a supervisor or the manager, in
-    // their scope) enters them for a teacher. Nobody else.
-    const self = actor.kind === ActorKind.TEACHER && (teacherId === 'me' || teacherId === actor.actorId);
-    if (!self) await this.lessons.requireManager(actor);
-    const teacher = await this.orgTeacher(actor, self ? actor.actorId : teacherId);
-    const checked = await this.checkAvailability(teacher.id, body);
-    await this.lessons.write(() =>
-      this.prisma.$transaction((tx) =>
-        this.writeAvailability(tx, actor.actorId, teacher, checked, self ? 'weekly availability set by the teacher' : 'weekly availability replaced', self),
-      ),
-    );
-    // Hours now exist: the weekly times typed at registration that were waiting for them are set.
-    const applied = await this.applyRequestedTimes(teacher.id);
-    return { ...(await this.availability(actorId, teacher.id)), appliedRequestedTimes: applied };
-  }
-
   /** Keep the weekly times a registration form asked for, when they could not be set yet. Replaces the learner's earlier request. */
   async saveRequestedTimes(
     learner: { id: string; organizationId: string },
@@ -226,86 +200,10 @@ export class SchedulingService {
    * Why a teacher has no free time, and the next real times beyond the booking window. The one answer the trial
    * picker, the lesson picker and the weekly-time options all give, so staff never face a silent empty list.
    */
-  async explainNoFreeTime(teacherId: string, durationMinutes: number): Promise<{ reason: 'no_hours' | 'booked_up' | 'no_free_time'; later: string[] }> {
-    const [{ hours }] = await this.prisma.$queryRaw<Array<{ hours: bigint }>>`
-      SELECT count(*)::bigint AS hours FROM chat.teacher_bookable_windows(${teacherId}::uuid)`;
-    if (Number(hours) === 0) return { reason: 'no_hours', later: [] };
+  async explainNoFreeTime(teacherId: string, durationMinutes: number): Promise<{ reason: 'booked_up' | 'no_free_time'; later: string[] }> {
     const now = Date.now();
     const later = await this.freeSlots(teacherId, durationMinutes, this.prisma, { from: new Date(now + 14 * DAY_MS), to: new Date(now + 90 * DAY_MS) });
     return { reason: later.length > 0 ? 'booked_up' : 'no_free_time', later: later.slice(0, 6).map((d) => d.toISOString()) };
-  }
-
-  /**
-   * Validate a whole weekly availability for a teacher, before any write. PD-38
-   * uses it with writeAvailability so a shift and its bookable hours are saved
-   * in ONE transaction.
-   */
-  async checkAvailability(teacherId: string, body: Record<string, unknown>): Promise<{ timezone: string; windows: Array<{ weekday: number; start: number; end: number }> }> {
-    const timezone = textField(body, 'timezone', 64, true) as string;
-    const raw = body.windows;
-    if (!Array.isArray(raw) || raw.length > 28) throw invalid('windows: an array of at most 28 windows');
-    const windows = raw.map((w, i) => {
-      if (typeof w !== 'object' || w === null) throw invalid(`windows[${i}]: an object`);
-      const o = w as Record<string, unknown>;
-      const weekday = weekdayField(o.weekday, `windows[${i}].weekday`);
-      const start = minuteField(o.start, `windows[${i}].start`);
-      const end = o.end === '24:00' ? 1440 : minuteField(o.end, `windows[${i}].end`);
-      if (end <= start) throw invalid(`windows[${i}]: end must be after start`);
-      return { weekday, start, end };
-    });
-    for (const a of windows) {
-      for (const b of windows) {
-        if (a !== b && a.weekday === b.weekday && a.start < b.end && b.start < a.end) {
-          throw invalid('windows: two windows overlap on the same day');
-        }
-      }
-    }
-    const zoned = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`SELECT chat.is_time_zone(${timezone}) AS ok`;
-    if (!zoned[0]?.ok) throw invalid('timezone: an IANA time zone, e.g. Africa/Cairo');
-    const otherZone = await this.prisma.learnerScheduleSlot.findFirst({
-      where: { teacherId, validTo: null, NOT: { timezone } },
-      select: { id: true },
-    });
-    if (otherZone) {
-      throw stateError('this teacher has regular lessons in another time zone; change those first');
-    }
-    return { timezone, windows };
-  }
-
-  /** Replace the windows inside the caller's transaction, audited there. */
-  async writeAvailability(
-    tx: Tx,
-    actorId: string,
-    teacher: { id: string; organizationId: string },
-    v: { timezone: string; windows: Array<{ weekday: number; start: number; end: number }> },
-    reason: string,
-    byTeacher = false,
-  ): Promise<void> {
-    // PD-38: the rows removed here are archived by a trigger, with the span
-    // they were in force, so past months keep the hours they were worked under.
-    await tx.teacherAvailability.deleteMany({ where: { teacherId: teacher.id } });
-    if (v.windows.length > 0) {
-      await tx.teacherAvailability.createMany({
-        data: v.windows.map((w) => ({
-          organizationId: teacher.organizationId,
-          teacherId: teacher.id,
-          weekday: w.weekday,
-          startMinute: w.start,
-          endMinute: w.end,
-          timezone: v.timezone,
-          createdBy: byTeacher ? null : actorId,
-          createdByTeacher: byTeacher ? actorId : null,
-        })),
-      });
-    }
-    await this.audit.audit(tx, {
-      actorId: byTeacher ? null : actorId,
-      action: 'teacher.availability_set',
-      entity: 'teacher',
-      entityId: teacher.id,
-      after: { timezone: v.timezone, windows: v.windows, ...(byTeacher ? { byTeacher: true } : {}) },
-      reason,
-    });
   }
 
   async addDayOff(actorId: string, teacherId: string, body: Record<string, unknown>) {
@@ -371,7 +269,8 @@ export class SchedulingService {
     const theirs = scope.all ? {} : { teacherId: { in: [...scope.teacherIds] } };
     const [teachers, zones, learners, slots, pauses] = await Promise.all([
       this.prisma.teacher.findMany({ where: { organizationId: org, ...ours }, select: { id: true, name: true, isActive: true, leftAt: true }, orderBy: { name: 'asc' } }),
-      this.prisma.teacherAvailability.findMany({ where: { organizationId: org }, select: { teacherId: true, timezone: true }, distinct: ['teacherId'] }),
+      // The zone a teacher's weekly times are read in (chat.teacher_zone: her work pattern's, else the academy's).
+      this.prisma.$queryRaw<Array<{ teacherId: string; timezone: string | null }>>`SELECT t.id AS "teacherId", chat.teacher_zone(t.id) AS timezone FROM chat.teacher t WHERE t.organization_id = ${org}::uuid`,
       this.prisma.learner.findMany({
         where: { organizationId: org, ...theirs },
         include: { family: { select: { id: true, displayName: true } } },
@@ -948,7 +847,7 @@ export class SchedulingService {
     if (!learner.teacherId) return { durationMinutes: duration, timezone: null, familyTimeZone, slots: [], locked, reason: 'no_teacher' as const, later: [] as string[] };
     const tz = await this.zoneOfTeacher(learner.teacherId);
     const slots = locked ? [] : await this.freeSlots(learner.teacherId, duration);
-    // Nothing offered: say why (paused for payment, no working hours, fully booked, nothing in three months).
+    // Nothing offered: say why (paused for payment, fully booked, nothing in three months).
     const why = slots.length > 0 ? null : locked ? { reason: 'locked' as const, later: [] as string[] } : await this.explainNoFreeTime(learner.teacherId, duration);
     return { durationMinutes: duration, timezone: tz, familyTimeZone, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
   }
@@ -1493,22 +1392,17 @@ export class SchedulingService {
   }
 
   /**
-   * Why one weekly time is not free, in a phrase staff can act on: outside her working hours, already held by
-   * another child of hers, or (inside her hours, nobody in the way) not a time she can start a lesson at.
+   * Why one weekly time is not free, in a phrase staff can act on: already held by
+   * another child of hers, or not a time she can start a lesson at.
    */
   private async whyNotFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'>): Promise<string> {
-    const [r] = await db.$queryRaw<Array<{ inside: boolean; taken: boolean }>>`
+    const [r] = await db.$queryRaw<Array<{ taken: boolean }>>`
       SELECT EXISTS (
-               SELECT 1 FROM chat.teacher_bookable_windows(${teacherId}::uuid) w
-                WHERE w.weekday = ${s.weekday} AND w.start_minute <= ${s.startMinute}
-                  AND w.end_minute >= ${s.startMinute + s.durationMinutes}) AS inside,
-             EXISTS (
                SELECT 1 FROM chat.learner_schedule_slot x
                 WHERE x.teacher_id = ${teacherId}::uuid AND x.learner_id IS DISTINCT FROM ${learnerId}::uuid
                   AND (x.valid_to IS NULL OR x.valid_to > current_date) AND x.weekday = ${s.weekday}
                   AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
                       && int4range(${s.startMinute}::int, ${s.startMinute + s.durationMinutes}::int)) AS taken`;
-    if (!r?.inside) return 'it is outside her working hours';
     if (r.taken) return 'it is already taken by another child of hers';
     return 'it is not a time she can start a lesson at';
   }
@@ -1525,14 +1419,12 @@ export class SchedulingService {
 
   /**
    * The zone a weekly time is set in: the zone of the teacher's bookable windows (chat.teacher_bookable_windows: her
-   * availability windows, else the shift of her work pattern, else -- an hourly pattern -- the pattern's own zone).
-   * A weekly time is meaningless without one, so with none the refusal says exactly what to set.
+   * work pattern's zone, else the academy's). Working hours decide nothing; only the zone is read.
    */
   async teacherZone(teacherId: string): Promise<string> {
     const [row] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`
       SELECT min(b.timezone) AS zone FROM chat.teacher_bookable_windows(${teacherId}::uuid) b`;
-    if (!row?.zone) throw stateError(NO_HOURS_MESSAGE);
-    return row.zone;
+    return row?.zone ?? 'Africa/Cairo';
   }
 
   /** The zone a teacher's pickers and dates are shown in (chat.teacher_zone), or null when she has no hours at all. */
@@ -1710,6 +1602,11 @@ export class SchedulingService {
               ) v(x) WHERE x > now()) AS next_at
         FROM d
        ORDER BY d.weekday, d.start_minute`;
+  }
+
+  /** The grid the pickers offer start times on (minutes). A trial's time is never limited to it. */
+  async slotStepMinutes(): Promise<number> {
+    return Number(await this.config.get('lesson.slot_step_minutes'));
   }
 
   /**

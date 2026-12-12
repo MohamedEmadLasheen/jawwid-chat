@@ -32,22 +32,30 @@ void main() {
   const mariam = LearnerRef(id: 'l_mariam', displayName: 'ليلى');
 
   group('parent layout', () {
-    test('the Jawwid support thread leads the list', () {
+    test('DEC-26: the Jawwid support thread sits where its latest message puts it: it leads when it is the newest', () {
       final sections = ConversationListBuilder.build(
         role: UserRole.parent,
         conversations: [
-          conv(
-            id: 'g1',
-            kind: ConversationKind.studentGroup,
-            learner: ahmed,
-            minutesAgo: 1,
-          ),
-          conv(id: 'support', kind: ConversationKind.jawwidSupport, minutesAgo: 500),
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 30),
+          conv(id: 'support', kind: ConversationKind.jawwidSupport, minutesAgo: 1),
         ],
       );
 
       expect(sections.first.key, 'primary');
       expect(sections.first.conversations.single.id, 'support');
+    });
+
+    test('DEC-26: ...and it no longer sits above a chat that has a newer message', () {
+      final sections = ConversationListBuilder.build(
+        role: UserRole.parent,
+        conversations: [
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 1),
+          conv(id: 'support', kind: ConversationKind.jawwidSupport, minutesAgo: 500),
+        ],
+      );
+
+      expect(sections.first.key, 'learner:l_ahmed');
+      expect(sections.last.key, 'primary');
     });
 
     test('student groups are grouped under each child', () {
@@ -76,31 +84,89 @@ void main() {
       expect(sections.first.key, 'learner:l_ahmed');
     });
 
-    test('staff conversations come last', () {
+    test('DEC-26: a new message in a one-to-one chat lifts it above the groups and the support thread', () {
       final sections = ConversationListBuilder.build(
         role: UserRole.parent,
         conversations: [
           conv(id: 'admin', kind: ConversationKind.adminDirect, minutesAgo: 1),
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 20),
           conv(id: 'support', kind: ConversationKind.jawwidSupport, minutesAgo: 100),
         ],
       );
 
-      expect(sections.last.key, 'staff');
+      expect(sections.first.key, 'staff');
+      expect(sections.first.conversations.single.id, 'admin');
+      expect(sections.map((s) => s.key), ['staff', 'learner:l_ahmed', 'primary']);
+    });
+
+    test('DEC-26: the next message in a group takes the top again, and the order is the same after a refresh (a rebuild from the same data)', () {
+      List<String> ids(DateTime Function(int) at) {
+        Conversation c(String id, ConversationKind k, DateTime when, {LearnerRef? learner}) =>
+            Conversation(id: id, kind: k, title: id, learner: learner, updatedAt: when, lastMessageAt: when);
+        final built = ConversationListBuilder.build(role: UserRole.parent, conversations: [
+          c('admin', ConversationKind.adminDirect, at(1)),
+          c('g1', ConversationKind.studentGroup, at(2), learner: ahmed),
+        ]);
+        return [for (final s in built) for (final c in s.conversations) c.id];
+      }
+
+      expect(ids((n) => t0.add(Duration(minutes: n == 1 ? 5 : 1))), ['admin', 'g1']);
+      // A new message in the group: it leads. Building twice from the same data gives the same list.
+      final afterGroupMessage = ids((n) => t0.add(Duration(minutes: n == 1 ? 5 : 9)));
+      expect(afterGroupMessage, ['g1', 'admin']);
+      expect(ids((n) => t0.add(Duration(minutes: n == 1 ? 5 : 9))), afterGroupMessage);
+    });
+
+    test('DEC-26: the server\'s activity time lifts a chat even when the preview message is older', () {
+      final sections = ConversationListBuilder.build(
+        role: UserRole.parent,
+        conversations: [
+          Conversation(
+            id: 'admin',
+            kind: ConversationKind.adminDirect,
+            title: 'admin',
+            updatedAt: t0, // the server says it moved just now
+            lastMessageAt: t0.subtract(const Duration(hours: 3)),
+          ),
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 5),
+        ],
+      );
+
+      expect(sections.first.conversations.single.id, 'admin');
     });
   });
 
   group('teacher layout', () {
-    test('assigned groups lead, admin conversations follow', () {
-      final sections = ConversationListBuilder.build(
+    test('DEC-26: the group leads when it is newer, and a new message in a one-to-one lifts it above the groups', () {
+      final groupNewer = ConversationListBuilder.build(
+        role: UserRole.teacher,
+        conversations: [
+          conv(id: 'admin', kind: ConversationKind.adminDirect, minutesAgo: 60),
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 5),
+        ],
+      );
+      expect(groupNewer.map((s) => s.key), ['primary', 'staff']);
+
+      final directNewer = ConversationListBuilder.build(
         role: UserRole.teacher,
         conversations: [
           conv(id: 'admin', kind: ConversationKind.adminDirect, minutesAgo: 1),
           conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 50),
         ],
       );
+      expect(directNewer.map((s) => s.key), ['staff', 'primary']);
+      expect(directNewer.first.conversations.single.id, 'admin');
+    });
 
-      expect(sections.map((s) => s.key), ['primary', 'staff']);
-      expect(sections.first.conversations.single.id, 'g1');
+    test('DEC-26: Sales reads the same way', () {
+      final sections = ConversationListBuilder.build(
+        role: UserRole.sales,
+        conversations: [
+          conv(id: 'g1', kind: ConversationKind.studentGroup, learner: ahmed, minutesAgo: 50),
+          conv(id: 'admin', kind: ConversationKind.adminDirect, minutesAgo: 2),
+        ],
+      );
+      expect(sections.first.conversations.single.id, 'admin');
     });
 
     test('a teacher list is never grouped per child', () {

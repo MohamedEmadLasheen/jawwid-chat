@@ -60,6 +60,9 @@ export interface ScheduledDeliveryListener {
 /** An id from a URL that is not a uuid names no row; it is answered as one that does not exist. */
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+/** The language of every push's text. See `deliver`. */
+const PUSH_LOCALE = 'en' as const;
+
 @Injectable()
 export class NotificationService {
   private readonly log = new Logger(NotificationService.name);
@@ -204,10 +207,12 @@ export class NotificationService {
     const n = await this.prisma.notification.findUnique({ where: { id: notificationId } });
     if (!n) return false;
 
+    // Every push (and its call card) is ENGLISH (owner, 2026-12-12), whatever language the person's app is in. The row's own
+    // `locale` stays what the person chose; it still drives the in-app Notification Center, which renders client-side.
     const rendered = await this.templates.render(
       n.templateKey,
-      n.locale,
-      await this.inRecipientZone(n.recipientId, n.locale, (n.variables ?? {}) as Record<string, unknown>),
+      PUSH_LOCALE,
+      await this.inRecipientZone(n.recipientId, PUSH_LOCALE, (n.variables ?? {}) as Record<string, unknown>),
     );
     if (!rendered) {
       await this.fail(notificationId, 'TEMPLATE_MISSING');
@@ -280,7 +285,7 @@ export class NotificationService {
       dedupeKey: n.dedupeKey,
       action: entry?.action,
       officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
-      ...(isCall ? { locale: n.locale, ...(await this.callerCard(n)) } : {}),
+      ...(isCall ? { locale: PUSH_LOCALE, ...(await this.callerCard({ ...n, locale: PUSH_LOCALE })) } : {}),
     });
 
     let anyOk = false;

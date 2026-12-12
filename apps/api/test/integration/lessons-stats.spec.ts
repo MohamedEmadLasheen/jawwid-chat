@@ -13,8 +13,9 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { StatsService } from '../../src/lessons/stats.service';
+import { recordHours, setTeacherZone } from '../support/teacher-time';
 import { buildGraph, seed, truncate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -140,8 +141,8 @@ describe('the numbers', () => {
     const day = new Date(Date.now() + 40 * DAY);
     const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 9));
     const month = await monthOf(at);
-    await lessons.apology(s.parentId, await lessonAt(at, 30), { reason: 'travel' });
-    await lessons.teacherApology(s.teacherId, await lessonAt(new Date(at.getTime() + 2 * HOUR), 30), { reason: 'ill' });
+    await asked(lessons, s.ownerId).apology(s.parentId, await lessonAt(at, 30), { reason: 'travel' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, await lessonAt(new Date(at.getTime() + 2 * HOUR), 30), { reason: 'ill' });
     const moved = await lessonAt(new Date(at.getTime() + 4 * HOUR), 30);
     await g.prisma.lesson.update({
       where: { id: moved },
@@ -167,14 +168,11 @@ describe('the numbers', () => {
   });
 
   it('workload: available hours are the weekly windows over the month, minus days off', async () => {
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: TZ,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '10:00', end: '12:00' })),
-    });
+    await recordHours(g.prisma, s.teacherId, tsupId, TZ, [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: 600, end: 720 })));
     await scheduling.addDayOff(tsupId, s.teacherId, { date: '2026-09-15', reason: 'leave' });
     const d = await stats.teacher(tsupId, s.teacherId, '2026-09');
     expect(d.workload.availableMinutes).toBe((30 - 1) * 120);
-    // No availability recorded: unknown, not zero.
+    // No hours on record: unknown, not zero.
     expect((await stats.teacher(tsupId, s.newTeacherId, '2026-09')).workload.availableMinutes).toBeNull();
   });
 });
@@ -201,7 +199,7 @@ describe('who reads what (PD-10)', () => {
     await lessons.report(s.teacherId, await lessonAt(day(3), 30), { covered: 'Al-Ikhlas' });
     await lessons.report(s.teacherId, await lessonAt(day(4), 30), { covered: 'Al-Falaq' });
     const missed = await lessonAt(new Date(Date.now() + 3 * DAY), 30);
-    await lessons.teacherApology(s.teacherId, missed, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, missed, { reason: 'ill' });
 
     const p = await stats.progress(s.parentId, s.learnerId, '2026-09');
     expect(p.thisMonth).toMatchObject({ attended: 3, absent: 1, apologised: 0 });

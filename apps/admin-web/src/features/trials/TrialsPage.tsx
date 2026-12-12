@@ -6,7 +6,7 @@ import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { TrialBadge } from '@/shared/components/TrialBadge'
 import { Icon } from '@/shared/components/Icon'
 import type { MenuItem } from '@/shared/components/Menu'
-import { SlotPicker } from '@/shared/components/SlotPicker'
+import { TrialTimePicker } from './TrialTimePicker'
 import { PageHeader } from '@/shared/components/PageHeader'
 import {
   Age,
@@ -540,12 +540,15 @@ function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: 
   // PD-45: optional at booking; it only pre-fills Sales' subscription form later.
   const [location, setLocation] = useState<LocationValue>({ countryCode: null, subdivisionCode: null })
   const [error, setError] = useState<unknown>(null)
-  const slots = useTrialSlots(teacherId, duration)
+  const [fromDay, setFromDay] = useState<string | undefined>(undefined)
+  const slots = useTrialSlots(teacherId, duration, fromDay)
   const book = useTrialOp((f: () => Promise<unknown>) => f())
 
-  // PD-31: day and time are chosen as chips (SlotPicker), from the same free times.
+  // A time is closed only by another lesson of the teacher (the server says which); the chosen one must still be free.
   const offered = slots.data?.slots ?? []
-  const chosenSlot = slot && offered.includes(slot) ? slot : ''
+  // Any exact minute may be typed: it counts as chosen unless the picker's data shows a lesson over it.
+  const typedFree = slot !== '' && !offered.includes(slot) && !(slots.data?.days ?? []).some((d) => d.times.some((t) => t.startsAt === slot))
+  const chosenSlot = slot && (offered.includes(slot) || typedFree) ? slot : ''
   // What still stops the booking, in the order the form asks for it. The Book
   // button stays clickable and says this, rather than greying out silently.
   const unnamed = editing ? [] : students.map((x, i) => (x.name.trim() === '' ? i : -1)).filter((i) => i >= 0)
@@ -583,9 +586,6 @@ function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: 
       setError(e)
     }
   }
-
-  const timeLabel = (iso: string) =>
-    new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en', { hour: '2-digit', minute: '2-digit', timeZone: ACADEMY_ZONE }).format(new Date(iso))
 
   return (
     <Dialog
@@ -695,19 +695,15 @@ function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: 
             {waiting ? (
               <p className="ts-muted">{tx(waiting)}</p>
             ) : (
-              <SlotPicker
-                slots={offered}
+              <TrialTimePicker
+                days={slots.data?.days ?? []}
+                onFrom={setFromDay}
                 value={chosenSlot || null}
                 onChange={setSlot}
-                label={tx(TR.time)}
                 loading={slots.isLoading}
-                emptyText={
-                  slots.data?.reason === 'no_hours' ? tx(TR.noSlotsNoHours)
-                  : slots.data?.reason === 'booked_up' ? tx(TR.noSlotsBookedUp).replace('{times}', (slots.data.later ?? []).map(timeLabel).join(' · '))
-                  : slots.data?.reason === 'no_free_time' ? tx(TR.noSlotsOther)
-                  : tx(TR.noSlots)
-                }
-                formatTime={timeLabel}
+                duration={duration}
+                label={tx(TR.time)}
+                zone={slots.data?.zone}
               />
             )}
           </div>

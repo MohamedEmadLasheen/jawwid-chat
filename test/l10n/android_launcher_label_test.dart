@@ -26,8 +26,8 @@ void main() {
   test('English (the default) and Arabic say what the app says', () {
     expect(label('values'), appName('app_en.arb'));
     expect(label('values-ar'), appName('app_ar.arb'));
-    // The canonical Arabic spelling (see brand_name_test.dart), never the misspelling.
-    expect(label('values-ar'), 'جَوِّد');
+    // 2026-12-12 (owner): the app's NAME is "Jawwid" in every language, the notification header included.
+    expect(label('values-ar'), 'Jawwid');
     expect(label('values-ar'), isNot(contains('جوّيد')));
   });
 }

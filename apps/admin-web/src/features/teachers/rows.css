@@ -113,3 +113,6 @@ button.rw-name { padding: 0; border: 0; background: none; font: inherit; font-si
 .rowlist .rw-tags { min-inline-size: 0; }
 .rowlist .rw-tags .badge { white-space: normal; text-align: start; }
 .rowlist td.cell-actions { flex: none; }
+
+/* PD-70: the warning on an apology request that would be the apology that counts. */
+.rw-warn { font-size: var(--fs-xs); font-weight: 600; color: var(--danger, #b3261e); }

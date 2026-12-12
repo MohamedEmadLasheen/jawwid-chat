@@ -15,6 +15,8 @@ export interface LessonTicket {
   startsAt: string | null
   endsAt: string | null
   suggestedLessonNumber?: number
+  /** PD-68: what an apology filed for this lesson now would be (an apology ticket only). */
+  apologyOutlook?: { used: number; allowance: number; month: string; willCount: boolean }
 }
 
 /** The fields of a lesson report (report-vocab.ts codes). */
@@ -42,6 +44,15 @@ export interface LessonRecord {
   excuseCategory?: string | null
   /** A late apology's ruling; `reason` is the family's words (staff and the teacher). */
   ruling?: { id: string; reason: string; decision: string | null } | null
+  /** PD-70: the apology request on this lesson and where it stands. */
+  apologyRequest?: {
+    id: string
+    side: 'student' | 'teacher'
+    status: 'pending' | 'approved' | 'rejected'
+    canDecide?: boolean
+    /** A student's request: whether approving it makes this the apology that counts. */
+    warning?: { used: number; allowance: number; willCount: boolean }
+  } | null
   report: (Omit<ReportInput, 'note'> & {
     note?: string | null
     version: number
@@ -101,6 +112,9 @@ export const journeyApi = {
   /** CHATSCHED-002: every lesson this conversation's time cards are about, where it is now. */
   lessonNow: (conversationId: string) =>
     api.get<{ lessons: LessonNow[] }>(`/conversations/${conversationId}/lesson-now`),
+  /** PD-70: supervision approves (the apology is recorded and counted by the usual rule) or rejects a parent's or teacher's request. */
+  decideApologyRequest: (requestId: string, decision: 'approved' | 'rejected', note?: string) =>
+    api.post<LessonRecord>(`/apology-requests/${requestId}/decide`, { decision, ...(note ? { note } : {}) }),
   /** A student excused before the start (the supervisor gives no reason). */
   excuseBefore: (lessonId: string, reason: string | null = null, reasonCategory: string | null = null) =>
     api.post<LessonRecord>(`/lessons/${lessonId}/apology`, { ...(reason ? { reason } : {}), ...(reasonCategory ? { reasonCategory } : {}) }),
@@ -167,7 +181,7 @@ export const journeyKeys = {
 /** The kinds of card that are about one lesson, and so open its record. */
 export const LESSON_CARD_KINDS: ReadonlySet<string> = new Set([
   'lesson_report', 'lesson_absence', 'lesson_apology', 'lesson_teacher_apology', 'lesson_cancelled',
-  'lesson_late_apology', 'lesson_ruling', 'lesson_corrected', 'lesson_count_changed', 'lesson_makeup_booked',
+  'lesson_late_apology', 'lesson_apology_requested', 'lesson_apology_rejected', 'lesson_ruling', 'lesson_corrected', 'lesson_count_changed', 'lesson_makeup_booked',
   // PD-31: a moved lesson's card opens the NEW lesson's record.
   'lesson_moved',
 ])
