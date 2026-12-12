@@ -10,7 +10,7 @@ class L10nAr extends L10n {
   L10nAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'جَوِّد';
+  String get appName => 'Jawwid';
 
   @override
   String get signInTitle => 'تسجيل الدخول إلى جَوِّد';
