@@ -205,7 +205,7 @@
   "settingsAppearanceDark": "الوضع الداكن",
   "settingsLanguageArabic": "العربية",
   "settingsLanguageEnglish": "English",
-  "settingsLanguageSystem": "حسب إعدادات الجهاز",
+  "settingsLanguageSystem": "تلقائي (لغة الحساب ثم الجهاز)",
   "settingsNotifications": "الإشعارات",
   "settingsDevices": "الأجهزة والجلسات",
   "devicesThisDevice": "هذا الجهاز",

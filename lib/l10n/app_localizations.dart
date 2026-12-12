@@ -934,7 +934,7 @@ abstract class L10n {
   /// No description provided for @settingsLanguageSystem.
   ///
   /// In en, this message translates to:
-  /// **'Follow device'**
+  /// **'Automatic (account language, then phone)'**
   String get settingsLanguageSystem;
 
   /// No description provided for @settingsNotifications.

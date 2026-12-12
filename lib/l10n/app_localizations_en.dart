@@ -477,7 +477,8 @@ class L10nEn extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'Follow device';
+  String get settingsLanguageSystem =>
+      'Automatic (account language, then phone)';
 
   @override
   String get settingsNotifications => 'Notifications';

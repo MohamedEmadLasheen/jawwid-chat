@@ -485,7 +485,7 @@ class L10nAr extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'حسب إعدادات الجهاز';
+  String get settingsLanguageSystem => 'تلقائي (لغة الحساب ثم الجهاز)';
 
   @override
   String get settingsNotifications => 'الإشعارات';

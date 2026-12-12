@@ -212,7 +212,7 @@
   "settingsAppearanceDark": "Dark",
   "settingsLanguageArabic": "العربية",
   "settingsLanguageEnglish": "English",
-  "settingsLanguageSystem": "Follow device",
+  "settingsLanguageSystem": "Automatic (account language, then phone)",
   "settingsNotifications": "Notifications",
   "settingsDevices": "Devices & sessions",
   "devicesThisDevice": "This device",
