@@ -76,7 +76,7 @@ export class PrismaIdentityService implements IdentityService {
     if (actorId === SYSTEM_ACTOR.actorId) return SYSTEM_ACTOR;
 
     const staff = await this.prisma.staff.findUnique({ where: { id: actorId } });
-    if (staff) return toStaffActor(staff);
+    if (staff) return toStaffActor(staff, await this.isVerifiedOrganization(staff.organizationId));
 
     const contact = await this.prisma.contact.findUnique({
       where: { id: actorId },
@@ -90,9 +90,27 @@ export class PrismaIdentityService implements IdentityService {
     // true -- is deleted (IDENTITY-MODEL §2.1). An id with no teacher row is
     // now nobody, which is what it always should have been.
     const teacher = await this.prisma.teacher.findUnique({ where: { id: actorId } });
-    if (teacher) return toTeacherActor(teacher);
+    if (teacher) return toTeacherActor(teacher, await this.isVerifiedOrganization(teacher.organizationId));
 
     return null;
+  }
+
+  /**
+   * Does this organization have its official academy account set? One read of the single organization-level flag
+   * (`chat.staff.is_official_academy`, unique per organization). No new column, and nothing per person.
+   */
+  private async isVerifiedOrganization(organizationId: string): Promise<boolean> {
+    return (await this.verifiedOrganizations([organizationId])).has(organizationId);
+  }
+
+  private async verifiedOrganizations(organizationIds: readonly string[]): Promise<Set<string>> {
+    const ids = [...new Set(organizationIds)];
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.staff.findMany({
+      where: { organizationId: { in: ids }, isOfficialAcademy: true },
+      select: { organizationId: true },
+    });
+    return new Set(rows.map((r) => r.organizationId));
   }
 
   /**
@@ -170,8 +188,15 @@ export class PrismaIdentityService implements IdentityService {
         : Promise.resolve([]),
     ]);
 
+    const verified = await this.verifiedOrganizations([
+      ...staff.map((r) => r.organizationId),
+      ...teachers.map((r) => r.organizationId),
+    ]);
     for (const row of staff) {
-      resolved.set(actorRefKey({ actorId: row.id, actorKind: ActorKind.STAFF }), toStaffActor(row));
+      resolved.set(
+        actorRefKey({ actorId: row.id, actorKind: ActorKind.STAFF }),
+        toStaffActor(row, verified.has(row.organizationId)),
+      );
     }
     for (const row of contacts) {
       resolved.set(
@@ -182,7 +207,7 @@ export class PrismaIdentityService implements IdentityService {
     for (const row of teachers) {
       resolved.set(
         actorRefKey({ actorId: row.id, actorKind: ActorKind.TEACHER }),
-        toTeacherActor(row),
+        toTeacherActor(row, verified.has(row.organizationId)),
       );
     }
 
@@ -228,7 +253,7 @@ function toStaffActor(staff: {
   organizationId: string;
   avatarObjectKey?: string | null;
   isOfficialAcademy?: boolean;
-}): Actor {
+}, verifiedOrganization = false): Actor {
   return {
     actorId: staff.id,
     avatarObjectKey: staff.avatarObjectKey ?? null,
@@ -239,6 +264,7 @@ function toStaffActor(staff: {
     staffRole: staff.role as StaffRole,
     organizationId: staff.organizationId,
     ...(staff.isOfficialAcademy ? { officialAcademy: true } : {}),
+    ...(verifiedOrganization ? { verifiedOrganization: true } : {}),
   };
 }
 
@@ -272,7 +298,7 @@ function toTeacherActor(teacher: {
   leftAt: Date | null;
   organizationId: string;
   avatarObjectKey?: string | null;
-}): Actor {
+}, verifiedOrganization = false): Actor {
   return {
     actorId: teacher.id,
     avatarObjectKey: teacher.avatarObjectKey ?? null,
@@ -283,5 +309,6 @@ function toTeacherActor(teacher: {
     // left is inactive even if nobody flipped is_active in the same statement.
     isActive: teacher.isActive && teacher.leftAt === null,
     organizationId: teacher.organizationId,
+    ...(verifiedOrganization ? { verifiedOrganization: true } : {}),
   };
 }

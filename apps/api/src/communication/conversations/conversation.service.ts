@@ -470,6 +470,7 @@ export class ConversationService {
         canOpenDirect: openable.has(key),
         // Signed for this viewer in this conversation; without a viewer, none.
         avatarUrl: viewer ? signActorAvatar(actors.get(key), m.conversationId, viewer.actorId) : null,
+        verified: actors.get(key)?.verifiedOrganization === true,
       });
     }
     return out;

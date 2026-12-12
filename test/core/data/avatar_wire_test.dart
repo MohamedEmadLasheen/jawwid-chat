@@ -6,6 +6,7 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 /// `MessageDto.authorAvatarUrl`, `ConversationMemberDto.avatarUrl` and
 /// `ConversationLearnerDto.avatarUrl`. The client never builds one.
 void main() {
+  verifiedBadgeWireTests();
   const signed = 'https://api.test/api/v1/media/avatars/staff.s1.c1?v=o&a=me&e=1&s=x&k=ab';
 
   test("a message carries its author's photo; absent or blank stays null", () {
@@ -66,5 +67,31 @@ void main() {
       viewerActorId: 'me',
     );
     expect(family.avatarUrl, 'https://x/only-child');
+  });
+}
+
+/// The verified badge: staff or a teacher of the verified academy (the server's `authorVerified` / member `verified`).
+void verifiedBadgeWireTests() {
+  test('a message carries authorVerified; absent reads as not verified', () {
+    Map<String, Object?> m(Map<String, Object?> extra) => {
+          'id': 'm1', 'authorId': 's1', 'authorKind': 'staff', 'type': 'text', 'createdAt': '2026-10-19T10:00:00Z', ...extra,
+        };
+    expect(WireMappers.message(m({'authorVerified': true}), viewerActorId: 'me').authorVerified, isTrue);
+    expect(WireMappers.message(m({}), viewerActorId: 'me').authorVerified, isFalse);
+    expect(WireMappers.message(m({'authorVerified': true}), viewerActorId: 'me').withClientMessageId('x').authorVerified, isTrue);
+  });
+
+  test('a member and the 1:1 counterpart carry verified', () {
+    expect(WireMappers.groupMember({'actorId': 's', 'displayName': 'S', 'memberRole': 'admin', 'verified': true}).verified, isTrue);
+    expect(WireMappers.groupMember({'actorId': 's', 'displayName': 'S', 'memberRole': 'admin'}).verified, isFalse);
+    Map<String, Object?> convo(bool v) => {
+          'id': 'c1', 'type': 'direct', 'lastActivityAt': '2026-10-19T10:00:00Z',
+          'members': [
+            {'actorId': 'me', 'actorKind': 'contact', 'memberRole': 'parent'},
+            {'actorId': 's1', 'actorKind': 'staff', 'memberRole': 'admin', if (v) 'verified': true},
+          ],
+        };
+    expect(WireMappers.conversation(convo(true), viewerRole: UserRole.parent, viewerActorId: 'me').counterpartVerified, isTrue);
+    expect(WireMappers.conversation(convo(false), viewerRole: UserRole.parent, viewerActorId: 'me').counterpartVerified, isFalse);
   });
 }

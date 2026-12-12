@@ -306,6 +306,7 @@ abstract final class WireMappers {
       kind: kind,
       // WhatsApp-style: a 1:1 shows the other person's photo, a group about a
       // child shows the child's. Signed links, straight from the server.
+      counterpartVerified: kind.isDirect && _counterpartVerified(json['members'], viewerActorId),
       avatarUrl: kind.isDirect
           ? _counterpartAvatar(json['members'], viewerActorId)
           // The group's picture: its one child's photo -- family groups too,
@@ -424,6 +425,16 @@ abstract final class WireMappers {
     return ConversationCover(supervisorName: supervisor, coverName: cover);
   }
 
+  /// Whether the one other member of a 1:1 is flagged `verified` by the server.
+  static bool _counterpartVerified(Object? members, String viewerActorId) {
+    if (members is! List) return false;
+    final others = [
+      for (final m in members)
+        if (m is Map && m['actorId'] != viewerActorId) m,
+    ];
+    return others.length == 1 && others.single['verified'] == true;
+  }
+
   /// The one other member's photo in a 1:1; null when there is not exactly one.
   static String? _counterpartAvatar(Object? members, String viewerActorId) {
     if (members is! List) return null;
@@ -502,6 +513,7 @@ abstract final class WireMappers {
       authorId: authorId,
       authorName: _nonEmpty(json['authorDisplayName']) ?? '',
       authorAvatarUrl: _nonEmpty(json['authorAvatarUrl']),
+      authorVerified: json['authorVerified'] == true,
       authorRole: authorRole(json['authorKind'] as String?),
       kind: messageKind(json['type'] as String?),
       body: (json['body'] as String?) ?? '',
@@ -712,6 +724,7 @@ abstract final class WireMappers {
       // "you may" would offer actions the server then refuses.
       canOpenDirect: json['canOpenDirect'] == true,
       avatarUrl: _nonEmpty(json['avatarUrl']),
+      verified: json['verified'] == true,
       away: memberAway(json['away']),
     );
   }

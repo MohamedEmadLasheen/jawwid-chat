@@ -41,9 +41,13 @@ class ProfilePerson {
     this.avatarUrl,
     this.canOpenDirect = false,
     this.actorKind,
+    this.verified = false,
   });
 
   final String id;
+
+  /// Staff or a teacher of the verified academy (server-derived).
+  final bool verified;
 
   /// PD-57: the server's `actorKind` (`contact`, `teacher`, `staff`), the only source of a
   /// Report or Block subject's kind. Null when unknown: nothing is offered.
@@ -181,6 +185,7 @@ abstract final class ProfileViewBuilder {
         id: conversation.id,
         displayName: conversation.title,
         avatarUrl: conversation.avatarUrl,
+        verified: conversation.counterpartVerified,
       ),
       isGroup: isGroup,
       learner: conversation.learner ?? group?.learner,
@@ -193,6 +198,7 @@ abstract final class ProfileViewBuilder {
             avatarUrl: member.avatarUrl,
             canOpenDirect: member.canOpenDirect,
             actorKind: member.actorKind,
+            verified: member.verified,
           ),
       ],
       handledByLabel: conversation.handledByLabel,
