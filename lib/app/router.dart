@@ -16,7 +16,6 @@ import '../features/conversations/application/realtime_keeper.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
-import '../features/lessons/presentation/my_hours_screen.dart';
 import '../features/lessons/presentation/teacher_schedule_screen.dart';
 import '../features/materials/presentation/child_materials_screen.dart';
 import '../features/messages/presentation/chat_screen_route.dart';
@@ -96,7 +95,6 @@ abstract final class Routes {
 
   /// PD-12: a teacher's own leave balance and requests.
   static const myLeave = '/settings/leave';
-  static const myHours = '/settings/hours';
 
   /// PD-39: the teacher's Boards tab, and one board full screen.
   static const boards = '/boards';
@@ -375,10 +373,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _page(state, const MyLeaveScreen()),
       ),
       GoRoute(
-        path: Routes.myHours,
-        pageBuilder: (context, state) => _page(state, const MyHoursScreen()),
-      ),
-      GoRoute(
         path: Routes.starred,
         pageBuilder: (context, state) => _page(state, const StarredMessagesScreen()),
       ),
@@ -583,7 +577,7 @@ String? _redirect(Ref ref, String location) {
   if (location == Routes.myProfile && role != UserRole.parent) return Routes.chats;
   // PD-32: a feedback item is the parent's own; nobody else has one to open.
   if (location.startsWith('${Routes.feedbackPrefix}/') && role != UserRole.parent) return Routes.chats;
-  if ((location == Routes.teacherProfile || location == Routes.myLeave || location == Routes.myHours) && role != UserRole.teacher) {
+  if ((location == Routes.teacherProfile || location == Routes.myLeave) && role != UserRole.teacher) {
     return Routes.chats;
   }
 

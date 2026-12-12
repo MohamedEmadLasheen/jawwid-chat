@@ -263,7 +263,6 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /teacher-records/praise/:id/share': 'teacher administration by staff; not content families see',
   'POST /teachers': 'teacher administration by staff; not content families see',
   'POST /teachers/:id/absences': 'teacher administration by staff; not content families see',
-  'POST /teachers/:id/availability': 'teacher administration by staff; not content families see',
   'POST /teachers/:id/bonus': 'teacher administration by staff; not content families see',
   'POST /teachers/:id/days-off': 'teacher administration by staff; not content families see',
   'POST /teachers/:id/days-off/:date/remove': 'teacher administration by staff; not content families see',

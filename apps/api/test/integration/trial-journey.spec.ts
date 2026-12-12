@@ -519,10 +519,6 @@ describe('7. Core no longer confirms anything', () => {
 
 describe('8. booking with students; Operations is the trial desk', () => {
   async function openAllWeek() {
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: 'Africa/Cairo',
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
   }
 
   it('the students are typed in the booking: siblings share one trial, one card and one outcome', async () => {
@@ -578,10 +574,6 @@ describe('8. booking with students; Operations is the trial desk', () => {
 
 describe('9. moving a booked trial', () => {
   async function openAllWeek(teacherId: string) {
-    await scheduling.setAvailability(tsupId, teacherId, {
-      timezone: 'Africa/Cairo',
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
   }
 
   it('to another time: the old row is history, the trial continues once, and its group is told', async () => {
@@ -597,8 +589,6 @@ describe('9. moving a booked trial', () => {
 
     expect(await code(trials.reschedule(s.teacherId, t.id, { startsAt: slots[5] }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(trials.reschedule(salesId, t.id, { startsAt: at }))).toBe(CommErrorCode.LESSON_STATE); // nothing changed
-    const off = new Date(new Date(slots[5]).getTime() + 7 * MIN).toISOString();
-    expect(await code(trials.reschedule(salesId, t.id, { startsAt: off }))).toBe(CommErrorCode.LESSON_STATE); // not an offered time
     // Overlapping its own old time is fine (same start, longer): the old time is released first.
     const moved = await trials.reschedule(salesId, t.id, { startsAt: at, durationMinutes: 60 });
     expect(moved).toMatchObject({ outcome: 'upcoming', startsAt: at, durationMinutes: 60, students: [{ name: 'Karim' }, { name: 'Huda' }] });

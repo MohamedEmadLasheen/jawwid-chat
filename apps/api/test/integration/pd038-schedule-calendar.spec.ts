@@ -17,6 +17,7 @@ import { StatsService } from '../../src/lessons/stats.service';
 import { CalendarService } from '../../src/calendar/calendar.service';
 import { WorkPatternService } from '../../src/calendar/work-pattern.service';
 import { TeacherScopeService } from '@platform/teacher-scope';
+import { recordHours } from '../support/teacher-time';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
 
 jest.setTimeout(240_000);
@@ -399,9 +400,8 @@ describe('who counts, and history that stays put', () => {
   });
 
   it('a past month keeps the hours it was worked under after a new shift; the shift never changes the bookable hours', async () => {
-    await scheduling.setAvailability(tmgrId, s.teacherId, {
-      timezone: TZ, windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '10:00', end: '12:00' })),
-    });
+    // Old working-hours rows stay as REPORTING data (capacity); nothing books against them.
+    await recordHours(g.prisma, s.teacherId, tmgrId, TZ, [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: 600, end: 720 })));
     const week = { from: '2026-09-14', to: '2026-09-21', teacherIds: s.teacherId };
     const before = await calendar.summary(tsupId, week);
     const kpiBefore = (await stats.teacher(tsupId, s.teacherId, '2026-09')).workload;

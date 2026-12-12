@@ -151,19 +151,6 @@ describe('Needs action', () => {
 })
 
 describe('Schedules', () => {
-  it('saves a teacher\'s working hours exactly as edited', async () => {
-    on('POST', /\/teachers\/t-1\/availability$/, (_u, init) => json({ teacherId: 't-1', ...JSON.parse(String(init.body)), daysOff: [] }, 201))
-    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teachers/schedules?teacher=t-1' })
-    const hours = await screen.findByRole('region', { name: 'Working hours' })
-    await userEvent.click(within(hours).getByRole('button', { name: 'Add hours' }))
-    await userEvent.click(within(hours).getByRole('button', { name: 'Save working hours' }))
-    await waitFor(() =>
-      expect(sent('POST', /\/teachers\/t-1\/availability$/)).toEqual([
-        { timezone: 'Africa/Cairo', windows: [{ weekday: 1, start: '16:00', end: '20:00' }, { weekday: 1, start: '16:00', end: '20:00' }] },
-      ]),
-    )
-  })
-
   it('lists the teacher\'s students; a change of teacher keeps free times and sends the handover', async () => {
     on('GET', /\/teachers\/candidates$/, () =>
       json({ teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, away: null }, { id: 't-2', name: 'Teacher Two', isActive: true, away: null }] }),

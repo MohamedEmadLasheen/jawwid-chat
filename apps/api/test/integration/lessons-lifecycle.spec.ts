@@ -20,6 +20,7 @@ import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { SupervisionService } from '../../src/lessons/supervision.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
+import { recordHours, setTeacherZone } from '../support/teacher-time';
 import { buildGraph, seed, truncate, Scenario } from './harness';
 
 const g = buildGraph();
@@ -64,10 +65,6 @@ async function weekdayIn(days: number): Promise<number> {
 }
 
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 
 async function cards(conversationId = groupId) {
@@ -254,10 +251,7 @@ describe('2. a temporary pause', () => {
     );
     const ahead = hour >= 11;
     const zone = ahead ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
-    await scheduling.setAvailability(tsupId, s.teacherId, {
-      timezone: zone,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
+    await setTeacherZone(g.prisma, s.teacherId, tsupId, zone);
     const days = Number(await g.config.get('lesson.return_notice_days'));
     // Ahead: due back exactly at the edge of the notice window locally -- noticed.
     // Behind: one day past the edge locally, but inside it by the UTC date -- not yet.

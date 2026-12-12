@@ -13,10 +13,11 @@ export function useTrialTeachers(enabled: boolean) {
   return useQuery({ queryKey: trialKeys.teachers, queryFn: trialsApi.teachers, staleTime: 60_000, enabled })
 }
 
-export function useTrialSlots(teacherId: string, duration: number) {
+/** `from` is the first day shown (YYYY-MM-DD); undefined means the academy's today. */
+export function useTrialSlots(teacherId: string, duration: number, from?: string) {
   return useQuery({
-    queryKey: trialKeys.slots(teacherId, duration),
-    queryFn: () => trialsApi.slots(teacherId, duration),
+    queryKey: trialKeys.slots(teacherId, duration, from ?? ''),
+    queryFn: () => trialsApi.slots(teacherId, duration, from),
     enabled: teacherId !== '' && duration > 0,
   })
 }

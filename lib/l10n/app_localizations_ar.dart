@@ -5796,46 +5796,6 @@ class L10nAr extends L10n {
       'حساب تجريبي لمراجعة المتجر: هذه البيانات البنكية ليست حقيقية. لا يمكن إجراء أي تحويل ولا إرسال أي إيصال من هذا الحساب.';
 
   @override
-  String get myHoursTitle => 'ساعات عملي';
-
-  @override
-  String get myHoursIntro =>
-      'أخبرنا متى يمكنك التدريس. تُحجز الحصص والحصص التجريبية داخل هذه الساعات فقط.';
-
-  @override
-  String get myHoursEmpty =>
-      'ليست لديك ساعات عمل بعد. إلى أن تضيف بعضها لا يمكن حجز أي حصة أو حصة تجريبية معك.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'الأوقات بتوقيت $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'إضافة ساعات';
-
-  @override
-  String get myHoursRemove => 'حذف';
-
-  @override
-  String get myHoursPickStart => 'من';
-
-  @override
-  String get myHoursPickEnd => 'إلى';
-
-  @override
-  String get myHoursSave => 'حفظ ساعاتي';
-
-  @override
-  String get myHoursSaved => 'تم حفظ ساعات عملك.';
-
-  @override
-  String get myHoursEndAfterStart => 'يجب أن تكون النهاية بعد البداية.';
-
-  @override
-  String get myHoursOverlap => 'ساعتان من ساعاتك تتداخلان في اليوم نفسه.';
-
-  @override
   String get chatUnavailable => 'هذه المحادثة لم تعد متاحة.';
 
   @override
@@ -5876,7 +5836,7 @@ class L10nAr extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'مطلوبة عند التسجيل. تُثبَّت فور أن تناسبها ساعات عمل المعلم.';
+      'مطلوبة عند التسجيل. تُثبَّت فور أن يتوفر لها وقت خالٍ لدى المعلم.';
 
   @override
   String get notificationSettingsOpenPhone =>

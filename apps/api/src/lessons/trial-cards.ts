@@ -49,7 +49,9 @@ export function renderTrialCardBody(kind: string, p: Record<string, unknown>, la
       );
     case CardKind.TRIAL_CANCELLED:
       return join(
-        ar ? `↩️ أُلغيت الحصة التجريبية — ${s(p.prospectName)}` : `↩️ Trial cancelled — ${s(p.prospectName)}`,
+        p.byTeacher
+          ? ar ? `↩️ اعتذر المعلم عن الحصة التجريبية — ${s(p.prospectName)}` : `↩️ The teacher apologised for the trial — ${s(p.prospectName)}`
+          : ar ? `↩️ أُلغيت الحصة التجريبية — ${s(p.prospectName)}` : `↩️ Trial cancelled — ${s(p.prospectName)}`,
         line(ar ? 'الموعد' : 'When', p.when),
         line(ar ? 'السبب' : 'Reason', p.reason),
       );

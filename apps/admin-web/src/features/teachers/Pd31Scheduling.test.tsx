@@ -251,15 +251,6 @@ describe('Schedules › Lessons (move one lesson)', () => {
 })
 
 describe('Schedules › a picker is never silently empty (teacher working hours)', () => {
-  it('adding a lesson for a teacher with no working hours says so, and where to set them', async () => {
-    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
-      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
-    )
-    const dialog = await openRow('Add a lesson')
-    expect(await within(dialog).findByText(/no working hours recorded/i)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
-  })
-
   it('a fully booked teacher lists the next real free times', async () => {
     on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
       json({ durationMinutes: 30, timezone: 'Africa/Cairo', slots: [], locked: null, reason: 'booked_up', later: ['2026-11-20T16:00:00Z'] }),
@@ -295,14 +286,6 @@ describe('Schedules › a picker is never silently empty (teacher working hours)
     expect(why.textContent?.match(/no working hours yet/g)).toHaveLength(1)
   })
 
-  it('names both ways out when there are no hours at all: a work pattern or working hours', async () => {
-    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
-      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
-    )
-    const dialog = await openRow('Add a lesson')
-    expect(await within(dialog).findByText(/no work pattern in force/i)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Give her a work pattern/i)).toBeInTheDocument()
-  })
 })
 
 describe('Schedules › Add a lesson', () => {

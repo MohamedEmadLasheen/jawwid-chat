@@ -167,15 +167,15 @@ export class WorkPatternService {
         ? defaultWindows(await this.config.get(`schedule.shift.${category as 'full_shift' | 'part_shift'}`))
         : parseWindows(body.windows);
     } else if (body.windows !== undefined && body.windows !== null && !(Array.isArray(body.windows) && body.windows.length === 0)) {
-      throw invalid('windows: an hourly teacher\'s working hours are their availability');
+      throw invalid('windows: an hourly teacher has no shift hours');
     }
     if (body.applyToAvailability !== undefined && typeof body.applyToAvailability !== 'boolean') {
       throw invalid('applyToAvailability: true or false');
     }
     // Shift hours are internal planning (owner, 2026-12-08): they never become, and never bound, bookable hours --
-    // make-up lessons are booked outside them. Bookable hours are the teacher's availability windows (Schedules tab).
+    // make-up lessons are booked outside them. Since 2026-12-12 no hours bound booking at all: only a lesson the teacher has closes a time.
     if (body.applyToAvailability === true) {
-      throw invalid('applyToAvailability: shift hours never become bookable hours; set the teacher\'s availability itself');
+      throw invalid('applyToAvailability: shift hours never become bookable hours; no hours bound booking');
     }
     const applyToAvailability = false;
 

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-633 routes.
+632 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -578,7 +578,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teachers` | teachers.create | `teacher-file/teacher-onboarding.controller.ts#TeacherOnboardingController.add` |
 | POST | `/api/v1/teachers/:id/absences` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.absence` |
 | GET | `/api/v1/teachers/:id/availability` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.availability` |
-| POST | `/api/v1/teachers/:id/availability` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setAvailability` |
 | POST | `/api/v1/teachers/:id/bonus` | teacher_supervision.record | teacher_grants.record | `lessons/lifecycle.controller.ts#LifecycleController.bonus` |
 | POST | `/api/v1/teachers/:id/days-off` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.addDayOff` |
 | POST | `/api/v1/teachers/:id/days-off/:date/remove` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.removeDayOff` |

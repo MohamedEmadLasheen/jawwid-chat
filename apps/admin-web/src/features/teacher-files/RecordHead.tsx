@@ -176,7 +176,6 @@ export const SETUP_KEYS = [
   ['payoutAccount', T.todoPayoutAccount],
   ['leaveAllowance', T.todoLeaveAllowance],
   ['shift', T.todoShift],
-  ['availability', T.todoAvailability],
   ['profile', T.todoProfile],
 ] as const satisfies ReadonlyArray<readonly [keyof TeacherSetup, Pair]>
 

@@ -120,29 +120,23 @@ The 1:1 between a supervisor and each messaging parent is opened with the relati
 family intake, family group, a teacher's supervisor assignment (`ConversationService.ensureDirects`, idempotent by
 `direct_key`). Families set up before this release: `node dist/cli/direct-chats-backfill.js` (dry run) then `--apply`.
 
-## Teacher working hours (owner, 2026-12-04)
+## Teacher time is flexible (owner, 2026-12-12; replaces "Teacher working hours", 2026-12-04)
 
-Every lesson and trial lesson is booked **only inside a teacher's working hours** (`chat.teacher_availability`); a
-teacher with none has no free time, so nothing can be booked with them.
+**Only a lesson the teacher already has closes a time.** No working-hours setting, shift, day off, weekday, booking lead or
+horizon decides whether a trial, a lesson, a make-up or a weekly time can be booked. A teacher with no hours at all is
+bookable at every free time.
 
-| Who | Enters hours | Where |
-|---|---|---|
-| The teacher, for themself | `POST /teachers/me/availability` | Jawwid app: Settings → **My working hours** (teacher accounts only) |
-| The teacher's Teachers supervisor, the Teachers manager, the super admin | `POST /teachers/:id/availability` | Admin Web: Teachers → Schedules → Working hours |
-
-Whoever saves last wins (hours are replaced as a whole); the row records the writer (`created_by` staff, or
-`created_by_teacher` = the teacher themself, which the database allows only for their own hours).
-
-- **Times typed at registration are kept.** If setting a child's weekly times fails (no hours yet, or the time is not
-  free) they are saved in `chat.learner_requested_time` with the reason, shown in the child's weekly-time dialog, and
-  **set automatically the moment the teacher's hours make them possible** (saving hours, or a shift applied today).
-- **A picker is never silently empty.** `GET /trials/slots`, `GET /learners/:id/free-slots` and
-  `GET /learners/:id/schedule-options` return a `reason` (`no_hours`, `booked_up`, `no_free_time`, `locked`,
-  `no_teacher`) and, when booked up, the next real free times (`later`); Admin Web says it in words.
-- Migration `20261204100000_chat_teacher_hours_self_and_requested_times.sql`; rollback
-  `db/rollback/20261204100000_chat_teacher_hours_self_and_requested_times.down.sql` (refuses while a teacher-written
-  window exists). Tests: `apps/api/test/integration/teacher-hours.spec.ts`, `test/features/lessons/my_hours_test.dart`,
-  `Pd31Scheduling.test.tsx`.
+- The teacher's **My working hours** screen (Jawwid app, Settings) and Admin Web's **Working hours** editor
+  (Teachers -> Schedules) are removed, with `POST /teachers/me/availability` and `POST /teachers/:id/availability`.
+- `chat.teacher_availability`, its archive, `chat.teacher_work_pattern` and `chat.teacher_day_off` keep their rows and stay
+  readable (`GET /teachers/:id/availability`, the calendar and statistics capacity); **nothing books against them**.
+- Migration `20261212100000_chat_teacher_time_is_flexible.sql`: `chat.teacher_bookable_windows` = every day, all day, in the
+  zone of the teacher's latest work pattern else the academy's; `chat.teacher_free_slots` no longer skips a day off.
+  Rollback: `db/rollback/20261212100000_chat_teacher_time_is_flexible.down.sql`.
+- A trial's time rule lives in `apps/api/src/lessons/trial-times.ts` (overlap with another lesson, or the past -- nothing
+  else); `GET /trials/slots?teacherId&durationMinutes&from&days` returns every day with the lessons that close times.
+- Tests: `apps/api/test/integration/trial-stage.spec.ts`, `lessons-scheduling.spec.ts`, `persona-journeys-e2e.spec.ts`;
+  `TrialsPages.test.tsx`; `test/features/profile/profile_screen_test.dart`.
 
 ## Everything a family needs to start (owner, 2026-12-04)
 

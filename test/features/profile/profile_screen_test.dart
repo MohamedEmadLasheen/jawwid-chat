@@ -354,19 +354,13 @@ void main() {
     });
   });
 
-  group('teacher working hours: the entry is the teacher\'s alone', () {
-    testWidgets('a teacher finds My working hours in Settings', (tester) async {
-      await tester.pumpWidget(harness(role: UserRole.teacher, child: const SettingsScreen()));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('settings-my-hours')), findsOneWidget);
-      expect(find.text('My working hours'), findsOneWidget);
-    });
-
-    testWidgets('a parent and Sales do not see it -- absent, not disabled', (tester) async {
-      for (final role in [UserRole.parent, UserRole.sales]) {
+  group('working hours are gone: nothing in Settings asks a teacher for them', () {
+    testWidgets('no role finds My working hours in Settings', (tester) async {
+      for (final role in [UserRole.teacher, UserRole.parent, UserRole.sales]) {
         await tester.pumpWidget(harness(role: role, child: const SettingsScreen()));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('settings-my-hours')), findsNothing, reason: '$role');
+        expect(find.text('My working hours'), findsNothing, reason: '$role');
       }
     });
   });

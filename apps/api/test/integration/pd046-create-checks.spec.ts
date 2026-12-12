@@ -73,10 +73,6 @@ beforeEach(async () => {
      values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsupId, dept,
   );
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }, TRUNCATING_HOOK_MS);
 
 describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
@@ -89,21 +85,20 @@ describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
     expect(await lessonsOf(s.learnerId)).toEqual([]);
   });
 
-  it('is refused on a day off of the teacher, one-off or make-up, and fine the day after', async () => {
+  it('a teacher\'s day off closes nothing (owner, 2026-12-12): a one-off and a make-up are accepted on it', async () => {
     const off = await cairoDay(5);
     await scheduling.addDayOff(tsupId, s.teacherId, { date: off.date, reason: 'leave' });
     const body = (startsAt: Date) => ({
       learnerId: s.learnerId, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 30 * MIN).toISOString(),
     });
-    expect((await refusal(lessons.schedule(tsupId, body(off.tenAm)))).message).toBe("that is one of the teacher's days off; agree on another day");
-
-    const ok = await lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + DAY)));
-    expect(new Date(ok.startsAt).getTime()).toBe(off.tenAm.getTime() + DAY);
-    // A make-up for it, booked by hand on the day off, is refused the same way.
-    await lessons.teacherApology(s.teacherId, ok.id, { reason: 'medical appointment' });
-    const makeup = await refusal(lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: ok.id }));
-    expect(makeup.message).toBe("that is one of the teacher's days off; agree on another day");
-    expect(await lessonsOf(s.learnerId)).toHaveLength(1);
+    const onTheDay = await lessons.schedule(tsupId, body(off.tenAm));
+    expect(new Date(onTheDay.startsAt).getTime()).toBe(off.tenAm.getTime());
+    // A make-up for it, booked by hand on the day off, is accepted too -- only a clash with another lesson refuses.
+    await lessons.teacherApology(s.teacherId, onTheDay.id, { reason: 'medical appointment' });
+    const makeup = await lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: onTheDay.id });
+    expect(new Date(makeup.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN);
+    expect((await refusal(lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN))))).code).toBe('COMM.LESSON_TEACHER_BUSY');
+    expect(await lessonsOf(s.learnerId)).toHaveLength(2);
   });
 });
 

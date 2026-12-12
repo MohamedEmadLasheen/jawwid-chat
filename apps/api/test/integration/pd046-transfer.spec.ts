@@ -45,10 +45,6 @@ async function weekdayIn(days: number): Promise<number> {
   return d;
 }
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 /** The learner's lessons from now on, as (start, outcome, moved-from) -- the family's view of them. */
 async function future() {

@@ -115,9 +115,7 @@ const decide = (id: string, status: 'approved' | 'rejected', by: string) =>
   exec(`update chat.schedule_change_request set status = $2, decided_by = $3::uuid, decided_at = now() where id = $1::uuid`, id, status, by);
 
 /** teacher_c works every day, all day (as lessons-scheduling.spec): free time is decided by lessons only. */
-const openAllWeek = () => scheduling.setAvailability(tsup, s.teacherId, {
-  timezone: 'Africa/Cairo', windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-});
+const openAllWeek = async () => undefined;
 let lessonsMade = 0;
 /** A lesson of the seeded child, two days on, that the teacher cancels: it owes a make-up. */
 async function owedLesson(cause: 'teacher' | 'student' = 'teacher'): Promise<string> {
