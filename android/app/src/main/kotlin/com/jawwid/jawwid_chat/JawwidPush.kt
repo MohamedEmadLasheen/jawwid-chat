@@ -133,7 +133,7 @@ object JawwidPush {
     fun show(context: Context, data: Map<String, String>) {
         ensureChannels(context)
         if (isCall(data)) {
-            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"], PushPayload.callerLine(data))
+            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"], PushPayload.callerLine(data, context.getString(R.string.academy_name)))
         } else {
             // PD-32: its own rule decides, in front or not -- chat stays quiet while the app
             // is open (already on screen), other kinds are drawn once (PushPayload.shouldDisplay).

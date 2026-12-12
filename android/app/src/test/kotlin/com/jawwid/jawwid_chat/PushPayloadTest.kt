@@ -97,5 +97,11 @@ class PushPayloadTest {
         assertNull(PushPayload.callerLine(mapOf("callerRole" to "Supervisor")))
         assertNull(PushPayload.callerLine(mapOf("callerDisplayName" to "  ")))
         assertNull(PushPayload.callerLine(emptyMap()))
+        // The official academy: the check follows the server flag only, with or without a name.
+        assertEquals("Maryam \u2014 Supervisor \u2713", PushPayload.callerLine(mapOf("officialAcademy" to "1", "callerDisplayName" to "Maryam", "callerRole" to "Supervisor")))
+        assertEquals("Jawwid Academy \u2713", PushPayload.callerLine(mapOf("officialAcademy" to "1"), "Jawwid Academy"))
+        assertNull(PushPayload.callerLine(mapOf("officialAcademy" to "1")))
+        assertNull(PushPayload.callerLine(emptyMap(), "Jawwid Academy"))
+        assertEquals("Maryam", PushPayload.callerLine(mapOf("callerDisplayName" to "Maryam", "officialAcademy" to "0")))
     }
 }
