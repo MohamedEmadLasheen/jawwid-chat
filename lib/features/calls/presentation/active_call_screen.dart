@@ -10,6 +10,7 @@ import '../../../core/realtime/call_event.dart' show CallEndReason;
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../conversations/application/conversations_controller.dart';
 import '../application/call_controller.dart';
 import 'call_caller_identity.dart';
 import 'call_controls.dart';
@@ -69,7 +70,7 @@ class ActiveCallScreen extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: Spacing.spacing4),
-              _Title(label: l10n.callVoiceTitle),
+              _Title(label: l10n.appName),
               const Spacer(),
               _Identity(state: state),
               const SizedBox(height: Spacing.spacing4),
@@ -115,7 +116,7 @@ class _Title extends StatelessWidget {
 }
 
 /// Who the call is with. Present in every state, including the terminal ones.
-class _Identity extends StatelessWidget {
+class _Identity extends ConsumerWidget {
   const _Identity({required this.state});
 
   final CallUiState state;
@@ -123,9 +124,10 @@ class _Identity extends StatelessWidget {
   static const double _avatar = 128;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
+    final groupWording = ref.watch(callWordingIsGroupProvider((conversationId: state.conversationId, serverIsGroup: state.isGroup)));
 
     // A direct incoming call shows who is CALLING -- the academy's own identity when the server says so, otherwise the
     // person herself, with her own role (never a mask: her voice is audible).
@@ -159,7 +161,7 @@ class _Identity extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (state.isGroup) ...[
+          if (groupWording) ...[
             const SizedBox(height: Spacing.spacing2),
             Text(
               l10n.callGroup,

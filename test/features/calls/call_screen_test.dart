@@ -526,6 +526,15 @@ void main() {
       expect(find.text(l10n.callIncomingVoice), findsOneWidget);
     });
 
+    testWidgets('the header of the call screen reads "Jawwid", not "Jawwid voice call" or "Jawwid Chat Audio"', (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin');
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.text(l10n.appName), findsWidgets);
+      expect(l10n.appName, 'Jawwid');
+      expect(find.text('Jawwid voice call'), findsNothing);
+      expect(find.textContaining('Chat Audio'), findsNothing);
+    });
+
     testWidgets('a group call from anybody else is unchanged: the plain avatar and name, "Group call", no check', (tester) async {
       await ring(tester, name: 'Jawwid Management', role: 'super_admin', isGroup: true);
       final l10n = await L10n.delegate.load(const Locale('en'));

@@ -420,9 +420,6 @@ class L10nAr extends L10n {
   String get callMessage => 'رسالة';
 
   @override
-  String get callVoiceTitle => 'مكالمة جوّد الصوتية';
-
-  @override
   String get callIncomingVoice => 'مكالمة صوتية واردة';
 
   @override

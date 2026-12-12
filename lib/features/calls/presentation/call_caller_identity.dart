@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../conversations/application/conversations_controller.dart';
 import '../application/call_controller.dart';
 
 /// The wire role keys a parent is told about (the server's `Actor.staffRole`, or "teacher"). Anything else is not
@@ -24,7 +26,7 @@ String? callRoleLabel(L10n l10n, String? role) => switch (role) {
 ///    and under it a pill with the caller's initial, her name and her role;
 ///  * anybody else (staff, a substitute, a teacher) -- her own avatar, her own name and her own role. No check. A
 ///    substitute is shown as herself because her voice is audible: the PD-61 message mask does not apply to a call.
-class CallCallerIdentity extends StatelessWidget {
+class CallCallerIdentity extends ConsumerWidget {
   const CallCallerIdentity({super.key, required this.state});
 
   final CallUiState state;
@@ -32,7 +34,7 @@ class CallCallerIdentity extends StatelessWidget {
   static const double _avatar = 128;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
     final role = callRoleLabel(l10n, state.peerRole);
@@ -100,7 +102,7 @@ class CallCallerIdentity extends StatelessWidget {
           const SizedBox(height: Spacing.spacing3),
           CallerPill(name: name, role: role),
         ],
-        if (state.isGroup) ...[
+        if (ref.watch(callWordingIsGroupProvider((conversationId: state.conversationId, serverIsGroup: state.isGroup)))) ...[
           const SizedBox(height: Spacing.spacing2),
           Text(l10n.callGroup, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: CallPalette.muted)),
         ],

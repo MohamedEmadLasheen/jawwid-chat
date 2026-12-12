@@ -189,7 +189,6 @@
   "callAgain": "Call again",
   "callRecordVoice": "Record voice message",
   "callMessage": "Message",
-  "callVoiceTitle": "Jawwid voice call",
   "callIncomingVoice": "Incoming voice call",
   "@callIncomingVoice": {"description": "The state line of a ringing call, before the animated dots."},
   "callAcademyName": "Jawwid Academy",

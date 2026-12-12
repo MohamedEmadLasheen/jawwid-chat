@@ -412,9 +412,6 @@ class L10nEn extends L10n {
   String get callMessage => 'Message';
 
   @override
-  String get callVoiceTitle => 'Jawwid voice call';
-
-  @override
   String get callIncomingVoice => 'Incoming voice call';
 
   @override
