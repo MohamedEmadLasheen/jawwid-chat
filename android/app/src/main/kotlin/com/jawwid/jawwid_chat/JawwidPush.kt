@@ -235,7 +235,7 @@ object JawwidPush {
         val builder = NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(caller.name)
-            .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+            .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.englishString(R.string.call_incoming))
             .apply { if (logo != null) setLargeIcon(logo) }
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -261,7 +261,7 @@ object JawwidPush {
                 NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
                     .setSmallIcon(R.drawable.ic_stat_jawwid)
                     .setContentTitle(label)
-                    .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+                    .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.englishString(R.string.call_incoming))
                     .apply { if (logo != null) setLargeIcon(logo) }
                     .build(),
             )
@@ -435,8 +435,8 @@ object JawwidPush {
      */
     private fun showMessage(context: Context, data: Map<String, String>) {
         if (!PushPayload.shouldDisplay(data, inForeground)) return
-        val title = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: context.getString(R.string.app_name)
-        val body = data["body"]?.takeIf { it.isNotBlank() }?.take(1000) ?: context.getString(R.string.message_new)
+        val title = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: context.englishString(R.string.app_name)
+        val body = data["body"]?.takeIf { it.isNotBlank() }?.take(1000) ?: context.englishString(R.string.message_new)
         val tag = PushPayload.tag(data)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = PushBridge.ACTION_OPEN
@@ -495,7 +495,7 @@ object JawwidPush {
     /** What the lock screen shows instead: the app's name and a generic line, nothing more. */
     /** The server's generic call label, with its check (U+2713) in blue; never anything but the server's own text. */
     private fun callLabel(context: Context, title: String?): CharSequence {
-        val text = title?.takeIf { it.isNotBlank() }?.take(80) ?: return context.getString(R.string.call_incoming)
+        val text = title?.takeIf { it.isNotBlank() }?.take(80) ?: return context.englishString(R.string.call_incoming)
         val span = SpannableString(text)
         val check = text.indexOf('\u2713')
         if (check >= 0) {
@@ -523,8 +523,8 @@ object JawwidPush {
     private fun publicVersion(context: Context, channel: String, text: Int) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.getString(text))
+            .setContentTitle(context.englishString(R.string.app_name))
+            .setContentText(context.englishString(text))
             .build()
 
     /** Whether notify() was handed the notification (LR-79: Android may still drop it). */

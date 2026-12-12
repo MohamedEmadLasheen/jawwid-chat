@@ -70,7 +70,7 @@ class CallForegroundService : Service() {
     private fun notification(callId: String, title: String): android.app.Notification {
         ensureChannel(this)
         val with = Person.Builder()
-            .setName(title.ifBlank { getString(R.string.call_ongoing) })
+            .setName(title.ifBlank { englishString(R.string.call_ongoing) })
             .build()
         val open = PendingIntent.getActivity(
             this,
@@ -89,7 +89,7 @@ class CallForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(with.name)
-            .setContentText(getString(R.string.call_ongoing))
+            .setContentText(englishString(R.string.call_ongoing))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(open)
