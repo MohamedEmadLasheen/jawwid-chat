@@ -8,6 +8,7 @@ import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/data/wire/wire_mappers.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/design/theme.dart';
+import 'package:jawwid_chat/features/lessons/domain/lesson_menu.dart';
 import 'package:jawwid_chat/features/lessons/presentation/child_progress_card.dart';
 import 'package:jawwid_chat/features/lessons/presentation/group_children_section.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_report_sheet.dart';
@@ -276,6 +277,62 @@ void main() {
       await tester.tap(find.text('Apologise for the lesson'));
       await tester.pumpAndSettle();
       expect(chosen?.lessonId, 'l9');
+    });
+
+    // 2026-12-12: one apology per group chat -- its own next lesson -- no "Change lesson time", and no apology behind "Other lessons".
+    group('the "+" menu of three group chats (the lesson tickets the server offered each)', () {
+      LessonTicket lesson(LessonTicketKind kind, String id, int days, String learner) => LessonTicket(
+            kind: kind, lessonId: id, learnerId: learner, learnerName: learner,
+            startsAt: DateTime(2026, 12, 12, 17).add(Duration(days: days)),
+            endsAt: DateTime(2026, 12, 12, 17, 30).add(Duration(days: days)),
+          );
+      LessonTicket change(String learner) => LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: learner, learnerName: learner);
+      final chats = <String, List<LessonTicket>>{
+        'adam': [
+          lesson(LessonTicketKind.apology, 'a14', 2, 'adam'), lesson(LessonTicketKind.apology, 'a20', 8, 'adam'),
+          lesson(LessonTicketKind.apology, 'a21', 9, 'adam'), change('adam'),
+          lesson(LessonTicketKind.bookMakeup, 'a-old1', -5, 'adam'), lesson(LessonTicketKind.bookMakeup, 'a-old2', -4, 'adam'),
+        ],
+        'huda': [lesson(LessonTicketKind.apology, 'h15', 3, 'huda'), lesson(LessonTicketKind.apology, 'h22', 10, 'huda'), change('huda')],
+        'omar': [lesson(LessonTicketKind.apology, 'o16', 4, 'omar'), lesson(LessonTicketKind.apology, 'o23', 11, 'omar'), change('omar')],
+      };
+
+      for (final (locale, apology, changeTime) in [
+        (const Locale('en'), 'Apologise for the lesson', 'Change lesson time'),
+        (const Locale('ar'), 'اعتذار عن الحصة', 'تغيير موعد الحصة'),
+      ]) {
+        for (final chat in chats.entries) {
+          testWidgets('${locale.languageCode} / ${chat.key}: exactly one apology, no change-time entry, no apology behind "Other lessons"', (tester) async {
+            final menu = lessonMenu(chat.value);
+            ComposerChoice? picked;
+            await tester.pumpWidget(app(
+              locale: locale,
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async {
+                    picked = await showComposerMenu(context, tickets: menu.tickets, otherUnreportedLessons: menu.otherUnreported, moreLessons: menu.more);
+                    if (picked case MoreLessonsChoice(:final tickets) when context.mounted) await showMoreLessonTickets(context, tickets);
+                  },
+                  child: const Text('+'),
+                ),
+              ),
+            ));
+            await tester.tap(find.text('+'));
+            await tester.pumpAndSettle();
+            expect(find.text(apology), findsOneWidget);
+            expect(find.text(changeTime), findsNothing);
+            if (menu.more.isEmpty) {
+              expect(find.byKey(const ValueKey('ticket-more-lessons')), findsNothing);
+            } else {
+              await tester.tap(find.byKey(const ValueKey('ticket-more-lessons')));
+              await tester.pumpAndSettle();
+              expect(find.text(apology), findsNothing);
+              expect(find.text(changeTime), findsNothing);
+              expect(find.byKey(const ValueKey('more-ticket-bookMakeup-a-old2')), findsOneWidget);
+            }
+          });
+        }
+      }
     });
   });
 
