@@ -69,8 +69,8 @@ class _SettingsList extends ConsumerWidget {
 
     Future<void> pickTime({required bool start}) async {
       final minute = start ? settings.quietStartMinute : settings.quietEndMinute;
-      final picked = await showTimePicker(
-        context: context,
+      final picked = await showTime12(
+        context,
         initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
       );
       if (picked == null) return;

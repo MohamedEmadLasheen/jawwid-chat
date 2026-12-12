@@ -805,12 +805,6 @@ abstract class L10n {
   /// **'Message'**
   String get callMessage;
 
-  /// No description provided for @callVoiceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Jawwid voice call'**
-  String get callVoiceTitle;
-
   /// The state line of a ringing call, before the animated dots.
   ///
   /// In en, this message translates to:
@@ -940,7 +934,7 @@ abstract class L10n {
   /// No description provided for @settingsLanguageSystem.
   ///
   /// In en, this message translates to:
-  /// **'Follow device'**
+  /// **'Automatic (account language, then phone)'**
   String get settingsLanguageSystem;
 
   /// No description provided for @settingsNotifications.

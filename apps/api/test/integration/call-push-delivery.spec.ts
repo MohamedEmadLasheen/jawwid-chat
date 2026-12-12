@@ -223,9 +223,11 @@ describe("3/4/5. the call id in the payload", () => {
       notificationId: expect.any(String),
       conversationId,
       callId,
-      // 2026-12-10: the recipient's language, so the system-drawn call card can name the academy. Not personal data.
-      locale: expect.stringMatching(/^(ar|en)$/),
+      // 2026-12-12 (owner): every push is English, whatever the recipient's language (the row's locale defaults to "ar" here).
+      locale: "en",
     });
+    expect(push.sent[0].title).not.toMatch(/[\u0600-\u06FF]/);
+    expect(push.sent[0].body).not.toMatch(/[\u0600-\u06FF]/);
   });
 
   it("4. group_call_started carries it too", async () => {

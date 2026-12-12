@@ -110,6 +110,24 @@ Derived from `last_customer_message_at` / `last_staff_message_at` / `resolved_at
 It is not client-settable, and it does not duplicate `support_case.status`, which
 remains the ops domain.
 
+## D-13 · A person-to-person chat notifies promptly (owner, 2026-12-12)
+
+Amends the PD-34 chat-push rule (60 s grouping window, 6 pushes an hour, the excess held into one summary). Real use showed a
+teacher's burst of messages reaching the parent late and together. For the chat types where a person talks to a person
+(`direct`, `student_group`, `family_group`, `official`) the grouping window is now `notification.chat.prompt_coalesce_seconds`
+(5 s) and there is no hourly cap (`notification.chat.prompt_pushes_per_hour`, 0 = no cap). Every other chat type keeps
+`notification.message_coalesce_seconds` (60) and `notification.chat.pushes_per_hour` (6). Unchanged: quiet hours 22:00-08:00 (a
+person's own setting wins), the 20 s reading grace, per-chat mutes, and "nothing is dropped": a held push is delivered later.
+A `chat.config` row for either old key does not move the new ones. Code: `chatPushLimits` in `chat-push-policy.ts`.
+
+## D-14 · Every push is in English (owner, 2026-12-12)
+
+The title and body of every push notification, and the call card's role label and academy name, are rendered from the
+English template whatever language the recipient's app is in (`PUSH_LOCALE` in `notification.service.ts`; all notification
+templates have an active `en` row). The app's own screens, and the in-app Notification Center, keep the account's language. The
+Android app's own fallbacks for a push that carries no text are English too (`EnglishStrings.kt`). Not changeable from the
+app: Android's Answer/Decline labels on the call card (the system draws them in the phone's language) and the app-name line.
+
 ## Known limitations
 
 - **Assist and escalation fail closed.** The real predicate (NOW bucket, >50% of

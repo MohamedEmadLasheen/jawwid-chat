@@ -10,6 +10,7 @@ import '../features/legal/presentation/legal_gate.dart';
 import '../features/rewards/presentation/reward_celebration.dart';
 import '../features/settings/application/theme_mode_controller.dart';
 import '../l10n/app_localizations.dart';
+import 'providers.dart';
 import 'router.dart';
 
 /// The user's language choice. `null` means "follow the device" (§46).
@@ -35,7 +36,10 @@ class JawwidApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
-    final override = ref.watch(localeOverrideProvider);
+    // The person's own choice (Settings -> Language) wins. Without one, the ACCOUNT's language -- the same one the server
+    // writes every push and call card in -- comes before the phone's: a phone set to English must not show the call
+    // screen in English while the incoming-call card it just rang with is Arabic (owner, 2026-12-12).
+    final override = ref.watch(localeOverrideProvider) ?? accountLocale(ref.watch(authControllerProvider.select((a) => a.user?.locale)));
 
     // The type scale differs between Arabic and Latin (Arabic needs more leading), so the
     // theme is rebuilt when the resolved language changes rather than fixed at startup.
@@ -117,6 +121,13 @@ class JawwidApp extends ConsumerWidget {
   /// `WebPortalGate` stays outermost: an account the browser portal is not for gets that
   /// screen and never this one. Public for the tests, which mount exactly this.
   static Widget sessionGates(Widget child) => AppLockGate(child: LegalGate(child: child));
+
+  /// The account's language when it is one the app ships; null otherwise (follow the device).
+  static Locale? accountLocale(String? code) => switch (code) {
+        'ar' => const Locale('ar'),
+        'en' => const Locale('en'),
+        _ => null,
+      };
 
   /// Resolve the device locale against what we support, defaulting to Arabic.
   static Locale resolveLocale(Locale? device, Iterable<Locale> supported) {

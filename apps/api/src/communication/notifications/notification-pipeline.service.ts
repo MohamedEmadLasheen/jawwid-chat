@@ -14,7 +14,7 @@ import { ACADEMY_ZONE } from '../../platform/time-zone';
 import { blockedBy, hasBlocked, notHiddenByBlock } from '../../platform/blocks';
 import { messageAudience } from '../outbox/message-audience';
 import { recipientShowsNames } from './lock-screen-names';
-import { capFreesAt, deferForQuiet, heldAdd, heldCount, heldKeep, heldRead, heldTemplate, type HeldChats } from './chat-push-policy';
+import { capFreesAt, chatPushLimits, deferForQuiet, heldAdd, heldCount, heldKeep, heldRead, heldTemplate, type HeldChats } from './chat-push-policy';
 
 /** One logical notification for one person. */
 export interface EmitInput {
@@ -228,7 +228,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
     if (input.recipients.length === 0) return;
     const seq = input.seq === null ? null : input.seq.toString();
 
-    const conv = await this.prisma.conversation.findUnique({ where: { id: input.conversationId }, select: { organizationId: true } });
+    const conv = await this.prisma.conversation.findUnique({ where: { id: input.conversationId }, select: { organizationId: true, type: true } });
     if (!conv) return;
     const ids = [...new Set(input.recipients.map((r) => r.actorId))];
     const actors = await this.liveActors(ids);
@@ -242,12 +242,17 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
       })).map((x) => [x.actorId, x]),
     );
     const graceMs = Number(await this.config.get('notification.message_reading_grace_seconds')) * 1000;
-    const windowMs = Number(await this.config.get('notification.message_coalesce_seconds')) * 1000;
     // PD-34 amendment (owner, 2026-10-27): chat pushes take quiet hours ON by
     // default and a rolling-hour cap whose excess is HELD into one summary,
     // never dropped. This path only; nothing else reads these two keys.
     const quiet = await this.quietWindows(ids, await this.chatQuietDefaults());
-    const capPerHour = Number(await this.config.get('notification.chat.pushes_per_hour'));
+    // A person-to-person chat notifies promptly (owner, 2026-12-12): a few seconds of grouping and no hourly cap.
+    const { windowMs, capPerHour } = chatPushLimits(conv.type, {
+      windowSeconds: Number(await this.config.get('notification.message_coalesce_seconds')),
+      capPerHour: Number(await this.config.get('notification.chat.pushes_per_hour')),
+      promptWindowSeconds: Number(await this.config.get('notification.chat.prompt_coalesce_seconds')),
+      promptCapPerHour: Number(await this.config.get('notification.chat.prompt_pushes_per_hour')),
+    });
     const groupKey = `conversation:${input.conversationId}`;
 
     for (const r of input.recipients) {

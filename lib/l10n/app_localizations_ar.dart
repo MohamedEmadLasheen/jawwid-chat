@@ -10,7 +10,7 @@ class L10nAr extends L10n {
   L10nAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'جَوِّد';
+  String get appName => 'Jawwid';
 
   @override
   String get signInTitle => 'تسجيل الدخول إلى جَوِّد';
@@ -420,9 +420,6 @@ class L10nAr extends L10n {
   String get callMessage => 'رسالة';
 
   @override
-  String get callVoiceTitle => 'مكالمة جوّد الصوتية';
-
-  @override
   String get callIncomingVoice => 'مكالمة صوتية واردة';
 
   @override
@@ -488,7 +485,7 @@ class L10nAr extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'حسب إعدادات الجهاز';
+  String get settingsLanguageSystem => 'تلقائي (لغة الحساب ثم الجهاز)';
 
   @override
   String get settingsNotifications => 'الإشعارات';

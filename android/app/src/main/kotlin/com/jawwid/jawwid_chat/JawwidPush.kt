@@ -73,7 +73,13 @@ object JawwidPush {
 
     /** The first ringtone channel: its sound was fixed at creation to one resolved ringtone file, see [ensureChannels]. */
     private const val LEGACY_CHANNEL_CALLS_RING_V1 = "jawwid_calls_ring"
-    const val CHANNEL_MESSAGES = "jawwid_messages"
+    /**
+     * HIGH importance (heads-up) so a message shows on screen while the phone is unlocked and another app is in front;
+     * a DEFAULT channel only adds a status-bar icon, which reads as "nothing arrived". A channel's importance cannot be
+     * raised once created, hence a new id and the old one deleted ([LEGACY_CHANNEL_MESSAGES]).
+     */
+    const val CHANNEL_MESSAGES = "jawwid_messages_v2"
+    private const val LEGACY_CHANNEL_MESSAGES = "jawwid_messages"
 
     const val ACTION_ANSWER = "com.jawwid.jawwid_chat.ANSWER_CALL"
     const val ACTION_DECLINE = "com.jawwid.jawwid_chat.DECLINE_CALL"
@@ -133,7 +139,7 @@ object JawwidPush {
     fun show(context: Context, data: Map<String, String>) {
         ensureChannels(context)
         if (isCall(data)) {
-            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"])
+            showIncomingCall(context, data["callId"]!!, data["conversationId"], data["title"], data["body"], PushPayload.callerLine(data, context.getString(R.string.academy_name)))
         } else {
             // PD-32: its own rule decides, in front or not -- chat stays quiet while the app
             // is open (already on screen), other kinds are drawn once (PushPayload.shouldDisplay).
@@ -148,6 +154,7 @@ object JawwidPush {
         // deleting it is what lets the ring below take effect on an upgraded install.
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_CALLS_RING_V1)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_MESSAGES)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_calls_description)
@@ -174,7 +181,7 @@ object JawwidPush {
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CHANNEL_MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = context.getString(R.string.channel_messages_description)
             },
         )
@@ -197,7 +204,7 @@ object JawwidPush {
      */
     private fun ringtoneUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri = Settings.System.DEFAULT_RINGTONE_URI
 
-    private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?) {
+    private fun showIncomingCall(context: Context, callId: String, conversationId: String?, title: String?, body: String?, callerLine: String?) {
         // THE CARD NAMES THE ACADEMY, NEVER A PERSON (owner, 2026-12-09; the 2026-10-14 rule stands). `title` is the server's
         // generic call label -- "Jawwid Academy ✓" when the server says the caller is the official academy account, the
         // neutral label otherwise -- so nothing here can carry a caller's name. The check is drawn from the server's text,
@@ -228,7 +235,7 @@ object JawwidPush {
         val builder = NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
             .setContentTitle(caller.name)
-            .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+            .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.englishString(R.string.call_incoming))
             .apply { if (logo != null) setLargeIcon(logo) }
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -254,7 +261,7 @@ object JawwidPush {
                 NotificationCompat.Builder(context, if (rings) CHANNEL_CALLS else CHANNEL_CALLS_QUIET)
                     .setSmallIcon(R.drawable.ic_stat_jawwid)
                     .setContentTitle(label)
-                    .setContentText(body?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_incoming))
+                    .setContentText(callerLine ?: body?.takeIf { it.isNotBlank() } ?: context.englishString(R.string.call_incoming))
                     .apply { if (logo != null) setLargeIcon(logo) }
                     .build(),
             )
@@ -428,8 +435,8 @@ object JawwidPush {
      */
     private fun showMessage(context: Context, data: Map<String, String>) {
         if (!PushPayload.shouldDisplay(data, inForeground)) return
-        val title = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: context.getString(R.string.app_name)
-        val body = data["body"]?.takeIf { it.isNotBlank() }?.take(1000) ?: context.getString(R.string.message_new)
+        val title = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: context.englishString(R.string.app_name)
+        val body = data["body"]?.takeIf { it.isNotBlank() }?.take(1000) ?: context.englishString(R.string.message_new)
         val tag = PushPayload.tag(data)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = PushBridge.ACTION_OPEN
@@ -446,8 +453,10 @@ object JawwidPush {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val logo = circularLogo(context)
         val builder = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
+            .apply { if (logo != null) setLargeIcon(logo) }
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -486,7 +495,7 @@ object JawwidPush {
     /** What the lock screen shows instead: the app's name and a generic line, nothing more. */
     /** The server's generic call label, with its check (U+2713) in blue; never anything but the server's own text. */
     private fun callLabel(context: Context, title: String?): CharSequence {
-        val text = title?.takeIf { it.isNotBlank() }?.take(80) ?: return context.getString(R.string.call_incoming)
+        val text = title?.takeIf { it.isNotBlank() }?.take(80) ?: return context.englishString(R.string.call_incoming)
         val span = SpannableString(text)
         val check = text.indexOf('\u2713')
         if (check >= 0) {
@@ -514,8 +523,8 @@ object JawwidPush {
     private fun publicVersion(context: Context, channel: String, text: Int) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_jawwid)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.getString(text))
+            .setContentTitle(context.englishString(R.string.app_name))
+            .setContentText(context.englishString(text))
             .build()
 
     /** Whether notify() was handed the notification (LR-79: Android may still drop it). */

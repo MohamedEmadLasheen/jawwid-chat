@@ -245,6 +245,26 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
 final conversationsControllerProvider = AsyncNotifierProvider<
     ConversationsController, List<ConversationSection>>(ConversationsController.new);
 
+/// Whether a call's WORDING says "Group call" (owner, 2026-12-12: a one-to-one call is never labelled one).
+///
+/// The server types a call `group` whenever the conversation seats more than two people -- a family chat with a
+/// covering supervisor in it, say -- which is a fact about seats, not about what the person is doing: she is in a chat
+/// with one other person. So the label follows the conversation's own kind ([ConversationKind.isGroupCall]) when the
+/// conversation is in the loaded list, and the server's type only when it is not (a cold start before the list loads).
+/// Wording only; the call's mechanics keep the server's type.
+final callWordingIsGroupProvider = Provider.family<bool, ({String? conversationId, bool serverIsGroup})>((ref, call) {
+  final id = call.conversationId;
+  if (id == null || id.isEmpty) return call.serverIsGroup;
+  final sections = ref.watch(conversationsControllerProvider).value;
+  if (sections == null) return call.serverIsGroup;
+  for (final section in sections) {
+    for (final c in section.conversations) {
+      if (c.id == id) return c.kind.isGroupCall;
+    }
+  }
+  return call.serverIsGroup;
+});
+
 /// Total unread across everything, for the tab badge.
 final totalUnreadProvider = Provider<int>((ref) {
   final sections = ref.watch(conversationsControllerProvider).value;
