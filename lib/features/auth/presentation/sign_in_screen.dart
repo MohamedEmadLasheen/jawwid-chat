@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -193,20 +192,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           : Text(l10n.signInAction),
                     ),
                     const SizedBox(height: Spacing.spacing3),
-                    // PD-28: the web portal is for teachers; a parent creates an account in the app.
-                    if (!kIsWeb)
-                      TextButton(
-                        key: const ValueKey('parent-signup-open'),
-                        onPressed: isBusy ? null : _openSignup,
-                        child: Text(l10n.signupOpen),
-                      ),
-                    // TEACHER-023: self-service recovery is for parents (PD-25); it
-                    // answers alike for every name, so it cannot say who is staff. A
-                    // teacher or staff member is told plainly where their way back is.
+                    // Two plain doors under Sign in. "Forgot your password?" is the recovery screen;
+                    // "First time? Set up your account" is the one form where the person enters
+                    // the e-mail, the 6-digit code the academy or their supervisor sent, and a new
+                    // password (the app itself tries a parent's code, then a supervisor's).
                     TextButton(
                       key: const ValueKey('account-recovery-open'),
                       onPressed: isBusy ? null : _openRecovery,
                       child: Text(l10n.recoveryOpen),
+                    ),
+                    TextButton(
+                      key: const ValueKey('parent-signup-open'),
+                      onPressed: isBusy ? null : _openSignup,
+                      child: Text(l10n.signupOpen),
                     ),
                     Text(
                       l10n.signInStaffResetHint,

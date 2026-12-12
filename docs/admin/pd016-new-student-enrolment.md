@@ -10,7 +10,7 @@ Record: `docs/product/JAWUID-CHAT-PRODUCT-BOUNDARY.md` §4 PD-16.
 | **Assign** the responsible supervisor (confirm the parent's sign-in e-mail) | Operations manager / super admin | Admin Web → Trials & new students → New students → card → Assign |
 | Chat creates the family, parent, account and children; sets weekly times where the teacher is free | — | same transaction; the answer lists times it could not set (the Teachers department sets them in Schedules) |
 | **Create group** (parent, teacher, supervisor) + the parent's direct chat with the supervisor | the assigned supervisor (or their manager) | New students card → Create group (opens it in Chat) |
-| Parent opens the app → "New parent? Create your account" → e-mail → **code** → password | the parent | app sign-in screen |
+| Parent opens the app → "First time? Set up your account" → e-mail → **code** → password | the parent | app sign-in screen |
 | The code appears on the card ("Send it to them on WhatsApp: 482913") | the assigned supervisor | New students card (refreshes every 15 s) |
 | The parent is signed in and sees Chats: the family group and their supervisor | — | app |
 

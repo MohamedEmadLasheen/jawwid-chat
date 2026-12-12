@@ -137,7 +137,7 @@ void main() {
   });
 
   for (final locale in const [Locale('en'), Locale('ar')]) {
-    testWidgets('sign-in: the recovery link is the parents\'; a teacher or staff member is pointed to a supervisor (${locale.languageCode})', (tester) async {
+    testWidgets('sign-in: "Forgot your password?" is there, and a teacher or staff member is pointed to their supervisor for a code (${locale.languageCode})', (tester) async {
       await tester.pumpWidget(_app([
         authControllerProvider.overrideWith(_SignedOut.new),
         tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),

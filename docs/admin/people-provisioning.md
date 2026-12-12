@@ -30,8 +30,8 @@ creating accounts. The API's policy (`staff-account-policy.ts`) decides first; `
 | Person | Receives | Enters it |
 |---|---|---|
 | Staff (manager, supervisor, substitute, specialist) | the code shown once to whoever added them, and e-mailed | this Admin Web: "Forgot your password? Use a reset code" |
-| Teacher | the same | the Jawwid app, sign-in screen: "Forgot your password? I have the first sign-in code or a reset code". **Not** "Create parent account" |
-| Parent | a 6-digit sign-up code relayed by their supervisor on WhatsApp (no sender is connected; e-mail delivery waits for a later app release) | the Jawwid app: "Create parent account", with the same e-mail the family was entered with |
+| Teacher | the same | the Jawwid app, sign-in screen: **"First time? Set up your account"** (the same button a parent uses; the app tells the two kinds of code apart itself) |
+| Parent | a 6-digit sign-up code relayed by their supervisor on WhatsApp (no sender is connected; e-mail delivery waits for a later app release) | the Jawwid app: **"First time? Set up your account"**, with the same e-mail the family was entered with |
 
 The code sheets say this and offer a **Copy WhatsApp message** button with the code filled in. The minimum password
 length stays **4 characters for everyone** (owner decision 2026-10-27, re-confirmed 2026-12-02).

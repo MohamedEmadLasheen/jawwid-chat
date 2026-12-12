@@ -5020,13 +5020,13 @@ abstract class L10n {
   /// No description provided for @signupOpen.
   ///
   /// In en, this message translates to:
-  /// **'New parent? Create your account'**
+  /// **'First time? Set up your account'**
   String get signupOpen;
 
   /// No description provided for @signupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your parent account'**
+  /// **'Set up your account'**
   String get signupTitle;
 
   /// No description provided for @signupEmailIntro.
@@ -5092,7 +5092,7 @@ abstract class L10n {
   /// No description provided for @signupFinish.
   ///
   /// In en, this message translates to:
-  /// **'Create account'**
+  /// **'Set up my account'**
   String get signupFinish;
 
   /// No description provided for @signupCodeInvalid.
@@ -5170,13 +5170,13 @@ abstract class L10n {
   /// No description provided for @recoveryOpen.
   ///
   /// In en, this message translates to:
-  /// **'Parents: trouble signing in?'**
+  /// **'Forgot your password?'**
   String get recoveryOpen;
 
   /// TEACHER-023: under the parents' recovery link on the sign-in screen; self-service recovery is for parents only.
   ///
   /// In en, this message translates to:
-  /// **'Teachers and staff: ask your supervisor for a set-up or reset code.'**
+  /// **'Teachers and staff: your supervisor sends you a code. Tap “First time? Set up your account” to use it, or “Forgot your password?” if you have signed in before.'**
   String get signInStaffResetHint;
 
   /// TEACHER-023: Settings row and screen title.
@@ -5248,7 +5248,7 @@ abstract class L10n {
   /// No description provided for @recoveryForgotPasswordHint.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll e-mail a code to the address you sign in with.'**
+  /// **'Parents: we\'ll e-mail a code to the address you sign in with.'**
   String get recoveryForgotPasswordHint;
 
   /// No description provided for @recoveryForgotEmail.
@@ -5350,13 +5350,13 @@ abstract class L10n {
   /// No description provided for @forgotPasswordIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.'**
+  /// **'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.'**
   String get forgotPasswordIntro;
 
   /// No description provided for @forgotPasswordCodeSent.
   ///
   /// In en, this message translates to:
-  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password.'**
+  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.'**
   String forgotPasswordCodeSent(String email, int minutes);
 
   /// No description provided for @forgotEmailTitle.
@@ -9856,14 +9856,20 @@ abstract class L10n {
   /// No description provided for @signupOneScreenIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.'**
+  /// **'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.'**
   String get signupOneScreenIntro;
 
   /// No description provided for @signupCodeResent.
   ///
   /// In en, this message translates to:
-  /// **'A new code is on its way to your e-mail. Your supervisor can also give it to you.'**
+  /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
+
+  /// No description provided for @signupParentTicksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Parents only: tick both boxes. Teachers and staff leave them empty.'**
+  String get signupParentTicksHint;
 
   /// No description provided for @conversationObservedTag.
   ///

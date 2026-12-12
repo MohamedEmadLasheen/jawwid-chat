@@ -6,20 +6,20 @@ Builds on: PD-21 (`pd021-account-administration.md`) — the same reset code and
 
 ## What the parent sees
 
-The app's sign-in screen has one link, **Trouble signing in?** It opens a short list, showing
+The app's sign-in screen has two links under Sign in: **Forgot your password?** and **First time? Set up your account**. **Forgot your password?** opens a short list, showing
 only what this deployment has switched on:
 
 | Choice | Steps | Code goes to |
 |---|---|---|
 | **I forgot my password** | 1. sign-in e-mail → 2. code + new password | the sign-in e-mail |
 | **I forgot my e-mail** | 1. phone → 2. code → 3. "Your sign-in e-mail is …" → sign in, or set a new password with the same code | WhatsApp, the phone in the parent file |
-| **I have a code from the academy** | PD-21: login + code + new password | handed over by a supervisor |
+| **I have a set-up or reset code** | PD-21: login + code + new password | handed over by a supervisor |
 
 Every step says where the parent is ("Step 2 of 3"). Codes last 10 minutes; **Send a new
 code** unlocks after 60 seconds, and only the newest code works. Errors are plain words
 ("That code is wrong or has expired. Check it, or send a new one."). When nothing is switched
 on, or the server cannot be reached, the screen tells the parent to ask their supervisor for a
-one-time code, and still offers **I have a code from the academy**.
+one-time code, and still offers **I have a set-up or reset code**.
 
 A finished recovery goes straight back to the sign-in screen: with a new password it signs in;
 after "forgot e-mail" alone it fills the e-mail and waits for the password the parent knows.

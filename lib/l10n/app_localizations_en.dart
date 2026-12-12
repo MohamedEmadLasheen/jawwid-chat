@@ -2865,10 +2865,10 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get signupOpen => 'New parent? Create your account';
+  String get signupOpen => 'First time? Set up your account';
 
   @override
-  String get signupTitle => 'Create your parent account';
+  String get signupTitle => 'Set up your account';
 
   @override
   String get signupEmailIntro =>
@@ -2903,7 +2903,7 @@ class L10nEn extends L10n {
   String get signupPasswordsDiffer => 'The passwords do not match.';
 
   @override
-  String get signupFinish => 'Create account';
+  String get signupFinish => 'Set up my account';
 
   @override
   String get signupCodeInvalid =>
@@ -2945,11 +2945,11 @@ class L10nEn extends L10n {
   String get resetFinish => 'Set password';
 
   @override
-  String get recoveryOpen => 'Parents: trouble signing in?';
+  String get recoveryOpen => 'Forgot your password?';
 
   @override
   String get signInStaffResetHint =>
-      'Teachers and staff: ask your supervisor for a set-up or reset code.';
+      'Teachers and staff: your supervisor sends you a code. Tap “First time? Set up your account” to use it, or “Forgot your password?” if you have signed in before.';
 
   @override
   String get changePasswordTitle => 'Change password';
@@ -2990,7 +2990,7 @@ class L10nEn extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'We\'ll e-mail a code to the address you sign in with.';
+      'Parents: we\'ll e-mail a code to the address you sign in with.';
 
   @override
   String get recoveryForgotEmail => 'I forgot my e-mail';
@@ -3051,7 +3051,7 @@ class L10nEn extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.';
+      'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3061,7 +3061,7 @@ class L10nEn extends L10n {
       other: '$minutes minutes',
       one: '1 minute',
     );
-    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password.';
+    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.';
   }
 
   @override
@@ -5758,11 +5758,15 @@ class L10nEn extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.';
+      'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.';
 
   @override
   String get signupCodeResent =>
-      'A new code is on its way to your e-mail. Your supervisor can also give it to you.';
+      'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
+
+  @override
+  String get signupParentTicksHint =>
+      'Parents only: tick both boxes. Teachers and staff leave them empty.';
 
   @override
   String get conversationObservedTag =>

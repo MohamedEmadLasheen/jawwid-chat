@@ -65,7 +65,7 @@ describe('deleting a teacher\'s account', () => {
 })
 
 describe('where a teacher enters the first-login code', () => {
-  it('says it goes in the app on the first-login link, not on "Create parent account", and copies a WhatsApp message', async () => {
+  it('says it goes in the app on "First time? Set up your account", and copies a WhatsApp message', async () => {
     const write = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
     renderWithProviders(
@@ -74,14 +74,15 @@ describe('where a teacher enters the first-login code', () => {
     )
     const guide = screen.getByRole('region', { name: 'Where does the code go?' })
     expect(within(guide).getByText(/Jawwid app/)).toBeInTheDocument()
-    expect(within(guide).getByText(/Not on “Create parent account”/)).toBeInTheDocument()
+    expect(within(guide).getByText(/First time\? Set up your account/)).toBeInTheDocument()
     await userEvent.click(within(guide).getByRole('button', { name: 'Copy WhatsApp message' }))
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
     const message = String(write.mock.calls[0]![0])
     expect(message).toContain('123456')
     expect(message).toContain('teacher@example.test')
     expect(message).toContain('تطبيق جَوِّد')
-    expect(message).toContain('نسيت كلمة المرور؟ لديّ رمز الدخول الأول أو رمز إعادة التعيين')
+    expect(message).toContain('أول مرة؟ جهّز حسابك')
+    expect(message).not.toContain('إنشاء حساب ولي الأمر')
     expect(message).not.toContain('http') // a teacher uses the app, not a web address
   })
 
