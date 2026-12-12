@@ -435,30 +435,21 @@ export class TrialService {
     return this.dto(moved, standing);
   }
 
-  /**
-   * Cancel a trial. Sales or the Teachers department cancel it, before it happens or when nobody held it, with a
-   * reason. The trial's own teacher can apologise for it before it starts (also with a reason): the trial closes as a
-   * teacher apology, the teacher's time is freed, and the group -- where the trial desk sits -- is told.
-   */
+  /** Jawwid cancels a trial before it happens (or one nobody held). Reason required. A teacher never cancels or apologises for one. */
   async cancel(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
     const { trial, standing } = await this.load(actor, lessonId);
+    if (standing === 'teacher') throw new CommError(CommErrorCode.LESSON_DENIED, 'Sales or the Teachers department cancels a trial');
     const reason = textField(body, 'reason', 1000, true) as string;
     if (trial.outcome !== null) throw stateError('this trial is already closed');
-    const byTeacher = standing === 'teacher';
-    if (byTeacher && Date.now() >= trial.startsAt.getTime()) throw stateError('a teacher apologises for a trial before it starts');
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        const updated = await this.lessons.writer.update(tx, 'trial', trial.id, {
-          outcome: byTeacher ? LessonOutcome.TEACHER_APOLOGY : LessonOutcome.ADMIN_CANCELLED,
-          outcomeNote: reason, outcomeByKind: actor.kind, outcomeBy: actor.actorId, outcomeAt: new Date(),
-        });
+        const updated = await this.lessons.writer.update(tx, 'trial', trial.id, { outcome: LessonOutcome.ADMIN_CANCELLED, outcomeNote: reason, outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: new Date() });
         await cancelReminders(tx, trial.id);
         await this.lessons.emitClosed(tx, updated, false);
-        await this.groups.postCard(tx, trial, actor, CardKind.TRIAL_CANCELLED, byTeacher ? { reason, byTeacher: true } : { reason });
+        await this.groups.postCard(tx, trial, actor, CardKind.TRIAL_CANCELLED, { reason });
         await this.audit.audit(tx, {
-          actorId: actor.actorId, action: byTeacher ? 'trial.teacher_apologised' : 'trial.cancelled', entity: 'lesson', entityId: trial.id,
-          after: { outcome: updated.outcome }, reason,
+          actorId: actor.actorId, action: 'trial.cancelled', entity: 'lesson', entityId: trial.id, after: { outcome: updated.outcome }, reason,
         });
       }),
     );

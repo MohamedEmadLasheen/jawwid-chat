@@ -316,8 +316,7 @@ describe('3. attendance', () => {
 
   it('Sales or the department cancels an open trial with a reason; a teacher cannot', async () => {
     const id = await pastTrial(new Date(Date.now() + 30 * HOUR));
-    // The trial's own teacher may apologise before it starts (trial-stage.spec.ts); another teacher cannot even see it.
-    expect(await code(trials.cancel(s.unrelatedTeacherId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(trials.cancel(s.teacherId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(trials.cancel(salesId, id, {}))).toBe(CommErrorCode.VALIDATION);
     expect(await trials.cancel(salesId, id, { reason: 'prospect asked' })).toMatchObject({ attendance: 'admin_cancelled' });
     expect(await code(trials.cancel(tsupId, id, { reason: 'again' }))).toBe(CommErrorCode.LESSON_STATE);

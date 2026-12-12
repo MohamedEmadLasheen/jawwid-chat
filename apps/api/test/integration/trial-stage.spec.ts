@@ -395,22 +395,19 @@ describe('C. the failure paths', () => {
     await book(salesId, MON, '09:00', {}, 'student_b');
   });
 
-  it('the teacher cancels (apologises) before it starts: their time is freed, the trial desk is told in Arabic; not after the start', async () => {
+  it('a teacher can neither cancel nor apologise for a trial, before or after the start; the trial desk cancels it with a reason', async () => {
     const t = await book(salesId, MON, '09:00');
-    expect(await code(trials.cancel(s.teacherId, t.id, {}))).toBe(CommErrorCode.VALIDATION);
-    // Another teacher can neither see nor cancel it.
+    expect(await code(trials.cancel(s.teacherId, t.id, { reason: 'ظرف طارئ' }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(trials.cancel(s.unrelatedTeacherId, t.id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
-    const cancelled = await trials.cancel(s.teacherId, t.id, { reason: 'ظرف طارئ' });
-    expect(cancelled).toMatchObject({ attendance: 'teacher_apology', outcome: 'cancelled' });
-    expect(closedStarts(await day(MON))).toEqual([]);
-    expect(((await cardsOf()).pop()!.body ?? '')).toContain('↩️ اعتذر المعلم عن الحصة التجريبية — student_a');
-    expect(await g.prisma.auditLog.count({ where: { action: 'trial.teacher_apologised' } })).toBe(1);
-
-    // After the start the teacher can no longer apologise (the trial desk cancels what nobody held).
+    expect(await trials.get(salesId, t.id)).toMatchObject({ outcome: 'upcoming' });
+    expect(closedStarts(await day(MON))).toContain('09:00');
     const late = await book(salesId, MON, '12:00', {}, 'student_c');
     await startIt(late.id);
-    expect(await code(trials.cancel(s.teacherId, late.id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_STATE);
-    expect(await trials.cancel(salesId, late.id, { reason: 'the teacher did not join' })).toMatchObject({ outcome: 'cancelled' });
+    expect(await code(trials.cancel(s.teacherId, late.id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await trials.cancel(salesId, t.id, { reason: 'the family asked' })).toMatchObject({ attendance: 'admin_cancelled', outcome: 'cancelled' });
+    expect(closedStarts(await day(MON))).not.toContain('09:00');
+    expect(((await cardsOf()).pop()!.body ?? '')).toContain('↩️ أُلغيت الحصة التجريبية — student_a');
+    expect(await g.prisma.auditLog.count({ where: { action: 'trial.teacher_apologised' } })).toBe(0);
   });
 
   it('the family does not show: the teacher says so, nothing can be subscribed, it counts as a no-show', async () => {
