@@ -709,6 +709,30 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     await waitFor(() => expect(sent('POST', /\/trials\/new-students\/tr-new\/assign$/)).toEqual([{ supervisorId: 'sup-1', email: 'delta@example.test' }]))
   })
 
+  // The "⋯" on a "not assigned" card was a dead end for the person who assigns: it held only payment and edit,
+  // and on a phone it was squashed besides. It now carries the assignment too, so every road from the card reaches it.
+  it('the "⋯" on a not-assigned card opens the supervisor assignment for whoever may assign', async () => {
+    access({ operations: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: true }))
+    on('GET', /\/org\/structure$/, () => json({ departments: [{ id: 'd-ops', kind: 'operations', displayName: 'Operations', manager: null, backups: [],
+      members: [{ id: 'sup-1', name: 'Supervisor One', role: 'admin', isActive: true, position: 'supervisor', learnerCount: 4 }] }] }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Assign supervisor' }))
+    expect(await screen.findByRole('dialog', { name: /Assign a supervisor/ })).toBeInTheDocument()
+  })
+
+  it('the "⋯" on a not-assigned card does not offer the assignment to someone who may not assign', async () => {
+    access({ sales: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: false }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Edit/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Assign supervisor' })).toBeNull()
+  })
+
   it('the supervisor sees the parent\'s code to relay, and creates the group; Sales can no longer edit the form', async () => {
     access({ operations: true, sales: true })
     const assigned: NewStudentDto = {
