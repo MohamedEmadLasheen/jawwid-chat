@@ -292,22 +292,23 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     expect((dept.json.lessons as Array<{ id: string }>).map((l) => l.id)).toContain(id);
   });
 
-  it('the parent is offered an apology for an upcoming lesson, and may not write a report', async () => {
+  it('the parent is offered no apology and no change of time for an upcoming lesson, and may not write a report', async () => {
     const id = await schedule(3 * 60 * MIN);
     const offered = await http(fam.parent, 'GET', `/conversations/${fam.groupId}/lesson-tickets`);
-    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).filter((t) => t.lessonId === id).map((t) => t.ticket))
-      .toEqual(['apology']);
+    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string | null }>).filter((t) => t.lessonId === id).map((t) => t.ticket))
+      .toEqual([]);
+    expect((offered.json.tickets as Array<{ ticket: string }>).map((t) => t.ticket).filter((t) => /apology|change_lesson_time|request_schedule_change|move/.test(t))).toEqual([]);
     const denied = await http(fam.parent, 'POST', `/lessons/${id}/report`, { covered: 'x' });
     expect(denied.status).toBe(403);
     expect(denied.code).toBe(CommErrorCode.LESSON_DENIED);
-    // PD-70: the parent's apology is a request. The lesson is not touched until supervision approves it.
-    const ok = await http(fam.parent, 'POST', `/lessons/${id}/apology`, { reason: 'travel' });
+    // Owner, 2026-12-12: the parent has no apology to raise -- not even asking. The Teachers department raises it.
+    const refused = await http(fam.parent, 'POST', `/lessons/${id}/apology`, { reason: 'travel' });
+    expect(refused.status).toBe(403);
+    expect(refused.code).toBe(CommErrorCode.LESSON_DENIED);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id } })).outcome).toBeNull();
+    const ok = await http(tsup, 'POST', `/lessons/${id}/apology`, { reason: 'travel' });
     expect(ok.status).toBe(201);
-    expect(ok.json.outcome).toBeNull();
-    expect(ok.json.apologyRequest).toMatchObject({ status: 'pending', side: 'student' });
-    const approved = await http(tsup, 'POST', `/apology-requests/${(ok.json as any).apologyRequest.id}/decide`, { decision: 'approved' });
-    expect(approved.status).toBe(201);
-    expect(approved.json.outcome).toBe('student_apology');
+    expect(ok.json.outcome).toBe('student_apology');
   });
 
   it('T2: no working hours are needed; the parent books the make-up the teacher owes them', async () => {
@@ -317,11 +318,9 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     expect((await http(fam.parent, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
 
     const id = await schedule(5 * 24 * 60 * MIN);
-    // PD-70: the teacher asks; the Teachers department approves; only then is a make-up owed.
-    const asked = await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' });
-    expect(asked.status).toBe(201);
-    expect(asked.json.apologyRequest).toMatchObject({ status: 'pending', side: 'teacher' });
-    expect((await http(tsup, 'POST', `/apology-requests/${(asked.json as any).apologyRequest.id}/decide`, { decision: 'approved' })).status).toBe(201);
+    // Owner, 2026-12-12: the teacher has no apology to raise; the Teachers department raises it, and then a make-up is owed.
+    expect((await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(403);
+    expect((await http(tsup, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(201);
     const offered = await http(fam.parent, 'GET', `/conversations/${fam.groupId}/lesson-tickets`);
     expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(true);
     const slots = await http(fam.parent, 'GET', `/lessons/${id}/makeup-slots`);

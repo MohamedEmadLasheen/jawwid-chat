@@ -64,14 +64,13 @@ void main() {
           unreadCount: unread,
         );
 
-    test('other people\'s chats come LAST, in their own section, whatever their recency', () {
+    test('other people\'s chats sit in the one list by their newest message, like any other chat (no section of their own)', () {
       final sections = ConversationListBuilder.build(
         role: UserRole.sales,
         conversations: [chat('theirs-newest', observed: true, at: DateTime(2026, 12, 9)), chat('mine', at: DateTime(2026, 12, 1))],
       );
-      expect(sections.map((s) => s.key), ['staff', 'observed']);
-      expect(sections.last.conversations.single.id, 'theirs-newest');
-      expect(ChatFeed.build(sections: sections, filter: ChatFilter.all).map((c) => c.id), ['mine', 'theirs-newest']);
+      expect(sections.map((s) => s.key), ['all']);
+      expect(ChatFeed.build(sections: sections, filter: ChatFilter.all).map((c) => c.id), ['theirs-newest', 'mine']);
     });
 
     test('they never count as unread: they are not the viewer\'s to answer', () {

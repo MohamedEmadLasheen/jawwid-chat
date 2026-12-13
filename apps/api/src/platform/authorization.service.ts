@@ -114,8 +114,10 @@ export type LessonAct =
 const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   report: ['teacher'],
   absence: ['teacher', 'manager'],
-  apology: ['family', 'manager', 'supervisor'],
-  teacher_apology: ['teacher', 'manager', 'supervisor'],
+  // Owner, 2026-12-12: the apology -- the student's and the teacher's -- is raised by supervision only. A parent or a teacher
+  // has no apology and no late apology to raise; supervision records a late one as an excuse (`late_excuse`).
+  apology: ['manager', 'supervisor'],
+  teacher_apology: ['manager', 'supervisor'],
   late_excuse: ['manager', 'supervisor'],
   correct_outcome: ['manager', 'supervisor'],
   edit_report: ['teacher', 'manager', 'supervisor'],
@@ -123,7 +125,7 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   manage_enrollment: ['manager', 'supervisor'],
   cancel: ['manager'],
   teacher_no_show: ['manager'],
-  late_apology: ['family'],
+  late_apology: [],
   // PD-70: a parent's or a teacher's apology is a request; supervision (the child's supervisor, the Teachers department, the
   // super admin) approves or rejects it.
   decide_apology_request: ['manager', 'supervisor'],
@@ -135,8 +137,10 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   // PD-31: a teacher may ask for new weekly times too; the Teachers department
   // still decides. Moving ONE lesson is instant for everyone who takes part in
   // it -- the family within its limits (SchedulingService), never a violation.
-  request_schedule_change: ['family', 'teacher'],
-  move_lesson: ['family', 'teacher', 'manager', 'supervisor'],
+  // Owner, 2026-12-12: a parent and a teacher have no "change lesson time" -- neither asking for new weekly times nor moving one
+  // lesson. The Teachers department and the child's supervisor move a lesson; the Teachers department decides schedules.
+  request_schedule_change: [],
+  move_lesson: ['manager', 'supervisor'],
   decide_schedule_change: ['manager'],
   resolve_makeup: ['manager'],
   read_schedule: ['manager', 'supervisor', 'teacher', 'family'],

@@ -35,8 +35,6 @@ class LessonMenu {
 /// The kinds narrowed to one per child, and which end of the dates is "the" one.
 const _oneEach = {
   LessonTicketKind.report: _Pick.latest,
-  LessonTicketKind.teacherApology: _Pick.earliest,
-  LessonTicketKind.apology: _Pick.earliest,
   LessonTicketKind.bookMakeup: _Pick.earliest,
 };
 
@@ -61,15 +59,11 @@ LessonMenu lessonMenu(List<LessonTicket> offered) {
     group.sort(byStart);
     keep.add(_oneEach[kind] == _Pick.latest ? group.last : group.first);
   }
-  // A child still owed a report is asked for it, not offered "I can't teach".
-  final reported = {for (final t in keep) if (t.kind == LessonTicketKind.report) t.learnerId};
   bool shown(LessonTicket t) => switch (t.kind) {
-        LessonTicketKind.teacherApology => keep.contains(t) && !reported.contains(t.learnerId),
-        LessonTicketKind.report || LessonTicketKind.apology || LessonTicketKind.bookMakeup => keep.contains(t),
+        LessonTicketKind.report || LessonTicketKind.bookMakeup => keep.contains(t),
         // PD-15: an absence is reached from inside its lesson's report entry; a teacher
         // is offered one only together with that report.
         LessonTicketKind.absence => !byChild.containsKey((LessonTicketKind.report, t.learnerId)),
-        _ => true,
       };
 
   return LessonMenu(

@@ -1025,26 +1025,12 @@ abstract interface class LessonRepository {
   /// (`reasonCategory`, see excuse_category.dart); [reason] is the free-text note only
   /// staff and the lesson's teacher read. A family's apology before the start may omit
   /// [reason] when it names a [category]; the server decides.
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category});
 
   /// `GET /lessons/:id/makeup-slots`
   Future<MakeupOffer> makeupSlots(String lessonId);
 
   /// `POST /lessons/:id/makeup`
   Future<void> bookMakeup(String lessonId, DateTime startsAt);
-
-  /// `GET /learners/:id/schedule-options` -- PD-31: the current weekly times too.
-  Future<ScheduleOptions> scheduleOptions(String learnerId);
-
-  /// `POST /learners/:id/schedule-change-requests` -- PD-31: [slots] is the FULL new
-  /// weekly set; [effectiveFrom] is 'YYYY-MM-DD' in the teacher's zone.
-  Future<void> requestScheduleChange(String learnerId, List<WeeklyKey> slots, {String? effectiveFrom, String? note});
-
-  /// PD-31: `GET /lessons/:id/move-slots` -- where one lesson may move, or why it cannot.
-  Future<MoveOffer> moveSlots(String lessonId);
-
-  /// PD-31: `POST /lessons/:id/move` -- [startsAt] exactly as offered.
-  Future<void> moveLesson(String lessonId, DateTime startsAt);
 
   /// PD-31: `GET /learners/:id/schedule` -- a child's weekly times.
   Future<ChildSchedule> childSchedule(String learnerId);
@@ -1171,30 +1157,11 @@ class NoLessonRepository implements LessonRepository {
       throw UnsupportedError('no lesson server in this build');
 
   @override
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category}) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
   Future<MakeupOffer> makeupSlots(String lessonId) =>
       throw UnsupportedError('no lesson server in this build');
 
   @override
   Future<void> bookMakeup(String lessonId, DateTime startsAt) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<ScheduleOptions> scheduleOptions(String learnerId) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<void> requestScheduleChange(String learnerId, List<WeeklyKey> slots, {String? effectiveFrom, String? note}) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<MoveOffer> moveSlots(String lessonId) => throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<void> moveLesson(String lessonId, DateTime startsAt) =>
       throw UnsupportedError('no lesson server in this build');
 
   @override

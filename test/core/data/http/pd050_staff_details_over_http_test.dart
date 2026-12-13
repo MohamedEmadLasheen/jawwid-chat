@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/core/data/http/http_lesson_repository.dart';
+import 'package:jawwid_chat/shared/models/lesson.dart';
 import 'package:jawwid_chat/features/lessons/domain/lesson_reason.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/core/network/api_client.dart';
@@ -60,6 +61,7 @@ void main() {
     server.on('GET', '/conversations/c1/lesson-tickets', [
       const Reply.ok({
         'tickets': [
+          // Owner, 2026-12-12: an older server may still name an apology: this build does not believe it, and does not offer it.
           {
             'ticket': 'apology', 'lessonId': 'l1', 'startsAt': '2026-12-12T10:00:00.000Z', 'endsAt': '2026-12-12T10:30:00.000Z',
             'learner': {'id': 'k1', 'name': 'Child'},
@@ -73,10 +75,7 @@ void main() {
       }),
     ]);
     final t = await HttpLessonRepository(client: client()).tickets('c1');
-    expect(t[0].apologyOutlook?.used, 2);
-    expect(t[0].apologyOutlook?.allowance, 2);
-    expect(t[0].apologyOutlook?.willCount, isTrue);
-    expect(t[1].apologyOutlook, isNull);
+    expect(t.map((x) => x.kind), [LessonTicketKind.absence]);
 
     server.on('GET', '/lesson-reasons', [
       const Reply.ok({

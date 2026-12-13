@@ -10,7 +10,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/clock_time.dart';
-import 'change_lesson_time_sheet.dart';
 import 'lesson_ticket_sheet.dart';
 
 /// How far ahead the child's schedule lists lessons.
@@ -53,7 +52,7 @@ class ChildScheduleEntry extends ConsumerWidget {
 }
 
 /// Read-only: the weekly times (by their next start, in the reader's clock) and each
-/// lesson with where it stands. The one action is "Change lesson time".
+/// lesson with where it stands. No action: a parent and a teacher have no "change lesson time" (owner, 2026-12-12).
 class ChildScheduleScreen extends ConsumerWidget {
   const ChildScheduleScreen({super.key, required this.learnerId, this.childName});
 
@@ -65,16 +64,6 @@ class ChildScheduleScreen extends ConsumerWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final async = ref.watch(childScheduleProvider(learnerId));
-
-    Future<void> change() async {
-      final sent = await showChangeLessonTimeSheet(
-        context,
-        LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: learnerId, learnerName: childName ?? ''),
-      );
-      if (!sent || !context.mounted) return;
-      ref.invalidate(childScheduleProvider(learnerId));
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.ticketSent)));
-    }
 
     return Scaffold(
       appBar: AppBar(
@@ -123,15 +112,6 @@ class ChildScheduleScreen extends ConsumerWidget {
                 _Header(text: l10n.childScheduleUpcoming),
                 if (lessons.isEmpty) _Line(text: l10n.childScheduleNoLessons),
                 for (final l in lessons) _LessonRow(lesson: l),
-                Padding(
-                  padding: const EdgeInsets.all(Spacing.spacing5),
-                  child: FilledButton.icon(
-                    key: const ValueKey('child-schedule-change'),
-                    onPressed: change,
-                    icon: const Icon(Icons.edit_calendar_outlined),
-                    label: Text(l10n.ticketChangeLessonTime),
-                  ),
-                ),
               ],
             );
           },
