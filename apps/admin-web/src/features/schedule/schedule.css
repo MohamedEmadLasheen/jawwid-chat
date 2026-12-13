@@ -613,6 +613,12 @@ button.sc-heat--off { cursor: pointer; }
 .sc-page--narrow .sc-range { font-size: var(--fs-lg); }
 .sc-page--narrow .sc-mast__actions { inline-size: 100%; justify-content: space-between; }
 .sc-page--narrow .sc-step { block-size: 44px; }
+/* The desktop's other controls, kept on the phone: figures by teacher and the legend. */
+.sc-page--narrow .sc-mast__actions { flex-wrap: wrap; gap: var(--space-2); }
+.sc-page--narrow .sc-byteacher-toggle { min-block-size: 44px; }
+.sc-page--narrow .sc-help > .btn { min-block-size: 44px; min-inline-size: 44px; }
+.sc-page--narrow .sc-help__panel { position: fixed; inset-inline: var(--space-3); inset-block-start: auto; inset-block-end: 76px; inline-size: auto; max-block-size: 70dvh; }
+.sc-page--narrow .sc-toolbar__end { order: 3; inline-size: 100%; margin-inline-start: 0; padding-inline-start: 0; }
 .sc-page--narrow .sc-step__arrow { inline-size: 44px; }
 .sc-page--narrow .sc-views > button { min-block-size: 38px; }
 .sc-page--narrow .sc-sheet { overflow: visible; }
