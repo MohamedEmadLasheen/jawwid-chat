@@ -431,6 +431,15 @@ describe('on a phone', () => {
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
   })
 
+  // Every button the desktop has is on the phone too: these two were left out below 720px.
+  it('keeps the legend and the figures-by-teacher toggle', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('region', { name: 'Monday 26 October' })
+    expect(screen.getByRole('button', { name: 'Figures by teacher' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'What the shapes mean' }))
+    expect(await screen.findByRole('region', { name: /shapes|legend/i })).toBeInTheDocument()
+  })
+
   it('the filters are in a bottom sheet, one open at a time there too', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     await screen.findByRole('region', { name: 'Monday 26 October' })

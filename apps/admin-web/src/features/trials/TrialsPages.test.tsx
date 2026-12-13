@@ -709,6 +709,54 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     await waitFor(() => expect(sent('POST', /\/trials\/new-students\/tr-new\/assign$/)).toEqual([{ supervisorId: 'sup-1', email: 'delta@example.test' }]))
   })
 
+  // The owner reported that tapping one student on a phone opened another family. It is pinned here the way the
+  // super admin sees it: several families on the board, and the record that opens is the one that was tapped
+  // (its parent, its phone, its e-mail, its children), never the first on the board or a neighbour.
+  it('opens the family that was tapped, with its own contact and children, among several', async () => {
+    access({ operations: true })
+    const family = (id: string, parent: string, phone: string, email: string, child: string): NewStudentDto => ({
+      ...BASE, trialId: id, prospectName: parent, parent: { name: parent, email, phone },
+      children: [{ ...BASE.children[0]!, name: child }],
+    })
+    const a = family('tr-a', 'Jawwid Stripe Test Family', '+971 50 000 0001', 'stripe@example.test', 'Stripe Kid')
+    const b = family('tr-b', 'هبة', '+971 54 471 6883', 'ahdhdhdgj@gmail.com', 'هبة')
+    const c = family('tr-c', 'Another Family', '+971 50 000 0003', 'other@example.test', 'Other Kid')
+    on('GET', /\/trials\/new-students$/, () => json({ students: [a, b, c], canAssign: true }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'هبة' })).closest('article')!
+    await userEvent.click(within(card).getByRole('heading', { name: 'هبة' }))
+    const sheet = await screen.findByRole('dialog', { name: 'هبة' })
+    expect(within(sheet).getByText('+971 54 471 6883')).toBeInTheDocument()
+    expect(within(sheet).getByText('ahdhdhdgj@gmail.com')).toBeInTheDocument()
+    expect(within(sheet).queryByText('stripe@example.test')).toBeNull()
+    expect(within(sheet).queryByText('Jawwid Stripe Test Family')).toBeNull()
+    expect(within(sheet).getByText('هبة', { selector: 'th bdi, th' })).toBeInTheDocument()
+  })
+
+  // The "⋯" on a "not assigned" card was a dead end for the person who assigns: it held only payment and edit,
+  // and on a phone it was squashed besides. It now carries the assignment too, so every road from the card reaches it.
+  it('the "⋯" on a not-assigned card opens the supervisor assignment for whoever may assign', async () => {
+    access({ operations: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: true }))
+    on('GET', /\/org\/structure$/, () => json({ departments: [{ id: 'd-ops', kind: 'operations', displayName: 'Operations', manager: null, backups: [],
+      members: [{ id: 'sup-1', name: 'Supervisor One', role: 'admin', isActive: true, position: 'supervisor', learnerCount: 4 }] }] }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Assign supervisor' }))
+    expect(await screen.findByRole('dialog', { name: /Assign a supervisor/ })).toBeInTheDocument()
+  })
+
+  it('the "⋯" on a not-assigned card does not offer the assignment to someone who may not assign', async () => {
+    access({ sales: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: false }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Edit/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Assign supervisor' })).toBeNull()
+  })
+
   it('the supervisor sees the parent\'s code to relay, and creates the group; Sales can no longer edit the form', async () => {
     access({ operations: true, sales: true })
     const assigned: NewStudentDto = {

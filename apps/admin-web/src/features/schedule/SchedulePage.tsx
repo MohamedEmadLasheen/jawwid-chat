@@ -218,13 +218,11 @@ export function SchedulePage() {
             <div className="page-header__actions sc-mast__actions">
               {narrow && steps}
               {views}
-              {!narrow && (
-                <button type="button" className="btn btn--sm sc-byteacher-toggle" aria-expanded={byTeacher} disabled={(stats.data?.teachers.length ?? 0) === 0} onClick={() => setByTeacher((v) => !v)}>
-                  <Icon name="rows" size={16} />
-                  {tx(S.byTeacher)}
-                </button>
-              )}
-              {!narrow && <LegendHelp supervisors={supervisors} selected={state.lists.supervisorIds} onToggle={toggleSupervisor} />}
+              <button type="button" className="btn btn--sm sc-byteacher-toggle" aria-expanded={byTeacher} disabled={(stats.data?.teachers.length ?? 0) === 0} onClick={() => setByTeacher((v) => !v)}>
+                <Icon name="rows" size={16} />
+                {tx(S.byTeacher)}
+              </button>
+              <LegendHelp supervisors={supervisors} selected={state.lists.supervisorIds} onToggle={toggleSupervisor} />
             </div>
           </div>
         </header>
@@ -249,7 +247,7 @@ export function SchedulePage() {
           )}
           <div className="sc-toolbar__end">
             {/* Figures for what is shown: none when no teacher matches. */}
-            {!narrow && (teachers?.length ?? 0) > 0 && <Figures stats={stats.data} loading={stats.isFetching} />}
+            {(teachers?.length ?? 0) > 0 && <Figures stats={stats.data} loading={stats.isFetching} />}
           </div>
         </div>
         {(mine || stats.data?.lessonFilter) && (
