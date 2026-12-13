@@ -117,6 +117,7 @@ export const SOURCE_LABEL: Record<LedgerRow['source'], Pair> = {
   instalment_plan: { en: 'Instalment plan', ar: 'خطة أقساط' },
   staff: { en: 'Added by staff', ar: 'أضافه الموظف' },
   backfill: { en: 'Carried over (package)', ar: 'منقول (الباقة)' },
+  carried_over: { en: 'Carried over (package)', ar: 'منقول (الباقة)' },
 }
 
 /** "3 months" / "٣ أشهر" -- PD-30 (3) shows it beside the lessons. */

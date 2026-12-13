@@ -13,12 +13,15 @@ import '@/core/theme/portal.css'
 // The design system: tokens and shared components, loaded last (docs/design/admin-rationale.md).
 import '@/core/theme/system.css'
 import { App } from '@/app/App'
+import { RootErrorBoundary } from '@/app/ErrorBoundary'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Root container missing')
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <RootErrorBoundary>
+      <App />
+    </RootErrorBoundary>
   </StrictMode>,
 )
