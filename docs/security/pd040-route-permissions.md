@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-633 routes.
+636 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -147,6 +147,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:conversationId/wallpaper` | chat.use | `communication/api/chat-theme.controller.ts#ChatThemeController.commit` |
 | POST | `/api/v1/conversations/:conversationId/wallpaper/upload` | chat.use | `communication/api/chat-theme.controller.ts#ChatThemeController.upload` |
 | GET | `/api/v1/conversations/:id` | chat.use | `communication/api/conversation.controller.ts#ConversationController.get` |
+| DELETE | `/api/v1/conversations/:id/avatar` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoRemove` |
+| POST | `/api/v1/conversations/:id/avatar` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoCommit` |
+| POST | `/api/v1/conversations/:id/avatar/upload` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoUpload` |
 | GET | `/api/v1/conversations/:id/call-capability` | calls.use | `communication/api/conversation.controller.ts#ConversationController.callCapability` |
 | POST | `/api/v1/conversations/:id/join` | chat.use | `communication/seats/seat.controller.ts#SeatController.join` |
 | PUT | `/api/v1/conversations/:id/labels` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.setLabels` |
