@@ -789,10 +789,11 @@ describe('PD-30 over HTTP', () => {
     await packageInstalment(f.id, child.id, 'Stale', addDays(today(), -1));
     expect((await book(child.id, 12)).code).toBe(CommErrorCode.SUBSCRIPTION_LOCKED);
     // PD-31's move picker asks the same lock (SchedulingService.lockOf), and only while enforced.
-    expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json).toMatchObject({ locked: 'overdue', slots: [] });
+    expect((await http(m.teachersManager.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json).toMatchObject({ locked: 'overdue', slots: [] });
+    expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).status).toBe(403);
     process.env.SUBSCRIPTION_LOCK_ENFORCED = 'off';
     try {
-      expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json.locked).toBeNull();
+      expect((await http(m.teachersManager.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json.locked).toBeNull();
     } finally {
       process.env.SUBSCRIPTION_LOCK_ENFORCED = 'true';
     }

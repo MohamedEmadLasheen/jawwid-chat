@@ -249,6 +249,28 @@ describe('the thread pane before a conversation is chosen', () => {
     expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['Not read yet'])
   })
 
+  it('owner 2026-12-12: no grouping by chat type -- groups and private chats interleave by their newest message, and only the chat that received one moves', async () => {
+    const group = (id: string, title: string, at: string) => conv(id, { type: 'student_group', title, lastActivityAt: at, lastMessage: { seq: '1', type: 'text', text: 'x', systemKind: null, authorKind: 'contact', authorId: 'p', deleted: false, createdAt: at } })
+    const priv = (id: string, title: string, at: string) => conv(id, { type: 'direct', title, lastActivityAt: at, lastMessage: { seq: '1', type: 'text', text: 'x', systemKind: null, authorKind: 'contact', authorId: 'p', deleted: false, createdAt: at } })
+    const rows = [
+      group('g1', 'Group one', '2026-10-14T12:00:00.000Z'),
+      priv('p1', 'Private one', '2026-10-14T11:00:00.000Z'),
+      group('g2', 'Group two', '2026-10-14T10:00:00.000Z'),
+      priv('p2', 'Private two', '2026-10-14T09:00:00.000Z'),
+    ]
+    stubApi(rows)
+    const { unmount } = renderChat()
+    const names = () => [...(document.getElementById('chat-list')?.querySelectorAll('.conv-row__name') ?? [])].map((n) => n.textContent)
+    await waitFor(() => expect(names()).toHaveLength(4))
+    expect(names()).toEqual(['Group one', 'Private one', 'Group two', 'Private two'])
+    unmount()
+    // A message in a private chat lifts that chat alone, above every group.
+    stubApi([rows[0]!, rows[1]!, rows[2]!, priv('p2', 'Private two', '2026-10-14T13:00:00.000Z')])
+    renderChat()
+    await waitFor(() => expect(names()).toHaveLength(4))
+    expect(names()).toEqual(['Private two', 'Group one', 'Private one', 'Group two'])
+  })
+
   it('DEC-26: a new message lifts its chat to the top, whether the chat was read, unread or owed an answer', async () => {
     const rows = ['2026-10-14T10:00:00.000Z', '2026-10-14T09:00:00.000Z', '2026-10-14T08:00:00.000Z']
     stubApi([
@@ -282,17 +304,20 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
     expect(conversationName(mine, 'staff_a', copy)).toBe('Parent One')
   })
 
-  it('is listed in its own section, last, tagged read only, and the tabs do not count it', async () => {
-    stubApi([conv('c1', { title: 'My group', unreadCount: 1 }), { ...OTHERS, unreadCount: 7 }])
+  it('is listed in the one list by its newest message, tagged read only, with no section of its own, and the tabs do not count it', async () => {
+    stubApi([
+      conv('c1', { title: 'My group', unreadCount: 1, lastActivityAt: '2026-10-14T08:00:00.000Z' }),
+      { ...OTHERS, unreadCount: 7, lastActivityAt: '2026-10-14T09:00:00.000Z' },
+    ])
     renderChat()
-    const section = await screen.findByTestId('observed-section')
-    expect(within(section).getByText('QA Supervisor ↔ QA Parent')).toBeInTheDocument()
-    expect(within(section).getByTestId('observed-tag')).toHaveTextContent('Read only')
-    expect(within(section).getByRole('heading')).toHaveTextContent("Other people's private chats (read only)")
-    // It never leaks into the viewer's own list or counts.
-    expect(screen.getAllByText('My group').length).toBeGreaterThan(0)
-    // The Unread tab counts MY unread chat only (1), not the other people's chat with 7 unread messages.
+    await screen.findAllByText('QA Supervisor ↔ QA Parent')
     const list = document.getElementById('chat-list')!
+    expect(screen.queryByTestId('observed-section')).not.toBeInTheDocument()
+    expect(within(list).queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+    // The newer chat leads, whether or not the viewer only reads it.
+    expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['QA Supervisor ↔ QA Parent', 'My group'])
+    expect(within(list).getByTestId('observed-tag')).toHaveTextContent('Read only')
+    // The Unread tab counts MY unread chat only (1), not the other people's chat with 7 unread messages.
     expect(within(list).getByRole('button', { name: /^Unread/ })).toHaveTextContent(/1/)
     expect(within(list).getByRole('button', { name: /^Unread/ })).not.toHaveTextContent(/7/)
   })

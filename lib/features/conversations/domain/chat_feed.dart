@@ -23,14 +23,11 @@ enum ChatFilter {
   starred,
 }
 
-/// Turns the sectioned list the controller produces into the flat, familiar feed a
+/// Takes the list the controller produces (one section, already ordered) as the flat, familiar feed a
 /// messaging app shows, then applies the active filter and search.
 ///
-/// Flattening rather than re-sorting deliberately preserves the ordering
-/// [ConversationListBuilder] already establishes and that `conversation_list_test.dart`
-/// pins down: the family's Jawwid thread first, then each child by that child's most recent
-/// activity, then staff — with pinned rows ahead of the rest inside each group. That order
-/// already reads the way a chat list should, so this adds no ordering opinion of its own.
+/// Flattening rather than re-sorting keeps the one order [ConversationListBuilder] establishes: pinned chats first, then
+/// every chat by its newest message, with no grouping by kind.
 abstract final class ChatFeed {
   static List<Conversation> build({
     required List<ConversationSection> sections,

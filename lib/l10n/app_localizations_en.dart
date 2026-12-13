@@ -1223,15 +1223,6 @@ class L10nEn extends L10n {
   String get ticketAbsence => 'Student absent';
 
   @override
-  String get ticketApology => 'Apologise for the lesson';
-
-  @override
-  String get ticketTeacherApology => 'I can\'t teach this lesson';
-
-  @override
-  String get ticketLateApology => 'Late apology (emergency)';
-
-  @override
   String ticketLessonAt(String when) {
     return 'Lesson of $when';
   }
@@ -1249,19 +1240,8 @@ class L10nEn extends L10n {
   String get reportNoteLabel => 'Note (optional)';
 
   @override
-  String get ticketReasonLabel => 'Reason';
-
-  @override
   String get ticketAbsenceHint =>
       'No apology was received and the lesson time has passed.';
-
-  @override
-  String get ticketLateApologyHint =>
-      'A supervisor will review it. Until then the lesson counts as an absence.';
-
-  @override
-  String get ticketTeacherApologyHint =>
-      'A make-up lesson will be arranged with the family.';
 
   @override
   String get ticketSubmit => 'Send';
@@ -1330,12 +1310,6 @@ class L10nEn extends L10n {
   String get cardReason => 'Reason';
 
   @override
-  String get ticketCategoryLabel => 'Reason (shown in the group)';
-
-  @override
-  String get ticketCategoryStaffLabel => 'Reason (staff and the teacher only)';
-
-  @override
   String get cardMakeupLesson => 'Make-up lesson';
 
   @override
@@ -1367,19 +1341,7 @@ class L10nEn extends L10n {
   String get excuseCategoryOther => 'Other';
 
   @override
-  String get ticketFamilyNoteOptional =>
-      'Note for the teacher and staff (optional)';
-
-  @override
-  String get ticketFamilyDetails => 'Details for the teacher and staff';
-
-  @override
   String get ticketBookMakeup => 'Book the make-up lesson';
-
-  @override
-  String ticketFor(String name) {
-    return 'For $name';
-  }
 
   @override
   String get makeupPickDay => 'Choose a day';
@@ -1400,15 +1362,8 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get scheduleChangeHint =>
-      'The supervision team will confirm the change.';
-
-  @override
   String get scheduleChangeNoOptions =>
       'There are no other free times right now.';
-
-  @override
-  String get scheduleChangeSend => 'Send request';
 
   @override
   String get ticketLoadFailed =>
@@ -3962,9 +3917,6 @@ class L10nEn extends L10n {
   String get reportPickerEmpty => 'No published items match.';
 
   @override
-  String get ticketChangeLessonTime => 'Change lesson time';
-
-  @override
   String get slotsMorning => 'Morning';
 
   @override
@@ -3996,127 +3948,12 @@ class L10nEn extends L10n {
   String get slotsNone => 'No free times right now.';
 
   @override
-  String get changeTimeOnce => 'This lesson only';
-
-  @override
-  String get changeTimeOnceHint => 'Move one lesson to another free time';
-
-  @override
-  String get changeTimeWeekly => 'Every week';
-
-  @override
-  String get changeTimeWeeklyHint => 'Change the regular weekly times';
-
-  @override
-  String get changeTimePickLesson => 'Which lesson?';
-
-  @override
-  String get changeTimeNoLessons =>
-      'No upcoming lessons in the next four weeks.';
-
-  @override
-  String changeTimeCurrent(String when) {
-    return 'Now: $when';
-  }
-
-  @override
   String changeTimeSummary(String from, String to) {
     return '$from → $to';
   }
 
   @override
-  String get changeTimeConfirm => 'Confirm';
-
-  @override
-  String changeTimeMovesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count moves left this month',
-      one: '1 move left this month',
-      zero: 'No moves left this month',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get changeTimeTaken =>
-      'That time was just taken. Please choose another.';
-
-  @override
-  String get moveRefusedStarted => 'This lesson has already started.';
-
-  @override
-  String get moveRefusedNotMovable => 'This lesson can\'t be moved.';
-
-  @override
-  String get moveRefusedAlreadyMoved =>
-      'This lesson has already been moved once.';
-
-  @override
-  String get moveRefusedMonthlyLimit =>
-      'This month\'s limit of moves for this child has been reached.';
-
-  @override
-  String get moveRefusedTooLate =>
-      'It\'s too close to the start to move this lesson.';
-
-  @override
-  String get weeklyCurrentTitle => 'Current weekly times';
-
-  @override
   String get weeklyNoCurrent => 'No weekly times yet.';
-
-  @override
-  String get weeklyChange => 'Change';
-
-  @override
-  String get weeklyRemove => 'Remove';
-
-  @override
-  String get weeklyUndo => 'Undo';
-
-  @override
-  String get weeklyAdd => 'Add a time';
-
-  @override
-  String weeklyPickReplacement(String when) {
-    return 'New time instead of $when';
-  }
-
-  @override
-  String get weeklyPickAdded => 'Choose a time to add';
-
-  @override
-  String get weeklyWillStop => 'Will stop';
-
-  @override
-  String get weeklyFrom => 'From';
-
-  @override
-  String weeklySummaryFrom(String date) {
-    return 'From $date';
-  }
-
-  @override
-  String weeklySummaryAdded(String when) {
-    return 'Add $when';
-  }
-
-  @override
-  String weeklySummaryRemoved(String when) {
-    return 'Stop $when';
-  }
-
-  @override
-  String weeklySummaryUnchanged(String when) {
-    return '$when unchanged';
-  }
-
-  @override
-  String weeklySummarySkipped(String date) {
-    return '$date will be skipped';
-  }
 
   @override
   String get childScheduleTitle => 'Schedule';
@@ -5758,16 +5595,6 @@ class L10nEn extends L10n {
   String get pushIssueOpenSettings => 'Open settings';
 
   @override
-  String apologyOutlookPosition(String n, String max) {
-    return 'This would be apology $n of $max this month. The lesson can be made up.';
-  }
-
-  @override
-  String apologyOutlookLast(String n, String max) {
-    return 'This is the last apology this month that can be made up ($n of $max). A later one counts the lesson.';
-  }
-
-  @override
   String get cardApologyRequestTitle => 'Apology request';
 
   @override
@@ -5802,36 +5629,12 @@ class L10nEn extends L10n {
   String get apologyRequestRejected => 'The request was rejected';
 
   @override
-  String get apologyRequestSentTitle => 'Request sent';
-
-  @override
-  String get apologyRequestSentBody =>
-      'Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.';
-
-  @override
-  String get apologyRequestHint =>
-      'This is a request. Nothing is counted until supervision approves it.';
-
-  @override
-  String get apologyRequestDone => 'Done';
-
-  @override
   String get cardCountedNoMakeup =>
       'This lesson counts toward the package and will not be made up.';
 
   @override
-  String apologyRequestWarning(String max) {
-    return 'Warning: all $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
-  }
-
-  @override
   String apologyRequestApproveWarning(String n, String max) {
     return 'Approving this makes it apology $n of $max: the lesson counts toward the package and will not be made up.';
-  }
-
-  @override
-  String apologyOutlookWillCount(String max) {
-    return 'All $max apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.';
   }
 
   @override

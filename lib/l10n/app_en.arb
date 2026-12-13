@@ -788,9 +788,6 @@
   "scheduleLessonNoActions": "Nothing to do for this lesson now.",
   "scheduleLessonLoadFailed": "Couldn't load this lesson. Try again.",
   "ticketAbsence": "Student absent",
-  "ticketApology": "Apologise for the lesson",
-  "ticketTeacherApology": "I can't teach this lesson",
-  "ticketLateApology": "Late apology (emergency)",
   "ticketLessonAt": "Lesson of {when}",
   "@ticketLessonAt": {
     "description": "Subtitle naming which lesson a ticket is for.",
@@ -804,10 +801,7 @@
   "reportHomeworkLabel": "Homework (optional)",
   "reportRatingLabel": "Rating (optional)",
   "reportNoteLabel": "Note (optional)",
-  "ticketReasonLabel": "Reason",
   "ticketAbsenceHint": "No apology was received and the lesson time has passed.",
-  "ticketLateApologyHint": "A supervisor will review it. Until then the lesson counts as an absence.",
-  "ticketTeacherApologyHint": "A make-up lesson will be arranged with the family.",
   "ticketSubmit": "Send",
   "ticketSent": "Sent",
   "ticketFailed": "Couldn't send. Please try again.",
@@ -829,10 +823,6 @@
   "cardRating": "Rating",
   "cardNote": "Note",
   "cardReason": "Reason",
-  "ticketCategoryLabel": "Reason (shown in the group)",
-  "@ticketCategoryLabel": {"description": "PD-50: label above the excuse reason category chips; the category is shown on the group card, the note is not."},
-  "ticketCategoryStaffLabel": "Reason (staff and the teacher only)",
-  "@ticketCategoryStaffLabel": {"description": "PD-50: label above the reason category chips on the teacher's own apology; a teacher's reason, its category included, is never shown to the family."},
   "cardMakeupLesson": "Make-up lesson",
   "@cardMakeupLesson": {"description": "Lesson card row label: the booked make-up lesson's day, date and time follow (on the make-up card and on the excuse card it replaces)."},
   "cardMakeupInsteadOf": "Instead of the lesson on",
@@ -849,20 +839,7 @@
   "excuseCategoryExams": "Exams",
   "excuseCategoryEmergency": "An emergency",
   "excuseCategoryOther": "Other",
-  "ticketFamilyNoteOptional": "Note for the teacher and staff (optional)",
-  "@ticketFamilyNoteOptional": {"description": "PD-50: the optional free-text note on a family's apology before the lesson; only the teacher and staff read it, never the family group card."},
-  "ticketFamilyDetails": "Details for the teacher and staff",
-  "@ticketFamilyDetails": {"description": "PD-50: the required free-text details on a family's late apology; only the teacher and staff read them."},
   "ticketBookMakeup": "Book the make-up lesson",
-  "ticketFor": "For {name}",
-  "@ticketFor": {
-    "description": "Subtitle naming the child a ticket is about.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "makeupPickDay": "Choose a day",
   "makeupPickTime": "Choose a time",
   "makeupNoSlots": "No free times in the next two weeks. The supervision team will arrange the make-up.",
@@ -876,9 +853,7 @@
       }
     }
   },
-  "scheduleChangeHint": "The supervision team will confirm the change.",
   "scheduleChangeNoOptions": "There are no other free times right now.",
-  "scheduleChangeSend": "Send request",
   "ticketLoadFailed": "Couldn't load the free times. Please try again.",
   "cardMakeupBookedTitle": "Make-up lesson booked",
   "cardMakeupResolvedTitle": "Missed lesson resolved",
@@ -2620,10 +2595,6 @@
   "@reportPickerEmpty": {
     "description": "PD-29 item picker."
   },
-  "ticketChangeLessonTime": "Change lesson time",
-  "@ticketChangeLessonTime": {
-    "description": "PD-31: the per-child ticket under + and the schedule button."
-  },
   "slotsMorning": "Morning",
   "@slotsMorning": {
     "description": "PD-31 slot picker: times before 12:00."
@@ -2662,39 +2633,6 @@
   "@slotsNone": {
     "description": "PD-31 slot picker: nothing to offer."
   },
-  "changeTimeOnce": "This lesson only",
-  "@changeTimeOnce": {
-    "description": "PD-31: first choice of Change lesson time."
-  },
-  "changeTimeOnceHint": "Move one lesson to another free time",
-  "@changeTimeOnceHint": {
-    "description": "PD-31: under This lesson only."
-  },
-  "changeTimeWeekly": "Every week",
-  "@changeTimeWeekly": {
-    "description": "PD-31: second choice of Change lesson time."
-  },
-  "changeTimeWeeklyHint": "Change the regular weekly times",
-  "@changeTimeWeeklyHint": {
-    "description": "PD-31: under Every week."
-  },
-  "changeTimePickLesson": "Which lesson?",
-  "@changeTimePickLesson": {
-    "description": "PD-31: above the child's upcoming lessons."
-  },
-  "changeTimeNoLessons": "No upcoming lessons in the next four weeks.",
-  "@changeTimeNoLessons": {
-    "description": "PD-31: nothing to move."
-  },
-  "changeTimeCurrent": "Now: {when}",
-  "@changeTimeCurrent": {
-    "description": "PD-31: the lesson being moved.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "changeTimeSummary": "{from} → {to}",
   "@changeTimeSummary": {
     "description": "PD-31: a time before and after a change.",
@@ -2707,132 +2645,9 @@
       }
     }
   },
-  "changeTimeConfirm": "Confirm",
-  "@changeTimeConfirm": {
-    "description": "PD-31: moves the lesson."
-  },
-  "changeTimeMovesLeft": "{count, plural, =0{No moves left this month} =1{1 move left this month} other{{count} moves left this month}}",
-  "@changeTimeMovesLeft": {
-    "description": "PD-31: how many lesson moves the family has left for this child this month.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "changeTimeTaken": "That time was just taken. Please choose another.",
-  "@changeTimeTaken": {
-    "description": "PD-31: a move refused because the time stopped being free."
-  },
-  "moveRefusedStarted": "This lesson has already started.",
-  "@moveRefusedStarted": {
-    "description": "PD-31 refusal: started."
-  },
-  "moveRefusedNotMovable": "This lesson can't be moved.",
-  "@moveRefusedNotMovable": {
-    "description": "PD-31 refusal: not_movable."
-  },
-  "moveRefusedAlreadyMoved": "This lesson has already been moved once.",
-  "@moveRefusedAlreadyMoved": {
-    "description": "PD-31 refusal: family_already_moved."
-  },
-  "moveRefusedMonthlyLimit": "This month's limit of moves for this child has been reached.",
-  "@moveRefusedMonthlyLimit": {
-    "description": "PD-31 refusal: family_monthly_limit."
-  },
-  "moveRefusedTooLate": "It's too close to the start to move this lesson.",
-  "@moveRefusedTooLate": {
-    "description": "PD-31 refusal: too_late."
-  },
-  "weeklyCurrentTitle": "Current weekly times",
-  "@weeklyCurrentTitle": {
-    "description": "PD-31: above the weekly time cards."
-  },
   "weeklyNoCurrent": "No weekly times yet.",
   "@weeklyNoCurrent": {
     "description": "PD-31: the child has no regular times."
-  },
-  "weeklyChange": "Change",
-  "@weeklyChange": {
-    "description": "PD-31: replace one weekly time."
-  },
-  "weeklyRemove": "Remove",
-  "@weeklyRemove": {
-    "description": "PD-31: stop one weekly time."
-  },
-  "weeklyUndo": "Undo",
-  "@weeklyUndo": {
-    "description": "PD-31: undo a change to one weekly time."
-  },
-  "weeklyAdd": "Add a time",
-  "@weeklyAdd": {
-    "description": "PD-31: add a weekly time."
-  },
-  "weeklyPickReplacement": "New time instead of {when}",
-  "@weeklyPickReplacement": {
-    "description": "PD-31: above the picker when replacing a weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklyPickAdded": "Choose a time to add",
-  "@weeklyPickAdded": {
-    "description": "PD-31: above the picker when adding a weekly time."
-  },
-  "weeklyWillStop": "Will stop",
-  "@weeklyWillStop": {
-    "description": "PD-31: a removed weekly time."
-  },
-  "weeklyFrom": "From",
-  "@weeklyFrom": {
-    "description": "PD-31: when the new weekly times start."
-  },
-  "weeklySummaryFrom": "From {date}",
-  "@weeklySummaryFrom": {
-    "description": "PD-31 summary: the first date of the change.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryAdded": "Add {when}",
-  "@weeklySummaryAdded": {
-    "description": "PD-31 summary: an added weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryRemoved": "Stop {when}",
-  "@weeklySummaryRemoved": {
-    "description": "PD-31 summary: a removed weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryUnchanged": "{when} unchanged",
-  "@weeklySummaryUnchanged": {
-    "description": "PD-31 summary: a weekly time kept.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummarySkipped": "{date} will be skipped",
-  "@weeklySummarySkipped": {
-    "description": "PD-31 summary: a week the teacher already teaches at the new time.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
   },
   "childScheduleTitle": "Schedule",
   "@childScheduleTitle": {
@@ -3774,10 +3589,6 @@
   "pushIssueCallChannelMuted": "The Jawwid call ring is switched off in Settings, so calls will not ring.",
   "pushIssueCallChannelLowered": "The Jawwid call ring is turned down in Settings, so calls will arrive quietly.",
   "pushIssueOpenSettings": "Open settings",
-  "apologyOutlookPosition": "This would be apology {n} of {max} this month. The lesson can be made up.",
-  "@apologyOutlookPosition": {"description": "PD-68: on the family's apology sheet, before it is sent: which apology of the month this would be, and that the lesson can be made up.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
-  "apologyOutlookLast": "This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.",
-  "@apologyOutlookLast": {"description": "PD-68: the last apology of the month the allowance makes up; any later one counts the lesson.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
   "cardApologyRequestTitle": "Apology request",
   "@cardApologyRequestTitle": {"description": "PD-70: apology request card / status / sheet wording."},
   "cardApologyRequestTeacherTitle": "The teacher asked to be excused",
@@ -3800,22 +3611,10 @@
   "@apologyRequestApproved": {"description": "PD-70: apology request card / status / sheet wording."},
   "apologyRequestRejected": "The request was rejected",
   "@apologyRequestRejected": {"description": "PD-70: apology request card / status / sheet wording."},
-  "apologyRequestSentTitle": "Request sent",
-  "@apologyRequestSentTitle": {"description": "PD-70: apology request card / status / sheet wording."},
-  "apologyRequestSentBody": "Supervision will review it. Nothing is counted and no make-up lesson is created until they approve it.",
-  "@apologyRequestSentBody": {"description": "PD-70: apology request card / status / sheet wording."},
-  "apologyRequestHint": "This is a request. Nothing is counted until supervision approves it.",
-  "@apologyRequestHint": {"description": "PD-70: apology request card / status / sheet wording."},
-  "apologyRequestDone": "Done",
-  "@apologyRequestDone": {"description": "PD-70: apology request card / status / sheet wording."},
   "cardCountedNoMakeup": "This lesson counts toward the package and will not be made up.",
   "@cardCountedNoMakeup": {"description": "PD-70: apology request card / status / sheet wording."},
-  "apologyRequestWarning": "Warning: all {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.",
-  "@apologyRequestWarning": {"description": "PD-70: apology request warning.", "placeholders": {"max": {"type": "String"}}},
   "apologyRequestApproveWarning": "Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.",
   "@apologyRequestApproveWarning": {"description": "PD-70: apology request warning.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
-  "apologyOutlookWillCount": "All {max} apologies this month are used. If supervision approves this request, the lesson is taken from the package and will not be made up.",
-  "@apologyOutlookWillCount": {"description": "PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.", "placeholders": {"max": {"type": "String"}}},
   "reasonsLoadFailed": "The reasons could not be loaded.",
   "@reasonsLoadFailed": {"description": "PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet."},
   "ticketAbsenceReasonOptional": "Reason (optional)",

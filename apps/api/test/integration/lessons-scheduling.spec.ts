@@ -177,7 +177,7 @@ describe('3. the make-up a family books', () => {
     const made = await g.prisma.lesson.findUniqueOrThrow({ where: { id: booked.id } });
     expect(made.createdByKind).toBe('contact');
     // PD-46 / CHATSCHED-001: the family first heard of the lesson itself, when it was added.
-    expect((await cards()).map((c) => c.card?.kind)).toEqual(['lesson_scheduled', 'lesson_apology_requested', 'lesson_teacher_apology', 'lesson_makeup_booked']); // PD-70: the teacher's apology was a request first
+    expect((await cards()).map((c) => c.card?.kind)).toEqual(['lesson_scheduled', 'lesson_teacher_apology', 'lesson_makeup_booked']); // 2026-12-12: the supervisor raises it directly
 
     // Once replaced, nothing more is owed.
     expect(await code(scheduling.bookMakeup(s.parentId, id, { startsAt: after.slots[30] }))).toBe(CommErrorCode.LESSON_STATE);
@@ -248,8 +248,8 @@ describe('4. the make-up follow-up', () => {
   });
 });
 
-describe('5. a family asks for new regular times', () => {
-  it('offers only free times, files one request, and an approval moves the schedule in one step', async () => {
+describe('5. new regular times: the supervisor sets them; a family and a teacher cannot ask', () => {
+  it('offers only free times, refuses every request, and the supervisor moves the schedule in one step', async () => {
     await openAllWeek();
     const wd = await weekdayIn(2);
     await scheduling.setSchedule(tsupId, siblingId, { slots: [{ weekday: wd, start: '17:00', durationMinutes: 30 }] });
@@ -262,30 +262,21 @@ describe('5. a family asks for new regular times', () => {
     expect(starts).toContain('18:00'); // their own current time stays offered
     expect(starts).toContain('19:00');
 
-    expect((await lessons.ticketsFor(s.parentId, groupId)).tickets.some((t) => t.ticket === 'request_schedule_change')).toBe(true);
-    expect(await code(scheduling.requestScheduleChange(s.parentId, s.learnerId, { slots: [{ weekday: wd, start: '17:00' }] })))
-      .toBe(CommErrorCode.LESSON_STATE);
-    // PD-31: the child's teacher may ask too (pd031-scheduling.spec.ts); another teacher may not.
-    expect(await code(scheduling.requestScheduleChange(s.unrelatedTeacherId, s.learnerId, { slots: [{ weekday: wd, start: '19:00' }] })))
-      .toBe(CommErrorCode.LESSON_NOT_FOUND);
-    const req = await scheduling.requestScheduleChange(s.parentId, s.learnerId, { slots: [{ weekday: wd, start: '19:00' }], note: 'school ends later' });
-    expect(req.status).toBe('pending');
-    expect(await code(scheduling.requestScheduleChange(s.parentId, s.learnerId, { slots: [{ weekday: wd, start: '19:30' }] })))
-      .toBe(CommErrorCode.LESSON_STATE);
-    expect((await lessons.ticketsFor(s.parentId, groupId)).tickets.some((t) => t.ticket === 'request_schedule_change')).toBe(false);
-    expect((await lessons.needsAction(tsupId)).scheduleRequests.map((r) => r.id)).toEqual([req.id]);
+    // 2026-12-12: no ticket and no request for the family or any teacher; the supervisor sets the times (setSchedule).
+    for (const who of [s.parentId, s.teacherId, s.unrelatedTeacherId]) {
+      if (who !== s.unrelatedTeacherId) expect((await lessons.ticketsFor(who, groupId)).tickets.some((t) => t.ticket === 'request_schedule_change')).toBe(false);
+      expect([CommErrorCode.LESSON_DENIED, CommErrorCode.LESSON_NOT_FOUND]).toContain(
+        await code(scheduling.requestScheduleChange(who, s.learnerId, { slots: [{ weekday: wd, start: '19:00' }], note: 'school ends later' })),
+      );
+    }
+    expect((await lessons.needsAction(tsupId)).scheduleRequests).toEqual([]);
 
-    expect(await code(scheduling.decideScheduleChange(s.ownerId, req.id, { decision: 'approved' }))).toBe(CommErrorCode.LESSON_DENIED);
-    await scheduling.decideScheduleChange(tsupId, req.id, { decision: 'approved', note: 'fine' });
-
+    await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '19:00', durationMinutes: 30 }] });
     const now = (await scheduling.schedule(s.parentId, s.learnerId));
     expect(now.slots.map((x) => x.start)).toEqual(['19:00']);
     expect(now.pendingRequest).toBeNull();
     const moved = await g.prisma.lesson.findMany({ where: { id: { in: oldLessons.map((l) => l.id) } } });
     expect(moved.every((l) => l.outcome === 'rescheduled')).toBe(true);
-    const fresh = await g.prisma.lesson.findMany({ where: { learnerId: s.learnerId, outcome: null } });
-    expect(fresh.length).toBeGreaterThanOrEqual(4);
-    expect((await cards()).map((c) => c.card?.kind)).toEqual(['schedule_change_requested', 'schedule_change_decided']);
   });
 });
 

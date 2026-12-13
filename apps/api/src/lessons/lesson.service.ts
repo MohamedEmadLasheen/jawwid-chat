@@ -884,9 +884,9 @@ export class LessonService {
    */
   async apology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
-    // PD-70: a parent can only ASK. The request changes nothing until supervision approves it.
+    // Owner, 2026-12-12: the apology is raised by supervision only. A parent or a teacher has no apology to raise: refused first.
     const first = await this.load(actor, lessonId);
-    if (first.standing === 'family') return this.requestApology(actor, first.lesson, first.standing, 'student', body);
+    this.requireAct(actor, first.standing, 'apology');
     const code = reasonCodeField(body);
     const reason = textField(body, 'reason', MAX_TEXT, false);
     const category = await this.reasons.pickOptional('absence', 'student', code, { field: 'reasonCategory', text: reason });
@@ -931,11 +931,11 @@ export class LessonService {
    */
   async teacherApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
+    // Owner, 2026-12-12: the apology is raised by supervision only. A teacher has none to raise: refused first.
+    const first = await this.load(actor, lessonId);
+    this.requireAct(actor, first.standing, 'teacher_apology');
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
     const category = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: reason });
-    // PD-70: a teacher can only ASK. The request changes nothing until supervision approves it.
-    const first = await this.load(actor, lessonId);
-    if (first.standing === 'teacher') return this.requestApology(actor, first.lesson, first.standing, 'teacher', body, reason, category);
     return this.closeAsTeacherApology(actorId, lessonId, reason, category, null);
   }
 
@@ -955,77 +955,6 @@ export class LessonService {
   // ------------------------------------------------------------------
   // PD-70: an apology from a parent or a teacher is a request supervision performs.
   // ------------------------------------------------------------------
-
-  /**
-   * File the request. It writes ONE row and posts ONE card: no outcome on the lesson, so no apology count, no make-up owed and no
-   * counting warning is produced by it. What the requester is shown now -- whether approval would make this the apology that
-   * counts -- is read first (chat.apology_outlook, which includes the child's other waiting requests) and kept on the row.
-   */
-  private async requestApology(
-    actor: Actor,
-    lesson: LessonWithRelations,
-    standing: LessonStanding,
-    side: 'student' | 'teacher',
-    body: Record<string, unknown>,
-    teacherReason?: string,
-    teacherCategory?: ReasonRef | null,
-  ) {
-    this.requireAct(actor, standing, side === 'student' ? 'apology' : 'teacher_apology');
-    let reason: string | null;
-    let category: ReasonRef | null;
-    if (side === 'student') {
-      const code = reasonCodeField(body);
-      reason = textField(body, 'reason', MAX_TEXT, code === null);
-      category = await this.reasons.pickOptional('absence', 'student', code, { field: 'reasonCategory', text: reason });
-    } else {
-      reason = teacherReason ?? null;
-      category = teacherCategory ?? null;
-    }
-    if (lesson.outcome !== null) throw stateError('this lesson is already closed');
-    if (new Date() >= lesson.startsAt) {
-      throw stateError(
-        side === 'student'
-          ? 'the lesson has started: file a late apology instead'
-          : 'the lesson has started: a missed lesson is recorded by the Teachers department',
-      );
-    }
-    const waiting = await this.prisma.apologyRequest.findFirst({ where: { lessonId: lesson.id, status: 'pending' }, select: { id: true } });
-    if (waiting) throw stateError('an apology request for this lesson is already waiting for supervision');
-    const outlook = side === 'student' ? await this.apologyOutlook(lesson.id) : null;
-    const lang = await this.languageOf(lesson);
-    await this.write(() =>
-      this.prisma.$transaction(async (tx) => {
-        const request = await tx.apologyRequest.create({
-          data: {
-            organizationId: lesson.organizationId,
-            lessonId: lesson.id,
-            side,
-            requestedByKind: actor.kind,
-            requestedBy: actor.actorId,
-            reasonCode: category?.code ?? null,
-            reasonNote: reason,
-            warnedUsed: outlook?.used ?? null,
-            warnedAllowance: outlook?.allowance ?? null,
-            warnedWillCount: outlook?.willCount ?? null,
-          },
-        });
-        await this.postCard(
-          tx, lesson, actor, CardKind.LESSON_APOLOGY_REQUESTED,
-          {
-            ...this.cardBase(lesson), requestId: request.id, side, status: 'pending',
-            // The family's own category (or words) are the family's; a teacher's reason is staff data and never on the card.
-            ...(side === 'student' ? excuseOnCard(category, reason) : {}),
-          },
-          lang,
-        );
-        await this.audit.audit(tx, {
-          actorId: actor.actorId, action: 'lesson.apology_requested', entity: 'lesson', entityId: lesson.id,
-          after: { requestId: request.id, side, willCount: outlook?.willCount ?? null }, reason: reason ?? 'apology requested',
-        });
-      }),
-    );
-    return this.get(actor.actorId, lesson.id);
-  }
 
   /**
    * Supervision answers a request. `approved` writes the apology exactly as a supervisor's own apology is written (so it is the
@@ -1259,11 +1188,12 @@ export class LessonService {
    * until a supervisor excuses it.
    */
   async lateApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
-    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const category = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
+    // Owner, 2026-12-12: nobody has the late apology now (a parent never did again; supervision excuses through `late_excuse`).
     this.requireAct(actor, standing, 'late_apology');
+    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
+    const category = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     const now = new Date();
     if (now < lesson.startsAt) throw stateError('the lesson has not started: send an apology instead');
     if (now.getTime() > lesson.startsAt.getTime() + LATE_APOLOGY_HOURS * 3_600_000) {

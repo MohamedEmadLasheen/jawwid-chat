@@ -132,7 +132,7 @@ beforeEach(async () => {
 });
 
 describe('1. the supervisor\'s excuse cards', () => {
-  it('each role sees its own cards under "+": the supervisor the excuses, the teacher the report, the family its apologies', async () => {
+  it('each role sees its own cards under "+": the supervisor the excuses, the teacher the report, the family and the teacher no apology (2026-12-12)', async () => {
     const future = await lesson(3 * HOUR);
     const started = await lesson(-HOUR);
     const kinds = async (actor: string, id: string) =>
@@ -140,10 +140,10 @@ describe('1. the supervisor\'s excuse cards', () => {
 
     expect(await kinds(s.ownerId, future)).toEqual(['apology', 'teacher_apology']);
     expect(await kinds(s.ownerId, started)).toEqual(['late_excuse']);
-    expect(await kinds(s.teacherId, future)).toEqual(['teacher_apology']);
+    expect(await kinds(s.teacherId, future)).toEqual([]);
     expect(await kinds(s.teacherId, started)).toEqual(['absence', 'report']);
-    expect(await kinds(s.parentId, future)).toEqual(['apology']);
-    expect(await kinds(s.parentId, started)).toEqual(['late_apology']);
+    expect(await kinds(s.parentId, future)).toEqual([]);
+    expect(await kinds(s.parentId, started)).toEqual([]);
   });
 
   it('an excuse before the start: no reason asked, the card says the learner will not attend, a make-up is owed', async () => {
@@ -156,8 +156,8 @@ describe('1. the supervisor\'s excuse cards', () => {
     expect(card.card?.payload).toMatchObject({ timing: 'before_start', makeupOwed: true });
     expect(card.card?.payload).not.toHaveProperty('reason');
     expect(card.authorType).toBe('staff');
-    // A parent still must say why.
-    expect(await code(asked(lessons, s.ownerId).apology(s.parentId, await lesson(5 * HOUR), {}))).toBe(CommErrorCode.VALIDATION);
+    // A parent no longer files one (2026-12-12).
+    expect(await code(lessons.apology(s.parentId, await lesson(5 * HOUR), { reason: 'x', category: 'illness' }))).toBe(CommErrorCode.LESSON_DENIED);
   });
 
   it('an excuse after the start is excused at once, and its reason stays with staff', async () => {
@@ -192,13 +192,12 @@ describe('1. the supervisor\'s excuse cards', () => {
     expect(await code(lessons.lateExcuse(s.ownerId, id, { reason: 'again' }))).toBe(CommErrorCode.LESSON_STATE);
   });
 
-  it('a family\'s waiting late apology is the ruling the supervisor decides', async () => {
+  it('a family cannot file a late apology; the supervisor records the excuse', async () => {
     const id = await lesson(-HOUR);
-    await lessons.lateApology(s.parentId, id, { reason: 'car broke down' });
+    // 2026-12-12: a family no longer files a late apology; the supervisor records the excuse.
+    expect(await code(lessons.lateApology(s.parentId, id, { reason: 'car broke down' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await g.prisma.lessonRuling.count({ where: { lessonId: id } })).toBe(0);
     await lessons.lateExcuse(s.ownerId, id, { reason: 'confirmed by phone' });
-    const rulings = await g.prisma.lessonRuling.findMany({ where: { lessonId: id } });
-    expect(rulings).toHaveLength(1);
-    expect(rulings[0]).toMatchObject({ openedByKind: 'contact', decision: 'excused' });
   });
 
   it('a teacher\'s excuse recorded by the supervisor: reason required, never on the card', async () => {

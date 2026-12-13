@@ -165,27 +165,25 @@ describe('2. the lesson report', () => {
 });
 
 describe('3. absence, apology, teacher apology, cancellation', () => {
-  it('a parent apologises before the start: closed as a student apology, no report, card from the parent', async () => {
+  it('a parent has no apology to raise; supervision raises it: closed as a student apology, no report, card from supervision', async () => {
     const id = await lesson(3 * HOUR);
-    // PD-70: the parent's apology is a request; the lesson is untouched until supervision approves it.
-    const filed = await lessons.apology(s.parentId, id, { reason: 'fever' });
-    expect(filed.outcome).toBeNull();
-    const [requestCard] = await cardsInGroup();
-    expect(requestCard.authorType).toBe('contact');
-    expect(requestCard.card?.kind).toBe('lesson_apology_requested');
-    const dto = await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'fever' }).catch(() => null);
-    expect(dto).toBeNull(); // a second request while one waits is refused
-    const approved = await lessons.decideApologyRequest(s.ownerId, (filed as any).apologyRequest.id, { decision: 'approved' });
-    expect(approved.outcome).toBe('student_apology');
-    expect(approved.report).toBeNull();
-    const card = (await cardsInGroup()).find((c) => c.card?.kind === 'lesson_apology')!;
-    expect(card).toBeDefined();
+    // Owner, 2026-12-12: the apology is raised by supervision only. The parent is refused and nothing is written.
+    expect(await code(lessons.apology(s.parentId, id, { reason: 'fever' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await cardsInGroup()).toHaveLength(0);
+    const dto = await lessons.apology(s.ownerId, id, { reason: 'fever' });
+    expect(dto.outcome).toBe('student_apology');
+    expect(dto.report).toBeNull();
+    const [card] = await cardsInGroup();
+    expect(card.authorType).toBe('staff');
+    expect(card.card?.kind).toBe('lesson_apology');
     expect((card.card?.payload as { noticeMinutes: number }).noticeMinutes).toBeGreaterThan(170);
   });
 
   it('an apology after the start is refused and pointed at the late apology', async () => {
     const id = await lesson(-HOUR / 4);
-    await expect(asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'x' })).rejects.toThrow(/late apology/);
+    // A parent is refused first; supervision is pointed at the late excuse.
+    expect(await code(lessons.apology(s.parentId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+    await expect(lessons.apology(s.ownerId, id, { reason: 'x' })).rejects.toThrow(/late apology/);
   });
 
   it('the teacher records an absence after the start; it counts as the student\'s', async () => {
@@ -198,12 +196,11 @@ describe('3. absence, apology, teacher apology, cancellation', () => {
 
   it('a teacher apology is accepted only before the start, and owes a make-up', async () => {
     const started = await lesson(-HOUR / 4);
-    expect(await code(asked(lessons, s.ownerId).teacherApology(s.teacherId, started, { reason: 'ill' }))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(lessons.teacherApology(s.ownerId, started, { reason: 'ill' }))).toBe(CommErrorCode.LESSON_STATE);
     const id = await lesson(HOUR);
-    const filed = await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
-    expect(filed.outcome).toBeNull(); // PD-70: a request until supervision approves it
-    expect((await cardsInGroup())[0].card?.kind).toBe('lesson_apology_requested');
-    const dto = await lessons.decideApologyRequest(s.ownerId, (filed as any).apologyRequest.id, { decision: 'approved' });
+    // Owner, 2026-12-12: the teacher has no apology to raise; supervision raises it.
+    expect(await code(lessons.teacherApology(s.teacherId, id, { reason: 'ill' }))).toBe(CommErrorCode.LESSON_DENIED);
+    const dto = await lessons.teacherApology(s.ownerId, id, { reason: 'ill' });
     expect(dto.outcome).toBe('teacher_apology');
     expect((await cardsInGroup()).find((c) => c.card?.kind === 'lesson_teacher_apology')?.card?.payload).toMatchObject({ makeupOwed: true });
   });
@@ -237,16 +234,26 @@ describe('3. absence, apology, teacher apology, cancellation', () => {
 });
 
 describe('4. the late apology', () => {
+  /** A late-apology ruling as the old family route opened it (that route is refused now); a ruling is still decided by the Teachers department. */
+  async function openLegacyLateApology(lessonId: string, reason: string) {
+    await g.prisma.lessonRuling.create({
+      data: { organizationId: (await g.prisma.lesson.findUniqueOrThrow({ where: { id: lessonId } })).organizationId, lessonId, kind: 'late_apology', openedByKind: 'contact', openedBy: s.parentId, reason },
+    });
+    return lessons.get(s.ownerId, lessonId);
+  }
+
   it('opens a ruling and leaves the absence credited to the teacher until a supervisor excuses it', async () => {
     const id = await lesson(-HOUR);
     await lessons.absence(s.teacherId, id, {});
     // The teacher is never the judge.
     expect(await code(lessons.lateApology(s.teacherId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
 
-    const filed = await lessons.lateApology(s.parentId, id, { reason: 'hospital' });
+    // Owner, 2026-12-12: a parent has no late apology either (supervision excuses a late absence itself). A ruling opened before
+    // this rule is still decided by the Teachers department: one is written here as the old route did.
+    expect(await code(lessons.lateApology(s.parentId, id, { reason: 'hospital' }))).toBe(CommErrorCode.LESSON_DENIED);
+    const filed = await openLegacyLateApology(id, 'hospital');
     expect(filed.outcome).toBe('student_no_show');
     expect(filed.ruling?.decision).toBeNull();
-    expect(await code(lessons.lateApology(s.parentId, id, { reason: 'again' }))).toBe(CommErrorCode.LESSON_STATE);
 
     const queue = await lessons.needsAction(tsupId);
     expect(queue.rulings.map((r) => r.lesson.id)).toEqual([id]);
@@ -268,19 +275,24 @@ describe('4. the late apology', () => {
       expect.objectContaining({ outcome: 'student_no_show', correction: false }),
       expect.objectContaining({ outcome: 'student_apology', correction: true }),
     ]));
-    expect((await cardsInGroup()).map((m) => m.card?.kind)).toEqual(['lesson_absence', 'lesson_late_apology', 'lesson_ruling']);
+    expect((await cardsInGroup()).map((m) => m.card?.kind)).toEqual(['lesson_absence', 'lesson_ruling']);
   });
 
   it('credits the teacher on a lesson the teacher had not closed yet', async () => {
     const id = await lesson(-HOUR);
-    const filed = await lessons.lateApology(s.parentId, id, { reason: 'power cut' });
+    const filed = await openLegacyLateApology(id, 'power cut');
     const decided = await lessons.decideRuling(tsupId, filed.ruling!.id, { decision: 'teacher_credited' });
     expect(decided.outcome).toBe('student_no_show');
   });
 
   it('is refused before the start, and more than 48 hours after it', async () => {
-    expect(await code(lessons.lateApology(s.parentId, await lesson(HOUR), { reason: 'x' }))).toBe(CommErrorCode.LESSON_STATE);
-    expect(await code(lessons.lateApology(s.parentId, await lesson(-49 * HOUR), { reason: 'x' }))).toBe(CommErrorCode.LESSON_STATE);
+    // Nobody has the late apology now: the parent is refused, and so is supervision (it excuses through the late excuse).
+    const soon = await lesson(HOUR);
+    const longAgo = await lesson(-49 * HOUR);
+    for (const who of [s.parentId, s.ownerId, tsupId]) {
+      expect(await code(lessons.lateApology(who, soon, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+      expect(await code(lessons.lateApology(who, longAgo, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+    }
   });
 });
 
@@ -299,14 +311,14 @@ describe('5. the needs-action queue and the "+" tickets', () => {
     const started = await lesson(-HOUR / 4);
     const upcoming = await lesson(2 * HOUR);
     const teacher = await lessons.ticketsFor(s.teacherId, groupId);
-    // PD-31: both also get one "Change lesson time" for the child (no lesson of its own).
+    // Owner, 2026-12-12: neither the teacher nor the parent is offered an apology or a "Change lesson time".
     const named = (t: { ticket: string; lessonId: string | null }, of: string) =>
       `${t.ticket}:${t.lessonId === null ? 'child' : t.lessonId === of ? 'match' : 'other'}`;
     expect(teacher.tickets.map((t) => named(t, started)).sort())
-      .toEqual(['absence:match', 'change_lesson_time:child', 'report:match', 'teacher_apology:other']);
+      .toEqual(['absence:match', 'report:match']);
     const parent = await lessons.ticketsFor(s.parentId, groupId);
     expect(parent.tickets.map((t) => named(t, upcoming)).sort())
-      .toEqual(['apology:match', 'change_lesson_time:child', 'late_apology:other']);
+      .toEqual([]);
   });
 
   // Owner 2026-10-24: a lesson left unreported for more than two days vanished
@@ -340,14 +352,16 @@ describe('5. the needs-action queue and the "+" tickets', () => {
     const endedDto = await lessons.get(s.teacherId, ended);
     expect([...endedDto.acts].sort()).toEqual(['absence', 'report']);
     expect(endedDto.suggestedLessonNumber).toEqual(expect.any(Number));
-    expect((await lessons.get(s.teacherId, upcoming)).acts).toEqual(['teacher_apology']);
+    expect((await lessons.get(s.teacherId, upcoming)).acts).toEqual([]);
     expect((await lessons.get(s.teacherId, held)).acts).toEqual([]);
-    expect((await lessons.get(s.parentId, upcoming)).acts).toEqual(['apology']);
+    expect((await lessons.get(s.parentId, upcoming)).acts).toEqual([]);
+    // Supervision is offered both.
+    expect([...(await lessons.get(s.ownerId, upcoming)).acts].sort()).toEqual(expect.arrayContaining(['apology', 'teacher_apology']));
     expect((await lessons.get(s.parentId, upcoming)).suggestedLessonNumber).toBeUndefined();
 
     const listed = await lessons.list(s.teacherId, { from: at(-6 * 24 * HOUR), to: at(24 * HOUR) });
     const acts = Object.fromEntries(listed.lessons.map((l) => [l.id, [...l.acts].sort()]));
-    expect(acts).toEqual({ [ended]: ['absence', 'report'], [upcoming]: ['teacher_apology'], [held]: [] });
+    expect(acts).toEqual({ [ended]: ['absence', 'report'], [upcoming]: [], [held]: [] });
   });
 });
 
