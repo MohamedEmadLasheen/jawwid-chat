@@ -261,6 +261,23 @@ describe('buildPushData: the academy flag (2026-12-09)', () => {
   });
 });
 
+describe('buildPushData: the verified organization flag', () => {
+  const base = { eventType: 'call_started', notificationId: 'n1', conversationId: 'c1', dedupeKey: 'incoming_call:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222' };
+
+  it('carries verified=1 for a call from any staff member or teacher of the verified organization, and no name', () => {
+    const data = buildPushData({ ...base, verified: true });
+    expect(data.verified).toBe('1');
+    expect(data).not.toHaveProperty('officialAcademy');
+    expect(Object.keys(data).sort()).toEqual(['callId', 'conversationId', 'eventType', 'notificationId', 'verified']);
+  });
+
+  it('is absent otherwise, and never on a non-call notification', () => {
+    expect(buildPushData({ ...base })).not.toHaveProperty('verified');
+    expect(buildPushData({ ...base, verified: false })).not.toHaveProperty('verified');
+    expect(buildPushData({ eventType: 'new_message', notificationId: 'n1', dedupeKey: 'new_message:x:y', verified: true })).not.toHaveProperty('verified');
+  });
+});
+
 describe('buildPushData: the caller line for the locked-phone card (2026-12-10)', () => {
   const base = { eventType: 'call_started', notificationId: 'n1', conversationId: 'c1', dedupeKey: 'incoming_call:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222' };
 

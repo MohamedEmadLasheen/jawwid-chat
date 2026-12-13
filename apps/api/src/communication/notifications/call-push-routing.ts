@@ -159,6 +159,11 @@ export function buildPushData(input: {
    */
   officialAcademy?: boolean;
   /**
+   * The caller is staff or a teacher of the verified organization (`verifiedOrganization`): carries "1" and nothing else about
+   * the caller, so the native card can draw the check. Only for a call; never a person, never a name.
+   */
+  verified?: boolean;
+  /**
    * The recipient's language ("ar" | "en"). Only for a call: the locked-phone screen is drawn by the system before the app
    * starts, so the academy's name on its top line must be chosen from the payload itself. A language is not personal data.
    */
@@ -182,6 +187,7 @@ export function buildPushData(input: {
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(callId ? { callId } : {}),
     ...(isCall && input.officialAcademy ? { officialAcademy: '1' } : {}),
+    ...(isCall && input.verified ? { verified: '1' } : {}),
     ...(isCall && (input.locale === 'ar' || input.locale === 'en') ? { locale: input.locale } : {}),
     ...(name ? { callerDisplayName: name } : {}),
     ...(role ? { callerRole: role } : {}),

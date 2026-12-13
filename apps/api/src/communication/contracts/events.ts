@@ -395,6 +395,11 @@ export interface CallPayload {
   initiatorRole: string | null;
   /** True only for the official academy account (chat.staff.is_official_academy). Never derived from a name or a role. */
   initiatorOfficialAcademy: boolean;
+  /**
+   * True for the official academy account AND for any staff member or teacher of the organization that has it
+   * (`Actor.verifiedOrganization`): the call screen draws the verified check. Derived, never stored per person.
+   */
+  initiatorVerified: boolean;
 }
 
 export interface CallEndedPayload {

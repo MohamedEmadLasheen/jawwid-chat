@@ -72,6 +72,13 @@ export interface MessageDto {
    */
   authorAvatarUrl: string | null;
 
+  /**
+   * The verified badge: true when the DISPLAYED author is staff or a teacher of an organization with its official academy
+   * account set. Absent otherwise (never `false`). It follows the displayed author, so a substituted message shows the
+   * badge of the supervisor it is shown under, exactly as the name does.
+   */
+  authorVerified?: true;
+
   onBehalfMode: string | null;
 
   /**
@@ -237,6 +244,9 @@ export interface ConversationMemberDto {
 
   /** The member's profile photo as this viewer sees it here, or null. See MessageDto.authorAvatarUrl. */
   avatarUrl: string | null;
+
+  /** The verified badge: staff or a teacher of an organization with its official academy account set. Absent otherwise. */
+  verified?: true;
 }
 
 /**
@@ -516,6 +526,8 @@ export interface ResolvedMember {
   canOpenDirect: boolean;
   /** Signed for the viewer in this conversation; null when none or unresolved. */
   avatarUrl?: string | null;
+  /** Staff or a teacher of an organization with its official academy account set. */
+  verified?: boolean;
 }
 
 export function toConversationDto(
@@ -566,6 +578,7 @@ export function toConversationDto(
       displayName: m.displayName,
       canOpenDirect: m.canOpenDirect,
       avatarUrl: m.avatarUrl ?? null,
+      ...(m.verified ? { verified: true as const } : {}),
       ...(m.away ? { away: m.away } : {}),
     })),
     // Two fields enumerated by hand, like every other field here: the Learner
@@ -787,6 +800,7 @@ export function toMessageDto(
       const resolved = author ? authors.get(actorRefKey(author)) : undefined;
       return resolved && avatarFor ? avatarFor(resolved) : null;
     })(),
+    ...(author && authors.get(actorRefKey(author))?.verifiedOrganization ? { authorVerified: true as const } : {}),
     onBehalfMode: substituted ? 'owner' : m.onBehalfMode,
     sentBy: substituted && viewerIsStaff && realAuthor
       ? { id: realAuthor.actorId, name: authors.get(actorRefKey(realAuthor))?.displayName ?? null }

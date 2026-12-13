@@ -285,6 +285,7 @@ export class NotificationService {
       dedupeKey: n.dedupeKey,
       action: entry?.action,
       officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
+      verified: isCall && (await this.callerIsVerified(n)),
       ...(isCall ? { locale: PUSH_LOCALE, ...(await this.callerCard({ ...n, locale: PUSH_LOCALE })) } : {}),
     });
 
@@ -318,6 +319,29 @@ export class NotificationService {
     // delivery metrics lie. DELIVERED/OPENED are set only by markDelivered /
     // markOpened, driven by a real client or provider callback.
     return true;
+  }
+
+  /**
+   * Is the caller (as the recipient is SHOWN: the covered supervisor, never her substitute) staff or a teacher of the
+   * organization that has its official academy account? Read at send time from the one organization-level flag; a group
+   * call included. False on any failure: the call must still ring.
+   */
+  private async callerIsVerified(n: { dedupeKey: string }): Promise<boolean> {
+    try {
+      const callId = callIdFromDedupeKey(n.dedupeKey);
+      if (!callId) return false;
+      const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { conversationId: true, initiatorId: true, organizationId: true } });
+      if (!call) return false;
+      const shownId = (await displayedAsPrimary(this.prisma, call.conversationId, [call.initiatorId])).get(call.initiatorId) ?? call.initiatorId;
+      const staff = await this.prisma.staff.findUnique({ where: { id: shownId }, select: { organizationId: true } });
+      const teacher = staff ? null : await this.prisma.teacher.findUnique({ where: { id: shownId }, select: { organizationId: true } });
+      const org = staff?.organizationId ?? teacher?.organizationId;
+      if (!org || org !== call.organizationId) return false;
+      return (await this.prisma.staff.count({ where: { organizationId: org, isOfficialAcademy: true } })) > 0;
+    } catch (e) {
+      this.log.warn(`call card verified flag not resolved; none sent: ${(e as Error).name}`);
+      return false;
+    }
   }
 
   /**

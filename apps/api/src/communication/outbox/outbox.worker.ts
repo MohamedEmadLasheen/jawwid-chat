@@ -634,6 +634,7 @@ export class OutboxWorker {
             initiatorName: primary.displayName,
             initiatorRole: primary.kind === 'staff' ? (primary.staffRole ?? null) : null,
             initiatorOfficialAcademy: primary.kind === 'staff' && primary.officialAcademy === true,
+            initiatorVerified: primary.verifiedOrganization === true,
           }
         : { ...payload, actorId: primary.actorId };
     const rest = participantIds.filter((id) => !family.has(id));

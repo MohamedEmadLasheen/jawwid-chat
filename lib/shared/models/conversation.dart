@@ -173,6 +173,7 @@ class Conversation {
     this.wallpaperUrl,
     this.cover,
     this.isMentioned = false,
+    this.counterpartVerified = false,
     this.paymentLock,
     this.packageClosure,
     this.mayChangePhoto = false,
@@ -254,6 +255,9 @@ class Conversation {
   /// PD-36: the viewer was @mentioned here and has not opened the chat since (server
   /// `viewerState.mention`, unseen). An "@" on the row until then.
   final bool isMentioned;
+
+  /// A 1:1 whose other person is staff or a teacher of the verified academy (the server's member `verified`).
+  final bool counterpartVerified;
   /// PD-30: the group is locked for payment (only `GET /conversations/:id` says so).
   final PaymentLock? paymentLock;
 
@@ -312,6 +316,7 @@ class Conversation {
       wallpaperUrl: wallpaperUrl ?? this.wallpaperUrl,
       cover: cover,
       isMentioned: isMentioned ?? this.isMentioned,
+      counterpartVerified: counterpartVerified,
       paymentLock: paymentLock,
       packageClosure: packageClosure,
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/trial_badge.dart';
+import '../../../design/widgets/verified_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/utils/relative_time.dart';
@@ -117,6 +118,10 @@ class ConversationTile extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (conversation.counterpartVerified) ...[
+                              const SizedBox(width: Spacing.spacing1),
+                              const VerifiedBadge(),
+                            ],
                             // PD-32: a trial group says so beside its name.
                             if (conversation.isTrialGroup) ...[
                               const SizedBox(width: Spacing.spacing2),

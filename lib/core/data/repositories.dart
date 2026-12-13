@@ -55,10 +55,14 @@ class GroupMember {
     this.canOpenDirect = false,
     this.away,
     this.actorKind,
+    this.verified = false,
   });
 
   final String id;
   final String displayName;
+
+  /// The server's member `verified`: staff or a teacher of the verified academy.
+  final bool verified;
 
   /// For DISPLAY (a role word, the 1:1 policy). Read from `memberRole`, a label on the
   /// membership row -- never an identity (a teacher can carry `admin`, RT-025 C5).

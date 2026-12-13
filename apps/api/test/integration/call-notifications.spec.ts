@@ -300,8 +300,8 @@ describe("E/F/G — an incoming call notifies the callee, and only the callee", 
       expect(sent.data.officialAcademy).toBe("1");
       for (const name of callerNames) expect(JSON.stringify(sent)).not.toContain(name);
       // The payload still carries nothing that identifies a person.
-      // `locale` (2026-12-10): the recipient's language, which the system-drawn call card needs to name the academy. Not personal data.
-      expect(Object.keys(sent.data).sort()).toEqual(["callId", "conversationId", "eventType", "locale", "notificationId", "officialAcademy"]);
+      // `verified` is a bare "1" flag, no name. `locale` (2026-12-10): the recipient's language, which the system-drawn call card needs to name the academy. Not personal data.
+      expect(Object.keys(sent.data).sort()).toEqual(["callId", "conversationId", "eventType", "locale", "notificationId", "officialAcademy", "verified"]);
     });
 
     it("an unflagged caller, even one NAMED 'Jawwid Academy': the neutral label, no check, no flag", async () => {
