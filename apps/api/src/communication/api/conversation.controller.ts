@@ -1,6 +1,7 @@
 import { StaffToolsService } from '../staff-tools/staff-tools.service';
-import { signAvatar } from '../profile/avatar-urls';
-import { Body, Controller, Inject, Optional, Get, Param, Post, Query, UseFilters } from '@nestjs/common';
+import { groupAvatarUrl, signAvatar } from '../profile/avatar-urls';
+import { AvatarService } from '../profile/avatar.service';
+import { Body, Controller, Delete, Inject, Optional, Get, Param, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
 import { ActorKind } from '../contracts/vocab';
 import { MessageService } from '../messages/message.service';
@@ -40,6 +41,9 @@ export class ConversationController {
     @Inject(SUBSCRIPTION_LOCK) private readonly locks?: SubscriptionLockReader,
     // PD-36, optional like `tools`: without it no mention is attached.
     @Optional() private readonly mentions?: MentionService,
+    // A group's own photo. Optional like `tools`, so the shared positional constructions do not shift: without it a group shows
+    // its one child's photo only, and the photo routes are unavailable.
+    @Optional() private readonly avatars?: AvatarService,
   ) {}
 
   /**
@@ -113,9 +117,8 @@ export class ConversationController {
           learnerAvatarUrl: c.learner
             ? signAvatar('learner', c.learner.id, c.id, actor.actorId, c.learner.avatarObjectKey)
             : null,
-          avatarUrl: children.has(c.id)
-            ? signAvatar('learner', children.get(c.id)!.id, c.id, actor.actorId, children.get(c.id)!.avatarObjectKey)
-            : null,
+          // The group's own photo first, its one child's second (a 1:1 has neither: a client pictures it by the other member).
+          avatarUrl: c.type === 'direct' ? null : groupAvatarUrl(c.id, actor.actorId, c.avatarObjectKey, children.get(c.id)),
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
           speakAs: speakAs.get(c.id) ?? null,
@@ -256,7 +259,12 @@ export class ConversationController {
       learnerAvatarUrl: conversation.learner
         ? signAvatar('learner', conversation.learner.id, conversation.id, actor.actorId, conversation.learner.avatarObjectKey)
         : null,
-      avatarUrl: child ? signAvatar('learner', child.id, conversation.id, actor.actorId, child.avatarObjectKey) : null,
+      avatarUrl: conversation.type === 'direct' ? null : groupAvatarUrl(conversation.id, actor.actorId, conversation.avatarObjectKey, child),
+      ...(this.avatars && conversation.type !== 'direct' && (await this.avatars.mayChangeGroupPhoto(actor, conversation))
+        ? { viewerMayChangePhoto: true, hasOwnPhoto: conversation.avatarObjectKey !== null }
+        : this.avatars && conversation.type !== 'direct'
+          ? { viewerMayChangePhoto: false }
+          : {}),
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
       speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
@@ -352,6 +360,37 @@ export class ConversationController {
   @Get(':id/call-capability')
   async callCapability(@ActorId() actorId: string, @Param('id') id: string) {
     return this.calls.callCapability(id, actorId);
+  }
+
+  /**
+   * A group's own photo (PD-71). Two steps like every profile photo: `upload` returns a signed PUT bound to type and size,
+   * `POST avatar { objectKey }` commits it once the stored bytes are checked. Who may -- a supervisor, a manager or a teacher
+   * in the group, never a parent or student -- is decided in AvatarService on every call, not here.
+   */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/avatar/upload')
+  async photoUpload(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { mimeType?: unknown; byteSize?: unknown }) {
+    return this.photos().authorizeUpload(actorId, { kind: 'group', conversationId: id }, body ?? {});
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/avatar')
+  async photoCommit(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { objectKey?: unknown }) {
+    return this.photos().commit(actorId, { kind: 'group', conversationId: id }, body ?? {});
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Delete(':id/avatar')
+  async photoRemove(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.photos().remove(actorId, { kind: 'group', conversationId: id });
+  }
+
+  private photos(): AvatarService {
+    if (!this.avatars) throw new Error('group photos are not wired in this build');
+    return this.avatars;
   }
 
   /** Membership mutations are staff-only, and always carry a reason. */

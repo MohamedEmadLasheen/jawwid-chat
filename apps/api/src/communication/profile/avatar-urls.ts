@@ -48,3 +48,20 @@ export function signActorAvatar(
   if (!actor || (actor.kind !== 'staff' && actor.kind !== 'contact' && actor.kind !== 'teacher')) return null;
   return signAvatar(actor.kind, actor.actorId, context, viewerId, actor.avatarObjectKey);
 }
+
+/**
+ * The picture of a GROUP, as one viewer sees it: the group's own photo first, then the photo of the
+ * one child it is about (`soleChildOf`), else null. A group's own photo is signed in the group itself,
+ * the child's in that group too -- the read check re-decides each time.
+ */
+export function groupAvatarUrl(
+  conversationId: string,
+  viewerId: string,
+  ownObjectKey: string | null | undefined,
+  child: { id: string; avatarObjectKey: string | null } | null | undefined,
+): string | null {
+  return (
+    signAvatar('conversation', conversationId, conversationId, viewerId, ownObjectKey) ??
+    (child ? signAvatar('learner', child.id, conversationId, viewerId, child.avatarObjectKey) : null)
+  );
+}

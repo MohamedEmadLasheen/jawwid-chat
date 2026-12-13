@@ -135,6 +135,45 @@ void main() {
   });
 
   group('group info', () {
+    // PD-71: a group's own photo. The server says who may change it (`viewerMayChangePhoto`); everyone else sees no control.
+    ProfileView groupView({required bool may, required bool own}) => ProfileView(
+          audience: ProfileAudience.other,
+          subject: const ProfilePerson(id: 'c_group_1', displayName: 'Hamza and Dina'),
+          isGroup: true,
+          mayChangePhoto: may,
+          hasOwnPhoto: own,
+        );
+
+    Future<void> openGroup(WidgetTester tester, ProfileView view, {UserRole role = UserRole.parent}) async {
+      await tester.pumpWidget(
+        harness(
+          role: role,
+          extra: [conversationProfileProvider('c_group_1').overrideWith((ref) async => view)],
+          child: const ConversationProfileScreen(conversationId: 'c_group_1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a viewer the server allows sees Add photo on a group with none of its own, and no Remove', (tester) async {
+      await openGroup(tester, groupView(may: true, own: false), role: UserRole.teacher);
+      expect(find.byKey(const ValueKey('group-photo-change')), findsOneWidget);
+      expect(find.text('Add photo'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-photo-remove')), findsNothing);
+    });
+
+    testWidgets('a group with its own photo offers Change and Remove', (tester) async {
+      await openGroup(tester, groupView(may: true, own: true), role: UserRole.teacher);
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-photo-remove')), findsOneWidget);
+    });
+
+    testWidgets('a viewer the server does not allow (a parent) sees no photo control at all', (tester) async {
+      await openGroup(tester, groupView(may: false, own: true));
+      expect(find.byKey(const ValueKey('group-photo-change')), findsNothing);
+      expect(find.byKey(const ValueKey('group-photo-remove')), findsNothing);
+    });
+
     testWidgets('shows members with names and roles, and no contact actions',
         (tester) async {
       await tester.pumpWidget(
@@ -470,10 +509,10 @@ class _OnePhoto implements ProfilePhotoRepository {
   Future<MyPhotos> mine() async => MyPhotos(avatarUrl: url);
 
   @override
-  Future<String?> set(PendingAttachment photo, {String? childId}) async => url;
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId}) async => url;
 
   @override
-  Future<void> remove({String? childId}) async {}
+  Future<void> remove({String? childId, String? groupId}) async {}
 }
 
 /// The group's children, from /conversations/:id/learners; nothing else is asked.

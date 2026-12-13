@@ -578,14 +578,14 @@ class _Photos implements ProfilePhotoRepository {
   Future<MyPhotos> mine() async => MyPhotos(avatarUrl: urls[null]);
 
   @override
-  Future<String?> set(PendingAttachment photo, {String? childId}) async {
+  Future<String?> set(PendingAttachment photo, {String? childId, String? groupId}) async {
     sets.add(childId);
     if (error != null) throw error!;
     return urls[childId] = 'https://fake.test/${childId ?? 'me'}/${photo.fileName}';
   }
 
   @override
-  Future<void> remove({String? childId}) async {
+  Future<void> remove({String? childId, String? groupId}) async {
     removes.add(childId);
     if (error != null) throw error!;
     urls[childId] = null;

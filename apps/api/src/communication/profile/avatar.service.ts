@@ -14,12 +14,19 @@ import {
 } from '../../staff-profile/image-inspection';
 import type { ObjectStorage, UploadAuthorization } from '../attachments/object-storage';
 import { ConversationService } from '../conversations/conversation.service';
+import { PermissionService } from '../../platform/permissions/permission.service';
 import { signAvatar } from './avatar-urls';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Whose photo a write is about: the caller themself, or one of their children. */
-export type AvatarTarget = { kind: 'self' } | { kind: 'child'; learnerId: string };
+/** Whose photo a write is about: the caller themself, one of their children, or a group's own photo. */
+export type AvatarTarget = { kind: 'self' } | { kind: 'child'; learnerId: string } | { kind: 'group'; conversationId: string };
+
+/**
+ * The staff tiers that may set or remove a group's photo (owner, 2026-12-12: supervisor, manager and teacher). The super
+ * admin outranks a manager. A specialist or a legacy department seat may not.
+ */
+const GROUP_PHOTO_STAFF_TIERS: ReadonlySet<string> = new Set(['super_admin', 'manager', 'supervisor']);
 
 /**
  * PD-17: may `viewer` see `targetId`'s photo on that person's profile (context
@@ -63,13 +70,16 @@ const invalid = (message: string) => new CommError(CommErrorCode.PROFILE_PHOTO_I
 export class AvatarService {
   private readonly logger = new Logger(AvatarService.name);
   private readonly profileReaders = new Map<AvatarKind, ProfileAvatarReader>();
+  private readonly permissions: PermissionService;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly conversations: ConversationService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
-  ) {}
+  ) {
+    this.permissions = new PermissionService(prisma);
+  }
 
   // ---------------------------------------------------------------- read
 
@@ -119,6 +129,8 @@ export class AvatarService {
     const readable = await this.conversations.canReadResolved(viewer, conv, membership);
     if (!readable.allowed) return false;
 
+    // A group's own photo is shown in that group, to whoever may read it.
+    if (kind === 'conversation') return conv.id === targetId;
     if (kind === 'learner') {
       if (conv.learnerId === targetId) return true;
       const linked = await this.prisma.conversationLearner.findFirst({
@@ -162,6 +174,10 @@ export class AvatarService {
         return this.prisma.contact.findUnique({ where: { id }, select: { ...select, familyId: true } });
       case 'learner':
         return this.prisma.learner.findUnique({ where: { id }, select: { ...select, familyId: true } });
+      case 'conversation': {
+        const r = await this.prisma.conversation.findUnique({ where: { id }, select });
+        return r && { ...r, familyId: null };
+      }
     }
   }
 
@@ -170,6 +186,17 @@ export class AvatarService {
   /** The photo this caller may change: their own, or their child's. */
   private async owned(actor: Actor, target: AvatarTarget): Promise<{ kind: AvatarKind; row: PhotoRow }> {
     if (!actor.isActive || !actor.organizationId) throw absent();
+    if (target.kind === 'group') {
+      const verdict = await this.groupVerdict(actor, target.conversationId);
+      if (verdict !== 'ok') {
+        throw verdict === 'denied'
+          ? new CommError(CommErrorCode.PROFILE_PHOTO_DENIED, 'only supervision and teachers may change a group photo', 403)
+          : absent();
+      }
+      const row = await this.row('conversation', target.conversationId);
+      if (!row || row.organizationId !== actor.organizationId) throw absent();
+      return { kind: 'conversation', row };
+    }
     if (target.kind === 'child') {
       if (actor.kind !== 'contact' || !actor.familyId || !UUID.test(target.learnerId)) throw absent();
       const row = await this.row('learner', target.learnerId);
@@ -187,6 +214,31 @@ export class AvatarService {
     const row = await this.row(actor.kind, actor.actorId);
     if (!row || row.organizationId !== actor.organizationId) throw absent();
     return { kind: actor.kind, row };
+  }
+
+  /**
+   * Who may set or remove a group's photo, decided here for every caller (owner, 2026-12-12). Not readable, not in this
+   * organization or a 1:1 chat -> `absent` (the same 404 as everywhere, so this cannot probe a group); readable but not a
+   * supervisor, manager or teacher -> `denied`.
+   */
+  private async groupVerdict(actor: Actor, conversationId: string): Promise<'ok' | 'absent' | 'denied'> {
+    if (!actor.isActive || !actor.organizationId || !UUID.test(conversationId)) return 'absent';
+    const conv = await this.conversations.requireConversation(conversationId).catch(() => null);
+    if (!conv || conv.organizationId !== actor.organizationId || conv.type === 'direct') return 'absent';
+    const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
+    const readable = await this.conversations.canReadResolved(actor, conv, membership);
+    if (!readable.allowed) return 'absent';
+    if (actor.kind === 'teacher') return 'ok';
+    if (actor.kind === 'staff') {
+      const { tier } = await this.permissions.profileOf(actor);
+      return tier !== null && GROUP_PHOTO_STAFF_TIERS.has(tier) ? 'ok' : 'denied';
+    }
+    return 'denied';
+  }
+
+  /** Whether this person may change this group's photo -- what the screens are told, so they show the control to no one else. */
+  async mayChangeGroupPhoto(actor: Actor, conv: { id: string }): Promise<boolean> {
+    return (await this.groupVerdict(actor, conv.id)) === 'ok';
   }
 
   /** Step 1: a short-lived PUT URL bound to type and size, under the owner's own prefix. */
@@ -219,8 +271,8 @@ export class AvatarService {
   async commit(actorId: string, target: AvatarTarget, input: { objectKey?: unknown }): Promise<{ avatarUrl: string | null }> {
     const actor = await this.conversations.requireActor(actorId);
     const { kind, row } = await this.owned(actor, target);
-    const reason = kind === 'learner' ? 'set by a parent of the family' : 'set by the account holder';
-    return this.commitFor(actor, kind, row, input, reason, 'self');
+    const reason = kind === 'learner' ? 'set by a parent of the family' : kind === 'conversation' ? 'set by supervision or a teacher' : 'set by the account holder';
+    return this.commitFor(actor, kind, row, input, reason, kind === 'conversation' ? row.id : 'self');
   }
 
   private async commitFor(
@@ -229,7 +281,7 @@ export class AvatarService {
     row: PhotoRow,
     input: { objectKey?: unknown },
     reason: string,
-    context: 'self' | 'profile',
+    context: string,
   ): Promise<{ avatarUrl: string | null }> {
     const objectKey = typeof input.objectKey === 'string' ? input.objectKey : '';
     if (!avatarKeyOf(kind, row.id, objectKey)) throw invalid('that object is not an upload for this photo');
@@ -258,7 +310,7 @@ export class AvatarService {
   async remove(actorId: string, target: AvatarTarget): Promise<{ avatarUrl: null }> {
     const actor = await this.conversations.requireActor(actorId);
     const { kind, row } = await this.owned(actor, target);
-    const reason = kind === 'learner' ? 'set by a parent of the family' : 'set by the account holder';
+    const reason = kind === 'learner' ? 'set by a parent of the family' : kind === 'conversation' ? 'removed by supervision or a teacher' : 'set by the account holder';
     return this.removeFor(actor, kind, row, reason);
   }
 
@@ -342,7 +394,9 @@ export class AvatarService {
       if (actor.kind === 'staff') await tx.$executeRaw`SELECT set_config('chat.acting_staff_id', ${actor.actorId}, true)`;
       const data = { avatarObjectKey: objectKey };
       const updated =
-        kind === 'contact'
+        kind === 'conversation'
+          ? await tx.conversation.updateMany({ where: { id: row.id, organizationId: row.organizationId }, data })
+          : kind === 'contact'
           ? await tx.contact.updateMany({ where: { id: row.id, organizationId: row.organizationId }, data })
           : kind === 'teacher'
             ? await tx.teacher.updateMany({ where: { id: row.id, organizationId: row.organizationId }, data })
@@ -353,7 +407,7 @@ export class AvatarService {
       if (updated.count !== 1) throw absent();
       await this.audit.audit(tx, {
         actorId: actor.actorId,
-        action: objectKey ? 'profile_photo.set' : 'profile_photo.removed',
+        action: kind === 'conversation' ? (objectKey ? 'group_photo.set' : 'group_photo.removed') : objectKey ? 'profile_photo.set' : 'profile_photo.removed',
         entity: kind,
         entityId: row.id,
         before: { hasPhoto: hadPhoto },

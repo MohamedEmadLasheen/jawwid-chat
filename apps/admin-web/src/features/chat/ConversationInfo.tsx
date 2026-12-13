@@ -30,6 +30,7 @@ import { ROLE_LABEL } from '@/features/profile/copy'
 import { FamilyTab, useFamily } from './FamilyContext'
 import { FilterChips } from '@/shared/components/FilterChips'
 import { LabelChip } from './LabelsDialog'
+import { GroupPhotoControl } from './GroupPhotoControl'
 
 /**
  * Contact info / group info: who is in the conversation, and this viewer's
@@ -77,6 +78,7 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {tab === 'family' && !family.pending && <FamilyTab parent={family.parent} billing={family.billing} />}
 
       {tab === 'conversation' && <>
+      {group && c.viewerMayChangePhoto && <GroupPhotoControl c={c} copy={copy} />}
       <section className="dp-section">
         <div className="cw-info__members-head">
           <h3 className="dp-section__title">{copy.members}</h3>
