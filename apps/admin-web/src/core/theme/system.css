@@ -1286,8 +1286,8 @@ button.side__item.is-current::before { content: none; }
 :is(tr, li, .rowx, .ef-row):has(> * .row-actions2--reveal, > .row-actions2--reveal) { position: relative; cursor: pointer; }
 .row-actions2__open { display: inline-flex; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
 .row-actions2__open > a::after { content: ''; position: absolute; inset: 0; z-index: 0; }
-:is(tr, li, .rowx):is(:hover, :focus-within) .row-actions2__open, .row-actions2__open:focus-within { opacity: 1; }
-:is(tr, li, .rowx):has(.row-actions2--reveal) :is(a, button, input, select, textarea, label, summary, .menu):not(.row-actions2__open > a) { position: relative; z-index: 1; }
+:is(tr, li, .rowx, .ef-row):is(:hover, :focus-within) .row-actions2__open, .row-actions2__open:focus-within { opacity: 1; }
+:is(tr, li, .rowx, .ef-row):has(.row-actions2--reveal) :is(a, button, input, select, textarea, label, summary, .menu):not(.row-actions2__open > a) { position: relative; z-index: 1; }
 @media (hover: none) { .row-actions2__open { opacity: 1; } }
 
 /* The theme switch (account menu): Light, Dark, Auto as one segmented control. */

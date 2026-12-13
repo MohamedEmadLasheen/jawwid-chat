@@ -18,3 +18,11 @@ describe('rows with a stretched open link', () => {
     expect(rule).toMatch(/position:\s*relative/)
   })
 })
+
+describe('the controls inside such a row stay above its stretched link', () => {
+  const lift = css.split('\n').find((l) => /:has\(\.row-actions2--reveal\) :is\(a, button/.test(l)) ?? ''
+  it('lists .ef-row, so the code-copy button in an entered family is not swallowed by "Open parent"', () => {
+    expect(lift.match(/:is\(([^)]*)\)/)?.[1]).toContain('.ef-row')
+    expect(lift).toMatch(/z-index:\s*1/)
+  })
+})
