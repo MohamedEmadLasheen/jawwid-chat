@@ -47,6 +47,20 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
 const g = buildGraph();
+
+/** A request filed before the rule (2026-12-12: a parent and a teacher no longer raise an apology). Inserted directly: the API no longer files one. */
+async function legacyRequest(lessonId: string, side: 'student' | 'teacher'): Promise<string> {
+  const [{ id: org }] = await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(`select chat.default_organization_id()::text as id`);
+  const r = await g.prisma.apologyRequest.create({
+    data: {
+      organizationId: org, lessonId, side,
+      requestedByKind: side === 'student' ? 'contact' : 'teacher', requestedBy: randomUUID(),
+      reasonCode: side === 'student' ? 'travel' : 'illness',
+      ...(side === 'teacher' ? { reasonNote: 'a hospital visit' } : {}),
+    },
+  });
+  return r.id;
+}
 let m: SeedManifest;
 let orgId: string;
 let app: INestApplication;
@@ -282,8 +296,8 @@ describe('the substitute sees the primary\'s cards and decides the requests', ()
     // A make-up the primary herself made owed (a teacher apology), before anything is handed over.
     expect(ok((await http(primary.subject, 'POST', `/lessons/${makeupLesson}/teacher-apology`, { reason: 'illness' })).status)).toBe(true);
     // The two requests the owner named: the parent's (student side) and the teacher's. They only ask; nothing counts until a decision.
-    expect(ok((await http(family.parent.subject, 'POST', `/lessons/${parentLesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(true);
-    expect(ok((await http(teacher.subject, 'POST', `/lessons/${teacherLesson}/teacher-apology`, { reason: 'illness' })).status)).toBe(true);
+    await legacyRequest(parentLesson, 'student');
+    await legacyRequest(teacherLesson, 'teacher');
   });
 
   it('BEFORE the handover her chat list of cards is empty and she decides nothing', async () => {
@@ -356,8 +370,8 @@ describe('the substitute sees the primary\'s cards and decides the requests', ()
     const r = await http(sub.subject, 'GET', `/conversations/${groupId}/lesson-tickets`);
     expect(refused(r.status) || (r.json.tickets ?? []).length === 0).toBe(true);
     const lesson = await lessonFor(child.id, future(14));
-    expect(refused((await http(family.parent.subject, 'POST', `/lessons/${lesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(false);
-    const rq = await g.prisma.apologyRequest.findFirstOrThrow({ where: { lessonId: lesson, status: 'pending' } });
+    const rq = { id: await legacyRequest(lesson, 'student') };
+    expect(refused((await http(family.parent.subject, 'POST', `/lessons/${lesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(true);
     expect(refused((await http(sub.subject, 'POST', `/apology-requests/${rq.id}/decide`, { decision: 'approved' })).status)).toBe(true);
   });
 });
