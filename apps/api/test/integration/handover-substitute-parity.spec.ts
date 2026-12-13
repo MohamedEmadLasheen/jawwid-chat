@@ -246,6 +246,113 @@ describe('the three moments, for every supervisor action', () => {
 });
 
 /**
+ * PD-70 parity, second pass -- THE CARDS AND THE DECISIONS. The first describe proves the acts one by one; this one proves what the owner
+ * opened on production: the substitute's own chat shows the SAME lesson cards (apology, teacher apology, late excuse, make-up, report) the
+ * primary's does, she sees and DECIDES the apology requests a parent or a teacher raised, books the make-up, reads the same lesson panel,
+ * and everything closes again the moment the handover ends. The primary and the substitute are compared on the same conversation, item by item.
+ */
+describe('the substitute sees the primary\'s cards and decides the requests', () => {
+  let groupId: string;
+  let hid: string;
+  let parentLesson: string;
+  let teacherLesson: string;
+  let makeupLesson: string;
+  let reportLesson: string;
+  const cards = async (who: string, conv: string) =>
+    ((await http(who, 'GET', `/conversations/${conv}/lesson-tickets`)).json.tickets as Array<{ ticket: string; lessonId: string | null; learner: { id: string } }>)
+      .map((t) => `${t.ticket}|${t.lessonId ?? t.learner.id}`).sort();
+
+  beforeAll(async () => {
+    groupId = family.groups.find((x) => x.supervisorId === primary.id)!.conversationId;
+    parentLesson = await lessonFor(child.id, future(10));
+    teacherLesson = await lessonFor(child.id, future(11));
+    makeupLesson = await lessonFor(child.id, future(12));
+    const ended = Date.now() - 90 * MIN;
+    reportLesson = await lessonFor(child.id, { startsAt: new Date(ended).toISOString(), endsAt: new Date(ended + 30 * MIN).toISOString() });
+    // A make-up the primary herself made owed (a teacher apology), before anything is handed over.
+    expect(ok((await http(primary.subject, 'POST', `/lessons/${makeupLesson}/teacher-apology`, { reason: 'illness' })).status)).toBe(true);
+    // The two requests the owner named: the parent's (student side) and the teacher's. They only ask; nothing counts until a decision.
+    expect(ok((await http(family.parent.subject, 'POST', `/lessons/${parentLesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(true);
+    expect(ok((await http(teacher.subject, 'POST', `/lessons/${teacherLesson}/teacher-apology`, { reason: 'illness' })).status)).toBe(true);
+  });
+
+  it('BEFORE the handover her chat list of cards is empty and she decides nothing', async () => {
+    expect(refused((await http(sub.subject, 'GET', `/conversations/${groupId}/lesson-tickets`)).status) || (await cards(sub.subject, groupId)).length === 0).toBe(true);
+  });
+
+  it('DURING it she gets exactly the cards the primary gets in the same chat', async () => {
+    const start = await http(m.operationsManager.subject, 'POST', '/org/shift-handovers', { primaryStaffId: primary.id, substituteStaffId: sub.id, reason: 'PD-70 cards' });
+    expect(start.status).toBe(201);
+    hid = start.json.handover?.id ?? start.json.id;
+    const mine = await cards(primary.subject, groupId);
+    expect(mine.some((c) => c.startsWith('book_makeup|'))).toBe(true);
+    expect(mine.some((c) => c.startsWith('apology|'))).toBe(true);
+    expect(mine.some((c) => c.startsWith('teacher_apology|'))).toBe(true);
+    expect(await cards(sub.subject, groupId)).toEqual(mine);
+  });
+
+  it('she reads the same lesson panel as the primary', async () => {
+    const a = await http(primary.subject, 'GET', `/conversations/${groupId}/lesson-panel`);
+    const b = await http(sub.subject, 'GET', `/conversations/${groupId}/lesson-panel`);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(b.json).toEqual(a.json);
+  });
+
+  it('she sees the parent\'s and the teacher\'s requests on the lessons, with canDecide, as the primary does', async () => {
+    for (const id of [parentLesson, teacherLesson]) {
+      const a = (await http(primary.subject, 'GET', `/lessons/${id}`)).json;
+      const b = (await http(sub.subject, 'GET', `/lessons/${id}`)).json;
+      expect(a.apologyRequest).toMatchObject({ status: 'pending', canDecide: true });
+      expect(b.apologyRequest).toMatchObject({ status: 'pending', canDecide: true });
+      expect([...b.acts].sort()).toEqual([...a.acts].sort());
+    }
+  });
+
+  it('she approves the parent\'s request and rejects the teacher\'s: the lesson changes only on approval', async () => {
+    const pr = (await g.prisma.apologyRequest.findFirstOrThrow({ where: { lessonId: parentLesson, status: 'pending' } })).id;
+    const tr = (await g.prisma.apologyRequest.findFirstOrThrow({ where: { lessonId: teacherLesson, status: 'pending' } })).id;
+    expect(ok((await http(sub.subject, 'POST', `/apology-requests/${pr}/decide`, { decision: 'approved', note: 'seen' })).status)).toBe(true);
+    expect(ok((await http(sub.subject, 'POST', `/apology-requests/${tr}/decide`, { decision: 'rejected', note: 'seen' })).status)).toBe(true);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: parentLesson } })).outcome).toBe('student_apology');
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: teacherLesson } })).outcome).toBeNull();
+    const decided = await g.prisma.apologyRequest.findMany({ where: { id: { in: [pr, tr] } } });
+    expect(decided.every((r) => r.decidedBy === sub.id)).toBe(true);
+  });
+
+  it('she books the make-up that is owed, reports the lesson that ended, and a colleague\'s child stays closed', async () => {
+    const slots = await http(sub.subject, 'GET', `/lessons/${makeupLesson}/makeup-slots`);
+    expect(ok(slots.status)).toBe(true);
+    const startsAt = new Date(Date.now() + 13 * DAY).toISOString();
+    const booked = await http(sub.subject, 'POST', `/lessons/${makeupLesson}/makeup`, { startsAt });
+    if (booked.status !== 201) throw new Error(`make-up refused: ${booked.status} ${JSON.stringify(booked.json)}`);
+    expect((await g.prisma.lesson.findFirst({ where: { makeupFor: makeupLesson } }))?.startsAt.toISOString()).toBe(startsAt);
+    // A report is the teacher's own words: the primary may not write one and neither may the substitute (the same answer, not a gap).
+    const body = { covered: 'Al-Fatiha', rating: 5 };
+    const primaryReport = await http(primary.subject, 'POST', `/lessons/${reportLesson}/report`, body);
+    expect(refused(primaryReport.status)).toBe(true);
+    expect((await http(sub.subject, 'POST', `/lessons/${reportLesson}/report`, body)).status).toBe(primaryReport.status);
+    // The mask holds: what the parent reads in the group names no substitute, and carries no covering field.
+    const parentView = JSON.stringify((await http(family.parent.subject, 'GET', `/conversations/${groupId}/messages?limit=100`)).json);
+    expect(parentView).not.toContain(sub.id);
+    expect(parentView).not.toContain(sub.name);
+    expect(parentView).not.toMatch(/"attribution"|"viaCover"|"underMyName"|"mine"/);
+    const other = family.groups.find((x) => x.supervisorId === colleague.id)?.conversationId;
+    if (other) expect(await cards(sub.subject, other)).toEqual([]);
+  });
+
+  it('AFTER it ends she has no cards and decides nothing, with nothing to switch off', async () => {
+    expect(ok((await http(primary.subject, 'POST', `/org/shift-handovers/${hid}/end`)).status)).toBe(true);
+    const r = await http(sub.subject, 'GET', `/conversations/${groupId}/lesson-tickets`);
+    expect(refused(r.status) || (r.json.tickets ?? []).length === 0).toBe(true);
+    const lesson = await lessonFor(child.id, future(14));
+    expect(refused((await http(family.parent.subject, 'POST', `/lessons/${lesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(false);
+    const rq = await g.prisma.apologyRequest.findFirstOrThrow({ where: { lessonId: lesson, status: 'pending' } });
+    expect(refused((await http(sub.subject, 'POST', `/apology-requests/${rq.id}/decide`, { decision: 'approved' })).status)).toBe(true);
+  });
+});
+
+/**
  * DEC-26 -- STAFF-SIDE ATTRIBUTION. The super admin, the operations manager and every supervisor see, on each message, whether the primary
  * or a colleague covering for her wrote it, and each supervisor sees which messages are hers. Staff only: nothing a parent, a student or
  * the teacher can read carries the field, and a parent's answer carries only the primary.
