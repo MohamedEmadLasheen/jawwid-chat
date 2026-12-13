@@ -34,6 +34,13 @@ export interface Actor {
    * check on a call; absent for every other actor.
    */
   officialAcademy?: boolean;
+  /**
+   * Staff and teachers only: this person belongs to an organization that has its official academy account set
+   * (`chat.staff.is_official_academy`, one row per organization). The one source of the verified badge on a message
+   * author, a member and a profile. It is a fact about the ORGANIZATION; it is never stored per person, and never set
+   * for a parent, a student or the system.
+   */
+  verifiedOrganization?: boolean;
   /** chat.contact.can_message capability flag. */
   canMessage?: boolean;
 

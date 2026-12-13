@@ -164,6 +164,7 @@ class Message {
     this.authorId,
     this.authorName = '',
     this.authorAvatarUrl,
+    this.authorVerified = false,
     this.authorRole = ParticipantRole.unknown,
     this.body = '',
     this.attachments = const [],
@@ -206,6 +207,9 @@ class Message {
   /// conversation, re-authorized on every request by the server. Loaded with no
   /// bearer header (it is self-authorizing). Null when there is none.
   final String? authorAvatarUrl;
+
+  /// The server's `authorVerified`: the shown author is staff or a teacher of the verified academy.
+  final bool authorVerified;
   final ParticipantRole authorRole;
   final MessageKind kind;
   final String body;
@@ -298,6 +302,7 @@ class Message {
         authorId: authorId,
         authorName: authorName,
         authorAvatarUrl: authorAvatarUrl,
+        authorVerified: authorVerified,
         authorRole: authorRole,
         kind: kind,
         body: body,
@@ -345,6 +350,7 @@ class Message {
       authorId: authorId,
       authorName: authorName,
       authorAvatarUrl: authorAvatarUrl,
+        authorVerified: authorVerified,
       authorRole: authorRole,
       kind: kind,
       body: body,

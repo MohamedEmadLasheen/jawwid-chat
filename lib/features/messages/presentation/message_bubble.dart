@@ -6,6 +6,7 @@ import '../../../core/data/wire/wire_vocab.dart';
 import '../../../core/media/local_image.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
+import '../../../design/widgets/verified_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/message.dart';
 import '../../../shared/models/user_role.dart';
@@ -187,15 +188,26 @@ class MessageBubble extends StatelessWidget {
                   if (showAuthor && !mine)
                     Padding(
                       padding: const EdgeInsets.only(bottom: Spacing.spacing1),
-                      child: ContentText(
-                        _authorLabel(message, l10n),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: senderColor(
-                            message.authorId ?? message.authorName,
-                            theme.brightness,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: ContentText(
+                              _authorLabel(message, l10n),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: senderColor(
+                                  message.authorId ?? message.authorName,
+                                  theme.brightness,
+                                ),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                          fontWeight: FontWeight.w700,
-                        ),
+                          if (message.authorVerified) ...[
+                            const SizedBox(width: Spacing.spacing1),
+                            const VerifiedBadge(size: 13),
+                          ],
+                        ],
                       ),
                     ),
                   // Staff-only: labelled so it can never be read as something the family

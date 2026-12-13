@@ -103,5 +103,8 @@ class PushPayloadTest {
         assertNull(PushPayload.callerLine(mapOf("officialAcademy" to "1")))
         assertNull(PushPayload.callerLine(emptyMap(), "Jawwid Academy"))
         assertEquals("Maryam", PushPayload.callerLine(mapOf("callerDisplayName" to "Maryam", "officialAcademy" to "0")))
+        // Any staff member or teacher of the verified organization: the same check, from the server's `verified` flag.
+        assertEquals("Tala \u2014 Teacher \u2713", PushPayload.callerLine(mapOf("verified" to "1", "callerDisplayName" to "Tala", "callerRole" to "Teacher")))
+        assertEquals("Tala", PushPayload.callerLine(mapOf("verified" to "0", "callerDisplayName" to "Tala")))
     }
 }

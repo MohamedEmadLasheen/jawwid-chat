@@ -80,12 +80,12 @@ enum CallCardText {
   }
 
   /// The big line, which is also the handle's value. The blue-check mark follows the server's `officialAcademy` flag only.
-  static func callerLine(name: String?, role: String?, officialAcademy: Bool, languageCode: String) -> String {
+  static func callerLine(name: String?, role: String?, officialAcademy: Bool, verified: Bool = false, languageCode: String) -> String {
     let name = clean(name)
     let role = clean(role)
     var line = academyName(languageCode: languageCode)
     if !name.isEmpty { line = role.isEmpty ? name : name + separator + role }
-    return officialAcademy ? line + " \u{2713}" : line
+    return (officialAcademy || verified) ? line + " \u{2713}" : line
   }
 }
 
@@ -197,13 +197,14 @@ final class CallKitBridge: NSObject {
     callId: String?,
     conversationId: String?,
     officialAcademy: Bool = false,
+    verified: Bool = false,
     callerDisplayName: String? = nil,
     callerRole: String? = nil,
     locale: String? = nil,
     completion: @escaping () -> Void
   ) {
     let language = CallCardText.languageCode(payloadLocale: locale)
-    let line = CallCardText.callerLine(name: callerDisplayName, role: callerRole, officialAcademy: officialAcademy, languageCode: language)
+    let line = CallCardText.callerLine(name: callerDisplayName, role: callerRole, officialAcademy: officialAcademy, verified: verified, languageCode: language)
     applyAcademyName(languageCode: language)
     CallDiag.log("callkit.report", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) lang=\(language) named=\(!(callerDisplayName ?? "").isEmpty)") // CALLDIAG
     guard let callId, !callId.isEmpty else {
