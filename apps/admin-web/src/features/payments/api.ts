@@ -55,7 +55,7 @@ export interface PaymentRequest {
   /** Staff only: the full payment link. */
   link?: string
   createdBy?: Person
-  cancelled?: { at: string; by: Person; reason: string } | null
+  cancelled?: { at: string; by: Person | null; reason: string } | null
   /** Set while the request belongs to a trial not yet assigned. */
   trialId?: string | null
   /** Store payments policy: verified as a lesson package, so the parent may pay it in the app. */
@@ -87,7 +87,7 @@ export interface Payment {
   invoice: { id: string; number: string } | null
   /** Staff only. null = Stripe. */
   recordedBy?: Person | null
-  voided?: { at: string; by: Person; reason: string } | null
+  voided?: { at: string; by: Person | null; reason: string } | null
   refunds?: PaymentRefund[]
 }
 
