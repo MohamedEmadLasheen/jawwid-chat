@@ -709,6 +709,30 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     await waitFor(() => expect(sent('POST', /\/trials\/new-students\/tr-new\/assign$/)).toEqual([{ supervisorId: 'sup-1', email: 'delta@example.test' }]))
   })
 
+  // The owner reported that tapping one student on a phone opened another family. It is pinned here the way the
+  // super admin sees it: several families on the board, and the record that opens is the one that was tapped
+  // (its parent, its phone, its e-mail, its children), never the first on the board or a neighbour.
+  it('opens the family that was tapped, with its own contact and children, among several', async () => {
+    access({ operations: true })
+    const family = (id: string, parent: string, phone: string, email: string, child: string): NewStudentDto => ({
+      ...BASE, trialId: id, prospectName: parent, parent: { name: parent, email, phone },
+      children: [{ ...BASE.children[0]!, name: child }],
+    })
+    const a = family('tr-a', 'Jawwid Stripe Test Family', '+971 50 000 0001', 'stripe@example.test', 'Stripe Kid')
+    const b = family('tr-b', 'هبة', '+971 54 471 6883', 'ahdhdhdgj@gmail.com', 'هبة')
+    const c = family('tr-c', 'Another Family', '+971 50 000 0003', 'other@example.test', 'Other Kid')
+    on('GET', /\/trials\/new-students$/, () => json({ students: [a, b, c], canAssign: true }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'هبة' })).closest('article')!
+    await userEvent.click(within(card).getByRole('heading', { name: 'هبة' }))
+    const sheet = await screen.findByRole('dialog', { name: 'هبة' })
+    expect(within(sheet).getByText('+971 54 471 6883')).toBeInTheDocument()
+    expect(within(sheet).getByText('ahdhdhdgj@gmail.com')).toBeInTheDocument()
+    expect(within(sheet).queryByText('stripe@example.test')).toBeNull()
+    expect(within(sheet).queryByText('Jawwid Stripe Test Family')).toBeNull()
+    expect(within(sheet).getByText('هبة', { selector: 'th bdi, th' })).toBeInTheDocument()
+  })
+
   // The "⋯" on a "not assigned" card was a dead end for the person who assigns: it held only payment and edit,
   // and on a phone it was squashed besides. It now carries the assignment too, so every road from the card reaches it.
   it('the "⋯" on a not-assigned card opens the supervisor assignment for whoever may assign', async () => {
