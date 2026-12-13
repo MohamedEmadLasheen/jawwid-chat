@@ -63,13 +63,15 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
   'notification.quiet_hours.default_enabled': false,
   /**
    * PD-34 amendment, DECIDED (owner, 2026-10-27), for CHAT pushes only (new
-   * messages and PD-36 mentions): quiet hours ON by default, 22:00-08:00 in
-   * each recipient's own zone; a person's own setting always wins, off
+   * messages and PD-36 mentions): quiet hours ON by default (22:00-08:00 when decided, 00:00-08:00
+   * since 2026-12-13) in each recipient's own zone; a person's own setting always wins, off
    * included. Lessons, payments, renewals, calls, cover lines, approvals and
    * administrative alerts keep their own rules and never read this.
+   * Owner 2026-12-13: the window is 00:00-08:00 (it began at 22:00). Production
+   * carries the same start as a chat.config row, so a redeploy cannot move it.
    */
   'notification.chat.quiet_hours.default_enabled': true,
-  'notification.chat.quiet_hours.default_start_minute': 1320,
+  'notification.chat.quiet_hours.default_start_minute': 0,
   'notification.chat.quiet_hours.default_end_minute': 480,
   /**
    * PD-34 amendment, DECIDED (owner, 2026-10-27): at most this many chat-message
