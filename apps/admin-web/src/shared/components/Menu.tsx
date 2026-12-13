@@ -45,6 +45,8 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
+  // Opened on the side it was asked for, a menu at the edge of a phone ran off the screen; it then opens the other way.
+  const [sideways, setSideways] = useState(false)
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined)
   const popover = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -59,12 +61,27 @@ export function Menu({
   useLayoutEffect(() => {
     if (!open) {
       setUp(false)
+      setSideways(false)
       setMaxHeight(undefined)
       return
     }
     const pop = popover.current
     const anchor = button.current
     if (!pop || !anchor) return
+    // Past either edge of the screen: take the other alignment, when that one fits better.
+    const edge = 8
+    const box = pop.getBoundingClientRect()
+    const overflow = Math.max(0, box.right - (window.innerWidth - edge), edge - box.left)
+    if (overflow > 0 && !sideways) {
+      const flipped = align === 'end' ? 'start' : 'end'
+      pop.classList.remove(`menu__popover--${align}`)
+      pop.classList.add(`menu__popover--${flipped}`)
+      const alt = pop.getBoundingClientRect()
+      const altOverflow = Math.max(0, alt.right - (window.innerWidth - edge), edge - alt.left)
+      pop.classList.remove(`menu__popover--${flipped}`)
+      pop.classList.add(`menu__popover--${align}`)
+      if (altOverflow < overflow) setSideways(true)
+    }
     const bounds = clipBounds(anchor)
     const a = anchor.getBoundingClientRect()
     const height = pop.getBoundingClientRect().height
@@ -75,7 +92,7 @@ export function Menu({
     const room = flip ? above : below
     // Only cap a menu that does not fit; a layout with no room measured (tests) is left alone.
     setMaxHeight(height > room && room > 120 ? room : undefined)
-  }, [open])
+  }, [open, align])
 
   useEffect(() => {
     if (!open) return
@@ -123,7 +140,7 @@ export function Menu({
       {open && (
         <div
           ref={popover}
-          className={`menu__popover menu__popover--${align}${up ? ' menu__popover--up' : ''}`}
+          className={`menu__popover menu__popover--${sideways ? (align === 'end' ? 'start' : 'end') : align}${up ? ' menu__popover--up' : ''}`}
           style={maxHeight ? { maxBlockSize: maxHeight, overflowY: 'auto' } : undefined}
           id={id}
           role="menu"

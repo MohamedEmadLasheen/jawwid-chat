@@ -961,7 +961,9 @@ a.ledger__cell:hover, button.ledger__cell:hover { background: var(--surface-hove
 .dialog {
   inline-size: min(540px, 100%);
   max-block-size: 86vh;
+  max-block-size: 86dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-5);
   border: 0;
   border-radius: var(--radius-xl);
@@ -974,6 +976,8 @@ a.ledger__cell:hover, button.ledger__cell:hover { background: var(--surface-hove
 .dialog__title { margin: 0 0 var(--space-3); font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; }
 .dialog__header .dialog__title { margin: 0; flex: 1; min-inline-size: 0; }
 .dialog__actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-block-start: var(--space-5); }
+/* The page behind an open dialog or sheet does not scroll (and so never takes the touch from a fixed sheet inside it). */
+.page:has(.dialog-backdrop) { overflow: hidden; }
 .dialog-backdrop--sheet { place-items: stretch end; padding: 0; }
 .dialog--sheet { inline-size: min(460px, 100%); max-block-size: none; block-size: 100%; border-radius: 0; padding: var(--space-5); animation: sheet-in var(--dur-dialog) var(--ease); }
 [dir='rtl'] .dialog--sheet { animation-name: sheet-in-rtl; }
@@ -987,7 +991,9 @@ a.ledger__cell:hover, button.ledger__cell:hover { background: var(--surface-hove
 :root .menu__popover { position: absolute; inset-block-start: calc(100% + 4px); z-index: 30; min-inline-size: 200px; padding: 4px; display: grid; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); animation: fade var(--dur-fast) var(--ease); }
 .menu__popover--end { inset-inline-end: 0; }
 .menu__popover--start { inset-inline-start: 0; }
-.menu__popover--up { inset-block-start: auto; inset-block-end: calc(100% + 4px); }
+/* Opens upwards. `:root .menu__popover` above sets the top edge with more weight than a bare class, so this carries the same
+   weight: without it a menu that flips up kept BOTH edges and was squashed to a sliver ("⋯" on the last card did nothing). */
+:root .menu__popover--up { inset-block-start: auto; inset-block-end: calc(100% + 4px); }
 :root .menu__item { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; padding: 0 var(--space-3); border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer; white-space: nowrap; }
 :root .menu__item .icon { color: var(--ink-muted); }
 .menu__item:hover, .menu__item:focus-visible { background: var(--surface-hover); outline: none; }
@@ -1277,11 +1283,11 @@ button.side__item.is-current::before { content: none; }
 /* A row's "Open" (a link to the row's own page) is not repeated down the list: it appears on the row's
    hover and keyboard focus, and the whole row opens it (its hit area covers the row). Touch screens,
    which have no hover, keep it visible. The row's own other controls sit above that hit area. */
-:is(tr, li, .rowx):has(> * .row-actions2--reveal, > .row-actions2--reveal) { position: relative; cursor: pointer; }
+:is(tr, li, .rowx, .ef-row):has(> * .row-actions2--reveal, > .row-actions2--reveal) { position: relative; cursor: pointer; }
 .row-actions2__open { display: inline-flex; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
 .row-actions2__open > a::after { content: ''; position: absolute; inset: 0; z-index: 0; }
-:is(tr, li, .rowx):is(:hover, :focus-within) .row-actions2__open, .row-actions2__open:focus-within { opacity: 1; }
-:is(tr, li, .rowx):has(.row-actions2--reveal) :is(a, button, input, select, textarea, label, summary, .menu):not(.row-actions2__open > a) { position: relative; z-index: 1; }
+:is(tr, li, .rowx, .ef-row):is(:hover, :focus-within) .row-actions2__open, .row-actions2__open:focus-within { opacity: 1; }
+:is(tr, li, .rowx, .ef-row):has(.row-actions2--reveal) :is(a, button, input, select, textarea, label, summary, .menu):not(.row-actions2__open > a) { position: relative; z-index: 1; }
 @media (hover: none) { .row-actions2__open { opacity: 1; } }
 
 /* The theme switch (account menu): Light, Dark, Auto as one segmented control. */
@@ -1375,3 +1381,11 @@ html[lang='ar'][data-theme='dark'] .sidebar :is(.side__item, .side__sub-link) { 
 
 /* A long place name on the opened rail ends in an ellipsis rather than being cut. */
 .side__item > .side__label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== touch targets (phone) ===== */
+@media (max-width: 767px) {
+  /* Text links and name buttons that a thumb has to hit: a real 44px, without moving what sits beside them. */
+  :root :is(.topbar__brand, .mast__back, .card__link, .org-person, .rw-name, .tsx-name, .sc-jump__button) { display: inline-flex; align-items: center; min-block-size: 44px; }
+  /* Short labels ("All") made a tab or segment 27-28px wide. */
+  :root :is(.seg__item, .tasks__tab, .studio-tab) { min-inline-size: 44px; justify-content: center; }
+}
