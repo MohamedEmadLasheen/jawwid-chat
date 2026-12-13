@@ -620,7 +620,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-page--narrow .sc-help__panel { position: fixed; inset-inline: var(--space-3); inset-block-start: auto; inset-block-end: 76px; inline-size: auto; max-block-size: 70dvh; }
 .sc-page--narrow .sc-toolbar__end { order: 3; inline-size: 100%; margin-inline-start: 0; padding-inline-start: 0; }
 .sc-page--narrow .sc-step__arrow { inline-size: 44px; }
-.sc-page--narrow .sc-views > button { min-block-size: 38px; }
+.sc-page--narrow .switch.sc-views > .sc-view { min-block-size: 44px; }
 .sc-page--narrow .sc-sheet { overflow: visible; }
 .sc-page--narrow .sc-attn--inline { margin: var(--space-3); border-radius: 10px; }
 .sc-page--narrow .sc-attn--inline .sc-attn__list { max-block-size: 50vh; }

@@ -1381,3 +1381,11 @@ html[lang='ar'][data-theme='dark'] .sidebar :is(.side__item, .side__sub-link) { 
 
 /* A long place name on the opened rail ends in an ellipsis rather than being cut. */
 .side__item > .side__label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== touch targets (phone) ===== */
+@media (max-width: 767px) {
+  /* Text links and name buttons that a thumb has to hit: a real 44px, without moving what sits beside them. */
+  :root :is(.topbar__brand, .mast__back, .card__link, .org-person, .rw-name, .tsx-name, .sc-jump__button) { display: inline-flex; align-items: center; min-block-size: 44px; }
+  /* Short labels ("All") made a tab or segment 27-28px wide. */
+  :root :is(.seg__item, .tasks__tab, .studio-tab) { min-inline-size: 44px; justify-content: center; }
+}
