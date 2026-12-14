@@ -19,6 +19,8 @@ import {
 } from './api'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from './AudienceBuilder'
 import { BACKGROUND_LABEL, COUNT, CTA_DEFAULT_TEXT, CTA_LABEL, KIND_LABEL, S } from './copy'
+import { ApiError } from '@/core/api/errors'
+import { useIsSupervisor } from '@/features/announcements/hooks'
 import { useAudienceEstimate, useAudienceFacts, useCanManageAudienceData, useCreateStory } from './hooks'
 import { StoryPreview } from './StoryPreview'
 import { VoiceRecorder } from './VoiceRecorder'
@@ -63,7 +65,11 @@ export function StoryComposer({ basePath }: { basePath: string }) {
   const [ctaLabel, setCtaLabel] = useState('')
   const [ctaPhone, setCtaPhone] = useState('')
   const [ctaUrl, setCtaUrl] = useState('')
-  const [audience, setAudience] = useState<AudienceDraft>(EMPTY_AUDIENCE)
+  const [audienceDraft, setAudience] = useState<AudienceDraft>(EMPTY_AUDIENCE)
+  // A supervisor's stories go to her own students' families only (the server clamps and refuses the rest
+  // with STORY_AUDIENCE_INVALID). Who is a supervisor is the server's word (announcements facts `scope`).
+  const supervisor = useIsSupervisor()
+  const audience = useMemo<AudienceDraft>(() => (supervisor ? { ...audienceDraft, who: 'families' } : audienceDraft), [supervisor, audienceDraft])
   const [internalName, setInternalName] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [attempted, setAttempted] = useState(false)
@@ -295,9 +301,10 @@ export function StoryComposer({ basePath }: { basePath: string }) {
             <Step n={3} title={tx(S.stepAudience)}>
               <AudienceBuilder
                 value={audience}
-                onChange={setAudience}
+                onChange={(next) => setAudience(supervisor ? { ...next, who: 'families' } : next)}
                 facts={facts.data}
                 dataPath={canManageData ? `${basePath}?tab=audience` : null}
+                locked={supervisor ? { label: tx(S.lockedFamilies), hint: tx(S.lockedFamiliesHint) } : undefined}
               />
               {attempted && !audienceReady && <p className="field__error">{tx(S.needAudience)}</p>}
             </Step>
@@ -331,7 +338,7 @@ export function StoryComposer({ basePath }: { basePath: string }) {
               preview in the document, so a phone reads the form, the preview, then the action. */}
           <div className="composer__foot">
             {create.error && (
-              <p className="field__error composer__error" role="alert">{(create.error as Error).message}</p>
+              <p className="field__error composer__error" role="alert">{create.error instanceof ApiError && create.error.code.endsWith('STORY_AUDIENCE_INVALID') && supervisor ? tx(S.supervisorAudienceRefused) : (create.error as Error).message}</p>
             )}
             <button type="button" className="btn" onClick={() => submit(false)} disabled={create.isPending}>
               {tx(S.saveDraft)}

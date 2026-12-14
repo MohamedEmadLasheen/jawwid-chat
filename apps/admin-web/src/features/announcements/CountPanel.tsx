@@ -1,8 +1,8 @@
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon } from '@/shared/components/Icon'
-import { usePlural, useText } from '@/features/admin/copy'
+import { fill, usePlural, useText } from '@/features/admin/copy'
 import type { AudienceEstimate } from './api'
-import { A, COUNT_PEOPLE } from './copy'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE } from './copy'
 
 /**
  * The live count beside the builder: matched, then how many of them a push can
@@ -13,15 +13,26 @@ export function CountPanel({
   estimate,
   loading,
   error,
+  supervisor = false,
 }: {
   hasAudience: boolean
   estimate: AudienceEstimate | undefined
   loading: boolean
   error: unknown
+  /** Supervisor scope: only her own families are counted. */
+  supervisor?: boolean
 }) {
   const tx = useText()
   const plural = usePlural()
   const { number } = useI18n()
+
+  const skipped = estimate?.skippedRateLimited ?? 0
+  const skippedNote =
+    skipped > 0 ? (
+      <p className="ann-count__skipped" role="note">
+        <Icon name="info" size={14} /> {fill(tx(A.skippedRateLimited), { families: plural(COUNT_FAMILIES, skipped) })}
+      </p>
+    ) : null
 
   let body
   if (!hasAudience) {
@@ -31,7 +42,12 @@ export function CountPanel({
   } else if (!estimate || loading) {
     body = <p className="ann-count__muted">{tx(A.counting)}</p>
   } else if (estimate.matched === 0) {
-    body = <p className="field__error">{tx(A.countEmpty)}</p>
+    body = (
+      <>
+        <p className="field__error">{tx(A.countEmpty)}</p>
+        {skippedNote}
+      </>
+    )
   } else {
     const ex = estimate.excluded
     const reasons: Array<[string, number | undefined]> = [
@@ -44,6 +60,8 @@ export function CountPanel({
     body = (
       <>
         <p className="ann-count__big">{plural(COUNT_PEOPLE, estimate.matched)}</p>
+        {supervisor && <p className="field__hint">{tx(A.lockedAudience)}: {plural(COUNT_FAMILIES, estimate.families)}</p>}
+        {skippedNote}
         <dl className="ann-count__grid">
           <Stat label={tx(A.matched)} value={number(estimate.matched)} />
           <Stat label={tx(A.reachable)} value={number(estimate.reachable)} />

@@ -1,7 +1,29 @@
 # Announcements (Notifications center, phase 1): API contract
 
-Base: Admin Web API, same auth as `/stories`. Super admin only in phase 1 (403 otherwise, `ANNOUNCEMENT_FORBIDDEN`).
-All bodies JSON. The client never sends an actor id.
+Base: Admin Web API, same auth as `/stories`. All bodies JSON. The client never sends an actor id or a recipient.
+
+## Who may do what (decided server-side on every route, `AuthorizationService.announcementSendScope` / `announcementReadScope`)
+
+| Caller | Send (facts, estimate, test, create) | Read (list, one, log, log/senders) |
+|---|---|---|
+| Super admin | yes, scope `org` (whole organization, unchanged) | all senders (`scope: "org"`) |
+| **Supervisor**: any active staff member with at least one learner in `chat.learner_supervision` (`supervisor_id`), whatever their staff role | yes, scope `supervisor` (see below) | her own sends only (`scope: "own"`) |
+| Department manager (`chat.department.manager_id`) | **no** (403 `COMM.ANNOUNCEMENT_FORBIDDEN`) | the sends of the supervisors in HIS department only (`scope: "department"`) |
+| Backup supervisor, supervisor-less admin/coverage, teacher, parent, finance/technical/academic | no (403) | no (403) |
+| No token | 401 | 401 |
+
+`@Requires('stories.publish')` is only the staff permission layer in front (every family-facing staff role holds it, so no supervisor
+is locked out; no new permission key). Role never decides: a supervisor is a fact read from the database.
+
+### Supervisor scope: how a supervisor's students are defined
+A supervisor's families are the families having at least one learner whose `chat.learner_supervision.supervisor_id` is HER (the PRIMARY
+supervisor). It is read from `chat.learner_supervision` directly, NOT from `chat.staff_reaches_family`, because that function also admits
+an active backup and the department manager, and neither of them sends for a supervisor's families. A family shared by two supervisors
+(children of different supervisors) is in BOTH scopes. A supervisor who loses all her learners is no longer a supervisor (403).
+In supervisor scope: families only (never teachers, never `everyone`), only her families, announcement category only (never marketing), no approval step.
+`who: "teachers"` or `"everyone"` -> 403 `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN`. Plan / children / country filters may still narrow INSIDE her families.
+Facts and estimate are computed over this same set; no organization-wide number is ever returned to her.
+`POST /announcements` with an `idempotencyKey` already used by another sender -> 400 `ANNOUNCEMENT_KEY_INVALID` (a supervisor never reads or resumes someone else's campaign).
 
 ## Audience object (`audience`)
 ```
@@ -12,7 +34,8 @@ Exactly the Stories `StorySegmentFilter` (validated by `parseSegmentFilter`; pla
 `families` = active family contacts with `can_message`; `teachers` = active, not left; `everyone` = both. Staff are not targets in phase 1.
 
 ## GET /announcements/audience/facts
-Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values.
+Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values, plus `scope: 'org' | 'supervisor'`.
+For a supervisor the body also carries `rateLimit: { max, windowHours }` (the configured per-family limit, see below). Everything is over her own families: `families`, `contacts`, `countries`, `plans`, `children` count only them; `teachers` is `0`.
 
 ## POST /announcements/audience/estimate
 Body: `{ audience }` -> 200
@@ -23,9 +46,12 @@ Body: `{ audience }` -> 200
   willReceive: number,        // reachable AND optedIn (what a send reaches by push)
   inboxOnly: number,          // matched - willReceive: they still get the in-app entry
   excluded: { noDevice: number, optedOut: number, unknownCountry?: number, unknownPlan?: number },
-  families: number }
+  families: number,
+  rateLimit?: { max: number, windowHours: number },   // supervisor scope only: the configured per-family limit
+  skippedRateLimited?: number }   // supervisor scope only: families left out because they are at the per-family limit (see below); 0 when none
 ```
-Counts only, no names or ids. Invalid audience -> 400 `ANNOUNCEMENT_AUDIENCE_INVALID`.
+Counts only, no names or ids. For a supervisor the counts are over her own families, AFTER the rate-limit skip (so `matched` is who will actually be addressed).
+Invalid audience -> 400 `ANNOUNCEMENT_AUDIENCE_INVALID`. Supervisor with `who` other than `families` -> 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`.
 
 ## POST /announcements/test
 Body: `{ message }` -> 200 `{ sent: true, deliveries: number }`. Sends ONLY to the caller (the super admin's own account), in the
@@ -35,10 +61,62 @@ caller's locale, category announcement, dedupe key per (campaign-less) test id. 
 Body: `{ audience, message, idempotencyKey }` -> 201 `Campaign`. Creates the campaign, resolves the audience at this moment,
 emits one announcement notification item (+ push where reachable and not opted out, quiet hours respected) per recipient.
 A repeated `idempotencyKey` returns the same campaign, never sends twice. Empty audience -> 400 `ANNOUNCEMENT_AUDIENCE_EMPTY`.
-Audited (`announcement.sent`).
+Audited (`announcement.sent`, `after.scope` = `org|supervisor`, `after.skippedRateLimited` for supervisors).
+Supervisor scope additionally: families at the per-family limit are skipped (not an error; the 201 body carries `skippedRateLimited: <families skipped>`,
+only present for supervisors; `counts.targeted` is who was actually addressed). If EVERY family is at the limit -> 429 `ANNOUNCEMENT_RATE_LIMITED`
+(`error.detail.skippedRateLimited`), nothing is created. Resuming a campaign that is still `sending` re-resolves under the creator's CURRENT scope:
+a supervisor now reaches only her current families, never anyone outside; a creator who is no longer active sends nothing and the campaign is finished
+(`sent`) with what was delivered before; the super admin's resume is org-wide as before.
+
+### Per-family rate limit (supervisor sends only)
+A family receives at most `announcement.supervisor_family_max` (default 3) announcements sent by supervisors (any sender who is not the super admin)
+within the rolling `announcement.supervisor_family_window_hours` (default 24). Counted from the notification items (`refs.campaignId` -> campaign -> sender),
+per family (a family's several contacts count once). Super admin sends are not counted and not limited. Both keys are `chat.config` values.
+Stories are NOT rate limited in this change (no per-supervisor daily cap: certificate stories are published through the same path); follow-up.
 
 ## GET /announcements  and  GET /announcements/:id
-`Campaign[]` newest first (paged: `?limit=&cursor=`), or one. 
+`Campaign[]` newest first (paged: `?limit=&cursor=`, next cursor in the `X-Next-Cursor` header), or one. Visibility = the caller's read scope:
+super admin all; department manager only campaigns created by staff of his department; supervisor only her own. A campaign outside the scope is
+`404 ANNOUNCEMENT_NOT_FOUND` (never 403), for both the list (absent) and `:id`.
+
+## GET /announcements/log  (the sent log: announcements AND published stories)
+Query: `limit` (1..50, default 20), `cursor` (opaque, from the previous `nextCursor`), `senderId` (a staff id; must be inside the caller's scope, else 404
+`ANNOUNCEMENT_NOT_FOUND`), `kind` (`announcement` | `story`; else 400 `ANNOUNCEMENT_MESSAGE_INVALID`). The scope is DERIVED from the caller; there is no `scope=` parameter. -> 200
+```
+{ scope: 'org' | 'department' | 'own',
+  nextCursor: string | null,
+  entries: [{
+    kind: 'announcement' | 'story',
+    id: string,                         // campaign id / story id
+    at: string,                         // ISO. announcement: created_at; story: published_at. Newest first, one cursor over both kinds
+    sender: { id, name },
+    audience: { targeted: number, families: number | null },   // families is null for a story (not stored)
+    text: { title: { ar, en }, body: { ar, en },               // announcement ('' for a language left out); '' / '' for a story
+            storyBody: string | null, mediaKind: string | null },  // story only (the story's one text, and image|video|audio|null)
+    counts: { targeted, pushScheduled, pushSent, pushDelivered, pushFailed, inboxCreated, read },
+                // announcement: as Campaign.counts. story: targeted = recipients, read = people who viewed it, the push fields are 0
+    status: string                      // announcement: 'sending' | 'sent'. story: 'published' | 'expired' | 'deleted'
+  }] }
+```
+Super admin: every sender in the organization (all published stories, including certificate stories). Department manager: senders = the staff in the
+department he manages (`chat.department_member`); a supervisor removed from the department drops out of his log. Supervisor: herself only.
+
+## GET /announcements/log/senders  (the filter options)
+-> 200 `{ scope: 'org'|'department'|'own', senders: [{ id, name }] }` sorted by name. Super admin: everyone who ever sent an announcement or published a story.
+Department manager: the staff of his department. Supervisor: `[herself]`. Use `id` as `senderId` in `/announcements/log`.
+
+## Action log
+`announcement.sent` / `announcement.test_sent` / `story.published` audit rows already appear in `GET staff/:id/action-log` with raw `action` keys
+(`entity` `announcement` / `story`); turning them into readable labels is an Admin Web copy task (no server change).
+
+## Stories (same scope rule, `/stories`)
+READS: for a supervisor, `GET /stories` (publisher list), `GET /stories/:id`, `/stories/:id/analytics` and `/stories/:id/viewers` return only stories SHE authored; anyone else's is 404 `STORY_NOT_FOUND`
+(list: absent). Super admin: all; managers and every non-supervisor role: unchanged. The department manager's view of his supervisors' stories is `GET /announcements/log`.
+
+A supervisor posting a story (`POST /stories`, `POST /stories/:id/publish`) addresses her own families only: `all_families`, `assigned_families` and a `families` segment
+resolve to exactly her families; `all_teachers`, `teacher`, a `teachers`/`everyone` segment and a class group are refused (400 `COMM.STORY_AUDIENCE_INVALID`); a `family`,
+`contact` or student-group clause must be one of her families (a backup's or manager's reach does not count). `GET /stories/audience/facts` is clamped to her families too.
+`assigned_families` is now `chat.learner_supervision` (it still read the legacy `chat.family.owner_id`). Super admin, managers and every non-supervisor keep today's behaviour.
 
 ## Message object (`message`)
 ```

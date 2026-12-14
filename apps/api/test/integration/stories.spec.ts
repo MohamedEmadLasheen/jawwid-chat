@@ -14,7 +14,7 @@
  * working.
  */
 import { randomUUID } from 'node:crypto';
-import { buildGraph, seed, truncate, type Scenario } from './harness';
+import { buildGraph, seed, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
 import { CommErrorCode } from '@platform/errors';
 import { StoryAudienceKind, StoryState } from '@communication/contracts/vocab';
 import { CommEvent } from '@communication/contracts/events';
@@ -75,6 +75,13 @@ beforeAll(async () => {
        ('${otherFamilyParentId}'::uuid, '${otherFamilyId}'::uuid, 'parent_r', 'primary_guardian', true, true),
        ('${silentContactId}'::uuid, '${s.familyId}'::uuid, 'contact_s', 'authorized_contact', false, true)`,
   );
+  // family_y's child is supervised by admin_b: the fact assigned_families follows.
+  const otherLearnerId = randomUUID();
+  await withAssignmentGate(
+    prisma,
+    `insert into chat.learner (id, family_id, name) values ('${otherLearnerId}'::uuid, '${otherFamilyId}'::uuid, 'learner_y')`,
+  );
+  await supervise(prisma, s.otherAdminId, [otherLearnerId]);
 });
 
 afterAll(async () => {
@@ -141,7 +148,7 @@ describe('who may publish', () => {
 describe('composing', () => {
   it('refuses a story with neither body nor media', async () => {
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         body: '   ',
         audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
       }),
@@ -150,7 +157,7 @@ describe('composing', () => {
 
   it('refuses a body over the configured maximum', async () => {
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         body: 'x'.repeat(2001),
         audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
       }),
@@ -158,13 +165,13 @@ describe('composing', () => {
   });
 
   it('refuses a story with no audience at all', async () => {
-    await expect(stories.create(s.ownerId, { body: 'x', audiences: [] })).rejects.toMatchObject({
+    await expect(stories.create(s.managerId, { body: 'x', audiences: [] })).rejects.toMatchObject({
       code: CommErrorCode.STORY_AUDIENCE_EMPTY,
     });
   });
 
   it('accepts media with a kind, and refuses a key with no kind', async () => {
-    const ok = await stories.create(s.ownerId, {
+    const ok = await stories.create(s.managerId, {
       body: null,
       mediaObjectKey: 'stories/abc',
       mediaKind: 'image',
@@ -174,7 +181,7 @@ describe('composing', () => {
     expect(ok.mediaKind).toBe('image');
 
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         body: null,
         mediaObjectKey: 'stories/def',
         audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
@@ -185,7 +192,7 @@ describe('composing', () => {
 
 describe('media upload authorization', () => {
   it('mints a signed, bound upload URL for a publisher', async () => {
-    const auth = await stories.authorizeMediaUpload(s.ownerId, {
+    const auth = await stories.authorizeMediaUpload(s.managerId, {
       mimeType: 'image/png',
       byteSize: 1024,
     });
@@ -205,13 +212,13 @@ describe('media upload authorization', () => {
 
   it('refuses a disallowed mime type', async () => {
     await expect(
-      stories.authorizeMediaUpload(s.ownerId, { mimeType: 'application/pdf', byteSize: 10 }),
+      stories.authorizeMediaUpload(s.managerId, { mimeType: 'application/pdf', byteSize: 10 }),
     ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED });
   });
 
   it('refuses an oversized image and an oversized video, on their own limits', async () => {
     await expect(
-      stories.authorizeMediaUpload(s.ownerId, {
+      stories.authorizeMediaUpload(s.managerId, {
         mimeType: 'image/png',
         byteSize: 11 * 1024 * 1024,
       }),
@@ -219,7 +226,7 @@ describe('media upload authorization', () => {
 
     // The same size is fine for a video, which has its own ceiling.
     await expect(
-      stories.authorizeMediaUpload(s.ownerId, {
+      stories.authorizeMediaUpload(s.managerId, {
         mimeType: 'video/mp4',
         byteSize: 11 * 1024 * 1024,
       }),
@@ -229,7 +236,7 @@ describe('media upload authorization', () => {
   it('refuses a zero or negative size', async () => {
     for (const byteSize of [0, -1]) {
       await expect(
-        stories.authorizeMediaUpload(s.ownerId, { mimeType: 'image/png', byteSize }),
+        stories.authorizeMediaUpload(s.managerId, { mimeType: 'image/png', byteSize }),
       ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TOO_LARGE });
     }
   });
@@ -237,7 +244,7 @@ describe('media upload authorization', () => {
 
 describe('the audience is resolved server-side', () => {
   it('all_families reaches communicating contacts and nobody else', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const recipients = await prisma.storyRecipient.findMany({ where: { storyId: id } });
     const ids = recipients.map((r) => r.actorId).sort();
 
@@ -249,7 +256,7 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('all_teachers reaches active teachers only', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } }))
       .map((r) => r.actorId)
       .sort();
@@ -276,7 +283,8 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('assigned_families reaches only the families the author supervises', async () => {
-    // family_x is owned by admin_a (s.ownerId); family_y by admin_b.
+    // PD-8 / owner 2026-12-14: "supervises" is chat.learner_supervision (supervisor_id), not family.owner_id.
+    // family_x's children are admin_a's (s.ownerId); family_y's child is admin_b's (set up in beforeAll).
     const mine = await publishedStory(s.ownerId, [
       { kind: StoryAudienceKind.ASSIGNED_FAMILIES },
     ]);
@@ -296,7 +304,7 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('overlapping clauses produce ONE row per person', async () => {
-    const id = await publishedStory(s.ownerId, [
+    const id = await publishedStory(s.managerId, [
       { kind: StoryAudienceKind.ALL_FAMILIES },
       { kind: StoryAudienceKind.FAMILY, refId: s.familyId },
       { kind: StoryAudienceKind.CONTACT, refId: s.parentId },
@@ -315,21 +323,21 @@ describe('the audience is resolved server-side', () => {
       StoryAudienceKind.CONVERSATION,
     ]) {
       await expect(
-        stories.create(s.ownerId, { body: 'x', audiences: [{ kind, refId: randomUUID() }] }),
+        stories.create(s.managerId, { body: 'x', audiences: [{ kind, refId: randomUUID() }] }),
       ).rejects.toMatchObject({ code: CommErrorCode.STORY_AUDIENCE_INVALID });
     }
   });
 
   it('a clause that names a record when it must not, and vice versa, is refused', async () => {
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         body: 'x',
         audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES, refId: s.familyId }],
       }),
     ).rejects.toMatchObject({ code: CommErrorCode.STORY_AUDIENCE_INVALID });
 
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         body: 'x',
         audiences: [{ kind: StoryAudienceKind.FAMILY }],
       }),
@@ -338,14 +346,14 @@ describe('the audience is resolved server-side', () => {
 
   it('an unknown audience kind is refused', async () => {
     await expect(
-      stories.create(s.ownerId, { body: 'x', audiences: [{ kind: 'label', refId: randomUUID() }] }),
+      stories.create(s.managerId, { body: 'x', audiences: [{ kind: 'label', refId: randomUUID() }] }),
     ).rejects.toMatchObject({ code: CommErrorCode.STORY_AUDIENCE_INVALID });
   });
 
   it('a deactivated contact stops being a recipient of NEW stories', async () => {
     await prisma.contact.update({ where: { id: s.otherParentId }, data: { isActive: false } });
     try {
-      const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+      const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
       const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } })).map(
         (r) => r.actorId,
       );
@@ -357,7 +365,7 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('the audience is a SNAPSHOT: a contact added later does not receive it', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const latecomer = randomUUID();
     await prisma.$executeRawUnsafe(
       `insert into chat.contact (id, family_id, name, role_preset, can_message, is_active)
@@ -375,7 +383,7 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('resolves again at publish, under the author’s scope at that moment', async () => {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       body: 'x',
       audiences: [{ kind: StoryAudienceKind.ASSIGNED_FAMILIES }],
     });
@@ -394,7 +402,7 @@ describe('the audience is resolved server-side', () => {
       data: { isActive: false },
     });
     try {
-      await expect(stories.publish(draft.id, s.ownerId)).rejects.toMatchObject({
+      await expect(stories.publish(draft.id, s.managerId)).rejects.toMatchObject({
         code: CommErrorCode.STORY_AUDIENCE_EMPTY,
       });
     } finally {
@@ -413,12 +421,12 @@ describe('the audience is resolved server-side', () => {
 
 describe('publishing', () => {
   it('records publication facts and enqueues exactly one outbox event', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const row = await prisma.story.findUniqueOrThrow({ where: { id } });
 
     expect(row.state).toBe(StoryState.PUBLISHED);
     expect(row.publishedAt).not.toBeNull();
-    expect(row.publishedBy).toBe(s.ownerId);
+    expect(row.publishedBy).toBe(s.managerId);
     // Owner rule, 2026-10-17: a story does not expire. It is readable until a
     // publisher deletes it -- no clock, whatever story.default_lifetime_hours says.
     expect(row.expiresAt).toBeNull();
@@ -435,14 +443,14 @@ describe('publishing', () => {
   });
 
   it('refuses to publish twice', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await expect(stories.publish(id, s.ownerId)).rejects.toMatchObject({
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await expect(stories.publish(id, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_ALREADY_PUBLISHED,
     });
   });
 
   it("an admin cannot publish another admin's draft; a manager can", async () => {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       body: 'x',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
@@ -455,7 +463,7 @@ describe('publishing', () => {
   });
 
   it('writes an audit row naming the delivery size', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const audit = await prisma.auditLog.findFirst({
       where: { entity: 'story', entityId: id, action: 'story.published' },
     });
@@ -466,7 +474,7 @@ describe('publishing', () => {
 
 describe('the reader’s feed', () => {
   it('a recipient sees the story; a non-recipient sees nothing', async () => {
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.FAMILY, refId: s.familyId }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.FAMILY, refId: s.familyId }]);
 
     const mine = await stories.feed(s.parentId);
     expect(mine).toHaveLength(1);
@@ -478,7 +486,7 @@ describe('the reader’s feed', () => {
   });
 
   it('a draft is in nobody’s feed', async () => {
-    await stories.create(s.ownerId, {
+    await stories.create(s.managerId, {
       body: 'unpublished',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
@@ -486,14 +494,14 @@ describe('the reader’s feed', () => {
   });
 
   it('a contact who may not communicate has no feed at all', async () => {
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expect(stories.feed(silentContactId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_CANNOT_READ,
     });
   });
 
   it('a deactivated actor has no feed', async () => {
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await prisma.contact.update({ where: { id: s.parentId }, data: { isActive: false } });
     try {
       await expect(stories.feed(s.parentId)).rejects.toMatchObject({
@@ -505,13 +513,13 @@ describe('the reader’s feed', () => {
   });
 
   it('carries a signed, short-lived media URL and never the object key', async () => {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       mediaObjectKey: 'stories/known-key',
       mediaKind: 'image',
       mediaMime: 'image/png',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
-    await stories.publish(draft.id, s.ownerId);
+    await stories.publish(draft.id, s.managerId);
 
     const [item] = await stories.feed(s.parentId);
     expect(item.mediaUrl).toMatch(STORY_MEDIA_LINK);
@@ -521,7 +529,7 @@ describe('the reader’s feed', () => {
 
 describe('view tracking', () => {
   it('records the first view and dedupes the second', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
 
     await expect(stories.markViewed(id, s.parentId)).resolves.toEqual({ ok: true });
     await expect(stories.markViewed(id, s.parentId)).resolves.toEqual({ ok: true });
@@ -532,7 +540,7 @@ describe('view tracking', () => {
   });
 
   it('a NON-RECIPIENT cannot record a view, and is told only "not found"', async () => {
-    const id = await publishedStory(s.ownerId, [
+    const id = await publishedStory(s.managerId, [
       { kind: StoryAudienceKind.FAMILY, refId: s.familyId },
     ]);
     await expect(stories.markViewed(id, otherFamilyParentId)).rejects.toMatchObject({
@@ -542,7 +550,7 @@ describe('view tracking', () => {
   });
 
   it('is not an existence oracle: a real id and a random id answer alike', async () => {
-    const real = await publishedStory(s.ownerId, [
+    const real = await publishedStory(s.managerId, [
       { kind: StoryAudienceKind.FAMILY, refId: s.familyId },
     ]);
     const nonexistent = randomUUID();
@@ -555,7 +563,7 @@ describe('view tracking', () => {
   });
 
   it('the database refuses a view row even if the service is bypassed', async () => {
-    const id = await publishedStory(s.ownerId, [
+    const id = await publishedStory(s.managerId, [
       { kind: StoryAudienceKind.FAMILY, refId: s.familyId },
     ]);
     // Straight at the table, past every service check. The trigger holds.
@@ -570,10 +578,10 @@ describe('view tracking', () => {
 
 describe('the viewer list', () => {
   it('a publisher sees who viewed, with a display name and no contact channel', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await stories.markViewed(id, s.parentId);
 
-    const viewers = await stories.viewers(id, s.ownerId);
+    const viewers = await stories.viewers(id, s.managerId);
     expect(viewers).toHaveLength(1);
     expect(viewers[0]).toMatchObject({ actorId: s.parentId, actorKind: 'contact' });
     expect(viewers[0].displayName).toBe('parent_p');
@@ -583,7 +591,7 @@ describe('the viewer list', () => {
   });
 
   it('a RECIPIENT may not read the viewer list of a story they received', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await stories.markViewed(id, s.parentId);
     await expect(stories.viewers(id, s.parentId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_CANNOT_PUBLISH,
@@ -591,25 +599,25 @@ describe('the viewer list', () => {
   });
 
   it('a teacher may not', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     await expect(stories.viewers(id, s.teacherId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_CANNOT_PUBLISH,
     });
   });
 
   it('reports the count to the publisher list as well', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await stories.markViewed(id, s.parentId);
     await stories.markViewed(id, s.otherParentId);
 
-    const listed = (await stories.list(s.ownerId)).find((x) => x.id === id);
+    const listed = (await stories.list(s.managerId)).find((x) => x.id === id);
     expect(listed).toMatchObject({ recipientCount: 3, viewCount: 2 });
   });
 });
 
 describe('expiration is enforced server-side', () => {
   it('a story past its expiry leaves the feed IMMEDIATELY, with no sweep', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     expect(await stories.feed(s.parentId)).toHaveLength(1);
 
     await expireInPlace(id);
@@ -623,7 +631,7 @@ describe('expiration is enforced server-side', () => {
   });
 
   it('an expired story cannot be viewed directly either', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expireInPlace(id);
     await expect(stories.markViewed(id, s.parentId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_EXPIRED,
@@ -631,7 +639,7 @@ describe('expiration is enforced server-side', () => {
   });
 
   it('the sweep retires it and emits a retirement event', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expireInPlace(id);
 
     expect(await storySweeper.expireDue()).toBe(1);
@@ -644,7 +652,7 @@ describe('expiration is enforced server-side', () => {
   });
 
   it('the sweep is idempotent: running it twice changes nothing more', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expireInPlace(id);
     expect(await storySweeper.expireDue()).toBe(1);
     expect(await storySweeper.expireDue()).toBe(0);
@@ -652,16 +660,16 @@ describe('expiration is enforced server-side', () => {
   });
 
   it('an expired story cannot be republished', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expireInPlace(id);
     await storySweeper.expireDue();
-    await expect(stories.publish(id, s.ownerId)).rejects.toMatchObject({
+    await expect(stories.publish(id, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_EXPIRED,
     });
   });
 
   it('a live story is untouched by the sweep', async () => {
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     expect(await storySweeper.expireDue()).toBe(0);
     expect(await stories.feed(s.parentId)).toHaveLength(1);
   });
@@ -669,10 +677,10 @@ describe('expiration is enforced server-side', () => {
 
 describe('deletion', () => {
   it('ends access immediately and keeps the row as the audit trail', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     expect(await stories.feed(s.parentId)).toHaveLength(1);
 
-    await expect(stories.remove(id, s.ownerId, 'posted in error')).resolves.toEqual({
+    await expect(stories.remove(id, s.managerId, 'posted in error')).resolves.toEqual({
       ok: true,
       alreadyDeleted: false,
     });
@@ -680,36 +688,36 @@ describe('deletion', () => {
     expect(await stories.feed(s.parentId)).toEqual([]);
     const row = await prisma.story.findUniqueOrThrow({ where: { id } });
     expect(row.state).toBe(StoryState.DELETED);
-    expect(row.deletedBy).toBe(s.ownerId);
+    expect(row.deletedBy).toBe(s.managerId);
     expect(row.deletedReason).toBe('posted in error');
   });
 
   it('requires a reason', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await expect(stories.remove(id, s.ownerId, '  ')).rejects.toMatchObject({
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await expect(stories.remove(id, s.managerId, '  ')).rejects.toMatchObject({
       code: CommErrorCode.STORY_DELETE_REASON_REQUIRED,
     });
   });
 
   it('is idempotent', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await stories.remove(id, s.ownerId, 'first');
-    await expect(stories.remove(id, s.ownerId, 'again')).resolves.toEqual({
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await stories.remove(id, s.managerId, 'first');
+    await expect(stories.remove(id, s.managerId, 'again')).resolves.toEqual({
       ok: true,
       alreadyDeleted: true,
     });
   });
 
   it('a deleted story cannot be viewed', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await stories.remove(id, s.ownerId, 'gone');
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await stories.remove(id, s.managerId, 'gone');
     await expect(stories.markViewed(id, s.parentId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_DELETED,
     });
   });
 
   it('a non-publisher cannot delete; another admin cannot; a manager can', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expect(stories.remove(id, s.parentId, 'nope')).rejects.toMatchObject({
       code: CommErrorCode.STORY_CANNOT_PUBLISH,
     });
@@ -722,8 +730,8 @@ describe('deletion', () => {
   });
 
   it('deletion is terminal at the database level', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await stories.remove(id, s.ownerId, 'gone');
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await stories.remove(id, s.managerId, 'gone');
     await expect(
       prisma.$executeRawUnsafe(
         `update chat.story set state = 'published' where id = '${id}'::uuid`,
@@ -732,8 +740,8 @@ describe('deletion', () => {
   });
 
   it('emits a retirement event so clients drop it without polling', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await stories.remove(id, s.ownerId, 'gone');
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await stories.remove(id, s.managerId, 'gone');
     const retired = await prisma.outboxEvent.findMany({ where: { type: CommEvent.STORY_RETIRED } });
     expect(retired).toHaveLength(1);
     expect((retired[0].payload as Record<string, unknown>).reason).toBe('deleted');
@@ -744,13 +752,13 @@ describe('media retention', () => {
   const key = 'stories/retention-probe';
 
   async function storyWithMedia(): Promise<string> {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       mediaObjectKey: key,
       mediaKind: 'image',
       mediaMime: 'image/png',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
-    await stories.publish(draft.id, s.ownerId);
+    await stories.publish(draft.id, s.managerId);
     return draft.id;
   }
 
@@ -779,7 +787,7 @@ describe('media retention', () => {
 
   it('measures the window from deletion for a story an operator removed', async () => {
     const id = await storyWithMedia();
-    await stories.remove(id, s.ownerId, 'wrong picture');
+    await stories.remove(id, s.managerId, 'wrong picture');
 
     // Just deleted: still inside retention, so the content is recoverable.
     expect(await storySweeper.purgeDueMedia()).toBe(0);
@@ -800,7 +808,7 @@ describe('media retention', () => {
     expect(await storySweeper.purgeDueMedia()).toBe(1);
     expect(await storySweeper.purgeDueMedia()).toBe(0);
 
-    const listed = (await stories.list(s.ownerId)).find((x) => x.id === id);
+    const listed = (await stories.list(s.managerId)).find((x) => x.id === id);
     // Null, not a URL that would 404.
     expect(listed!.mediaUrl).toBeNull();
   });
@@ -815,7 +823,7 @@ describe('media retention', () => {
 
 describe('cross-tenant and cross-actor isolation', () => {
   it('a publisher cannot read another organization’s story', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     // Move the story to another tenant, then ask for it as our own publisher.
     const otherOrg = randomUUID();
     await prisma.$executeRawUnsafe(
@@ -826,13 +834,13 @@ describe('cross-tenant and cross-actor isolation', () => {
       `update chat.story set organization_id = '${otherOrg}'::uuid where id = '${id}'::uuid`,
     );
     try {
-      await expect(stories.viewers(id, s.ownerId)).rejects.toMatchObject({
+      await expect(stories.viewers(id, s.managerId)).rejects.toMatchObject({
         code: CommErrorCode.STORY_NOT_FOUND,
       });
-      await expect(stories.remove(id, s.ownerId, 'x')).rejects.toMatchObject({
+      await expect(stories.remove(id, s.managerId, 'x')).rejects.toMatchObject({
         code: CommErrorCode.STORY_NOT_FOUND,
       });
-      expect((await stories.list(s.ownerId)).map((x) => x.id)).not.toContain(id);
+      expect((await stories.list(s.managerId)).map((x) => x.id)).not.toContain(id);
     } finally {
       await prisma.$executeRawUnsafe(
         `update chat.story set organization_id = chat.default_organization_id() where id = '${id}'::uuid`,
@@ -842,7 +850,7 @@ describe('cross-tenant and cross-actor isolation', () => {
   });
 
   it('the publisher list never leaks a draft to a reader path', async () => {
-    await stories.create(s.ownerId, {
+    await stories.create(s.managerId, {
       body: 'secret draft',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
@@ -867,7 +875,7 @@ describe('a group audience', () => {
          ('${conversationId}'::uuid, 'staff',   '${s.ownerId}'::uuid,  'admin')`,
     );
     try {
-      const id = await publishedStory(s.ownerId, [
+      const id = await publishedStory(s.managerId, [
         { kind: StoryAudienceKind.CONVERSATION, refId: conversationId },
       ]);
       const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } }))
@@ -890,7 +898,7 @@ describe('a group audience', () => {
     );
     try {
       await expect(
-        stories.create(s.ownerId, {
+        stories.create(s.managerId, {
           body: 'x',
           audiences: [{ kind: StoryAudienceKind.CONVERSATION, refId: conversationId }],
         }),
@@ -905,7 +913,7 @@ describe('a group audience', () => {
 
 describe('a teacher reader', () => {
   it('sees a story published to all_teachers and records a view', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     const feed = await stories.feed(s.teacherId);
     expect(feed.map((f) => f.id)).toEqual([id]);
 
@@ -918,7 +926,7 @@ describe('a teacher reader', () => {
 
 describe('the feed is ordered and bounded', () => {
   it('returns newest first', async () => {
-    const first = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'one');
+    const first = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'one');
     // publishedAt is set from the service clock; nudge the first one back so the
     // ordering assertion is about ordering and not about timer resolution.
     await prisma.story.update({

@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
 import type { Actor } from '../../platform/types';
+import { isPrimarySupervisor, supervisedFamilyIds } from '../../platform/supervisor-scope';
 import {
   ActorKind,
   ConversationType,
+  StaffRole,
   StoryAudienceKind,
   SUBSCRIPTION_PLAN_MONTHS,
   UNSCOPED_STORY_AUDIENCE_KINDS,
@@ -176,7 +178,11 @@ export class StoryAudienceResolver {
    * snapshot reflects who exists at the moment it goes out rather than who
    * existed while it was being drafted.
    */
-  async resolve(author: Actor, clauses: AudienceClause[]): Promise<ResolvedAudience> {
+  async resolve(
+    author: Actor,
+    clauses: AudienceClause[],
+    opts: { forceSupervisorScope?: boolean } = {},
+  ): Promise<ResolvedAudience> {
     if (clauses.length === 0) {
       throw new CommError(
         CommErrorCode.STORY_AUDIENCE_EMPTY,
@@ -195,8 +201,11 @@ export class StoryAudienceResolver {
     const byActor = new Map<string, ResolvedRecipient>();
     const familyIds = new Set<string>();
 
+    // A supervisor addresses only her own students' families (owner 2026-12-14): see `supervisorScopeOf`.
+    const mine = await this.supervisorScopeOf(author, opts.forceSupervisorScope === true);
+
     for (const clause of clauses) {
-      const matched = await this.resolveClause(author, clause);
+      const matched = await this.resolveClause(author, clause, mine);
       for (const r of matched.recipients) {
         if (!byActor.has(r.actorId)) byActor.set(r.actorId, r);
       }
@@ -206,15 +215,37 @@ export class StoryAudienceResolver {
     return { recipients: [...byActor.values()], familyCount: familyIds.size };
   }
 
-  /** The shape of one organization's audience for the targeting controls: counts only (Stories and Announcements). */
-  async facts(org: string): Promise<StoryAudienceFacts> {
+  /**
+   * The supervisor scope of an author: the set of family ids she may address, or null when she is not clamped.
+   *
+   * Clamped = a staff author who is not the super admin and supervises at least one learner (a primary
+   * supervisor, chat.learner_supervision), or whenever the caller forces it (an announcement send, whose scope was
+   * decided by AuthorizationService.announcementSendScope; a supervisor who lost every learner then gets the EMPTY
+   * set, never the whole organization). The super admin and every non-supervisor keep their existing behaviour.
+   * Deliberately not chat.staff_reaches_family: that also admits a backup and the department manager.
+   */
+  async supervisorScopeOf(author: Actor, force = false): Promise<Set<string> | null> {
+    if (author.kind !== ActorKind.STAFF) return null;
+    if (author.staffRole === 'super_admin') return null;
+    if (!force && !(await isPrimarySupervisor(this.prisma, author.actorId))) return null;
+    return new Set(await supervisedFamilyIds(this.prisma, author.actorId));
+  }
+
+  /**
+   * The shape of one organization's audience for the targeting controls: counts only (Stories and Announcements).
+   * `onlyFamilies` narrows it to those families (a supervisor's own): no teachers, no other family's numbers.
+   */
+  async facts(org: string, onlyFamilies?: readonly string[]): Promise<StoryAudienceFacts> {
+    const famWhere = onlyFamilies ? { id: { in: [...onlyFamilies] } } : {};
     const [families, contacts, teachers] = await Promise.all([
       this.prisma.family.findMany({
-        where: { organizationId: org },
+        where: { organizationId: org, ...famWhere },
         select: { countryCode: true, subscriptionPlanMonths: true, _count: { select: { learners: true } } },
       }),
-      this.prisma.contact.count({ where: { organizationId: org, isActive: true, canMessage: true } }),
-      this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
+      this.prisma.contact.count({
+        where: { organizationId: org, isActive: true, canMessage: true, ...(onlyFamilies ? { familyId: { in: [...onlyFamilies] } } : {}) },
+      }),
+      onlyFamilies ? Promise.resolve(0) : this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
     ]);
 
     const countries = new Map<string, number>();
@@ -288,6 +319,7 @@ export class StoryAudienceResolver {
   private async resolveClause(
     author: Actor,
     clause: AudienceClause,
+    mine: Set<string> | null,
   ): Promise<{ recipients: ResolvedRecipient[]; familyIds: string[] }> {
     // Every query below is filtered by the author's own organization. It is the
     // outermost scope and is applied even for the clauses that look global:
@@ -296,23 +328,23 @@ export class StoryAudienceResolver {
 
     switch (clause.kind) {
       case StoryAudienceKind.ALL_FAMILIES:
-        return this.contactsWhere({ ...(org ? { organizationId: org } : {}) }, clause.kind);
+        // A supervisor's "all families" is HER families.
+        return this.contactsWhere(
+          { ...(org ? { organizationId: org } : {}), ...(mine ? { familyId: { in: [...mine] } } : {}) },
+          clause.kind,
+        );
 
       case StoryAudienceKind.ALL_TEACHERS:
+        if (mine) throw this.scopeRefusal('teachers');
         return this.teachersWhere({ ...(org ? { organizationId: org } : {}) }, clause.kind);
 
       case StoryAudienceKind.ASSIGNED_FAMILIES: {
-        // The families this staff member supervises. chat.family.owner_id is the
-        // supervisor relationship (SUPERVISOR-OWNERSHIP.md) -- NOT
-        // chat.learner.teacher_id, which links teachers to families and says
-        // nothing about a staff author.
-        const families = await this.prisma.family.findMany({
-          where: { ownerId: author.actorId, ...(org ? { organizationId: org } : {}) },
-          select: { id: true },
-        });
+        // The families this staff member supervises: chat.learner_supervision.supervisor_id, the PD-8 fact
+        // (NOT chat.family.owner_id, which is the legacy owner, and NOT chat.learner.teacher_id).
+        const families = mine ? [...mine] : await supervisedFamilyIds(this.prisma, author.actorId);
         if (families.length === 0) return { recipients: [], familyIds: [] };
         return this.contactsWhere(
-          { familyId: { in: families.map((f) => f.id) }, ...(org ? { organizationId: org } : {}) },
+          { familyId: { in: families }, ...(org ? { organizationId: org } : {}) },
           clause.kind,
         );
       }
@@ -320,9 +352,10 @@ export class StoryAudienceResolver {
       case StoryAudienceKind.SEGMENT: {
         const filter = parseSegmentFilter(clause.filter);
         const orgWhere = org ? { organizationId: org } : {};
+        if (mine && filter.who !== 'families') throw this.scopeRefusal(filter.who);
         if (filter.who === 'teachers') return this.teachersWhere(orgWhere, clause.kind);
         const families = await this.contactsWhere(
-          { ...orgWhere, ...(await this.segmentFamilyWhere(filter, org)) },
+          { ...orgWhere, ...(await this.segmentFamilyWhere(filter, org, mine)) },
           clause.kind,
         );
         if (filter.who === 'families') return families;
@@ -338,7 +371,7 @@ export class StoryAudienceResolver {
           where: { id: clause.refId!, ...(org ? { organizationId: org } : {}) },
           select: { id: true },
         });
-        if (!family || !(await this.reaches(author, family.id))) throw this.outOfScope('family', clause.refId!);
+        if (!family || !(await this.mayAddressFamily(author, family.id, mine))) throw this.outOfScope('family', clause.refId!);
         return this.contactsWhere(
           { familyId: family.id, ...(org ? { organizationId: org } : {}) },
           clause.kind,
@@ -346,6 +379,7 @@ export class StoryAudienceResolver {
       }
 
       case StoryAudienceKind.TEACHER: {
+        if (mine) throw this.scopeRefusal('teachers');
         const teacher = await this.prisma.teacher.findFirst({
           where: {
             id: clause.refId!,
@@ -374,7 +408,7 @@ export class StoryAudienceResolver {
           },
           select: { id: true, familyId: true },
         });
-        if (!contact || !(await this.reaches(author, contact.familyId))) throw this.outOfScope('contact', clause.refId!);
+        if (!contact || !(await this.mayAddressFamily(author, contact.familyId, mine))) throw this.outOfScope('contact', clause.refId!);
         return {
           recipients: [
             {
@@ -403,7 +437,12 @@ export class StoryAudienceResolver {
           select: { id: true, familyId: true },
         });
         // A student group is one family's; a class group names none and is unchanged.
-        if (!conversation || (conversation.familyId && !(await this.reaches(author, conversation.familyId)))) {
+        if (
+          !conversation ||
+          (conversation.familyId && !(await this.mayAddressFamily(author, conversation.familyId, mine))) ||
+          // A supervisor addresses one of her students' families: a class group (no family) is not hers.
+          (mine && !conversation.familyId)
+        ) {
           throw this.outOfScope('conversation', clause.refId!);
         }
 
@@ -413,7 +452,8 @@ export class StoryAudienceResolver {
             leftAt: null,
             // Staff sit in groups to moderate them; a story is not addressed to
             // the moderators.
-            actorKind: { in: [ActorKind.CONTACT, ActorKind.TEACHER] },
+            // A supervisor's story reaches the families only, never the teachers sitting in the group.
+            actorKind: { in: mine ? [ActorKind.CONTACT] : [ActorKind.CONTACT, ActorKind.TEACHER] },
           },
           select: { actorId: true, actorKind: true },
         });
@@ -442,6 +482,23 @@ export class StoryAudienceResolver {
    * Out of reach reads exactly as nonexistent (the same refusal): it tells the
    * author nothing about another supervisor's families.
    */
+  /**
+   * May this author single out this family? A supervisor (`mine` set): only a family that has a learner assigned to
+   * her. Everyone else: the ADMIN-003 staff reach.
+   */
+  private async mayAddressFamily(author: Actor, familyId: string, mine: Set<string> | null): Promise<boolean> {
+    if (mine) return mine.has(familyId);
+    return this.reaches(author, familyId);
+  }
+
+  private scopeRefusal(what: string): CommError {
+    return new CommError(
+      CommErrorCode.STORY_AUDIENCE_INVALID,
+      `a supervisor addresses her own students' families only, not ${what}`,
+      400,
+    );
+  }
+
   private async reaches(author: Actor, familyId: string): Promise<boolean> {
     const [row] = await this.prisma.$queryRaw<Array<{ reach: string | null }>>`
       SELECT chat.staff_reaches_family(${author.actorId}::uuid, ${familyId}::uuid, now()) AS reach`;
@@ -460,13 +517,15 @@ export class StoryAudienceResolver {
   private async segmentFamilyWhere(
     filter: StorySegmentFilter,
     org: string | undefined,
+    mine: Set<string> | null = null,
   ): Promise<Record<string, unknown>> {
     if (filter.who !== 'families' || (!filter.countries.length && !filter.planMonths.length && !filter.children.length)) {
-      return {};
+      return mine ? { familyId: { in: [...mine] } } : {};
     }
     const families = await this.prisma.family.findMany({
       where: {
         ...(org ? { organizationId: org } : {}),
+        ...(mine ? { id: { in: [...mine] } } : {}),
         ...(filter.countries.length ? { countryCode: { in: filter.countries } } : {}),
         ...(filter.planMonths.length ? { subscriptionPlanMonths: { in: filter.planMonths } } : {}),
       },

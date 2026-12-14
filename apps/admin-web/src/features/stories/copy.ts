@@ -151,6 +151,15 @@ export const S = {
   },
   cancel: { en: 'Cancel', ar: 'إلغاء' },
   needContent: { en: 'Add the story’s content first.', ar: 'أضف محتوى الحالة أولًا.' },
+  lockedFamilies: { en: "Your students' families only", ar: 'عائلات طلابك فقط' },
+  lockedFamiliesHint: {
+    en: 'A supervisor posts stories to the families of her own students. You can narrow them below.',
+    ar: 'تنشر المشرفة الحالات لعائلات طلابها هي فقط. يمكنك تضييق الاختيار أدناه.',
+  },
+  supervisorAudienceRefused: {
+    en: "A supervisor can post only to her own students' families. Nothing was published.",
+    ar: 'يمكن للمشرفة النشر لعائلات طلابها فقط. لم تُنشر الحالة.',
+  },
   needAudience: { en: 'Choose who should see it.', ar: 'اختر من يجب أن يراها.' },
   published: { en: 'Story published', ar: 'تم نشر الحالة' },
   savedDraft: { en: 'Draft saved', ar: 'تم حفظ المسودة' },

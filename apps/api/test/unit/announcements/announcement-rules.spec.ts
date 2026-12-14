@@ -3,7 +3,7 @@
  *   A. the message: both languages, lengths, link kinds (typed, never a URL)
  *   B. the audience: exactly the Stories segment rules, with this feature's error code
  *   C. the estimate's counting
- *   D. who may send: the super admin only (an authz method)
+ *   D. who may send: the super admin (org) or a supervisor (supervisor scope); who may read (an authz method)
  *   E. the catalog: always category announcement, never marketing, never a URL
  */
 import { CommError, CommErrorCode } from '@platform/errors';
@@ -174,6 +174,43 @@ describe('D. who may send', () => {
   it('an inactive super admin, or one with no organization, may not', () => {
     expect(authz.canSendAnnouncement({ ...superAdmin(), isActive: false }).allowed).toBe(false);
     expect(authz.canSendAnnouncement({ ...superAdmin(), organizationId: undefined }).allowed).toBe(false);
+  });
+});
+
+describe('D2. the two-mode scope decision (supervisor is a fact read from the database, never a role)', () => {
+  const authz = authzWithOnDuty();
+  const superAdmin = () => admin('super-1', 'super_admin');
+
+  it('the super admin is org scope whether or not she supervises anyone', () => {
+    expect(authz.announcementSendScope(superAdmin(), false)).toEqual({ allowed: true, scope: 'org' });
+    expect(authz.announcementSendScope(superAdmin(), true)).toEqual({ allowed: true, scope: 'org' });
+  });
+
+  it('any staff role that supervises someone is supervisor scope; the same role without learners is refused', () => {
+    for (const actor of [admin(), admin('c-1', 'coverage'), manager(), financeStaff(), academicStaff()]) {
+      expect(authz.announcementSendScope(actor, true)).toEqual({ allowed: true, scope: 'supervisor' });
+      const d = authz.announcementSendScope(actor, false);
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    }
+  });
+
+  it('a teacher or a parent is refused even if the fact were somehow true; an inactive or org-less actor too', () => {
+    for (const actor of [teacher(), parent()]) expect(authz.announcementSendScope(actor, true).allowed).toBe(false);
+    expect(authz.announcementSendScope({ ...admin(), isActive: false }, true).allowed).toBe(false);
+    expect(authz.announcementSendScope({ ...admin(), organizationId: undefined }, true).allowed).toBe(false);
+  });
+
+  it('read scope: the super admin sees all, a department manager his department, a supervisor her own, others nothing', () => {
+    const none = { supervises: false, managesDepartment: false };
+    expect(authz.announcementReadScope(superAdmin(), none)).toEqual({ allowed: true, scope: 'org' });
+    expect(authz.announcementReadScope(manager(), { supervises: false, managesDepartment: true })).toEqual({ allowed: true, scope: 'department' });
+    expect(authz.announcementReadScope(admin(), { supervises: true, managesDepartment: false })).toEqual({ allowed: true, scope: 'own' });
+    for (const actor of [admin(), admin('c-1', 'coverage'), manager(), teacher(), parent()]) {
+      const d = authz.announcementReadScope(actor, none);
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    }
   });
 });
 

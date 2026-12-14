@@ -1,11 +1,63 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from '@/core/auth/SessionProvider'
+import { ApiError } from '@/core/api/errors'
 import { qk } from '@/core/api/queryKeys'
 import { useDebounced } from '@/shared/hooks/useDebounced'
-import { announcementsApi, type Audience } from './api'
+import { announcementsApi, type Audience, type LogKind, type LogScope } from './api'
 
-export function useAnnouncementFacts() {
-  return useQuery({ queryKey: qk.announcementFacts, queryFn: announcementsApi.facts, staleTime: 60_000 })
+export function useAnnouncementFacts(enabled = true) {
+  return useQuery({ queryKey: qk.announcementFacts, queryFn: announcementsApi.facts, staleTime: 60_000, enabled })
 }
+
+/** The filter options of the sent log; also the cheapest "may this account open the page" probe (200 only for a supervisor or a department manager). */
+export function useLogSenders(enabled = true) {
+  return useQuery({ queryKey: qk.announcementSenders, queryFn: announcementsApi.senders, enabled, staleTime: 60_000 })
+}
+
+/** Navigation probe: data is present only when the server lets this account into the page. UX only. */
+export function useAnnouncementAccess(enabled: boolean) {
+  return useQuery({ queryKey: qk.announcementSenders, queryFn: announcementsApi.senders, enabled, staleTime: 5 * 60_000, retry: false })
+}
+
+/**
+ * What this account may do on the page. The SERVER decides: a supervisor is a fact in the database, not a role.
+ * - org: the super admin (no probe, unchanged behaviour): compose + history + all sends.
+ * - supervisor: GET /announcements/audience/facts answered `scope: 'supervisor'`: compose for her own students' families + her sends.
+ * - viewer: facts refused (403) but the log opens: a department manager, who reads and never sends.
+ * - none: both refused; the page shows the standard forbidden state.
+ */
+export type AnnouncementMode = 'org' | 'supervisor' | 'viewer'
+export function useAnnouncementMode(): { mode: AnnouncementMode | null; isLoading: boolean; error: unknown; retry: () => void } {
+  const { staff } = useSession()
+  const owner = staff?.role === 'super_admin'
+  const facts = useAnnouncementFacts(!owner)
+  const denied = facts.error instanceof ApiError && facts.error.status === 403
+  const senders = useLogSenders(!owner && denied)
+  if (owner) return { mode: 'org', isLoading: false, error: null, retry: () => undefined }
+  const retry = () => void (denied ? senders.refetch() : facts.refetch())
+  if (facts.data) return { mode: facts.data.scope === 'org' ? 'org' : 'supervisor', isLoading: false, error: null, retry }
+  if (!denied) return { mode: null, isLoading: facts.isLoading, error: facts.error, retry }
+  if (senders.data) return { mode: 'viewer', isLoading: false, error: null, retry }
+  return { mode: null, isLoading: senders.isLoading, error: senders.error, retry }
+}
+
+/** Is the caller a supervisor, per the server? Used by the Stories composer to lock the audience. Never decides anything itself. */
+export function useIsSupervisor(): boolean {
+  const { staff } = useSession()
+  const facts = useAnnouncementFacts(staff !== null && staff.role !== 'super_admin')
+  return facts.data?.scope === 'supervisor'
+}
+
+export function useSentLog(senderId: string, kind: LogKind | '') {
+  return useInfiniteQuery({
+    queryKey: qk.announcementLog(senderId, kind),
+    queryFn: ({ pageParam }) => announcementsApi.log({ senderId, kind, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
+}
+
+export type { LogScope }
 
 /** The live count: debounced, keyed on the audience so a chip toggled back is instant. */
 export function useAnnouncementEstimate(audience: Audience | null) {
@@ -39,6 +91,9 @@ export function useSendAnnouncement() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: announcementsApi.send,
-    onSuccess: () => void client.invalidateQueries({ queryKey: qk.announcementList }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.announcementList })
+      void client.invalidateQueries({ queryKey: qk.announcementLogAll })
+    },
   })
 }

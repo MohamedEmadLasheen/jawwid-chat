@@ -1,0 +1,47 @@
+import type { PrismaService } from './prisma.service';
+
+/**
+ * Supervisor scope (owner decision 2026-12-14, PD-72).
+ *
+ * A SUPERVISOR is any active staff member with at least one learner assigned to them in
+ * chat.learner_supervision (supervisor_id). It is a fact about assignments, never a role check.
+ *
+ * The scope of a supervisor's own sends (announcements, stories) is the families having at least one learner
+ * assigned to HER. It is deliberately NOT chat.staff_reaches_family: that function also admits an active backup
+ * and the department manager, and neither of them sends for a supervisor's families.
+ *
+ * Everything here is read from the database on the server; no client-supplied value enters.
+ */
+
+/** The families of the learners this staff member supervises as the primary supervisor (distinct, same organization). */
+export async function supervisedFamilyIds(prisma: PrismaService, staffId: string): Promise<string[]> {
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT DISTINCT l.family_id::text AS id
+      FROM chat.learner_supervision ls
+      JOIN chat.staff s ON s.id = ls.supervisor_id AND s.is_active AND s.left_at IS NULL
+      JOIN chat.learner l ON l.id = ls.learner_id
+      JOIN chat.family f ON f.id = l.family_id AND f.organization_id = ls.organization_id
+     WHERE ls.supervisor_id = ${staffId}::uuid`;
+  return rows.map((r) => r.id);
+}
+
+/** True when this staff member supervises at least one learner right now. */
+export async function isPrimarySupervisor(prisma: PrismaService, staffId: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<Array<{ ok: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1 FROM chat.learner_supervision ls
+        JOIN chat.staff s ON s.id = ls.supervisor_id AND s.is_active AND s.left_at IS NULL
+       WHERE ls.supervisor_id = ${staffId}::uuid) AS ok`;
+  return rows[0]?.ok === true;
+}
+
+/**
+ * The staff members of the department this person MANAGES (chat.department.manager_id), or null when they manage
+ * none. Members only: the manager is never a member of the department he runs.
+ */
+export async function managedDepartmentMembers(prisma: PrismaService, managerId: string): Promise<string[] | null> {
+  const dept = await prisma.department.findFirst({ where: { managerId }, select: { id: true } });
+  if (!dept) return null;
+  const members = await prisma.departmentMember.findMany({ where: { departmentId: dept.id }, select: { staffId: true } });
+  return members.map((m) => m.staffId);
+}

@@ -37,7 +37,41 @@ export interface AudienceEstimate {
   inboxOnly: number
   excluded: { noDevice: number; optedOut: number; unknownCountry?: number; unknownPlan?: number }
   families: number
+  /** Supervisor scope only: families left out because they already got the per-family maximum (3 in 24h). */
+  skippedRateLimited?: number
 }
+
+/** Which authority the server applied: the whole organization (super admin) or the caller's own students' families. */
+export type SendScope = 'org' | 'supervisor'
+export type AnnouncementFacts = AudienceFacts & { scope: SendScope }
+
+export type LogScope = 'org' | 'department' | 'own'
+export type LogKind = 'announcement' | 'story'
+
+export interface LogSender {
+  id: string
+  name: string
+}
+
+/** One line of the sent log: an announcement or a published story (docs/communication/announcements-contract.md). */
+export interface LogEntry {
+  kind: LogKind
+  id: string
+  at: string
+  sender: LogSender
+  audience: { targeted: number; families: number | null }
+  text: { title: Bilingual; body: Bilingual; storyBody: string | null; mediaKind: string | null }
+  counts: Campaign['counts']
+  status: 'sending' | 'sent' | 'published' | 'expired' | 'deleted'
+}
+
+export interface LogPage {
+  scope: LogScope
+  nextCursor: string | null
+  entries: LogEntry[]
+}
+
+export const LOG_PAGE = 20
 
 export interface Campaign {
   id: string
@@ -62,12 +96,20 @@ export interface Campaign {
 export const HISTORY_PAGE = 50
 
 export const announcementsApi = {
-  facts: () => api.get<AudienceFacts>('/announcements/audience/facts'),
+  facts: () => api.get<AnnouncementFacts>('/announcements/audience/facts'),
   estimate: (audience: Audience) => api.post<AudienceEstimate>('/announcements/audience/estimate', { audience }),
   test: (message: AnnouncementMessage) =>
     api.post<{ sent: true; deliveries: number }>('/announcements/test', { message }),
   send: (input: { audience: Audience; message: AnnouncementMessage; idempotencyKey: string }) =>
     api.post<Campaign>('/announcements', input),
   list: () => api.get<Campaign[]>('/announcements', { limit: String(HISTORY_PAGE) }),
+  log: (p: { senderId: string; kind: LogKind | ''; cursor?: string }) =>
+    api.get<LogPage>('/announcements/log', {
+      limit: LOG_PAGE,
+      ...(p.senderId ? { senderId: p.senderId } : {}),
+      ...(p.kind ? { kind: p.kind } : {}),
+      ...(p.cursor ? { cursor: p.cursor } : {}),
+    }),
+  senders: () => api.get<{ scope: LogScope; senders: LogSender[] }>('/announcements/log/senders'),
   get: (id: string) => api.get<Campaign>(`/announcements/${id}`),
 }

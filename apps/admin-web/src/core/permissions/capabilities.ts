@@ -23,6 +23,7 @@ export type NavArea =
   | 'tasks'
   | 'dashboard'
   | 'stories'
+  | 'announcements'
   | 'organization'
   | 'teachers'
   | 'instalments'
@@ -113,7 +114,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
     // PD-48: Lesson audio -- offered when GET /lesson-audio/access opens it (the Teachers manager).
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -132,7 +133,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the server's word (SERVER_CONFIRMED_AREAS).
     // PD-48: Lesson audio, for a Teachers supervisor (listens) -- on the server's word.
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'teacher-attendance', 'teacher-grants']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'teacher-attendance', 'teacher-grants']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
@@ -203,6 +204,11 @@ export interface DepartmentAccess {
   teacherGrants?: boolean
   /** PD-57: GET /me reports `moderation.view` -- the moderation queue. */
   moderation?: boolean
+  /**
+   * GET /announcements/log/senders answers 200: the account is a supervisor (sends to her own students'
+   * families) or a department manager (reads his department's sent log). Supervisor is data, not a role.
+   */
+  announcements?: boolean
 }
 
 /**
@@ -246,6 +252,8 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   'teacher-grants': (a) => a.teacherGrants === true,
   // PD-57: the moderation queue, for whoever holds moderation.view (managers and the super admin by template).
   moderation: (a) => a.moderation === true,
+  // Announcements: a supervisor is a fact in the database, not a role; the server's log/senders answer decides.
+  announcements: (a) => a.announcements === true,
 }
 
 /** What navigation shows: the areas this role may open, minus those the server has not confirmed. */

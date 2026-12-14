@@ -8,6 +8,7 @@ import { LegalGuard } from '@/features/legal/LegalGuard'
 import { ChatPage } from '@/features/chat/ChatPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
 import { StoryInsights } from '@/features/stories/StoryInsights'
@@ -185,6 +186,8 @@ export function AppRoutes() {
         <Route path="/stories" element={<Area area="stories"><StoriesStudio basePath="/stories" /></Area>} />
         <Route path="/stories/new" element={<Area area="stories"><StoryComposer basePath="/stories" /></Area>} />
         <Route path="/stories/:storyId" element={<Area area="stories"><StoryInsights basePath="/stories" /></Area>} />
+        {/* Announcements for a supervisor (her own students' families) and the sent log for a department manager; the super admin uses /admin/notifications. The server decides every request. */}
+        <Route path="/announcements" element={<Area area="announcements"><AnnouncementsPage /></Area>} />
         {/*
           Teacher qualification certificates: the review queue (Teacher Profile
           V2). Not PD-12's student certificates, which live under Teachers.

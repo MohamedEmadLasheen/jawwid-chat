@@ -52,10 +52,14 @@ export interface AccountAdminTarget {
   managedByActor?: boolean;
 }
 
+export type AnnouncementScope = 'org' | 'supervisor';
+export type AnnouncementReadScope = 'org' | 'department' | 'own';
+
 export type Decision =
   | { allowed: true; onBehalfMode: string | null; moderation: string }
   | { allowed: false; code: CommErrorCode; reason: string };
 
+const refuse = (code: CommErrorCode, reason: string): Extract<Decision, { allowed: false }> => ({ allowed: false, code, reason });
 const deny = (code: CommErrorCode, reason: string): Decision => ({ allowed: false, code, reason });
 const allow = (onBehalfMode: string | null = null, moderation: string = Moderation.PUBLISHED): Decision => ({
   allowed: true,
@@ -1186,22 +1190,62 @@ export class AuthorizationService {
   }
 
   /**
-   * PD-72: may this actor send an announcement (a staff-authored notification to an audience)?
+   * PD-72: may this actor send an announcement (a staff-authored notification to an audience), and with what reach?
    *
-   * The super admin only, in phase 1 (owner brief 2026-12-14). Decided here, as an intent method, never as a role
-   * string in a controller. The recipients are resolved on the server from the actor's own organization.
+   * Two modes (owner 2026-12-14):
+   *  - `org`: the super admin, whose reach is the whole organization (unchanged since phase 1).
+   *  - `supervisor`: any other active staff member who supervises at least one learner (chat.learner_supervision).
+   *    Her reach is her own students' families, nothing else (enforced by the audience resolver, see
+   *    supervisor-scope.ts). Not a role check: `supervises` is read from the database by the caller, never from the client.
+   * Everyone else -- a backup, a department manager, a teacher, a parent -- is refused (403 ANNOUNCEMENT_FORBIDDEN).
+   * Decided here, as an intent method, never as a role string in a controller.
    */
-  canSendAnnouncement(actor: Actor): Decision {
+  announcementSendScope(
+    actor: Actor,
+    supervises: boolean,
+  ): { allowed: true; scope: AnnouncementScope } | { allowed: false; code: CommErrorCode; reason: string } {
     if (!actor.isActive) {
-      return deny(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not send an announcement');
+      return refuse(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not send an announcement');
     }
-    if (actor.kind !== ActorKind.STAFF || actor.staffRole !== StaffRole.SUPER_ADMIN) {
-      return deny(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin may send an announcement');
+    if (actor.kind !== ActorKind.STAFF) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin or a supervisor may send an announcement');
     }
     if (!actor.organizationId) {
-      return deny(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'an actor with no organization cannot send an announcement');
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'an actor with no organization cannot send an announcement');
     }
-    return allow();
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return { allowed: true, scope: 'org' };
+    if (supervises) return { allowed: true, scope: 'supervisor' };
+    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin or a supervisor may send an announcement');
+  }
+
+  /** The org-wide check of phase 1 as a Decision: the super admin yes; anyone else only when `supervises`. */
+  canSendAnnouncement(actor: Actor, supervises = false): Decision {
+    const d = this.announcementSendScope(actor, supervises);
+    return d.allowed ? allow() : d;
+  }
+
+  /**
+   * PD-72: whose announcements and stories-sent this actor may READ (the campaign list, one campaign, the sent log).
+   *  - `org`: the super admin, everyone's.
+   *  - `department`: a department manager (chat.department.manager_id), the sends of the supervisors of that
+   *    department only. Reading, never sending.
+   *  - `own`: a supervisor, her own sends only.
+   * Anyone else is refused (403 ANNOUNCEMENT_FORBIDDEN).
+   */
+  announcementReadScope(
+    actor: Actor,
+    facts: { supervises: boolean; managesDepartment: boolean },
+  ): { allowed: true; scope: AnnouncementReadScope } | { allowed: false; code: CommErrorCode; reason: string } {
+    if (!actor.isActive) {
+      return refuse(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not read announcements');
+    }
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'announcements are read by staff only');
+    }
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return { allowed: true, scope: 'org' };
+    if (facts.managesDepartment) return { allowed: true, scope: 'department' };
+    if (facts.supervises) return { allowed: true, scope: 'own' };
+    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, a department manager or a supervisor may read announcements');
   }
 
   /**
