@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Res, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseFilters } from '@nestjs/common';
 import type { Response } from 'express';
 import { AnnouncementService } from '../announcements/announcement.service';
 import { ActorId } from './actor.decorator';
@@ -33,6 +33,63 @@ export class AnnouncementController {
   @Post('audience/estimate')
   async estimate(@ActorId() actorId: string, @Body() body: { audience?: unknown }) {
     return this.announcements.estimate(actorId, body ?? {});
+  }
+
+  /** Super admin only: who the audience reaches, by name, paged. Body `{ audience, limit?, cursor? }`. */
+  @Requires('stories.publish')
+  @Post('audience/recipients')
+  async recipients(@ActorId() actorId: string, @Body() body: { audience?: unknown; limit?: unknown; cursor?: unknown }) {
+    return this.announcements.recipients(actorId, body ?? {});
+  }
+
+  // ---- Phase 2: saved segments (a filter, never recipients) ----
+  @Requires('stories.publish')
+  @Get('segments')
+  async listSegments(@ActorId() actorId: string) {
+    return this.announcements.listSegments(actorId);
+  }
+
+  @Requires('stories.publish')
+  @Post('segments')
+  async createSegment(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.announcements.createSegment(actorId, body);
+  }
+
+  @Requires('stories.publish')
+  @Patch('segments/:id')
+  async updateSegment(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.announcements.updateSegment(actorId, id, body);
+  }
+
+  @Requires('stories.publish')
+  @Delete('segments/:id')
+  async deleteSegment(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.announcements.deleteSegment(actorId, id);
+  }
+
+  // ---- Phase 2: saved templates (announcement category only) ----
+  @Requires('stories.publish')
+  @Get('templates')
+  async listTemplates(@ActorId() actorId: string) {
+    return this.announcements.listTemplates(actorId);
+  }
+
+  @Requires('stories.publish')
+  @Post('templates')
+  async createTemplate(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.announcements.createTemplate(actorId, body);
+  }
+
+  @Requires('stories.publish')
+  @Patch('templates/:id')
+  async updateTemplate(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.announcements.updateTemplate(actorId, id, body);
+  }
+
+  @Requires('stories.publish')
+  @Delete('templates/:id')
+  async deleteTemplate(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.announcements.deleteTemplate(actorId, id);
   }
 
   /** Sends only to the caller. */

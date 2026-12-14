@@ -103,8 +103,12 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.ANNOUNCEMENT_MESSAGE_INVALID` | 400 | A title or body is missing in Arabic or English, over 80 / 300 characters, or the link kind is unknown (a link is a typed kind, never a URL); also a malformed list cursor. |
 | `COMM.ANNOUNCEMENT_KEY_INVALID` | 400 | `idempotencyKey` must be 8 to 128 characters of letters, digits, `. _ : -`. |
 | `COMM.ANNOUNCEMENT_NOT_FOUND` | 404 | No such announcement in your organization or outside your read scope (another organization's, another department's, another supervisor's are answered identically); also a log `senderId` outside your scope. |
-| `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN` | 403 | A supervisor asked for an audience beyond her own students' families (`who: teachers` or `everyone`). Send `who: families`. |
+| `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN` | 403 | A supervisor asked for an audience beyond her own students' families (`who: teachers` or `everyone`), for the teachers `payType` filter, or for the recipients list (super admin only). Send `who: families`. |
 | `COMM.ANNOUNCEMENT_RATE_LIMITED` | 429 | Every family the supervisor's announcement reaches already received its limit in the rolling window (default 3 per 24 h); nothing was created. `error.detail.skippedRateLimited` = families at the limit. Try later. |
+| `COMM.ANNOUNCEMENT_SAVED_INVALID` | 400 | PD-72 phase 2: a saved segment / template body is malformed (name must be 1 to 60 characters, unknown field, nothing to change on PATCH). A bad filter is `COMM.ANNOUNCEMENT_AUDIENCE_INVALID` and a bad message `COMM.ANNOUNCEMENT_MESSAGE_INVALID`, as for a send. |
+| `COMM.ANNOUNCEMENT_SAVED_NOT_FOUND` | 404 | No such saved segment / template among the ones you may see (another owner's private one, the super admin's list for a supervisor, another organization's: all read the same). |
+| `COMM.ANNOUNCEMENT_SAVED_DUPLICATE` | 409 | You already have a saved segment / template with this name (case-insensitive). |
+| `COMM.ANNOUNCEMENT_SAVED_LIMIT` | 409 | At most 50 saved segments and 50 saved templates per owner (the super admin's shared list counts as one owner). Delete one first. |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal

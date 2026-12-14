@@ -28,6 +28,8 @@ export const qk = {
   announcementSenders: ['announcements', 'log', 'senders'] as const,
   announcementLogAll: ['announcements', 'log'] as const,
   announcementLog: (senderId: string, kind: string) => ['announcements', 'log', 'entries', senderId, kind] as const,
+  announcementSegments: ['announcements', 'saved', 'segments'] as const,
+  announcementTemplates: ['announcements', 'saved', 'templates'] as const,
   announcementEstimate: (key: string) => ['announcements', 'audience', 'estimate', key] as const,
 
   // Stories studio: everything under ['stories'], so one invalidation of

@@ -177,6 +177,78 @@ export const A = {
   logDetailTitle: { en: 'Sent item details', ar: 'تفاصيل المرسَل' },
   storyText: { en: 'Story text', ar: 'نص الحالة' },
   noText: { en: 'No text', ar: 'بلا نص' },
+
+  // saved audiences
+  savedAudiences: { en: 'Saved audiences', ar: 'الجماهير المحفوظة' },
+  savedAudiencesEmpty: { en: 'No saved audiences yet. Choose an audience, then save it to reuse it.', ar: 'لا جماهير محفوظة بعد. اختر جمهورًا ثم احفظه لإعادة استخدامه.' },
+  saveAudience: { en: 'Save this audience', ar: 'احفظ هذا الجمهور' },
+  saveAudienceTitle: { en: 'Save this audience', ar: 'حفظ هذا الجمهور' },
+  savedAudienceLoaded: { en: 'Audience loaded: the count is recalculated now.', ar: 'حُمّل الجمهور: يُعاد حساب العدد الآن.' },
+  // saved templates
+  templates: { en: 'Templates', ar: 'القوالب' },
+  templatesEmpty: { en: 'No templates yet. Write a message, then save it as a template.', ar: 'لا قوالب بعد. اكتب رسالة ثم احفظها كقالب.' },
+  saveTemplate: { en: 'Save as template', ar: 'احفظ كقالب' },
+  saveTemplateTitle: { en: 'Save as template', ar: 'الحفظ كقالب' },
+  templateLoaded: { en: 'Template loaded into the message.', ar: 'حُمّل القالب في الرسالة.' },
+  // shared by both lists
+  savedLoading: { en: 'Loading…', ar: 'جارٍ التحميل…' },
+  savedLoadFailed: { en: 'The list could not be loaded.', ar: 'تعذّر تحميل القائمة.' },
+  scopeOrg: { en: 'Shared', ar: 'مشترك' },
+  scopeOwn: { en: 'Mine', ar: 'خاص بي' },
+  scopeOrgHint: { en: 'Shared with every super admin of the academy.', ar: 'مشترك مع كل المشرفين العامين في الأكاديمية.' },
+  scopeOwnHint: { en: 'Private: only you see it.', ar: 'خاص: لا يراه غيرك.' },
+  nameLabel: { en: 'Name', ar: 'الاسم' },
+  nameHint: { en: 'Up to 60 characters.', ar: 'حتى 60 حرفًا.' },
+  nameRequired: { en: 'Give it a name (up to 60 characters).', ar: 'أعطه اسمًا (حتى 60 حرفًا).' },
+  save: { en: 'Save', ar: 'حفظ' },
+  saving: { en: 'Saving…', ar: 'جارٍ الحفظ…' },
+  rename: { en: 'Rename', ar: 'إعادة التسمية' },
+  renameTitle: { en: 'Rename', ar: 'إعادة التسمية' },
+  deleteItem: { en: 'Delete', ar: 'حذف' },
+  deleting: { en: 'Deleting…', ar: 'جارٍ الحذف…' },
+  deleteTitle: { en: 'Delete "{name}"?', ar: 'حذف "{name}"؟' },
+  deleteBody: { en: 'It is removed from the list. Nothing that was already sent changes.', ar: 'يُزال من القائمة. لا يتغيّر شيء مما أُرسل سابقًا.' },
+  savedOk: { en: 'Saved.', ar: 'تم الحفظ.' },
+  deletedOk: { en: 'Deleted.', ar: 'تم الحذف.' },
+  errDuplicate: { en: 'You already have one with this name. Choose another name.', ar: 'لديك عنصر بهذا الاسم. اختر اسمًا آخر.' },
+  errLimit: { en: 'The list is full (50). Delete one to save a new one.', ar: 'القائمة ممتلئة (50). احذف عنصرًا لتحفظ جديدًا.' },
+  errInvalid: { en: 'This could not be saved: check the name and the content.', ar: 'تعذّر الحفظ: راجع الاسم والمحتوى.' },
+  errScope: { en: "You can save only audiences of your students' families.", ar: 'يمكنك حفظ جماهير عائلات طلابك فقط.' },
+  errNotFound: { en: 'It no longer exists. The list was refreshed.', ar: 'لم يعد موجودًا. حُدّثت القائمة.' },
+  errGeneric: { en: 'It could not be done. Try again.', ar: 'تعذّر التنفيذ. حاول مجددًا.' },
+  needAudienceToSave: { en: 'Choose an audience first.', ar: 'اختر الجمهور أولًا.' },
+  needMessageToSave: { en: 'Write the message first: a language needs both its title and its text.', ar: 'اكتب الرسالة أولًا: كل لغة تحتاج عنوانها ونصها.' },
+
+  // teachers filter (super admin)
+  payType: { en: 'Pay type', ar: 'نوع الأجر' },
+  payAll: { en: 'All', ar: 'الكل' },
+  payShift: { en: 'Shift', ar: 'بالوردية' },
+  payHourly: { en: 'Hourly', ar: 'بالساعة' },
+  payNote: {
+    en: 'Pay type is read only to pick the audience, and each read is logged. No pay amount is shown or sent.',
+    ar: 'يُقرأ نوع الأجر لاختيار الجمهور فقط، وتُسجَّل كل قراءة. لا يُعرض أي مبلغ ولا يُرسَل.',
+  },
+  unknownPayTypeNote: {
+    en: '{teachers} with no pay type on file are left out.',
+    ar: 'استُبعد {teachers} بلا نوع أجر مسجّل.',
+  },
+  unknownPayTypeNoteOne: {
+    en: '{teachers} with no pay type on file is left out.',
+    ar: 'استُبعد {teachers} بلا نوع أجر مسجّل.',
+  },
+  payFacts: { en: 'Teachers by pay type', ar: 'المعلمون حسب نوع الأجر' },
+  payFactShift: { en: 'Shift', ar: 'بالوردية' },
+  payFactHourly: { en: 'Hourly', ar: 'بالساعة' },
+  payFactUnknown: { en: 'No pay type on file', ar: 'بلا نوع أجر مسجّل' },
+  viewRecipients: { en: 'View recipients', ar: 'عرض المستلمين' },
+  recipientsTitle: { en: 'Who this reaches', ar: 'من يصلهم' },
+  recipientsHint: { en: 'Names only, as of now, before device and push choices.', ar: 'قائمة المستلمين الآن، دون أي بيانات أخرى، وقبل خيارات الجهاز والإشعارات.' },
+  recipientsEmpty: { en: 'Nobody matches this audience.', ar: 'لا أحد يطابق هذا الجمهور.' },
+  recipientsFailed: { en: 'The list could not be loaded.', ar: 'تعذّر تحميل القائمة.' },
+  retry: { en: 'Try again', ar: 'حاول مجددًا' },
+  kindTeacher: { en: 'Teacher', ar: 'معلم' },
+  kindContact: { en: 'Family contact', ar: 'جهة اتصال عائلة' },
+  recipientsShown: { en: '{shown} of {total}', ar: '{shown} من {total}' },
 } satisfies Record<string, Bilingual>
 
 export const LINK_LABEL: Record<LinkKind, Bilingual> = {
@@ -200,4 +272,9 @@ export const COUNT_FAMILIES: Plural = {
 export const COUNT_RECIPIENTS: Plural = {
   en: { one: '{n} recipient', other: '{n} recipients' },
   ar: { zero: 'لا مستلمين', one: 'مستلم واحد', two: 'مستلمان', few: '{n} مستلمين', many: '{n} مستلمًا', other: '{n} مستلم' },
+}
+
+export const COUNT_TEACHERS: Plural = {
+  en: { one: '{n} teacher', other: '{n} teachers' },
+  ar: { zero: 'لا معلمين', one: 'معلم واحد', two: 'معلمان', few: '{n} معلمين', many: '{n} معلمًا', other: '{n} معلم' },
 }

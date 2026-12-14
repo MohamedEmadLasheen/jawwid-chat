@@ -15,13 +15,22 @@ import { NotificationStatus } from '../contracts/vocab';
 import { NotificationPipeline, type EmitInput } from '../notifications/notification-pipeline.service';
 import {
   StoryAudienceResolver,
+  type ResolvedAudience,
   type ResolvedRecipient,
   type StoryAudienceFacts,
-  type StorySegmentFilter,
 } from '../stories/story-audience.resolver';
+import { TEACHER_PAY_TYPES, type PayType, type TeacherPayTypes } from './pay-type.port';
 import {
   LINK_KINDS,
+  RECIPIENTS_PAGE_DEFAULT,
+  RECIPIENTS_PAGE_MAX,
+  SAVED_CAP,
   countEstimate,
+  parseSegmentCreate,
+  parseSegmentUpdate,
+  parseTemplateCreate,
+  parseTemplateUpdate,
+  type AnnouncementAudience,
   parseAudience,
   parseIdempotencyKey,
   parseMessage,
@@ -43,7 +52,7 @@ export interface CampaignDto {
   id: string;
   createdAt: string;
   createdBy: { id: string; name: string };
-  audience: StorySegmentFilter;
+  audience: AnnouncementAudience;
   message: { title: { ar: string; en: string }; body: { ar: string; en: string }; link?: { kind: AnnouncementLinkKind } };
   linkKind: AnnouncementLinkKind;
   status: 'sending' | 'sent';
@@ -78,6 +87,36 @@ export interface SentLogEntry {
   counts: CampaignDto['counts'];
   /** announcement: sending | sent. story: published | expired | deleted. */
   status: string;
+}
+
+export interface SavedSegmentDto {
+  id: string;
+  name: string;
+  /** The filter only. Never a recipient list or a count: the client loads it into the builder and calls estimate. */
+  audience: AnnouncementAudience;
+  /** `org`: the super admins' shared list. `own`: a supervisor's private list. */
+  scope: 'org' | 'own';
+  createdBy: { id: string; name: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavedTemplateDto {
+  id: string;
+  name: string;
+  message: { title: { ar: string; en: string }; body: { ar: string; en: string }; link: { kind: AnnouncementLinkKind } };
+  linkKind: AnnouncementLinkKind;
+  scope: 'org' | 'own';
+  createdBy: { id: string; name: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecipientEntry {
+  id: string;
+  name: string;
+  /** `teacher` or `contact` (a family contact). Nothing else: no pay data, no phone, no email. */
+  kind: 'teacher' | 'contact';
 }
 
 export interface RateLimitInfo {
@@ -121,27 +160,44 @@ export class AnnouncementService {
     private readonly config: AppConfigService,
     @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Inject(TEACHER_PAY_TYPES) private readonly payTypes: TeacherPayTypes,
   ) {}
 
   // ------------------------------------------------------------------
   // Audience
   // ------------------------------------------------------------------
 
-  async audienceFacts(actorId: string): Promise<StoryAudienceFacts & { scope: AnnouncementScope; rateLimit?: RateLimitInfo }> {
+  async audienceFacts(
+    actorId: string,
+  ): Promise<StoryAudienceFacts & { scope: AnnouncementScope; rateLimit?: RateLimitInfo; payTypes?: { shift: number; hourly: number; unknown: number } }> {
     const { actor, scope } = await this.requireSender(actorId);
     if (scope === 'supervisor') {
       // Only her own scope: her families, never an organization-wide number.
       const mine = await supervisedFamilyIds(this.prisma, actor.actorId);
       return { ...(await this.audience.facts(actor.organizationId!, mine)), scope, rateLimit: await this.rateLimitInfo() };
     }
-    return { ...(await this.audience.facts(actor.organizationId!)), scope };
+    // Super admin only (a supervisor returned above): the teachers' pay types as COUNTS. Audited like every pay-type read.
+    const org = actor.organizationId!;
+    const [facts, teachers, byTeacher] = await Promise.all([
+      this.audience.facts(org),
+      this.prisma.teacher.findMany({ where: { organizationId: org, isActive: true, leftAt: null }, select: { id: true } }),
+      this.payTypes.currentByTeacher(org),
+    ]);
+    const payTypes = { shift: 0, hourly: 0, unknown: 0 };
+    for (const t of teachers) {
+      const k = byTeacher.get(t.id);
+      if (k) payTypes[k] += 1;
+      else payTypes.unknown += 1;
+    }
+    await this.auditPayTypeRead(actor, 'facts', null, teachers.length, payTypes.unknown);
+    return { ...facts, scope, payTypes };
   }
 
   async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts & { skippedRateLimited?: number; rateLimit?: RateLimitInfo }> {
     const { actor, scope } = await this.requireSender(actorId);
     const filter = parseAudience(body?.audience);
     this.assertAudienceInScope(scope, filter);
-    const resolved = await this.resolveFor(actor, scope, filter);
+    const resolved = await this.resolveFor(actor, scope, filter, 'estimate');
     const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
     const recipients = limit ? limit.kept : resolved.recipients;
     const ids = recipients.map((r) => r.actorId);
@@ -155,6 +211,7 @@ export class AnnouncementService {
       families: familiesOf(recipients),
       ...(narrowsFamilies && filter.countries.length ? { unknownCountry: await this.unknownContacts(actor, 'country', mine) } : {}),
       ...(narrowsFamilies && filter.planMonths.length ? { unknownPlan: await this.unknownContacts(actor, 'plan', mine) } : {}),
+      ...(filter.payType ? { unknownPayType: resolved.unknownPayType ?? 0 } : {}),
     });
     return limit ? { ...counts, skippedRateLimited: limit.skippedFamilies, rateLimit: await this.rateLimitInfo() } : counts;
   }
@@ -217,7 +274,7 @@ export class AnnouncementService {
       return this.resume(existing);
     }
 
-    const resolved = await this.resolveFor(actor, scope, filter);
+    const resolved = await this.resolveFor(actor, scope, filter, 'create');
     if (resolved.recipients.length === 0) {
       throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_EMPTY, 'this audience reaches nobody', 400);
     }
@@ -298,7 +355,7 @@ export class AnnouncementService {
         const scope: AnnouncementScope = creator.staffRole === 'super_admin' ? 'org' : 'supervisor';
         let recipients: readonly ResolvedRecipient[] = [];
         if (scope === 'org' || filter.who === 'families') {
-          const resolved = await this.resolveFor(creator, scope, filter);
+          const resolved = await this.resolveFor(creator, scope, filter, 'resume');
           recipients = scope === 'supervisor' ? (await this.applyFamilyLimit(resolved.recipients, c.id)).kept : resolved.recipients;
         }
         await this.deliver(c, message, recipients);
@@ -586,7 +643,7 @@ export class AnnouncementService {
         id: c.id,
         createdAt: c.createdAt.toISOString(),
         createdBy: { id: c.createdBy, name: names.get(c.createdBy) ?? '' },
-        audience: c.audience as unknown as StorySegmentFilter,
+        audience: c.audience as unknown as AnnouncementAudience,
         message: { title: message.title, body: message.body, link: { kind: c.linkKind as AnnouncementLinkKind } },
         linkKind: c.linkKind as AnnouncementLinkKind,
         status: c.status === 'sent' ? 'sent' : 'sending',
@@ -601,6 +658,303 @@ export class AnnouncementService {
           inboxCreated: Number(i?.inbox ?? 0),
           read: Number(i?.read ?? 0),
         },
+      };
+    });
+  }
+
+
+  // ------------------------------------------------------------------
+  // Phase 2: the recipients list (super admin only)
+  // ------------------------------------------------------------------
+
+  /**
+   * Who an audience reaches, by name, paged. SUPER ADMIN ONLY (a supervisor 403 ANNOUNCEMENT_SCOPE_FORBIDDEN, every other
+   * caller 403 ANNOUNCEMENT_FORBIDDEN). Names and kind only: no pay type, no contact channel. Sorted by name, id.
+   */
+  async recipients(
+    actorId: string,
+    body: { audience?: unknown; limit?: unknown; cursor?: unknown },
+  ): Promise<{ total: number; entries: RecipientEntry[]; nextCursor: string | null }> {
+    const { actor, scope } = await this.requireSender(actorId);
+    if (scope !== 'org') {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN, 'the recipients list is for the super admin only', 403);
+    }
+    const filter = parseAudience(body?.audience);
+    const asked = Number(body?.limit);
+    const limit = Number.isInteger(asked) && asked >= 1 ? Math.min(asked, RECIPIENTS_PAGE_MAX) : RECIPIENTS_PAGE_DEFAULT;
+    let offset = 0;
+    if (body?.cursor !== undefined && body.cursor !== null && body.cursor !== '') {
+      const n = typeof body.cursor === 'string' ? Number(Buffer.from(body.cursor, 'base64url').toString()) : NaN;
+      if (!Number.isInteger(n) || n < 0) throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, 'cursor is not valid', 400);
+      offset = n;
+    }
+    const resolved = await this.resolveFor(actor, scope, filter, 'recipients');
+    const org = actor.organizationId!;
+    const teacherIds = resolved.recipients.filter((r) => r.actorKind === 'teacher').map((r) => r.actorId);
+    const contactIds = resolved.recipients.filter((r) => r.actorKind !== 'teacher').map((r) => r.actorId);
+    const named: RecipientEntry[] = [];
+    for (const part of chunks(teacherIds, IN_CHUNK)) {
+      const rows = await this.prisma.teacher.findMany({ where: { id: { in: part }, organizationId: org }, select: { id: true, name: true } });
+      for (const r of rows) named.push({ id: r.id, name: r.name, kind: 'teacher' });
+    }
+    for (const part of chunks(contactIds, IN_CHUNK)) {
+      const rows = await this.prisma.contact.findMany({ where: { id: { in: part }, organizationId: org }, select: { id: true, name: true } });
+      for (const r of rows) named.push({ id: r.id, name: r.name, kind: 'contact' });
+    }
+    named.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const entries = named.slice(offset, offset + limit);
+    return {
+      total: named.length,
+      entries,
+      nextCursor: offset + limit < named.length ? Buffer.from(String(offset + limit)).toString('base64url') : null,
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Phase 2: saved segments
+  // ------------------------------------------------------------------
+
+  async listSegments(actorId: string): Promise<SavedSegmentDto[]> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const rows = await this.prisma.announcementSegment.findMany({ where: this.visible(actor, scope), orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+    return this.segmentDtos(rows);
+  }
+
+  async createSegment(actorId: string, body: unknown): Promise<SavedSegmentDto> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const input = parseSegmentCreate(body);
+    this.assertAudienceInScope(scope, input.audience);
+    const where = this.visible(actor, scope);
+    await this.assertRoom(await this.prisma.announcementSegment.count({ where }), 'segments');
+    const row = await this.guardDuplicate(() =>
+      this.prisma.$transaction(async (tx) => {
+        const created = await tx.announcementSegment.create({
+          data: { organizationId: actor.organizationId!, createdBy: actor.actorId, scope: where.scope, name: input.name, audience: input.audience as unknown as Prisma.InputJsonValue },
+        });
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.segment_saved',
+          entity: 'announcement_segment',
+          entityId: created.id,
+          after: { name: created.name, audience: input.audience, scope: created.scope },
+          reason: 'announcement audience saved as a segment',
+        });
+        return created;
+      }),
+    );
+    return (await this.segmentDtos([row]))[0]!;
+  }
+
+  async updateSegment(actorId: string, id: string, body: unknown): Promise<SavedSegmentDto> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const input = parseSegmentUpdate(body);
+    if (input.audience) this.assertAudienceInScope(scope, input.audience);
+    const existing = await this.ownedSegment(actor, scope, id);
+    const row = await this.guardDuplicate(() =>
+      this.prisma.$transaction(async (tx) => {
+        const updated = await tx.announcementSegment.update({
+          where: { id: existing.id },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.audience ? { audience: input.audience as unknown as Prisma.InputJsonValue } : {}),
+            updatedAt: new Date(),
+          },
+        });
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.segment_updated',
+          entity: 'announcement_segment',
+          entityId: updated.id,
+          before: { name: existing.name, audience: existing.audience },
+          after: { name: updated.name, audience: updated.audience, scope: updated.scope },
+          reason: 'saved announcement segment changed',
+        });
+        return updated;
+      }),
+    );
+    return (await this.segmentDtos([row]))[0]!;
+  }
+
+  async deleteSegment(actorId: string, id: string): Promise<{ deleted: true }> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const existing = await this.ownedSegment(actor, scope, id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.announcementSegment.delete({ where: { id: existing.id } });
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'announcement.segment_deleted',
+        entity: 'announcement_segment',
+        entityId: existing.id,
+        before: { name: existing.name, audience: existing.audience, scope: existing.scope },
+        reason: 'saved announcement segment deleted',
+      });
+    });
+    return { deleted: true };
+  }
+
+  // ------------------------------------------------------------------
+  // Phase 2: saved templates (announcement category only)
+  // ------------------------------------------------------------------
+
+  async listTemplates(actorId: string): Promise<SavedTemplateDto[]> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const rows = await this.prisma.announcementTemplate.findMany({ where: this.visible(actor, scope), orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+    return this.templateDtos(rows);
+  }
+
+  async createTemplate(actorId: string, body: unknown): Promise<SavedTemplateDto> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const input = parseTemplateCreate(body);
+    const where = this.visible(actor, scope);
+    await this.assertRoom(await this.prisma.announcementTemplate.count({ where }), 'templates');
+    const row = await this.guardDuplicate(() =>
+      this.prisma.$transaction(async (tx) => {
+        const created = await tx.announcementTemplate.create({
+          data: {
+            organizationId: actor.organizationId!,
+            createdBy: actor.actorId,
+            scope: where.scope,
+            name: input.name,
+            message: { title: input.message.title, body: input.message.body } as Prisma.InputJsonValue,
+            linkKind: input.message.linkKind,
+          },
+        });
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.template_saved',
+          entity: 'announcement_template',
+          entityId: created.id,
+          after: { name: created.name, linkKind: created.linkKind, scope: created.scope, category: CATEGORY },
+          reason: 'announcement text saved as a template',
+        });
+        return created;
+      }),
+    );
+    return (await this.templateDtos([row]))[0]!;
+  }
+
+  async updateTemplate(actorId: string, id: string, body: unknown): Promise<SavedTemplateDto> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const input = parseTemplateUpdate(body);
+    const existing = await this.ownedTemplate(actor, scope, id);
+    const row = await this.guardDuplicate(() =>
+      this.prisma.$transaction(async (tx) => {
+        const updated = await tx.announcementTemplate.update({
+          where: { id: existing.id },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.message
+              ? { message: { title: input.message.title, body: input.message.body } as Prisma.InputJsonValue, linkKind: input.message.linkKind }
+              : {}),
+            updatedAt: new Date(),
+          },
+        });
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.template_updated',
+          entity: 'announcement_template',
+          entityId: updated.id,
+          before: { name: existing.name, linkKind: existing.linkKind },
+          after: { name: updated.name, linkKind: updated.linkKind, scope: updated.scope, category: CATEGORY },
+          reason: 'saved announcement template changed',
+        });
+        return updated;
+      }),
+    );
+    return (await this.templateDtos([row]))[0]!;
+  }
+
+  async deleteTemplate(actorId: string, id: string): Promise<{ deleted: true }> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const existing = await this.ownedTemplate(actor, scope, id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.announcementTemplate.delete({ where: { id: existing.id } });
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'announcement.template_deleted',
+        entity: 'announcement_template',
+        entityId: existing.id,
+        before: { name: existing.name, linkKind: existing.linkKind, scope: existing.scope },
+        reason: 'saved announcement template deleted',
+      });
+    });
+    return { deleted: true };
+  }
+
+  // ---- saved-item helpers ----
+
+  /**
+   * What the caller sees of saved segments / templates: the super admin the organization's shared (`org`) ones;
+   * a supervisor only her own private (`own`) ones. Anything else is absent (404), never 403.
+   */
+  private visible(actor: Actor, scope: AnnouncementScope): { organizationId: string; scope: 'org' | 'own'; createdBy?: string } {
+    return scope === 'org'
+      ? { organizationId: actor.organizationId!, scope: 'org' }
+      : { organizationId: actor.organizationId!, scope: 'own', createdBy: actor.actorId };
+  }
+
+  private savedNotFound(): CommError {
+    return new CommError(CommErrorCode.ANNOUNCEMENT_SAVED_NOT_FOUND, 'saved item not found', 404);
+  }
+
+  private async ownedSegment(actor: Actor, scope: AnnouncementScope, id: string) {
+    if (!UUID.test(id)) throw this.savedNotFound();
+    const row = await this.prisma.announcementSegment.findFirst({ where: { id, ...this.visible(actor, scope) } });
+    if (!row) throw this.savedNotFound();
+    return row;
+  }
+
+  private async ownedTemplate(actor: Actor, scope: AnnouncementScope, id: string) {
+    if (!UUID.test(id)) throw this.savedNotFound();
+    const row = await this.prisma.announcementTemplate.findFirst({ where: { id, ...this.visible(actor, scope) } });
+    if (!row) throw this.savedNotFound();
+    return row;
+  }
+
+  private async assertRoom(count: number, what: string): Promise<void> {
+    if (count >= SAVED_CAP) {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_SAVED_LIMIT, `at most ${SAVED_CAP} saved ${what}; delete one first`, 409);
+    }
+  }
+
+  /** The unique name index answers a repeated name: 409, never a 500. */
+  private async guardDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new CommError(CommErrorCode.ANNOUNCEMENT_SAVED_DUPLICATE, 'you already have one with this name', 409);
+      }
+      throw e;
+    }
+  }
+
+  private async segmentDtos(rows: Array<{ id: string; name: string; audience: unknown; scope: string; createdBy: string; createdAt: Date; updatedAt: Date }>): Promise<SavedSegmentDto[]> {
+    const names = await this.namesOf(rows.map((r) => r.createdBy));
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      audience: r.audience as AnnouncementAudience,
+      scope: r.scope === 'org' ? 'org' : 'own',
+      createdBy: { id: r.createdBy, name: names.get(r.createdBy) ?? '' },
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+  }
+
+  private async templateDtos(rows: Array<{ id: string; name: string; message: unknown; linkKind: string; scope: string; createdBy: string; createdAt: Date; updatedAt: Date }>): Promise<SavedTemplateDto[]> {
+    const names = await this.namesOf(rows.map((r) => r.createdBy));
+    return rows.map((r) => {
+      const m = r.message as { title: { ar: string; en: string }; body: { ar: string; en: string } };
+      return {
+        id: r.id,
+        name: r.name,
+        message: { title: m.title, body: m.body, link: { kind: r.linkKind as AnnouncementLinkKind } },
+        linkKind: r.linkKind as AnnouncementLinkKind,
+        scope: r.scope === 'org' ? 'org' : 'own',
+        createdBy: { id: r.createdBy, name: names.get(r.createdBy) ?? '' },
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
       };
     });
   }
@@ -637,7 +991,7 @@ export class AnnouncementService {
   }
 
   /** A supervisor sends to families only: teachers and everyone are refused (403 ANNOUNCEMENT_SCOPE_FORBIDDEN). */
-  private assertAudienceInScope(scope: AnnouncementScope, filter: StorySegmentFilter): void {
+  private assertAudienceInScope(scope: AnnouncementScope, filter: AnnouncementAudience): void {
     if (scope === 'supervisor' && filter.who !== 'families') {
       throw new CommError(
         CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN,
@@ -647,9 +1001,51 @@ export class AnnouncementService {
     }
   }
 
-  /** Resolve the audience under the sender's scope. `supervisor` is FORCED: her families and nobody else. */
-  private resolveFor(actor: Actor, scope: AnnouncementScope, filter: StorySegmentFilter) {
-    return this.audience.resolve(actor, [{ kind: 'segment', filter }], scope === 'supervisor' ? { forceSupervisorScope: true } : {});
+  /**
+   * Resolve the audience under the sender's scope. `supervisor` is FORCED: her families and nobody else.
+   * `payType` (teachers, super admin) is applied here, after the Stories resolver (which never sees it): the teachers
+   * whose CURRENT pay type is the chosen one stay; teachers with no pay terms are excluded and counted
+   * (`unknownPayType`). The read is audited once per call (`announcement.paytype_read`, no pay figure exists in the port).
+   */
+  private async resolveFor(
+    actor: Actor,
+    scope: AnnouncementScope,
+    filter: AnnouncementAudience,
+    purpose: 'estimate' | 'recipients' | 'create' | 'resume',
+  ): Promise<ResolvedAudience & { unknownPayType?: number }> {
+    const { payType, ...base } = filter;
+    const resolved = await this.audience.resolve(actor, [{ kind: 'segment', filter: base }], scope === 'supervisor' ? { forceSupervisorScope: true } : {});
+    if (!payType) return resolved;
+    // Only the super admin reaches here with who=teachers (a supervisor's teachers filter is refused before this).
+    if (scope !== 'org' || filter.who !== 'teachers') {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN, 'the pay-type filter is for the super admin only', 403);
+    }
+    const byTeacher = await this.payTypes.currentByTeacher(actor.organizationId!);
+    let unknown = 0;
+    const kept = resolved.recipients.filter((r) => {
+      const k = byTeacher.get(r.actorId);
+      if (!k) {
+        unknown += 1;
+        return false;
+      }
+      return k === payType;
+    });
+    await this.auditPayTypeRead(actor, purpose, payType, kept.length, unknown);
+    return { ...resolved, recipients: kept, familyCount: 0, unknownPayType: unknown };
+  }
+
+  /** One audit row per pay-type read: who, what for, which type, how many. No identity, no pay figure. */
+  private async auditPayTypeRead(actor: Actor, purpose: string, payType: PayType | null, matched: number, unknown: number): Promise<void> {
+    await this.prisma.$transaction((tx) =>
+      this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'announcement.paytype_read',
+        entity: 'announcement_audience',
+        entityId: randomUUID(),
+        after: { purpose, payType, matched, unknownPayType: unknown, fields: ['salary_type'] },
+        reason: 'announcement audience: teacher pay-type classification read (type only, never an amount)',
+      }),
+    );
   }
 
   /**

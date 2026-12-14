@@ -78,6 +78,13 @@ const ACTION: Record<string, Pair> = {
   // Announcements and stories sent to families (the audit keys, in words).
   'announcement.sent': { en: 'Sent an announcement', ar: 'أرسل إعلانًا' },
   'announcement.test_sent': { en: 'Sent a test announcement to themselves', ar: 'أرسل إعلانًا تجريبيًا إلى نفسه' },
+  'announcement.paytype_read': { en: 'Read teachers\' pay type to pick an announcement audience (no pay amounts)', ar: 'قرأ نوع أجر المعلمين لاختيار جمهور إعلان (دون أي مبالغ)' },
+  'announcement.segment_saved': { en: 'Saved an announcement audience', ar: 'حفظ جمهورًا للإعلانات' },
+  'announcement.segment_updated': { en: 'Changed a saved announcement audience', ar: 'عدّل جمهورًا محفوظًا للإعلانات' },
+  'announcement.segment_deleted': { en: 'Deleted a saved announcement audience', ar: 'حذف جمهورًا محفوظًا للإعلانات' },
+  'announcement.template_saved': { en: 'Saved an announcement template', ar: 'حفظ قالب إعلان' },
+  'announcement.template_updated': { en: 'Changed an announcement template', ar: 'عدّل قالب إعلان' },
+  'announcement.template_deleted': { en: 'Deleted an announcement template', ar: 'حذف قالب إعلان' },
   'story.published': { en: 'Published a story', ar: 'نشر حالة' },
   // PD-42: entering families by hand.
   ...ACTION_LOG,

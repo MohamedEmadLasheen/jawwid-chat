@@ -153,7 +153,7 @@ describe('composing', () => {
       }),
     )
     // A blind spot is said out loud, with a way to fix it.
-    expect(screen.getByText(/1 families have no country recorded/)).toBeInTheDocument()
+    expect(screen.getByText(/1 family has no country recorded/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Fill it in' })).toHaveAttribute('href', '/admin/stories?tab=audience')
   })
 

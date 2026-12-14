@@ -109,3 +109,34 @@
   .ann-log__kinds { inline-size: 100%; }
   .ann-log__more { inline-size: 100%; min-block-size: 44px; }
 }
+
+/* Phase 2: saved audiences, templates, teachers pay type, recipients */
+.ann-saverow { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-3) var(--space-1); }
+.ann-saved { margin-block: var(--space-2); min-inline-size: 0; }
+.ann-saved__toggle { display: inline-flex; align-items: center; gap: var(--space-2); padding-inline: 0; }
+.ann-saved__count { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.ann-saved__panel { padding: var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.ann-saved__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.ann-saved__item { display: flex; align-items: center; gap: var(--space-1); min-inline-size: 0; }
+.ann-saved__load {
+  flex: 1 1 auto; min-inline-size: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3); text-align: start; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  border: 1px solid var(--hairline-soft); border-radius: var(--radius-md);
+}
+.ann-saved__load:hover { border-color: var(--teal); }
+.ann-saved__name { overflow-wrap: anywhere; min-inline-size: 0; }
+.ann-saved__badge { flex: none; padding: 0 var(--space-2); font-size: var(--fs-xs); color: var(--ink-2); border: 1px solid var(--hairline); border-radius: 999px; }
+.ann-saved__badge--org { border-color: var(--teal); }
+.ann-saved__act { flex: none; inline-size: 36px; padding: 0; }
+.ann-pay { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.ann-pay .btn { justify-self: start; }
+.ann-recipients { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: 2px; max-block-size: 50vh; overflow-y: auto; }
+.ann-recipients li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; border-block-end: 1px solid var(--hairline-soft); }
+.ann-recipients__name { overflow-wrap: anywhere; min-inline-size: 0; }
+@media (max-width: 640px) {
+  .ann-saved__act { inline-size: 40px; min-block-size: 40px; }
+}
+
+/* The page's tabs wrap instead of scrolling: no tab is ever clipped at 390px. */
+.announcements .studio-tabs { flex-wrap: wrap; overflow-x: visible; -webkit-mask-image: none; mask-image: none; row-gap: var(--space-1); }
+[dir='rtl'] .announcements .studio-tabs { -webkit-mask-image: none; mask-image: none; }

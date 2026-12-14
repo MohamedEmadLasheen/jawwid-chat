@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-646 routes.
+655 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -61,8 +61,17 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/announcements/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.one` |
 | POST | `/api/v1/announcements/audience/estimate` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.estimate` |
 | GET | `/api/v1/announcements/audience/facts` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.facts` |
+| POST | `/api/v1/announcements/audience/recipients` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.recipients` |
 | GET | `/api/v1/announcements/log` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.log` |
 | GET | `/api/v1/announcements/log/senders` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.logSenders` |
+| GET | `/api/v1/announcements/segments` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.listSegments` |
+| POST | `/api/v1/announcements/segments` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.createSegment` |
+| DELETE | `/api/v1/announcements/segments/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.deleteSegment` |
+| PATCH | `/api/v1/announcements/segments/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.updateSegment` |
+| GET | `/api/v1/announcements/templates` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.listTemplates` |
+| POST | `/api/v1/announcements/templates` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.createTemplate` |
+| DELETE | `/api/v1/announcements/templates/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.deleteTemplate` |
+| PATCH | `/api/v1/announcements/templates/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.updateTemplate` |
 | POST | `/api/v1/announcements/test` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.test` |
 | POST | `/api/v1/apology-requests/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decideApologyRequest` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |

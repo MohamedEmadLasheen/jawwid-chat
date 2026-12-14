@@ -1,6 +1,7 @@
 import { CommError, CommErrorCode } from '../../platform/errors';
 import type { ActionKind } from '../notifications/notification-catalog';
 import { parseSegmentFilter, type StorySegmentFilter } from '../stories/story-audience.resolver';
+import { PAY_TYPES, type PayType } from './pay-type.port';
 
 /**
  * PD-72: the pure rules of an announcement -- what a request may say, and how the live numbers are counted.
@@ -76,17 +77,101 @@ export function parseMessage(raw: unknown): AnnouncementMessage {
   return message;
 }
 
-/** The Stories segment filter, with this feature's error code. Exactly `parseSegmentFilter`'s rules. */
-export function parseAudience(raw: unknown): StorySegmentFilter {
+/** The announcement audience: the Stories filter plus (teachers only, super admin only) a pay type. */
+export type AnnouncementAudience = StorySegmentFilter & { payType?: PayType };
+
+/**
+ * The Stories segment filter, with this feature's error code, plus `payType` ('shift' | 'hourly'; teachers only).
+ * Everything but `payType` is exactly `parseSegmentFilter`'s rules. Absent payType = all teachers; the key is omitted
+ * from the result when absent so stored audiences of earlier campaigns are unchanged.
+ */
+export function parseAudience(raw: unknown): AnnouncementAudience {
+  let payType: PayType | undefined;
+  let rest = raw;
+  if (isObject(raw) && Object.prototype.hasOwnProperty.call(raw, 'payType')) {
+    const { payType: p, ...others } = raw;
+    rest = others;
+    if (p !== undefined && p !== null) {
+      if (typeof p !== 'string' || !(PAY_TYPES as readonly string[]).includes(p)) {
+        throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID, 'segment: "payType" must be shift or hourly', 400);
+      }
+      payType = p as PayType;
+    }
+  }
+  let filter: StorySegmentFilter;
   try {
-    return parseSegmentFilter(raw);
+    filter = parseSegmentFilter(rest);
   } catch (e) {
     if (e instanceof CommError && e.code === CommErrorCode.STORY_AUDIENCE_INVALID) {
       throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID, e.message, 400);
     }
     throw e;
   }
+  if (payType !== undefined && filter.who !== 'teachers') {
+    throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID, 'segment: payType narrows teachers only; choose "teachers" to use it', 400);
+  }
+  return payType ? { ...filter, payType } : filter;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2: saved segments and templates
+// ---------------------------------------------------------------------------
+export const SAVED_NAME_MAX = 60;
+export const SAVED_CAP = 50;
+
+const badSaved = (why: string) => new CommError(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID, why, 400);
+
+/** A saved name: text, 1 to 60 characters once trimmed. */
+export function parseSavedName(raw: unknown): string {
+  if (typeof raw !== 'string') throw badSaved('name must be text');
+  const name = raw.trim().replace(/\s+/g, ' ');
+  const n = [...name].length;
+  if (n < 1 || n > SAVED_NAME_MAX) throw badSaved(`name must be 1 to ${SAVED_NAME_MAX} characters`);
+  return name;
+}
+
+const exactKeys = (raw: Record<string, unknown>, allowed: readonly string[]) => {
+  for (const k of Object.keys(raw)) if (!allowed.includes(k)) throw badSaved(`unknown field "${k}"`);
+};
+
+/** Create body of a saved segment: `{ name, audience }`. An invalid audience keeps ANNOUNCEMENT_AUDIENCE_INVALID. */
+export function parseSegmentCreate(raw: unknown): { name: string; audience: AnnouncementAudience } {
+  if (!isObject(raw)) throw badSaved('a body object is required');
+  exactKeys(raw, ['name', 'audience']);
+  return { name: parseSavedName(raw.name), audience: parseAudience(raw.audience) };
+}
+
+/** Update body (PATCH): `{ name?, audience? }`, at least one. */
+export function parseSegmentUpdate(raw: unknown): { name?: string; audience?: AnnouncementAudience } {
+  if (!isObject(raw)) throw badSaved('a body object is required');
+  exactKeys(raw, ['name', 'audience']);
+  const out: { name?: string; audience?: AnnouncementAudience } = {};
+  if (raw.name !== undefined) out.name = parseSavedName(raw.name);
+  if (raw.audience !== undefined) out.audience = parseAudience(raw.audience);
+  if (out.name === undefined && out.audience === undefined) throw badSaved('send a name and/or an audience to change');
+  return out;
+}
+
+/** Create body of a template: `{ name, message }`; the message follows `parseMessage` exactly (one language or both). */
+export function parseTemplateCreate(raw: unknown): { name: string; message: AnnouncementMessage } {
+  if (!isObject(raw)) throw badSaved('a body object is required');
+  exactKeys(raw, ['name', 'message']);
+  return { name: parseSavedName(raw.name), message: parseMessage(raw.message) };
+}
+
+export function parseTemplateUpdate(raw: unknown): { name?: string; message?: AnnouncementMessage } {
+  if (!isObject(raw)) throw badSaved('a body object is required');
+  exactKeys(raw, ['name', 'message']);
+  const out: { name?: string; message?: AnnouncementMessage } = {};
+  if (raw.name !== undefined) out.name = parseSavedName(raw.name);
+  if (raw.message !== undefined) out.message = parseMessage(raw.message);
+  if (out.name === undefined && out.message === undefined) throw badSaved('send a name and/or a message to change');
+  return out;
+}
+
+/** `?limit=&cursor=` of the recipients list. Offset based (a stable order by name, id). */
+export const RECIPIENTS_PAGE_DEFAULT = 50;
+export const RECIPIENTS_PAGE_MAX = 200;
 
 export function parseIdempotencyKey(raw: unknown): string {
   if (typeof raw !== 'string' || !/^[A-Za-z0-9._:-]{8,128}$/.test(raw.trim())) {
@@ -111,7 +196,7 @@ export interface EstimateCounts {
   optedIn: number;
   willReceive: number;
   inboxOnly: number;
-  excluded: { noDevice: number; optedOut: number; unknownCountry?: number; unknownPlan?: number };
+  excluded: { noDevice: number; optedOut: number; unknownCountry?: number; unknownPlan?: number; unknownPayType?: number };
   families: number;
 }
 
@@ -127,6 +212,7 @@ export function countEstimate(input: {
   families: number;
   unknownCountry?: number;
   unknownPlan?: number;
+  unknownPayType?: number;
 }): EstimateCounts {
   const matched = input.matchedIds.length;
   const reachableIds = input.matchedIds.filter((id) => input.withDevice.has(id));
@@ -137,6 +223,7 @@ export function countEstimate(input: {
   };
   if (input.unknownCountry !== undefined) excluded.unknownCountry = input.unknownCountry;
   if (input.unknownPlan !== undefined) excluded.unknownPlan = input.unknownPlan;
+  if (input.unknownPayType !== undefined) excluded.unknownPayType = input.unknownPayType;
   return {
     matched,
     reachable: reachableIds.length,

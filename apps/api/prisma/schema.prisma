@@ -3498,3 +3498,35 @@ model AnnouncementCampaign {
   @@map("announcement_campaign")
   @@schema("chat")
 }
+
+/// PD-72 phase 2: a saved audience filter (never a recipient list or a count). SQL owns the DDL (20261214130000).
+model AnnouncementSegment {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  /// 'org' (super admin, shared with the super admins) | 'own' (a supervisor, private).
+  scope          String
+  name           String
+  audience       Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("announcement_segment")
+  @@schema("chat")
+}
+
+/// PD-72 phase 2: a saved announcement text (announcement category only; never a recipient). SQL owns the DDL (20261214130000).
+model AnnouncementTemplate {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  scope          String
+  name           String
+  message        Json
+  linkKind       String   @default("none") @map("link_kind")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("announcement_template")
+  @@schema("chat")
+}

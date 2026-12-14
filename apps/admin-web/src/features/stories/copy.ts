@@ -125,10 +125,7 @@ export const S = {
     en: '{n} left out: with a “Message me” button, only families you supervise see it.',
     ar: 'استُبعد {n}: مع زر «راسلني» تظهر الحالة فقط للعائلات التي تشرف عليها.',
   },
-  missingNote: {
-    en: '{n} families have no {what} recorded and will not match.',
-    ar: 'لا تُعرف {what} لدى {n} من العائلات، فلن تصلها الحالة.',
-  },
+
   fillIn: { en: 'Fill it in', ar: 'أكمل البيانات' },
   emptyAudience: {
     en: 'Nobody matches this audience yet.',
@@ -221,6 +218,22 @@ export const S = {
   chooseCountry: { en: 'Choose a country', ar: 'اختر دولة' },
   choosePlan: { en: 'Choose a plan', ar: 'اختر باقة' },
 } satisfies Record<string, Bilingual>
+
+/** Families missing a country or plan, with the right plural. {what} is filled by the caller. */
+export const MISSING_NOTE: Plural = {
+  en: {
+    one: '{n} family has no {what} recorded and will not match.',
+    other: '{n} families have no {what} recorded and will not match.',
+  },
+  ar: {
+    zero: 'لا تُعرف {what} لدى أي عائلة.',
+    one: 'لا تُعرف {what} لدى عائلة واحدة، فلن تصلها الحالة.',
+    two: 'لا تُعرف {what} لدى عائلتين، فلن تصلهما الحالة.',
+    few: 'لا تُعرف {what} لدى {n} عائلات، فلن تصلها الحالة.',
+    many: 'لا تُعرف {what} لدى {n} عائلة، فلن تصلها الحالة.',
+    other: 'لا تُعرف {what} لدى {n} عائلة، فلن تصلها الحالة.',
+  },
+}
 
 export const KIND_LABEL: Record<StoryKind, Bilingual> = {
   text: { en: 'Text', ar: 'نص' },
