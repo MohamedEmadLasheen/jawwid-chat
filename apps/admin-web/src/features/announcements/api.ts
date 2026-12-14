@@ -22,9 +22,10 @@ export interface Bilingual {
   en: string
 }
 
+/** What is sent: a language may be left out (at least one is written). A stored campaign has both keys, '' for a language left out. */
 export interface AnnouncementMessage {
-  title: Bilingual
-  body: Bilingual
+  title: Partial<Bilingual>
+  body: Partial<Bilingual>
   link?: { kind: LinkKind }
 }
 
@@ -43,7 +44,7 @@ export interface Campaign {
   createdAt: string
   createdBy: { id: string; name: string }
   audience: Audience
-  message: AnnouncementMessage
+  message: { title: Bilingual; body: Bilingual; link?: { kind: LinkKind } }
   linkKind: LinkKind
   status: 'sending' | 'sent'
   counts: {

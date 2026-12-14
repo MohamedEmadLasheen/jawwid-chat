@@ -127,6 +127,25 @@ describe('B. the estimate', () => {
 });
 
 describe('C. the send', () => {
+  it('a one-language campaign goes to everyone in that language, whatever their app language; the stored campaign keeps the empty one', async () => {
+    await prisma.family.update({ where: { id: s.familyId }, data: { language: 'en' } });
+    const c = await announcements.create(superId, {
+      audience: { who: 'everyone' },
+      message: message({ title: { ar: 'عنوان عربي' }, body: { ar: 'نص عربي' } }),
+      idempotencyKey: key(),
+    });
+    expect(c.message.title).toEqual({ ar: 'عنوان عربي', en: '' });
+    const rows = await items(c.id);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.variables).toEqual({ title: 'عنوان عربي', body: 'نص عربي' });
+    const en = await announcements.create(superId, {
+      audience: { who: 'everyone' },
+      message: message({ title: { en: 'English only' }, body: { en: 'English text' } }),
+      idempotencyKey: key(),
+    });
+    for (const r of await items(en.id)) expect(r.variables).toEqual({ title: 'English only', body: 'English text' });
+  });
+
   it('writes one announcement item per recipient in their language; pushes only where reachable and not opted out', async () => {
     const org = await orgOf(superId);
     await prisma.family.update({ where: { id: s.familyId }, data: { language: 'en' } });
@@ -239,6 +258,16 @@ describe('E. the test send', () => {
     const rows = await prisma.notificationItem.findMany({ where: { eventType: 'announcement_custom' } });
     expect(rows).toHaveLength(2);
     expect(new Set(rows.map((r) => r.recipientId))).toEqual(new Set([superId]));
+  });
+
+  it('an English-only test arrives in English even for an Arabic-locale caller; Arabic-only likewise', async () => {
+    await announcements.testSend(superId, { message: message({ title: { en: 'Only English' }, body: { en: 'English body' } }) });
+    await announcements.testSend(superId, { message: message({ title: { ar: 'عربي فقط' }, body: { ar: 'نص عربي' } }) });
+    const rows = await prisma.notificationItem.findMany({ where: { eventType: 'announcement_custom' }, orderBy: { createdAt: 'asc' } });
+    expect(rows.map((r) => r.variables)).toEqual([
+      { title: 'Only English', body: 'English body' },
+      { title: 'عربي فقط', body: 'نص عربي' },
+    ]);
   });
 
   it('refuses a bad message like the real send', async () => {

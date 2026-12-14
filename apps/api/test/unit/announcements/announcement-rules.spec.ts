@@ -35,6 +35,25 @@ describe('A. the message', () => {
     expect(m.linkKind).toBe('none');
   });
 
+  it('accepts Arabic only, English only, or both; the other language stays empty', () => {
+    const ar = parseMessage({ title: { ar: 'عنوان' }, body: { ar: 'نص' } });
+    expect(ar.title).toEqual({ ar: 'عنوان', en: '' });
+    expect(ar.body).toEqual({ ar: 'نص', en: '' });
+    const en = parseMessage({ title: { en: 'Title', ar: '  ' }, body: { en: 'Body', ar: null } });
+    expect(en.title).toEqual({ ar: '', en: 'Title' });
+    expect(en.body).toEqual({ ar: '', en: 'Body' });
+    expect(() => parseMessage(ok)).not.toThrow();
+  });
+
+  it.each([
+    ['nothing written', { title: { ar: '', en: ' ' }, body: {} }],
+    ['a language with a title and no body', { title: { ar: 'x' }, body: { en: 'y' } }],
+    ['a language with a body and no title', { title: { ar: 'x', en: 'y' }, body: { ar: 'z' } }],
+    ['a language that is not text', { title: { ar: 5 }, body: { ar: 'z' } }],
+  ])('refuses %s', (_n, raw) => {
+    expect(codeOf(() => parseMessage(raw))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+  });
+
   it.each([
     ['a missing language', { ...ok, title: { ar: 'x' } }],
     ['a blank language', { ...ok, body: { ar: 'x', en: '   ' } }],
@@ -68,6 +87,15 @@ describe('A. the message', () => {
     expect(textFor(m, 'ar')).toEqual({ title: 'عنوان', body: 'نص' });
     expect(textFor(m, 'fr')).toEqual({ title: 'عنوان', body: 'نص' });
     expect(textFor(m, null)).toEqual({ title: 'عنوان', body: 'نص' });
+  });
+
+  it('a one-language message goes to everyone in that language; a two-language one to each in their own', () => {
+    const arOnly = parseMessage({ title: { ar: 'عنوان' }, body: { ar: 'نص' } });
+    const enOnly = parseMessage({ title: { en: 'Title' }, body: { en: 'Body' } });
+    for (const locale of ['ar', 'en', 'fr', null, undefined]) {
+      expect(textFor(arOnly, locale)).toEqual({ title: 'عنوان', body: 'نص' });
+      expect(textFor(enOnly, locale)).toEqual({ title: 'Title', body: 'Body' });
+    }
   });
 
   it('the idempotency key is 8 to 128 safe characters', () => {

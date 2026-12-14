@@ -150,20 +150,49 @@ describe('the audience builder and the live count', () => {
 })
 
 describe('the composer', () => {
-  it('requires both languages and shows limits; nothing is sent while invalid', async () => {
+  it('needs at least one language, shows limits; nothing is sent while invalid', async () => {
     const fetchMock = server(baseRoutes())
     vi.stubGlobal('fetch', fetchMock)
     render()
     await userEvent.click(await screen.findByRole('radio', { name: /Everyone/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(screen.getByText('Write the message in Arabic, English or both.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Title (English)'), 'x'.repeat(81))
     expect(screen.getByText('81 of 80')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(screen.getAllByText('Required in both languages.').length).toBe(3)
+    // English is started, so its message is needed; Arabic stays untouched and is not required.
+    expect(screen.getAllByText('Fill the title and the message for this language, or clear it.').length).toBe(1)
     expect(screen.getByText('Too long: at most 80 characters.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Send test to me' }))
     const posts = fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')
     expect(posts.map(([u]) => String(u))).not.toContainEqual(expect.stringMatching(/\/announcements(\/test)?$/))
+  })
+
+  it('sends Arabic only, or English only, with just that language in the request (test send and send)', async () => {
+    const sent: Array<{ route: string; body: unknown }> = []
+    vi.stubGlobal('fetch', server({
+      ...baseRoutes(),
+      'POST /announcements/test': (body) => { sent.push({ route: 'test', body }); return { sent: true, deliveries: 1 } },
+      'POST /announcements': (body) => { sent.push({ route: 'send', body }); return campaign() },
+    }))
+    render()
+    await userEvent.click(await screen.findByRole('radio', { name: /Everyone/ }))
+    await userEvent.type(screen.getByLabelText('Title (Arabic)'), 'عيد مبارك')
+    await userEvent.type(screen.getByLabelText('Message (Arabic)'), 'كل عام وأنتم بخير')
+    expect(screen.queryByTestId('preview-en')).not.toBeInTheDocument()
+    expect(screen.getByText('Written in one language: everyone gets this text.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send test to me' }))
+    await screen.findByText(/Test sent/)
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText(/written in Arabic only/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(sent.map((x) => x.route)).toEqual(['test', 'send']))
+    for (const x of sent) {
+      const m = (x.body as { message: { title: object; body: object } }).message
+      expect(m.title).toEqual({ ar: 'عيد مبارك' })
+      expect(m.body).toEqual({ ar: 'كل عام وأنتم بخير' })
+    }
   })
 
   it('previews the push and the inbox card in each language, RTL for Arabic, Western digits', async () => {

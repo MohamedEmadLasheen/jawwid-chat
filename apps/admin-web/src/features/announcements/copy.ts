@@ -44,11 +44,13 @@ export const A = {
   titleField: { en: 'Title ({lang})', ar: 'العنوان ({lang})' },
   bodyField: { en: 'Message ({lang})', ar: 'نص الرسالة ({lang})' },
   counter: { en: '{n} of {max}', ar: '{n} من {max}' },
-  required: { en: 'Required in both languages.', ar: 'مطلوب بالعربية والإنجليزية.' },
+  required: { en: 'Fill the title and the message for this language, or clear it.', ar: 'املأ العنوان والنص لهذه اللغة، أو أفرغها.' },
+  needOneLanguage: { en: 'Write the message in Arabic, English or both.', ar: 'اكتب الرسالة بالعربية أو بالإنجليزية أو بهما.' },
+  previewOneLanguage: { en: 'Written in one language: everyone gets this text.', ar: 'مكتوبة بلغة واحدة: يصل هذا النص إلى الجميع.' },
   tooLong: { en: 'Too long: at most {max} characters.', ar: 'طويل جدًا: الحد الأقصى {max} حرفًا.' },
   languageHint: {
-    en: 'Each person gets the language of their app, Arabic when it is unknown.',
-    ar: 'يصل كل شخص بلغة تطبيقه، وبالعربية إن لم تُعرف لغته.',
+    en: 'Write in Arabic, English or both. With one language, everyone gets it; with both, each person gets the language of their app.',
+    ar: 'اكتب بالعربية أو بالإنجليزية أو بهما. إن كتبت بلغة واحدة وصلت إلى الجميع، وإن كتبت باللغتين وصلت كل شخص بلغة تطبيقه.',
   },
   needAudience: { en: 'Choose who it is for.', ar: 'اختر لمن يُرسَل.' },
   linkLabel: { en: 'Tapping it opens', ar: 'عند النقر يفتح' },
@@ -79,6 +81,14 @@ export const A = {
   confirmBody: {
     en: 'It goes now to {people}: {push} by push, the rest in the app only. Both languages are sent; each person gets their own. It cannot be recalled.',
     ar: 'يُرسَل الآن إلى {people}: {push} بإشعار فوري، والباقون داخل التطبيق فقط. يُرسَل بالعربية والإنجليزية ويصل كل شخص بلغته. لا يمكن سحبه.',
+  },
+  confirmBodyAr: {
+    en: 'It goes now to {people}: {push} by push, the rest in the app only. It is written in Arabic only, so everyone gets the Arabic text. It cannot be recalled.',
+    ar: 'يُرسَل الآن إلى {people}: {push} بإشعار فوري، والباقون داخل التطبيق فقط. الرسالة بالعربية فقط، فيصل النص العربي إلى الجميع. لا يمكن سحبه.',
+  },
+  confirmBodyEn: {
+    en: 'It goes now to {people}: {push} by push, the rest in the app only. It is written in English only, so everyone gets the English text. It cannot be recalled.',
+    ar: 'يُرسَل الآن إلى {people}: {push} بإشعار فوري، والباقون داخل التطبيق فقط. الرسالة بالإنجليزية فقط، فيصل النص الإنجليزي إلى الجميع. لا يمكن سحبه.',
   },
   confirmAudience: { en: 'Audience', ar: 'الجمهور' },
   confirmSend: { en: 'Send now', ar: 'أرسل الآن' },
