@@ -85,8 +85,8 @@
 .ann-detail__msgs p { margin: 2px 0 0; overflow-wrap: anywhere; }
 
 @media (max-width: 1100px) {
-  .announcements .ann-compose { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'aside' 'form' 'foot'; }
-  .ann-compose__aside { position: static; margin-block-end: var(--space-4); }
+  .announcements .ann-compose { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'form' 'aside' 'foot'; }
+  .ann-compose__aside { position: static; margin-block: var(--space-4); }
 }
 @media (max-width: 760px) {
   .ann-langs { grid-template-columns: minmax(0, 1fr); }
