@@ -132,7 +132,7 @@ export class EnrollmentService implements OnModuleInit {
     const { learner, standing } = await this.scheduling.learnerFor(actor, learnerId, 'read_profile');
     const staffView = standing === 'manager' || standing === 'supervisor';
     const now = new Date();
-    const [enrollment, slots, teacher, family] = await Promise.all([
+    const [enrollment, slots, teacher, family, requested] = await Promise.all([
       this.prisma.learnerEnrollment.findUnique({
         where: { learnerId: learner.id },
         include: { course: { select: { id: true, name: true } } },
@@ -150,6 +150,8 @@ export class EnrollmentService implements OnModuleInit {
             select: { id: true, displayName: true, countryCode: true, contacts: { where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } } },
           })
         : Promise.resolve(null),
+      // Times a registration asked for that could not be set yet (kept, never lost): shown so they are not mistaken for "none".
+      this.prisma.learnerRequestedTime.findMany({ where: { learnerId: learner.id }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] }),
     ]);
     const e = enrollment;
     const familyTimeZone = staffView && family ? ((await familyZonesOf(this.prisma, [family.id])).get(family.id) ?? null) : null;
@@ -162,6 +164,7 @@ export class EnrollmentService implements OnModuleInit {
       course: e?.course ? { id: e.course.id, name: e.course.name } : null,
       teacher: teacher ? { id: teacher.id, name: teacher.name } : null,
       schedule: slots.map((s) => slotDto(s, now)),
+      requestedTimes: requested.map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
       ...(staffView && family
         ? {
             family: { id: family.id, name: family.displayName, parents: family.contacts.map((c) => ({ id: c.id, name: c.name })) },

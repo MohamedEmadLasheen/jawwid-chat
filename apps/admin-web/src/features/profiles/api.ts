@@ -198,6 +198,8 @@ export interface StudentProfile {
   teacher: { id: string; name: string } | null
   /** `start` is the teacher's wall clock in `timezone`; `nextStartsAt` the next real start (PD-22). */
   schedule: Array<{ weekday: number; start: string; durationMinutes: number; timezone: string; nextStartsAt?: string }>
+  /** Times asked for at registration that could not be set (not yet regular): `reason` says why. */
+  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number; reason?: string | null }>
   /** Staff only: the parents, to open their Parent Profile (whose own rule then decides). */
   family?: { id: string; name: string; parents: Array<{ id: string; name: string }> }
   /** PD-22: the family's own zone (from a parent's phone), or null before any parent opened the app. */
