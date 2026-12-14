@@ -136,6 +136,9 @@ beforeEach(async () => {
   // defer what these cases assert is "now".
   await setConfig('notification.quiet_hours.default_enabled', false);
   await setConfig('notification.chat.quiet_hours.default_enabled', false);
+  // The mechanism cases below run on fixed night clocks (22:00-23:30); the real default window (00:00-08:00, owner
+  // 2026-12-13) is asserted in 'DECIDED' and in the default-window case, which remove this pin.
+  await setConfig('notification.chat.quiet_hours.default_start_minute', 22 * 60);
   await setConfig('notification.chat.pushes_per_hour', 0);
   // The mechanisms below (the coalescing window, the cap) are exercised on their generic numbers. A person-to-person chat
   // has its OWN, prompt numbers (section 4c): 5 seconds and no cap.
@@ -467,15 +470,20 @@ describe('3b. review of #133: deferred pushes, reads, races, cost', () => {
     await g.prisma.$executeRawUnsafe(`delete from chat.config where key like 'notification.%'`);
     g.config.invalidate();
     expect(await g.config.get('notification.chat.quiet_hours.default_enabled')).toBe(true);
+    expect(await g.config.get('notification.chat.quiet_hours.default_start_minute')).toBe(0);
+    expect(await g.config.get('notification.chat.quiet_hours.default_end_minute')).toBe(480);
     expect(await g.config.get('notification.chat.pushes_per_hour')).toBe(6);
     expect(await g.config.get('notification.chat.prompt_coalesce_seconds')).toBe(5);
     expect(await g.config.get('notification.chat.prompt_pushes_per_hour')).toBe(0);
     // ...and the generic default that lessons and payments read stays off.
     expect(await g.config.get('notification.quiet_hours.default_enabled')).toBe(false);
     await g.prisma.actorTimeZone.create({ data: { actorId: s.parentId, organizationId: (await actor(s.parentId)).organizationId!, timeZone: 'UTC' } });
-    const night = new Date('2030-01-10T23:00:00Z');
     const conv = await directWithParent();
-    await messageAt(conv, 1, night);
+    // 23:00 is no longer quiet (the window starts at 00:00); 01:00 waits for 08:00.
+    await messageAt(conv, 1, new Date('2030-01-10T23:00:00Z'));
+    expect((await deliveriesTo(s.parentId, conv))[0]!.scheduledAt.toISOString()).toBe('2030-01-10T23:00:00.000Z');
+    await g.prisma.notification.deleteMany({ where: { recipientId: s.parentId } });
+    await messageAt(conv, 2, new Date('2030-01-11T01:00:00Z'));
     expect((await deliveriesTo(s.parentId, conv))[0]!.scheduledAt.toISOString()).toBe('2030-01-11T08:00:00.000Z');
   });
 });
@@ -526,11 +534,13 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
     expect((await g.prisma.notificationItem.findUniqueOrThrow({ where: { id: itemId! } })).pushState).toBe('scheduled');
   });
 
-  it('default quiet hours (22:00-08:00 local) defer a chat push at night; the person\'s own setting wins', async () => {
+  it('default quiet hours (00:00-08:00 local) defer a chat push at night; the person\'s own setting wins', async () => {
     await setConfig('notification.chat.quiet_hours.default_enabled', true);
+    await g.prisma.config.deleteMany({ where: { key: 'notification.chat.quiet_hours.default_start_minute' } });
+    g.config.invalidate();
     await g.prisma.actorTimeZone.create({ data: { actorId: s.parentId, organizationId: (await actor(s.parentId)).organizationId!, timeZone: 'UTC' } });
     const conv = await directWithParent();
-    const night = new Date('2030-01-10T23:00:00Z');
+    const night = new Date('2030-01-11T01:00:00Z');
     await messageAt(conv, 1, night);
     const [push] = await deliveriesTo(s.parentId, conv);
     expect(push.scheduledAt.toISOString()).toBe('2030-01-11T08:00:00.000Z');

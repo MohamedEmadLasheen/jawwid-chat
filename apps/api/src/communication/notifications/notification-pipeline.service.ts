@@ -894,7 +894,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
   }
 
   /**
-   * The chat default quiet window (owner 2026-10-27: ON, 22:00-08:00), for
+   * The chat default quiet window (owner 2026-10-27: ON; start moved from 22:00 to 00:00 on 2026-12-13, end 08:00), for
    * someone who never set their own. Its own keys: the generic
    * notification.quiet_hours.default_* (read by emit() for every other
    * category) stays off and is never consulted here.
