@@ -253,9 +253,10 @@ export class CalendarService {
          WHERE t.organization_id = ${org}::uuid
          ORDER BY t.name`,
       this.supervisors(org),
-      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null }>>`
-        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id
+      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null; family_name: string | null }>>`
+        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id, f.display_name AS family_name
           FROM chat.learner l
+          LEFT JOIN chat.family f ON f.id = l.family_id
          WHERE l.organization_id = ${org}::uuid AND l.teacher_id IS NOT NULL
          ORDER BY l.name`,
       superAdmin || this.managesDepartment(actor, 'teachers'),
@@ -274,7 +275,7 @@ export class CalendarService {
           scope.kind === 'academy' ||
           (scope.kind === 'teachers' && l.teacher_id !== null && scope.teacherIds.has(l.teacher_id)) ||
           (scope.kind === 'supervisor' && scope.ownLearners.has(l.id)))
-        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id })),
+        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id, familyName: l.family_name })),
     };
   }
 
