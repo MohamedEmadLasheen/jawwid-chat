@@ -41,7 +41,7 @@ export function CountPanel({
   const payNote =
     unknownPay > 0 ? (
       <p className="ann-count__skipped" role="note" data-testid="unknown-pay-type">
-        <Icon name="info" size={14} /> {fill(tx(A.unknownPayTypeNote), { teachers: plural(COUNT_TEACHERS, unknownPay) })}
+        <Icon name="info" size={14} /> {fill(tx(unknownPay === 1 ? A.unknownPayTypeNoteOne : A.unknownPayTypeNote), { teachers: plural(COUNT_TEACHERS, unknownPay) })}
       </p>
     ) : null
 

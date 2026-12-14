@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon, type IconName } from '@/shared/components/Icon'
-import { fill, useText, type Bilingual } from '@/features/admin/copy'
+import { fill, usePlural, useText, type Bilingual } from '@/features/admin/copy'
 import {
   CHILD_BUCKETS,
   PLAN_MONTHS,
@@ -12,6 +12,7 @@ import {
 } from './api'
 import {
   CHILDREN_LABEL,
+  MISSING_NOTE,
   flagOf,
   PLAN_LABEL,
   S,
@@ -83,8 +84,9 @@ export function AudienceBuilder({
   locked?: { label: string; hint: string }
 }) {
   const tx = useText()
-  const { number, locale } = useI18n()
+  const { locale } = useI18n()
   const countryName = useCountryName()
+  const plural = usePlural()
 
   const planCount = (m: number) => facts?.plans.find((p) => p.months === m)?.families
   const childCount = (b: number) => facts?.children.find((c) => c.bucket === b)?.families
@@ -213,7 +215,7 @@ export function AudienceBuilder({
               country={value.countries.length > 0}
               plan={value.planMonths.length > 0}
               dataPath={dataPath}
-              format={(n, what) => fill(tx(S.missingNote), { n: number(n), what })}
+              format={(n, what) => fill(plural(MISSING_NOTE, n), { what })}
             />
           )}
         </div>

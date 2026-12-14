@@ -74,9 +74,9 @@ export function NameDialog({
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit() } }}
         />
-        <span className="field__hint">{tx(A.nameHint)}</span>
-        {tried && invalid && <span className="field__error">{tx(A.nameRequired)}</span>}
-        {error && <span className="field__error" role="alert">{error}</span>}
+        <span className="field__hint" style={{ display: 'block' }}>{tx(A.nameHint)}</span>
+        {tried && invalid && <span className="field__error" style={{ display: 'block' }}>{tx(A.nameRequired)}</span>}
+        {error && <span className="field__error" role="alert" style={{ display: 'block', marginBlockStart: 'var(--space-1)' }}>{error}</span>}
       </div>
     </Dialog>
   )

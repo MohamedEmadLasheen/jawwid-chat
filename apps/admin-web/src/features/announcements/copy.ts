@@ -232,6 +232,10 @@ export const A = {
     en: '{teachers} with no pay type on file are left out.',
     ar: 'استُبعد {teachers} بلا نوع أجر مسجّل.',
   },
+  unknownPayTypeNoteOne: {
+    en: '{teachers} with no pay type on file is left out.',
+    ar: 'استُبعد {teachers} بلا نوع أجر مسجّل.',
+  },
   payFacts: { en: 'Teachers by pay type', ar: 'المعلمون حسب نوع الأجر' },
   payFactShift: { en: 'Shift', ar: 'بالوردية' },
   payFactHourly: { en: 'Hourly', ar: 'بالساعة' },

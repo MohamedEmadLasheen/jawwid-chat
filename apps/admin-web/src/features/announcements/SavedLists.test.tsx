@@ -105,7 +105,9 @@ for (const locale of ['en', 'ar'] as const) {
       expect(dlg.querySelector('.field__error')).not.toBeNull()
       await userEvent.type(within(dlg).getByRole('textbox'), 'Dup')
       await userEvent.click(within(dlg).getByRole('button', { name: T.save }))
-      expect(await within(dlg).findByRole('alert')).toHaveTextContent(locale === 'en' ? /already have one/ : /بهذا الاسم/)
+      const err = await within(dlg).findByRole('alert')
+      expect(err).toHaveTextContent(locale === 'en' ? /already have one/ : /بهذا الاسم/)
+      expect(getComputedStyle(err).display).toBe('block')
       vi.stubGlobal('fetch', server({ ...routes, 'POST /announcements/segments': fail(409, 'ANNOUNCEMENT_SAVED_LIMIT') }))
       await userEvent.click(within(dlg).getByRole('button', { name: T.save }))
       expect(await within(dlg).findByRole('alert')).toHaveTextContent(locale === 'en' ? /full \(50\)/ : /ممتلئة/)
@@ -249,6 +251,16 @@ describe('teachers pay type (super admin)', () => {
     await userEvent.click(within(group).getByRole('button', { name: /All/ }))
     await waitFor(() => expect(estimates.at(-1)).toEqual({ audience: { who: 'teachers' } }))
     await waitFor(() => expect(screen.queryByTestId('unknown-pay-type')).not.toBeInTheDocument())
+  })
+
+  it('uses the singular verb for one teacher left out', async () => {
+    vi.stubGlobal('fetch', server(payRoutes({
+      'POST /announcements/audience/estimate': { ...ESTIMATE, excluded: { noDevice: 0, optedOut: 0, unknownPayType: 1 } },
+    })))
+    render('en')
+    await userEvent.click(await screen.findByRole('radio', { name: /Teachers/ }))
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Pay type' })).getByRole('button', { name: /Hourly/ }))
+    expect(await screen.findByText('1 teacher with no pay type on file is left out.')).toBeInTheDocument()
   })
 
   it('says the unknown-pay-type note in Arabic with an Arabic plural', async () => {

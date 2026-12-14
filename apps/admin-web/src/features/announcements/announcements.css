@@ -136,3 +136,7 @@
 @media (max-width: 640px) {
   .ann-saved__act { inline-size: 40px; min-block-size: 40px; }
 }
+
+/* The page's tabs wrap instead of scrolling: no tab is ever clipped at 390px. */
+.announcements .studio-tabs { flex-wrap: wrap; overflow-x: visible; -webkit-mask-image: none; mask-image: none; row-gap: var(--space-1); }
+[dir='rtl'] .announcements .studio-tabs { -webkit-mask-image: none; mask-image: none; }
