@@ -4312,6 +4312,16 @@ class L10nAr extends L10n {
   String get notificationCategorySystem => 'النظام';
 
   @override
+  String get notificationSettingsOffers => 'العروض والتخفيضات';
+
+  @override
+  String get notificationSettingsOffersSwitch => 'أرسلوا لي العروض والتخفيضات';
+
+  @override
+  String get notificationSettingsOffersBody =>
+      'اختياري ومنفصل عن تنبيهات الدروس والمدفوعات والمكالمات، ولا يؤثر عليها. يمكنك إيقافه في أي وقت.';
+
+  @override
   String get mentionListLabel => 'الإشارة إلى شخص';
 
   @override

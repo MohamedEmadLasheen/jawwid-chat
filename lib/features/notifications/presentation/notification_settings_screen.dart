@@ -12,6 +12,10 @@ import '../../../shared/utils/clock_time.dart';
 import '../application/notification_center_controller.dart';
 import '../domain/inbox.dart';
 
+/// The server's category for optional offers and promotions. The Offers section appears only when the settings
+/// response lists it (the server decides who is offered it).
+const offersCategory = 'marketing';
+
 /// PD-34: Settings → Notifications. Quiet hours (in this account's own zone), names on
 /// the lock screen, and which kinds push. An operational kind (lessons, payments, calls)
 /// is shown always on: it cannot be switched off, and saying so beats a switch that
@@ -89,6 +93,8 @@ class _SettingsList extends ConsumerWidget {
       if (!opened) messenger?.showSnackBar(SnackBar(content: Text(l10n.notificationSettingsOsNote)));
     }
 
+    final offers = settings.categories.where((c) => c.category == offersCategory).firstOrNull;
+
     String clock(int minute) =>
         formatClockTime(context, TimeOfDay(hour: minute ~/ 60, minute: minute % 60));
 
@@ -145,7 +151,7 @@ class _SettingsList extends ConsumerWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing2, Spacing.spacing5, 0),
           child: Text(l10n.notificationSettingsCategoriesBody, style: TextStyle(color: tokens.colorTextSecondary)),
         ),
-        for (final c in settings.categories)
+        for (final c in settings.categories.where((c) => c.category != offersCategory))
           // A locked category (calls, lessons, payments, tasks, system) is always on: it reads as "on", not as a
           // greyed-out switch that looks broken.
           if (c.locked)
@@ -167,6 +173,23 @@ class _SettingsList extends ConsumerWidget {
               value: c.push,
               onChanged: (on) => apply(() => controller.change(categories: {c.category: on})),
             ),
+        // Offers: a separate, optional consent. Only when the server offers it to this person; never locked, never
+        // pre-selected (the server's value is shown as is, and a missing/unknown value reads as off).
+        if (offers != null && !offers.locked) ...[
+          const Divider(),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing3, Spacing.spacing5, 0),
+            child: Text(l10n.notificationSettingsOffers, style: Theme.of(context).textTheme.titleSmall),
+          ),
+          SwitchListTile(
+            key: const ValueKey('notification-settings-offers'),
+            title: Text(l10n.notificationSettingsOffersSwitch),
+            subtitle: Text(l10n.notificationSettingsOffersBody),
+            isThreeLine: true,
+            value: offers.push,
+            onChanged: (on) => apply(() => controller.change(categories: {offersCategory: on})),
+          ),
+        ],
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing4, Spacing.spacing5, 0),
           child: Text(

@@ -241,6 +241,7 @@ class _EntryTile extends ConsumerWidget {
         'call' => Icons.call_missed,
         'task' => Icons.assignment_outlined,
         'announcement' => Icons.campaign_outlined,
+        'marketing' => Icons.local_offer_outlined,
         _ => Icons.notifications_outlined,
       };
 

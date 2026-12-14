@@ -254,14 +254,20 @@ class HttpNotificationsRepository implements NotificationsRepository {
 /// In memory, for the fixture build and for tests. Behaves like the server: reading is
 /// per entry or per tab, a locked category cannot be switched off.
 class FakeNotificationsRepository implements NotificationsRepository {
-  FakeNotificationsRepository({List<InboxEntry>? entries, List<InboxTab>? tabs})
+  FakeNotificationsRepository({List<InboxEntry>? entries, List<InboxTab>? tabs, NotificationSettings? settings})
       : _entries = entries ?? _seed(),
-        _tabs = tabs ?? InboxTab.values;
+        _tabs = tabs ?? InboxTab.values,
+        _settings = settings ?? _defaultSettings;
+
+  /// Every `categories` map [updateSettings] was called with, in order (tests).
+  final List<Map<String, bool>> categoryChanges = [];
 
   final List<InboxEntry> _entries;
   final List<InboxTab> _tabs;
   final List<String> actedIds = [];
-  NotificationSettings _settings = const NotificationSettings(
+  NotificationSettings _settings;
+
+  static const _defaultSettings = NotificationSettings(
     quietEnabled: true,
     quietStartMinute: 1320,
     quietEndMinute: 480,
@@ -359,6 +365,7 @@ class FakeNotificationsRepository implements NotificationsRepository {
     Map<String, bool>? categories,
   }) async {
     final s = _settings;
+    if (categories != null) categoryChanges.add(Map.of(categories));
     if (categories != null) {
       for (final c in s.categories) {
         if (c.locked && categories[c.category] == false) {
