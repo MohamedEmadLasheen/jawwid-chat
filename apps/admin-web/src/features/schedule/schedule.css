@@ -787,6 +787,12 @@ button.sc-heat--off { cursor: pointer; }
   .sc-grid--week .sc-dayhead__name { font-size: var(--fs-xs); }
 }
 
+/* Teacher hours: the period switch, and on a phone only shift, booked and empty (used and outside stay on wider screens). */
+.sc-hours__periods { margin: var(--space-2) var(--space-3); inline-size: fit-content; }
+.sc-byteacher .num { white-space: nowrap; }
+.sc-byteacher tfoot th, .sc-byteacher tfoot td { font-weight: 600; border-block-start: 1px solid var(--line-strong); }
+@media (max-width: 767px) {
+  .sc-byteacher .sc-col--opt { display: none; }
 /* A lesson's details can offer three actions (move, weekly times, the student): they wrap, and on a phone each is a full-width target. */
 .dialog:has(.sc-details) .dialog__actions { flex-wrap: wrap; }
 @media (max-width: 767px) {

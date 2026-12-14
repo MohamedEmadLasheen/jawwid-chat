@@ -201,6 +201,24 @@ describe('the academy schedule', () => {
     expect(dialog).toHaveTextContent('Supervisor One')
   })
 
+  it('teacher hours: the by-teacher table opens on the viewed period and one tap shows the day, week or month, with the totals', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Figures by teacher' }))
+    const periods = await screen.findByRole('group', { name: 'Period' })
+    expect(within(periods).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(document.querySelector('.sc-byteacher')).not.toBeNull())
+    const table = document.querySelector('.sc-byteacher') as HTMLElement
+    expect(within(table).getByRole('row', { name: /Teacher One/ })).toBeInTheDocument()
+    expect(within(table).getByRole('row', { name: /All teachers/ })).toBeInTheDocument()
+    await userEvent.click(within(periods).getByRole('button', { name: 'Month' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\/stats\?/).get('from')).toBe('2026-10-01'))
+    expect(lastQuery(/\/calendar\/stats\?/).get('to')).toBe('2026-11-01')
+    await userEvent.click(within(periods).getByRole('button', { name: 'Day' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\/stats\?/).get('from')).toBe('2026-10-26'))
+    expect(lastQuery(/\/calendar\/stats\?/).get('to')).toBe('2026-10-27')
+  })
+
   it('edit from the calendar: an upcoming lesson offers "Move this lesson only" (its free times) and weekly times; a past, trial or another supervisor\'s lesson offers none', async () => {
     // The fixture's day is in the past: pin only the clock (timers stay real) to a week before it.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
