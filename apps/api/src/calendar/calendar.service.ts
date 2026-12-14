@@ -310,7 +310,11 @@ export class CalendarService {
       id: string; teacher_id: string; learner_id: string | null; learner_name: string | null; prospect_name: string | null;
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
+      pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
+    // The pause note is the Teachers department's and the super admin's, and a supervisor's for their own students
+    // (owner, 2026-12-14); never a teacher's (the teacher's own calendar is another route and carries none).
+    const noteAll = actor.staffRole === StaffRole.SUPER_ADMIN || (await this.lessons.teachersFacts(actor)).department;
     const [{ teachers, days, lessons }] = await this.prisma.$queryRaw<Array<{ teachers: TeacherRow[]; days: DayRow[]; lessons: LessonRow[] }>>`
       ${ctes}
       SELECT
@@ -326,12 +330,34 @@ export class CalendarService {
                   ln.name AS learner_name, tp.display_name AS prospect_name,
                   m.kind, m.st, m.outcome, (m.outcome = 'suspended' AND m.outcome_by_kind = 'system') AS payment_hold,
                   m.starts_at, m.ends_at, m.moved_from::text AS moved_from, m.matches, col.color_key,
-                  (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours
+                  (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours,
+                  to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
+                  (rt.yes IS TRUE) AS returning
              FROM m
              JOIN shown t ON t.teacher_id = m.teacher_id
              LEFT JOIN chat.learner ln ON ln.id = m.learner_id
              LEFT JOIN chat.trial_prospect tp ON tp.id = m.prospect_id
-             LEFT JOIN chat.staff_calendar_color col ON col.staff_id = m.supervisor_id) y) AS lessons`;
+             LEFT JOIN chat.staff_calendar_color col ON col.staff_id = m.supervisor_id
+             -- The pause that holds a paused lesson (a payment hold is not a pause), newest first.
+             LEFT JOIN LATERAL (
+               SELECT s.return_on, s.note FROM chat.learner_suspension s
+                WHERE m.st = 'paused' AND m.learner_id IS NOT NULL AND NOT (m.outcome = 'suspended' AND m.outcome_by_kind = 'system')
+                  AND s.learner_id = m.learner_id AND s.starts_on <= (m.starts_at AT TIME ZONE ${zone})::date
+                  AND (s.return_on IS NULL OR (m.starts_at AT TIME ZONE ${zone})::date < s.return_on)
+                ORDER BY (s.status = 'active') DESC, s.created_at DESC LIMIT 1) sp ON true
+             -- "Returning": the first open lesson on or after a temporary pause's return day (within two weeks of it).
+             LEFT JOIN LATERAL (
+               SELECT true AS yes FROM chat.learner_suspension s
+                WHERE m.learner_id IS NOT NULL AND m.st NOT IN ('paused', 'moved')
+                  AND s.learner_id = m.learner_id AND s.kind = 'temporary' AND s.return_on IS NOT NULL AND s.status IN ('active', 'ended')
+                  AND m.starts_at >= (s.return_on::timestamp AT TIME ZONE ${zone})
+                  AND m.starts_at < ((s.return_on + 14)::timestamp AT TIME ZONE ${zone})
+                  AND NOT EXISTS (
+                    SELECT 1 FROM chat.lesson x
+                     WHERE x.learner_id = m.learner_id AND x.id <> m.id
+                       AND x.starts_at >= (s.return_on::timestamp AT TIME ZONE ${zone}) AND x.starts_at < m.starts_at
+                       AND chat.calendar_status(x.kind, x.outcome) NOT IN ('paused', 'moved', 'void'))
+                LIMIT 1) rt ON true) y) AS lessons`;
 
     const categoryOf = new Map(teachers.map((t) => [t.teacher_id, t.category]));
     return {
@@ -366,6 +392,14 @@ export class CalendarService {
                 outcome: l.outcome,
                 suspendedFor: l.payment_hold ? 'payment' : null,
                 movedFrom: l.moved_from,
+                returning: l.returning,
+                pause:
+                  l.st === 'paused' && !l.payment_hold && l.learner_id
+                    ? {
+                        returnOn: l.pause_return_on,
+                        note: l.pause_note && (noteAll || (scope.kind === 'supervisor' && scope.ownLearners.has(l.learner_id))) ? l.pause_note : null,
+                      }
+                    : null,
               }
             : { anonymous: true }),
         };

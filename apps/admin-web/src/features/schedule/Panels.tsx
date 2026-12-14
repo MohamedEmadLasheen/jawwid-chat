@@ -164,6 +164,7 @@ export function LegendHelp({
             <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
             <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(STATUS_LABEL.trial)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(KIND_LABEL.makeup)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="userCheck" size={13} /></span>{tx(S.returning)}</li>
             <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(STATUS_LABEL.paused)}</li>
             <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
@@ -235,12 +236,18 @@ export function LessonDetails({
   rows.push([tx(S.fKind), tx(KIND_LABEL[lesson.kind])])
   if (!lesson.anonymous && lesson.outcome) rows.push([tx(S.outcome), tx(OUTCOME_LABEL[lesson.outcome] ?? { en: lesson.outcome, ar: lesson.outcome })])
   if (supervisor) rows.push([tx(S.fSupervisor), supervisor.name])
+  if (!lesson.anonymous && lesson.pause) {
+    const until = lesson.pause.returnOn ? dayLabel(lesson.pause.returnOn, locale, { day: 'numeric', month: 'long' }) : null
+    rows.push([tx(S.pauseLabel), until ? tx(S.pausedUntil).replace('{date}', until) : tx(S.pausedNoReturn)])
+    if (lesson.pause.note) rows.push([tx(S.pauseNote), lesson.pause.note])
+  }
   // What needs a person about this lesson, as sentences.
   const notes: Array<{ text: string; urgent: boolean }> = []
   if (uncovered) notes.push({ text: tx(S.needsSubstitute), urgent: true })
   if (clash) notes.push({ text: tx(S.clash), urgent: true })
   if (!lesson.anonymous && lesson.suspendedFor === 'payment') notes.push({ text: tx(S.paymentHold), urgent: true })
   if (lesson.outsideShift) notes.push({ text: tx(S.outsideShift), urgent: false })
+  if (!lesson.anonymous && lesson.returning) notes.push({ text: tx(S.returningNote), urgent: false })
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
