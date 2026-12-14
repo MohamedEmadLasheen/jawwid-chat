@@ -100,6 +100,17 @@ export const S = {
   dash: { en: '—', ar: '—' },
 
   // Phone layout
+  searchPlaceholder: { en: 'Search teacher, student or family', ar: 'ابحث عن معلم أو طالب أو عائلة' },
+  searchTeacher: { en: 'Teacher', ar: 'معلم' },
+  searchStudent: { en: 'Student', ar: 'طالب' },
+  searchFamily: { en: 'Family', ar: 'عائلة' },
+  searchNone: { en: 'No match', ar: 'لا نتائج' },
+  savedViews: { en: 'Views', ar: 'العروض' },
+  viewAll: { en: 'Everyone, today', ar: 'الجميع، اليوم' },
+  viewMine: { en: 'My students today', ar: 'طلابي اليوم' },
+  viewSave: { en: 'Save this view', ar: 'احفظ العرض' },
+  viewDelete: { en: 'Delete view', ar: 'احذف العرض' },
+  viewNamePlaceholder: { en: 'Name this view', ar: 'اسم العرض' },
   filtersButton: { en: 'Filters', ar: 'عوامل التصفية' },
   done: { en: 'Done', ar: 'تم' },
   availableSlot: { en: 'Available, no student', ar: 'متاح بدون طالب' },

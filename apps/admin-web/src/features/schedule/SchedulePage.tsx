@@ -16,6 +16,8 @@ import { MonthView, WeekBoard } from './Board'
 import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
 import { FilterBar } from './FilterBar'
+import { SearchBox } from './SearchBox'
+import { SavedViewsMenu, useSavedViews } from './SavedViews'
 import { useCalendarOptions, useCalendarStats, useCalendarSummary, useCalendarWindow, useNow, useStoredFlag, useWeekStart } from './hooks'
 import { findIssues, type Findings } from './issues'
 import { PaletteStyle } from './palette'
@@ -63,7 +65,6 @@ export function SchedulePage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [byTeacher, setByTeacher] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
-  const [more, setMore] = useStoredFlag('jawwid.schedule.filters-open')
   const [attnFolded, setAttnFolded] = useStoredFlag('jawwid.schedule.attention-folded', typeof window !== 'undefined' && window.innerWidth < 1200 && window.innerWidth > 720)
   const [attnFoldedNarrow, setAttnFoldedNarrow] = useState(true)
   // What an attention item points at: while hovered, and after it is chosen.
@@ -79,6 +80,7 @@ export function SchedulePage() {
   const stats = useCalendarStats(q)
   // The Teachers department's desk, where a student's teacher is changed (the super admin holds every area).
   const operator = staff !== null && !isSuperAdmin(staff.role)
+  const [savedViews, saveView, removeView] = useSavedViews(options.data?.viewer.staffId)
   const access = useLessonAccess(operator)
   const deskAccess = !operator || access.data?.lessonManager === true
 
@@ -89,7 +91,8 @@ export function SchedulePage() {
     if (!viewer || defaulted.current) return
     defaulted.current = true
     if (viewer.scope === 'supervisor' && !params.has('supervisorIds')) {
-      setParams(toParams({ ...state, lists: { ...state.lists, supervisorIds: [viewer.staffId] } }), { replace: true })
+      // "My students today": the day view, only their own students.
+      setParams(toParams({ ...state, view: 'day', date: academyToday(), lists: { ...state.lists, supervisorIds: [viewer.staffId] } }), { replace: true })
     }
   }, [options.data, params, setParams, state])
 
@@ -234,23 +237,13 @@ export function SchedulePage() {
         </header>
 
         <div className="sc-toolbar">
-          {narrow ? (
-            <button type="button" className="btn sc-filters-button" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-              <Icon name="sliders" size={18} />
-              {tx(S.filtersButton)}
-              {nFilters > 0 && <span className="sc-filter__count">{nFilters}</span>}
-            </button>
-          ) : (
-            <FilterBar
-              state={state}
-              options={options.data}
-              onChange={update}
-              more={more}
-              onMore={setMore}
-              weekStart={weekStartsOn}
-              onWeekStart={setWeekStart}
-            />
-          )}
+          <SearchBox options={options.data} state={state} onChange={update} />
+          <button type="button" className="btn sc-filters-button" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+            <Icon name="sliders" size={18} />
+            {tx(S.filtersButton)}
+            {nFilters > 0 && <span className="sc-filter__count">{nFilters}</span>}
+          </button>
+          <SavedViewsMenu state={state} today={today} viewer={options.data?.viewer} saved={savedViews} onSave={saveView} onRemove={removeView} onApply={update} />
           <div className="sc-toolbar__end">
             {/* Figures for what is shown: none when no teacher matches. */}
             {(teachers?.length ?? 0) > 0 && <Figures stats={stats.data} loading={stats.isFetching} />}
@@ -305,7 +298,7 @@ export function SchedulePage() {
                         />
                       )}
                       {state.view === 'week' && win.data && (
-                        <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} />
+                        <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} onLesson={setLesson} />
                       )}
                       {month && summary.data && <MonthView data={summary.data} today={today} onOpenDay={(d, t) => openDay(d, t)} />}
                     </>
@@ -332,7 +325,7 @@ export function SchedulePage() {
           onClose={() => setLesson(null)}
         />
       )}
-      {narrow && filtersOpen && (
+      {filtersOpen && (
         <Dialog
           title={tx(S.filters)}
           variant="sheet"
