@@ -10,6 +10,8 @@ import { useCalendarStats } from './hooks'
 import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
 import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
+import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
+import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
 /**
@@ -198,6 +200,7 @@ export function LegendHelp({
             <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
             <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(STATUS_LABEL.trial)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(KIND_LABEL.makeup)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="userCheck" size={13} /></span>{tx(S.returning)}</li>
             <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(STATUS_LABEL.paused)}</li>
             <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
@@ -269,15 +272,29 @@ export function LessonDetails({
   rows.push([tx(S.fKind), tx(KIND_LABEL[lesson.kind])])
   if (!lesson.anonymous && lesson.outcome) rows.push([tx(S.outcome), tx(OUTCOME_LABEL[lesson.outcome] ?? { en: lesson.outcome, ar: lesson.outcome })])
   if (supervisor) rows.push([tx(S.fSupervisor), supervisor.name])
+  if (!lesson.anonymous && lesson.pause) {
+    const until = lesson.pause.returnOn ? dayLabel(lesson.pause.returnOn, locale, { day: 'numeric', month: 'long' }) : null
+    rows.push([tx(S.pauseLabel), until ? tx(S.pausedUntil).replace('{date}', until) : tx(S.pausedNoReturn)])
+    if (lesson.pause.note) rows.push([tx(S.pauseNote), lesson.pause.note])
+  }
   // What needs a person about this lesson, as sentences.
   const notes: Array<{ text: string; urgent: boolean }> = []
   if (uncovered) notes.push({ text: tx(S.needsSubstitute), urgent: true })
   if (clash) notes.push({ text: tx(S.clash), urgent: true })
   if (!lesson.anonymous && lesson.suspendedFor === 'payment') notes.push({ text: tx(S.paymentHold), urgent: true })
   if (lesson.outsideShift) notes.push({ text: tx(S.outsideShift), urgent: false })
+  if (!lesson.anonymous && lesson.returning) notes.push({ text: tx(S.returningNote), urgent: false })
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
+  const [editing, setEditing] = useState<'move' | 'weekly' | null>(null)
+  // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers
+  // department for its teachers' children, a supervisor for their own), and audits every change.
+  const open = !lesson.anonymous && !lesson.outcome && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  const canMove = !!student && open && lesson.kind !== 'trial'
+  const canWeekly = !!student && lesson.kind === 'regular' && lesson.status !== 'moved'
+  if (editing === 'move' && student) return <MoveOneLessonDialog lessonId={lesson.id} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'weekly' && student) return <WeeklyChangeDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
   return (
     <Dialog
       title={title}
@@ -285,6 +302,8 @@ export function LessonDetails({
       onClose={onClose}
       footer={
         <>
+          {canMove && <button type="button" className="btn btn--sm" onClick={() => setEditing('move')}>{tx(S.moveThisLesson)}</button>}
+          {canWeekly && <button type="button" className="btn btn--sm" onClick={() => setEditing('weekly')}>{tx(S.changeWeekly)}</button>}
           {/* One primary: the desk where a substitute is arranged when the lesson needs one, else the student. */}
           {student && (
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>

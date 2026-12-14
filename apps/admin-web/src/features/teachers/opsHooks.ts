@@ -82,6 +82,8 @@ export function useOp<TArgs>(fn: (args: TArgs) => Promise<unknown>) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: opsKeys.all })
       void qc.invalidateQueries({ queryKey: ['stats'] })
+      // A move or a weekly change shows on the academy calendar (/schedule) at once.
+      void qc.invalidateQueries({ queryKey: ['calendar'] })
       // Working hours saved here feed the trial picker too: never keep an empty answer cached from before.
       void qc.invalidateQueries({ queryKey: ['trials', 'slots'] })
     },

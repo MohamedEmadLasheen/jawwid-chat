@@ -740,3 +740,57 @@ describe('a month of 100 teachers', () => {
     expect(weekMs).toBeLessThan(3_000);
   });
 });
+
+describe('a pause on the calendar: its note, and the lesson that returns', () => {
+  // Monday 2026-09-14 is paused; the child returns on Monday 2026-09-21. Cairo is UTC+3 all September.
+  const w = { from: '2026-09-14', to: '2026-09-30', teacherIds: '' };
+  let paused: string;
+  let returning: string;
+  let later: string;
+
+  beforeEach(async () => {
+    w.teacherIds = s.teacherId;
+    await fullShift(s.teacherId, '2026-09-01');
+    paused = await lessonAt(learnerN, '2026-09-14 17:00', 60);
+    await pause(paused);
+    returning = await lessonAt(learnerN, '2026-09-21 17:00', 60);
+    later = await lessonAt(learnerN, '2026-09-28 17:00', 60);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.learner_suspension (organization_id, learner_id, kind, reason_code, note, starts_on, return_on, status, created_by)
+       values (chat.default_organization_id(), $1::uuid, 'temporary', 'travel', 'family travelling, back after the holiday', '2026-09-14', '2026-09-21', 'active', $2::uuid)`,
+      learnerN, tsupId,
+    );
+  });
+
+  const find = (cal: Awaited<ReturnType<typeof calendar.calendar>>, id: string) => cal.lessons.find((l) => l.id === id) as Record<string, any>;
+
+  it('the Teachers department and the child\'s own supervisor read the note; the first lesson after the return is marked, and only it', async () => {
+    for (const who of [tsupId, tmgrId, s.otherAdminId]) {
+      const cal = await calendar.calendar(who, w);
+      expect(find(cal, paused).pause).toEqual({ returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+      expect(find(cal, paused).returning).toBe(false);
+      expect(find(cal, returning).returning).toBe(true);
+      expect(find(cal, returning).pause).toBeNull();
+      expect(find(cal, later).returning).toBe(false);
+    }
+  });
+
+  it('the Operations Manager sees that a lesson is paused and until when, but not the note; another supervisor sees neither', async () => {
+    const asManager = find(await calendar.calendar(s.managerId, w), paused);
+    expect(asManager.pause).toEqual({ returnOn: '2026-09-21', note: null });
+    const other = find(await calendar.calendar(s.ownerId, w), paused);
+    expect(other.anonymous).toBe(true);
+    expect(JSON.stringify(other)).not.toMatch(/travelling|returnOn|returning|"pause"/);
+  });
+
+  it('a payment hold is not a pause: no pause, no note', async () => {
+    const held = await lessonAt(s.learnerId, '2026-09-22 17:00', 60);
+    await g.prisma.$transaction([
+      g.prisma.$executeRawUnsafe(`set local session_replication_role = replica`),
+      g.prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'suspended', outcome_by_kind = 'system', outcome_by = null, outcome_at = starts_at - interval '1 day', outcome_note = 'subscription' where id = $1::uuid`, held),
+    ]);
+    const l = find(await calendar.calendar(tsupId, w), held);
+    expect(l.suspendedFor).toBe('payment');
+    expect(l.pause).toBeNull();
+  });
+});

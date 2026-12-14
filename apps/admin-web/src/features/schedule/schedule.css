@@ -793,4 +793,8 @@ button.sc-heat--off { cursor: pointer; }
 .sc-byteacher tfoot th, .sc-byteacher tfoot td { font-weight: 600; border-block-start: 1px solid var(--line-strong); }
 @media (max-width: 767px) {
   .sc-byteacher .sc-col--opt { display: none; }
+/* A lesson's details can offer three actions (move, weekly times, the student): they wrap, and on a phone each is a full-width target. */
+.dialog:has(.sc-details) .dialog__actions { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { flex: 1 1 100%; min-block-size: 44px; justify-content: center; text-align: center; }
 }
