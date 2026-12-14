@@ -775,9 +775,9 @@ describe('a pause on the calendar: its note, and the lesson that returns', () =>
     }
   });
 
-  it('the Operations Manager sees that a lesson is paused and until when, but not the note; another supervisor sees neither', async () => {
+  it('the Operations Manager reads the pause note too; another supervisor sees neither', async () => {
     const asManager = find(await calendar.calendar(s.managerId, w), paused);
-    expect(asManager.pause).toEqual({ returnOn: '2026-09-21', note: null });
+    expect(asManager.pause).toEqual({ returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
     const other = find(await calendar.calendar(s.ownerId, w), paused);
     expect(other.anonymous).toBe(true);
     expect(JSON.stringify(other)).not.toMatch(/travelling|returnOn|returning|"pause"/);
