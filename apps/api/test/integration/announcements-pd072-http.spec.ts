@@ -409,6 +409,36 @@ describe('e. a supervisor, her backup and her department manager over HTTP', () 
   });
 });
 
+describe('f. a supervisor\'s story reads are her own stories only (real HTTP)', () => {
+  it('S1 lists/opens/analytics/viewers her own; another supervisor\'s and the manager\'s are 404; the super admin sees all', async () => {
+    const s1 = m.supervisors[1]!;
+    const s2 = m.supervisors[2]!;
+    const mk = async (who: string) => {
+      const d = await http(who, 'POST', '/stories', { body: 'mine', audiences: [{ kind: 'all_families' }] });
+      expect(d.status).toBe(201);
+      expect((await http(who, 'POST', `/stories/${d.json.id}/publish`)).status).toBe(201);
+      return d.json.id as string;
+    };
+    const own = await mk(s1.subject);
+    const two = await mk(s2.subject);
+    const three = await mk(m.operationsManager.subject);
+    const list = await http(s1.subject, 'GET', '/stories');
+    expect((list.json.stories as Array<{ id: string }>).map((x) => x.id)).toEqual([own]);
+    for (const suffix of ['', '/analytics', '/viewers']) {
+      expect((await http(s1.subject, 'GET', `/stories/${own}${suffix}`)).status).toBe(200);
+      for (const other of [two, three]) {
+        expect([suffix, (await http(s1.subject, 'GET', `/stories/${other}${suffix}`)).status]).toEqual([suffix, 404]);
+      }
+    }
+    const all = await http(m.superAdmin.subject, 'GET', '/stories');
+    expect((all.json.stories as Array<{ id: string }>).map((x) => x.id)).toEqual(expect.arrayContaining([own, two, three]));
+    expect((await http(m.superAdmin.subject, 'GET', `/stories/${two}/viewers`)).status).toBe(200);
+    expect((await http(m.operationsManager.subject, 'GET', `/stories/${two}`)).status).toBe(200);
+    const est = await http(s1.subject, 'POST', '/announcements/audience/estimate', { audience: { who: 'families' } });
+    expect(est.json.rateLimit).toEqual({ max: 3, windowHours: 24 });
+  });
+});
+
 describe('c. a body cannot name recipients', () => {
   it('actorIds / recipients (top level or inside the audience) add nobody: recipients equal the filter\'s audience', async () => {
     const sa = m.superAdmin.subject;

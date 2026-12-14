@@ -396,7 +396,7 @@ describe('§4 targeting: the segment clause', () => {
   it('is stored as authored, so "who did this go to?" stays answerable', async () => {
     const filter = { who: 'families', countries: ['AE'], children: [1, 2] };
     const id = await publish(s.managerId, segment(filter));
-    const item = await stories.get(id, s.ownerId);
+    const item = await stories.get(id, s.managerId);
     expect(item.audiences).toEqual([{ kind: 'segment', refId: null, filter }]);
   });
 });

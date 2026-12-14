@@ -456,3 +456,35 @@ describe('6. stories: a supervisor reaches only her own students\' families', ()
     expect(e).toMatchObject({ recipients: A.length + B.length + E.length, families: 3 });
   });
 });
+
+describe('7. a supervisor reads only the stories she authored (list, one, analytics, viewers)', () => {
+  const mk = async (author: string, audiences: Array<{ kind: string; refId?: string | null }>) => {
+    const d = await stories.create(author, { body: 'x', audiences });
+    await stories.publish(d.id, author);
+    return d.id;
+  };
+
+  it('S1 reads her own, never S2\'s or a manager\'s; the super admin and the manager read all', async () => {
+    const own = await mk(sup1, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const s2 = await mk(sup2, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const s3 = await mk(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    expect((await stories.list(sup1)).map((x) => x.id)).toEqual([own]);
+    expect((await stories.get(own, sup1)).id).toBe(own);
+    await stories.analytics(own, sup1);
+    await stories.viewers(own, sup1);
+    for (const other of [s2, s3]) {
+      expect(await codeOf(stories.get(other, sup1))).toBe(CommErrorCode.STORY_NOT_FOUND);
+      expect(await codeOf(stories.analytics(other, sup1))).toBe(CommErrorCode.STORY_NOT_FOUND);
+      expect(await codeOf(stories.viewers(other, sup1))).toBe(CommErrorCode.STORY_NOT_FOUND);
+    }
+    expect((await stories.list(superId)).map((x) => x.id).sort()).toEqual([own, s2, s3].sort());
+    expect((await stories.list(s.managerId)).map((x) => x.id).sort()).toEqual([own, s2, s3].sort());
+    await stories.get(s2, superId);
+  });
+
+  it('the supervisor estimate and facts carry the configured per-family limit', async () => {
+    expect((await announcements.estimate(sup1, { audience: { who: 'families' } })).rateLimit).toEqual({ max: 3, windowHours: 24 });
+    expect((await announcements.audienceFacts(sup1)).rateLimit).toEqual({ max: 3, windowHours: 24 });
+    expect((await announcements.audienceFacts(superId)).rateLimit).toBeUndefined();
+  });
+});

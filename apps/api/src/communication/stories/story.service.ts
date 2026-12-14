@@ -714,6 +714,7 @@ export class StoryService {
           ? { not: StoryState.DELETED }
           : { in: [StoryState.PUBLISHED, StoryState.EXPIRED] },
         ...this.orgScope(actor),
+        ...(await this.authoredOnly(actor)),
       },
       orderBy: { createdAt: 'desc' },
       take: 200,
@@ -841,7 +842,7 @@ export class StoryService {
     // Scoped lookup first: a publisher in another academy gets "not found"
     // rather than an empty list, which would confirm the id exists.
     const story = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(await this.authoredOnly(actor)) },
       select: { id: true },
     });
     if (!story) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -896,7 +897,7 @@ export class StoryService {
     const tz = validTimeZone(timeZone);
 
     const story = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(await this.authoredOnly(actor)) },
       select: { id: true, state: true, publishedAt: true, ctaKind: true },
     });
     if (!story) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -1375,9 +1376,18 @@ export class StoryService {
     return { objectKey: story.mediaObjectKey };
   }
 
-  private async adminItem(storyId: string, actor: Actor): Promise<StoryAdminItem> {
+  /**
+   * A SUPERVISOR (non-super-admin with learners in chat.learner_supervision) reads only the stories she authored:
+   * list, one, analytics, viewers. Others (404, never 403). Super admin and every non-supervisor: unchanged.
+   */
+  private async authoredOnly(actor: Actor): Promise<{ createdBy?: string }> {
+    const mine = await this.audience.supervisorScopeOf(actor);
+    return mine ? { createdBy: actor.actorId } : {};
+  }
+
+  private async adminItem(storyId: string, actor: Actor, authoredOnly = false): Promise<StoryAdminItem> {
     const s = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(authoredOnly ? await this.authoredOnly(actor) : {}) },
       include: ADMIN_INCLUDE,
     });
     if (!s) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -1390,7 +1400,7 @@ export class StoryService {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
     if (!isUuid(storyId)) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
-    return this.adminItem(storyId, actor);
+    return this.adminItem(storyId, actor, true);
   }
 
   private async toAdminItem(

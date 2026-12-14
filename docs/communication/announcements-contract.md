@@ -35,7 +35,7 @@ Exactly the Stories `StorySegmentFilter` (validated by `parseSegmentFilter`; pla
 
 ## GET /announcements/audience/facts
 Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values, plus `scope: 'org' | 'supervisor'`.
-For a supervisor everything is over her own families: `families`, `contacts`, `countries`, `plans`, `children` count only them; `teachers` is `0`.
+For a supervisor the body also carries `rateLimit: { max, windowHours }` (the configured per-family limit, see below). Everything is over her own families: `families`, `contacts`, `countries`, `plans`, `children` count only them; `teachers` is `0`.
 
 ## POST /announcements/audience/estimate
 Body: `{ audience }` -> 200
@@ -47,6 +47,7 @@ Body: `{ audience }` -> 200
   inboxOnly: number,          // matched - willReceive: they still get the in-app entry
   excluded: { noDevice: number, optedOut: number, unknownCountry?: number, unknownPlan?: number },
   families: number,
+  rateLimit?: { max: number, windowHours: number },   // supervisor scope only: the configured per-family limit
   skippedRateLimited?: number }   // supervisor scope only: families left out because they are at the per-family limit (see below); 0 when none
 ```
 Counts only, no names or ids. For a supervisor the counts are over her own families, AFTER the rate-limit skip (so `matched` is who will actually be addressed).
@@ -109,6 +110,9 @@ Department manager: the staff of his department. Supervisor: `[herself]`. Use `i
 (`entity` `announcement` / `story`); turning them into readable labels is an Admin Web copy task (no server change).
 
 ## Stories (same scope rule, `/stories`)
+READS: for a supervisor, `GET /stories` (publisher list), `GET /stories/:id`, `/stories/:id/analytics` and `/stories/:id/viewers` return only stories SHE authored; anyone else's is 404 `STORY_NOT_FOUND`
+(list: absent). Super admin: all; managers and every non-supervisor role: unchanged. The department manager's view of his supervisors' stories is `GET /announcements/log`.
+
 A supervisor posting a story (`POST /stories`, `POST /stories/:id/publish`) addresses her own families only: `all_families`, `assigned_families` and a `families` segment
 resolve to exactly her families; `all_teachers`, `teacher`, a `teachers`/`everyone` segment and a class group are refused (400 `COMM.STORY_AUDIENCE_INVALID`); a `family`,
 `contact` or student-group clause must be one of her families (a backup's or manager's reach does not count). `GET /stories/audience/facts` is clamped to her families too.

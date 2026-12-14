@@ -80,6 +80,11 @@ export interface SentLogEntry {
   status: string;
 }
 
+export interface RateLimitInfo {
+  max: number;
+  windowHours: number;
+}
+
 export interface SentLogSender {
   id: string;
   name: string;
@@ -122,17 +127,17 @@ export class AnnouncementService {
   // Audience
   // ------------------------------------------------------------------
 
-  async audienceFacts(actorId: string): Promise<StoryAudienceFacts & { scope: AnnouncementScope }> {
+  async audienceFacts(actorId: string): Promise<StoryAudienceFacts & { scope: AnnouncementScope; rateLimit?: RateLimitInfo }> {
     const { actor, scope } = await this.requireSender(actorId);
     if (scope === 'supervisor') {
       // Only her own scope: her families, never an organization-wide number.
       const mine = await supervisedFamilyIds(this.prisma, actor.actorId);
-      return { ...(await this.audience.facts(actor.organizationId!, mine)), scope };
+      return { ...(await this.audience.facts(actor.organizationId!, mine)), scope, rateLimit: await this.rateLimitInfo() };
     }
     return { ...(await this.audience.facts(actor.organizationId!)), scope };
   }
 
-  async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts & { skippedRateLimited?: number }> {
+  async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts & { skippedRateLimited?: number; rateLimit?: RateLimitInfo }> {
     const { actor, scope } = await this.requireSender(actorId);
     const filter = parseAudience(body?.audience);
     this.assertAudienceInScope(scope, filter);
@@ -151,7 +156,7 @@ export class AnnouncementService {
       ...(narrowsFamilies && filter.countries.length ? { unknownCountry: await this.unknownContacts(actor, 'country', mine) } : {}),
       ...(narrowsFamilies && filter.planMonths.length ? { unknownPlan: await this.unknownContacts(actor, 'plan', mine) } : {}),
     });
-    return limit ? { ...counts, skippedRateLimited: limit.skippedFamilies } : counts;
+    return limit ? { ...counts, skippedRateLimited: limit.skippedFamilies, rateLimit: await this.rateLimitInfo() } : counts;
   }
 
   // ------------------------------------------------------------------
@@ -514,6 +519,13 @@ export class AnnouncementService {
     const names = await this.namesOf(ids);
     const senders = ids.map((id) => ({ id, name: names.get(id) ?? '' })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return { scope, senders };
+  }
+
+  private async rateLimitInfo(): Promise<RateLimitInfo> {
+    return {
+      max: Number(await this.config.get('announcement.supervisor_family_max')),
+      windowHours: Number(await this.config.get('announcement.supervisor_family_window_hours')),
+    };
   }
 
   private pageLimit(raw: unknown): number {
