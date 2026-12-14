@@ -146,6 +146,8 @@ export const S = {
   movedHere: { en: 'Moved to this time', ar: 'نُقلت إلى هذا الموعد' },
   paymentHold: { en: 'Suspended until the family pays', ar: 'معلّقة حتى تدفع الأسرة' },
   close: { en: 'Close', ar: 'إغلاق' },
+  moveThisLesson: { en: 'Move this lesson only', ar: 'نقل هذه الحصة فقط' },
+  changeWeekly: { en: 'Change weekly times from now on', ar: 'تغيير المواعيد الأسبوعية من الآن' },
   openDesk: { en: 'Open Teachers\' schedules', ar: 'افتح جداول المعلمين' },
   openLesson: { en: 'Open the lesson', ar: 'افتح الحصة' },
   reviewLesson: { en: 'Review the lesson', ar: 'راجع الحصة' },
