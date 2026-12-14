@@ -184,7 +184,32 @@ export interface SetWorkPattern {
 /** The query string every read takes: from/to days plus the filters (calendar-filters.ts). */
 export type CalendarQuery = Record<string, string>
 
+export interface FoundTeacher {
+  id: string
+  name: string
+  category: Category
+  /** Free on every occurrence of every chosen day. */
+  freeAll: boolean
+  freeCount: number
+  total: number
+  /** The chosen weekdays (ISO) on which the teacher is free every week. */
+  freeWeekdays: number[]
+  busyDates: string[]
+}
+
+export interface FindFreeResult {
+  zone: string
+  start: string
+  minutes: number
+  weeks: number
+  weekdays: number[]
+  /** ISO weekday -> its dates searched. */
+  occurrences: Record<string, string[]>
+  teachers: FoundTeacher[]
+}
+
 export const calendarApi = {
+  findFree: (q: CalendarQuery) => api.get<FindFreeResult>('/calendar/find-free', q),
   options: () => api.get<CalendarOptions>('/calendar/options'),
   window: (q: CalendarQuery) => api.get<CalendarWindow>('/calendar', q),
   summary: (q: CalendarQuery) => api.get<CalendarSummary>('/calendar/summary', q),

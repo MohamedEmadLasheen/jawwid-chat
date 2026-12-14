@@ -43,6 +43,13 @@ export class CalendarController {
     return this.calendar.summary(actorId, query);
   }
 
+  /** Find a free teacher: free at one start time for a lesson length on every chosen weekday, for the next weeks. */
+  @Requires('schedule.view')
+  @Get('calendar/find-free')
+  findFree(@ActorId() actorId: string, @Query() query: Q) {
+    return this.calendar.findFree(actorId, query);
+  }
+
   /** The stats bar, from the same query as the calendar. */
   @Requires('schedule.view')
   @Get('calendar/stats')
