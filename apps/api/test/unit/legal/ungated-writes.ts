@@ -230,6 +230,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /stories/:id/cta': 'records a viewer’s view or tap; no content',
   'POST /stories/:id/view': 'records a viewer’s view or tap; no content',
   'POST /stories/audience/estimate': 'staff count or preview an audience; publishes nothing',
+  'POST /announcements/audience/estimate': 'staff count an announcement audience (counts only); sends nothing',
   'POST /stories/audience/families/:familyId': 'staff count or preview an audience; publishes nothing',
   'POST /stripe/reconcile': 'billing records kept by staff; not content families see as UGC',
   'POST /subscription-exceptions/:id/revoke': 'billing records kept by staff; not content families see as UGC',

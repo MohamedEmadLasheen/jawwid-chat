@@ -100,6 +100,9 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   call_started: BY_RULE.incoming_call,
   group_call_started: BY_RULE.group_call_started,
   story_published: BY_RULE.story_published,
+  // PD-72: a staff announcement. ALWAYS category announcement (never marketing: offers are phase 3 and need an opt-in).
+  // The button is chosen per campaign (message.link.kind -> ActionKind, see announcement.service.ts); none by default.
+  announcement_custom: { version: 1, category: 'announcement', inbox: 'inbox.announcement_custom' },
   payment_received: { version: 1, category: 'payment', inbox: 'inbox.payment_received', action: 'view_payments' },
   payment_receipt_rejected: { version: 1, category: 'payment', inbox: 'inbox.payment_receipt_rejected', action: 'view_payments' },
   // PD-30 (#126) writes these without a rule; filed under payments until it moves onto the pipeline.

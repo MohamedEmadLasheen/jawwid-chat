@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-636 routes.
+642 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -54,6 +54,12 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/admin/staff-accounts/:staffId/setup-code` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.setupCode` |
 | GET | `/api/v1/admin/stories` | admin.inspect | `admin/admin.controller.ts#AdminController.stories` |
 | GET | `/api/v1/admin/users` | admin.inspect | `admin/admin.controller.ts#AdminController.users` |
+| GET | `/api/v1/announcements` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.list` |
+| POST | `/api/v1/announcements` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.create` |
+| GET | `/api/v1/announcements/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.one` |
+| POST | `/api/v1/announcements/audience/estimate` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.estimate` |
+| GET | `/api/v1/announcements/audience/facts` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.facts` |
+| POST | `/api/v1/announcements/test` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.test` |
 | POST | `/api/v1/apology-requests/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decideApologyRequest` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |
 | POST | `/api/v1/approvals/:id/reject` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.reject` |

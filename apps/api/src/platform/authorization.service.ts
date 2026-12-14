@@ -1186,6 +1186,25 @@ export class AuthorizationService {
   }
 
   /**
+   * PD-72: may this actor send an announcement (a staff-authored notification to an audience)?
+   *
+   * The super admin only, in phase 1 (owner brief 2026-12-14). Decided here, as an intent method, never as a role
+   * string in a controller. The recipients are resolved on the server from the actor's own organization.
+   */
+  canSendAnnouncement(actor: Actor): Decision {
+    if (!actor.isActive) {
+      return deny(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not send an announcement');
+    }
+    if (actor.kind !== ActorKind.STAFF || actor.staffRole !== StaffRole.SUPER_ADMIN) {
+      return deny(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin may send an announcement');
+    }
+    if (!actor.organizationId) {
+      return deny(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'an actor with no organization cannot send an announcement');
+    }
+    return allow();
+  }
+
+  /**
    * May this actor read the stories published to them?
    *
    * Everyone active may. Which stories they then see is not decided here at all:
