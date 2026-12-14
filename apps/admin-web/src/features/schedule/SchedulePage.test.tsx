@@ -276,6 +276,18 @@ describe('the academy schedule', () => {
     expect(within(dialog).getByText('Family is travelling')).toBeInTheDocument()
   })
 
+  it('the week shows the lessons themselves, student and time, each tappable, with the hours as a small total', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    const row = await screen.findByRole('row', { name: 'Teacher One' })
+    const chip = within(row).getByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM, Active/ })
+    expect(chip).toHaveTextContent('Child Alpha')
+    expect(chip).toHaveTextContent('1:00')
+    // The hours total is still there, and still opens the day.
+    expect(within(row).getByRole('button', { name: /Open Teacher One, Monday 26 October/ })).toBeInTheDocument()
+    await userEvent.click(chip)
+    expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
+  })
+
   it('an Operations supervisor opens on their own students', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { staffId: 'staff_a', scope: 'supervisor', canEditShifts: false, canEditColors: false } }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/schedule?view=day&date=2026-10-26' })

@@ -446,7 +446,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 }
 .sc-dayhead--today .sc-dayhead__name { color: var(--ink); font-weight: 600; }
 
-.sc-cellwrap { display: flex; min-inline-size: 0; padding: 4px 3px; border-inline-start: 1px solid var(--line-2); }
+.sc-cellwrap { display: flex; flex-direction: column; gap: 3px; min-inline-size: 0; padding: 4px 3px; border-inline-start: 1px solid var(--line-2); }
 .sc-cell {
   flex: 1;
   display: flex;
@@ -793,8 +793,43 @@ button.sc-heat--off { cursor: pointer; }
 .sc-byteacher tfoot th, .sc-byteacher tfoot td { font-weight: 600; border-block-start: 1px solid var(--line-strong); }
 @media (max-width: 767px) {
   .sc-byteacher .sc-col--opt { display: none; }
+}
+
 /* A lesson's details can offer three actions (move, weekly times, the student): they wrap, and on a phone each is a full-width target. */
 .dialog:has(.sc-details) .dialog__actions { flex-wrap: wrap; }
 @media (max-width: 767px) {
   .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { flex: 1 1 100%; min-block-size: 44px; justify-content: center; text-align: center; }
 }
+
+/* The week: each day's lessons as small tappable chips (time, then the student), the hours a small total under them. */
+.sc-grid--week { --sc-row-h: 96px; }
+.sc-wk { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sc-chip {
+  inline-size: 100%;
+  display: flex; align-items: baseline; gap: 5px; min-inline-size: 0;
+  padding: 2px 5px; padding-inline-start: 4px;
+  background: var(--sc-fill); color: var(--sc-text);
+  border: 1px solid color-mix(in srgb, var(--sc-border) 32%, transparent);
+  border-inline-start: 3px solid var(--sc-border);
+  border-radius: 5px; font: inherit; font-size: 12.5px; line-height: 1.35; text-align: start; cursor: pointer;
+}
+.sc-chip:hover { box-shadow: var(--shadow-lift); }
+.sc-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.sc-chip.sc-c-none { --sc-fill: var(--surface); --sc-border: var(--teal); --sc-text: var(--ink); }
+.sc-chip__time { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; unicode-bidi: isolate; }
+.sc-chip__name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-chip--trial { border: 1.5px dashed var(--sc-border); border-inline-start-width: 3px; }
+.sc-chip--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
+.sc-chip--moved { background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: var(--ink-muted); border: 0; }
+.sc-chip--moved .sc-chip__time { text-decoration: line-through; }
+.sc-chip--other { opacity: 0.55; }
+/* The hours total under the chips: small, still the way into the day. */
+.sc-grid--week .sc-cell { flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 5px; font-size: var(--fs-xs); color: var(--ink-muted); }
+.sc-grid--week .sc-cell .sc-cell__bar { flex: 1; min-inline-size: 16px; }
+.sc-grid--week .sc-cell .sc-cell__n { font-size: var(--fs-xs); font-weight: 600; }
+.sc-grid--week .sc-cell--empty { display: none; }
+.sc-grid--week .sc-cellwrap:not(:has(.sc-wk)) .sc-cell--empty { display: flex; min-block-size: 24px; }
+
+/* A lesson's details: the actions stack, each one whole, at every width (owner, 2026-12-14). */
+.dialog:has(.sc-details) .dialog__actions { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { inline-size: 100%; max-inline-size: 100%; min-block-size: 40px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; }
