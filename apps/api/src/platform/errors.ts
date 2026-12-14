@@ -156,6 +156,20 @@ export enum CommErrorCode {
   /** The family named for audience data does not exist in the caller's organization. */
   STORY_FAMILY_NOT_FOUND = 'COMM.STORY_FAMILY_NOT_FOUND',
 
+  // --- PD-72 announcements (Notifications center phase 1) ---
+  /** Super admin only in phase 1. */
+  ANNOUNCEMENT_FORBIDDEN = 'COMM.ANNOUNCEMENT_FORBIDDEN',
+  /** The audience filter is malformed (400). */
+  ANNOUNCEMENT_AUDIENCE_INVALID = 'COMM.ANNOUNCEMENT_AUDIENCE_INVALID',
+  /** The audience resolves to nobody (400). */
+  ANNOUNCEMENT_AUDIENCE_EMPTY = 'COMM.ANNOUNCEMENT_AUDIENCE_EMPTY',
+  /** Title/body missing in a language, over length, or an unknown link kind (400). */
+  ANNOUNCEMENT_MESSAGE_INVALID = 'COMM.ANNOUNCEMENT_MESSAGE_INVALID',
+  /** The idempotency key is missing or malformed (400). */
+  ANNOUNCEMENT_KEY_INVALID = 'COMM.ANNOUNCEMENT_KEY_INVALID',
+  /** No such campaign in the caller's organization (404). */
+  ANNOUNCEMENT_NOT_FOUND = 'COMM.ANNOUNCEMENT_NOT_FOUND',
+
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
   ADMIN_INSPECTION_DENIED = 'COMM.ADMIN_INSPECTION_DENIED',

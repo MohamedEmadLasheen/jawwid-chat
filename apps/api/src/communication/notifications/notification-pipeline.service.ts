@@ -9,7 +9,7 @@ import { CommEvent } from '../contracts/events';
 import { ActorKind, NotificationStatus } from '../contracts/vocab';
 import { NotificationService, type ScheduledDeliveryListener } from './notification.service';
 import { QuietHoursService } from './quiet-hours.service';
-import { suppressedByBlock, catalogEntry, severityOf, type NotificationCategory } from './notification-catalog';
+import { suppressedByBlock, catalogEntry, severityOf, type ActionKind, type NotificationCategory } from './notification-catalog';
 import { ACADEMY_ZONE } from '../../platform/time-zone';
 import { blockedBy, hasBlocked, notHiddenByBlock } from '../../platform/blocks';
 import { messageAudience } from '../outbox/message-audience';
@@ -59,6 +59,8 @@ export interface EmitInput {
   reviveCancelled?: boolean;
   /** PD-57: who the entry is from, when a person (a block may suppress it; see emit). */
   author?: string | null;
+  /** PD-72: the button this entry carries when it is chosen per send (an announcement's link kind), over the catalog's. */
+  actionKind?: ActionKind | null;
 }
 
 export interface MessageEmitInput {
@@ -142,7 +144,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
       subjectType: input.subject?.type ?? null,
       subjectId: input.subject?.id ?? null,
       refs: compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }),
-      action: entry.action ? { kind: entry.action, ...compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }) } : null,
+      action: (input.actionKind ?? entry.action) ? { kind: (input.actionKind ?? entry.action) as ActionKind, ...compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }) } : null,
       templateKey: entry.inbox,
       locale: input.locale === 'en' ? 'en' : 'ar',
       variables: input.variables ?? {},

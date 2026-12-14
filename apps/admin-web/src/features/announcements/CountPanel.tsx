@@ -1,0 +1,89 @@
+import { useI18n } from '@/core/i18n/I18nProvider'
+import { Icon } from '@/shared/components/Icon'
+import { usePlural, useText } from '@/features/admin/copy'
+import type { AudienceEstimate } from './api'
+import { A, COUNT_PEOPLE } from './copy'
+
+/**
+ * The live count beside the builder: matched, then how many of them a push can
+ * reach, and why the rest are in-app only. Counts only, never names.
+ */
+export function CountPanel({
+  hasAudience,
+  estimate,
+  loading,
+  error,
+}: {
+  hasAudience: boolean
+  estimate: AudienceEstimate | undefined
+  loading: boolean
+  error: unknown
+}) {
+  const tx = useText()
+  const plural = usePlural()
+  const { number } = useI18n()
+
+  let body
+  if (!hasAudience) {
+    body = <p className="field__hint">{tx(A.countPick)}</p>
+  } else if (error && !estimate) {
+    body = <p className="field__error" role="alert">{tx(A.countFailed)}</p>
+  } else if (!estimate || loading) {
+    body = <p className="ann-count__muted">{tx(A.counting)}</p>
+  } else if (estimate.matched === 0) {
+    body = <p className="field__error">{tx(A.countEmpty)}</p>
+  } else {
+    const ex = estimate.excluded
+    const reasons: Array<[string, number | undefined]> = [
+      [tx(A.exNoDevice), ex.noDevice],
+      [tx(A.exOptedOut), ex.optedOut],
+      [tx(A.exUnknownCountry), ex.unknownCountry],
+      [tx(A.exUnknownPlan), ex.unknownPlan],
+    ]
+    const shown = reasons.filter(([, n]) => (n ?? 0) > 0)
+    body = (
+      <>
+        <p className="ann-count__big">{plural(COUNT_PEOPLE, estimate.matched)}</p>
+        <dl className="ann-count__grid">
+          <Stat label={tx(A.matched)} value={number(estimate.matched)} />
+          <Stat label={tx(A.reachable)} value={number(estimate.reachable)} />
+          <Stat label={tx(A.optedIn)} value={number(estimate.optedIn)} />
+          <Stat label={tx(A.willPush)} value={number(estimate.willReceive)} key_="will" strong />
+          <Stat label={tx(A.inboxOnly)} value={number(estimate.inboxOnly)} key_="inbox" />
+        </dl>
+        <p className="field__hint">{tx(A.inboxOnlyHint)}</p>
+        {shown.length > 0 && (
+          <div className="ann-count__excluded">
+            <h4>{tx(A.excluded)}</h4>
+            <ul>
+              {shown.map(([label, n]) => (
+                <li key={label}>
+                  <span>{label}</span>
+                  <span className="ann-count__n">{number(n ?? 0)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <section className="ann-count" aria-label={tx(A.countTitle)} aria-live="polite" aria-busy={loading}>
+      <h3 className="ann-count__title">
+        <Icon name="users" size={16} /> {tx(A.countTitle)}
+      </h3>
+      {body}
+    </section>
+  )
+}
+
+function Stat({ label, value, strong, key_ }: { label: string; value: string; strong?: boolean; key_?: string }) {
+  return (
+    <div className={strong ? 'ann-count__stat ann-count__stat--strong' : 'ann-count__stat'} data-stat={key_}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  )
+}

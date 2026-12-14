@@ -7,6 +7,7 @@ import { DashboardView } from './DashboardView'
 import { ConversationsView } from './ConversationsView'
 import { UsersView } from './UsersView'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
+import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
@@ -45,6 +46,8 @@ export function AdminSectionPage() {
       return <UsersView section={section} />
     case 'stories':
       return <AdminStories section={section} />
+    case 'notifications':
+      return <AnnouncementsPage />
     case 'teams':
       return <OrganizationPage />
     case 'reports':

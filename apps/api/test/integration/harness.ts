@@ -21,6 +21,7 @@ import { NotificationInboxService } from '@communication/notifications/notificat
 import { LoggingPushProvider } from '@communication/notifications/push.provider';
 import { CallService } from '@communication/calls/call.service';
 import { StoryService } from '@communication/stories/story.service';
+import { AnnouncementService } from '@communication/announcements/announcement.service';
 import { TeacherProfileService } from '@communication/teacher-profile/teacher-profile.service';
 import { StoryAudienceResolver } from '@communication/stories/story-audience.resolver';
 import { StorySweeper } from '@communication/stories/story-sweeper.service';
@@ -121,6 +122,8 @@ export function buildGraph(
     return createStory(actorId, input);
   };
   const storySweeper = new StorySweeper(prisma, config, outbox, storage);
+  // PD-72: the announcements service over the same pipeline, resolver and audit writer.
+  const announcements = new AnnouncementService(prisma, authz, storyAudience, pipeline, config, identity, audit);
   const teacherProfiles = new TeacherProfileService(prisma, authz, identity, storage, audit, undefined, undefined, contentFilter);
 
   const outboxWorker = new OutboxWorker(prisma, notifications, silentRealtime as never, identity, pipeline);
@@ -128,7 +131,7 @@ export function buildGraph(
   return {
     prisma, coverage, scope, identity, authz, conversations, messages, approvals,
     attachments, notifications, reminders, templates, quietHours, calls, pipeline, inbox,
-    stories, storyAudience, storySweeper, storage, outboxWorker,
+    stories, storyAudience, storySweeper, storage, outboxWorker, announcements,
     teacherProfiles,
     relationships,
     // Exposed so a suite can drive the outbox itself: config for a worker it

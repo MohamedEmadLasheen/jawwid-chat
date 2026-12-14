@@ -1,0 +1,163 @@
+/**
+ * PD-72 announcements: the pure rules. No database.
+ *   A. the message: both languages, lengths, link kinds (typed, never a URL)
+ *   B. the audience: exactly the Stories segment rules, with this feature's error code
+ *   C. the estimate's counting
+ *   D. who may send: the super admin only (an authz method)
+ *   E. the catalog: always category announcement, never marketing, never a URL
+ */
+import { CommError, CommErrorCode } from '@platform/errors';
+import { catalogEntry } from '@communication/notifications/notification-catalog';
+import {
+  BODY_MAX,
+  LINK_KINDS,
+  TITLE_MAX,
+  countEstimate,
+  parseAudience,
+  parseIdempotencyKey,
+  parseMessage,
+  textFor,
+} from '@communication/announcements/announcement-rules';
+import { academicStaff, admin, authzWithOnDuty, financeStaff, manager, parent, teacher } from '../../support/fixtures';
+
+const ok = {
+  title: { ar: 'عنوان', en: 'Title' },
+  body: { ar: 'نص', en: 'Body' },
+};
+const codeOf = (fn: () => unknown): string | null => {
+  try { fn(); return null; } catch (e) { return e instanceof CommError ? e.code : 'other'; }
+};
+
+describe('A. the message', () => {
+  it('accepts both languages and trims; the link defaults to none', () => {
+    const m = parseMessage({ title: { ar: '  عنوان ', en: ' T ' }, body: ok.body });
+    expect(m.title).toEqual({ ar: 'عنوان', en: 'T' });
+    expect(m.linkKind).toBe('none');
+  });
+
+  it.each([
+    ['a missing language', { ...ok, title: { ar: 'x' } }],
+    ['a blank language', { ...ok, body: { ar: 'x', en: '   ' } }],
+    ['a title over 80', { ...ok, title: { ar: 'x', en: 'y'.repeat(TITLE_MAX + 1) } }],
+    ['a body over 300', { ...ok, body: { ar: 'z'.repeat(BODY_MAX + 1), en: 'y' } }],
+    ['a third language', { ...ok, title: { ar: 'x', en: 'y', fr: 'z' } }],
+    ['no title', { body: ok.body }],
+    ['an unknown field', { ...ok, url: 'https://x.test' }],
+    ['not an object', 'hello'],
+  ])('refuses %s', (_name, raw) => {
+    expect(codeOf(() => parseMessage(raw))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+  });
+
+  it('counts characters, not UTF-16 units (an emoji is one)', () => {
+    expect(() => parseMessage({ ...ok, title: { ar: '😀'.repeat(TITLE_MAX), en: 'y' } })).not.toThrow();
+    expect(codeOf(() => parseMessage({ ...ok, title: { ar: '😀'.repeat(TITLE_MAX + 1), en: 'y' } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+  });
+
+  it('maps each link kind to an existing ActionKind and refuses an unknown kind or a URL', () => {
+    for (const kind of Object.keys(LINK_KINDS)) expect(parseMessage({ ...ok, link: { kind } }).linkKind).toBe(kind);
+    expect(LINK_KINDS.open_payments).toBe('view_payments');
+    expect(codeOf(() => parseMessage({ ...ok, link: { kind: 'open_everything' } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseMessage({ ...ok, link: { kind: 'none', url: 'https://x.test' } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseMessage({ ...ok, link: { kind: 'toString' } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseMessage({ ...ok, link: 'https://x.test' }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+  });
+
+  it('writes each recipient in their language, Arabic when unknown', () => {
+    const m = parseMessage(ok);
+    expect(textFor(m, 'en')).toEqual({ title: 'Title', body: 'Body' });
+    expect(textFor(m, 'ar')).toEqual({ title: 'عنوان', body: 'نص' });
+    expect(textFor(m, 'fr')).toEqual({ title: 'عنوان', body: 'نص' });
+    expect(textFor(m, null)).toEqual({ title: 'عنوان', body: 'نص' });
+  });
+
+  it('the idempotency key is 8 to 128 safe characters', () => {
+    expect(parseIdempotencyKey(' abcdefgh ')).toBe('abcdefgh');
+    for (const bad of [undefined, 7, 'short', 'x'.repeat(129), 'has space here', 'a/b/c/d/e/f']) {
+      expect(codeOf(() => parseIdempotencyKey(bad))).toBe(CommErrorCode.ANNOUNCEMENT_KEY_INVALID);
+    }
+  });
+});
+
+describe('B. the audience (the Stories segment rules)', () => {
+  it('accepts the three roles and the family narrowing', () => {
+    expect(parseAudience({ who: 'everyone' }).who).toBe('everyone');
+    expect(parseAudience({ who: 'teachers', planMonths: [], children: [], countries: [] }).who).toBe('teachers');
+    expect(parseAudience({ who: 'families', planMonths: [3, 12], children: [2, 4], countries: ['EG'] })).toEqual({
+      who: 'families', planMonths: [3, 12], children: [2, 4], countries: ['EG'],
+    });
+  });
+
+  it.each([
+    ['plan narrows everyone', { who: 'everyone', planMonths: [3] }],
+    ['country narrows teachers', { who: 'teachers', countries: ['EG'] }],
+    ['children narrow everyone', { who: 'everyone', children: [1] }],
+    ['an unknown role', { who: 'staff' }],
+    ['a bad plan', { who: 'families', planMonths: [2] }],
+    ['a bad country', { who: 'families', countries: ['egypt'] }],
+    ['an unknown field', { who: 'families', recipients: ['x'] }],
+    ['a recipient list', { who: 'families', actorIds: ['x'] }],
+    ['no object', null],
+  ])('refuses %s with ANNOUNCEMENT_AUDIENCE_INVALID', (_name, raw) => {
+    expect(codeOf(() => parseAudience(raw))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+  });
+});
+
+describe('C. the estimate', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  it('matched -> reachable -> optedIn -> willReceive, and the reasons add up', () => {
+    const c = countEstimate({ matchedIds: ids, withDevice: new Set(['a', 'b', 'c']), pushOff: new Set(['b', 'e']), families: 2 });
+    expect(c).toEqual({
+      matched: 5, reachable: 3, optedIn: 2, willReceive: 2, inboxOnly: 3,
+      excluded: { noDevice: 2, optedOut: 1 }, families: 2,
+    });
+    expect(c.matched).toBe(c.willReceive + c.excluded.noDevice + c.excluded.optedOut);
+  });
+
+  it('opting out only counts for people who have a device (the person with no device is noDevice, not optedOut)', () => {
+    const c = countEstimate({ matchedIds: ids, withDevice: new Set(), pushOff: new Set(ids), families: 0 });
+    expect(c.excluded).toEqual({ noDevice: 5, optedOut: 0 });
+    expect(c.willReceive).toBe(0);
+    expect(c.inboxOnly).toBe(5);
+  });
+
+  it('carries the unknown-country and unknown-plan counts only when asked, and nothing else about anybody', () => {
+    const c = countEstimate({ matchedIds: ['a'], withDevice: new Set(['a']), pushOff: new Set(), families: 1, unknownCountry: 4, unknownPlan: 0 });
+    expect(c.excluded).toEqual({ noDevice: 0, optedOut: 0, unknownCountry: 4, unknownPlan: 0 });
+    expect(JSON.stringify(c)).not.toMatch(/"a"/);
+  });
+});
+
+describe('D. who may send', () => {
+  const authz = authzWithOnDuty();
+  const superAdmin = () => admin('super-1', 'super_admin');
+
+  it('the super admin may', () => {
+    expect(authz.canSendAnnouncement(superAdmin()).allowed).toBe(true);
+  });
+
+  it('nobody else may: admin, coverage, manager, finance, academic, a teacher, a parent', () => {
+    for (const actor of [admin(), admin('c-1', 'coverage'), manager(), financeStaff(), academicStaff(), teacher(), parent()]) {
+      const d = authz.canSendAnnouncement(actor);
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    }
+  });
+
+  it('an inactive super admin, or one with no organization, may not', () => {
+    expect(authz.canSendAnnouncement({ ...superAdmin(), isActive: false }).allowed).toBe(false);
+    expect(authz.canSendAnnouncement({ ...superAdmin(), organizationId: undefined }).allowed).toBe(false);
+  });
+});
+
+describe('E. the catalog', () => {
+  it('announcement_custom is category announcement (never marketing), with the announcement templates', () => {
+    const e = catalogEntry(null, 'announcement_custom');
+    expect(e.category).toBe('announcement');
+    expect(e.inbox).toBe('inbox.announcement_custom');
+    expect(e.action).toBeUndefined();
+  });
+
+  it('every link kind is a typed action kind, never a URL', () => {
+    for (const action of Object.values(LINK_KINDS)) expect(action === null || /^[a-z_]+$/.test(action)).toBe(true);
+  });
+});

@@ -30,6 +30,7 @@ import {
   CHILDREN_FOUR_OR_MORE,
   StoryAudienceResolver,
   type AudienceClause,
+  type StoryAudienceFacts,
   type ResolvedRecipient,
 } from './story-audience.resolver';
 
@@ -160,19 +161,7 @@ export interface StoryAudienceEstimate {
   excludedByReplyScope: number;
 }
 
-/** The shape of the organization's families, for the targeting controls. Counts only. */
-export interface StoryAudienceFacts {
-  families: number;
-  contacts: number;
-  teachers: number;
-  countries: Array<{ code: string; families: number }>;
-  plans: Array<{ months: number; families: number }>;
-  /** Bucket 4 means four or more. */
-  children: Array<{ bucket: number; families: number }>;
-  unknownCountry: number;
-  unknownPlan: number;
-  noChildren: number;
-}
+export type { StoryAudienceFacts };
 
 export interface FamilyAudienceRow {
   id: string;
@@ -1029,48 +1018,7 @@ export class StoryService {
   async audienceFacts(actorId: string): Promise<StoryAudienceFacts> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
-    const org = actor.organizationId!;
-
-    const [families, contacts, teachers] = await Promise.all([
-      this.prisma.family.findMany({
-        where: { organizationId: org },
-        select: { countryCode: true, subscriptionPlanMonths: true, _count: { select: { learners: true } } },
-      }),
-      this.prisma.contact.count({ where: { organizationId: org, isActive: true, canMessage: true } }),
-      this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
-    ]);
-
-    const countries = new Map<string, number>();
-    const plans = new Map<number, number>();
-    const children = new Map<number, number>();
-    let unknownCountry = 0;
-    let unknownPlan = 0;
-    let noChildren = 0;
-    for (const f of families) {
-      if (f.countryCode) countries.set(f.countryCode, (countries.get(f.countryCode) ?? 0) + 1);
-      else unknownCountry += 1;
-      if (f.subscriptionPlanMonths) plans.set(f.subscriptionPlanMonths, (plans.get(f.subscriptionPlanMonths) ?? 0) + 1);
-      else unknownPlan += 1;
-      const n = f._count.learners;
-      if (n === 0) noChildren += 1;
-      else {
-        const bucket = Math.min(n, CHILDREN_FOUR_OR_MORE);
-        children.set(bucket, (children.get(bucket) ?? 0) + 1);
-      }
-    }
-    return {
-      families: families.length,
-      contacts,
-      teachers,
-      countries: [...countries.entries()]
-        .map(([code, n]) => ({ code, families: n }))
-        .sort((a, b) => b.families - a.families || a.code.localeCompare(b.code)),
-      plans: SUBSCRIPTION_PLAN_MONTHS.map((months) => ({ months, families: plans.get(months) ?? 0 })),
-      children: [1, 2, 3, CHILDREN_FOUR_OR_MORE].map((bucket) => ({ bucket, families: children.get(bucket) ?? 0 })),
-      unknownCountry,
-      unknownPlan,
-      noChildren,
-    };
+    return this.audience.facts(actor.organizationId!);
   }
 
   /**

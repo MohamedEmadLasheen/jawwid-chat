@@ -65,6 +65,8 @@ import { NotificationInboxController } from './api/notification-inbox.controller
 import { StorageController } from './api/storage.controller';
 import { MediaController } from './api/media.controller';
 import { StoryController } from './api/story.controller';
+import { AnnouncementController } from './api/announcement.controller';
+import { AnnouncementService } from './announcements/announcement.service';
 import { TeacherProfileController } from './api/teacher-profile.controller';
 import { TeacherMediaController } from './api/teacher-media.controller';
 import { TeacherProfileService } from './teacher-profile/teacher-profile.service';
@@ -97,6 +99,7 @@ import { SeatController } from './seats/seat.controller';
     ExportController,
     ChatThemeController,
     StoryController,
+    AnnouncementController,
     TeacherProfileController,
     TeacherMediaController,
     ParentProfileController,
@@ -121,6 +124,7 @@ import { SeatController } from './seats/seat.controller';
     AttachmentService,
     ParentProfileService,
     StoryService,
+    AnnouncementService,
     AvatarService,
     StaffToolsService,
     ConversationExportService,

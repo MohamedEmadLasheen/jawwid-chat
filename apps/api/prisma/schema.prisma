@@ -3477,3 +3477,24 @@ model ActorBlockManagerNotice {
   @@map("actor_block_manager_notice")
   @@schema("chat")
 }
+
+/// PD-72: one staff announcement. Delivery counts are derived from chat.notification_item (refs.campaignId) and
+/// chat.notification (item_id), never stored. SQL owns the DDL (20261214120000).
+model AnnouncementCampaign {
+  organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  audience       Json
+  message        Json
+  linkKind       String    @default("none") @map("link_kind")
+  idempotencyKey String    @map("idempotency_key")
+  status         String    @default("sending")
+  targeted       Int       @default(0)
+  families       Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz
+
+  @@unique([organizationId, idempotencyKey], map: "announcement_campaign_key_per_org")
+  @@map("announcement_campaign")
+  @@schema("chat")
+}

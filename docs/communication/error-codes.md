@@ -97,6 +97,12 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.STORY_CTA_INVALID` | 400 | The button is malformed: an unknown kind, a link that is not https, a WhatsApp number that is not international, or a label over 40 characters. |
 | `COMM.STORY_NO_CTA` | 409 | The story has no button to tap (or replies are not available for it). |
 | `COMM.STORY_AUDIENCE_DATA_DENIED` | 403 | Family country / plan data is for the super admin and managers. Never retry. |
+| `COMM.ANNOUNCEMENT_FORBIDDEN` | 403 | PD-72: only the super admin sends an announcement (phase 1). Never retry. |
+| `COMM.ANNOUNCEMENT_AUDIENCE_INVALID` | 400 | The announcement audience filter is malformed (the Stories segment rules: unknown field, bad plan/children/country, narrowing for anyone but families). |
+| `COMM.ANNOUNCEMENT_AUDIENCE_EMPTY` | 400 | The audience reaches nobody; nothing was created or sent. |
+| `COMM.ANNOUNCEMENT_MESSAGE_INVALID` | 400 | A title or body is missing in Arabic or English, over 80 / 300 characters, or the link kind is unknown (a link is a typed kind, never a URL); also a malformed list cursor. |
+| `COMM.ANNOUNCEMENT_KEY_INVALID` | 400 | `idempotencyKey` must be 8 to 128 characters of letters, digits, `. _ : -`. |
+| `COMM.ANNOUNCEMENT_NOT_FOUND` | 404 | No such announcement in your organization (another organization's is answered identically). |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal
