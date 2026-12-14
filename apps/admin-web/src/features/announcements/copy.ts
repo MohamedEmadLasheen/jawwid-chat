@@ -242,7 +242,7 @@ export const A = {
   payFactUnknown: { en: 'No pay type on file', ar: 'بلا نوع أجر مسجّل' },
   viewRecipients: { en: 'View recipients', ar: 'عرض المستلمين' },
   recipientsTitle: { en: 'Who this reaches', ar: 'من يصلهم' },
-  recipientsHint: { en: 'Names only, as of now, before device and push choices.', ar: 'الأسماء فقط، حتى اللحظة، قبل خيارات الجهاز والإشعارات.' },
+  recipientsHint: { en: 'Names only, as of now, before device and push choices.', ar: 'قائمة المستلمين الآن، دون أي بيانات أخرى، وقبل خيارات الجهاز والإشعارات.' },
   recipientsEmpty: { en: 'Nobody matches this audience.', ar: 'لا أحد يطابق هذا الجمهور.' },
   recipientsFailed: { en: 'The list could not be loaded.', ar: 'تعذّر تحميل القائمة.' },
   retry: { en: 'Try again', ar: 'حاول مجددًا' },
