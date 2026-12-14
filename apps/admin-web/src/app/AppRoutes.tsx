@@ -41,6 +41,7 @@ import { TeacherBoardsPage } from '@/features/teacher-boards/TeacherBoardsPage'
 import { BoardViewerPage } from '@/features/teacher-boards/BoardViewerPage'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
+import { RouteErrorBoundary } from './ErrorBoundary'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
 import { StudentDirectoryPage } from '@/features/students/StudentDirectoryPage'
 import { LessonPackagesPage } from '@/features/lesson-panel/LessonPackagesPage'
@@ -114,6 +115,7 @@ export function AppRoutes() {
   return (
     <LegalGuard>
     <AppShell>
+      <RouteErrorBoundary>
       <Routes>
         <Route path="/" element={<Navigate to={homeFor(staff)} replace />} />
         <Route path="/chat" element={<Area area="chat"><ChatPage /></Area>} />
@@ -270,6 +272,7 @@ export function AppRoutes() {
         */}
         <Route path="*" element={<Navigate to={homeFor(staff)} replace />} />
       </Routes>
+      </RouteErrorBoundary>
     </AppShell>
     </LegalGuard>
   )

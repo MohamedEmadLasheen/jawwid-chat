@@ -21,7 +21,9 @@ export function useCopy() {
   const { locale } = useI18n()
   return useCallback(
     (pair: Pair, params?: Record<string, string | number>) => {
-      const template = locale === 'ar' ? pair.ar : pair.en
+      // A label looked up by a value the server sent can be missing (a newer server value): show nothing, never crash the page.
+      if (!pair) return ''
+      const template = (locale === 'ar' ? pair.ar : pair.en) ?? ''
       if (!params) return template
       return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m))
     },

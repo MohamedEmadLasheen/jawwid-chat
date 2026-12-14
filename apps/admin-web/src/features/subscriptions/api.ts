@@ -33,7 +33,7 @@ export interface LedgerRow {
   planMonths: number | null
   lessonsIncluded: number
   startsOn: string
-  source: 'payment_request' | 'instalment_plan' | 'staff' | 'backfill'
+  source: 'payment_request' | 'instalment_plan' | 'staff' | 'backfill' | 'carried_over'
   requestId: string | null
   note: string | null
   createdAt: string

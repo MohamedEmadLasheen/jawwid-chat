@@ -212,6 +212,8 @@ export const PAY = {
   expires: { en: 'Link expires {date}', ar: 'ينتهي الرابط {date}' },
   createdBy: { en: 'Created by {name}', ar: 'أنشأه {name}' },
   cancelledBy: { en: 'Cancelled by {name}: {reason}', ar: 'ألغاه {name}: {reason}' },
+  /** The system cancels a pay link itself (for example when its instalment is paid by hand): nobody is named. */
+  cancelledAuto: { en: 'Cancelled automatically: {reason}', ar: 'أُلغي تلقائيًا: {reason}' },
   period: { en: '{from} – {to}', ar: '{from} – {to}' },
   cancelRequest: { en: 'Cancel', ar: 'إلغاء' },
   cancelRequestNamed: { en: 'Cancel the request: {label}', ar: 'إلغاء الطلب: {label}' },
@@ -255,6 +257,7 @@ export const PAY = {
   },
   invoiceNo: { en: 'Invoice {number}', ar: 'فاتورة {number}' },
   voidedLine: { en: 'Voided by {name}: {reason}', ar: 'ألغاه {name}: {reason}' },
+  voidedAuto: { en: 'Voided automatically: {reason}', ar: 'أُلغي تلقائيًا: {reason}' },
   refundLine: { en: 'Refund {amount}, {date} ({source}): {reason}', ar: 'استرداد {amount}، {date} ({source}): {reason}' },
   refundStripe: { en: 'through Stripe', ar: 'عبر Stripe' },
   refundStaff: { en: 'recorded by staff', ar: 'سجّله الموظفون' },
