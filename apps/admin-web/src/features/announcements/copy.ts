@@ -181,10 +181,12 @@ export const A = {
   // sent log
   tabLogOrg: { en: 'All sends', ar: 'كل المرسَل' },
   tabLogSupervisor: { en: 'My sends', ar: 'ما أرسلته' },
-  tabLogDepartment: { en: 'Sent by my department', ar: 'أرسله قسمي' },
+  tabLogDepartment: { en: 'Sent by my department', ar: 'إرسالات قسمي' },
   logEmpty: { en: 'Nothing sent yet', ar: 'لا شيء مرسَل بعد' },
   logEmptyHint: { en: 'Announcements and stories sent to families appear here.', ar: 'تظهر هنا الإعلانات والحالات المرسَلة إلى العائلات.' },
   filterSupervisor: { en: 'Supervisor', ar: 'المشرف/ة' },
+  filterSender: { en: 'Sender', ar: 'المُرسِل' },
+  filterAllSenders: { en: 'All senders', ar: 'كل المُرسِلين' },
   filterAllSupervisors: { en: 'All supervisors', ar: 'كل المشرفين' },
   filterKind: { en: 'Kind', ar: 'النوع' },
   kindAll: { en: 'All', ar: 'الكل' },

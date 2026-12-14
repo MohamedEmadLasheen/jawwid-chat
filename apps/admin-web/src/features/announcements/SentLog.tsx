@@ -7,7 +7,7 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { westernDigits } from '@/features/chat/chatView'
 import type { LogEntry, LogKind } from './api'
-import { A, COUNT_FAMILIES, COUNT_RECIPIENTS } from './copy'
+import { A, COUNT_FAMILIES, COUNT_RECIPIENTS, COUNT_TEACHERS } from './copy'
 import { useLogSenders, useSentLog } from './hooks'
 
 const KINDS: ReadonlyArray<{ key: LogKind | ''; label: typeof A.kindAll }> = [
@@ -45,6 +45,8 @@ export function SentLog() {
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data])
   const list = senders.data?.senders ?? []
   // A supervisor reads herself only: nothing to choose.
+  // A department manager's log lists his own sends and his members': a neutral "Sender" label, not "Supervisor".
+  const neutral = senders.data?.scope === 'department'
   const showSenders = senders.data?.scope !== 'own' && list.length > 1
 
   return (
@@ -52,11 +54,11 @@ export function SentLog() {
       <div className="ann-log__filters">
         {showSenders && (
           <div className="field ann-log__sender">
-            <label className="field__label">{tx(A.filterSupervisor)}</label>
+            <label className="field__label">{tx(neutral ? A.filterSender : A.filterSupervisor)}</label>
             <SearchableSelect
-              aria-label={tx(A.filterSupervisor)}
+              aria-label={tx(neutral ? A.filterSender : A.filterSupervisor)}
               value={senderId}
-              options={[{ value: '', label: tx(A.filterAllSupervisors) }, ...list.map((s) => ({ value: s.id, label: s.name }))]}
+              options={[{ value: '', label: tx(neutral ? A.filterAllSenders : A.filterAllSupervisors) }, ...list.map((s) => ({ value: s.id, label: s.name }))]}
               onValueChange={setSenderId}
             />
           </div>
@@ -125,6 +127,8 @@ function headline(e: LogEntry, tx: Tx, lang: 'ar' | 'en'): string {
 }
 
 function audienceText(e: LogEntry, plural: ReturnType<typeof usePlural>): string {
+  // A send that reached nobody as a family yet targeted people was to teachers (a Teachers manager's, or a teachers filter).
+  if (e.audience.families === 0 && e.audience.targeted > 0) return plural(COUNT_TEACHERS, e.audience.targeted)
   return e.audience.families !== null
     ? plural(COUNT_FAMILIES, e.audience.families)
     : plural(COUNT_RECIPIENTS, e.audience.targeted)

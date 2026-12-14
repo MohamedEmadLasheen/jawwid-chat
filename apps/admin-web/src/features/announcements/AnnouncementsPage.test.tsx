@@ -545,7 +545,7 @@ describe('department manager (reads, never sends)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Stories' }))
     await waitFor(() => expect(queries.at(-1)).toContain('kind=story'))
-    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Supervisor' }), 'Sara Supervisor')
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Sender' }), 'Sara Supervisor')
     await waitFor(() => expect(queries.at(-1)).toContain('senderId=sup1'))
     expect(queries.at(-1)).toContain('kind=story')
   })
@@ -573,7 +573,7 @@ describe('department manager (reads, never sends)', () => {
     vi.stubGlobal('fetch', server(routes()))
     renderAt(manager, '/announcements', 'ar')
     expect(await screen.findByText('تذكير')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'المشرف/ة' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'المُرسِل' })).toBeInTheDocument()
   })
 })
 
@@ -769,5 +769,33 @@ describe('department managers send to their own department audience', () => {
     render()
     expect(await screen.findByRole('radio', { name: /Teachers/ })).toBeInTheDocument()
     expect(screen.queryByText('All families')).not.toBeInTheDocument()
+  })
+
+  it('log: a teacher send reads "N teachers" (never "0 families"), the filter says Sender, and the Arabic tab is "إرسالات قسمي"', async () => {
+    const teacherEntry = logEntry({ id: 't1', audience: { targeted: 9, families: 0 }, text: { title: { ar: '', en: 'Staff memo' }, body: { ar: '', en: 'b' }, storyBody: null, mediaKind: null } })
+    vi.stubGlobal('fetch', server({
+      ...DEPT,
+      'GET /announcements/audience/facts': { ...FACTS, families: 0, scope: 'teachers_manager' },
+      'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [teacherEntry] },
+    }))
+    renderAt(manager, '/announcements', 'ar')
+    await userEvent.click(await screen.findByRole('button', { name: 'إرسالات قسمي' }))
+    expect(await screen.findByText('Staff memo')).toBeInTheDocument()
+    expect(screen.queryByText(/0 عائلات|٠ عائلة|صفر عائل/)).not.toBeInTheDocument()
+    expect(screen.getByText(/9|٩/, { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'المُرسِل' })).toBeInTheDocument()
+  })
+
+  it('log in English: "9 teachers"', async () => {
+    const teacherEntry = logEntry({ id: 't1', audience: { targeted: 9, families: 0 } })
+    vi.stubGlobal('fetch', server({
+      ...DEPT,
+      'GET /announcements/audience/facts': { ...FACTS, families: 0, scope: 'teachers_manager' },
+      'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [teacherEntry] },
+    }))
+    renderAt(manager)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sent by my department' }))
+    expect(await screen.findByText(/9 teachers/)).toBeInTheDocument()
+    expect(screen.queryByText(/0 families/)).not.toBeInTheDocument()
   })
 })
