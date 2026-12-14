@@ -139,7 +139,7 @@ export interface CalendarOptions {
   palette: string[]
   teachers: Array<{ id: string; name: string; isActive: boolean; category: Category; timezone: string | null }>
   supervisors: Supervisor[]
-  learners: Array<{ id: string; name: string; teacherId: string | null }>
+  learners: Array<{ id: string; name: string; teacherId: string | null; familyName?: string | null }>
 }
 
 export interface ShiftWindow {

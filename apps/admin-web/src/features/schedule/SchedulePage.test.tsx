@@ -164,9 +164,9 @@ describe('the academy schedule', () => {
   it('every filter combines into the one query the calendar and the stats share', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     await screen.findByRole('row', { name: 'Teacher One' })
-    const filters = screen.getByRole('group', { name: 'Filters' })
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const filters = await screen.findByRole('dialog', { name: 'Filters' })
     // Third pass: the teacher and supervisor stay in view; the rest open behind "More filters".
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
     await userEvent.click(within(filters).getByRole('button', { name: 'Category' }))
     await userEvent.click(within(filters).getByRole('checkbox', { name: 'Full shift' }))
     await userEvent.click(screen.getByRole('button', { name: 'What the shapes mean' }))
@@ -288,6 +288,35 @@ describe('the academy schedule', () => {
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
   })
 
+  it('one search box finds a teacher, a student or a family and narrows the calendar to them', async () => {
+    on('GET', /\/calendar\/options/, () => json({ ...OPTIONS, learners: [{ id: 'l-1', name: 'Child Alpha', teacherId: 't-1', familyName: 'Alpha Family' }, { id: 'l-2', name: 'Child Beta', teacherId: 't-1', familyName: 'Alpha Family' }] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    const box = screen.getByRole('combobox', { name: 'Search teacher, student or family' })
+    await userEvent.type(box, 'alpha')
+    const list = await screen.findByRole('listbox')
+    expect(within(list).getByText('Child Alpha')).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('button', { name: /Alpha Family/ }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('learnerIds')).toBe('l-1,l-2'))
+    await userEvent.type(box, 'teacher one')
+    await userEvent.click(within(await screen.findByRole('listbox')).getByRole('button', { name: /Teacher One/ }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('teacherIds')).toBe('t-1'))
+  })
+
+  it('saved views: a personal view is kept on this browser and brings its filters back', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26&categories=hourly' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name this view' }), 'Hourly only')
+    await userEvent.click(screen.getByRole('button', { name: 'Save this view' }))
+    expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('jawwid.schedule.views.')) ?? '') ?? '[]')[0]).toMatchObject({ name: 'Hourly only', lists: { categories: ['hourly'] } })
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Everyone, today' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hourly only' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBe('hourly'))
+  })
+
   it('an Operations supervisor opens on their own students', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { staffId: 'staff_a', scope: 'supervisor', canEditShifts: false, canEditColors: false } }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/schedule?view=day&date=2026-10-26' })
@@ -308,38 +337,6 @@ describe('the academy schedule', () => {
 })
 
 describe('owner 2026-10-28: filters, the 12-hour clock, a readable day', () => {
-  it('one filter is open at a time; outside and Escape close it, and focus goes back to its button', async () => {
-    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
-    await screen.findByRole('row', { name: 'Teacher One' })
-    const filters = screen.getByRole('group', { name: 'Filters' })
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
-    const category = within(filters).getByRole('button', { name: 'Category' })
-    const supervisor = within(filters).getByRole('button', { name: 'Supervisor' })
-
-    await userEvent.click(category)
-    expect(category).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    // The keyboard lands in the panel.
-    expect(screen.getByRole('dialog', { name: 'Category' })).toContainElement(document.activeElement as HTMLElement)
-
-    await userEvent.click(supervisor)
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(screen.getByRole('dialog', { name: 'Supervisor' })).toBeInTheDocument()
-    expect(category).toHaveAttribute('aria-expanded', 'false')
-
-    // A choice inside the panel keeps it open...
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Supervisor' })).getByRole('checkbox', { name: 'Supervisor One' }))
-    expect(screen.getByRole('dialog', { name: 'Supervisor' })).toBeInTheDocument()
-    // ...anywhere outside closes it.
-    await userEvent.click(screen.getByRole('heading', { level: 1 }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-
-    await userEvent.click(category)
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(category).toHaveFocus()
-  })
-
   it('the day is on the 12-hour clock, an hour wide enough that labels never collide and a lesson shows its time', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     const row = await screen.findByRole('row', { name: 'Teacher One' })
@@ -357,8 +354,8 @@ describe('owner 2026-10-28: filters, the 12-hour clock, a readable day', () => {
     expect(block).toHaveTextContent('Child Alpha')
     expect(block).toHaveTextContent('1:00 PM – 2:00 PM')
     // The hours filter speaks the same clock; its values stay HH:MM for the API.
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'More filters' }))
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'Hours' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Filters' })).getByRole('button', { name: 'Hours' }))
     const from = within(screen.getByRole('dialog', { name: 'Hours' })).getByRole('combobox', { name: 'From' })
     expect(await optionsOf(userEvent, from)).toContainEqual({ value: '13:00', label: '1:00 PM', disabled: false })
   })
@@ -366,8 +363,8 @@ describe('owner 2026-10-28: filters, the 12-hour clock, a readable day', () => {
   it('a time in the Hours filter is picked with the mouse, and Escape closes the list before the filter', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     await screen.findByRole('row', { name: 'Teacher One' })
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'More filters' }))
-    const hours = within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'Hours' })
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const hours = within(await screen.findByRole('dialog', { name: 'Filters' })).getByRole('button', { name: 'Hours' })
     await userEvent.click(hours)
     const panel = screen.getByRole('dialog', { name: 'Hours' })
     // The list is portalled out of the panel; a pointer on it is still "inside".
@@ -474,8 +471,8 @@ describe('third pass: what needs a person, the week board, the keys', () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-28' })
     await screen.findByRole('row', { name: 'Teacher One' })
     expect(lastQuery(/\/calendar\?/).get('from')).toBe('2026-10-24')
-    const filters = screen.getByRole('group', { name: 'Filters' })
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const filters = await screen.findByRole('dialog', { name: 'Filters' })
     await userEvent.click(within(filters).getByRole('button', { name: /Week starts on/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Sunday' }))
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('from')).toBe('2026-10-25'))
