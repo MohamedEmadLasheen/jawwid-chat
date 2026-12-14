@@ -276,6 +276,39 @@ describe('the academy schedule', () => {
     expect(within(dialog).getByText('Family is travelling')).toBeInTheDocument()
   })
 
+  it('find a free teacher: days, a start time and a length are sent as one search; teachers free on all the days come first, each opens its calendar', async () => {
+    on('GET', /\/calendar\/find-free\?/, () =>
+      json({
+        zone: 'Africa/Cairo', start: '15:00', minutes: 30, weeks: 4, weekdays: [1, 4],
+        occurrences: { '1': ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'], '4': ['2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] },
+        teachers: [
+          { id: 't-1', name: 'Teacher One', category: 'full_shift', freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [] },
+          { id: 't-3', name: 'Teacher Three', category: 'hourly', freeAll: false, freeCount: 4, total: 8, freeWeekdays: [1], busyDates: ['2026-10-29'] },
+        ],
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Find free teacher' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Find a free teacher' })
+    const go = within(dialog).getByRole('button', { name: 'Find teachers' })
+    expect(go).toBeDisabled() // no day chosen yet
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Monday' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thursday' }))
+    await userEvent.click(go)
+    await waitFor(() => expect(urls(/\/calendar\/find-free\?/)).toHaveLength(1))
+    const asked = lastQuery(/\/calendar\/find-free\?/)
+    expect(asked.get('weekdays')).toBe('1,4')
+    expect(asked.get('start')).toBe('15:00')
+    expect(asked.get('minutes')).toBe('30')
+    const all = await within(dialog).findByRole('region', { name: 'Free on all the chosen days' })
+    expect(within(all).getByText('Teacher One')).toBeInTheDocument()
+    expect(all).toHaveTextContent('Mon, Thu · 3:00 PM – 3:30 PM')
+    const some = within(dialog).getByRole('region', { name: 'Free on some of the days' })
+    expect(some).toHaveTextContent('Teacher Three')
+    expect(some).toHaveTextContent('Not free: 29 Oct')
+    expect(within(some).getByRole('link', { name: 'Open calendar' })).toHaveAttribute('href', '/schedule?view=week&date=2026-10-26&teacherIds=t-3')
+  })
+
   it('the week shows the lessons themselves, student and time, each tappable, with the hours as a small total', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
     const row = await screen.findByRole('row', { name: 'Teacher One' })

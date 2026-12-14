@@ -794,3 +794,80 @@ describe('a pause on the calendar: its note, and the lesson that returns', () =>
     expect(l.pause).toBeNull();
   });
 });
+
+describe('find a free teacher: one start time on every chosen day, for the next four weeks', () => {
+  // Monday and Thursday at 15:00 for 30 minutes (Cairo). Dates come from the answer itself, never from today + N.
+  const q = { weekdays: '1,4', start: '15:00', minutes: '30' };
+  const find = (who: string, over: Record<string, string> = {}) => calendar.findFree(who, { ...q, ...over });
+  const mine = (r: Awaited<ReturnType<typeof find>>, id: string) => r.teachers.find((t) => t.id === id);
+
+  beforeEach(async () => {
+    await fullShift(s.teacherId, '2026-09-01'); // 12:00-19:00 Saturday to Thursday
+  });
+
+  it('a teacher whose shift holds the time and who has nothing there is free on all eight occurrences', async () => {
+    const r = await find(tsupId);
+    expect(r.weeks).toBe(4);
+    expect(r.occurrences['1']).toHaveLength(4);
+    expect(r.occurrences['4']).toHaveLength(4);
+    const t = mine(r, s.teacherId)!;
+    expect(t).toMatchObject({ freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [] });
+  });
+
+  it('a lesson overlapping the slot on one Monday makes Monday not free; the teacher is then free on Thursday only', async () => {
+    const mondays = (await find(tsupId)).occurrences['1'];
+    await lessonAt(learnerN, `${mondays[2]} 15:15`, 30); // 15:15-15:45 overlaps 15:00-15:30
+    const t = mine(await find(tsupId), s.teacherId)!;
+    expect(t.freeAll).toBe(false);
+    expect(t.freeWeekdays).toEqual([4]);
+    expect(t.busyDates).toEqual([mondays[2]]);
+  });
+
+  it('a lesson that ends exactly where the slot starts does not block it', async () => {
+    const mondays = (await find(tsupId)).occurrences['1'];
+    await lessonAt(learnerN, `${mondays[0]} 14:30`, 30); // 14:30-15:00
+    expect(mine(await find(tsupId), s.teacherId)!.freeAll).toBe(true);
+  });
+
+  it('a day off on one Thursday and a paused lesson in the slot on one Monday: partly free, with the two busy dates', async () => {
+    const r = await find(tsupId);
+    await scheduling.addDayOff(tmgrId, s.teacherId, { date: r.occurrences['4'][1], reason: 'leave' });
+    await pause(await lessonAt(learnerN, `${r.occurrences['1'][3]} 15:00`, 30)); // a pause still holds the slot
+    const t = mine(await find(tsupId), s.teacherId)!;
+    // Monday blocked by the paused lesson, Thursday by the day off: no weekday is free every week, but six of the
+    // eight occurrences are, so the teacher is listed as partly free with exactly the two busy dates.
+    expect(t.freeAll).toBe(false);
+    expect(t.freeWeekdays).toEqual([]);
+    expect(t.freeCount).toBe(6);
+    expect(t.busyDates).toEqual([r.occurrences['1'][3], r.occurrences['4'][1]].sort());
+  });
+
+  it('a start time outside the shift finds nobody on a shift; an hourly teacher is free only inside the hours they gave', async () => {
+    expect((await find(tsupId, { start: '10:00' })).teachers.find((t) => t.id === s.teacherId)).toBeUndefined();
+    // newTeacher gives Monday 14:00-18:00 only (hourly, no shift pattern).
+    await recordHours(g.prisma, s.newTeacherId, tmgrId, TZ, [{ weekday: 1, start: 840, end: 1080 }]);
+    const t = mine(await find(tsupId), s.newTeacherId)!;
+    expect(t.freeWeekdays).toEqual([1]);
+    expect(t.freeAll).toBe(false);
+    expect(t.freeCount).toBe(4);
+    // Listed after the teacher who is free on every day.
+    const r = await find(tsupId);
+    expect(r.teachers.map((x) => x.id)).toEqual([s.teacherId, s.newTeacherId]);
+  });
+
+  it('a Friday (nobody works) finds nobody; a longer lesson that runs past the shift finds nobody', async () => {
+    expect((await find(tsupId, { weekdays: '5' })).teachers).toEqual([]);
+    expect((await find(tsupId, { start: '18:45', minutes: '30' })).teachers.find((t) => t.id === s.teacherId)).toBeUndefined();
+    expect(mine(await find(tsupId, { start: '18:30', minutes: '30' }), s.teacherId)!.freeAll).toBe(true);
+  });
+
+  it('refuses a malformed search; a supervisor of another team may search, a teacher may not', async () => {
+    expect(await code(find(tsupId, { weekdays: '' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { weekdays: '8' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { start: '3pm' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { minutes: '5' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { weeks: '9' }))).toBe(CommErrorCode.VALIDATION);
+    expect(mine(await find(s.otherAdminId), s.teacherId)).toBeDefined();
+    expect(await code(find(s.teacherId))).toBe(CommErrorCode.LESSON_DENIED);
+  });
+});
