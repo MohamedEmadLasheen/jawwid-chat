@@ -15,6 +15,7 @@ export function CountPanel({
   error,
   supervisor = false,
   payTypeChosen = false,
+  lockedLine,
 }: {
   hasAudience: boolean
   estimate: AudienceEstimate | undefined
@@ -24,6 +25,8 @@ export function CountPanel({
   supervisor?: boolean
   /** Super admin, teachers by pay type: say how many teachers with no pay type are left out. */
   payTypeChosen?: boolean
+  /** A department manager's fixed audience, as one line ("All families: N"). */
+  lockedLine?: string
 }) {
   const tx = useText()
   const plural = usePlural()
@@ -72,6 +75,7 @@ export function CountPanel({
     body = (
       <>
         <p className="ann-count__big">{plural(COUNT_PEOPLE, estimate.matched)}</p>
+        {lockedLine && <p className="field__hint">{lockedLine}</p>}
         {supervisor && <p className="field__hint">{tx(A.lockedAudience)}: {plural(COUNT_FAMILIES, estimate.families)}</p>}
         {skippedNote}
         {payNote}

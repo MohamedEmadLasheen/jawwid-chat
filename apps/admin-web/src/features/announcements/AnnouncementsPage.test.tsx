@@ -662,3 +662,112 @@ describe('QA fixes: never a silent send, proper plurals, neutral labels', () => 
     expect(await screen.findByText(/1 recipient(?!s)/)).toBeInTheDocument()
   })
 })
+
+describe('department managers send to their own department audience', () => {
+  const OPS_FACTS = { ...FACTS, teachers: 0, scope: 'operations_manager' }
+  const TEA_FACTS = { ...FACTS, families: 0, contacts: 0, countries: [], scope: 'teachers_manager' }
+  const OPS_EST = { ...ESTIMATE, matched: 30, families: 30 }
+  const TEA_EST = { ...ESTIMATE, matched: 9, families: 0, excluded: { noDevice: 1, optedOut: 0, unknownCountry: 0 } }
+  const DEPT = { 'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [logEntry()] }, 'GET /announcements/log/senders': SENDERS }
+
+  it('Operations manager: audience locked to all families (no teacher / pay-type / recipients controls), estimate is who=families, tab "Sent by my department"', async () => {
+    const estimates: Array<{ audience: unknown }> = []
+    vi.stubGlobal('fetch', server({
+      ...DEPT,
+      'GET /announcements/audience/facts': OPS_FACTS,
+      'POST /announcements/audience/estimate': (b: { audience: unknown }) => { estimates.push(b); return OPS_EST },
+    }))
+    renderAt(manager)
+    expect(await screen.findByText('All families')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Pay type')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /recipients/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sent by my department' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sent announcements' })).not.toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: 'Who will get it' })
+    expect(await within(panel).findByText('30 people')).toBeInTheDocument()
+    expect(estimates.at(-1)!.audience).toEqual({ who: 'families' })
+  })
+
+  it('Operations manager: confirm says all families, send posts who=families; 403 scope refusal is friendly (EN + AR)', async () => {
+    for (const locale of ['en', 'ar'] as const) {
+      const posted: Array<{ audience: unknown }> = []
+      const base = server({ ...DEPT, 'GET /announcements/audience/facts': OPS_FACTS, 'POST /announcements/audience/estimate': OPS_EST })
+      let refuse = true
+      vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+        if (String(input).endsWith('/announcements') && init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return refuse ? jsonResponse({ error: { code: 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN', message: 'x' } }, 403) : jsonResponse(campaign({ id: 'n1' }), 201)
+        }
+        return base(input, init)
+      }))
+      const { unmount } = renderAt(manager, '/announcements', locale)
+      await fillMessage(locale)
+      await screen.findByRole('region', { name: locale === 'en' ? 'Who will get it' : 'من سيستلمه' })
+      await waitFor(() => expect(screen.getAllByText(/30|٣٠/).length).toBeGreaterThan(0))
+      await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Send' : 'إرسال' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByText(locale === 'en' ? '30 families, all families.' : /من كل العائلات/)).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: locale === 'en' ? 'Send now' : 'أرسل الآن' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(locale === 'en' ? 'You can send only to families. Nothing was sent.' : 'يمكنك الإرسال إلى العائلات فقط. لم يُرسَل شيء.')
+      expect(posted[0]!.audience).toEqual({ who: 'families' })
+      unmount()
+      vi.unstubAllGlobals()
+      refuse = false
+    }
+  })
+
+  it('Teachers manager: audience locked to all teachers, no pay type, no family filters, estimate is who=teachers, confirm says all teachers', async () => {
+    const estimates: Array<{ audience: unknown }> = []
+    vi.stubGlobal('fetch', server({
+      ...DEPT,
+      'GET /announcements/audience/facts': TEA_FACTS,
+      'POST /announcements/audience/estimate': (b: { audience: unknown }) => { estimates.push(b); return TEA_EST },
+    }))
+    renderAt(manager)
+    expect(await screen.findByText('All teachers')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Families/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Pay type')).not.toBeInTheDocument()
+    expect(screen.queryByText('Plan')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /recipients/i })).not.toBeInTheDocument()
+    await fillMessage()
+    const panel = await screen.findByRole('region', { name: 'Who will get it' })
+    expect(await within(panel).findByText('9 people')).toBeInTheDocument()
+    expect(estimates.at(-1)!.audience).toEqual({ who: 'teachers' })
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('9 teachers, all teachers.')).toBeInTheDocument()
+  })
+
+  it('Teachers manager: 403 scope refusal is friendly in Arabic', async () => {
+    const base = server({ ...DEPT, 'GET /announcements/audience/facts': TEA_FACTS, 'POST /announcements/audience/estimate': TEA_EST })
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith('/announcements') && init?.method === 'POST') return jsonResponse({ error: { code: 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN', message: 'x' } }, 403)
+      return base(input, init)
+    }))
+    renderAt(manager, '/announcements', 'ar')
+    await fillMessage('ar')
+    await waitFor(() => expect(screen.getAllByText(/9|٩/).length).toBeGreaterThan(0))
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'أرسل الآن' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('يمكنك الإرسال إلى المعلمين فقط')
+  })
+
+  it('a manager of another department (facts 403, log 200) stays read-only: no composer, log tab only', async () => {
+    vi.stubGlobal('fetch', server({ ...DEPT, 'GET /announcements/audience/facts': forbidden() }))
+    renderAt(manager)
+    expect(await screen.findByText('Reminder')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
+    expect(screen.queryByText('All families')).not.toBeInTheDocument()
+    expect(screen.queryByText('All teachers')).not.toBeInTheDocument()
+  })
+
+  it('the super admin still picks who (cards) and is unchanged', async () => {
+    vi.stubGlobal('fetch', server({ ...baseRoutes(), 'GET /announcements/audience/facts': { ...FACTS, scope: 'org' } }))
+    render()
+    expect(await screen.findByRole('radio', { name: /Teachers/ })).toBeInTheDocument()
+    expect(screen.queryByText('All families')).not.toBeInTheDocument()
+  })
+})

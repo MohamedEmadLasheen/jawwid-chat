@@ -128,6 +128,34 @@ export const A = {
     en: 'Announcements from a supervisor go to the families of her own students. You can narrow them below.',
     ar: 'إعلانات المشرفة تصل إلى عائلات طلابها هي فقط. يمكنك تضييق الاختيار أدناه.',
   },
+  subtitleOpsManager: {
+    en: 'Send an announcement to all families. It appears in their notifications, and as a push where they allow it.',
+    ar: 'أرسل إعلانًا إلى كل العائلات. يظهر في إشعاراتهم، وكإشعار فوري لمن يسمح به.',
+  },
+  subtitleTeachersManager: {
+    en: 'Send an announcement to all teachers. It appears in their notifications, and as a push where they allow it.',
+    ar: 'أرسل إعلانًا إلى كل المعلمين. يظهر في إشعاراتهم، وكإشعار فوري لمن يسمح به.',
+  },
+  lockedAllFamilies: { en: 'All families', ar: 'كل العائلات' },
+  lockedAllFamiliesHint: {
+    en: 'Announcements from the Operations manager go to all families. You can narrow them below.',
+    ar: 'إعلانات مدير العمليات تصل إلى كل العائلات. يمكنك تضييق الاختيار أدناه.',
+  },
+  lockedAllTeachers: { en: 'All teachers', ar: 'كل المعلمين' },
+  lockedAllTeachersHint: {
+    en: 'Announcements from the Teachers manager go to all teachers.',
+    ar: 'إعلانات مدير المعلمين تصل إلى كل المعلمين.',
+  },
+  confirmAllFamilies: { en: '{families}, all families.', ar: '{families}، من كل العائلات.' },
+  confirmAllTeachers: { en: '{teachers}, all teachers.', ar: '{teachers}، من كل المعلمين.' },
+  scopeForbiddenOps: {
+    en: 'You can send only to families. Nothing was sent.',
+    ar: 'يمكنك الإرسال إلى العائلات فقط. لم يُرسَل شيء.',
+  },
+  scopeForbiddenTeachers: {
+    en: 'You can send only to teachers, without a pay type filter. Nothing was sent.',
+    ar: 'يمكنك الإرسال إلى المعلمين فقط ودون تصفية بنوع الأجر. لم يُرسَل شيء.',
+  },
   countFamilies: { en: 'Families', ar: 'العائلات' },
   skippedRateLimited: {
     en: '{families} already received the maximum number of messages in the last 24 hours and are skipped.',

@@ -23,10 +23,11 @@ export function useAnnouncementAccess(enabled: boolean) {
  * What this account may do on the page. The SERVER decides: a supervisor is a fact in the database, not a role.
  * - org: the super admin (no probe, unchanged behaviour): compose + history + all sends.
  * - supervisor: GET /announcements/audience/facts answered `scope: 'supervisor'`: compose for her own students' families + her sends.
- * - viewer: facts refused (403) but the log opens: a department manager, who reads and never sends.
+ * - operations_manager / teachers_manager: facts answered with that scope: the department manager composes for ALL families / ALL teachers (locked) and reads his department's log.
+ * - viewer: facts refused (403) but the log opens: a manager of another department, who reads and never sends.
  * - none: both refused; the page shows the standard forbidden state.
  */
-export type AnnouncementMode = 'org' | 'supervisor' | 'viewer'
+export type AnnouncementMode = 'org' | 'supervisor' | 'operations_manager' | 'teachers_manager' | 'viewer'
 export function useAnnouncementMode(): { mode: AnnouncementMode | null; isLoading: boolean; error: unknown; retry: () => void } {
   const { staff } = useSession()
   const owner = staff?.role === 'super_admin'
@@ -35,7 +36,7 @@ export function useAnnouncementMode(): { mode: AnnouncementMode | null; isLoadin
   const senders = useLogSenders(!owner && denied)
   if (owner) return { mode: 'org', isLoading: false, error: null, retry: () => undefined }
   const retry = () => void (denied ? senders.refetch() : facts.refetch())
-  if (facts.data) return { mode: facts.data.scope === 'org' ? 'org' : 'supervisor', isLoading: false, error: null, retry }
+  if (facts.data) return { mode: facts.data.scope === 'org' ? 'org' : facts.data.scope === 'operations_manager' || facts.data.scope === 'teachers_manager' ? facts.data.scope : 'supervisor', isLoading: false, error: null, retry }
   if (!denied) return { mode: null, isLoading: facts.isLoading, error: facts.error, retry }
   if (senders.data) return { mode: 'viewer', isLoading: false, error: null, retry }
   return { mode: null, isLoading: senders.isLoading, error: senders.error, retry }
@@ -46,6 +47,24 @@ export function useIsSupervisor(): boolean {
   const { staff } = useSession()
   const facts = useAnnouncementFacts(staff !== null && staff.role !== 'super_admin')
   return facts.data?.scope === 'supervisor'
+}
+
+/**
+ * What the Stories composer may address, per the server's word (announcements facts `scope`), never decided here.
+ * - all: super admin (no probe), or a manager of another department (facts refused 403, unchanged broadcast).
+ * - supervisor / operations_manager: families only. teachers_manager: teachers only.
+ * - limited: an admin or coverage account with no learners (facts refused 403): no broadcast audience at all;
+ *   the server refuses it with COMM.STORY_AUDIENCE_INVALID too.
+ */
+export type StoryAudienceMode = 'all' | 'supervisor' | 'operations_manager' | 'teachers_manager' | 'limited' | 'pending'
+export function useStoryAudienceMode(): StoryAudienceMode {
+  const { staff } = useSession()
+  const facts = useAnnouncementFacts(staff !== null && staff.role !== 'super_admin')
+  if (!staff || staff.role === 'super_admin') return 'all'
+  if (facts.data) return facts.data.scope === 'org' ? 'all' : facts.data.scope
+  const denied = facts.error instanceof ApiError && facts.error.status === 403
+  if (denied) return staff.role === 'admin' || staff.role === 'coverage' ? 'limited' : 'all'
+  return facts.isLoading ? 'pending' : 'all'
 }
 
 export function useSentLog(senderId: string, kind: LogKind | '') {
