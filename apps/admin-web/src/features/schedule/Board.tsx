@@ -3,7 +3,8 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import type { CalendarLesson, CalendarSummary, CalendarWindow } from './api'
 import { S, WEEKDAYS, dayLabel, hoursOf, joinList, lessonsCount, percentOf, useScheduleText, type Pair } from './copy'
 import { ISSUE_ORDER, dayOfLesson, minutesBetween, minutesOf, type Findings, type IssueKind } from './issues'
-import { TeacherHead, lessonsByTeacherDay } from './Timeline'
+import { TeacherHead, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
+import { swatchClass } from './palette'
 import { daysOf, isoWeekday } from './viewState'
 
 /**
@@ -49,12 +50,14 @@ export function WeekBoard({
   today,
   highlightTeacher,
   onOpenDay,
+  onLesson,
 }: {
   data: CalendarWindow
   findings: Findings
   today: string
   highlightTeacher: string | null
   onOpenDay: (day: string, teacherId?: string) => void
+  onLesson: (lesson: CalendarLesson) => void
 }) {
   const tx = useScheduleText()
   const { locale } = useI18n()
@@ -123,6 +126,25 @@ export function WeekBoard({
             const empty = booked === 0 && !mark && !fullLeave
             return (
               <div key={d} role="cell" className="sc-cellwrap">
+                {/* The lessons themselves: who and when, each one tappable (owner, 2026-12-14). The hours stay below as a small total. */}
+                {mine.length > 0 && (
+                  <ul className="sc-wk">
+                    {[...mine].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map((l) => (
+                      <li key={l.id}>
+                        <button
+                          type="button"
+                          className={`sc-chip ${swatchClass(l.colorKey)} sc-chip--${l.status}${l.matches ? '' : ' sc-chip--other'}${l.kind === 'makeup' ? ' sc-chip--makeup' : ''}`}
+                          aria-label={lessonLabel(l, tx, locale, !l.matches)}
+                          title={lessonLabel(l, tx, locale, !l.matches)}
+                          onClick={() => onLesson(l)}
+                        >
+                          <span className="sc-chip__time">{clockShort(l.startsAt)}</span>
+                          <bdi className="sc-chip__name">{lessonName(l, tx)}</bdi>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <button
                   type="button"
                   className={`sc-cell${fullLeave ? ' sc-cell--leave' : ''}${d === today ? ' sc-cell--today' : ''}${empty ? ' sc-cell--empty' : ''}`}

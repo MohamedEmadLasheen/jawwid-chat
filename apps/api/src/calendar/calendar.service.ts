@@ -253,9 +253,10 @@ export class CalendarService {
          WHERE t.organization_id = ${org}::uuid
          ORDER BY t.name`,
       this.supervisors(org),
-      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null }>>`
-        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id
+      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null; family_name: string | null }>>`
+        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id, f.display_name AS family_name
           FROM chat.learner l
+          LEFT JOIN chat.family f ON f.id = l.family_id
          WHERE l.organization_id = ${org}::uuid AND l.teacher_id IS NOT NULL
          ORDER BY l.name`,
       superAdmin || this.managesDepartment(actor, 'teachers'),
@@ -274,7 +275,7 @@ export class CalendarService {
           scope.kind === 'academy' ||
           (scope.kind === 'teachers' && l.teacher_id !== null && scope.teacherIds.has(l.teacher_id)) ||
           (scope.kind === 'supervisor' && scope.ownLearners.has(l.id)))
-        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id })),
+        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id, familyName: l.family_name })),
     };
   }
 
@@ -313,8 +314,12 @@ export class CalendarService {
       pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
     // The pause note is the Teachers department's and the super admin's, and a supervisor's for their own students
-    // (owner, 2026-12-14); never a teacher's (the teacher's own calendar is another route and carries none).
-    const noteAll = actor.staffRole === StaffRole.SUPER_ADMIN || (await this.lessons.teachersFacts(actor)).department;
+    // (owner, 2026-12-14), and the Operations Manager's; never a teacher's (the teacher's own calendar is another route and carries none).
+    // Owner, 2026-12-14: the Operations Manager reads it too.
+    const noteAll =
+      actor.staffRole === StaffRole.SUPER_ADMIN ||
+      (await this.lessons.teachersFacts(actor)).department ||
+      (await this.managesDepartment(actor, 'operations'));
     const [{ teachers, days, lessons }] = await this.prisma.$queryRaw<Array<{ teachers: TeacherRow[]; days: DayRow[]; lessons: LessonRow[] }>>`
       ${ctes}
       SELECT
