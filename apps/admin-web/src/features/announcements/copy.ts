@@ -113,6 +113,72 @@ export const A = {
   detailTitle: { en: 'Announcement details', ar: 'تفاصيل الإعلان' },
   opens: { en: 'Opens', ar: 'يفتح' },
   close: { en: 'Close', ar: 'إغلاق' },
+
+  // supervisor mode (her own students' families only)
+  subtitleSupervisor: {
+    en: "Send an announcement to your students' families. It appears in their notifications, and as a push where they allow it.",
+    ar: 'أرسل إعلانًا إلى عائلات طلابك. يظهر في إشعاراتهم، وكإشعار فوري لمن يسمح به.',
+  },
+  subtitleViewer: {
+    en: 'Follow the announcements and stories your department supervisors sent to families.',
+    ar: 'تابع الإعلانات والحالات التي أرسلها مشرفو قسمك إلى العائلات.',
+  },
+  lockedAudience: { en: "Your students' families only", ar: 'عائلات طلابك فقط' },
+  lockedAudienceHint: {
+    en: 'Announcements from a supervisor go to the families of her own students. You can narrow them below.',
+    ar: 'إعلانات المشرفة تصل إلى عائلات طلابها هي فقط. يمكنك تضييق الاختيار أدناه.',
+  },
+  countFamilies: { en: 'Families', ar: 'العائلات' },
+  skippedRateLimited: {
+    en: '{n} families already received 3 messages in the last 24 hours and are skipped.',
+    ar: 'تخطّينا {n} عائلة لأنها استلمت 3 رسائل خلال آخر 24 ساعة.',
+  },
+  confirmSupervisor: {
+    en: '{n} families, your students\' families only.',
+    ar: '{n} عائلة، من عائلات طلابك فقط.',
+  },
+  scopeForbidden: {
+    en: "You can send only to your own students' families. Nothing was sent.",
+    ar: 'يمكنك الإرسال إلى عائلات طلابك فقط. لم يُرسَل شيء.',
+  },
+  rateLimited: {
+    en: 'Every one of these families already received 3 messages in the last 24 hours. Nothing was sent; try again later.',
+    ar: 'كل هذه العائلات استلمت 3 رسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.',
+  },
+  testForbidden: {
+    en: 'You do not have permission to send this.',
+    ar: 'ليست لديك صلاحية لإرسال هذا.',
+  },
+
+  // sent log
+  tabLogOrg: { en: 'All sends', ar: 'كل المرسَل' },
+  tabLogSupervisor: { en: 'My sends', ar: 'ما أرسلته' },
+  tabLogDepartment: { en: 'Sent by my department', ar: 'أرسله قسمي' },
+  logEmpty: { en: 'Nothing sent yet', ar: 'لا شيء مرسَل بعد' },
+  logEmptyHint: { en: 'Announcements and stories sent to families appear here.', ar: 'تظهر هنا الإعلانات والحالات المرسَلة إلى العائلات.' },
+  filterSupervisor: { en: 'Supervisor', ar: 'المشرفة' },
+  filterAllSupervisors: { en: 'All supervisors', ar: 'كل المشرفين' },
+  filterKind: { en: 'Kind', ar: 'النوع' },
+  kindAll: { en: 'All', ar: 'الكل' },
+  kindAnnouncement: { en: 'Announcements', ar: 'الإعلانات' },
+  kindStory: { en: 'Stories', ar: 'الحالات' },
+  badgeAnnouncement: { en: 'Announcement', ar: 'إعلان' },
+  badgeStory: { en: 'Story', ar: 'حالة' },
+  loadMore: { en: 'Load more', ar: 'عرض المزيد' },
+  loadingMore: { en: 'Loading…', ar: 'جارٍ التحميل…' },
+  families: { en: '{n} families', ar: '{n} عائلة' },
+  recipients: { en: '{n} recipients', ar: '{n} مستلمًا' },
+  cViewed: { en: 'Viewed', ar: 'شاهدوها' },
+  storyMedia: { en: '{kind} story', ar: 'حالة ({kind})' },
+  mediaImage: { en: 'image', ar: 'صورة' },
+  mediaVideo: { en: 'video', ar: 'فيديو' },
+  mediaAudio: { en: 'voice', ar: 'صوت' },
+  statusPublished: { en: 'Published', ar: 'منشورة' },
+  statusExpired: { en: 'Expired', ar: 'انتهت' },
+  statusDeleted: { en: 'Deleted', ar: 'محذوفة' },
+  logDetailTitle: { en: 'Sent item details', ar: 'تفاصيل المرسَل' },
+  storyText: { en: 'Story text', ar: 'نص الحالة' },
+  noText: { en: 'No text', ar: 'بلا نص' },
 } satisfies Record<string, Bilingual>
 
 export const LINK_LABEL: Record<LinkKind, Bilingual> = {

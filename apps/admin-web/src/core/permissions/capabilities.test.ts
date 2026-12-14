@@ -84,8 +84,18 @@ describe('navigation lists what a role may open', () => {
     }
   })
 
+  it('Announcements is offered to admin, coverage and manager only on the server word, never to the super admin (own section), teachers, specialists or departments', () => {
+    for (const role of ROLES) {
+      const offered = visibleAreas(role).includes('announcements')
+      expect(offered, role).toBe(role === 'admin' || role === 'coverage' || role === 'manager')
+      expect(navAreas(role).includes('announcements'), role).toBe(false)
+      expect(navAreas(role, { announcements: true }).includes('announcements'), role).toBe(offered)
+    }
+  })
+
   /** PD-59: the Sales pipeline waits for `sales`, which none of the steps below confirm until the last. */
-  const withoutPipeline = (role: Parameters<typeof visibleAreas>[0]) => visibleAreas(role).filter((a) => a !== 'sales-pipeline')
+  /** Announcements waits for `announcements` (GET /announcements/log/senders: a supervisor is data, not a role), confirmed only in the last step. */
+  const withoutPipeline = (role: Parameters<typeof visibleAreas>[0]) => visibleAreas(role).filter((a) => a !== 'sales-pipeline' && a !== 'announcements')
 
   it('nothing else is hidden: navigation is the openable areas minus Teacher statistics, Teacher credentials (ADMIN-006), Instalments, Parents, Payments, Materials, the Schedule and the Scheduling and Sales pages until the server confirms the department', () => {
     const money = (a: string) => a === 'instalments' || a === 'parents' || a === 'payments'
@@ -108,7 +118,7 @@ describe('navigation lists what a role may open', () => {
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-grants' && a !== 'moderation'))
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true })).toEqual(visibleAreas(role))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true, announcements: true })).toEqual(visibleAreas(role))
     }
   })
 

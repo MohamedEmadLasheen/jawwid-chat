@@ -149,6 +149,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   payments: 'finance',
   calls: 'communication',
   stories: 'communication',
+  announcements: 'communication',
   settings: null,
 }
 
@@ -170,6 +171,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   tasks: '/tasks',
   dashboard: '/dashboard',
   stories: '/stories',
+  announcements: '/announcements',
   'teacher-profiles': '/teacher-profiles',
   accounts: '/accounts',
   materials: '/materials',
@@ -200,6 +202,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   tasks: 'tasks',
   dashboard: 'dashboard',
   stories: 'stories',
+  announcements: 'notifications',
   'teacher-profiles': 'credentials',
   accounts: 'accounts',
   materials: 'materials',

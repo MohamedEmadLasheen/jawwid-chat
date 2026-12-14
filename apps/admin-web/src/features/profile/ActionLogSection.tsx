@@ -75,6 +75,10 @@ const ACTION: Record<string, Pair> = {
   'task.commented': { en: 'Commented on a task', ar: 'علّق على مهمة' },
   'task.due_changed': { en: 'Changed a task\'s due date', ar: 'غيّر موعد مهمة' },
   'task.priority_changed': { en: 'Changed a task\'s level', ar: 'غيّر مستوى مهمة' },
+  // Announcements and stories sent to families (the audit keys, in words).
+  'announcement.sent': { en: 'Sent an announcement', ar: 'أرسل إعلانًا' },
+  'announcement.test_sent': { en: 'Sent a test announcement to themselves', ar: 'أرسل إعلانًا تجريبيًا إلى نفسه' },
+  'story.published': { en: 'Published a story', ar: 'نشر حالة' },
   // PD-42: entering families by hand.
   ...ACTION_LOG,
 }

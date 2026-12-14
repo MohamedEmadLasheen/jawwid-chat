@@ -359,3 +359,57 @@ describe('in Arabic', () => {
     expect(screen.getAllByText('منشورة').length).toBeGreaterThan(0)
   })
 })
+
+describe('a supervisor posts only to her own families', () => {
+  const routes = (extra: Record<string, Handler | object> = {}) => ({
+    'GET /stories/audience/facts': FACTS,
+    'GET /announcements/audience/facts': { ...FACTS, teachers: 0, scope: 'supervisor' },
+    'POST /stories/audience/estimate': { recipients: 3, contacts: 3, teachers: 0, families: 2, excludedByReplyScope: 0 },
+    ...extra,
+  })
+
+  it('hides the who cards, sends a families audience, and the facts-scope probe is the only detection', async () => {
+    const created: unknown[] = []
+    vi.stubGlobal('fetch', server(routes({
+      'POST /stories': (body: unknown) => { created.push(body); return story({ id: 'new1', state: 'draft' }) },
+      'POST /stories/new1/publish': story({ id: 'new1' }),
+      'GET /stories/new1': story({ id: 'new1' }),
+      'GET /stories/new1/analytics': { ...ANALYTICS, storyId: 'new1' },
+    })))
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/stories/new' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Write your story…' }), 'Well done')
+    expect(await screen.findByText("Your students' families only")).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
+    expect(await screen.findByText('3 people')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Publish now/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publish this story?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toMatchObject({ audiences: [{ kind: 'segment', filter: { who: 'families' } }] })
+  })
+
+  it('shows a friendly message when the server refuses the audience (STORY_AUDIENCE_INVALID)', async () => {
+    const base = server(routes())
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith('/stories') && init?.method === 'POST') {
+        return jsonResponse({ error: { code: 'COMM.STORY_AUDIENCE_INVALID', message: 'raw server text' } }, 400)
+      }
+      return base(input, init)
+    }))
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/stories/new' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Write your story…' }), 'Well done')
+    expect(await screen.findByText('3 people')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Publish now/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publish this story?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }))
+    expect(await screen.findByText("A supervisor can post only to her own students' families. Nothing was published.")).toBeInTheDocument()
+  })
+
+  it('leaves the who cards for an operator who is not a supervisor (the facts answer 403) and for the super admin', async () => {
+    vi.stubGlobal('fetch', server(routes({ 'GET /announcements/audience/facts': { ...FACTS, scope: 'org' } })))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/stories/new' })
+    expect(await screen.findByRole('radio', { name: /Everyone/ })).toBeInTheDocument()
+    expect(screen.queryByText("Your students' families only")).not.toBeInTheDocument()
+  })
+})

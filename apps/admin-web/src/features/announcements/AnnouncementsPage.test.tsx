@@ -365,7 +365,10 @@ describe('access', () => {
     render('en', supervisor)
     await waitFor(() => expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument())
     expect(screen.queryByText('New announcement')).not.toBeInTheDocument()
-    expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/announcements'))).toEqual([])
+    expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/announcements'))).toEqual([
+      // The navigation's one probe (does the server list this account as a supervisor or a manager?): never a page request.
+      '/api/v1/announcements/log/senders',
+    ])
   })
 })
 
@@ -381,5 +384,236 @@ describe('Arabic', () => {
     await userEvent.click(screen.getByRole('button', { name: 'إرسال' }))
     const dialog = await screen.findByRole('dialog', { name: 'إرسال هذا الإعلان؟' })
     expect(within(dialog).getByText(/يُرسَل الآن إلى 120 شخصًا/)).toBeInTheDocument()
+  })
+})
+
+/* ---- Supervisor announcements and the department sent log (server decides who is who) ---- */
+
+const manager = makeStaff({ id: 'mgr_m', name: 'Manager M', role: 'manager' })
+const teacherStaff = makeStaff({ id: 'spec_s', name: 'Spec S', role: 'specialist' })
+const forbidden = (code = 'COMM.ANNOUNCEMENT_FORBIDDEN') => ({ __status: 403, body: { error: { code, message: 'no' } } })
+
+const SUP_FACTS = { ...FACTS, teachers: 0, scope: 'supervisor' }
+const SUP_ESTIMATE = { ...ESTIMATE, matched: 12, reachable: 10, optedIn: 9, willReceive: 9, inboxOnly: 3, families: 6, skippedRateLimited: 2 }
+
+function logEntry(over: Record<string, unknown> = {}) {
+  return {
+    kind: 'announcement', id: 'a1', at: '2026-12-10T09:30:00.000Z',
+    sender: { id: 'sup1', name: 'Sara Supervisor' },
+    audience: { targeted: 12, families: 6 },
+    text: { title: { ar: 'تذكير', en: 'Reminder' }, body: { ar: 'غدًا حصة', en: 'Lesson tomorrow' }, storyBody: null, mediaKind: null },
+    counts: { targeted: 12, pushScheduled: 9, pushSent: 9, pushDelivered: 8, pushFailed: 1, inboxCreated: 12, read: 5 },
+    status: 'sent',
+    ...over,
+  }
+}
+const STORY_ENTRY = logEntry({
+  kind: 'story', id: 's1', at: '2026-12-11T09:30:00.000Z', sender: { id: 'sup2', name: 'Omar Supervisor' },
+  audience: { targeted: 7, families: null },
+  text: { title: { ar: '', en: '' }, body: { ar: '', en: '' }, storyBody: 'Well done everyone', mediaKind: null },
+  counts: { targeted: 7, pushScheduled: 0, pushSent: 0, pushDelivered: 0, pushFailed: 0, inboxCreated: 0, read: 4 },
+  status: 'published',
+})
+const SENDERS = { scope: 'department', senders: [{ id: 'sup1', name: 'Sara Supervisor' }, { id: 'sup2', name: 'Omar Supervisor' }] }
+
+function renderAt(staff: typeof manager, route = '/announcements', locale: 'en' | 'ar' = 'en') {
+  return renderWithProviders(<AppRoutes />, { staff, route, locale })
+}
+
+describe('supervisor mode (her own students\' families only)', () => {
+  const routes = () => ({
+    'GET /announcements/audience/facts': SUP_FACTS,
+    'POST /announcements/audience/estimate': SUP_ESTIMATE,
+    'GET /announcements/log': { scope: 'own', nextCursor: null, entries: [logEntry()] },
+    'GET /announcements/log/senders': { scope: 'own', senders: [{ id: 'admin_a', name: 'Admin A' }] },
+  })
+
+  it('locks the audience to her families: no who selector, the audience sent is families, the count and the skipped note show', async () => {
+    const estimates: Array<{ audience: unknown }> = []
+    vi.stubGlobal('fetch', server({ ...routes(), 'POST /announcements/audience/estimate': (b: { audience: unknown }) => { estimates.push(b); return SUP_ESTIMATE } }))
+    renderAt(supervisor)
+    expect(await screen.findByText("Your students' families only")).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: 'Who will get it' })
+    expect(await within(panel).findByText('12 people')).toBeInTheDocument()
+    expect(within(panel).getByText('2 families already received 3 messages in the last 24 hours and are skipped.')).toBeInTheDocument()
+    expect(estimates.at(-1)!.audience).toEqual({ who: 'families' })
+    // Her tabs: the composer and her own sends (no org-wide history).
+    expect(screen.getByRole('button', { name: 'My sends' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sent announcements' })).not.toBeInTheDocument()
+  })
+
+  it('confirms with the number of families and "your students\' families only", then sends families only', async () => {
+    const posted: Array<{ audience: unknown }> = []
+    const base = server(routes())
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith('/announcements') && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)))
+        return jsonResponse(campaign({ id: 'new1' }), 201)
+      }
+      return base(input, init)
+    }))
+    renderAt(supervisor)
+    await fillMessage()
+    expect(await screen.findByText('12 people')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send this announcement?' })
+    expect(within(dialog).getByText("6 families, your students' families only.")).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]!.audience).toEqual({ who: 'families' })
+    expect(await screen.findByText('Announcement sent.')).toBeInTheDocument()
+  })
+
+  it('says nothing was sent on 429 (every family at the limit) and on 403 scope refusal, in English and Arabic', async () => {
+    for (const [status, code, en, ar] of [
+      [429, 'COMM.ANNOUNCEMENT_RATE_LIMITED', 'Every one of these families already received 3 messages in the last 24 hours. Nothing was sent; try again later.', 'كل هذه العائلات استلمت 3 رسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.'],
+      [403, 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN', "You can send only to your own students' families. Nothing was sent.", 'يمكنك الإرسال إلى عائلات طلابك فقط. لم يُرسَل شيء.'],
+    ] as const) {
+      for (const locale of ['en', 'ar'] as const) {
+        const base = server(routes())
+        vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+          if (String(input).endsWith('/announcements') && init?.method === 'POST') return jsonResponse({ error: { code, message: 'x' } }, status)
+          return base(input, init)
+        }))
+        const { unmount } = renderAt(supervisor, '/announcements', locale)
+        await fillMessage(locale)
+        await screen.findByRole('region', { name: locale === 'en' ? 'Who will get it' : 'من سيستلمه' })
+        await waitFor(() => expect(screen.getAllByText(/12|١٢/).length).toBeGreaterThan(0))
+        await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Send' : 'إرسال' }))
+        const dialog = await screen.findByRole('dialog')
+        await userEvent.click(within(dialog).getByRole('button', { name: locale === 'en' ? 'Send now' : 'أرسل الآن' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent(locale === 'en' ? en : ar)
+        unmount()
+        vi.unstubAllGlobals()
+      }
+    }
+  })
+
+  it('opens "My sends" with her own entries and no supervisor filter', async () => {
+    vi.stubGlobal('fetch', server(routes()))
+    renderAt(supervisor)
+    await userEvent.click(await screen.findByRole('button', { name: 'My sends' }))
+    expect(await screen.findByText('Reminder')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Supervisor' })).not.toBeInTheDocument()
+  })
+})
+
+describe('department manager (reads, never sends)', () => {
+  const routes = () => ({
+    'GET /announcements/audience/facts': forbidden(),
+    'GET /announcements/log/senders': SENDERS,
+    'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [logEntry(), STORY_ENTRY] },
+  })
+
+  it('shows only the department log: no composer, no send button, both kinds with sender, kind, counts and audience', async () => {
+    vi.stubGlobal('fetch', server(routes()))
+    renderAt(manager)
+    expect(await screen.findByText('Reminder')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Audience')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New announcement' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Sara Supervisor/)).toBeInTheDocument()
+    expect(screen.getByText(/Omar Supervisor/)).toBeInTheDocument()
+    expect(screen.getByText('Announcement')).toBeInTheDocument()
+    expect(screen.getByText('Story')).toBeInTheDocument()
+    expect(screen.getByText(/6 families/)).toBeInTheDocument()
+    expect(screen.getByText(/7 recipients/)).toBeInTheDocument()
+    expect(screen.getByText('Well done everyone')).toBeInTheDocument()
+  })
+
+  it('filters by supervisor and by kind (query parameters), and pages with the cursor', async () => {
+    const queries: string[] = []
+    const pages: Record<string, unknown> = {
+      '': { scope: 'department', nextCursor: 'c2', entries: [logEntry()] },
+      c2: { scope: 'department', nextCursor: null, entries: [logEntry({ id: 'a2', text: { title: { ar: '', en: 'Second page' }, body: { ar: '', en: 'b' }, storyBody: null, mediaKind: null } })] },
+    }
+    vi.stubGlobal('fetch', server({
+      ...routes(),
+      'GET /announcements/log': (_b: unknown, url: URL) => {
+        queries.push(url.search)
+        return pages[url.searchParams.get('cursor') ?? '']
+      },
+    }))
+    renderAt(manager)
+    await screen.findByText('Reminder')
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('Second page')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+    expect(queries.some((q) => q.includes('cursor=c2'))).toBe(true)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stories' }))
+    await waitFor(() => expect(queries.at(-1)).toContain('kind=story'))
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Supervisor' }), 'Sara Supervisor')
+    await waitFor(() => expect(queries.at(-1)).toContain('senderId=sup1'))
+    expect(queries.at(-1)).toContain('kind=story')
+  })
+
+  it('opens a detail for an entry, and has empty and error states', async () => {
+    vi.stubGlobal('fetch', server(routes()))
+    const first = renderAt(manager)
+    await userEvent.click(await screen.findByRole('button', { name: /Details: Reminder/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sent item details' })
+    expect(within(dialog).getByText('Lesson tomorrow')).toBeInTheDocument()
+    expect(within(dialog).getByText('غدًا حصة')).toBeInTheDocument()
+    first.unmount()
+
+    vi.stubGlobal('fetch', server({ ...routes(), 'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [] } }))
+    const second = renderAt(manager)
+    expect(await screen.findByText('Nothing sent yet')).toBeInTheDocument()
+    second.unmount()
+
+    vi.stubGlobal('fetch', server({ ...routes(), 'GET /announcements/log': { __status: 500, body: { error: { code: 'X', message: 'boom' } } } }))
+    renderAt(manager)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('shows the department label, in Arabic too', async () => {
+    vi.stubGlobal('fetch', server(routes()))
+    renderAt(manager, '/announcements', 'ar')
+    expect(await screen.findByText('تذكير')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'المشرفة' })).toBeInTheDocument()
+  })
+})
+
+describe('nobody else', () => {
+  it('shows the forbidden state when the server refuses both the send scope and the log', async () => {
+    vi.stubGlobal('fetch', server({
+      'GET /announcements/audience/facts': forbidden(),
+      'GET /announcements/log/senders': forbidden(),
+    }))
+    renderAt(supervisor)
+    expect(await screen.findByText("You don't have permission to access this.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
+  })
+
+  it('offers the sidebar entry only when the server confirms (a supervisor or a manager); never to other roles', async () => {
+    const confirmed = server({ 'GET /announcements/log/senders': SENDERS })
+    vi.stubGlobal('fetch', confirmed)
+    const a = renderAt(manager, '/chat')
+    await waitFor(() => expect(confirmed.mock.calls.some(([u]) => String(u).includes('/announcements/log/senders'))).toBe(true))
+    a.unmount()
+    // A role the lists never offer it to does not even ask.
+    const none = server({})
+    vi.stubGlobal('fetch', none)
+    renderAt(teacherStaff, '/certificates')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(none.mock.calls.some(([u]) => String(u).includes('/announcements'))).toBe(false)
+  })
+})
+
+describe('super admin keeps the page and gains the all-sends log', () => {
+  it('still opens on the composer with the who selector, and lists All sends', async () => {
+    vi.stubGlobal('fetch', server({
+      ...baseRoutes(),
+      'GET /announcements/log/senders': { scope: 'org', senders: [{ id: 'sup1', name: 'Sara Supervisor' }] },
+      'GET /announcements/log': { scope: 'org', nextCursor: null, entries: [logEntry()] },
+    }))
+    render()
+    expect(await screen.findByRole('radio', { name: /Everyone/ })).toBeInTheDocument()
+    expect(screen.queryByText("Your students' families only")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'All sends' }))
+    expect(await screen.findByText('Reminder')).toBeInTheDocument()
   })
 })
