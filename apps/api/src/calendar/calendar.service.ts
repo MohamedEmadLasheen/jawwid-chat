@@ -313,8 +313,12 @@ export class CalendarService {
       pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
     // The pause note is the Teachers department's and the super admin's, and a supervisor's for their own students
-    // (owner, 2026-12-14); never a teacher's (the teacher's own calendar is another route and carries none).
-    const noteAll = actor.staffRole === StaffRole.SUPER_ADMIN || (await this.lessons.teachersFacts(actor)).department;
+    // (owner, 2026-12-14), and the Operations Manager's; never a teacher's (the teacher's own calendar is another route and carries none).
+    // Owner, 2026-12-14: the Operations Manager reads it too.
+    const noteAll =
+      actor.staffRole === StaffRole.SUPER_ADMIN ||
+      (await this.lessons.teachersFacts(actor)).department ||
+      (await this.managesDepartment(actor, 'operations'));
     const [{ teachers, days, lessons }] = await this.prisma.$queryRaw<Array<{ teachers: TeacherRow[]; days: DayRow[]; lessons: LessonRow[] }>>`
       ${ctes}
       SELECT
