@@ -216,3 +216,29 @@ describe('PD-21: staff accounts', () => {
     }
   });
 });
+
+describe('PD-72: "Delete account completely"', () => {
+  const may = (w: Who, target: AccountAdminTarget) => authz.canAdministerAccount(w.actor, target, 'purge', w.standing).allowed;
+
+  it('a parent: the super admin and the Operations MANAGER, never an Operations member, Sales or anyone else', () => {
+    const who = EVERYONE.filter((w) => may(w, familyAccount())).map((w) => w.label);
+    expect(who).toEqual(['super admin', 'Operations manager']);
+  });
+
+  it('a teacher: the super admin and the Teachers MANAGER, never a Teachers supervisor or anyone else', () => {
+    const who = EVERYONE.filter((w) => may(w, teacherAccount())).map((w) => w.label);
+    expect(who).toEqual(['super admin', 'Teachers manager']);
+  });
+
+  it('staff: the super admin, and a department manager only for a member of their own department', () => {
+    expect(may(SUPER, staffAccount())).toBe(true);
+    expect(may(OPS_MANAGER, staffAccount())).toBe(false);
+    expect(may(OPS_MANAGER, staffAccount({ managedByActor: true }))).toBe(true);
+  });
+
+  it('never the super admin\'s account, never one\'s own, never another organization\'s', () => {
+    expect(may(SUPER, staffAccount({ staffRole: StaffRole.SUPER_ADMIN }))).toBe(false);
+    expect(may(SUPER, staffAccount({ staffId: SUPER.actor.actorId }))).toBe(false);
+    expect(may(SUPER, familyAccount({ organizationId: 'another-org' }))).toBe(false);
+  });
+});

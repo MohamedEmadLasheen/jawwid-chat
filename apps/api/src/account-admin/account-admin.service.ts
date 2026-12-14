@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
-import { AUDIT_SERVICE } from '../platform/tokens';
+import { AUDIT_SERVICE, OBJECT_STORAGE } from '../platform/tokens';
+import type { ObjectStorage } from '../communication/attachments/object-storage';
 import type { AuditService } from '../platform/audit.service';
 import { AuthorizationService, type AccountAdminAct, type AccountAdminTarget } from '../platform/authorization.service';
 import { accountAdminActs, accountKindsAdministered, type AccountAdminStanding } from '../platform/account-admin-policy';
@@ -19,6 +20,8 @@ import { recordUse } from './family-access.service';
 export const ACCOUNT_AUDIT = {
   SUSPENDED: 'account.suspended',
   REACTIVATED: 'account.reactivated',
+  /** PD-72: written by chat.account_purge itself, in the same transaction as the deletion. */
+  PURGED: 'account.purged',
 } as const;
 
 /** The revocation reason a suspension writes on every session it ends. */
@@ -52,7 +55,7 @@ export interface AccountSummaryDto {
   lockedUntil: string | null;
   lastLoginAt: string | null;
   /** What THIS caller may do now. Advisory: every action is decided again on the server. */
-  allowed: { resetPassword: boolean; suspend: boolean; reactivate: boolean; impersonate: boolean; signOut: boolean };
+  allowed: { resetPassword: boolean; suspend: boolean; reactivate: boolean; impersonate: boolean; signOut: boolean; purge: boolean };
 }
 
 const ACCOUNT_SELECT = {
@@ -109,6 +112,7 @@ export class AccountAdminService {
     private readonly resets: PasswordResetService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Optional() @Inject(FIRST_LOGIN_MAILER) private readonly mailer?: MailSender,
+    @Optional() @Inject(OBJECT_STORAGE) private readonly storage?: ObjectStorage,
   ) {}
 
   /**
@@ -311,6 +315,71 @@ export class AccountAdminService {
       reason,
     });
     return { changed: true, revoked };
+  }
+
+  // -------------------------------------------------------------------------
+  // PD-72: "Delete account completely"
+  // -------------------------------------------------------------------------
+
+  /**
+   * What deleting this account would remove, and what stops it. The database runs the real
+   * deletion and rolls it back, so this is the true outcome. Same decision as the deletion.
+   */
+  async purgePreview(actor: Actor, accountId: string): Promise<PurgePreviewDto> {
+    const { row } = await this.authorize(actor, accountId, 'purge');
+    const raw = await this.prisma.$transaction(
+      async (tx) => {
+        const r = await tx.$queryRaw<Array<{ r: PurgeRaw }>>`
+          SELECT chat.account_purge_preview(${row.id}::uuid, ${actor.actorId}::uuid) AS r`;
+        return r[0]!.r;
+      },
+      { timeout: 60_000, maxWait: 10_000 },
+    ).catch((error) => {
+      throw purgeFailure(error);
+    });
+    return toPurgePreview(row.id, raw);
+  }
+
+  /**
+   * Deletes the account and everything linked to it. The administrator types the person's name
+   * and a reason; the database refuses a real card payment, held work and a shared family before
+   * it writes anything, and writes ONE audit line (who, whom, when) in the same transaction.
+   */
+  async purge(
+    actor: Actor,
+    actorAccountId: string,
+    accountId: string,
+    input: { reason?: unknown; confirmName?: unknown },
+  ): Promise<{ deleted: true; kind: string; name: string }> {
+    const reason = requireReason(input.reason);
+    const { row } = await this.authorize(actor, accountId, 'purge');
+    const name = row.staff?.name ?? row.teacher?.name ?? row.contacts[0]?.name ?? '';
+    if (typeof input.confirmName !== 'string' || !sameName(input.confirmName, name)) {
+      throw new CommError(CommErrorCode.VALIDATION, 'confirmName: type the person\'s name exactly', 400);
+    }
+    const raw = await this.prisma
+      .$transaction(
+        async (tx) => {
+          const r = await tx.$queryRaw<Array<{ r: PurgeRaw }>>`
+            SELECT chat.account_purge(${row.id}::uuid, ${actor.actorId}::uuid, ${reason}) AS r`;
+          return r[0]!.r;
+        },
+        { timeout: 120_000, maxWait: 10_000 },
+      )
+      .catch((error) => {
+        throw purgeFailure(error);
+      });
+    // After the commit: drop the account's sockets, and its files from storage (best effort).
+    await this.auth.enforceAccountRevocation(row.id, true);
+    for (const key of raw.objectKeys ?? []) {
+      try {
+        await this.storage?.delete(key);
+      } catch (error) {
+        this.log.warn(`could not delete a file of a deleted account: ${(error as Error).message}`);
+      }
+    }
+    this.log.log(`account ${row.id} (${row.kind}) deleted completely by staff ${actor.actorId}`);
+    return { deleted: true, kind: row.kind, name };
   }
 
   /** After the suspension committed: enforce the session revocation. */
@@ -538,6 +607,8 @@ export class AccountAdminService {
         impersonate: may('impersonate') && row.status === 'active',
         // PD-23: a suspended account's sessions are already gone.
         signOut: may('sign_out') && row.status === 'active',
+        // PD-72: any state, even deactivated; the database refuses what must not go.
+        purge: may('purge'),
       },
     };
   }
@@ -575,4 +646,80 @@ function requireReason(raw: unknown): string {
   if (!reason) throw new CommError(CommErrorCode.VALIDATION, 'reason: required', 400);
   if (reason.length > MAX_REASON) throw new CommError(CommErrorCode.VALIDATION, `reason: at most ${MAX_REASON} characters`, 400);
   return reason;
+}
+
+/** What chat.account_purge[_preview] answers (jsonb). */
+interface PurgeRaw {
+  kind: string;
+  name: string;
+  tables: Record<string, unknown> & { _money?: PurgeMoney };
+  blockers: Array<{ code: string } & Record<string, unknown>>;
+  warnings: Array<{ code: string; count?: number }>;
+  objectKeys?: string[];
+}
+interface PurgeMoney {
+  invoices: Array<{ currency: string; count: number; totalMinor: number | string }>;
+  instalments: Array<{ currency: string; count: number; totalMinor: number | string; paid: number }>;
+  payments: Array<{ currency: string; method: string; count: number; totalMinor: number | string }>;
+}
+export interface PurgePreviewDto {
+  accountId: string;
+  kind: string;
+  /** The name the administrator must type to confirm. */
+  name: string;
+  /** Rows that will be deleted, per table (the Admin Web names the known ones). */
+  tables: Record<string, number>;
+  invoices: Array<{ currency: string; count: number; totalMinor: number }>;
+  instalments: Array<{ currency: string; count: number; totalMinor: number; paid: number }>;
+  payments: Array<{ currency: string; method: string; count: number; totalMinor: number }>;
+  /** What stops the deletion. Empty: it can go ahead. */
+  blockers: PurgeRaw['blockers'];
+  /** Other people's records the deletion touches: said, never blocking. */
+  warnings: PurgeRaw['warnings'];
+}
+
+function toPurgePreview(accountId: string, raw: PurgeRaw): PurgePreviewDto {
+  const money = raw.tables?._money;
+  const num = <T extends { totalMinor: number | string }>(rows: T[] | undefined) => (rows ?? []).map((r) => ({ ...r, totalMinor: Number(r.totalMinor) }));
+  const tables: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw.tables ?? {})) if (k !== '_money' && typeof v === 'number') tables[k] = v;
+  return {
+    accountId,
+    kind: raw.kind,
+    name: raw.name,
+    tables,
+    invoices: num(money?.invoices),
+    instalments: num(money?.instalments),
+    payments: num(money?.payments),
+    blockers: raw.blockers ?? [],
+    warnings: raw.warnings ?? [],
+  };
+}
+
+/** The same name, ignoring case, surrounding and repeated spaces. */
+function sameName(typed: string, name: string): boolean {
+  const norm = (x: string) => x.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  return name.length > 0 && norm(typed) === norm(name);
+}
+
+/** The database refused: a blocker (named), or a limit; anything else is an unexpected error. */
+function purgeFailure(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error);
+  const blocked = /ACCOUNT_PURGE_BLOCKED: (.*)/s.exec(message);
+  if (blocked) {
+    let blockers: unknown = [{ code: 'still_referenced', detail: blocked[1]!.slice(0, 400) }];
+    try {
+      // Prisma wraps the database's message in text of its own: take the JSON array out of it.
+      const array = /\[.*\]/s.exec(blocked[1]!);
+      const parsed: unknown = array ? JSON.parse(array[0]) : null;
+      if (Array.isArray(parsed)) blockers = parsed;
+    } catch {
+      /* a foreign-key message, kept as text */
+    }
+    return new CommError(CommErrorCode.ACCOUNT_ADMIN_STATE, 'this account cannot be deleted completely yet', 409, { blockers });
+  }
+  if (/lock timeout|canceling statement due to lock/i.test(message)) {
+    return new CommError(CommErrorCode.ACCOUNT_ADMIN_STATE, 'the system is busy: try again in a moment', 409);
+  }
+  return error;
 }

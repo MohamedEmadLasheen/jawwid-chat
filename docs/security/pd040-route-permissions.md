@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-636 routes.
+638 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -23,6 +23,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/admin/accounts` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.list` |
 | GET | `/api/v1/admin/accounts/:accountId` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.get` |
 | POST | `/api/v1/admin/accounts/:accountId/password-reset` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.passwordReset` |
+| POST | `/api/v1/admin/accounts/:accountId/purge` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.purge` |
+| GET | `/api/v1/admin/accounts/:accountId/purge-preview` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.purgePreview` |
 | POST | `/api/v1/admin/accounts/:accountId/reactivate` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.reactivate` |
 | GET | `/api/v1/admin/accounts/:accountId/sessions` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.sessions` |
 | POST | `/api/v1/admin/accounts/:accountId/sessions/:sessionId/revoke` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.revokeSession` |

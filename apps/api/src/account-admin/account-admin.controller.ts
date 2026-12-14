@@ -1,4 +1,4 @@
-import { Body, Controller, createParamDecorator, ExecutionContext, Get, HttpCode, Param, Post, Query, UseFilters } from '@nestjs/common';
+import { Body, Controller, createParamDecorator, ExecutionContext, Get, Header, HttpCode, Param, Post, Query, UseFilters } from '@nestjs/common';
 import { CurrentActor } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { AuthError, AuthErrorCode } from '../platform/auth/auth.errors';
@@ -109,5 +109,26 @@ export class AccountAdminController {
   @HttpCode(200)
   reactivate(@CurrentActor() actor: Actor, @Param('accountId') accountId: string, @Body() body: { reason?: unknown }) {
     return this.accounts.reactivate(actor, accountId, body ?? {});
+  }
+
+  /** PD-72: what "Delete account completely" would remove, and what stops it. Nothing is changed. */
+  @Requires('accounts.administer')
+  @Get(':accountId/purge-preview')
+  @Header('Cache-Control', 'no-store')
+  purgePreview(@CurrentActor() actor: Actor, @Param('accountId') accountId: string) {
+    return this.accounts.purgePreview(actor, accountId);
+  }
+
+  /** PD-72. Body: `{ reason, confirmName }`: the person's name, typed. One audit line. */
+  @Requires('accounts.administer')
+  @Post(':accountId/purge')
+  @HttpCode(200)
+  purge(
+    @CurrentActor() actor: Actor,
+    @CurrentAccountId() actorAccountId: string,
+    @Param('accountId') accountId: string,
+    @Body() body: { reason?: unknown; confirmName?: unknown },
+  ) {
+    return this.accounts.purge(actor, actorAccountId, accountId, body ?? {});
   }
 }
