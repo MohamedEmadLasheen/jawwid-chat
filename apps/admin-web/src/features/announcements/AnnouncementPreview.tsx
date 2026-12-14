@@ -11,11 +11,14 @@ import { A } from './copy'
  */
 export function AnnouncementPreview({ title, body }: { title: Bilingual; body: Bilingual }) {
   const tx = useText()
+  const arOn = Boolean(title.ar.trim() || body.ar.trim())
+  const enOn = Boolean(title.en.trim() || body.en.trim())
   return (
     <section className="ann-preview" aria-label={tx(A.previewTitle)}>
       <h3 className="ann-preview__heading">{tx(A.previewTitle)}</h3>
-      <PreviewLang lang="ar" label={tx(A.langAr)} title={title.ar} body={body.ar} />
-      <PreviewLang lang="en" label={tx(A.langEn)} title={title.en} body={body.en} />
+      {(arOn || !enOn) && <PreviewLang lang="ar" label={tx(A.langAr)} title={title.ar} body={body.ar} />}
+      {enOn && <PreviewLang lang="en" label={tx(A.langEn)} title={title.en} body={body.en} />}
+      {arOn !== enOn && <p className="field__hint">{tx(A.previewOneLanguage)}</p>}
     </section>
   )
 }

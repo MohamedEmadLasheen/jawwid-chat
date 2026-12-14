@@ -42,11 +42,13 @@ Audited (`announcement.sent`).
 
 ## Message object (`message`)
 ```
-{ title: { ar: string, en: string },   // 1..80 chars each, both required
-  body:  { ar: string, en: string },   // 1..300 chars each, both required
+{ title: { ar?: string, en?: string },   // up to 80 chars each
+  body:  { ar?: string, en?: string },   // up to 300 chars each
+  // Arabic only, English only, or both. A language is written whole (title AND body) or left out; at least one is written.
+  // One language: everyone gets it. Both: each person gets their app language (Arabic when unknown).
   link?: { kind: 'none' | 'open_payments' | 'view_lesson' | 'open_stories' | 'open_calls' } }  // typed screen kind, NEVER a URL
 ```
-Each recipient gets the language of their device/account locale, falling back to Arabic. `link.kind` maps to an existing
+A stored campaign returns both keys, with '' for a language left out. Test send follows the same rule. `link.kind` maps to an existing
 `ActionKind`; `none` is a plain announcement. Unknown kind -> 400 `ANNOUNCEMENT_MESSAGE_INVALID`.
 
 ## Campaign

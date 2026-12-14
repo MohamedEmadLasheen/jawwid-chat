@@ -22,7 +22,7 @@ export function CampaignHistory() {
   const query = useCampaigns()
   const [openId, setOpenId] = useState<string | null>(null)
   const list = query.data ?? []
-  const pick = (m: Campaign['message']) => westernDigits(m.title[locale === 'ar' ? 'ar' : 'en'])
+  const pick = (m: Campaign['message']) => westernDigits(m.title[locale === 'ar' ? 'ar' : 'en'] || m.title.ar || m.title.en)
 
   return (
     <div className="ann-history">
@@ -90,14 +90,18 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
             </p>
             <p className="ann-card__meta">{tx(A.opens)}: {tx(LINK_LABEL[c.linkKind])}</p>
             <div className="ann-detail__msgs">
-              <div lang="ar" dir="rtl">
-                <strong>{westernDigits(c.message.title.ar)}</strong>
-                <p>{westernDigits(c.message.body.ar)}</p>
-              </div>
-              <div lang="en" dir="ltr">
-                <strong>{westernDigits(c.message.title.en)}</strong>
-                <p>{westernDigits(c.message.body.en)}</p>
-              </div>
+              {(c.message.title.ar || c.message.body.ar) && (
+                <div lang="ar" dir="rtl">
+                  <strong>{westernDigits(c.message.title.ar)}</strong>
+                  <p>{westernDigits(c.message.body.ar)}</p>
+                </div>
+              )}
+              {(c.message.title.en || c.message.body.en) && (
+                <div lang="en" dir="ltr">
+                  <strong>{westernDigits(c.message.title.en)}</strong>
+                  <p>{westernDigits(c.message.body.en)}</p>
+                </div>
+              )}
             </div>
             <dl className="ann-card__counts">
               <Count label={tx(A.cTargeted)} value={number(c.counts.targeted)} />

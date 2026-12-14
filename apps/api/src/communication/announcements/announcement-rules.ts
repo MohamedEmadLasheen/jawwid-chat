@@ -29,21 +29,28 @@ export interface AnnouncementMessage {
 const badMessage = (why: string) => new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, `message: ${why}`, 400);
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-function bothLanguages(raw: unknown, field: 'title' | 'body', max: number): { ar: string; en: string } {
-  if (!isObject(raw)) throw badMessage(`"${field}" needs both ar and en`);
+type Lang = 'ar' | 'en';
+
+/** One field in both languages; a language may be left out (absent, null or blank = not written). */
+function fieldTexts(raw: unknown, field: 'title' | 'body', max: number): { ar: string; en: string } {
+  if (raw === undefined || raw === null) return { ar: '', en: '' };
+  if (!isObject(raw)) throw badMessage(`"${field}" must be an object with ar and/or en`);
   for (const k of Object.keys(raw)) if (k !== 'ar' && k !== 'en') throw badMessage(`"${field}" has an unknown language "${k}"`);
   const out = { ar: '', en: '' };
   for (const lang of ['ar', 'en'] as const) {
     const v = raw[lang];
-    if (typeof v !== 'string') throw badMessage(`"${field}.${lang}" is required`);
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') throw badMessage(`"${field}.${lang}" must be text`);
     const text = v.trim();
-    const length = [...text].length;
-    if (length < 1) throw badMessage(`"${field}.${lang}" is required`);
-    if (length > max) throw badMessage(`"${field}.${lang}" is at most ${max} characters`);
+    if ([...text].length > max) throw badMessage(`"${field}.${lang}" is at most ${max} characters`);
     out[lang] = text;
   }
   return out;
 }
+
+/** True when this language has any text. */
+export const isWritten = (message: Pick<AnnouncementMessage, 'title' | 'body'>, lang: Lang): boolean =>
+  message.title[lang].length > 0 || message.body[lang].length > 0;
 
 export function parseMessage(raw: unknown): AnnouncementMessage {
   if (!isObject(raw)) throw badMessage('a message object is required');
@@ -56,7 +63,17 @@ export function parseMessage(raw: unknown): AnnouncementMessage {
     if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(LINK_KINDS, kind)) throw badMessage('unknown link kind');
     linkKind = kind as AnnouncementLinkKind;
   }
-  return { title: bothLanguages(raw.title, 'title', TITLE_MAX), body: bothLanguages(raw.body, 'body', BODY_MAX), linkKind };
+  const message: AnnouncementMessage = { title: fieldTexts(raw.title, 'title', TITLE_MAX), body: fieldTexts(raw.body, 'body', BODY_MAX), linkKind };
+  // A language is written whole (title and body) or left out; at least one is written.
+  let written = 0;
+  for (const lang of ['ar', 'en'] as const) {
+    if (!isWritten(message, lang)) continue;
+    written += 1;
+    if (!message.title[lang]) throw badMessage(`"title.${lang}" is required when ${lang} is written`);
+    if (!message.body[lang]) throw badMessage(`"body.${lang}" is required when ${lang} is written`);
+  }
+  if (written === 0) throw badMessage('write the message in Arabic, English or both');
+  return message;
 }
 
 /** The Stories segment filter, with this feature's error code. Exactly `parseSegmentFilter`'s rules. */
@@ -78,9 +95,13 @@ export function parseIdempotencyKey(raw: unknown): string {
   return raw.trim();
 }
 
-/** The language a recipient is written to: their own, else Arabic (the academy's primary). */
+/**
+ * The language a recipient is written to: their own when the message has it, else the one language it has
+ * (a message in one language goes to everyone in that language). Someone with no known locale gets Arabic first.
+ */
 export function textFor(message: AnnouncementMessage, locale: string | null | undefined): { title: string; body: string } {
-  const lang = locale === 'en' ? 'en' : 'ar';
+  const own: Lang = locale === 'en' ? 'en' : 'ar';
+  const lang: Lang = isWritten(message, own) ? own : own === 'ar' ? 'en' : 'ar';
   return { title: message.title[lang], body: message.body[lang] };
 }
 

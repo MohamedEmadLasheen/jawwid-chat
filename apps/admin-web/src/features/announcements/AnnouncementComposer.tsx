@@ -6,7 +6,7 @@ import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
-import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type LinkKind } from './api'
+import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind } from './api'
 import { A, COUNT_PEOPLE, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
 import { CountPanel } from './CountPanel'
@@ -25,18 +25,32 @@ const EMPTY: Draft = { titleAr: '', titleEn: '', bodyAr: '', bodyEn: '', link: '
 type FieldKey = 'titleAr' | 'titleEn' | 'bodyAr' | 'bodyEn'
 const LIMIT: Record<FieldKey, number> = { titleAr: TITLE_MAX, titleEn: TITLE_MAX, bodyAr: BODY_MAX, bodyEn: BODY_MAX }
 
+type Lang = 'ar' | 'en'
+const FIELDS: Record<Lang, readonly [FieldKey, FieldKey]> = { ar: ['titleAr', 'bodyAr'], en: ['titleEn', 'bodyEn'] }
+
+/** A language is written once either of its two fields has text; then both are needed. */
+function written(d: Draft, lang: Lang): boolean {
+  return FIELDS[lang].some((k) => d[k].trim().length > 0)
+}
+
+/** At least one language must be written; one alone goes to everyone, both go by app language. */
+function noLanguage(d: Draft): boolean {
+  return !written(d, 'ar') && !written(d, 'en')
+}
+
 function problem(d: Draft, key: FieldKey): 'required' | 'long' | null {
   const v = d[key].trim()
-  if (!v) return 'required'
+  const lang: Lang = key.endsWith('Ar') ? 'ar' : 'en'
+  if (!v) return written(d, lang) ? 'required' : null
   return v.length > LIMIT[key] ? 'long' : null
 }
 
 function toMessage(d: Draft): AnnouncementMessage {
-  return {
-    title: { ar: d.titleAr.trim(), en: d.titleEn.trim() },
-    body: { ar: d.bodyAr.trim(), en: d.bodyEn.trim() },
-    link: { kind: d.link },
-  }
+  const title: Partial<Bilingual> = {}
+  const body: Partial<Bilingual> = {}
+  if (written(d, 'ar')) { title.ar = d.titleAr.trim(); body.ar = d.bodyAr.trim() }
+  if (written(d, 'en')) { title.en = d.titleEn.trim(); body.en = d.bodyEn.trim() }
+  return { title, body, link: { kind: d.link } }
 }
 
 /**
@@ -65,7 +79,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const inFlight = useRef(false)
 
-  const messageOk = (['titleAr', 'titleEn', 'bodyAr', 'bodyEn'] as const).every((k) => problem(draft, k) === null)
+  const messageOk = !noLanguage(draft) && (['titleAr', 'titleEn', 'bodyAr', 'bodyEn'] as const).every((k) => problem(draft, k) === null)
   const matched = estimate.data?.matched
   const set = (patch: Partial<Draft>) => {
     setDraft({ ...draft, ...patch })
@@ -133,6 +147,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
 
         <Step n={2} title={tx(A.stepMessage)}>
           <p className="field__hint">{tx(A.languageHint)}</p>
+          {attempted && noLanguage(draft) && <p className="field__error">{tx(A.needOneLanguage)}</p>}
           <div className="ann-langs">
             <LangFields
               lang="ar"
@@ -213,7 +228,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
           }
         >
           <p>
-            {fill(tx(A.confirmBody), {
+            {fill(tx(written(draft, 'ar') && written(draft, 'en') ? A.confirmBody : written(draft, 'ar') ? A.confirmBodyAr : A.confirmBodyEn), {
               people: plural(COUNT_PEOPLE, estimate.data.matched),
               push: plural(COUNT_PEOPLE, estimate.data.willReceive),
             })}
