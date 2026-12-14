@@ -16,6 +16,11 @@ import {
   parseAudience,
   parseIdempotencyKey,
   parseMessage,
+  parseSavedName,
+  parseSegmentCreate,
+  parseSegmentUpdate,
+  parseTemplateCreate,
+  parseTemplateUpdate,
   textFor,
 } from '@communication/announcements/announcement-rules';
 import { academicStaff, admin, authzWithOnDuty, financeStaff, manager, parent, teacher } from '../../support/fixtures';
@@ -224,5 +229,56 @@ describe('E. the catalog', () => {
 
   it('every link kind is a typed action kind, never a URL', () => {
     for (const action of Object.values(LINK_KINDS)) expect(action === null || /^[a-z_]+$/.test(action)).toBe(true);
+  });
+});
+
+describe('F. phase 2: payType, saved segments, templates', () => {
+  const T = { who: 'teachers' };
+  it('payType: shift or hourly, teachers only, omitted when absent', () => {
+    expect(parseAudience({ ...T, payType: 'shift' })).toEqual({ who: 'teachers', planMonths: [], children: [], countries: [], payType: 'shift' });
+    expect(parseAudience({ ...T, payType: 'hourly' }).payType).toBe('hourly');
+    expect('payType' in parseAudience(T)).toBe(false);
+    expect('payType' in parseAudience({ ...T, payType: null })).toBe(false);
+    for (const bad of ['full_shift', 'SHIFT', 3, true, {}]) {
+      expect(codeOf(() => parseAudience({ ...T, payType: bad }))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+    }
+    expect(codeOf(() => parseAudience({ who: 'families', payType: 'shift' }))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+    expect(codeOf(() => parseAudience({ who: 'everyone', payType: 'hourly' }))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+    expect(codeOf(() => parseAudience({ ...T, amount: 5 }))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+  });
+
+  it('saved name: trimmed, whitespace collapsed, 1 to 60 characters', () => {
+    expect(parseSavedName('  Egypt   plan 3 ')).toBe('Egypt plan 3');
+    expect(parseSavedName('ا'.repeat(60))).toHaveLength(60);
+    for (const bad of ['', '   ', 'x'.repeat(61), 5, null, undefined]) {
+      expect(codeOf(() => parseSavedName(bad))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+    }
+  });
+
+  it('segment create/update: a name and a valid filter, nothing else', () => {
+    expect(parseSegmentCreate({ name: 'A', audience: { who: 'families', countries: ['EG'] } }).audience.countries).toEqual(['EG']);
+    expect(codeOf(() => parseSegmentCreate({ name: 'A', audience: { who: 'nobody' } }))).toBe(CommErrorCode.ANNOUNCEMENT_AUDIENCE_INVALID);
+    expect(codeOf(() => parseSegmentCreate({ name: 'A', audience: { who: 'families' }, recipients: ['x'] }))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+    expect(codeOf(() => parseSegmentCreate({ audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+    expect(codeOf(() => parseSegmentUpdate({}))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+    expect(parseSegmentUpdate({ name: 'B' })).toEqual({ name: 'B' });
+  });
+
+  it('template: the message rules of parseMessage (one language or both, 80 / 300), name, link kind', () => {
+    const t = parseTemplateCreate({ name: 'Ramadan', message: { title: { ar: 'عنوان' }, body: { ar: 'نص' }, link: { kind: 'open_stories' } } });
+    expect(t.message.linkKind).toBe('open_stories');
+    expect(t.message.title).toEqual({ ar: 'عنوان', en: '' });
+    expect(codeOf(() => parseTemplateCreate({ name: 'x', message: { title: { en: 'a'.repeat(TITLE_MAX + 1) }, body: { en: 'b' } } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseTemplateCreate({ name: 'x', message: { title: { en: 'a' }, body: { en: 'b'.repeat(BODY_MAX + 1) } } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseTemplateCreate({ name: 'x', message: { title: { en: 'a' }, body: {} } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseTemplateCreate({ name: 'x', message: { title: { en: 'a' }, body: { en: 'b' }, link: { kind: 'https://x' } } }))).toBe(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID);
+    expect(codeOf(() => parseTemplateCreate({ name: 'x', message: ok, audience: {} }))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+    expect(codeOf(() => parseTemplateUpdate({}))).toBe(CommErrorCode.ANNOUNCEMENT_SAVED_INVALID);
+  });
+
+  it('the estimate carries unknownPayType only when asked for', () => {
+    const base = { matchedIds: ['a', 'b'], withDevice: new Set(['a']), pushOff: new Set<string>(), families: 0 };
+    expect(countEstimate(base).excluded).toEqual({ noDevice: 1, optedOut: 0 });
+    expect(countEstimate({ ...base, unknownPayType: 3 }).excluded.unknownPayType).toBe(3);
   });
 });

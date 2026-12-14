@@ -21,6 +21,7 @@ import { NotificationInboxService } from '@communication/notifications/notificat
 import { LoggingPushProvider } from '@communication/notifications/push.provider';
 import { CallService } from '@communication/calls/call.service';
 import { StoryService } from '@communication/stories/story.service';
+import { TeacherPayTypesReader } from '../../src/teacher-file/teacher-pay-types.reader';
 import { AnnouncementService } from '@communication/announcements/announcement.service';
 import { TeacherProfileService } from '@communication/teacher-profile/teacher-profile.service';
 import { StoryAudienceResolver } from '@communication/stories/story-audience.resolver';
@@ -123,7 +124,7 @@ export function buildGraph(
   };
   const storySweeper = new StorySweeper(prisma, config, outbox, storage);
   // PD-72: the announcements service over the same pipeline, resolver and audit writer.
-  const announcements = new AnnouncementService(prisma, authz, storyAudience, pipeline, config, identity, audit);
+  const announcements = new AnnouncementService(prisma, authz, storyAudience, pipeline, config, identity, audit, new TeacherPayTypesReader(prisma));
   const teacherProfiles = new TeacherProfileService(prisma, authz, identity, storage, audit, undefined, undefined, contentFilter);
 
   const outboxWorker = new OutboxWorker(prisma, notifications, silentRealtime as never, identity, pipeline);

@@ -65,6 +65,7 @@ import { NotificationInboxController } from './api/notification-inbox.controller
 import { StorageController } from './api/storage.controller';
 import { MediaController } from './api/media.controller';
 import { StoryController } from './api/story.controller';
+import { TeacherPayTypesModule } from '../teacher-file/teacher-pay-types.module';
 import { AnnouncementController } from './api/announcement.controller';
 import { AnnouncementService } from './announcements/announcement.service';
 import { TeacherProfileController } from './api/teacher-profile.controller';
@@ -80,7 +81,7 @@ import { SeatController } from './seats/seat.controller';
   // AuthModule exports AuthService, which RealtimeGateway uses to verify the
   // handshake token. The dependency runs one way only -- platform never imports
   // communication -- so there is no cycle.
-  imports: [PlatformModule, AuthModule],
+  imports: [PlatformModule, AuthModule, TeacherPayTypesModule],
   controllers: [
     ConversationController,
     MentionController,

@@ -28,13 +28,18 @@ Facts and estimate are computed over this same set; no organization-wide number 
 ## Audience object (`audience`)
 ```
 { who: 'families' | 'teachers' | 'everyone',
-  planMonths: (1|3|6|12)[], children: (1|2|3|4)[], countries: string[] /* ISO alpha-2 */ }
+  planMonths: (1|3|6|12)[], children: (1|2|3|4)[], countries: string[] /* ISO alpha-2 */,
+  payType?: 'shift' | 'hourly' }   // phase 2: teachers only, super admin only (see "Teachers pay-type filter")
 ```
-Exactly the Stories `StorySegmentFilter` (validated by `parseSegmentFilter`; plan/children/country narrow `families` only).
+The Stories `StorySegmentFilter` (validated by `parseSegmentFilter`; plan/children/country narrow `families` only) plus the phase-2 `payType`.
+`payType` is omitted when absent (all teachers). With `who` other than `teachers` -> 400 `ANNOUNCEMENT_AUDIENCE_INVALID`; any other value -> 400 the same.
+A supervisor sending `who: teachers` (with or without `payType`) is refused 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN` as before.
 `families` = active family contacts with `can_message`; `teachers` = active, not left; `everyone` = both. Staff are not targets in phase 1.
 
 ## GET /announcements/audience/facts
 Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values, plus `scope: 'org' | 'supervisor'`.
+Super admin only (phase 2): `payTypes: { shift: number, hourly: number, unknown: number }`, COUNTS of the active teachers by their current pay type
+(`shift + hourly + unknown = teachers`). Absent for a supervisor. Audited (`announcement.paytype_read`, purpose `facts`).
 For a supervisor the body also carries `rateLimit: { max, windowHours }` (the configured per-family limit, see below). Everything is over her own families: `families`, `contacts`, `countries`, `plans`, `children` count only them; `teachers` is `0`.
 
 ## POST /announcements/audience/estimate
@@ -45,7 +50,8 @@ Body: `{ audience }` -> 200
   optedIn: number,            // of reachable: announcement push not switched off
   willReceive: number,        // reachable AND optedIn (what a send reaches by push)
   inboxOnly: number,          // matched - willReceive: they still get the in-app entry
-  excluded: { noDevice: number, optedOut: number, unknownCountry?: number, unknownPlan?: number },
+  excluded: { noDevice: number, optedOut: number, unknownCountry?: number, unknownPlan?: number,
+              unknownPayType?: number },   // unknownPayType: only when payType was asked for (teachers with no pay terms in force; excluded)
   families: number,
   rateLimit?: { max: number, windowHours: number },   // supervisor scope only: the configured per-family limit
   skippedRateLimited?: number }   // supervisor scope only: families left out because they are at the per-family limit (see below); 0 when none
@@ -137,3 +143,67 @@ A stored campaign returns both keys, with '' for a language left out. Test send 
 ```
 `pushSent/pushDelivered/pushFailed` are derived from `chat.notification` delivery rows linked to the campaign's items.
 "Delivered" means the push provider accepted it; opened/tapped are phase 6.
+
+# Phase 2 (Notifications center): saved segments, templates, teachers pay-type filter, recipients list
+
+Same auth as above (every route `@Requires('stories.publish')` in front, decided in the service). Every caller who may SEND may use the saved lists:
+the super admin and a supervisor. Everyone else: 403 `COMM.ANNOUNCEMENT_FORBIDDEN`; no token 401. A body never carries a recipient, an actor, a count or a category.
+Announcement category only; nothing here ever emits anything (saving is not sending) and nothing is marketing.
+
+## Visibility rule (saved segments and templates alike)
+| Caller | Sees / changes | `scope` on the item |
+|---|---|---|
+| Super admin | the organization's SHARED list (what any super admin of the organization saved) | `org` |
+| Supervisor | ONLY her own list; private, never visible to the super admin, her department manager, her backup or another supervisor | `own` |
+
+Another owner's item, another organization's item, a malformed id and an id of the other list are all `404 ANNOUNCEMENT_SAVED_NOT_FOUND` (never 403).
+Names: 1 to 60 characters after trimming (runs of spaces collapse), unique per list case-insensitively (409 `ANNOUNCEMENT_SAVED_DUPLICATE`), at most 50 per list (409 `ANNOUNCEMENT_SAVED_LIMIT`).
+Create / update / delete are audited (`announcement.segment_saved|updated|deleted`, `announcement.template_saved|updated|deleted`).
+
+## Saved segments (a filter, never a recipient list and never a count)
+```
+SavedSegment = { id, name, audience /* the Audience object, as validated */, scope: 'org'|'own',
+                 createdBy: { id, name }, createdAt, updatedAt }
+```
+- `GET /announcements/segments` -> 200 `SavedSegment[]` (sorted by name; at most 50, no paging).
+- `POST /announcements/segments` body `{ name, audience }` -> 201 `SavedSegment`. Bad filter 400 `ANNOUNCEMENT_AUDIENCE_INVALID`; unknown field / bad name 400 `ANNOUNCEMENT_SAVED_INVALID`;
+  a supervisor saving `who: teachers|everyone` 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`.
+- `PATCH /announcements/segments/:id` body `{ name?, audience? }` (at least one) -> 200 `SavedSegment`.
+- `DELETE /announcements/segments/:id` -> 200 `{ deleted: true }`.
+
+REUSE with one tap: the client loads `audience` into the builder and calls `POST /announcements/audience/estimate` with it, so the live count is recomputed. The server stores the filter only.
+A supervisor's saved filter is NEVER trusted at use time: estimate / create re-clamp every audience to her families as of now, and refuse a wider one (403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`),
+so a stale or forged saved filter cannot widen her reach.
+
+## Templates (title + text, optional link kind)
+```
+SavedTemplate = { id, name, message: { title: { ar, en }, body: { ar, en }, link: { kind } }, linkKind,
+                  scope: 'org'|'own', createdBy: { id, name }, createdAt, updatedAt }   // '' for a language left out
+```
+- `GET /announcements/templates` -> 200 `SavedTemplate[]`.
+- `POST /announcements/templates` body `{ name, message }` -> 201. `message` is EXACTLY the send `message` object (one language or both, title 80 / body 300, typed link kind): 400 `ANNOUNCEMENT_MESSAGE_INVALID`.
+- `PATCH /announcements/templates/:id` body `{ name?, message? }` (at least one) -> 200 `SavedTemplate`.
+- `DELETE /announcements/templates/:id` -> 200 `{ deleted: true }`.
+
+REUSE: the client loads `message` into the composer (and sends it later with `POST /announcements`).
+
+## Teachers pay-type filter (super admin only)
+`audience: { who: 'teachers', payType: 'shift' | 'hourly' }`. The pay type is the teacher's CURRENT salary type in payroll (the latest pay terms whose effective month has begun in the academy calendar;
+`shift` = fixed monthly salary, `hourly` = per-hour). Teachers with no terms in force (none, or only future-dated) are NOT matched and are reported as `excluded.unknownPayType` in the estimate.
+NARROW AUDITED READ: only the classification (teacher id, `shift`|`hourly`) is read, through `src/teacher-file/teacher-pay-types.reader.ts`; amounts, rates, currency are never selected, so no response, DTO,
+log, audit payload or error can contain a pay figure. Payroll RLS / grants are untouched (no request role gains a grant; the API reads it as it always did). Every request that uses the read writes ONE audit row
+`announcement.paytype_read` (entity `announcement_audience`, `after: { purpose: 'estimate'|'recipients'|'create'|'resume'|'facts', payType, matched, unknownPayType, fields: ['salary_type'] }`, no identities).
+The sent campaign stores the audience with `payType`, so `GET /announcements`, `/:id` and `/log` show it. A supervisor, manager, teacher, parent or any other caller can never use it (403).
+
+## POST /announcements/audience/recipients  (super admin only)
+Body `{ audience, limit?, cursor? }` (`limit` 1..200, default 50; `cursor` = the previous `nextCursor`) -> 201 (a POST, like estimate)
+```
+{ total: number, nextCursor: string | null,
+  entries: [{ id, name, kind: 'teacher' | 'contact' }] }     // sorted by name then id
+```
+Who the audience reaches NOW (the same resolution as a send, before device / opt-out), names and kind only: no pay type, no pay figure, no phone or email, no per-person delivery state.
+Works for any audience (teachers filter, families, everyone). Supervisor: 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`; any other non-sender: 403 `ANNOUNCEMENT_FORBIDDEN`; bad cursor 400 `ANNOUNCEMENT_MESSAGE_INVALID`.
+Uses `payType` -> one `announcement.paytype_read` audit row per request.
+
+## Status codes at a glance
+POST estimate / recipients / segments / templates / announcements / test: 201. GET: 200. PATCH: 200. DELETE: 200 `{ deleted: true }`.

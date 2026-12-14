@@ -173,6 +173,14 @@ export enum CommErrorCode {
   ANNOUNCEMENT_SCOPE_FORBIDDEN = 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN',
   /** Every family a supervisor's announcement reaches already received its limit in the rolling window (429). */
   ANNOUNCEMENT_RATE_LIMITED = 'COMM.ANNOUNCEMENT_RATE_LIMITED',
+  /** A saved segment / template name or body is malformed: name 1 to 60 characters, a valid filter or message (400). */
+  ANNOUNCEMENT_SAVED_INVALID = 'COMM.ANNOUNCEMENT_SAVED_INVALID',
+  /** No such saved segment / template visible to the caller (404; another owner's and another organization's read the same). */
+  ANNOUNCEMENT_SAVED_NOT_FOUND = 'COMM.ANNOUNCEMENT_SAVED_NOT_FOUND',
+  /** The name is already used by one of the caller's saved segments / templates (409, case-insensitive). */
+  ANNOUNCEMENT_SAVED_DUPLICATE = 'COMM.ANNOUNCEMENT_SAVED_DUPLICATE',
+  /** The caller already holds the maximum of saved segments / templates (409). */
+  ANNOUNCEMENT_SAVED_LIMIT = 'COMM.ANNOUNCEMENT_SAVED_LIMIT',
 
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
