@@ -299,7 +299,7 @@ export function SchedulePage() {
                         />
                       )}
                       {state.view === 'week' && win.data && (
-                        <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} />
+                        <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} onLesson={setLesson} />
                       )}
                       {month && summary.data && <MonthView data={summary.data} today={today} onOpenDay={(d, t) => openDay(d, t)} />}
                     </>
