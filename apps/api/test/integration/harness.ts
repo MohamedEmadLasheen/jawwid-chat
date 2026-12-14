@@ -145,6 +145,31 @@ export function buildGraph(
   };
 }
 
+/**
+ * A super admin (the organization owner). Announcement / story broadcasts to teachers, to everyone and to class groups are
+ * the super admin's (owner 2026-12-14): the seeded Operations manager now reaches families only, so a suite that needs
+ * an organization-wide publisher uses this one.
+ */
+export async function seedSuperAdmin(prisma: PrismaService, name = 'sa_seed'): Promise<string> {
+  const id = randomUUID();
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`),
+    prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, $2, 'super_admin', true)`, id, name),
+  ]);
+  return id;
+}
+
+/**
+ * The manager of a department of the given kind ('sales' by default; 'teachers' when the Operations department is already
+ * the seed's). Managers of Sales (or any department other than Operations / Teachers) never send announcements.
+ */
+export async function seedManagerOf(prisma: PrismaService, kind: 'sales' | 'teachers' | 'operations' = 'sales', name = `manager_${kind}`): Promise<string> {
+  const id = randomUUID();
+  await prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, $2, 'manager', true)`, id, name);
+  await prisma.$executeRawUnsafe(`insert into chat.department (id, kind, display_name, manager_id) values (gen_random_uuid(), $1, $1, $2::uuid)`, kind, id);
+  return id;
+}
+
 export interface Scenario {
   ownerId: string;
   otherAdminId: string;

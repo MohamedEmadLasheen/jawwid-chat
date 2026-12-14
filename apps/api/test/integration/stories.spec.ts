@@ -14,7 +14,7 @@
  * working.
  */
 import { randomUUID } from 'node:crypto';
-import { buildGraph, seed, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
+import { buildGraph, seed, seedSuperAdmin, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
 import { CommErrorCode } from '@platform/errors';
 import { StoryAudienceKind, StoryState } from '@communication/contracts/vocab';
 import { CommEvent } from '@communication/contracts/events';
@@ -34,6 +34,8 @@ let otherFamilyId: string;
 let otherFamilyParentId: string;
 /** A contact that exists but may not communicate. */
 let silentContactId: string;
+/** Owner 2026-12-14: org-wide teacher / class-group broadcasts are the super admin's (the Operations manager is families only). */
+let superId: string;
 
 async function publishedStory(
   authorId: string,
@@ -57,6 +59,7 @@ beforeAll(async () => {
   await truncate(prisma);
   s = await seed(prisma);
 
+  superId = await seedSuperAdmin(prisma);
   financeId = randomUUID();
   await prisma.$executeRawUnsafe(
     `insert into chat.staff (id, name, role, is_active) values
@@ -256,7 +259,7 @@ describe('the audience is resolved server-side', () => {
   });
 
   it('all_teachers reaches active teachers only', async () => {
-    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } }))
       .map((r) => r.actorId)
       .sort();
@@ -599,7 +602,7 @@ describe('the viewer list', () => {
   });
 
   it('a teacher may not', async () => {
-    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     await expect(stories.viewers(id, s.teacherId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_CANNOT_PUBLISH,
     });
@@ -875,7 +878,8 @@ describe('a group audience', () => {
          ('${conversationId}'::uuid, 'staff',   '${s.ownerId}'::uuid,  'admin')`,
     );
     try {
-      const id = await publishedStory(s.managerId, [
+      // The super admin: the Operations manager's story reaches the group's families only (owner 2026-12-14).
+      const id = await publishedStory(superId, [
         { kind: StoryAudienceKind.CONVERSATION, refId: conversationId },
       ]);
       const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } }))
@@ -913,7 +917,7 @@ describe('a group audience', () => {
 
 describe('a teacher reader', () => {
   it('sees a story published to all_teachers and records a view', async () => {
-    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+    const id = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     const feed = await stories.feed(s.teacherId);
     expect(feed.map((f) => f.id)).toEqual([id]);
 

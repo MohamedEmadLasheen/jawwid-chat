@@ -191,6 +191,29 @@ describe('D2. the two-mode scope decision (supervisor is a fact read from the da
     expect(authz.announcementSendScope(superAdmin(), true)).toEqual({ allowed: true, scope: 'org' });
   });
 
+  it('owner 2026-12-14: the Operations / Teachers department manager has his own scope, by the stable department kind', () => {
+    expect(authz.announcementSendScope(manager(), false, 'operations')).toEqual({ allowed: true, scope: 'operations_manager' });
+    expect(authz.announcementSendScope(manager(), false, 'teachers')).toEqual({ allowed: true, scope: 'teachers_manager' });
+    // the manager scope wins over a supervisor one (no union)
+    expect(authz.announcementSendScope(manager(), true, 'operations')).toEqual({ allowed: true, scope: 'operations_manager' });
+    expect(authz.announcementSendScope(manager(), true, 'teachers')).toEqual({ allowed: true, scope: 'teachers_manager' });
+  });
+
+  it('a manager of any other department (sales) is refused, even if he supervises', () => {
+    for (const supervises of [false, true]) {
+      const d = authz.announcementSendScope(manager(), supervises, 'sales');
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    }
+  });
+
+  it('a department kind never opens the door for a teacher, a parent, an inactive or org-less actor, or the super admin\'s scope', () => {
+    for (const actor of [teacher(), parent(), { ...manager(), isActive: false }, { ...manager(), organizationId: undefined }]) {
+      expect(authz.announcementSendScope(actor, false, 'operations').allowed).toBe(false);
+    }
+    expect(authz.announcementSendScope(superAdmin(), false, 'teachers')).toEqual({ allowed: true, scope: 'org' });
+  });
+
   it('any staff role that supervises someone is supervisor scope; the same role without learners is refused', () => {
     for (const actor of [admin(), admin('c-1', 'coverage'), manager(), financeStaff(), academicStaff()]) {
       expect(authz.announcementSendScope(actor, true)).toEqual({ allowed: true, scope: 'supervisor' });

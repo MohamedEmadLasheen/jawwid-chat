@@ -45,3 +45,13 @@ export async function managedDepartmentMembers(prisma: PrismaService, managerId:
   const members = await prisma.departmentMember.findMany({ where: { departmentId: dept.id }, select: { staffId: true } });
   return members.map((m) => m.staffId);
 }
+
+/**
+ * The KIND of the department this person manages (chat.department.kind: 'operations' | 'teachers' | 'sales'), or null
+ * when they manage none. The kind is the stable key (a CHECK-constrained column, unique per organization); the display
+ * name is never read. The department's manager is guarded in SQL to be an active staff member with the manager role.
+ */
+export async function managedDepartmentKind(prisma: PrismaService, managerId: string): Promise<string | null> {
+  const dept = await prisma.department.findFirst({ where: { managerId }, select: { kind: true } });
+  return dept ? dept.kind : null;
+}

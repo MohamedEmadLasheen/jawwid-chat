@@ -219,6 +219,14 @@ export interface StoryAnalytics {
  * media retention; if it never ran, no story would outlive its expiry by a
  * single request. That is the difference between expiration and cleanup.
  */
+/**
+ * Set only by server code, never from a request body: the certificate flow publishes a Story whose audience its CATEGORY
+ * fixes (for example all teachers), whoever the requester is (see StoryAudienceResolver `certificateStory`).
+ */
+export interface TrustedStoryCaller {
+  certificate?: boolean;
+}
+
 @Injectable()
 export class StoryService {
   constructor(
@@ -321,7 +329,7 @@ export class StoryService {
    * would mean a story drafted on Monday and published on Thursday goes to
    * Monday's families.
    */
-  async create(actorId: string, input: CreateStoryInput): Promise<StoryAdminItem> {
+  async create(actorId: string, input: CreateStoryInput, trusted: TrustedStoryCaller = {}): Promise<StoryAdminItem> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
 
@@ -386,7 +394,7 @@ export class StoryService {
 
     // Resolved here purely to VALIDATE the clauses against the author's scope.
     // The result is discarded; publish() resolves again for real.
-    await this.audience.resolve(actor, input.audiences);
+    await this.audience.resolve(actor, input.audiences, trusted.certificate ? { certificateStory: true } : {});
 
     // The media key is a NAME, not a capability (design R7): only a `stories/`
     // key Stories itself issued to this publisher, not yet used by a story.
@@ -490,7 +498,7 @@ export class StoryService {
    * A story published now has NO expiry (owner rule, 2026-10-17): it is
    * readable until a publisher deletes it.
    */
-  async publish(storyId: string, actorId: string): Promise<StoryAdminItem> {
+  async publish(storyId: string, actorId: string, trusted: TrustedStoryCaller = {}): Promise<StoryAdminItem> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
 
@@ -524,6 +532,7 @@ export class StoryService {
     const resolved = await this.audience.resolve(
       actor,
       story.audiences.map((a) => ({ kind: a.kind, refId: a.refId, filter: a.filter })),
+      trusted.certificate ? { certificateStory: true } : {},
     );
     const { kept: recipients } = await this.applyReplyScope(actor, resolved.recipients, story.ctaKind);
     if (recipients.length === 0) {
@@ -1020,7 +1029,10 @@ export class StoryService {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
     // A supervisor sees the shape of HER families only (the same clamp the resolver applies to her audience).
-    const mine = await this.audience.supervisorScopeOf(actor);
+    const reach = await this.audience.reachOf(actor);
+    if (reach === 'teachers') return this.audience.facts(actor.organizationId!, undefined, 'teachers');
+    if (reach === 'operations') return this.audience.facts(actor.organizationId!, undefined, 'families');
+    const mine = reach === 'supervisor' ? await this.audience.supervisorScopeOf(actor, true) : null;
     return this.audience.facts(actor.organizationId!, mine ? [...mine] : undefined);
   }
 

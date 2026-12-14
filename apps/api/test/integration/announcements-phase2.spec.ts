@@ -11,7 +11,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CommError, CommErrorCode } from '@platform/errors';
-import { buildGraph, seed, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
+import { buildGraph, seed, seedManagerOf, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
 
 jest.setTimeout(180_000);
 
@@ -177,7 +177,9 @@ describe('A. saved segments', () => {
   });
 
   it('who may use it at all: a supervisor and the super admin; not a manager, teacher, parent or supervisor-less admin', async () => {
-    for (const who of [s.managerId, s.teacherId, s.parentId]) {
+    // A Sales manager (owner 2026-12-14: only the Operations / Teachers managers send) is refused like a teacher or parent.
+    const salesManager = await seedManagerOf(prisma, 'sales');
+    for (const who of [salesManager, s.teacherId, s.parentId]) {
       expect(await codeOf(announcements.listSegments(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.createSegment(who, { name: 'x', audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.listTemplates(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
@@ -323,7 +325,7 @@ describe('D. the teachers pay-type filter', () => {
       expect(await codeOf(announcements.create(who, { audience: { who: 'teachers', payType: 'shift' }, message: message(), idempotencyKey: key() }))).toBe(CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN);
       expect(await codeOf(announcements.recipients(who, { audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN);
     }
-    for (const who of [s.managerId, s.teacherId, s.parentId]) {
+    for (const who of [await seedManagerOf(prisma, 'sales'), s.teacherId, s.parentId]) {
       expect(await codeOf(announcements.estimate(who, { audience: { who: 'teachers', payType: 'shift' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.recipients(who, { audience: { who: 'teachers' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
     }

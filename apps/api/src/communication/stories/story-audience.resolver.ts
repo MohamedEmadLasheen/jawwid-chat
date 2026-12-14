@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
 import type { Actor } from '../../platform/types';
-import { isPrimarySupervisor, supervisedFamilyIds } from '../../platform/supervisor-scope';
+import { isPrimarySupervisor, managedDepartmentKind, supervisedFamilyIds } from '../../platform/supervisor-scope';
 import {
   ActorKind,
   ConversationType,
@@ -110,6 +110,18 @@ export interface StoryAudienceFacts {
   noChildren: number;
 }
 
+/**
+ * How far an author's audience may reach (owner decisions 2026-12-14, PD-72).
+ *  - `org`: the super admin, and every actor this rule does not narrow (a manager of another department such as sales,
+ *    which keeps today's behaviour; non-staff never publish).
+ *  - `supervisor`: her own students' families only.
+ *  - `operations`: the Operations department manager: families only (never teachers), whole organization.
+ *  - `teachers`: the Teachers department manager: teachers only (never families), whole organization.
+ *  - `targeted`: any other staff member with no learners: NO broadcast clause (all_families, all_teachers, segment);
+ *    the targeted clauses within her reach (family, contact, conversation, teacher) stay.
+ */
+export type AuthorReach = 'org' | 'supervisor' | 'operations' | 'teachers' | 'targeted';
+
 export interface ResolvedRecipient {
   actorId: string;
   actorKind: string;
@@ -181,7 +193,7 @@ export class StoryAudienceResolver {
   async resolve(
     author: Actor,
     clauses: AudienceClause[],
-    opts: { forceSupervisorScope?: boolean } = {},
+    opts: { forceSupervisorScope?: boolean; forceReach?: AuthorReach; certificateStory?: boolean } = {},
   ): Promise<ResolvedAudience> {
     if (clauses.length === 0) {
       throw new CommError(
@@ -202,10 +214,14 @@ export class StoryAudienceResolver {
     const familyIds = new Set<string>();
 
     // A supervisor addresses only her own students' families (owner 2026-12-14): see `supervisorScopeOf`.
-    const mine = await this.supervisorScopeOf(author, opts.forceSupervisorScope === true);
+    let reach = opts.forceReach ?? (opts.forceSupervisorScope ? 'supervisor' : await this.reachOf(author));
+    // A certificate Story (server-set, never from a request) keeps its category-fixed audience for every publisher the
+    // new broadcast rule would narrow (a no-learner admin, a department manager); a supervisor stays clamped.
+    if (opts.certificateStory && (reach === 'targeted' || reach === 'operations' || reach === 'teachers')) reach = 'org';
+    const mine = reach === 'supervisor' ? await this.supervisorScopeOf(author, true) : null;
 
     for (const clause of clauses) {
-      const matched = await this.resolveClause(author, clause, mine);
+      const matched = await this.resolveClause(author, clause, mine, reach);
       for (const r of matched.recipients) {
         if (!byActor.has(r.actorId)) byActor.set(r.actorId, r);
       }
@@ -213,6 +229,22 @@ export class StoryAudienceResolver {
     }
 
     return { recipients: [...byActor.values()], familyCount: familyIds.size };
+  }
+
+  /**
+   * The reach of an author's stories. Precedence: super admin, then a department manager (Operations / Teachers), then a
+   * supervisor, then everyone else (targeted clauses only). A manager is never a department member, and only a primary
+   * supervisor of the Operations department can hold learners, so the manager-and-supervisor overlap does not occur in
+   * practice; the manager scope wins if it ever did. Non-staff and the super admin: `org` (unchanged).
+   */
+  async reachOf(author: Actor): Promise<AuthorReach> {
+    if (author.kind !== ActorKind.STAFF || author.staffRole === 'super_admin') return 'org';
+    const dept = await managedDepartmentKind(this.prisma, author.actorId);
+    if (dept === 'operations') return 'operations';
+    if (dept === 'teachers') return 'teachers';
+    // A manager of any other department (sales): today's behaviour, unchanged (flagged for the owner).
+    if (dept !== null) return 'org';
+    return (await isPrimarySupervisor(this.prisma, author.actorId)) ? 'supervisor' : 'targeted';
   }
 
   /**
@@ -227,7 +259,7 @@ export class StoryAudienceResolver {
   async supervisorScopeOf(author: Actor, force = false): Promise<Set<string> | null> {
     if (author.kind !== ActorKind.STAFF) return null;
     if (author.staffRole === 'super_admin') return null;
-    if (!force && !(await isPrimarySupervisor(this.prisma, author.actorId))) return null;
+    if (!force && (await this.reachOf(author)) !== 'supervisor') return null;
     return new Set(await supervisedFamilyIds(this.prisma, author.actorId));
   }
 
@@ -235,7 +267,18 @@ export class StoryAudienceResolver {
    * The shape of one organization's audience for the targeting controls: counts only (Stories and Announcements).
    * `onlyFamilies` narrows it to those families (a supervisor's own): no teachers, no other family's numbers.
    */
-  async facts(org: string, onlyFamilies?: readonly string[]): Promise<StoryAudienceFacts> {
+  async facts(org: string, onlyFamilies?: readonly string[], audience: 'all' | 'families' | 'teachers' = 'all'): Promise<StoryAudienceFacts> {
+    // A department manager sees the numbers of HIS audience only: the Operations manager no teacher count, the Teachers
+    // manager no family number at all.
+    if (audience === 'teachers') {
+      return {
+        families: 0, contacts: 0,
+        teachers: await this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
+        countries: [], plans: SUBSCRIPTION_PLAN_MONTHS.map((months) => ({ months, families: 0 })),
+        children: [1, 2, 3, CHILDREN_FOUR_OR_MORE].map((bucket) => ({ bucket, families: 0 })),
+        unknownCountry: 0, unknownPlan: 0, noChildren: 0,
+      };
+    }
     const famWhere = onlyFamilies ? { id: { in: [...onlyFamilies] } } : {};
     const [families, contacts, teachers] = await Promise.all([
       this.prisma.family.findMany({
@@ -245,7 +288,7 @@ export class StoryAudienceResolver {
       this.prisma.contact.count({
         where: { organizationId: org, isActive: true, canMessage: true, ...(onlyFamilies ? { familyId: { in: [...onlyFamilies] } } : {}) },
       }),
-      onlyFamilies ? Promise.resolve(0) : this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
+      onlyFamilies || audience === 'families' ? Promise.resolve(0) : this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
     ]);
 
     const countries = new Map<string, number>();
@@ -320,7 +363,9 @@ export class StoryAudienceResolver {
     author: Actor,
     clause: AudienceClause,
     mine: Set<string> | null,
+    reach: AuthorReach = 'org',
   ): Promise<{ recipients: ResolvedRecipient[]; familyIds: string[] }> {
+    this.assertClauseInReach(clause, reach);
     // Every query below is filtered by the author's own organization. It is the
     // outermost scope and is applied even for the clauses that look global:
     // `all_families` means every family in THIS academy.
@@ -371,7 +416,7 @@ export class StoryAudienceResolver {
           where: { id: clause.refId!, ...(org ? { organizationId: org } : {}) },
           select: { id: true },
         });
-        if (!family || !(await this.mayAddressFamily(author, family.id, mine))) throw this.outOfScope('family', clause.refId!);
+        if (!family || !(await this.mayAddressFamily(author, family.id, mine, reach))) throw this.outOfScope('family', clause.refId!);
         return this.contactsWhere(
           { familyId: family.id, ...(org ? { organizationId: org } : {}) },
           clause.kind,
@@ -408,7 +453,7 @@ export class StoryAudienceResolver {
           },
           select: { id: true, familyId: true },
         });
-        if (!contact || !(await this.mayAddressFamily(author, contact.familyId, mine))) throw this.outOfScope('contact', clause.refId!);
+        if (!contact || !(await this.mayAddressFamily(author, contact.familyId, mine, reach))) throw this.outOfScope('contact', clause.refId!);
         return {
           recipients: [
             {
@@ -439,9 +484,11 @@ export class StoryAudienceResolver {
         // A student group is one family's; a class group names none and is unchanged.
         if (
           !conversation ||
-          (conversation.familyId && !(await this.mayAddressFamily(author, conversation.familyId, mine))) ||
+          (conversation.familyId && !(await this.mayAddressFamily(author, conversation.familyId, mine, reach))) ||
           // A supervisor addresses one of her students' families: a class group (no family) is not hers.
-          (mine && !conversation.familyId)
+          (mine && !conversation.familyId) ||
+          // The Operations manager addresses families only: a class group (teachers inside) is not his.
+          (reach === 'operations' && !conversation.familyId)
         ) {
           throw this.outOfScope('conversation', clause.refId!);
         }
@@ -453,7 +500,7 @@ export class StoryAudienceResolver {
             // Staff sit in groups to moderate them; a story is not addressed to
             // the moderators.
             // A supervisor's story reaches the families only, never the teachers sitting in the group.
-            actorKind: { in: mine ? [ActorKind.CONTACT] : [ActorKind.CONTACT, ActorKind.TEACHER] },
+            actorKind: { in: mine || reach === 'operations' ? [ActorKind.CONTACT] : [ActorKind.CONTACT, ActorKind.TEACHER] },
           },
           select: { actorId: true, actorKind: true },
         });
@@ -486,9 +533,34 @@ export class StoryAudienceResolver {
    * May this author single out this family? A supervisor (`mine` set): only a family that has a learner assigned to
    * her. Everyone else: the ADMIN-003 staff reach.
    */
-  private async mayAddressFamily(author: Actor, familyId: string, mine: Set<string> | null): Promise<boolean> {
+  private async mayAddressFamily(author: Actor, familyId: string, mine: Set<string> | null, reach: AuthorReach = 'org'): Promise<boolean> {
     if (mine) return mine.has(familyId);
+    // The Operations manager addresses every family of his organization (the family was already found in it).
+    if (reach === 'operations') return true;
     return this.reaches(author, familyId);
+  }
+
+  /**
+   * The owner's audience rules for department managers and for staff with no learners (see AuthorReach). Refused loudly
+   * (400 STORY_AUDIENCE_INVALID), before anything is resolved.
+   */
+  private assertClauseInReach(clause: AudienceClause, reach: AuthorReach): void {
+    const bad = (why: string) => new CommError(CommErrorCode.STORY_AUDIENCE_INVALID, why, 400);
+    const k = clause.kind;
+    const filterWho = k === StoryAudienceKind.SEGMENT ? parseSegmentFilter(clause.filter).who : null;
+    if (reach === 'targeted') {
+      if (k === StoryAudienceKind.ALL_FAMILIES || k === StoryAudienceKind.ALL_TEACHERS || k === StoryAudienceKind.SEGMENT) {
+        throw bad('only the super admin, the Operations manager, the Teachers manager or a supervisor may address everyone; name a family, contact or group instead');
+      }
+    } else if (reach === 'operations') {
+      if (k === StoryAudienceKind.ALL_TEACHERS || k === StoryAudienceKind.TEACHER || (filterWho !== null && filterWho !== 'families')) {
+        throw bad('the Operations manager addresses families only, not teachers');
+      }
+    } else if (reach === 'teachers') {
+      const teachersOnly =
+        k === StoryAudienceKind.ALL_TEACHERS || k === StoryAudienceKind.TEACHER || (filterWho === 'teachers');
+      if (!teachersOnly) throw bad('the Teachers manager addresses teachers only, not families');
+    }
   }
 
   private scopeRefusal(what: string): CommError {

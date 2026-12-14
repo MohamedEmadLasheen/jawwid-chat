@@ -4,16 +4,35 @@ Base: Admin Web API, same auth as `/stories`. All bodies JSON. The client never 
 
 ## Who may do what (decided server-side on every route, `AuthorizationService.announcementSendScope` / `announcementReadScope`)
 
-| Caller | Send (facts, estimate, test, create) | Read (list, one, log, log/senders) |
+Owner decision 2026-12-14 (amended): department managers send too. Send scope (`scope` in facts and in the `announcement.sent` audit row):
+
+| Caller | Send (facts, estimate, test, create, saved segments / templates) | Read (list, one, log, log/senders) |
 |---|---|---|
-| Super admin | yes, scope `org` (whole organization, unchanged) | all senders (`scope: "org"`) |
-| **Supervisor**: any active staff member with at least one learner in `chat.learner_supervision` (`supervisor_id`), whatever their staff role | yes, scope `supervisor` (see below) | her own sends only (`scope: "own"`) |
-| Department manager (`chat.department.manager_id`) | **no** (403 `COMM.ANNOUNCEMENT_FORBIDDEN`) | the sends of the supervisors in HIS department only (`scope: "department"`) |
-| Backup supervisor, supervisor-less admin/coverage, teacher, parent, finance/technical/academic | no (403) | no (403) |
+| Super admin | yes, `scope: "org"` (anyone, unchanged) | all senders (`scope: "org"`) |
+| **Operations manager** (`chat.department.manager_id` of the department with `kind = 'operations'`) | yes, `scope: "operations_manager"`: **families only**, the whole organization | his OWN sends plus his department members' (`scope: "department"`) |
+| **Teachers manager** (department `kind = 'teachers'`) | yes, `scope: "teachers_manager"`: **teachers only**, the whole organization | his OWN sends plus his department members' (`scope: "department"`) |
+| Manager of any other department (Sales, ...) | **no** (403 `COMM.ANNOUNCEMENT_FORBIDDEN`) | his department members' sends and his own (`scope: "department"`, unchanged: read only) |
+| **Supervisor**: any active staff member with at least one learner in `chat.learner_supervision` (`supervisor_id`), whatever their staff role | yes, `scope: "supervisor"` (own families only, unchanged) | her own sends only (`scope: "own"`) |
+| Backup supervisor, admin / coverage with no learners, teacher, parent, finance / technical / academic | no (403) | no (403) |
 | No token | 401 | 401 |
 
-`@Requires('stories.publish')` is only the staff permission layer in front (every family-facing staff role holds it, so no supervisor
-is locked out; no new permission key). Role never decides: a supervisor is a fact read from the database.
+`@Requires('stories.publish')` is only the staff permission layer in front (no new permission key). A supervisor is a fact read from the database.
+
+### How a department manager is identified (decision)
+By the **department kind**, the stable CHECK-constrained key of `chat.department` (`'operations' | 'teachers' | 'sales'`, unique per organization), joined through `chat.department.manager_id`
+(`managedDepartmentKind` in `platform/supervisor-scope.ts`). Never by a display name or a staff-role label. SQL already guarantees a manager is an active staff member with the `manager` role and runs at most one department.
+Precedence: a manager scope WINS over a supervisor scope (never a union); in practice the two do not overlap (a manager is never a department member, and only an Operations supervisor holds learners). A manager of Sales (or any other kind) is refused even if he somehow held learners.
+
+### Manager clamp rules (every send route: facts, estimate, recipients, test, create, resume, saved segments / templates)
+- **Operations manager:** `who` must be `families` (otherwise 403 `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN`). Plan / children / country filters allowed (they narrow inside all families). No `payType` (403 scope forbidden).
+- **Teachers manager:** `who` must be `teachers` (families / everyone -> 403 `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN`). The shift / hourly `payType` filter is **refused (403 scope forbidden)**: it needs the audited pay read approved for the super admin only. No `announcement.paytype_read` row is ever written for a manager.
+- Both: announcement category only (never marketing), no approval step, no `recipients` list (`POST /announcements/audience/recipients` stays super admin only: 403 scope forbidden), test send reaches only the sender.
+- **Facts** return only the manager's audience: Operations manager `{ scope: "operations_manager", families, contacts, countries, plans, children, ..., teachers: 0 }` (no pay types, no `rateLimit`); Teachers manager `{ scope: "teachers_manager", teachers: N, families: 0, contacts: 0, countries: [], ... }` (no `payTypes`). No org-wide cross numbers.
+- **Per-family rate limit does NOT apply to managers** (like the super admin): a manager send reaches every family and `skippedRateLimited` / `rateLimit` are absent. Risk, accepted and documented: an Operations manager can send many announcements to all families in a row (each is logged with him as the sender and audited). His sends are NOT counted against the supervisors' per-family allowance (the limit query excludes campaigns created by any department manager), so a manager's blast cannot lock supervisors out.
+- **Resume** (a repeated key of a campaign still `sending`) re-resolves under the creator's CURRENT scope: a manager creator resumes under his manager scope; an audience that no longer fits his scope, or a creator who is no longer Operations / Teachers manager (e.g. moved), delivers nothing more and the campaign is finished with what was sent.
+- **Idempotency key:** for every non-super-admin sender (supervisor or manager) a key already used by another sender -> 400 `COMM.ANNOUNCEMENT_KEY_INVALID`.
+- **Saved segments / templates:** a manager's are private to him (`scope: "own"`, exactly like a supervisor's; the super admin's shared list never shows them and vice versa; another manager's id is 404 `ANNOUNCEMENT_SAVED_NOT_FOUND`). A saved filter is never trusted: it is re-clamped to the manager's audience at save, estimate and create (a stored `everyone` filter used by the Operations manager -> 403 scope forbidden).
+- **Log scope for a manager** (`GET /announcements`, `/:id`, `/log`, `/log/senders`, `scope: "department"`): his OWN sends (announcements and stories) plus those of the members of his department (`chat.department_member`); `senderId` must be inside that set (else 404). The senders list includes himself. Another department's sends are 404 / absent. The super admin sees all senders (`scope: "org"`).
 
 ### Supervisor scope: how a supervisor's students are defined
 A supervisor's families are the families having at least one learner whose `chat.learner_supervision.supervisor_id` is HER (the PRIMARY
@@ -37,8 +56,8 @@ A supervisor sending `who: teachers` (with or without `payType`) is refused 403 
 `families` = active family contacts with `can_message`; `teachers` = active, not left; `everyone` = both. Staff are not targets in phase 1.
 
 ## GET /announcements/audience/facts
-Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values, plus `scope: 'org' | 'supervisor'`.
-Super admin only (phase 2): `payTypes: { shift: number, hourly: number, unknown: number }`, COUNTS of the active teachers by their current pay type
+Same shape as `GET /stories/audience/facts` (countries, plans, child counts available) so the builder can offer real values, plus `scope: 'org' | 'supervisor' | 'operations_manager' | 'teachers_manager'`.
+Super admin only (phase 2; absent for a manager): `payTypes: { shift: number, hourly: number, unknown: number }`, COUNTS of the active teachers by their current pay type
 (`shift + hourly + unknown = teachers`). Absent for a supervisor. Audited (`announcement.paytype_read`, purpose `facts`).
 For a supervisor the body also carries `rateLimit: { max, windowHours }` (the configured per-family limit, see below). Everything is over her own families: `families`, `contacts`, `countries`, `plans`, `children` count only them; `teachers` is `0`.
 
@@ -82,7 +101,7 @@ Stories are NOT rate limited in this change (no per-supervisor daily cap: certif
 
 ## GET /announcements  and  GET /announcements/:id
 `Campaign[]` newest first (paged: `?limit=&cursor=`, next cursor in the `X-Next-Cursor` header), or one. Visibility = the caller's read scope:
-super admin all; department manager only campaigns created by staff of his department; supervisor only her own. A campaign outside the scope is
+super admin all; department manager only campaigns created by himself or by staff of his department; supervisor only her own. A campaign outside the scope is
 `404 ANNOUNCEMENT_NOT_FOUND` (never 403), for both the list (absent) and `:id`.
 
 ## GET /announcements/log  (the sent log: announcements AND published stories)
@@ -122,7 +141,21 @@ READS: for a supervisor, `GET /stories` (publisher list), `GET /stories/:id`, `/
 A supervisor posting a story (`POST /stories`, `POST /stories/:id/publish`) addresses her own families only: `all_families`, `assigned_families` and a `families` segment
 resolve to exactly her families; `all_teachers`, `teacher`, a `teachers`/`everyone` segment and a class group are refused (400 `COMM.STORY_AUDIENCE_INVALID`); a `family`,
 `contact` or student-group clause must be one of her families (a backup's or manager's reach does not count). `GET /stories/audience/facts` is clamped to her families too.
-`assigned_families` is now `chat.learner_supervision` (it still read the legacy `chat.family.owner_id`). Super admin, managers and every non-supervisor keep today's behaviour.
+`assigned_families` is now `chat.learner_supervision` (it still read the legacy `chat.family.owner_id`). The super admin keeps today's behaviour.
+
+### Story audiences by role (owner 2026-12-14, amended; `StoryAudienceResolver.reachOf`, refusals are 400 `COMM.STORY_AUDIENCE_INVALID`, before anything resolves)
+Who may publish at all is unchanged (`canPublishStory`: the family-facing staff roles and the super admin). What each may address:
+
+| Author | Allowed clauses | Refused |
+|---|---|---|
+| Super admin | everything (unchanged) | |
+| **Operations manager** | `all_families`, `assigned_families` (empty), `segment` with `who: families` (plan / children / country), `family` / `contact` (any family of the organization), a **student group** (families' members only) | `all_teachers`, `teacher`, `segment` `teachers` / `everyone`, class groups |
+| **Teachers manager** | `all_teachers`, `teacher`, `segment` with `who: teachers` | everything that reaches a family: `all_families`, `assigned_families`, `segment` families / everyone, `family`, `contact`, any `conversation` |
+| Supervisor | her own families only (unchanged, see above) | |
+| Any other staff member with no learners (admin / coverage with no `learner_supervision` rows, backup) | **NO broadcast**: `all_families`, `all_teachers` and every `segment` are refused. Targeted clauses stay: `family`, `contact`, `conversation`, `teacher` that are within her existing reach (`chat.staff_reaches_family`), and `assigned_families` (resolves to nobody) | the broadcast clauses |
+| Manager of another department (Sales) | **unchanged: today's behaviour** (still broadcasts to everyone). FLAGGED FOR THE OWNER: the brief said "no manager role" loses broadcast but did not name the other managers; keeping their behaviour is the safest consistent reading and a one-line change in `reachOf` if the owner wants them narrowed. | |
+
+`GET /stories/audience/facts` follows the same reach: the Operations manager gets `teachers: 0`, the Teachers manager gets zeros for families / contacts and the real teacher count, a supervisor only her families. **Certificate Stories** (`CertificateService.publishStory`, an explicit act whose audience the certificate CATEGORY fixes, e.g. all teachers) are server-flagged trusted (`TrustedStoryCaller.certificate`, never read from a request body): they keep that category audience for a no-learner admin and for the Operations / Teachers manager; a supervisor stays clamped. Stories are not rate limited. Every story is audited `story.published` (sender = `published_by`) and appears in the sender's and his department manager's `GET /announcements/log`. Reads of stories (list, open, viewers) are unchanged for managers.
 
 ## Message object (`message`)
 ```
@@ -147,14 +180,14 @@ A stored campaign returns both keys, with '' for a language left out. Test send 
 # Phase 2 (Notifications center): saved segments, templates, teachers pay-type filter, recipients list
 
 Same auth as above (every route `@Requires('stories.publish')` in front, decided in the service). Every caller who may SEND may use the saved lists:
-the super admin and a supervisor. Everyone else: 403 `COMM.ANNOUNCEMENT_FORBIDDEN`; no token 401. A body never carries a recipient, an actor, a count or a category.
+the super admin, a supervisor, the Operations manager and the Teachers manager. Everyone else (incl. other managers): 403 `COMM.ANNOUNCEMENT_FORBIDDEN`; no token 401. A body never carries a recipient, an actor, a count or a category.
 Announcement category only; nothing here ever emits anything (saving is not sending) and nothing is marketing.
 
 ## Visibility rule (saved segments and templates alike)
 | Caller | Sees / changes | `scope` on the item |
 |---|---|---|
 | Super admin | the organization's SHARED list (what any super admin of the organization saved) | `org` |
-| Supervisor | ONLY her own list; private, never visible to the super admin, her department manager, her backup or another supervisor | `own` |
+| Supervisor, Operations manager, Teachers manager | ONLY their own list; private, never visible to the super admin, a department manager, a backup or anyone else | `own` |
 
 Another owner's item, another organization's item, a malformed id and an id of the other list are all `404 ANNOUNCEMENT_SAVED_NOT_FOUND` (never 403).
 Names: 1 to 60 characters after trimming (runs of spaces collapse), unique per list case-insensitively (409 `ANNOUNCEMENT_SAVED_DUPLICATE`), at most 50 per list (409 `ANNOUNCEMENT_SAVED_LIMIT`).
@@ -193,7 +226,7 @@ REUSE: the client loads `message` into the composer (and sends it later with `PO
 NARROW AUDITED READ: only the classification (teacher id, `shift`|`hourly`) is read, through `src/teacher-file/teacher-pay-types.reader.ts`; amounts, rates, currency are never selected, so no response, DTO,
 log, audit payload or error can contain a pay figure. Payroll RLS / grants are untouched (no request role gains a grant; the API reads it as it always did). Every request that uses the read writes ONE audit row
 `announcement.paytype_read` (entity `announcement_audience`, `after: { purpose: 'estimate'|'recipients'|'create'|'resume'|'facts', payType, matched, unknownPayType, fields: ['salary_type'] }`, no identities).
-The sent campaign stores the audience with `payType`, so `GET /announcements`, `/:id` and `/log` show it. A supervisor, manager, teacher, parent or any other caller can never use it (403).
+The sent campaign stores the audience with `payType`, so `GET /announcements`, `/:id` and `/log` show it. A supervisor, a department manager (including the Teachers manager: 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`, no audit row), teacher, parent or any other caller can never use it.
 
 ## POST /announcements/audience/recipients  (super admin only)
 Body `{ audience, limit?, cursor? }` (`limit` 1..200, default 50; `cursor` = the previous `nextCursor`) -> 201 (a POST, like estimate)
@@ -202,7 +235,7 @@ Body `{ audience, limit?, cursor? }` (`limit` 1..200, default 50; `cursor` = the
   entries: [{ id, name, kind: 'teacher' | 'contact' }] }     // sorted by name then id
 ```
 Who the audience reaches NOW (the same resolution as a send, before device / opt-out), names and kind only: no pay type, no pay figure, no phone or email, no per-person delivery state.
-Works for any audience (teachers filter, families, everyone). Supervisor: 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`; any other non-sender: 403 `ANNOUNCEMENT_FORBIDDEN`; bad cursor 400 `ANNOUNCEMENT_MESSAGE_INVALID`.
+Works for any audience (teachers filter, families, everyone). A supervisor or a department manager (Operations / Teachers): 403 `ANNOUNCEMENT_SCOPE_FORBIDDEN`; any other non-sender: 403 `ANNOUNCEMENT_FORBIDDEN`; bad cursor 400 `ANNOUNCEMENT_MESSAGE_INVALID`.
 Uses `payType` -> one `announcement.paytype_read` audit row per request.
 
 ## Status codes at a glance

@@ -18,7 +18,7 @@
  * during this pass or is one edit away from breaking silently.
  */
 import { randomUUID } from 'node:crypto';
-import { buildGraph, seed, truncate, type Scenario } from './harness';
+import { buildGraph, seed, seedSuperAdmin, truncate, type Scenario } from './harness';
 import { CommErrorCode } from '@platform/errors';
 import { StoryAudienceKind, StoryState } from '@communication/contracts/vocab';
 import { CommEvent } from '@communication/contracts/events';
@@ -89,10 +89,15 @@ async function makeTenant(slug: string): Promise<Tenant> {
     `insert into chat.organization (id, slug, display_name)
      values ('${t.orgId}'::uuid, '${slug}', 'Org ${slug}')`,
   );
-  await prisma.$executeRawUnsafe(
-    `insert into chat.staff (id, name, role, is_active, organization_id)
-     values ('${t.staffId}'::uuid, 'admin_${slug}', 'admin', true, '${t.orgId}'::uuid)`,
-  );
+  // Owner 2026-12-14: a plain admin with no learners can no longer broadcast to all families / all teachers, so the
+  // tenant's publisher is its super admin (the organization owner), who keeps the broadcast clauses.
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`),
+    prisma.$executeRawUnsafe(
+      `insert into chat.staff (id, name, role, is_active, organization_id)
+       values ('${t.staffId}'::uuid, 'admin_${slug}', 'super_admin', true, '${t.orgId}'::uuid)`,
+    ),
+  ]);
   await prisma.$executeRawUnsafe(
     `insert into chat.family (id, display_name, owner_id, language, organization_id)
      values ('${t.familyId}'::uuid, 'family_${slug}', '${t.staffId}'::uuid, 'ar', '${t.orgId}'::uuid)`,
@@ -632,7 +637,8 @@ describe('§F all_families / all_teachers mean THIS academy', () => {
        values ('${bTeacher}'::uuid, 'teacher_b', true, '${orgB.orgId}'::uuid)`,
     );
     try {
-      const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+      // Owner 2026-12-14: all_teachers is the super admin's (the Operations manager addresses families only).
+      const id = await publishedStory(await seedSuperAdmin(prisma, 'sa_hard'), [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
       const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } })).map(
         (r) => r.actorId,
       );
