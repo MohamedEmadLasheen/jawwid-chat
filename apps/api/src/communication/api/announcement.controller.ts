@@ -7,9 +7,13 @@ import { Requires } from '../../platform/permissions/route-access';
 import { RequiresLegal } from '../../legal/requires-legal.decorator';
 
 /**
- * PD-72 announcements (Notifications center phase 1). Super admin only: the decision is
- * AuthorizationService.canSendAnnouncement, made in the service on every route (403 COMM.ANNOUNCEMENT_FORBIDDEN).
- * `@Requires` is only the staff permission layer in front of it.
+ * PD-72 announcements. The decision is made in the service on every route, never here (403 COMM.ANNOUNCEMENT_FORBIDDEN):
+ *  - SEND (facts, estimate, test, create): the super admin (whole organization) or a supervisor, i.e. any staff member
+ *    with at least one learner in chat.learner_supervision (her own students' families only). AuthorizationService.
+ *    announcementSendScope.
+ *  - READ (list, one, log, log/senders): the super admin (all), a department manager (his department's supervisors),
+ *    a supervisor (her own). AuthorizationService.announcementReadScope.
+ * `@Requires('stories.publish')` is only the staff permission layer in front of it (every supervisor holds it).
  *
  * What no route accepts: a RECIPIENT or an ACTOR. A caller states an audience filter and a message; the server
  * resolves the people from the caller's own organization, and the caller is always `@ActorId()` (the verified token).
@@ -44,6 +48,30 @@ export class AnnouncementController {
   @Post()
   async create(@ActorId() actorId: string, @Body() body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown }) {
     return this.announcements.create(actorId, body ?? {});
+  }
+
+  /**
+   * The sent log: announcements AND published stories, newest first. Scope derived from the caller (org / department /
+   * own). Query: limit, cursor, senderId (a sender inside the scope), kind=announcement|story.
+   * Body `{ scope, entries, nextCursor }`.
+   */
+  @Requires('stories.publish')
+  @Get('log')
+  async log(
+    @ActorId() actorId: string,
+    @Query('limit') limit: string | undefined,
+    @Query('cursor') cursor: string | undefined,
+    @Query('senderId') senderId: string | undefined,
+    @Query('kind') kind: string | undefined,
+  ) {
+    return this.announcements.sentLog(actorId, { limit, cursor, senderId, kind });
+  }
+
+  /** The filter options of the log: the senders the caller may read. Body `{ scope, senders: [{ id, name }] }`. */
+  @Requires('stories.publish')
+  @Get('log/senders')
+  async logSenders(@ActorId() actorId: string) {
+    return this.announcements.logSenders(actorId);
   }
 
   /** Campaign[] newest first; the next page's cursor is in the X-Next-Cursor header (the body stays the array of the contract). */

@@ -169,6 +169,10 @@ export enum CommErrorCode {
   ANNOUNCEMENT_KEY_INVALID = 'COMM.ANNOUNCEMENT_KEY_INVALID',
   /** No such campaign in the caller's organization (404). */
   ANNOUNCEMENT_NOT_FOUND = 'COMM.ANNOUNCEMENT_NOT_FOUND',
+  /** A supervisor asked for an audience beyond her own students' families: teachers or everyone (403). */
+  ANNOUNCEMENT_SCOPE_FORBIDDEN = 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN',
+  /** Every family a supervisor's announcement reaches already received its limit in the rolling window (429). */
+  ANNOUNCEMENT_RATE_LIMITED = 'COMM.ANNOUNCEMENT_RATE_LIMITED',
 
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */

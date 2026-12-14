@@ -81,6 +81,13 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    */
   'notification.chat.pushes_per_hour': 6,
   /**
+   * Supervisor announcements (owner 2026-12-14): a family receives at most this many announcements sent by
+   * supervisors (any sender who is not the super admin) in the rolling window below. Families at the limit are
+   * skipped, never an error. The super admin's sends are not counted and not limited. initial hypothesis.
+   */
+  'announcement.supervisor_family_max': 3,
+  'announcement.supervisor_family_window_hours': 24,
+  /**
    * 2026-12-12 (owner): a person-to-person chat (direct, student group, family group, official) notifies PROMPTLY. A burst
    * of messages is grouped only within this many seconds, and the hourly cap does not apply (0 = no cap). Other chat
    * types (a class group, staff rooms) keep the two keys above. A push is never dropped either way.

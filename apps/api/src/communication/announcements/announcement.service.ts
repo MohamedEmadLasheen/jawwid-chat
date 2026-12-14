@@ -9,6 +9,8 @@ import { AUDIT_SERVICE, IDENTITY_SERVICE } from '../../platform/tokens';
 import type { AuditService } from '../../platform/audit.service';
 import { actorRefKey, type IdentityService } from '../../platform/identity.service';
 import type { Actor } from '../../platform/types';
+import type { AnnouncementReadScope, AnnouncementScope } from '../../platform/authorization.service';
+import { isPrimarySupervisor, managedDepartmentMembers, supervisedFamilyIds } from '../../platform/supervisor-scope';
 import { NotificationStatus } from '../contracts/vocab';
 import { NotificationPipeline, type EmitInput } from '../notifications/notification-pipeline.service';
 import {
@@ -56,6 +58,35 @@ export interface CampaignDto {
   };
 }
 
+/** One line of the sent log: an announcement or a published story, with who sent it and how far it went. */
+export interface SentLogEntry {
+  kind: 'announcement' | 'story';
+  id: string;
+  /** announcement: created_at; story: published_at (ISO). */
+  at: string;
+  sender: { id: string; name: string };
+  /** Audience size. `families` is null for a story (not stored; the people count is exact). */
+  audience: { targeted: number; families: number | null };
+  /** announcement: title/body in both languages. story: the body (one text) and the media kind; both may be empty. */
+  text: {
+    title: { ar: string; en: string };
+    body: { ar: string; en: string };
+    storyBody: string | null;
+    mediaKind: string | null;
+  };
+  /** announcement: the same counts as the campaign. story: targeted (recipients) and read = people who viewed it. */
+  counts: CampaignDto['counts'];
+  /** announcement: sending | sent. story: published | expired | deleted. */
+  status: string;
+}
+
+export interface SentLogSender {
+  id: string;
+  name: string;
+}
+
+const familiesOf = (rs: readonly ResolvedRecipient[]): number => new Set(rs.map((r) => r.familyId).filter(Boolean)).size;
+
 const chunks = <T>(xs: readonly T[], n: number): T[][] => {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
@@ -91,26 +122,36 @@ export class AnnouncementService {
   // Audience
   // ------------------------------------------------------------------
 
-  async audienceFacts(actorId: string): Promise<StoryAudienceFacts> {
-    const actor = await this.requireSender(actorId);
-    return this.audience.facts(actor.organizationId!);
+  async audienceFacts(actorId: string): Promise<StoryAudienceFacts & { scope: AnnouncementScope }> {
+    const { actor, scope } = await this.requireSender(actorId);
+    if (scope === 'supervisor') {
+      // Only her own scope: her families, never an organization-wide number.
+      const mine = await supervisedFamilyIds(this.prisma, actor.actorId);
+      return { ...(await this.audience.facts(actor.organizationId!, mine)), scope };
+    }
+    return { ...(await this.audience.facts(actor.organizationId!)), scope };
   }
 
-  async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts> {
-    const actor = await this.requireSender(actorId);
+  async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts & { skippedRateLimited?: number }> {
+    const { actor, scope } = await this.requireSender(actorId);
     const filter = parseAudience(body?.audience);
-    const resolved = await this.audience.resolve(actor, [{ kind: 'segment', filter }]);
-    const ids = resolved.recipients.map((r) => r.actorId);
+    this.assertAudienceInScope(scope, filter);
+    const resolved = await this.resolveFor(actor, scope, filter);
+    const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
+    const recipients = limit ? limit.kept : resolved.recipients;
+    const ids = recipients.map((r) => r.actorId);
     const [withDevice, pushOff] = await Promise.all([this.devicesOf(ids), this.pushOffOf(ids)]);
     const narrowsFamilies = filter.who === 'families';
-    return countEstimate({
+    const mine = scope === 'supervisor' ? await supervisedFamilyIds(this.prisma, actor.actorId) : undefined;
+    const counts = countEstimate({
       matchedIds: ids,
       withDevice,
       pushOff,
-      families: resolved.familyCount,
-      ...(narrowsFamilies && filter.countries.length ? { unknownCountry: await this.unknownContacts(actor, 'country') } : {}),
-      ...(narrowsFamilies && filter.planMonths.length ? { unknownPlan: await this.unknownContacts(actor, 'plan') } : {}),
+      families: familiesOf(recipients),
+      ...(narrowsFamilies && filter.countries.length ? { unknownCountry: await this.unknownContacts(actor, 'country', mine) } : {}),
+      ...(narrowsFamilies && filter.planMonths.length ? { unknownPlan: await this.unknownContacts(actor, 'plan', mine) } : {}),
     });
+    return limit ? { ...counts, skippedRateLimited: limit.skippedFamilies } : counts;
   }
 
   // ------------------------------------------------------------------
@@ -118,7 +159,7 @@ export class AnnouncementService {
   // ------------------------------------------------------------------
 
   async testSend(actorId: string, body: { message?: unknown }): Promise<{ sent: true; deliveries: number }> {
-    const actor = await this.requireSender(actorId);
+    const { actor } = await this.requireSender(actorId);
     const message = parseMessage(body?.message);
     const testId = randomUUID();
     const dedupeKey = `announcement_test:${testId}:${actor.actorId}`;
@@ -149,21 +190,42 @@ export class AnnouncementService {
   // The real send
   // ------------------------------------------------------------------
 
-  async create(actorId: string, body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown }): Promise<CampaignDto> {
-    const actor = await this.requireSender(actorId);
+  async create(
+    actorId: string,
+    body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown },
+  ): Promise<CampaignDto & { skippedRateLimited?: number }> {
+    const { actor, scope } = await this.requireSender(actorId);
     const org = actor.organizationId!;
     const key = parseIdempotencyKey(body?.idempotencyKey);
     const filter = parseAudience(body?.audience);
     const message = parseMessage(body?.message);
+    this.assertAudienceInScope(scope, filter);
 
     const existing = await this.prisma.announcementCampaign.findUnique({
       where: { organizationId_idempotencyKey: { organizationId: org, idempotencyKey: key } },
     });
-    if (existing) return this.resume(existing);
+    if (existing) {
+      // A repeated key is only ever the CALLER's own campaign: another sender's is answered like an unknown key.
+      if (scope === 'supervisor' && existing.createdBy !== actor.actorId) {
+        throw new CommError(CommErrorCode.ANNOUNCEMENT_KEY_INVALID, 'idempotencyKey is already used; choose another', 400);
+      }
+      return this.resume(existing);
+    }
 
-    const resolved = await this.audience.resolve(actor, [{ kind: 'segment', filter }]);
+    const resolved = await this.resolveFor(actor, scope, filter);
     if (resolved.recipients.length === 0) {
       throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_EMPTY, 'this audience reaches nobody', 400);
+    }
+    // A supervisor's send skips the families already at the rolling limit (not an error). All skipped: 429.
+    const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
+    const recipients = limit ? limit.kept : resolved.recipients;
+    if (recipients.length === 0) {
+      throw new CommError(
+        CommErrorCode.ANNOUNCEMENT_RATE_LIMITED,
+        'every family this reaches has already received its limit of announcements; try again later',
+        429,
+        { skippedRateLimited: limit?.skippedFamilies ?? 0 },
+      );
     }
 
     let campaign: AnnouncementCampaign;
@@ -177,8 +239,8 @@ export class AnnouncementService {
             message: { title: message.title, body: message.body, link: { kind: message.linkKind } } as Prisma.InputJsonValue,
             linkKind: message.linkKind,
             idempotencyKey: key,
-            targeted: resolved.recipients.length,
-            families: resolved.familyCount,
+            targeted: recipients.length,
+            families: familiesOf(recipients),
           },
         });
         await this.audit.audit(tx, {
@@ -186,7 +248,14 @@ export class AnnouncementService {
           action: 'announcement.sent',
           entity: 'announcement',
           entityId: row.id,
-          after: { audience: filter, linkKind: message.linkKind, targeted: row.targeted, category: CATEGORY },
+          after: {
+            audience: filter,
+            linkKind: message.linkKind,
+            targeted: row.targeted,
+            category: CATEGORY,
+            scope,
+            ...(limit ? { skippedRateLimited: limit.skippedFamilies } : {}),
+          },
           reason: 'announcement sent to its audience',
         });
         return row;
@@ -197,24 +266,37 @@ export class AnnouncementService {
         const other = await this.prisma.announcementCampaign.findUnique({
           where: { organizationId_idempotencyKey: { organizationId: org, idempotencyKey: key } },
         });
-        if (other) return this.resume(other);
+        if (other && (scope !== 'supervisor' || other.createdBy === actor.actorId)) return this.resume(other);
       }
       throw e;
     }
 
-    await this.deliver(campaign, message, resolved.recipients);
-    return this.dto(await this.finish(campaign));
+    await this.deliver(campaign, message, recipients);
+    const dto = await this.dto(await this.finish(campaign));
+    return limit ? { ...dto, skippedRateLimited: limit.skippedFamilies } : dto;
   }
 
-  /** A repeated key: the same campaign. One still `sending` (a crash mid-send) is finished; the dedupe keys make it safe. */
+  /**
+   * A repeated key: the same campaign. One still `sending` (a crash mid-send) is finished; the dedupe keys make it safe.
+   *
+   * The audience is re-resolved under the CREATOR'S CURRENT scope: the super admin's is the organization; anyone else
+   * is clamped to the families she supervises NOW (forced, so a supervisor who lost every learner resolves to
+   * nobody). A creator who is no longer active, or no longer supervises anyone, sends nothing and the campaign
+   * finishes as `sent` with whatever was delivered before. A supervisor's families at the rolling limit are skipped.
+   */
   private async resume(c: AnnouncementCampaign): Promise<CampaignDto> {
     if (c.status === 'sending') {
       const filter = parseAudience(c.audience);
       const message = parseMessage(c.message);
       const creator = await this.identity.resolveActor(c.createdBy);
-      if (creator && creator.organizationId === c.organizationId) {
-        const resolved = await this.audience.resolve(creator, [{ kind: 'segment', filter }]);
-        await this.deliver(c, message, resolved.recipients);
+      if (creator && creator.organizationId === c.organizationId && creator.isActive) {
+        const scope: AnnouncementScope = creator.staffRole === 'super_admin' ? 'org' : 'supervisor';
+        let recipients: readonly ResolvedRecipient[] = [];
+        if (scope === 'org' || filter.who === 'families') {
+          const resolved = await this.resolveFor(creator, scope, filter);
+          recipients = scope === 'supervisor' ? (await this.applyFamilyLimit(resolved.recipients, c.id)).kept : resolved.recipients;
+        }
+        await this.deliver(c, message, recipients);
         c = await this.finish(c);
       }
     }
@@ -285,13 +367,13 @@ export class AnnouncementService {
   // ------------------------------------------------------------------
 
   async list(actorId: string, q: { limit?: unknown; cursor?: unknown }): Promise<{ campaigns: CampaignDto[]; nextCursor: string | null }> {
-    const actor = await this.requireSender(actorId);
-    const asked = Number(q.limit);
-    const limit = Number.isInteger(asked) && asked >= 1 ? Math.min(asked, PAGE_MAX) : PAGE_DEFAULT;
+    const { actor, senderIds } = await this.requireReader(actorId);
+    const limit = this.pageLimit(q.limit);
     const cursor = this.decodeCursor(q.cursor);
     const rows = await this.prisma.announcementCampaign.findMany({
       where: {
         organizationId: actor.organizationId!,
+        ...(senderIds ? { createdBy: { in: senderIds } } : {}),
         ...(cursor
           ? { OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }] }
           : {}),
@@ -308,12 +390,140 @@ export class AnnouncementService {
   }
 
   async get(actorId: string, id: string): Promise<CampaignDto> {
-    const actor = await this.requireSender(actorId);
+    const { actor, senderIds } = await this.requireReader(actorId);
     const notFound = () => new CommError(CommErrorCode.ANNOUNCEMENT_NOT_FOUND, 'announcement not found', 404);
     if (!UUID.test(id)) throw notFound();
-    const row = await this.prisma.announcementCampaign.findFirst({ where: { id, organizationId: actor.organizationId! } });
+    // The same visibility as the list: a manager cannot open another department's campaign, a supervisor only her own.
+    const row = await this.prisma.announcementCampaign.findFirst({
+      where: { id, organizationId: actor.organizationId!, ...(senderIds ? { createdBy: { in: senderIds } } : {}) },
+    });
     if (!row) throw notFound();
     return this.dto(row);
+  }
+
+  /**
+   * The sent log: announcements AND published stories, newest first, one cursor over both.
+   * Visibility is the caller's read scope: the super admin every sender, a department manager the supervisors of his
+   * department, a supervisor herself. `senderId` narrows it further; a sender outside the scope is a 404.
+   */
+  async sentLog(
+    actorId: string,
+    q: { limit?: unknown; cursor?: unknown; senderId?: unknown; kind?: unknown },
+  ): Promise<{ scope: AnnouncementReadScope; entries: SentLogEntry[]; nextCursor: string | null }> {
+    const { actor, scope, senderIds } = await this.requireReader(actorId);
+    const limit = this.pageLimit(q.limit);
+    const cursor = this.decodeCursor(q.cursor);
+    const kind = q.kind === undefined || q.kind === '' ? null : q.kind;
+    if (kind !== null && kind !== 'announcement' && kind !== 'story') {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, 'kind must be announcement or story', 400);
+    }
+    let senders: string[] | null = senderIds;
+    if (q.senderId !== undefined && q.senderId !== '') {
+      const one = typeof q.senderId === 'string' && UUID.test(q.senderId) ? q.senderId : null;
+      if (!one || (senderIds && !senderIds.includes(one))) {
+        throw new CommError(CommErrorCode.ANNOUNCEMENT_NOT_FOUND, 'sender not found', 404);
+      }
+      senders = [one];
+    }
+    const org = actor.organizationId!;
+    const [campaigns, stories] = await Promise.all([
+      kind === 'story'
+        ? Promise.resolve([])
+        : this.prisma.announcementCampaign.findMany({
+            where: {
+              organizationId: org,
+              ...(senders ? { createdBy: { in: senders } } : {}),
+              ...(cursor ? { OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }] } : {}),
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: limit + 1,
+          }),
+      kind === 'announcement'
+        ? Promise.resolve([])
+        : this.prisma.story.findMany({
+            where: {
+              organizationId: org,
+              ...(senders ? { publishedBy: { in: senders } } : { publishedBy: { not: null } }),
+              ...(cursor
+                ? { OR: [{ publishedAt: { lt: cursor.at } }, { publishedAt: cursor.at, id: { lt: cursor.id } }] }
+                : { publishedAt: { not: null } }),
+            },
+            orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+            take: limit + 1,
+            include: { _count: { select: { recipients: true, views: true } } },
+          }),
+    ]);
+    const campaignDtos = await this.dtos(campaigns);
+    const names = await this.namesOf([
+      ...campaignDtos.map((c) => c.createdBy.id),
+      ...stories.map((st) => st.publishedBy!),
+    ]);
+    const merged: Array<{ at: Date; id: string; entry: SentLogEntry }> = [
+      ...campaigns.map((row, i) => {
+        const c = campaignDtos[i]!;
+        const entry: SentLogEntry = {
+          kind: 'announcement',
+          id: c.id,
+          at: c.createdAt,
+          sender: c.createdBy,
+          audience: { targeted: c.counts.targeted, families: row.families },
+          text: { title: c.message.title, body: c.message.body, storyBody: null, mediaKind: null },
+          counts: c.counts,
+          status: c.status,
+        };
+        return { at: row.createdAt, id: row.id, entry };
+      }),
+      ...stories.map((st) => {
+        const entry: SentLogEntry = {
+          kind: 'story',
+          id: st.id,
+          at: st.publishedAt!.toISOString(),
+          sender: { id: st.publishedBy!, name: names.get(st.publishedBy!) ?? '' },
+          audience: { targeted: st._count.recipients, families: null },
+          text: { title: { ar: '', en: '' }, body: { ar: '', en: '' }, storyBody: st.body, mediaKind: st.mediaKind },
+          counts: { targeted: st._count.recipients, pushScheduled: 0, pushSent: 0, pushDelivered: 0, pushFailed: 0, inboxCreated: 0, read: st._count.views },
+          status: st.state,
+        };
+        return { at: st.publishedAt!, id: st.id, entry };
+      }),
+    ].sort((x, y) => y.at.getTime() - x.at.getTime() || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
+    const page = merged.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      scope,
+      entries: page.map((m) => m.entry),
+      nextCursor: merged.length > limit && last ? Buffer.from(`${last.at.toISOString()}|${last.id}`).toString('base64url') : null,
+    };
+  }
+
+  /** The people whose sends the caller may read, to filter the log by: a manager's supervisors, herself, or everyone who ever sent. */
+  async logSenders(actorId: string): Promise<{ scope: AnnouncementReadScope; senders: SentLogSender[] }> {
+    const { actor, scope, senderIds } = await this.requireReader(actorId);
+    let ids = senderIds;
+    if (!ids) {
+      const [c, st] = await Promise.all([
+        this.prisma.announcementCampaign.findMany({ where: { organizationId: actor.organizationId! }, distinct: ['createdBy'], select: { createdBy: true } }),
+        this.prisma.story.findMany({
+          where: { organizationId: actor.organizationId!, publishedBy: { not: null } },
+          distinct: ['publishedBy'],
+          select: { publishedBy: true },
+        }),
+      ]);
+      ids = [...new Set([...c.map((r) => r.createdBy), ...st.map((r) => r.publishedBy!)])];
+    }
+    const names = await this.namesOf(ids);
+    const senders = ids.map((id) => ({ id, name: names.get(id) ?? '' })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    return { scope, senders };
+  }
+
+  private pageLimit(raw: unknown): number {
+    const asked = Number(raw);
+    return Number.isInteger(asked) && asked >= 1 ? Math.min(asked, PAGE_MAX) : PAGE_DEFAULT;
+  }
+
+  private async namesOf(ids: readonly string[]): Promise<Map<string, string>> {
+    const staff = await this.prisma.staff.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } });
+    return new Map(staff.map((x) => [x.id, x.name]));
   }
 
   private decodeCursor(raw: unknown): { at: Date; id: string } | null {
@@ -387,12 +597,87 @@ export class AnnouncementService {
   // Helpers
   // ------------------------------------------------------------------
 
-  private async requireSender(actorId: string): Promise<Actor> {
+  /** Who may send, and with what reach. The supervisor fact is read here, from the database, never from the client. */
+  private async requireSender(actorId: string): Promise<{ actor: Actor; scope: AnnouncementScope }> {
     const actor = await this.identity.resolveActor(actorId);
     if (!actor) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
-    const decision = this.authz.canSendAnnouncement(actor);
+    const isStaff = actor.kind === 'staff' && actor.isActive && actor.staffRole !== 'super_admin';
+    const supervises = isStaff ? await isPrimarySupervisor(this.prisma, actor.actorId) : false;
+    const decision = this.authz.announcementSendScope(actor, supervises);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason, 403);
-    return actor;
+    return { actor, scope: decision.scope };
+  }
+
+  /** Who may read the sent campaigns / log, and whose sends (`senderIds` null = everyone's in the organization). */
+  private async requireReader(actorId: string): Promise<{ actor: Actor; scope: AnnouncementReadScope; senderIds: string[] | null }> {
+    const actor = await this.identity.resolveActor(actorId);
+    if (!actor) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
+    const staff = actor.kind === 'staff' && actor.isActive && actor.staffRole !== 'super_admin';
+    const members = staff ? await managedDepartmentMembers(this.prisma, actor.actorId) : null;
+    const supervises = staff && members === null ? await isPrimarySupervisor(this.prisma, actor.actorId) : false;
+    const decision = this.authz.announcementReadScope(actor, { supervises, managesDepartment: members !== null });
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason, 403);
+    return {
+      actor,
+      scope: decision.scope,
+      senderIds: decision.scope === 'org' ? null : decision.scope === 'department' ? members! : [actor.actorId],
+    };
+  }
+
+  /** A supervisor sends to families only: teachers and everyone are refused (403 ANNOUNCEMENT_SCOPE_FORBIDDEN). */
+  private assertAudienceInScope(scope: AnnouncementScope, filter: StorySegmentFilter): void {
+    if (scope === 'supervisor' && filter.who !== 'families') {
+      throw new CommError(
+        CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN,
+        'a supervisor sends to her own students\' families only (who: families)',
+        403,
+      );
+    }
+  }
+
+  /** Resolve the audience under the sender's scope. `supervisor` is FORCED: her families and nobody else. */
+  private resolveFor(actor: Actor, scope: AnnouncementScope, filter: StorySegmentFilter) {
+    return this.audience.resolve(actor, [{ kind: 'segment', filter }], scope === 'supervisor' ? { forceSupervisorScope: true } : {});
+  }
+
+  /**
+   * The per-family rate limit of a supervisor's send: a family that already received `max` announcements sent by
+   * supervisors (anyone but the super admin) in the rolling window is skipped. Counted from the notification items
+   * (refs.campaignId -> campaign -> sender), never from a stored counter. `exceptCampaign` is the campaign being
+   * resumed: its own earlier items are not "already received".
+   */
+  private async applyFamilyLimit(
+    recipients: readonly ResolvedRecipient[],
+    exceptCampaign: string | null,
+  ): Promise<{ kept: ResolvedRecipient[]; skippedFamilies: number }> {
+    const max = Number(await this.config.get('announcement.supervisor_family_max'));
+    const hours = Number(await this.config.get('announcement.supervisor_family_window_hours'));
+    if (!Number.isFinite(max) || max <= 0 || recipients.length === 0) return { kept: [...recipients], skippedFamilies: 0 };
+    const familyOf = new Map(recipients.map((r) => [r.actorId, r.familyId ?? null]));
+    const perFamily = new Map<string, number>();
+    for (const part of chunks(recipients.map((r) => r.actorId), IN_CHUNK)) {
+      const rows = await this.prisma.$queryRaw<Array<{ rid: string; n: number }>>`
+        SELECT i.recipient_id::text AS rid, count(DISTINCT c.id)::int AS n
+          FROM chat.notification_item i
+          JOIN chat.announcement_campaign c ON c.id::text = i.refs ->> 'campaignId'
+          JOIN chat.staff s ON s.id = c.created_by
+         WHERE i.event_type = ${EVENT}
+           AND i.recipient_id = ANY(${part}::uuid[])
+           AND i.created_at > now() - make_interval(hours => ${hours}::int)
+           AND i.cancelled_at IS NULL
+           AND s.role <> 'super_admin'
+           AND (${exceptCampaign}::text IS NULL OR c.id::text <> ${exceptCampaign}::text)
+         GROUP BY 1`;
+      for (const r of rows) {
+        const fam = familyOf.get(r.rid);
+        if (fam) perFamily.set(fam, Math.max(perFamily.get(fam) ?? 0, r.n));
+      }
+    }
+    const saturated = new Set([...perFamily].filter(([, n]) => n >= max).map(([f]) => f));
+    return {
+      kept: recipients.filter((r) => !r.familyId || !saturated.has(r.familyId)),
+      skippedFamilies: saturated.size,
+    };
   }
 
   /** Who has at least one active, non-VoIP device (a VoIP token takes calls only). */
@@ -425,12 +710,13 @@ export class AnnouncementService {
   }
 
   /** Active communicating contacts of families that have no country (or plan): what a country (plan) filter leaves out. */
-  private async unknownContacts(actor: Actor, fact: 'country' | 'plan'): Promise<number> {
+  private async unknownContacts(actor: Actor, fact: 'country' | 'plan', onlyFamilies?: readonly string[]): Promise<number> {
     return this.prisma.contact.count({
       where: {
         organizationId: actor.organizationId!,
         isActive: true,
         canMessage: true,
+        ...(onlyFamilies ? { familyId: { in: [...onlyFamilies] } } : {}),
         family: fact === 'country' ? { countryCode: null } : { subscriptionPlanMonths: null },
       },
     });

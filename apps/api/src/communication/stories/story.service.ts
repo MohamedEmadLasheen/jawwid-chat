@@ -1018,7 +1018,9 @@ export class StoryService {
   async audienceFacts(actorId: string): Promise<StoryAudienceFacts> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
-    return this.audience.facts(actor.organizationId!);
+    // A supervisor sees the shape of HER families only (the same clamp the resolver applies to her audience).
+    const mine = await this.audience.supervisorScopeOf(actor);
+    return this.audience.facts(actor.organizationId!, mine ? [...mine] : undefined);
   }
 
   /**
