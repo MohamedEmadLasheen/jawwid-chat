@@ -238,6 +238,26 @@ describe('the academy schedule', () => {
     expect(within(other).queryByRole('button', { name: /Move this lesson only|Change weekly times/ })).not.toBeInTheDocument()
   })
 
+  it('a paused lesson shows until when and the note it was given; the first lesson after the return says "Returning"', async () => {
+    const paused = {
+      id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,
+      status: 'paused' as const, colorKey: 'sky', matches: true, outsideShift: false,
+      learner: { id: 'k-1', name: 'Child Alpha' }, prospect: null, outcome: 'suspended', suspendedFor: null, movedFrom: null,
+      pause: { returnOn: '2026-11-02', note: 'Family is travelling' }, returning: false,
+    }
+    const back = { ...paused, id: 'l-r', startsAt: '2026-10-26T15:00:00Z', endsAt: '2026-10-26T15:30:00Z', status: 'active' as const, outcome: null, pause: null, returning: true }
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: [paused, back] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 6:00 PM – 6:30 PM.*Returning/ }))
+    const returning = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(within(returning).getByText('First lesson after the pause')).toBeInTheDocument()
+    await userEvent.click(within(returning).getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: /Child Alpha, 3:00 PM – 4:00 PM/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(within(dialog).getByText('Paused until 2 November')).toBeInTheDocument()
+    expect(within(dialog).getByText('Family is travelling')).toBeInTheDocument()
+  })
+
   it('an Operations supervisor opens on their own students', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { staffId: 'staff_a', scope: 'supervisor', canEditShifts: false, canEditColors: false } }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/schedule?view=day&date=2026-10-26' })
