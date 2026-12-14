@@ -130,20 +130,20 @@ export const A = {
   },
   countFamilies: { en: 'Families', ar: 'العائلات' },
   skippedRateLimited: {
-    en: '{n} families already received 3 messages in the last 24 hours and are skipped.',
-    ar: 'تخطّينا {n} عائلة لأنها استلمت 3 رسائل خلال آخر 24 ساعة.',
+    en: '{families} already received the maximum number of messages in the last 24 hours and are skipped.',
+    ar: 'تخطّينا {families} لأنها استلمت الحد الأقصى من الرسائل خلال آخر 24 ساعة.',
   },
   confirmSupervisor: {
-    en: '{n} families, your students\' families only.',
-    ar: '{n} عائلة، من عائلات طلابك فقط.',
+    en: '{families}, your students\' families only.',
+    ar: '{families}، من عائلات طلابك فقط.',
   },
   scopeForbidden: {
     en: "You can send only to your own students' families. Nothing was sent.",
     ar: 'يمكنك الإرسال إلى عائلات طلابك فقط. لم يُرسَل شيء.',
   },
   rateLimited: {
-    en: 'Every one of these families already received 3 messages in the last 24 hours. Nothing was sent; try again later.',
-    ar: 'كل هذه العائلات استلمت 3 رسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.',
+    en: 'Every one of these families already received the maximum number of messages in the last 24 hours. Nothing was sent; try again later.',
+    ar: 'كل هذه العائلات استلمت الحد الأقصى من الرسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.',
   },
   testForbidden: {
     en: 'You do not have permission to send this.',
@@ -156,7 +156,7 @@ export const A = {
   tabLogDepartment: { en: 'Sent by my department', ar: 'أرسله قسمي' },
   logEmpty: { en: 'Nothing sent yet', ar: 'لا شيء مرسَل بعد' },
   logEmptyHint: { en: 'Announcements and stories sent to families appear here.', ar: 'تظهر هنا الإعلانات والحالات المرسَلة إلى العائلات.' },
-  filterSupervisor: { en: 'Supervisor', ar: 'المشرفة' },
+  filterSupervisor: { en: 'Supervisor', ar: 'المشرف/ة' },
   filterAllSupervisors: { en: 'All supervisors', ar: 'كل المشرفين' },
   filterKind: { en: 'Kind', ar: 'النوع' },
   kindAll: { en: 'All', ar: 'الكل' },
@@ -166,8 +166,6 @@ export const A = {
   badgeStory: { en: 'Story', ar: 'حالة' },
   loadMore: { en: 'Load more', ar: 'عرض المزيد' },
   loadingMore: { en: 'Loading…', ar: 'جارٍ التحميل…' },
-  families: { en: '{n} families', ar: '{n} عائلة' },
-  recipients: { en: '{n} recipients', ar: '{n} مستلمًا' },
   cViewed: { en: 'Viewed', ar: 'شاهدوها' },
   storyMedia: { en: '{kind} story', ar: 'حالة ({kind})' },
   mediaImage: { en: 'image', ar: 'صورة' },
@@ -192,4 +190,14 @@ export const LINK_LABEL: Record<LinkKind, Bilingual> = {
 export const COUNT_PEOPLE: Plural = {
   en: { one: '{n} person', other: '{n} people' },
   ar: { zero: 'لا أحد', one: 'شخص واحد', two: 'شخصان', few: '{n} أشخاص', many: '{n} شخصًا', other: '{n} شخص' },
+}
+
+export const COUNT_FAMILIES: Plural = {
+  en: { one: '{n} family', other: '{n} families' },
+  ar: { zero: 'لا عائلات', one: 'عائلة واحدة', two: 'عائلتان', few: '{n} عائلات', many: '{n} عائلة', other: '{n} عائلة' },
+}
+
+export const COUNT_RECIPIENTS: Plural = {
+  en: { one: '{n} recipient', other: '{n} recipients' },
+  ar: { zero: 'لا مستلمين', one: 'مستلم واحد', two: 'مستلمان', few: '{n} مستلمين', many: '{n} مستلمًا', other: '{n} مستلم' },
 }

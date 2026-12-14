@@ -4,10 +4,10 @@ import { Badge } from '@/shared/components/Badge'
 import { Dialog } from '@/shared/components/Dialog'
 import { QueryBoundary } from '@/shared/components/States'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
-import { fill, useText } from '@/features/admin/copy'
+import { fill, usePlural, useText } from '@/features/admin/copy'
 import { westernDigits } from '@/features/chat/chatView'
 import type { LogEntry, LogKind } from './api'
-import { A } from './copy'
+import { A, COUNT_FAMILIES, COUNT_RECIPIENTS } from './copy'
 import { useLogSenders, useSentLog } from './hooks'
 
 const KINDS: ReadonlyArray<{ key: LogKind | ''; label: typeof A.kindAll }> = [
@@ -34,7 +34,8 @@ const MEDIA = { image: A.mediaImage, video: A.mediaVideo, audio: A.mediaAudio } 
  */
 export function SentLog() {
   const tx = useText()
-  const { number, dateTime, locale } = useI18n()
+  const { dateTime, locale } = useI18n()
+  const plural = usePlural()
   const lang = locale === 'ar' ? 'ar' : 'en'
   const [senderId, setSenderId] = useState('')
   const [kind, setKind] = useState<LogKind | ''>('')
@@ -87,7 +88,7 @@ export function SentLog() {
                 <Badge tone={e.status === 'sent' || e.status === 'published' ? 'ok' : e.status === 'deleted' ? 'danger' : 'waiting'}>{tx(STATUS[e.status])}</Badge>
               </div>
               <p className="ann-card__meta">
-                <span>{dateTime(e.at)}</span> · <span>{tx(A.colSender)}: {e.sender.name}</span> · <span>{audienceText(e, tx, number)}</span>
+                <span>{dateTime(e.at)}</span> · <span>{tx(A.colSender)}: {e.sender.name}</span> · <span>{audienceText(e, plural)}</span>
               </p>
               <Excerpts entry={e} />
               <Counts entry={e} />
@@ -123,10 +124,10 @@ function headline(e: LogEntry, tx: Tx, lang: 'ar' | 'en'): string {
   return media && MEDIA[media] ? fill(tx(A.storyMedia), { kind: tx(MEDIA[media]) }) : tx(A.badgeStory)
 }
 
-function audienceText(e: LogEntry, tx: Tx, number: (n: number) => string): string {
+function audienceText(e: LogEntry, plural: ReturnType<typeof usePlural>): string {
   return e.audience.families !== null
-    ? fill(tx(A.families), { n: number(e.audience.families) })
-    : fill(tx(A.recipients), { n: number(e.audience.targeted) })
+    ? plural(COUNT_FAMILIES, e.audience.families)
+    : plural(COUNT_RECIPIENTS, e.audience.targeted)
 }
 
 /** The announcement's text, one block per language written, or the story's one text. */
@@ -176,13 +177,14 @@ function Cell({ label, value, bad }: { label: string; value: string; bad?: boole
 /** Everything the log knows about one item (the log entry is the whole record, so no second request). */
 function LogDetail({ entry: e, onClose }: { entry: LogEntry; onClose: () => void }) {
   const tx = useText()
-  const { number, dateTime } = useI18n()
+  const { dateTime } = useI18n()
+  const plural = usePlural()
   return (
     <Dialog title={tx(A.logDetailTitle)} onClose={onClose} variant="sheet">
       <div className="ann-detail">
         <p className="ann-card__meta">
           <Badge tone={e.kind === 'story' ? 'info' : 'internal'}>{tx(e.kind === 'story' ? A.badgeStory : A.badgeAnnouncement)}</Badge>{' '}
-          {dateTime(e.at)} · {tx(A.colSender)}: {e.sender.name} · {audienceText(e, tx, number)} · {tx(STATUS[e.status])}
+          {dateTime(e.at)} · {tx(A.colSender)}: {e.sender.name} · {audienceText(e, plural)} · {tx(STATUS[e.status])}
         </p>
         <div className="ann-detail__msgs">
           {e.kind === 'story' ? (

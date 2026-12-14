@@ -2,7 +2,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon } from '@/shared/components/Icon'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import type { AudienceEstimate } from './api'
-import { A, COUNT_PEOPLE } from './copy'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE } from './copy'
 
 /**
  * The live count beside the builder: matched, then how many of them a push can
@@ -30,7 +30,7 @@ export function CountPanel({
   const skippedNote =
     skipped > 0 ? (
       <p className="ann-count__skipped" role="note">
-        <Icon name="info" size={14} /> {fill(tx(A.skippedRateLimited), { n: number(skipped) })}
+        <Icon name="info" size={14} /> {fill(tx(A.skippedRateLimited), { families: plural(COUNT_FAMILIES, skipped) })}
       </p>
     ) : null
 
@@ -60,7 +60,7 @@ export function CountPanel({
     body = (
       <>
         <p className="ann-count__big">{plural(COUNT_PEOPLE, estimate.matched)}</p>
-        {supervisor && <p className="field__hint">{tx(A.lockedAudience)}: {fill(tx(A.families), { n: number(estimate.families) })}</p>}
+        {supervisor && <p className="field__hint">{tx(A.lockedAudience)}: {plural(COUNT_FAMILIES, estimate.families)}</p>}
         {skippedNote}
         <dl className="ann-count__grid">
           <Stat label={tx(A.matched)} value={number(estimate.matched)} />

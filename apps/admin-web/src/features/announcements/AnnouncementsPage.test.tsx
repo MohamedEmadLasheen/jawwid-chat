@@ -437,7 +437,7 @@ describe('supervisor mode (her own students\' families only)', () => {
     expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
     const panel = await screen.findByRole('region', { name: 'Who will get it' })
     expect(await within(panel).findByText('12 people')).toBeInTheDocument()
-    expect(within(panel).getByText('2 families already received 3 messages in the last 24 hours and are skipped.')).toBeInTheDocument()
+    expect(within(panel).getByText('2 families already received the maximum number of messages in the last 24 hours and are skipped.')).toBeInTheDocument()
     expect(estimates.at(-1)!.audience).toEqual({ who: 'families' })
     // Her tabs: the composer and her own sends (no org-wide history).
     expect(screen.getByRole('button', { name: 'My sends' })).toBeInTheDocument()
@@ -468,7 +468,7 @@ describe('supervisor mode (her own students\' families only)', () => {
 
   it('says nothing was sent on 429 (every family at the limit) and on 403 scope refusal, in English and Arabic', async () => {
     for (const [status, code, en, ar] of [
-      [429, 'COMM.ANNOUNCEMENT_RATE_LIMITED', 'Every one of these families already received 3 messages in the last 24 hours. Nothing was sent; try again later.', 'كل هذه العائلات استلمت 3 رسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.'],
+      [429, 'COMM.ANNOUNCEMENT_RATE_LIMITED', 'Every one of these families already received the maximum number of messages in the last 24 hours. Nothing was sent; try again later.', 'كل هذه العائلات استلمت الحد الأقصى من الرسائل خلال آخر 24 ساعة. لم يُرسَل شيء، حاول لاحقًا.'],
       [403, 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN', "You can send only to your own students' families. Nothing was sent.", 'يمكنك الإرسال إلى عائلات طلابك فقط. لم يُرسَل شيء.'],
     ] as const) {
       for (const locale of ['en', 'ar'] as const) {
@@ -573,7 +573,7 @@ describe('department manager (reads, never sends)', () => {
     vi.stubGlobal('fetch', server(routes()))
     renderAt(manager, '/announcements', 'ar')
     expect(await screen.findByText('تذكير')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'المشرفة' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'المشرف/ة' })).toBeInTheDocument()
   })
 })
 
@@ -615,5 +615,50 @@ describe('super admin keeps the page and gains the all-sends log', () => {
     expect(screen.queryByText("Your students' families only")).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'All sends' }))
     expect(await screen.findByText('Reminder')).toBeInTheDocument()
+  })
+})
+
+describe('QA fixes: never a silent send, proper plurals, neutral labels', () => {
+  it('Send with nobody left to reach (every family at the limit) shows why, and sends nothing', async () => {
+    const fetchMock = server({
+      'GET /announcements/audience/facts': SUP_FACTS,
+      'POST /announcements/audience/estimate': { ...SUP_ESTIMATE, matched: 0, reachable: 0, optedIn: 0, willReceive: 0, inboxOnly: 0, families: 0, skippedRateLimited: 4 },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAt(supervisor)
+    await fillMessage()
+    await screen.findByText('Nobody matches this audience.')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was sent')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith('/announcements') && (i as RequestInit | undefined)?.method === 'POST')).toBe(false)
+  })
+
+  it('counts families with the right plural in English and Arabic (1, 2, 3, 11)', async () => {
+    const entries = [1, 2, 3, 11].map((n) => logEntry({ id: `p${n}`, audience: { targeted: n, families: n } }))
+    for (const [locale, expected] of [
+      ['en', ['1 family', '2 families', '3 families', '11 families']],
+      ['ar', ['عائلة واحدة', 'عائلتان', '3 عائلات', '11 عائلة']],
+    ] as const) {
+      vi.stubGlobal('fetch', server({
+        'GET /announcements/audience/facts': forbidden(),
+        'GET /announcements/log/senders': SENDERS,
+        'GET /announcements/log': { scope: 'department', nextCursor: null, entries },
+      }))
+      const view = renderAt(manager, '/announcements', locale)
+      for (const text of expected) expect((await screen.findAllByText(new RegExp(text))).length).toBeGreaterThan(0)
+      view.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('uses "recipient" singular for a one-person story', async () => {
+    vi.stubGlobal('fetch', server({
+      'GET /announcements/audience/facts': forbidden(),
+      'GET /announcements/log/senders': SENDERS,
+      'GET /announcements/log': { scope: 'department', nextCursor: null, entries: [{ ...STORY_ENTRY, audience: { targeted: 1, families: null } }] },
+    }))
+    renderAt(manager)
+    expect(await screen.findByText(/1 recipient(?!s)/)).toBeInTheDocument()
   })
 })

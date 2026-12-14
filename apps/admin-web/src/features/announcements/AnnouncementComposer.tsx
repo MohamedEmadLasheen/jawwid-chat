@@ -8,7 +8,7 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
 import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type SendScope } from './api'
-import { A, COUNT_PEOPLE, LINK_LABEL } from './copy'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
 import { CountPanel } from './CountPanel'
 import { useAnnouncementEstimate, useAnnouncementFacts, useSendAnnouncement, useSendTest } from './hooks'
@@ -92,7 +92,12 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const requestSend = () => {
     setAttempted(true)
     setNotice(null)
-    if (!audience || !messageOk || matched === 0) return
+    if (!audience || !messageOk) return
+    // Never silent: nobody to send to (an empty audience, or every family already at the rate limit).
+    if (matched === 0) {
+      setNotice({ tone: 'error', text: (estimate.data?.skippedRateLimited ?? 0) > 0 ? tx(A.rateLimited) : tx(A.countEmpty) })
+      return
+    }
     setConfirming(true)
   }
 
@@ -252,7 +257,7 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
               push: plural(COUNT_PEOPLE, estimate.data.willReceive),
             })}
           </p>
-          {supervisor && <p><strong>{fill(tx(A.confirmSupervisor), { n: number(estimate.data.families) })}</strong></p>}
+          {supervisor && <p><strong>{fill(tx(A.confirmSupervisor), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
           <p className="field__hint">
             {tx(A.confirmAudience)}: {summarize({ audiences: [{ kind: 'segment', refId: null, filter: audience }] })}
           </p>
