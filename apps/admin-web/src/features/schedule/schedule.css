@@ -786,3 +786,9 @@ button.sc-heat--off { cursor: pointer; }
   .sc-grid--week .sc-row__sub { display: block; text-overflow: ellipsis; }
   .sc-grid--week .sc-dayhead__name { font-size: var(--fs-xs); }
 }
+
+/* A lesson's details can offer three actions (move, weekly times, the student): they wrap, and on a phone each is a full-width target. */
+.dialog:has(.sc-details) .dialog__actions { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { flex: 1 1 100%; min-block-size: 44px; justify-content: center; text-align: center; }
+}
