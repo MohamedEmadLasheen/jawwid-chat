@@ -7,11 +7,15 @@ import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
-import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type SendScope } from './api'
+import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type PayType, type SavedSegment, type SavedTemplate, type SendScope } from './api'
 import { A, COUNT_FAMILIES, COUNT_PEOPLE, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
 import { CountPanel } from './CountPanel'
-import { useAnnouncementEstimate, useAnnouncementFacts, useSendAnnouncement, useSendTest } from './hooks'
+import {
+  useAnnouncementEstimate, useAnnouncementFacts, useDeleteSegment, useDeleteTemplate, useRenameSegment, useRenameTemplate,
+  useSavedSegments, useSavedTemplates, useSaveSegment, useSaveTemplate, useSendAnnouncement, useSendTest,
+} from './hooks'
+import { NameDialog, PayTypeControl, RecipientsDialog, SavedPicker, savedErrorKey } from './SavedLists'
 import { useAudienceSummary } from '@/features/stories/StoriesStudio'
 
 interface Draft {
@@ -54,6 +58,16 @@ function toMessage(d: Draft): AnnouncementMessage {
   return { title, body, link: { kind: d.link } }
 }
 
+/** A template into the form: a language it leaves out stays empty, so the one-language-or-both rules hold unchanged. */
+function draftFromTemplate(t: SavedTemplate): Draft {
+  const m = t.message
+  const kind = t.linkKind ?? m.link?.kind ?? 'none'
+  return {
+    titleAr: m.title.ar ?? '', titleEn: m.title.en ?? '', bodyAr: m.body.ar ?? '', bodyEn: m.body.en ?? '',
+    link: LINK_KINDS.includes(kind) ? kind : 'none',
+  }
+}
+
 /**
  * Audience, message, then send. Nothing leaves the console until the dialog
  * has shown the exact count; the send carries one idempotency key per attempt
@@ -72,9 +86,25 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const [attempted, setAttempted] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [payType, setPayType] = useState<PayType | undefined>(undefined)
+  const [saving, setSaving] = useState<'segment' | 'template' | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [viewing, setViewing] = useState(false)
 
   const facts = useAnnouncementFacts()
-  const audience: Audience | null = useMemo(() => toClauses(audienceDraft)?.[0]?.filter ?? null, [audienceDraft])
+  const teacherFilter = !supervisor && audienceDraft.who === 'teachers'
+  const audience: Audience | null = useMemo(() => {
+    const f = toClauses(audienceDraft)?.[0]?.filter ?? null
+    return f && teacherFilter && payType ? { ...f, payType } : f
+  }, [audienceDraft, teacherFilter, payType])
+  const segments = useSavedSegments()
+  const templates = useSavedTemplates()
+  const saveSegment = useSaveSegment()
+  const renameSegment = useRenameSegment()
+  const deleteSegment = useDeleteSegment()
+  const saveTemplate = useSaveTemplate()
+  const renameTemplate = useRenameTemplate()
+  const deleteTemplate = useDeleteTemplate()
   const estimate = useAnnouncementEstimate(audience)
   const send = useSendAnnouncement()
   const test = useSendTest()
@@ -87,6 +117,38 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const set = (patch: Partial<Draft>) => {
     setDraft({ ...draft, ...patch })
     setNotice(null)
+  }
+
+  const loadSegment = (s: SavedSegment) => {
+    const f = s.audience
+    setAudienceDraft({
+      who: supervisor ? 'families' : f.who,
+      planMonths: f.planMonths ?? [],
+      children: f.children ?? [],
+      countries: f.countries ?? [],
+    })
+    setPayType(!supervisor && f.who === 'teachers' ? f.payType : undefined)
+    setNotice({ tone: 'ok', text: tx(A.savedAudienceLoaded) })
+  }
+  const loadTemplate = (t: SavedTemplate) => {
+    setDraft(draftFromTemplate(t))
+    setAttempted(false)
+    setNotice({ tone: 'ok', text: tx(A.templateLoaded) })
+  }
+  const openSave = (kind: 'segment' | 'template') => {
+    setNotice(null)
+    setSaveError(null)
+    if (kind === 'segment' && !audience) return setNotice({ tone: 'error', text: tx(A.needAudienceToSave) })
+    if (kind === 'template') {
+      setAttempted(true)
+      if (!messageOk) return setNotice({ tone: 'error', text: tx(A.needMessageToSave) })
+    }
+    setSaving(kind)
+  }
+  const submitSave = (name: string) => {
+    const done = { onSuccess: () => { setSaving(null); setNotice({ tone: 'ok', text: tx(A.savedOk) }) }, onError: (e: unknown) => setSaveError(tx(A[savedErrorKey(e)])) }
+    if (saving === 'segment' && audience) saveSegment.mutate({ name, audience }, done)
+    if (saving === 'template') saveTemplate.mutate({ name, message: toMessage(draft) }, done)
   }
 
   const requestSend = () => {
@@ -160,15 +222,47 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
         <Step n={1} title={tx(A.stepAudience)}>
           <AudienceBuilder
             value={audienceDraft}
-            onChange={(next) => setAudienceDraft(supervisor ? { ...next, who: 'families' } : next)}
+            onChange={(next) => {
+              setAudienceDraft(supervisor ? { ...next, who: 'families' } : next)
+              if (next.who !== 'teachers') setPayType(undefined)
+            }}
             facts={facts.data}
             dataPath={null}
             locked={supervisor ? { label: tx(A.lockedAudience), hint: tx(A.lockedAudienceHint) } : undefined}
           />
+          {teacherFilter && (
+            <PayTypeControl value={payType} onChange={setPayType} facts={facts.data?.payTypes} onView={() => setViewing(true)} />
+          )}
           {attempted && !audience && <p className="field__error">{tx(A.needAudience)}</p>}
+          <div className="ann-saverow">
+            <button type="button" className="btn" onClick={() => openSave('segment')}>
+              <Icon name="bookmark" size={14} /> {tx(A.saveAudience)}
+            </button>
+          </div>
+          <SavedPicker
+            label={tx(A.savedAudiences)}
+            emptyText={tx(A.savedAudiencesEmpty)}
+            query={segments}
+            onLoad={loadSegment}
+            onRename={(it, name) => renameSegment.mutateAsync({ id: it.id, name })}
+            onDelete={(it) => deleteSegment.mutateAsync(it.id)}
+          />
         </Step>
 
         <Step n={2} title={tx(A.stepMessage)}>
+          <div className="ann-saverow">
+            <button type="button" className="btn" onClick={() => openSave('template')}>
+              <Icon name="bookmark" size={14} /> {tx(A.saveTemplate)}
+            </button>
+          </div>
+          <SavedPicker
+            label={tx(A.templates)}
+            emptyText={tx(A.templatesEmpty)}
+            query={templates}
+            onLoad={loadTemplate}
+            onRename={(it, name) => renameTemplate.mutateAsync({ id: it.id, name })}
+            onDelete={(it) => deleteTemplate.mutateAsync(it.id)}
+          />
           <p className="field__hint">{tx(A.languageHint)}</p>
           {attempted && noLanguage(draft) && <p className="field__error">{tx(A.needOneLanguage)}</p>}
           <div className="ann-langs">
@@ -215,6 +309,7 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
           loading={estimate.isFetching && !estimate.data}
           error={estimate.error}
           supervisor={supervisor}
+          payTypeChosen={teacherFilter && payType !== undefined}
         />
         <AnnouncementPreview
           title={{ ar: draft.titleAr, en: draft.titleEn }}
@@ -237,6 +332,17 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
           {tx(A.send)}
         </button>
       </div>
+
+      {saving && (
+        <NameDialog
+          title={tx(saving === 'segment' ? A.saveAudienceTitle : A.saveTemplateTitle)}
+          pending={saveSegment.isPending || saveTemplate.isPending}
+          error={saveError}
+          onClose={() => setSaving(null)}
+          onSubmit={submitSave}
+        />
+      )}
+      {viewing && audience && <RecipientsDialog audience={audience} onClose={() => setViewing(false)} />}
 
       {confirming && estimate.data && audience && (
         <Dialog

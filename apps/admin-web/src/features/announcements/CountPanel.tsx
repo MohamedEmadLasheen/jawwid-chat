@@ -2,7 +2,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon } from '@/shared/components/Icon'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import type { AudienceEstimate } from './api'
-import { A, COUNT_FAMILIES, COUNT_PEOPLE } from './copy'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE, COUNT_TEACHERS } from './copy'
 
 /**
  * The live count beside the builder: matched, then how many of them a push can
@@ -14,6 +14,7 @@ export function CountPanel({
   loading,
   error,
   supervisor = false,
+  payTypeChosen = false,
 }: {
   hasAudience: boolean
   estimate: AudienceEstimate | undefined
@@ -21,6 +22,8 @@ export function CountPanel({
   error: unknown
   /** Supervisor scope: only her own families are counted. */
   supervisor?: boolean
+  /** Super admin, teachers by pay type: say how many teachers with no pay type are left out. */
+  payTypeChosen?: boolean
 }) {
   const tx = useText()
   const plural = usePlural()
@@ -31,6 +34,14 @@ export function CountPanel({
     skipped > 0 ? (
       <p className="ann-count__skipped" role="note">
         <Icon name="info" size={14} /> {fill(tx(A.skippedRateLimited), { families: plural(COUNT_FAMILIES, skipped) })}
+      </p>
+    ) : null
+
+  const unknownPay = payTypeChosen ? (estimate?.excluded.unknownPayType ?? 0) : 0
+  const payNote =
+    unknownPay > 0 ? (
+      <p className="ann-count__skipped" role="note" data-testid="unknown-pay-type">
+        <Icon name="info" size={14} /> {fill(tx(A.unknownPayTypeNote), { teachers: plural(COUNT_TEACHERS, unknownPay) })}
       </p>
     ) : null
 
@@ -46,6 +57,7 @@ export function CountPanel({
       <>
         <p className="field__error">{tx(A.countEmpty)}</p>
         {skippedNote}
+        {payNote}
       </>
     )
   } else {
@@ -62,6 +74,7 @@ export function CountPanel({
         <p className="ann-count__big">{plural(COUNT_PEOPLE, estimate.matched)}</p>
         {supervisor && <p className="field__hint">{tx(A.lockedAudience)}: {plural(COUNT_FAMILIES, estimate.families)}</p>}
         {skippedNote}
+        {payNote}
         <dl className="ann-count__grid">
           <Stat label={tx(A.matched)} value={number(estimate.matched)} />
           <Stat label={tx(A.reachable)} value={number(estimate.reachable)} />

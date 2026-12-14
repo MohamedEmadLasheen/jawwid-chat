@@ -9,7 +9,10 @@ import type { AudienceFacts, SegmentFilter } from '@/features/stories/api'
  * actor or a URL: a link is a typed screen kind.
  */
 
-export type Audience = SegmentFilter
+export type PayType = 'shift' | 'hourly'
+
+/** The Stories filter plus the phase-2 teachers pay type (super admin only; read only to pick the audience). */
+export type Audience = SegmentFilter & { payType?: PayType }
 
 export type LinkKind = 'none' | 'open_payments' | 'view_lesson' | 'open_stories' | 'open_calls'
 export const LINK_KINDS: readonly LinkKind[] = ['none', 'open_payments', 'view_lesson', 'open_stories', 'open_calls']
@@ -35,7 +38,7 @@ export interface AudienceEstimate {
   optedIn: number
   willReceive: number
   inboxOnly: number
-  excluded: { noDevice: number; optedOut: number; unknownCountry?: number; unknownPlan?: number }
+  excluded: { noDevice: number; optedOut: number; unknownCountry?: number; unknownPlan?: number; unknownPayType?: number }
   families: number
   /** Supervisor scope only: families left out because they already got the per-family maximum (3 in 24h). */
   skippedRateLimited?: number
@@ -43,7 +46,8 @@ export interface AudienceEstimate {
 
 /** Which authority the server applied: the whole organization (super admin) or the caller's own students' families. */
 export type SendScope = 'org' | 'supervisor'
-export type AnnouncementFacts = AudienceFacts & { scope: SendScope }
+/** payTypes: super admin only, counts of active teachers by current pay type. */
+export type AnnouncementFacts = AudienceFacts & { scope: SendScope; payTypes?: { shift: number; hourly: number; unknown: number } }
 
 export type LogScope = 'org' | 'department' | 'own'
 export type LogKind = 'announcement' | 'story'
@@ -95,6 +99,36 @@ export interface Campaign {
 
 export const HISTORY_PAGE = 50
 
+export type SavedScope = 'org' | 'own'
+interface SavedBase {
+  id: string
+  name: string
+  scope: SavedScope
+  createdBy: { id: string; name: string }
+  createdAt: string
+  updatedAt: string
+}
+export interface SavedSegment extends SavedBase {
+  audience: Audience
+}
+export interface SavedTemplate extends SavedBase {
+  message: { title: Bilingual; body: Bilingual; link?: { kind: LinkKind } }
+  linkKind: LinkKind
+}
+
+/** Who the audience reaches now: names and kind only (never pay data, phones or emails). */
+export interface RecipientEntry {
+  id: string
+  name: string
+  kind: 'teacher' | 'contact'
+}
+export interface RecipientsPage {
+  total: number
+  nextCursor: string | null
+  entries: RecipientEntry[]
+}
+export const RECIPIENTS_PAGE = 50
+
 export const announcementsApi = {
   facts: () => api.get<AnnouncementFacts>('/announcements/audience/facts'),
   estimate: (audience: Audience) => api.post<AudienceEstimate>('/announcements/audience/estimate', { audience }),
@@ -111,5 +145,19 @@ export const announcementsApi = {
       ...(p.cursor ? { cursor: p.cursor } : {}),
     }),
   senders: () => api.get<{ scope: LogScope; senders: LogSender[] }>('/announcements/log/senders'),
+  segments: () => api.get<SavedSegment[]>('/announcements/segments'),
+  saveSegment: (input: { name: string; audience: Audience }) => api.post<SavedSegment>('/announcements/segments', input),
+  renameSegment: (p: { id: string; name: string }) => api.patch<SavedSegment>(`/announcements/segments/${p.id}`, { name: p.name }),
+  deleteSegment: (id: string) => api.delete<{ deleted: true }>(`/announcements/segments/${id}`),
+  templates: () => api.get<SavedTemplate[]>('/announcements/templates'),
+  saveTemplate: (input: { name: string; message: AnnouncementMessage }) => api.post<SavedTemplate>('/announcements/templates', input),
+  renameTemplate: (p: { id: string; name: string }) => api.patch<SavedTemplate>(`/announcements/templates/${p.id}`, { name: p.name }),
+  deleteTemplate: (id: string) => api.delete<{ deleted: true }>(`/announcements/templates/${id}`),
+  recipients: (p: { audience: Audience; cursor?: string }) =>
+    api.post<RecipientsPage>('/announcements/audience/recipients', {
+      audience: p.audience,
+      limit: RECIPIENTS_PAGE,
+      ...(p.cursor ? { cursor: p.cursor } : {}),
+    }),
   get: (id: string) => api.get<Campaign>(`/announcements/${id}`),
 }

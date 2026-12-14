@@ -3,7 +3,7 @@ import { useSession } from '@/core/auth/SessionProvider'
 import { ApiError } from '@/core/api/errors'
 import { qk } from '@/core/api/queryKeys'
 import { useDebounced } from '@/shared/hooks/useDebounced'
-import { announcementsApi, type Audience, type LogKind, type LogScope } from './api'
+import { announcementsApi, type Audience, type LogKind, type LogScope, type RecipientsPage } from './api'
 
 export function useAnnouncementFacts(enabled = true) {
   return useQuery({ queryKey: qk.announcementFacts, queryFn: announcementsApi.facts, staleTime: 60_000, enabled })
@@ -95,5 +95,37 @@ export function useSendAnnouncement() {
       void client.invalidateQueries({ queryKey: qk.announcementList })
       void client.invalidateQueries({ queryKey: qk.announcementLogAll })
     },
+  })
+}
+
+/** Saved audiences / templates: the server returns the caller's own list (shared for the super admin, private for a supervisor). */
+export function useSavedSegments() {
+  return useQuery({ queryKey: qk.announcementSegments, queryFn: announcementsApi.segments })
+}
+export function useSavedTemplates() {
+  return useQuery({ queryKey: qk.announcementTemplates, queryFn: announcementsApi.templates })
+}
+
+function useListMutation<V, R>(key: readonly unknown[], fn: (v: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: fn, onSuccess: () => void client.invalidateQueries({ queryKey: key }) })
+}
+export const useSaveSegment = () => useListMutation(qk.announcementSegments, announcementsApi.saveSegment)
+export const useRenameSegment = () => useListMutation(qk.announcementSegments, announcementsApi.renameSegment)
+export const useDeleteSegment = () => useListMutation(qk.announcementSegments, announcementsApi.deleteSegment)
+export const useSaveTemplate = () => useListMutation(qk.announcementTemplates, announcementsApi.saveTemplate)
+export const useRenameTemplate = () => useListMutation(qk.announcementTemplates, announcementsApi.renameTemplate)
+export const useDeleteTemplate = () => useListMutation(qk.announcementTemplates, announcementsApi.deleteTemplate)
+
+/** Who the audience reaches now, paged. Not cached across openings (every request is an audited pay-type read). */
+export function useAudienceRecipients(audience: Audience, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['announcements', 'audience', 'recipients', JSON.stringify(audience)],
+    queryFn: ({ pageParam }): Promise<RecipientsPage> => announcementsApi.recipients({ audience, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+    gcTime: 0,
+    staleTime: 0,
   })
 }
