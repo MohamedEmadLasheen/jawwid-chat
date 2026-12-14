@@ -65,15 +65,23 @@ beforeEach(async () => {
   ]);
 });
 
-describe('A. only the super admin', () => {
-  it('refuses an admin, a manager, a teacher and a parent on every route', async () => {
-    for (const who of [s.ownerId, s.managerId, s.teacherId, s.parentId]) {
+describe('A. only the super admin or a supervisor', () => {
+  it('refuses a supervisor-less admin, a teacher and a parent on every route; a manager sends nothing', async () => {
+    // admin_b sits in the Operations department with NO learner: not a supervisor (owner 2026-12-14).
+    for (const who of [s.otherAdminId, s.teacherId, s.parentId]) {
       expect(await codeOf(announcements.audienceFacts(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.estimate(who, { audience: { who: 'everyone' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.testSend(who, { message: message() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.create(who, { audience: { who: 'everyone' }, message: message(), idempotencyKey: key() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.list(who, {}))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
     }
+    // The department manager reads the department's log but is never a sender.
+    const who = s.managerId;
+    expect(await codeOf(announcements.audienceFacts(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    expect(await codeOf(announcements.estimate(who, { audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    expect(await codeOf(announcements.testSend(who, { message: message() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    expect(await codeOf(announcements.create(who, { audience: { who: 'families' }, message: message(), idempotencyKey: key() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    expect(await codeOf(announcements.list(who, {}))).toBe('ok');
     expect(await prisma.announcementCampaign.count()).toBe(0);
     expect(await prisma.notificationItem.count({ where: { eventType: 'announcement_custom' } })).toBe(0);
   });

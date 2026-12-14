@@ -217,6 +217,8 @@ describe('b. everyone else is refused on every route, and nothing is written', (
     ['POST', '/announcements/test', () => ({ message: message() })],
     ['POST', '/announcements', () => ({ audience: { who: 'everyone' }, message: message(), idempotencyKey: key() })],
     ['GET', '/announcements', () => undefined],
+    ['GET', '/announcements/log', () => undefined],
+    ['GET', '/announcements/log/senders', () => undefined],
     ['GET', `/announcements/${randomUUID()}`, () => undefined],
   ];
 
@@ -229,10 +231,7 @@ describe('b. everyone else is refused on every route, and nothing is written', (
   it.each([
     ['a parent', () => m.families[0]!.parent.subject],
     ['a teacher', () => m.teachers[0]!.subject],
-    ['a manager', () => m.operationsManager.subject],
-    ['the teachers manager', () => m.teachersManager.subject],
-    ['a supervisor (admin staff)', () => m.supervisors[0]!.subject],
-    ['a teacher supervisor (admin staff)', () => m.teacherSupervisors[0]!.subject],
+    ['a teacher supervisor (admin staff, no learners)', () => m.teacherSupervisors[0]!.subject],
     ['a backup (coverage staff)', () => m.backups[0]!.subject],
     ['finance staff', () => financeSubject],
     ['academic staff', () => academicSubject],
@@ -245,6 +244,198 @@ describe('b. everyone else is refused on every route, and nothing is written', (
     }
     expect(await g.prisma.announcementCampaign.count()).toBe(campaignsBefore);
     expect(await announcementItems()).toBe(itemsBefore);
+  });
+});
+
+describe('e. a supervisor, her backup and her department manager over HTTP', () => {
+  const sendRoutes: Array<[string, string, () => unknown]> = [
+    ['GET', '/announcements/audience/facts', () => undefined],
+    ['POST', '/announcements/audience/estimate', () => ({ audience: { who: 'families' } })],
+    ['POST', '/announcements/test', () => ({ message: message() })],
+    ['POST', '/announcements', () => ({ audience: { who: 'families' }, message: message(), idempotencyKey: key() })],
+  ];
+  const parentsOf = (supervisorId: string) =>
+    new Set(m.families.filter((f) => f.children.some((c) => c.supervisorId === supervisorId)).map((f) => f.parent.id));
+  let sup: { id: string; subject: string };
+  let other: { id: string; subject: string };
+  let supCampaign: string;
+  let otherCampaign: string;
+  let saCampaign: string;
+
+  beforeAll(async () => {
+    sup = m.supervisors[0]!;
+    other = m.supervisors[3]!;
+    // Each supervisor sends once; the super admin sends one to everyone.
+    const a = await http(sup.subject, 'POST', '/announcements', { audience: { who: 'families' }, message: message(), idempotencyKey: key() });
+    expect(a.status).toBe(201);
+    supCampaign = a.json.id;
+    const b = await http(other.subject, 'POST', '/announcements', { audience: { who: 'families' }, message: message(), idempotencyKey: key() });
+    expect(b.status).toBe(201);
+    otherCampaign = b.json.id;
+    const c = await http(m.superAdmin.subject, 'POST', '/announcements', { audience: { who: 'everyone' }, message: message(), idempotencyKey: key() });
+    expect(c.status).toBe(201);
+    saCampaign = c.json.id;
+  });
+
+  it('a supervisor: the campaign reaches only the parents of her own students, never another supervisor\'s families or a teacher', async () => {
+    const items = await itemsOf(supCampaign);
+    const mine = parentsOf(sup.id);
+    expect(items.length).toBeGreaterThan(0);
+    expect(new Set(items.map((i) => i.recipientId))).toEqual(mine);
+    expect(items.every((i) => i.category === 'announcement')).toBe(true);
+    // a family served ONLY by another supervisor never appears
+    const onlyOthers = m.families.filter((f) => f.children.every((c) => c.supervisorId !== sup.id)).map((f) => f.parent.id);
+    expect(onlyOthers.length).toBeGreaterThan(0);
+    for (const p of onlyOthers) expect(items.some((i) => i.recipientId === p)).toBe(false);
+    expect(items.some((i) => m.teachers.some((t) => t.id === i.recipientId))).toBe(false);
+  });
+
+  it('a supervisor: facts and estimate are her scope; everyone / teachers are 403 COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN', async () => {
+    const facts = await http(sup.subject, 'GET', '/announcements/audience/facts');
+    expect(facts.status).toBe(200);
+    expect(facts.json).toMatchObject({ scope: 'supervisor', teachers: 0 });
+    const myFamilies = m.families.filter((f) => f.children.some((c) => c.supervisorId === sup.id)).length;
+    expect(facts.json.families).toBe(myFamilies);
+    expect(facts.json.families).toBeLessThan(m.families.length);
+    const est = await http(sup.subject, 'POST', '/announcements/audience/estimate', { audience: { who: 'families' } });
+    expect(est.status).toBe(201);
+    expect(est.json.matched).toBe(parentsOf(sup.id).size);
+    expect(est.json.skippedRateLimited).toBe(0);
+    for (const who of ['everyone', 'teachers']) {
+      for (const [path, body] of [
+        ['/announcements/audience/estimate', { audience: { who } }],
+        ['/announcements', { audience: { who }, message: message(), idempotencyKey: key() }],
+      ] as const) {
+        const r = await http(sup.subject, 'POST', path, body);
+        expect([path, r.status, r.code]).toEqual([path, 403, 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN']);
+      }
+    }
+  });
+
+  it('a supervisor: the test send reaches only her', async () => {
+    const before = await g.prisma.notificationItem.count({ where: { eventType: 'announcement_custom', recipientId: sup.id } });
+    const strangers = await announcementItems();
+    const r = await http(sup.subject, 'POST', '/announcements/test', { message: message(), recipientId: m.teachers[0]!.id });
+    expect(r.status).toBe(201);
+    expect(await g.prisma.notificationItem.count({ where: { eventType: 'announcement_custom', recipientId: sup.id } })).toBe(before + 1);
+    expect(await announcementItems()).toBe(strangers + 1);
+  });
+
+  it('a supervisor reads only her own: list, one, log and senders; another\'s and the super admin\'s are 404', async () => {
+    const list = await http(sup.subject, 'GET', '/announcements');
+    expect(list.status).toBe(200);
+    expect((list.json as Array<{ id: string }>).map((c) => c.id)).toContain(supCampaign);
+    expect((list.json as Array<{ id: string }>).map((c) => c.id)).not.toContain(otherCampaign);
+    expect((list.json as Array<{ id: string }>).map((c) => c.id)).not.toContain(saCampaign);
+    expect((await http(sup.subject, 'GET', `/announcements/${supCampaign}`)).status).toBe(200);
+    expect((await http(sup.subject, 'GET', `/announcements/${otherCampaign}`)).status).toBe(404);
+    expect((await http(sup.subject, 'GET', `/announcements/${saCampaign}`)).status).toBe(404);
+    const log = await http(sup.subject, 'GET', '/announcements/log');
+    expect(log.status).toBe(200);
+    expect(log.json.scope).toBe('own');
+    expect((log.json.entries as Array<{ sender: { id: string } }>).every((e) => e.sender.id === sup.id)).toBe(true);
+    expect((await http(sup.subject, 'GET', `/announcements/log?senderId=${other.id}`)).status).toBe(404);
+    const senders = await http(sup.subject, 'GET', '/announcements/log/senders');
+    expect(senders.json.senders.map((x: { id: string }) => x.id)).toEqual([sup.id]);
+  });
+
+  it('the department manager reads the department log (both supervisors, filterable) but sends nothing', async () => {
+    const mgr = m.operationsManager.subject;
+    const log = await http(mgr, 'GET', '/announcements/log');
+    expect(log.status).toBe(200);
+    expect(log.json.scope).toBe('department');
+    const ids = (log.json.entries as Array<{ id: string }>).map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining([supCampaign, otherCampaign]));
+    expect(ids).not.toContain(saCampaign); // the super admin is not one of his supervisors
+    const first = (log.json.entries as Array<Record<string, any>>).find((e) => e.id === supCampaign)!;
+    expect(first).toMatchObject({ kind: 'announcement', sender: { id: sup.id }, text: { title: { ar: 'إعلان', en: 'Notice' } } });
+    expect(first.audience.targeted).toBe(parentsOf(sup.id).size);
+    const filtered = await http(mgr, 'GET', `/announcements/log?senderId=${other.id}`);
+    expect((filtered.json.entries as Array<{ id: string }>).map((e) => e.id)).toEqual([otherCampaign]);
+    const options = await http(mgr, 'GET', '/announcements/log/senders');
+    expect(options.json.senders.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([sup.id, other.id]));
+    expect((await http(mgr, 'GET', `/announcements/${supCampaign}`)).status).toBe(200);
+    expect((await http(mgr, 'GET', `/announcements/${saCampaign}`)).status).toBe(404);
+    for (const [method, path, body] of sendRoutes) {
+      const r = await http(mgr, method, path, body());
+      expect([method, path, r.status, r.code]).toEqual([method, path, 403, 'COMM.ANNOUNCEMENT_FORBIDDEN']);
+    }
+  });
+
+  it('another department\'s manager sees none of this department\'s sends (404 on its campaigns, an empty log)', async () => {
+    const tm = m.teachersManager.subject;
+    const log = await http(tm, 'GET', '/announcements/log');
+    expect(log.status).toBe(200);
+    expect(log.json.entries).toEqual([]);
+    expect((await http(tm, 'GET', `/announcements/${supCampaign}`)).status).toBe(404);
+    expect((await http(tm, 'GET', `/announcements/log?senderId=${sup.id}`)).status).toBe(404);
+    expect(((await http(tm, 'GET', '/announcements')).json as unknown[])).toEqual([]);
+    for (const [method, path, body] of sendRoutes) expect((await http(tm, method, path, body())).status).toBe(403);
+  });
+
+  it('a backup of the supervisor sends nothing for her families (403 on every send route) and reads nothing', async () => {
+    const backup = m.backups.find((b) => b.covers.includes(sup.id))!;
+    for (const [method, path, body] of [...sendRoutes, ['GET', '/announcements/log', () => undefined] as [string, string, () => unknown]]) {
+      const r = await http(backup.subject, method, path, body());
+      expect([method, path, r.status]).toEqual([method, path, 403]);
+    }
+  });
+
+  it('the super admin sees every sender in the log, and its own behaviour is unchanged', async () => {
+    const log = await http(m.superAdmin.subject, 'GET', '/announcements/log?limit=50');
+    expect(log.json.scope).toBe('org');
+    const ids = (log.json.entries as Array<{ id: string }>).map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining([supCampaign, otherCampaign, saCampaign]));
+    const senders = await http(m.superAdmin.subject, 'GET', '/announcements/log/senders');
+    expect(senders.json.senders.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([sup.id, other.id, m.superAdmin.id]));
+  });
+
+  it('stories: a supervisor\'s every-family and segment audiences reach only her families; teachers are refused; the manager sees the story in the log', async () => {
+    const mine = parentsOf(sup.id);
+    const draft = await http(sup.subject, 'POST', '/stories', { body: 'hello', audiences: [{ kind: 'all_families' }] });
+    expect(draft.status).toBe(201);
+    const pub = await http(sup.subject, 'POST', `/stories/${draft.json.id}/publish`);
+    expect(pub.status).toBe(201);
+    const rec = await g.prisma.storyRecipient.findMany({ where: { storyId: draft.json.id } });
+    expect(new Set(rec.map((r) => r.actorId))).toEqual(mine);
+    for (const audiences of [[{ kind: 'all_teachers' }], [{ kind: 'segment', filter: { who: 'everyone' } }], [{ kind: 'segment', filter: { who: 'teachers' } }]]) {
+      const r = await http(sup.subject, 'POST', '/stories', { body: 'x', audiences });
+      expect([r.status, r.code]).toEqual([400, 'COMM.STORY_AUDIENCE_INVALID']);
+    }
+    const log = await http(m.operationsManager.subject, 'GET', '/announcements/log?kind=story');
+    const entry = (log.json.entries as Array<Record<string, any>>).find((e) => e.id === draft.json.id)!;
+    expect(entry).toMatchObject({ kind: 'story', sender: { id: sup.id }, text: { storyBody: 'hello' } });
+    expect(entry.audience.targeted).toBe(mine.size);
+  });
+});
+
+describe('f. a supervisor\'s story reads are her own stories only (real HTTP)', () => {
+  it('S1 lists/opens/analytics/viewers her own; another supervisor\'s and the manager\'s are 404; the super admin sees all', async () => {
+    const s1 = m.supervisors[1]!;
+    const s2 = m.supervisors[2]!;
+    const mk = async (who: string) => {
+      const d = await http(who, 'POST', '/stories', { body: 'mine', audiences: [{ kind: 'all_families' }] });
+      expect(d.status).toBe(201);
+      expect((await http(who, 'POST', `/stories/${d.json.id}/publish`)).status).toBe(201);
+      return d.json.id as string;
+    };
+    const own = await mk(s1.subject);
+    const two = await mk(s2.subject);
+    const three = await mk(m.operationsManager.subject);
+    const list = await http(s1.subject, 'GET', '/stories');
+    expect((list.json.stories as Array<{ id: string }>).map((x) => x.id)).toEqual([own]);
+    for (const suffix of ['', '/analytics', '/viewers']) {
+      expect((await http(s1.subject, 'GET', `/stories/${own}${suffix}`)).status).toBe(200);
+      for (const other of [two, three]) {
+        expect([suffix, (await http(s1.subject, 'GET', `/stories/${other}${suffix}`)).status]).toEqual([suffix, 404]);
+      }
+    }
+    const all = await http(m.superAdmin.subject, 'GET', '/stories');
+    expect((all.json.stories as Array<{ id: string }>).map((x) => x.id)).toEqual(expect.arrayContaining([own, two, three]));
+    expect((await http(m.superAdmin.subject, 'GET', `/stories/${two}/viewers`)).status).toBe(200);
+    expect((await http(m.operationsManager.subject, 'GET', `/stories/${two}`)).status).toBe(200);
+    const est = await http(s1.subject, 'POST', '/announcements/audience/estimate', { audience: { who: 'families' } });
+    expect(est.json.rateLimit).toEqual({ max: 3, windowHours: 24 });
   });
 });
 

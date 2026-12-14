@@ -159,9 +159,9 @@ describe('§1 content: text, photo, video, voice -- and no caption', () => {
   const families = [{ kind: StoryAudienceKind.ALL_FAMILIES }];
 
   it('a text story is its words, on a background (teal unless chosen)', async () => {
-    const plain = await stories.create(s.ownerId, { body: 'Eid holiday', audiences: families });
+    const plain = await stories.create(s.managerId, { body: 'Eid holiday', audiences: families });
     expect(plain).toMatchObject({ kind: 'text', body: 'Eid holiday', background: 'teal' });
-    const plum = await stories.create(s.ownerId, { body: 'x', background: 'plum', audiences: families });
+    const plum = await stories.create(s.managerId, { body: 'x', background: 'plum', audiences: families });
     expect(plum.background).toBe('plum');
   });
 
@@ -172,21 +172,21 @@ describe('§1 content: text, photo, video, voice -- and no caption', () => {
       { mediaObjectKey: 'stories/a', mediaKind: 'audio', mediaMime: 'audio/mp4' },
     ]) {
       await expect(
-        stories.create(s.ownerId, { body: 'a caption', ...media, audiences: families }),
+        stories.create(s.managerId, { body: 'a caption', ...media, audiences: families }),
       ).rejects.toMatchObject({ code: CommErrorCode.STORY_CAPTION_NOT_ALLOWED });
     }
   });
 
   it('refuses a title -- a story has none; the publisher names it with internalName', async () => {
     await expect(
-      stories.create(s.ownerId, { title: 'Headline', body: 'x', audiences: families }),
+      stories.create(s.managerId, { title: 'Headline', body: 'x', audiences: families }),
     ).rejects.toMatchObject({ code: CommErrorCode.STORY_CAPTION_NOT_ALLOWED });
-    const named = await stories.create(s.ownerId, { internalName: 'Eid 2026', body: 'x', audiences: families });
+    const named = await stories.create(s.managerId, { internalName: 'Eid 2026', body: 'x', audiences: families });
     expect(named).toMatchObject({ internalName: 'Eid 2026', title: null });
   });
 
   it('a voice story is audio with a background and a duration', async () => {
-    const voice = await stories.create(s.ownerId, {
+    const voice = await stories.create(s.managerId, {
       mediaObjectKey: 'stories/a1', mediaKind: 'audio', mediaMime: 'audio/mp4', mediaDurationMs: 42_000,
       background: 'sunset', audiences: families,
     });
@@ -195,28 +195,28 @@ describe('§1 content: text, photo, video, voice -- and no caption', () => {
 
   it('refuses a background on a photo, an unknown background, and a mime that is not its kind', async () => {
     await expect(
-      stories.create(s.ownerId, { ...photo, background: 'teal', audiences: families }),
+      stories.create(s.managerId, { ...photo, background: 'teal', audiences: families }),
     ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED });
     await expect(
-      stories.create(s.ownerId, { body: 'x', background: 'neon', audiences: families }),
+      stories.create(s.managerId, { body: 'x', background: 'neon', audiences: families }),
     ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED });
     await expect(
-      stories.create(s.ownerId, {
+      stories.create(s.managerId, {
         mediaObjectKey: 'stories/a2', mediaKind: 'audio', mediaMime: 'video/mp4', audiences: families,
       }),
     ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED });
   });
 
   it('voice uploads are limited to what both phone platforms play', async () => {
-    const ok = await stories.authorizeMediaUpload(s.ownerId, { mimeType: 'audio/mp4', byteSize: 1_000_000 });
+    const ok = await stories.authorizeMediaUpload(s.managerId, { mimeType: 'audio/mp4', byteSize: 1_000_000 });
     expect(ok.objectKey).toMatch(/^stories\//);
     for (const mimeType of ['audio/webm', 'audio/ogg']) {
       await expect(
-        stories.authorizeMediaUpload(s.ownerId, { mimeType, byteSize: 1000 }),
+        stories.authorizeMediaUpload(s.managerId, { mimeType, byteSize: 1000 }),
       ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED });
     }
     await expect(
-      stories.authorizeMediaUpload(s.ownerId, { mimeType: 'audio/mpeg', byteSize: 21 * 1024 * 1024 }),
+      stories.authorizeMediaUpload(s.managerId, { mimeType: 'audio/mpeg', byteSize: 21 * 1024 * 1024 }),
     ).rejects.toMatchObject({ code: CommErrorCode.ATTACHMENT_TOO_LARGE });
   });
 });
@@ -226,7 +226,7 @@ describe('§2 the button', () => {
 
   it('normalizes a WhatsApp number typed the way people type it', async () => {
     for (const phone of ['+971 50-123 4567', '00971501234567', '(971) 50 123 4567']) {
-      const d = await stories.create(s.ownerId, { body: 'x', cta: { kind: 'whatsapp', phone }, audiences: families });
+      const d = await stories.create(s.managerId, { body: 'x', cta: { kind: 'whatsapp', phone }, audiences: families });
       expect(d.cta).toEqual({ kind: 'whatsapp', label: null, url: 'https://wa.me/971501234567', phone: '971501234567' });
     }
   });
@@ -241,36 +241,42 @@ describe('§2 the button', () => {
       { kind: 'message_publisher', label: 'x'.repeat(41) },
     ];
     for (const cta of bad) {
-      await expect(stories.create(s.ownerId, { body: 'x', cta, audiences: families })).rejects.toMatchObject({
+      await expect(stories.create(s.managerId, { body: 'x', cta, audiences: families })).rejects.toMatchObject({
         code: CommErrorCode.STORY_CTA_INVALID,
       });
     }
   });
 
   it('the database refuses a malformed button even if the service is bypassed', async () => {
-    const d = await stories.create(s.ownerId, { body: 'x', audiences: families });
+    const d = await stories.create(s.managerId, { body: 'x', audiences: families });
     await expect(
       prisma.story.update({ where: { id: d.id }, data: { ctaKind: 'link', ctaUrl: 'http://x.example' } }),
     ).rejects.toThrow(/story_cta_shape/);
   });
 
-  it('a reply button narrows the audience to families the publisher supervises (PD-8), and says so', async () => {
-    // admin_a supervises family_x only. "Message me" to every family would hand
-    // family_y/z/w a button whose conversation PD-8 refuses.
+  it('a reply button narrows the audience to families the publisher reaches (PD-8), and says so', async () => {
+    // The manager reaches the families of his department's supervisors (family_x and family_y), not family_z/w:
+    // "message me" to every family would hand z/w a button whose conversation PD-8 refuses.
     const audiences = segment({ who: 'families' });
-    const estimate = await stories.estimate(s.ownerId, { audiences, ctaKind: 'message_publisher' });
-    expect(estimate).toMatchObject({ recipients: 2, contacts: 2, families: 1, excludedByReplyScope: 3 });
+    const estimate = await stories.estimate(s.managerId, { audiences, ctaKind: 'message_publisher' });
+    expect(estimate).toMatchObject({ recipients: 3, contacts: 3, families: 2, excludedByReplyScope: 2 });
 
-    const id = await publish(s.ownerId, audiences, { cta: { kind: 'message_publisher' } });
-    expect(await recipientsOf(id)).toEqual([s.parentId, s.otherParentId].sort());
+    const id = await publish(s.managerId, audiences, { cta: { kind: 'message_publisher' } });
+    expect(await recipientsOf(id)).toEqual([s.parentId, s.otherParentId, parentR].sort());
+  });
+
+  it('a supervisor never even addresses the other families: her audience is clamped to her own (owner 2026-12-14)', async () => {
+    // admin_a supervises family_x only. "Every family" is HER family; nothing is left for the reply scope to exclude.
+    const estimate = await stories.estimate(s.ownerId, { audiences: segment({ who: 'families' }), ctaKind: 'message_publisher' });
+    expect(estimate).toMatchObject({ recipients: 2, contacts: 2, families: 1, excludedByReplyScope: 0 });
   });
 
   it('teachers keep a reply button -- teacher <-> staff is always open', async () => {
-    const estimate = await stories.estimate(s.ownerId, {
+    const estimate = await stories.estimate(s.managerId, {
       audiences: segment({ who: 'everyone' }),
       ctaKind: 'message_publisher',
     });
-    expect(estimate).toMatchObject({ recipients: 5, teachers: 3, contacts: 2, excludedByReplyScope: 3 });
+    expect(estimate).toMatchObject({ recipients: 6, teachers: 3, contacts: 3, excludedByReplyScope: 2 });
   });
 
   it('the super admin reaches every family, so nothing is narrowed', async () => {
@@ -283,7 +289,7 @@ describe('§2 the button', () => {
 
   it('no other button narrows anything', async () => {
     for (const ctaKind of [null, 'link', 'whatsapp']) {
-      const e = await stories.estimate(s.ownerId, { audiences: segment({ who: 'families' }), ctaKind });
+      const e = await stories.estimate(s.managerId, { audiences: segment({ who: 'families' }), ctaKind });
       expect(e).toMatchObject({ recipients: 5, excludedByReplyScope: 0 });
     }
   });
@@ -291,7 +297,7 @@ describe('§2 the button', () => {
 
 describe('§3 the feed', () => {
   it('a reader gets the kind, the background and the button -- never the label, the number or an expiry', async () => {
-    await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       internalName: 'internal: Q4 upsell',
       background: 'gold',
       cta: { kind: 'whatsapp', phone: '+971501234567', label: 'Chat with us' },
@@ -312,7 +318,7 @@ describe('§3 the feed', () => {
   });
 
   it('an older story with a picture AND a caption reaches readers without the caption', async () => {
-    const id = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       body: undefined, mediaObjectKey: 'stories/legacy', mediaKind: 'image', mediaMime: 'image/png',
     });
     await prisma.story.update({ where: { id }, data: { body: 'a legacy caption', title: 'legacy title' } });
@@ -322,7 +328,7 @@ describe('§3 the feed', () => {
   });
 
   it('a published story stays in the feed with no clock running', async () => {
-    const id = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await prisma.story.update({ where: { id }, data: { publishedAt: new Date(Date.now() - 400 * 86_400_000) } });
     expect(await g.storySweeper.expireDue()).toBe(0);
     expect((await stories.feed(s.parentId)).map((x) => x.id)).toEqual([id]);
@@ -347,8 +353,8 @@ describe('§4 targeting: the segment clause', () => {
 
   it.each(cases)('%s', async (_name, filter, expected) => {
     const audiences = segment(filter);
-    const estimate = await stories.estimate(s.ownerId, { audiences });
-    const id = await publish(s.ownerId, audiences);
+    const estimate = await stories.estimate(s.managerId, { audiences });
+    const id = await publish(s.managerId, audiences);
     const got = await recipientsOf(id);
     expect(got).toEqual(expected().sort());
     // The number a publisher confirms is the number that went out.
@@ -356,25 +362,25 @@ describe('§4 targeting: the segment clause', () => {
   });
 
   it('a family with no recorded country or plan matches no filter on it', async () => {
-    const id = await publish(s.ownerId, segment({ who: 'families', countries: ['AE', 'KW'], planMonths: [1, 3, 6, 12] }));
+    const id = await publish(s.managerId, segment({ who: 'families', countries: ['AE', 'KW'], planMonths: [1, 3, 6, 12] }));
     expect(await recipientsOf(id)).not.toContain(parentW);
   });
 
   it('a segment that matches nobody is refused at publish, not published to nobody', async () => {
-    const draft = await stories.create(s.ownerId, { body: 'x', audiences: segment({ who: 'families', countries: ['QA'] }) });
-    await expect(stories.publish(draft.id, s.ownerId)).rejects.toMatchObject({
+    const draft = await stories.create(s.managerId, { body: 'x', audiences: segment({ who: 'families', countries: ['QA'] }) });
+    await expect(stories.publish(draft.id, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_AUDIENCE_EMPTY,
     });
   });
 
   it('a malformed segment is refused while composing', async () => {
     for (const filter of [{ who: 'everyone', countries: ['AE'] }, { who: 'families', planMonths: [2] }, { who: 'students' }]) {
-      await expect(stories.create(s.ownerId, { body: 'x', audiences: segment(filter) })).rejects.toMatchObject({
+      await expect(stories.create(s.managerId, { body: 'x', audiences: segment(filter) })).rejects.toMatchObject({
         code: CommErrorCode.STORY_AUDIENCE_INVALID,
       });
     }
     await expect(
-      stories.create(s.ownerId, { body: 'x', audiences: [{ kind: 'all_families', filter: { who: 'families' } }] }),
+      stories.create(s.managerId, { body: 'x', audiences: [{ kind: 'all_families', filter: { who: 'families' } }] }),
     ).rejects.toMatchObject({ code: CommErrorCode.STORY_AUDIENCE_INVALID });
   });
 
@@ -389,15 +395,15 @@ describe('§4 targeting: the segment clause', () => {
 
   it('is stored as authored, so "who did this go to?" stays answerable', async () => {
     const filter = { who: 'families', countries: ['AE'], children: [1, 2] };
-    const id = await publish(s.ownerId, segment(filter));
-    const item = await stories.get(id, s.ownerId);
+    const id = await publish(s.managerId, segment(filter));
+    const item = await stories.get(id, s.managerId);
     expect(item.audiences).toEqual([{ kind: 'segment', refId: null, filter }]);
   });
 });
 
 describe('§5 taps', () => {
   it('a link tap is recorded and answered with the link; two taps are two taps', async () => {
-    const id = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       cta: { kind: 'link', url: 'https://jawwid.example/offer?x=1' },
     });
     await expect(stories.tapCta(id, s.parentId)).resolves.toEqual({
@@ -428,7 +434,7 @@ describe('§5 taps', () => {
   });
 
   it('a non-recipient learns only "not found", and nothing is recorded', async () => {
-    const id = await publish(s.ownerId, segment({ who: 'families', countries: ['KW'] }), {
+    const id = await publish(s.managerId, segment({ who: 'families', countries: ['KW'] }), {
       cta: { kind: 'link', url: 'https://jawwid.example' },
     });
     await expect(stories.tapCta(id, s.parentId)).rejects.toMatchObject({ code: CommErrorCode.STORY_NOT_FOUND });
@@ -442,18 +448,18 @@ describe('§5 taps', () => {
   });
 
   it('a story with no button, and a deleted story, refuse a tap', async () => {
-    const plain = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const plain = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expect(stories.tapCta(plain, s.parentId)).rejects.toMatchObject({ code: CommErrorCode.STORY_NO_CTA });
 
-    const gone = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const gone = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       cta: { kind: 'link', url: 'https://jawwid.example' },
     });
-    await stories.remove(gone, s.ownerId, 'mistake');
+    await stories.remove(gone, s.managerId, 'mistake');
     await expect(stories.tapCta(gone, s.parentId)).rejects.toMatchObject({ code: CommErrorCode.STORY_DELETED });
   });
 
   it('the database refuses a tap row from outside the audience even if the service is bypassed', async () => {
-    const id = await publish(s.ownerId, segment({ who: 'families', countries: ['KW'] }));
+    const id = await publish(s.managerId, segment({ who: 'families', countries: ['KW'] }));
     await expect(
       prisma.storyCtaClick.create({ data: { storyId: id, actorId: s.parentId } }),
     ).rejects.toThrow(/not in the audience/);
@@ -464,7 +470,7 @@ describe('§6 analytics', () => {
   let id: string;
 
   beforeEach(async () => {
-    id = await publish(s.ownerId, segment({ who: 'families' }), {
+    id = await publish(s.managerId, segment({ who: 'families' }), {
       cta: { kind: 'link', url: 'https://jawwid.example' },
     });
     await stories.markViewed(id, s.parentId);
@@ -475,7 +481,7 @@ describe('§6 analytics', () => {
   });
 
   it('reach, views, taps and their rates, from the rows that record them', async () => {
-    const a = await stories.analytics(id, s.ownerId);
+    const a = await stories.analytics(id, s.managerId);
     expect(a.reach).toEqual({ total: 5, contacts: 5, teachers: 0, families: 4 });
     expect(a.views).toEqual({ total: 3, contacts: 3, teachers: 0 });
     expect(a.cta).toEqual({ kind: 'link', taps: 2, tappers: 1 });
@@ -486,7 +492,7 @@ describe('§6 analytics', () => {
   });
 
   it('a daily series that sums to the totals', async () => {
-    const a = await stories.analytics(id, s.ownerId, 'Asia/Dubai');
+    const a = await stories.analytics(id, s.managerId, 'Asia/Dubai');
     expect(a.daily.length).toBeGreaterThanOrEqual(1);
     expect(a.daily.reduce((n, d) => n + d.views, 0)).toBe(3);
     expect(a.daily.reduce((n, d) => n + d.taps, 0)).toBe(2);
@@ -494,7 +500,7 @@ describe('§6 analytics', () => {
   });
 
   it('a country breakdown, with "not set" as its own row', async () => {
-    const a = await stories.analytics(id, s.ownerId);
+    const a = await stories.analytics(id, s.managerId);
     const by = Object.fromEntries(a.byCountry.map((r) => [r.code ?? 'none', r]));
     expect(by.AE).toEqual({ code: 'AE', reach: 3, views: 2, tappers: 1 });
     expect(by.KW).toEqual({ code: 'KW', reach: 1, views: 0, tappers: 0 });
@@ -502,9 +508,9 @@ describe('§6 analytics', () => {
   });
 
   it('the publisher list and the viewer list carry the tap counts', async () => {
-    const listed = (await stories.list(s.ownerId)).find((x) => x.id === id)!;
-    expect(listed).toMatchObject({ recipientCount: 5, viewCount: 3, ctaTapCount: 2, ctaTapperCount: 1, creatorName: 'admin_a' });
-    const viewers = await stories.viewers(id, s.ownerId);
+    const listed = (await stories.list(s.managerId)).find((x) => x.id === id)!;
+    expect(listed).toMatchObject({ recipientCount: 5, viewCount: 3, ctaTapCount: 2, ctaTapperCount: 1, creatorName: 'manager_c' });
+    const viewers = await stories.viewers(id, s.managerId);
     expect(viewers.find((v) => v.actorId === s.parentId)!.ctaTaps).toBe(2);
     expect(viewers.find((v) => v.actorId === parentW)!.ctaTaps).toBe(0);
   });
@@ -516,13 +522,13 @@ describe('§6 analytics', () => {
   });
 
   it('refuses an unknown time zone before it reaches SQL', async () => {
-    await expect(stories.analytics(id, s.ownerId, "UTC'; drop table chat.story; --")).rejects.toMatchObject({
+    await expect(stories.analytics(id, s.managerId, "UTC'; drop table chat.story; --")).rejects.toMatchObject({
       code: CommErrorCode.STORY_AUDIENCE_INVALID,
     });
   });
 
   it('an id that is not in the caller’s organization is "not found"', async () => {
-    await expect(stories.analytics(randomUUID(), s.ownerId)).rejects.toMatchObject({
+    await expect(stories.analytics(randomUUID(), s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_NOT_FOUND,
     });
   });
@@ -537,7 +543,9 @@ describe('§7 audience data', () => {
   });
 
   it('facts are counts any publisher may read', async () => {
-    const f = await stories.audienceFacts(s.ownerId);
+    // A supervisor reads only the shape of HER families (owner 2026-12-14): never another family's numbers, no teachers.
+    expect(await stories.audienceFacts(s.ownerId)).toMatchObject({ families: 1, contacts: 2, teachers: 0 });
+    const f = await stories.audienceFacts(s.managerId);
     expect(f).toMatchObject({
       families: 4,
       contacts: 5,
@@ -576,7 +584,7 @@ describe('§7 audience data', () => {
     const audit = await prisma.auditLog.findFirst({ where: { action: 'family.audience_data_set', entityId: familyW } });
     expect(audit).toMatchObject({ actorId: s.managerId });
     // ...and targeting sees it at once.
-    const e = await stories.estimate(s.ownerId, { audiences: segment({ who: 'families', countries: ['SA'] }) });
+    const e = await stories.estimate(s.managerId, { audiences: segment({ who: 'families', countries: ['SA'] }) });
     expect(e.recipients).toBe(1);
   });
 
@@ -616,13 +624,13 @@ describe('§8 the super admin', () => {
     const own = await publish(superAdminId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
     expect((await stories.get(own, superAdminId)).state).toBe(StoryState.PUBLISHED);
 
-    const draft = await stories.create(s.ownerId, { body: 'x', audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }] });
+    const draft = await stories.create(s.managerId, { body: 'x', audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }] });
     await stories.publish(draft.id, superAdminId);
     await expect(stories.remove(draft.id, superAdminId, 'off-brand')).resolves.toMatchObject({ ok: true });
   });
 
   it('another supervisor still may not touch admin_a’s story', async () => {
-    const id = await publish(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publish(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await expect(stories.remove(id, s.otherAdminId, 'mine now')).rejects.toMatchObject({
       code: CommErrorCode.STORY_NOT_FOUND,
     });

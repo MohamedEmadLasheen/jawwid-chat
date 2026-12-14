@@ -1,3 +1,4 @@
+import { ApiError } from '@/core/api/errors'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { newIdempotencyKey } from '@/core/api/client'
@@ -6,8 +7,8 @@ import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
-import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind } from './api'
-import { A, COUNT_PEOPLE, LINK_LABEL } from './copy'
+import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type SendScope } from './api'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
 import { CountPanel } from './CountPanel'
 import { useAnnouncementEstimate, useAnnouncementFacts, useSendAnnouncement, useSendTest } from './hooks'
@@ -58,13 +59,15 @@ function toMessage(d: Draft): AnnouncementMessage {
  * has shown the exact count; the send carries one idempotency key per attempt
  * (kept across a retry of the same content, so a lost response never sends twice).
  */
-export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
+export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => void; scope?: SendScope }) {
+  const supervisor = scope === 'supervisor'
+  const fixedAudience: AudienceDraft = supervisor ? { ...EMPTY_AUDIENCE, who: 'families' } : EMPTY_AUDIENCE
   const tx = useText()
   const plural = usePlural()
   const { number } = useI18n()
   const summarize = useAudienceSummary()
 
-  const [audienceDraft, setAudienceDraft] = useState<AudienceDraft>(EMPTY_AUDIENCE)
+  const [audienceDraft, setAudienceDraft] = useState<AudienceDraft>(fixedAudience)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [attempted, setAttempted] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -89,7 +92,12 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
   const requestSend = () => {
     setAttempted(true)
     setNotice(null)
-    if (!audience || !messageOk || matched === 0) return
+    if (!audience || !messageOk) return
+    // Never silent: nobody to send to (an empty audience, or every family already at the rate limit).
+    if (matched === 0) {
+      setNotice({ tone: 'error', text: (estimate.data?.skippedRateLimited ?? 0) > 0 ? tx(A.rateLimited) : tx(A.countEmpty) })
+      return
+    }
     setConfirming(true)
   }
 
@@ -100,7 +108,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
     test.mutate(toMessage(draft), {
       onSuccess: (r) =>
         setNotice({ tone: 'ok', text: r.deliveries > 0 ? fill(tx(A.testSent), { n: number(r.deliveries) }) : tx(A.testSentNoDevice) }),
-      onError: () => setNotice({ tone: 'error', text: tx(A.testFailed) }),
+      onError: (e) => setNotice({ tone: 'error', text: e instanceof ApiError && e.status === 403 ? tx(A.testForbidden) : tx(A.testFailed) }),
     })
   }
 
@@ -117,19 +125,28 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
           attempt.current = null
           setConfirming(false)
           setDraft(EMPTY)
-          setAudienceDraft(EMPTY_AUDIENCE)
+          setAudienceDraft(fixedAudience)
           setAttempted(false)
           onSent()
         },
-        onError: () => {
+        onError: (e) => {
           setConfirming(false)
-          setNotice({ tone: 'error', text: tx(A.sendFailed) })
+          setNotice({ tone: 'error', text: sendErrorText(e) })
         },
         onSettled: () => {
           inFlight.current = false
         },
       },
     )
+  }
+
+  /** The server's refusals, in words. A rate-limit or scope refusal sent nothing; any other failure may be retried safely (same key). */
+  const sendErrorText = (e: unknown): string => {
+    if (e instanceof ApiError) {
+      if (e.status === 429 || e.code.endsWith('ANNOUNCEMENT_RATE_LIMITED')) return tx(A.rateLimited)
+      if (e.code.endsWith('ANNOUNCEMENT_SCOPE_FORBIDDEN')) return tx(A.scopeForbidden)
+    }
+    return tx(A.sendFailed)
   }
 
   const showErr = (k: FieldKey) => {
@@ -141,7 +158,13 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
     <div className="ann-compose">
       <div className="ann-compose__form">
         <Step n={1} title={tx(A.stepAudience)}>
-          <AudienceBuilder value={audienceDraft} onChange={setAudienceDraft} facts={facts.data} dataPath={null} />
+          <AudienceBuilder
+            value={audienceDraft}
+            onChange={(next) => setAudienceDraft(supervisor ? { ...next, who: 'families' } : next)}
+            facts={facts.data}
+            dataPath={null}
+            locked={supervisor ? { label: tx(A.lockedAudience), hint: tx(A.lockedAudienceHint) } : undefined}
+          />
           {attempted && !audience && <p className="field__error">{tx(A.needAudience)}</p>}
         </Step>
 
@@ -191,6 +214,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
           estimate={estimate.data}
           loading={estimate.isFetching && !estimate.data}
           error={estimate.error}
+          supervisor={supervisor}
         />
         <AnnouncementPreview
           title={{ ar: draft.titleAr, en: draft.titleEn }}
@@ -233,6 +257,7 @@ export function AnnouncementComposer({ onSent }: { onSent: () => void }) {
               push: plural(COUNT_PEOPLE, estimate.data.willReceive),
             })}
           </p>
+          {supervisor && <p><strong>{fill(tx(A.confirmSupervisor), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
           <p className="field__hint">
             {tx(A.confirmAudience)}: {summarize({ audiences: [{ kind: 'segment', refId: null, filter: audience }] })}
           </p>

@@ -7,7 +7,8 @@ import { useMaterialsAccess } from '@/features/materials/hooks'
 import { useCertificateAccess } from '@/features/certificates/hooks'
 import { useLessonAudioAccess } from '@/features/lesson-audio/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
-import { holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
+import { useAnnouncementAccess } from '@/features/announcements/hooks'
+import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
 import { destinationsFor, type Destination, type NavEntry } from './navigation'
 
@@ -39,12 +40,15 @@ export function useDestinations(): Destination[] {
   const teacherGrants = recordsAccess.data?.grants.view === true
   // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all).
   const moderation = holdsAny(staff, ['moderation.view'])
+  // Announcements: a supervisor is data, not a role, so the entry waits for GET /announcements/log/senders (200).
+  const announcementAccess = useAnnouncementAccess(staff !== null && operator && canOpenArea(staff.role, 'announcements'))
+  const announcements = announcementAccess.data !== undefined
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants, announcements })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants, announcements],
   )
 }
 

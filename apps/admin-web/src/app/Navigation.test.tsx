@@ -133,6 +133,8 @@ describe('The navigation registry', () => {
           ...(!lessonManager && visibleAreas(role).includes('trials') ? ['trials'] : []),
           // New students waits for Sales or Operations (GET /lessons/access), neither asked here.
           ...(visibleAreas(role).includes('new-students') ? ['new-students'] : []),
+          // Announcements waits for GET /announcements/log/senders (a supervisor is data, not a role).
+          ...(visibleAreas(role).includes('announcements') ? ['announcements'] : []),
           // ADMIN-006: Teacher credentials waits for the Teachers department (GET /lessons/access).
           ...(!lessonManager && visibleAreas(role).includes('teacher-profiles') ? ['teacher-profiles'] : []),
           // PD-29: Materials waits for the Teachers manager (GET /materials/admin/access).
@@ -749,5 +751,21 @@ describe('Conversation tools live in the conversation workspace', () => {
     await screen.findByText('Student group one')
     expect(screen.getByRole('button', { name: /Student group/, pressed: true })).toBeInTheDocument()
     expect(names()).toEqual(['Student group one'])
+  })
+})
+
+describe('Announcements entry (a supervisor is data, not a role)', () => {
+  const paths = (role: Parameters<typeof destinationsFor>[0], opts = {}) =>
+    destinationsFor(role, opts).find((d) => d.key === 'communication')?.groups.flatMap((g) => g.entries.map((e) => e.path)) ?? []
+
+  it('appears under Communication for admin, coverage and manager only once the server confirms, and never for the super admin (own section) or other roles', () => {
+    for (const role of ['admin', 'coverage', 'manager'] as const) {
+      expect(paths(role), role).not.toContain('/announcements')
+      expect(paths(role, { announcements: true }), role).toContain('/announcements')
+    }
+    expect(paths('super_admin', { announcements: true })).not.toContain('/announcements')
+    for (const role of ['finance', 'technical', 'academic', 'specialist'] as const) {
+      expect(paths(role, { announcements: true }), role).not.toContain('/announcements')
+    }
   })
 })

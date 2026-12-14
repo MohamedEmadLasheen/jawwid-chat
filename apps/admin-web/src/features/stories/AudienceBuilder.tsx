@@ -69,12 +69,18 @@ export function AudienceBuilder({
   onChange,
   facts,
   dataPath,
+  locked,
 }: {
   value: AudienceDraft
   onChange: (next: AudienceDraft) => void
   facts: AudienceFacts | undefined
   /** Where the family data can be filled in; null when this role may not. */
   dataPath: string | null
+  /**
+   * A supervisor's audience is fixed to her own students' families (the server clamps it too): no who
+   * cards, a note instead. The caller keeps `value.who` at 'families'.
+   */
+  locked?: { label: string; hint: string }
 }) {
   const tx = useText()
   const { number, locale } = useI18n()
@@ -106,6 +112,16 @@ export function AudienceBuilder({
 
   return (
     <div className="audience">
+      {locked && (
+        <div className="audience__locked" role="note">
+          <Icon name="users" size={18} />
+          <span>
+            <strong>{locked.label}</strong>
+            <span className="field__hint">{locked.hint}</span>
+          </span>
+        </div>
+      )}
+      {!locked && (
       <div className="who-cards" role="radiogroup" aria-label={tx(S.who)}>
         {WHO.map((w) => {
           const checked = value.who === w.key
@@ -132,6 +148,7 @@ export function AudienceBuilder({
           )
         })}
       </div>
+      )}
 
       {value.who === 'families' && (
         <div className="audience__filters">
