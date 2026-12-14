@@ -172,6 +172,7 @@ export const P = {
   course: { en: 'Enrolled course', ar: 'الدورة المسجّل بها' },
   teacher: { en: 'Assigned teacher', ar: 'المعلم المسؤول' },
   schedule: { en: 'Class schedule', ar: 'جدول الحصص' },
+  timesWaiting: { en: 'Asked for at registration, not set yet:', ar: 'طُلبت عند التسجيل ولم تُضبط بعد:' },
   noSchedule: { en: 'No regular lesson times yet', ar: 'لا توجد مواعيد ثابتة للحصص بعد' },
   minutes: { en: '{n} min', ar: '{n} دقيقة' },
   familyLocal: { en: "family's time: {time}", ar: 'بتوقيت الأسرة: {time}' },

@@ -68,6 +68,11 @@ describe('PD-42 -- parseIntake', () => {
     expect(e164ForKey('+20 not a number', null)).toBeNull();
   });
 
+  it('refuses a weekly time that is not on a 5-minute step (it could never be set, and would be kept silently)', () => {
+    expect(invalid(() => parseIntake({ ...minimal, children: [{ name: 'C', teacherId: TEACHER, schedule: [{ weekday: 1, time: '15:27' }] }] }))).toMatch(/5-minute step/);
+    expect(parseIntake({ ...minimal, children: [{ name: 'C', teacherId: TEACHER, schedule: [{ weekday: 1, time: '15:25' }] }] }).children[0]!.schedule).toEqual([{ weekday: 1, time: '15:25' }]);
+  });
+
   it('refuses rather than adjusts: the same child twice, weekly times without a teacher, a future birth date, an unknown payment method', () => {
     expect(invalid(() => parseIntake({ ...minimal, children: [{ name: 'أحمد' }, { name: 'احمد' }] }))).toMatch(/listed twice/);
     expect(invalid(() => parseIntake({ ...minimal, children: [{ name: 'C', schedule: [{ weekday: 1, time: '17:00' }] }] }))).toMatch(/need the child's teacher/);
