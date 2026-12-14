@@ -1,5 +1,5 @@
 /**
- * PD-72 "Delete account completely" over real HTTP, as the Admin Web uses it.
+ * PD-73 "Delete account completely" over real HTTP, as the Admin Web uses it.
  *
  *   1. a family entered by hand (parent e-mail + phone, a child), with a manual payment, an invoice and an
  *      instalment marked paid by hand: the preview counts them (invoice count and total) and does not block
@@ -99,7 +99,7 @@ beforeAll(async () => {
   await g.prisma.$executeRawUnsafe(`delete from chat.account where subject like '%@${DOMAIN}'`);
   await g.prisma.$executeRawUnsafe(`delete from chat.organization where slug like '${SLUG}%'`);
   orgId = randomUUID();
-  await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, '${SLUG}${orgId.slice(0, 8)}', 'PD-72 QA academy')`);
+  await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, '${SLUG}${orgId.slice(0, 8)}', 'PD-73 QA academy')`);
   await g.prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`);
     const account = await tx.account.create({ data: { organizationId: orgId, subject: OWNER, kind: 'staff', status: 'active', isActive: true } });
@@ -135,7 +135,7 @@ afterAll(async () => {
   else process.env.REDIS_URL = inheritedRedisUrl;
 });
 
-describe('PD-72 over HTTP', () => {
+describe('PD-73 over HTTP', () => {
   const email = `reuse.${randomUUID().slice(0, 8)}@${DOMAIN}`;
   const number = phone();
 

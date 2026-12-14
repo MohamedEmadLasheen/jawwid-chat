@@ -23,7 +23,7 @@ import { selectObjectStorage } from '../communication/attachments/storage.provid
   // account_suspended suspends through AccountAdminService's own rules.
   exports: [FamilyAccessService, AccountAdminService],
   providers: [AccountAdminService, ImpersonationService, FamilyAccessService, { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
-    // PD-72: the files of a deleted account.
+    // PD-73: the files of a deleted account.
     { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage }],
 })
 export class AccountAdminModule {}

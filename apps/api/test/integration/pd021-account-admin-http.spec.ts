@@ -197,7 +197,7 @@ describe('PD-21: who may', () => {
     expect(accounts.length).toBeGreaterThan(0);
     expect(new Set(accounts.map((a) => a.kind))).toEqual(new Set(['family']));
     expect(JSON.stringify(all.json)).not.toMatch(/@|passwordHash|password_hash|codeHash|"subject"/i);
-    for (const a of accounts) expect(a.allowed).toEqual({ resetPassword: true, suspend: true, reactivate: false, impersonate: true, signOut: true, purge: false }); // PD-72: a supervisor (not the manager) never deletes
+    for (const a of accounts) expect(a.allowed).toEqual({ resetPassword: true, suspend: true, reactivate: false, impersonate: true, signOut: true, purge: false }); // PD-73: a supervisor (not the manager) never deletes
 
     const child = familyReachedBy(supervisor, 8).children[0]!;
     const found = await as(supervisor.subject, 'GET', `/admin/accounts?q=${encodeURIComponent(child.name)}`);

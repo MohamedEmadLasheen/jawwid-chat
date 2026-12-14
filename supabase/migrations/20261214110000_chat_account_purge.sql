@@ -1,4 +1,4 @@
--- PD-72 (2026-12-14): "Delete account completely" -- the Admin Web removes a TEST account
+-- PD-73 (2026-12-14): "Delete account completely" -- the Admin Web removes a TEST account
 -- and everything linked to it, so the same person can be added again with another role.
 --
 -- This is NOT the store-compliance erasure (chat.erase_account, which anonymises and keeps
@@ -36,7 +36,7 @@
 -- chat.account_purge_preview runs the SAME code and then rolls it back, so the preview is the
 -- true outcome, blockers included. Both are server-only.
 --
--- Rollback: db/rollback/20261214100000_chat_account_purge.down.sql (the functions only; a
+-- Rollback: db/rollback/20261214110000_chat_account_purge.down.sql (the functions only; a
 -- purge already done is not undone).
 
 -- ===========================================================================
@@ -79,7 +79,7 @@ $$;
 -- Every uuid column with no foreign key that is deliberately NOT followed: who did something
 -- (the id stays, dangling, as it does in the audit log), opaque keys, and ids of other kinds.
 -- (One column of the family's location is a person's id too; PD-45 forbids any other migration to name those
--- columns, so the test knows it as an exception.) The test pd072-account-purge.spec lists the uuid columns without a foreign key and fails when
+-- columns, so the test knows it as an exception.) The test pd073-account-purge.spec lists the uuid columns without a foreign key and fails when
 -- one is in neither this list nor the two above: a new column must be decided here.
 create function chat._purge_polymorphic_ignored()
 returns table (child text, col text)
@@ -561,7 +561,7 @@ grant execute on function chat.account_purge_preview(uuid, uuid) to service_role
 grant execute on function chat.account_purge(uuid, uuid, text) to service_role;
 
 comment on function chat.account_purge(uuid, uuid, text) is
-  'PD-72. Deletes a (test) account and everything linked to it; refuses on a real card payment, held work, '
+  'PD-73. Deletes a (test) account and everything linked to it; refuses on a real card payment, held work, '
   'a shared family. One audit line. Server-side only.';
 comment on function chat.account_purge_preview(uuid, uuid) is
-  'PD-72. What account_purge would delete or refuse: the same code, rolled back.';
+  'PD-73. What account_purge would delete or refuse: the same code, rolled back.';

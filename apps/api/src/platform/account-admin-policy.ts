@@ -50,7 +50,7 @@ export const NO_ACCOUNT_ADMIN_STANDING: AccountAdminStanding = Object.freeze({ o
 
 const EVERY_ACT: ReadonlySet<AccountAdminAct> = new Set(ACCOUNT_ADMIN_ACTS);
 /**
- * PD-72 "Delete account completely": the super admin, and the MANAGER of the department that
+ * PD-73 "Delete account completely": the super admin, and the MANAGER of the department that
  * administers the kind of account (Operations for a parent, Teachers for a teacher), never a
  * department's members. A manager reaches a staff account only through their own department
  * (canAdministerAccount's staff rule).

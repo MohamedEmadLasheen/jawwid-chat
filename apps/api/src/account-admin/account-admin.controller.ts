@@ -111,7 +111,7 @@ export class AccountAdminController {
     return this.accounts.reactivate(actor, accountId, body ?? {});
   }
 
-  /** PD-72: what "Delete account completely" would remove, and what stops it. Nothing is changed. */
+  /** PD-73: what "Delete account completely" would remove, and what stops it. Nothing is changed. */
   @Requires('accounts.administer')
   @Get(':accountId/purge-preview')
   @Header('Cache-Control', 'no-store')
@@ -119,7 +119,7 @@ export class AccountAdminController {
     return this.accounts.purgePreview(actor, accountId);
   }
 
-  /** PD-72. Body: `{ reason, confirmName }`: the person's name, typed. One audit line. */
+  /** PD-73. Body: `{ reason, confirmName }`: the person's name, typed. One audit line. */
   @Requires('accounts.administer')
   @Post(':accountId/purge')
   @HttpCode(200)

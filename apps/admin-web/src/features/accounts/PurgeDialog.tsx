@@ -15,7 +15,7 @@ export function sameName(typed: string, name: string): boolean {
 }
 
 /**
- * PD-72 "Delete account completely". It shows what the database would delete (the preview is the
+ * PD-73 "Delete account completely". It shows what the database would delete (the preview is the
  * real deletion, rolled back), what stops it, and asks for the person's name and a reason. Nothing
  * here decides anything: the server decides who may, and refuses what must not go.
  */

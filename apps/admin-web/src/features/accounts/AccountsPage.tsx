@@ -262,7 +262,7 @@ export function useAccountActions() {
     ...(a.allowed.impersonate ? [{ key: 'impersonate', label: tx(S.open, { name: a.name }), icon: 'headset' as const, onSelect: () => onAct({ act: 'impersonate', account: a }) }] : []),
     ...(a.allowed.reactivate ? [{ key: 'reactivate', label: tx(A.reactivate), icon: 'undo' as const, onSelect: () => onAct({ act: 'reactivate', account: a }) }] : []),
     ...(a.allowed.suspend ? [{ key: 'suspend', label: tx(A.suspend), icon: 'prohibit' as const, danger: true, onSelect: () => onAct({ act: 'suspend', account: a }) }] : []),
-    // PD-72: last, and red: the only action that cannot be undone.
+    // PD-73: last, and red: the only action that cannot be undone.
     ...(a.allowed.purge === true ? [{ key: 'purge', label: tx(P.action), icon: 'trash' as const, danger: true, onSelect: () => onAct({ act: 'purge', account: a }) }] : []),
   ]
 }

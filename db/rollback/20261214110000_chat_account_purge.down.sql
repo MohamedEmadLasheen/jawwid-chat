@@ -1,4 +1,4 @@
--- Rollback of 20261214100000_chat_account_purge.sql: drops the functions only.
+-- Rollback of 20261214110000_chat_account_purge.sql: drops the functions only.
 -- An account already deleted is not brought back.
 drop function if exists chat.account_purge(uuid, uuid, text);
 drop function if exists chat.account_purge_preview(uuid, uuid);

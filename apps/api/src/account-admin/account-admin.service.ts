@@ -20,7 +20,7 @@ import { recordUse } from './family-access.service';
 export const ACCOUNT_AUDIT = {
   SUSPENDED: 'account.suspended',
   REACTIVATED: 'account.reactivated',
-  /** PD-72: written by chat.account_purge itself, in the same transaction as the deletion. */
+  /** PD-73: written by chat.account_purge itself, in the same transaction as the deletion. */
   PURGED: 'account.purged',
 } as const;
 
@@ -318,7 +318,7 @@ export class AccountAdminService {
   }
 
   // -------------------------------------------------------------------------
-  // PD-72: "Delete account completely"
+  // PD-73: "Delete account completely"
   // -------------------------------------------------------------------------
 
   /**
@@ -607,7 +607,7 @@ export class AccountAdminService {
         impersonate: may('impersonate') && row.status === 'active',
         // PD-23: a suspended account's sessions are already gone.
         signOut: may('sign_out') && row.status === 'active',
-        // PD-72: any state, even deactivated; the database refuses what must not go.
+        // PD-73: any state, even deactivated; the database refuses what must not go.
         purge: may('purge'),
       },
     };

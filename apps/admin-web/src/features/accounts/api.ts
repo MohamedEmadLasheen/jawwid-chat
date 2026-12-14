@@ -32,7 +32,7 @@ export interface AccountSummary {
     impersonate: boolean
     /** PD-23: may end this account's sessions (and the account is active). Absent on an older API = no. */
     signOut?: boolean
-    /** PD-72: may delete this account completely. Absent on an older API = no. */
+    /** PD-73: may delete this account completely. Absent on an older API = no. */
     purge?: boolean
   }
 }
@@ -62,7 +62,7 @@ export interface IssuedReset {
   signedOutSessions: number
 }
 
-/** PD-72: what "Delete account completely" would remove, and what stops it. */
+/** PD-73: what "Delete account completely" would remove, and what stops it. */
 export interface PurgePreview {
   accountId: string
   kind: AccountKind

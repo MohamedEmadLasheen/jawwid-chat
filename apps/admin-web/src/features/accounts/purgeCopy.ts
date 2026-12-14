@@ -1,6 +1,6 @@
 import type { Pair } from './copy'
 
-/** PD-72 "Delete account completely": Arabic and English side by side. */
+/** PD-73 "Delete account completely": Arabic and English side by side. */
 export const P = {
   action: { en: 'Delete account completely', ar: 'حذف الحساب نهائيًا' },
   title: { en: 'Delete {name} completely', ar: 'حذف {name} نهائيًا' },

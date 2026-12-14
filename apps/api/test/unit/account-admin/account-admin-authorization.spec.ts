@@ -217,7 +217,7 @@ describe('PD-21: staff accounts', () => {
   });
 });
 
-describe('PD-72: "Delete account completely"', () => {
+describe('PD-73: "Delete account completely"', () => {
   const may = (w: Who, target: AccountAdminTarget) => authz.canAdministerAccount(w.actor, target, 'purge', w.standing).allowed;
 
   it('a parent: the super admin and the Operations MANAGER, never an Operations member, Sales or anyone else', () => {

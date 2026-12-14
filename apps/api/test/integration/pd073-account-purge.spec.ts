@@ -1,5 +1,5 @@
 /**
- * PD-72 · "Delete account completely": chat.account_purge / chat.account_purge_preview.
+ * PD-73 · "Delete account completely": chat.account_purge / chat.account_purge_preview.
  *
  *   1. the preview is the real outcome rolled back: counts, invoice count and total, nothing deleted
  *   2. a parent: the account, family, children, packages, lessons, invoices, instalments, group seats,
@@ -86,7 +86,7 @@ beforeAll(async () => {
   await g.prisma.$executeRawUnsafe(`delete from chat.account where subject like '%@${DOMAIN}' or organization_id in (select id from chat.organization where slug like 'pd72-%')`);
   await g.prisma.$executeRawUnsafe(`delete from chat.organization where slug like 'pd72-%'`);
   orgId = randomUUID();
-  await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, 'pd72-${orgId.slice(0, 8)}', 'PD-72 QA academy')`);
+  await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, 'pd72-${orgId.slice(0, 8)}', 'PD-73 QA academy')`);
   await g.prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`);
     const account = await tx.account.create({ data: { organizationId: orgId, subject: `owner@${DOMAIN}`, kind: 'staff', status: 'active', isActive: true } });
@@ -104,7 +104,7 @@ afterAll(async () => {
   await g.prisma.$disconnect();
 });
 
-describe('PD-72 delete account completely', () => {
+describe('PD-73 delete account completely', () => {
   it('the preview shows everything, with the invoice count and total, and deletes nothing', async () => {
     const f = await newFamily('prev');
     const before = await count(`select count(*) n from chat.invoice where family_id = '${f.family.id}'`);

@@ -7,11 +7,11 @@ import { makeStaff, renderWithProviders } from '@/test/utils'
 import type { AccountSummary, PurgePreview } from './api'
 
 /**
- * PD-72 "Delete account completely", through the real Accounts page and API client, `fetch` answered
+ * PD-73 "Delete account completely", through the real Accounts page and API client, `fetch` answered
  * at the network boundary: the menu item appears only where the server says `allowed.purge`; the dialog
  * shows the preview (invoice count and total included); the delete button waits for the typed name and a
  * reason; a blocker disables everything and says which payment. Who may delete whom, and what goes, is
- * proven server-side (apps/api pd072-account-purge.spec.ts).
+ * proven server-side (apps/api pd073-account-purge.spec.ts).
  */
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -74,7 +74,7 @@ async function openDialog() {
   return screen.findByRole('dialog', { name: 'Delete Parent Alpha completely' })
 }
 
-describe('PD-72: Delete account completely', () => {
+describe('PD-73: Delete account completely', () => {
   it('is offered only where the server allows it', async () => {
     on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [account({ allowed: { resetPassword: true, suspend: true, reactivate: false, impersonate: false } })], truncated: false }))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts' })
