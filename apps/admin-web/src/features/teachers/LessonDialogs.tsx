@@ -265,19 +265,35 @@ export function LessonsDialog({ learner, onClose }: { learner: { id: string; nam
   )
 }
 
+const CLOSE: Pair = { en: 'Close', ar: 'إغلاق' }
+
+/**
+ * PD-31 from the academy calendar: move ONE lesson, opened straight on its free
+ * times (the same GET /lessons/:id/move-slots and POST /lessons/:id/move as the
+ * student's lessons list). The server decides who may and what is refused.
+ */
+export function MoveOneLessonDialog({ lessonId, name, onClose }: { lessonId: string; name: string; onClose: () => void }) {
+  const tx = useTx()
+  return (
+    <Dialog title={fill(tx(O.moveTitle), { name })} onClose={onClose}>
+      <MoveLesson lesson={{ id: lessonId }} onBack={onClose} onDone={onClose} backLabel={CLOSE} />
+    </Dialog>
+  )
+}
+
 function phaseLabel(l: LessonDto): Pair {
   if (l.phase === 'upcoming') return O.statusUpcoming
   if (l.phase === 'in_progress') return O.statusInProgress
   return O.statusClosed
 }
 
-function MoveLesson({ lesson, onBack, onDone }: { lesson: LessonDto; onBack: () => void; onDone: (startsAt: string) => void }) {
+function MoveLesson({ lesson, onBack, onDone, backLabel }: { lesson: { id: string }; onBack: () => void; onDone: (startsAt: string) => void; backLabel?: Pair }) {
   const tx = useTx()
   const q = useMoveSlots(lesson.id)
   const op = useOp((startsAt: string) => opsApi.move(lesson.id, startsAt))
   const back = (
     <button type="button" className="btn" onClick={onBack}>
-      {tx(O.backToLessons)}
+      {tx(backLabel ?? O.backToLessons)}
     </button>
   )
   return (

@@ -8,6 +8,8 @@ import { studentPath } from '@/features/profiles/api'
 import type { CalendarLesson, CalendarStats, Supervisor } from './api'
 import { CATEGORY_LABEL, KIND_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
+import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
+import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
 /**
@@ -242,6 +244,14 @@ export function LessonDetails({
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
+  const [editing, setEditing] = useState<'move' | 'weekly' | null>(null)
+  // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers
+  // department for its teachers' children, a supervisor for their own), and audits every change.
+  const open = !lesson.anonymous && !lesson.outcome && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  const canMove = !!student && open && lesson.kind !== 'trial'
+  const canWeekly = !!student && lesson.kind === 'regular' && lesson.status !== 'moved'
+  if (editing === 'move' && student) return <MoveOneLessonDialog lessonId={lesson.id} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'weekly' && student) return <WeeklyChangeDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
   return (
     <Dialog
       title={title}
@@ -249,6 +259,8 @@ export function LessonDetails({
       onClose={onClose}
       footer={
         <>
+          {canMove && <button type="button" className="btn btn--sm" onClick={() => setEditing('move')}>{tx(S.moveThisLesson)}</button>}
+          {canWeekly && <button type="button" className="btn btn--sm" onClick={() => setEditing('weekly')}>{tx(S.changeWeekly)}</button>}
           {/* One primary: the desk where a substitute is arranged when the lesson needs one, else the student. */}
           {student && (
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>
