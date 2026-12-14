@@ -100,6 +100,7 @@ export function lessonLabel(
   const parts = [lessonName(l, tx), lessonTime(l, locale), tx(statusOf(l))]
   if (l.kind === 'makeup') parts.push(tx(KIND_LABEL.makeup))
   if (!l.anonymous && l.suspendedFor === 'payment') parts.push(tx(S.paymentHold))
+  if (!l.anonymous && l.returning) parts.push(tx(S.returning))
   if (l.outsideShift) parts.push(tx(S.outsideMark))
   if (flags.clash) parts.push(tx(S.clash))
   if (flags.uncovered) parts.push(tx(S.needsSubstitute))
@@ -192,11 +193,12 @@ export function Track({
         const cls = `${lessonClasses(l, { miss, past, clash, uncovered })}${lane.of > 1 ? ' sc-lesson--half' : ''}${l.anonymous ? ' sc-lesson--anon' : ''}${highlight.has(l.id) ? ' is-hl' : ''}`
         // The marks ride on the time line, so a narrow block keeps its first name whole.
         const marks =
-          l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && l.suspendedFor === 'payment') ? (
+          l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && (l.suspendedFor === 'payment' || l.returning)) ? (
             <span className="sc-lesson__marks" aria-hidden="true">
               {l.status === 'paused' && <Icon name="pause" size={12} />}
               {l.kind === 'makeup' && <Icon name="history" size={12} />}
               {!l.anonymous && l.suspendedFor === 'payment' && <Icon name="lock" size={12} />}
+              {!l.anonymous && l.returning && <Icon name="userCheck" size={12} />}
             </span>
           ) : null
         return (

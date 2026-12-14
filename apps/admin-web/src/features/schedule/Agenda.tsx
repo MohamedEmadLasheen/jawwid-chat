@@ -123,6 +123,7 @@ export function AgendaView({
                             plain ? null : tx(statusOf(l)),
                             l.kind === 'makeup' ? tx(KIND_LABEL.makeup) : null,
                             !l.anonymous && l.suspendedFor === 'payment' ? tx(S.paymentHold) : null,
+                            !l.anonymous && l.returning ? tx(S.returning) : null,
                             l.outsideShift ? tx(S.outsideMark) : null,
                             clash ? tx(S.clash) : null,
                             uncovered ? tx(S.needsSubstitute) : null,
