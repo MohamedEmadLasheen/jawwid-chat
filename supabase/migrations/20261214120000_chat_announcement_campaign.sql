@@ -6,7 +6,7 @@
 --     The API fills them per recipient locale from the campaign's two-language message.
 -- Row-level security: restrictive organization isolation plus a super-admin-only permissive policy to `authenticated`.
 -- NOT `for all to chat_app using (true)`.
--- Forward-only. Rollback: db/rollback/20261214100000_chat_announcement_campaign.down.sql (run it only after the API of this change is rolled back).
+-- Forward-only. Rollback: db/rollback/20261214120000_chat_announcement_campaign.down.sql (run it only after the API of this change is rolled back).
 do $pre$
 begin
   if to_regclass('chat.notification_template') is null or to_regclass('chat.notification_item') is null then

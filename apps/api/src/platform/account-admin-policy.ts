@@ -10,7 +10,7 @@ import type { Actor } from './types';
  * account. The departments that do that work keep it; nobody else has it.
  *
  *   act on a ...           super admin   Operations          Sales                 Teachers dept       anyone else
- *   parent (family)        every act     every act           reset + sign out      --                  never
+ *   parent (family)        every act     every act (delete: manager only)  reset + sign out  --      never
  *   teacher                every act     --                  --                    every act           never
  *   staff                  every act¹    --                  --                    --                  never
  *
@@ -27,7 +27,7 @@ import type { Actor } from './types';
  * DB-free: the caller resolves the department roles (accountAdminStandingOf),
  * so the matrix is unit-testable whole.
  */
-export type AccountAdminAct = 'reset_password' | 'suspend' | 'reactivate' | 'impersonate' | 'sign_out';
+export type AccountAdminAct = 'reset_password' | 'suspend' | 'reactivate' | 'impersonate' | 'sign_out' | 'purge';
 export type AccountAdminKind = 'family' | 'teacher' | 'staff';
 
 export const ACCOUNT_ADMIN_ACTS: readonly AccountAdminAct[] = Object.freeze([
@@ -36,6 +36,7 @@ export const ACCOUNT_ADMIN_ACTS: readonly AccountAdminAct[] = Object.freeze([
   'reactivate',
   'impersonate',
   'sign_out',
+  'purge',
 ]);
 
 /** The actor's department roles, as the database says they are. */
@@ -48,6 +49,13 @@ export interface AccountAdminStanding {
 export const NO_ACCOUNT_ADMIN_STANDING: AccountAdminStanding = Object.freeze({ operations: null, teachers: null, sales: null });
 
 const EVERY_ACT: ReadonlySet<AccountAdminAct> = new Set(ACCOUNT_ADMIN_ACTS);
+/**
+ * PD-73 "Delete account completely": the super admin, and the MANAGER of the department that
+ * administers the kind of account (Operations for a parent, Teachers for a teacher), never a
+ * department's members. A manager reaches a staff account only through their own department
+ * (canAdministerAccount's staff rule).
+ */
+const MEMBER_ACTS: ReadonlySet<AccountAdminAct> = new Set(ACCOUNT_ADMIN_ACTS.filter((a) => a !== 'purge'));
 const SALES_ACTS: ReadonlySet<AccountAdminAct> = new Set<AccountAdminAct>(['reset_password', 'sign_out']);
 const NO_ACTS: ReadonlySet<AccountAdminAct> = new Set();
 
@@ -67,11 +75,14 @@ export function accountAdminActs(actor: Actor, standing: AccountAdminStanding, k
   if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return NO_ACTS;
   if (actor.staffRole === StaffRole.SUPER_ADMIN) return EVERY_ACT;
   if (kind === 'family') {
-    if (inDepartment(actor, standing.operations)) return EVERY_ACT;
+    if (inDepartment(actor, standing.operations)) return actor.staffRole === StaffRole.MANAGER ? EVERY_ACT : MEMBER_ACTS;
     if (standing.sales !== null) return SALES_ACTS;
     return NO_ACTS;
   }
-  if (kind === 'teacher') return inDepartment(actor, standing.teachers) ? EVERY_ACT : NO_ACTS;
+  if (kind === 'teacher') {
+    if (!inDepartment(actor, standing.teachers)) return NO_ACTS;
+    return actor.staffRole === StaffRole.MANAGER ? EVERY_ACT : MEMBER_ACTS;
+  }
   return NO_ACTS;
 }
 

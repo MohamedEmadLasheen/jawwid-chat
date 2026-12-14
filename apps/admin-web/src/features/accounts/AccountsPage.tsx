@@ -21,6 +21,8 @@ import { Sheet } from '@/features/profiles/RecordParts'
 import type { AccountSummary, IssuedReset } from './api'
 import { A, ACCOUNTS_COUNT, KIND, MORE_CHILDREN, NEED_HAND, STATUS, describeError, useCopy } from './copy'
 import { useAccounts, useIssueReset, useReactivate, useSuspend } from './hooks'
+import { PurgeDialog } from './PurgeDialog'
+import { P } from './purgeCopy'
 import { supportAdminApi, supportKeys, supportTokens, type SupportSession } from '@/features/support/api'
 import { ACTIONS_RECORDED, MINUTES, S, describeError as describeSupportError } from '@/features/support/copy'
 import { fill } from '@/features/profiles/RecordHead'
@@ -45,6 +47,7 @@ export type AccountPending =
   | { act: 'devices'; account: AccountSummary; notice?: string }
   | { act: 'revokeSession'; account: AccountSummary; session: SessionDto }
   | { act: 'revokeAll'; account: AccountSummary }
+  | { act: 'purge'; account: AccountSummary }
 
 /**
  * PD-21: account administration. Staff find a parent (by the parent's, the
@@ -259,6 +262,8 @@ export function useAccountActions() {
     ...(a.allowed.impersonate ? [{ key: 'impersonate', label: tx(S.open, { name: a.name }), icon: 'headset' as const, onSelect: () => onAct({ act: 'impersonate', account: a }) }] : []),
     ...(a.allowed.reactivate ? [{ key: 'reactivate', label: tx(A.reactivate), icon: 'undo' as const, onSelect: () => onAct({ act: 'reactivate', account: a }) }] : []),
     ...(a.allowed.suspend ? [{ key: 'suspend', label: tx(A.suspend), icon: 'prohibit' as const, danger: true, onSelect: () => onAct({ act: 'suspend', account: a }) }] : []),
+    // PD-73: last, and red: the only action that cannot be undone.
+    ...(a.allowed.purge === true ? [{ key: 'purge', label: tx(P.action), icon: 'trash' as const, danger: true, onSelect: () => onAct({ act: 'purge', account: a }) }] : []),
   ]
 }
 
@@ -317,6 +322,7 @@ export function AccountActionDialogs({
           onClose={() => onChange({ act: 'devices', account: pending.account })}
         />
       )}
+      {pending?.act === 'purge' && <PurgeDialog account={pending.account} onClose={() => onChange(null)} />}
       {(pending?.act === 'suspend' || pending?.act === 'reactivate') && (
         <StatusDialog act={pending.act} account={pending.account} onClose={() => onChange(null)} />
       )}

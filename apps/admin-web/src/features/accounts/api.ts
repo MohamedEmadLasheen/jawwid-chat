@@ -32,6 +32,8 @@ export interface AccountSummary {
     impersonate: boolean
     /** PD-23: may end this account's sessions (and the account is active). Absent on an older API = no. */
     signOut?: boolean
+    /** PD-73: may delete this account completely. Absent on an older API = no. */
+    purge?: boolean
   }
 }
 
@@ -60,10 +62,26 @@ export interface IssuedReset {
   signedOutSessions: number
 }
 
+/** PD-73: what "Delete account completely" would remove, and what stops it. */
+export interface PurgePreview {
+  accountId: string
+  kind: AccountKind
+  /** The name to type to confirm. */
+  name: string
+  /** Rows to be deleted, per table. */
+  tables: Record<string, number>
+  invoices: Array<{ currency: string; count: number; totalMinor: number }>
+  instalments: Array<{ currency: string; count: number; totalMinor: number; paid: number }>
+  payments: Array<{ currency: string; method: string; count: number; totalMinor: number }>
+  blockers: Array<{ code: string; [k: string]: unknown }>
+  warnings: Array<{ code: string; count?: number }>
+}
+
 export const accountKeys = {
   all: ['accounts'] as const,
   list: (q: string, kind: string) => ['accounts', 'list', q, kind] as const,
   one: (id: string) => ['accounts', 'one', id] as const,
+  purge: (id: string) => ['accounts', 'purge', id] as const,
 }
 
 const path = (id: string) => `/admin/accounts/${encodeURIComponent(id)}`
@@ -77,4 +95,7 @@ export const accountsApi = {
     api.post<IssuedReset>(`${path(id)}/password-reset`, { reason, signOutEverywhere }),
   suspend: (id: string, reason: string) => api.post<AccountSummary>(`${path(id)}/suspend`, { reason }),
   reactivate: (id: string, reason: string) => api.post<AccountSummary>(`${path(id)}/reactivate`, { reason }),
+  purgePreview: (id: string) => api.get<PurgePreview>(`${path(id)}/purge-preview`),
+  purge: (id: string, body: { reason: string; confirmName: string }) =>
+    api.post<{ deleted: true; kind: string; name: string }>(`${path(id)}/purge`, body),
 }

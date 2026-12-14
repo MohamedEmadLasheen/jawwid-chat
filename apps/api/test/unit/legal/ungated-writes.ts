@@ -12,6 +12,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /admin/access-roles/:roleId': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/access-roles/:roleId/archive': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/accounts/:accountId/password-reset': 'staff administration of accounts, roles and support sessions; not content families see',
+  'POST /admin/accounts/:accountId/purge': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/accounts/:accountId/reactivate': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/accounts/:accountId/sessions/:sessionId/revoke': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/accounts/:accountId/sessions/revoke-all': 'staff administration of accounts, roles and support sessions; not content families see',
