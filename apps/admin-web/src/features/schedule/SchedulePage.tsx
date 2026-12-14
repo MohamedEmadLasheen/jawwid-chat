@@ -16,6 +16,7 @@ import { MonthView, WeekBoard } from './Board'
 import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
 import { FilterBar } from './FilterBar'
+import { StudentsDesk } from '@/features/teachers/StudentSchedulesPage'
 import { SearchBox } from './SearchBox'
 import { SavedViewsMenu, useSavedViews } from './SavedViews'
 import { useCalendarOptions, useCalendarStats, useCalendarSummary, useCalendarWindow, useNow, useStoredFlag, useWeekStart } from './hooks'
@@ -108,6 +109,9 @@ export function SchedulePage() {
   }, [state.view, state.date])
 
   const setView = (view: View) => update({ ...state, view })
+  /** The Students view: the scheduling desk (roster, teacher, times, pause) inside this page; its own URL keys stay. */
+  const studentsMode = params.get('students') === '1' && deskAccess
+  const openStudents = () => setParams(new URLSearchParams({ students: '1' }))
   /** Open a day; from a board cell, that teacher's row is brought into view and lit. */
   const focusRef = useRef<string | null>(null)
   const openDay = (date: string, teacherId?: string) => {
@@ -201,10 +205,15 @@ export function SchedulePage() {
   const views = (
     <div className="switch sc-views" role="group" aria-label={tx(S.viewLabel)}>
       {VIEWS.map((v) => (
-        <button key={v} type="button" className="sc-view" aria-pressed={state.view === v} onClick={() => setView(v)}>
+        <button key={v} type="button" className="sc-view" aria-pressed={!studentsMode && state.view === v} onClick={() => setView(v)}>
           {tx(VIEW_LABEL[v])}
         </button>
       ))}
+      {deskAccess && (
+        <button type="button" className="sc-view sc-view--students" aria-pressed={studentsMode} onClick={openStudents}>
+          {tx(S.viewStudents)}
+        </button>
+      )}
     </div>
   )
 
@@ -216,26 +225,32 @@ export function SchedulePage() {
           <div className="mast__row sc-mast__row">
             <div className="sc-mast__title">
               <h1 className="page-header__title">{tx(S.title)}</h1>
-              <DateJump title={title} zone={zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)} date={state.date} label={tx(S.range)} onPick={(date) => update({ ...state, date })} />
-              {!narrow && steps}
-              <span className="sc-zone" title={zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)}>{zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)}</span>
+              {!studentsMode && <DateJump title={title} zone={zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)} date={state.date} label={tx(S.range)} onPick={(date) => update({ ...state, date })} />}
+              {!narrow && !studentsMode && steps}
+              {!studentsMode && <span className="sc-zone" title={zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)}>{zoneLabel(options.data?.zone ?? ACADEMY_ZONE, locale)}</span>}
             </div>
             <div className="page-header__actions sc-mast__actions">
-              {narrow && steps}
+              {narrow && !studentsMode && steps}
               {views}
               <button type="button" className="btn btn--sm btn--primary sc-find-toggle" aria-haspopup="dialog" onClick={() => setFindOpen(true)}>
                 <Icon name="search" size={16} />
                 {tx(S.findButton)}
               </button>
+              {!studentsMode && (<>
               <button type="button" className="btn btn--sm sc-byteacher-toggle" aria-expanded={byTeacher} disabled={(stats.data?.teachers.length ?? 0) === 0} onClick={() => setByTeacher((v) => !v)}>
                 <Icon name="rows" size={16} />
                 {tx(S.byTeacher)}
               </button>
               <LegendHelp supervisors={supervisors} selected={state.lists.supervisorIds} onToggle={toggleSupervisor} />
+              </>)}
             </div>
           </div>
         </header>
 
+        {studentsMode ? (
+          <StudentsDesk />
+        ) : (
+          <>
         <div className="sc-toolbar">
           <SearchBox options={options.data} state={state} onChange={update} />
           <button type="button" className="btn sc-filters-button" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
@@ -312,6 +327,8 @@ export function SchedulePage() {
             {showPanel && !narrow && panel(false)}
           </div>
         </QueryBoundary>
+          </>
+        )}
       </div>
       {findOpen && <FindFreeDialog onClose={() => setFindOpen(false)} />}
       {lesson && (

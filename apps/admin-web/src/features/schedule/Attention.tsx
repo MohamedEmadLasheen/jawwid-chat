@@ -154,7 +154,7 @@ export function AttentionPanel({
                   ? line(S.attnAbsentOne, { teacher, time: time(first) })
                   : line(S.attnAbsent, { teacher, time: time(first), n: lessonsCount(issue.lessons.length, locale) })
               action = deskAccess ? (
-                <Link className="sc-attn__action" title={tx(S.changeTeacherHint)} to={`/teachers/schedules?teacher=${encodeURIComponent(issue.teacherId)}`}>
+                <Link className="sc-attn__action" title={tx(S.changeTeacherHint)} to={`/schedule?students=1&teacher=${encodeURIComponent(issue.teacherId)}`}>
                   {tx(S.changeTeacher)}
                 </Link>
               ) : (

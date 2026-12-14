@@ -137,8 +137,9 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   trials: 'sales',
   'new-students': 'sales',
   schedule: 'scheduling',
-  'teacher-schedules': 'scheduling',
-  'student-schedules': 'scheduling',
+  // The two scheduling desks are the Students view of the Schedule now: pages of their own no more, no rail entry.
+  'teacher-schedules': null,
+  'student-schedules': null,
   'needs-action': 'scheduling',
   // Escalations are the Escalations tab of Tasks (PAGE_OF): a page, but no entry of its own in the rail.
   cases: null,
@@ -270,8 +271,7 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'students', destination: 'people' },
   // PD-38: the academy's schedule.
   { area: 'schedule', destination: 'scheduling', label: ADMIN_SCHEDULE_LABEL },
-  { area: 'teacher-schedules', destination: 'scheduling' },
-  { area: 'student-schedules', destination: 'scheduling' },
+  // The two scheduling desks are the Students view of the Schedule now (their addresses redirect there).
   // PD-11 T4 / PD-16: trial lessons and new students: Sales' workspace.
   // PD-59: the Sales pipeline leads Sales' workspace: a lead comes before its trial.
   { area: 'sales-pipeline', destination: 'sales' },
@@ -371,7 +371,7 @@ export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: r
 
 /** Schedule & lessons: the calendars, then the follow-up of lessons (once the Operations icon). */
 export const SCHEDULING_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
-  { key: 'calendars', label: { en: 'Calendars', ar: 'التقاويم' }, members: ['schedule', 'teacher-schedules', 'student-schedules'] },
+  { key: 'calendars', label: { en: 'Calendars', ar: 'التقاويم' }, members: ['schedule'] },
   { key: 'lessons', label: { en: 'Lesson follow-up', ar: 'متابعة الحصص' }, members: ['needs-action', 'lesson-audio', 'trials'] },
 ]
 

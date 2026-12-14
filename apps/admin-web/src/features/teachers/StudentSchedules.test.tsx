@@ -87,8 +87,9 @@ describe('Scheduling navigation', () => {
       entriesOf(destinationsFor(role, access).find((d) => d.key === 'scheduling') ?? { key: 'scheduling', icon: 'calendar', label: { en: '', ar: '' }, groups: [] })
         .map((e) => e.path)
         .filter((p) => ['/schedule', '/teachers/schedules', '/schedule/students'].includes(p))
-    expect(paths('super_admin')).toEqual(['/schedule', '/teachers/schedules', '/schedule/students'])
-    expect(paths('admin', { calendar: true, lessonManager: true })).toEqual(['/schedule', '/teachers/schedules', '/schedule/students'])
+    // The two desks are the Students view of the one calendar: no rail entries of their own.
+    expect(paths('super_admin')).toEqual(['/schedule'])
+    expect(paths('admin', { calendar: true, lessonManager: true })).toEqual(['/schedule'])
     // Operations has the calendar only; the desks wait for the Teachers department.
     expect(paths('admin', { calendar: true, operations: true })).toEqual(['/schedule'])
     expect(paths('manager', {})).toEqual([])

@@ -100,6 +100,7 @@ export const S = {
   dash: { en: '—', ar: '—' },
 
   // Phone layout
+  viewStudents: { en: 'Students', ar: 'الطلاب' },
   searchPlaceholder: { en: 'Search teacher, student or family', ar: 'ابحث عن معلم أو طالب أو عائلة' },
   searchTeacher: { en: 'Teacher', ar: 'معلم' },
   searchStudent: { en: 'Student', ar: 'طالب' },
