@@ -7,6 +7,8 @@ import { ImpersonationController } from './impersonation.controller';
 import { ImpersonationService } from './impersonation.service';
 import { FamilyAccessController } from './family-access.controller';
 import { FamilyAccessService } from './family-access.service';
+import { OBJECT_STORAGE } from '../platform/tokens';
+import { selectObjectStorage } from '../communication/attachments/storage.provider';
 
 /**
  * PD-21 account administration. PlatformModule is @Global (Prisma, audit,
@@ -20,6 +22,8 @@ import { FamilyAccessService } from './family-access.service';
   // ADMIN-002: the worker's expiry sweep. PD-57: a report resolved as
   // account_suspended suspends through AccountAdminService's own rules.
   exports: [FamilyAccessService, AccountAdminService],
-  providers: [AccountAdminService, ImpersonationService, FamilyAccessService, { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() }],
+  providers: [AccountAdminService, ImpersonationService, FamilyAccessService, { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
+    // PD-73: the files of a deleted account.
+    { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage }],
 })
 export class AccountAdminModule {}
