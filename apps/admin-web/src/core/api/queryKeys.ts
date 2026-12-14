@@ -20,6 +20,13 @@ export const qk = {
 
   coverageAll: ['coverage'] as const,
 
+  // Announcements (notifications center, phase 1): everything under ['announcements'].
+  announcementsAll: ['announcements'] as const,
+  announcementList: ['announcements', 'list'] as const,
+  announcement: (id: string) => ['announcements', 'one', id] as const,
+  announcementFacts: ['announcements', 'audience', 'facts'] as const,
+  announcementEstimate: (key: string) => ['announcements', 'audience', 'estimate', key] as const,
+
   // Stories studio: everything under ['stories'], so one invalidation of
   // studioAll refreshes the list, a story, its numbers and its viewers.
   studioAll: ['stories'] as const,

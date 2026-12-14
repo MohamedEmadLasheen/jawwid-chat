@@ -139,12 +139,12 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     key: 'notifications',
     group: 'communication',
     icon: 'notifications',
-    status: 'in_development',
+    status: 'managed',
     label: { en: 'Notifications & announcements', ar: 'الإشعارات والإعلانات' },
     navLabel: { en: 'Notifications', ar: 'الإشعارات والإعلانات' },
     purpose: {
-      en: 'Send announcements to families, teachers and staff.',
-      ar: 'إرسال الإعلانات إلى العائلات والمعلمين والموظفين.',
+      en: 'Send announcements to families and teachers, and follow how each one was delivered.',
+      ar: 'إرسال الإعلانات إلى العائلات والمعلمين، ومتابعة وصول كل إعلان.',
     },
     note: {
       en: 'Messages and calls already notify people; announcements will be sent from here.',
