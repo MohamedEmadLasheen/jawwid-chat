@@ -6,7 +6,9 @@ import { Dialog } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
 import { studentPath } from '@/features/profiles/api'
 import type { CalendarLesson, CalendarStats, Supervisor } from './api'
-import { CATEGORY_LABEL, KIND_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
+import { useCalendarStats } from './hooks'
+import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
+import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
@@ -61,6 +63,30 @@ export function Figures({ stats, loading }: { stats: CalendarStats | undefined; 
 }
 
 /** Each teacher's own figures for the view: a true table, compared down the page. */
+/**
+ * Teacher hours for a day, a week or a month (the viewed date's), booked and empty, from the same
+ * `chat.calendar_capacity` as the grid: one stats read per period, with the calendar's own filters.
+ * Opens on the period the page is showing.
+ */
+export function TeacherHours({ state, weekStart }: { state: ViewState; weekStart: number }) {
+  const tx = useScheduleText()
+  const [period, setPeriod] = useState<View>(state.view)
+  const q = apiQuery({ ...state, view: period }, weekStart)
+  const stats = useCalendarStats(q)
+  return (
+    <div>
+      <div className="switch sc-views sc-hours__periods" role="group" aria-label={tx(S.hoursPeriod)}>
+        {VIEWS.map((v) => (
+          <button key={v} type="button" className="sc-view" aria-pressed={period === v} onClick={() => setPeriod(v)}>
+            {tx(VIEW_LABEL[v])}
+          </button>
+        ))}
+      </div>
+      {stats.data && <ByTeacherTable stats={stats.data} />}
+    </div>
+  )
+}
+
 export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
   const tx = useScheduleText()
   const { locale } = useI18n()
@@ -73,9 +99,9 @@ export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
             <th scope="col">{tx(S.teacher)}</th>
             <th scope="col" className="num">{tx(S.colShift)}</th>
             <th scope="col" className="num">{tx(S.colBooked)}</th>
-            <th scope="col" className="num">{tx(S.colUsed)}</th>
+            <th scope="col" className="num sc-col--opt">{tx(S.colUsed)}</th>
             <th scope="col" className="num">{tx(S.colRemaining)}</th>
-            <th scope="col" className="num">{tx(S.colOutside)}</th>
+            <th scope="col" className="num sc-col--opt">{tx(S.colOutside)}</th>
           </tr>
         </thead>
         <tbody>
@@ -89,12 +115,22 @@ export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
               </th>
               <td className="num">{t.totals.shiftMinutes > 0 ? h(t.totals.shiftMinutes) : t.totals.workMinutes > 0 ? h(t.totals.workMinutes) : '—'}</td>
               <td className="num">{h(t.totals.bookedMinutes)}</td>
-              <td className="num">{percentOf(t.utilization, locale)}</td>
+              <td className="num sc-col--opt">{percentOf(t.utilization, locale)}</td>
               <td className="num">{t.totals.shiftMinutes > 0 ? h(t.totals.emptyMinutes) : h(t.totals.freeMinutes)}</td>
-              <td className={t.totals.outsideMinutes > 0 ? 'num sc-num--outside' : 'num'}>{h(t.totals.outsideMinutes)}</td>
+              <td className={t.totals.outsideMinutes > 0 ? 'num sc-num--outside sc-col--opt' : 'num sc-col--opt'}>{h(t.totals.outsideMinutes)}</td>
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{tx(S.colTotal)}</th>
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + (t.totals.shiftMinutes > 0 ? t.totals.shiftMinutes : t.totals.workMinutes), 0))}</td>
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + t.totals.bookedMinutes, 0))}</td>
+            <td className="num sc-col--opt" />
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + (t.totals.shiftMinutes > 0 ? t.totals.emptyMinutes : t.totals.freeMinutes), 0))}</td>
+            <td className="num sc-col--opt">{h(stats.teachers.reduce((n, t) => n + t.totals.outsideMinutes, 0))}</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   )

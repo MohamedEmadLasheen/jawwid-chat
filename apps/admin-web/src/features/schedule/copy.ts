@@ -88,6 +88,8 @@ export const S = {
     ar: 'الشيفت والفارغ والإجازة تحتسب كل حصص المعلمين المعروضين؛ الساعات المحجوزة والطلاب تحتسب الحصص المطابقة فقط.',
   },
   byTeacher: { en: 'Figures by teacher', ar: 'أرقام كل معلم' },
+  hoursPeriod: { en: 'Period', ar: 'الفترة' },
+  colTotal: { en: 'All teachers', ar: 'كل المعلمين' },
   colShift: { en: 'Shift', ar: 'الشيفت' },
   colBooked: { en: 'Booked', ar: 'محجوز' },
   colUsed: { en: 'Used', ar: 'الإشغال' },

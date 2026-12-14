@@ -18,7 +18,7 @@ import { FilterBar } from './FilterBar'
 import { useCalendarOptions, useCalendarStats, useCalendarSummary, useCalendarWindow, useNow, useStoredFlag, useWeekStart } from './hooks'
 import { findIssues, type Findings } from './issues'
 import { PaletteStyle } from './palette'
-import { ByTeacherTable, Figures, HeatKey, LegendHelp, LessonDetails } from './Panels'
+import { TeacherHours, Figures, HeatKey, LegendHelp, LessonDetails } from './Panels'
 import { DayView } from './Timeline'
 import { VIEWS, academyToday, activeFilterCount, addDays, clearFilters, apiQuery, daysOf, isoWeekday, parseViewState, rangeFor, step, toParams, weekStart, type View, type ViewState } from './viewState'
 import './schedule.css'
@@ -260,7 +260,7 @@ export function SchedulePage() {
         <QueryBoundary isLoading={options.isLoading} error={options.error} onRetry={() => void options.refetch()}>
           <div className={`sc-work${showPanel && !narrow ? '' : ' sc-work--solo'}${attnFolded ? ' sc-work--folded' : ''}`}>
             <div className="sheet sc-sheet">
-              {byTeacher && stats.data && <ByTeacherTable stats={stats.data} />}
+              {byTeacher && stats.data && <TeacherHours state={state} weekStart={weekStartsOn} />}
               {narrow && showPanel && panel(true)}
               {narrow && state.view === 'day' && <DateStrip date={state.date} today={today} start={weekStartsOn} onPick={(date) => update({ ...state, date })} />}
               <QueryBoundary isLoading={active.isLoading} error={active.error} onRetry={() => void active.refetch()}>
