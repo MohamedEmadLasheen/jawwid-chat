@@ -295,6 +295,7 @@ export function SubscriptionForm({
                   <input
                     className="input"
                     type="time"
+                    step={300}
                     aria-label={tx(TR.lessonTime)}
                     dir="ltr"
                     value={x.time}

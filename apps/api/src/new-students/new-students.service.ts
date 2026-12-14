@@ -272,7 +272,7 @@ function child(raw: unknown, i: number): ChildForm {
     const weekday = Number(slot.weekday);
     if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) throw invalid(`${at('schedule')}[${j}].weekday: 1 (Monday) to 7 (Sunday)`);
     const time = typeof slot.time === 'string' ? slot.time.trim() : '';
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw invalid(`${at('schedule')}[${j}].time: HH:MM`);
+    if (!/^([01]\d|2[0-3]):[0-5][05]$/.test(time)) throw invalid(`${at('schedule')}[${j}].time: HH:MM, on a 5-minute step (for example 15:25 or 15:30)`);
     return { weekday, time };
   });
   const keys = new Set(schedule.map((s) => `${s.weekday}@${s.time}`));

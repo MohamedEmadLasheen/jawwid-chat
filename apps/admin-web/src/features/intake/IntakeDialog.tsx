@@ -333,7 +333,7 @@ export function IntakeDialog({
                           <option value="">{tx(I.choose)}</option>
                           {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{locale === 'ar' ? WEEKDAY[d]!.ar : WEEKDAY[d]!.en}</option>)}
                         </SearchableSelect>
-                        <input className="input" type="time" dir="ltr" aria-label={`${tx(I.times)} ${j + 1}`} value={s.time} onChange={(e) => setChild(i, { schedule: c.schedule.map((x, k) => (k === j ? { ...x, time: e.target.value } : x)) })} />
+                        <input className="input" type="time" step={300} dir="ltr" aria-label={`${tx(I.times)} ${j + 1}`} value={s.time} onChange={(e) => setChild(i, { schedule: c.schedule.map((x, k) => (k === j ? { ...x, time: e.target.value } : x)) })} />
                         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setChild(i, { schedule: c.schedule.filter((_, k) => k !== j) })}>{tx(I.remove)}</button>
                       </div>
                     ))}

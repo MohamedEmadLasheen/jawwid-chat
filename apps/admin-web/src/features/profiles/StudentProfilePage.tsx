@@ -380,6 +380,7 @@ function ScheduleSheet({ s }: { s: StudentProfile }) {
   const zones = [...new Set(s.schedule.map((x) => x.timezone))]
   // PD-45 §7: no app clock yet -> the clock the family's country implies, marked approximate.
   const estimated = !s.familyTimeZone && !!s.familyTimeZoneEstimate
+  const waiting = s.requestedTimes ?? []
   return (
     <div className="rec-narrow">
       <Sheet
@@ -390,7 +391,25 @@ function ScheduleSheet({ s }: { s: StudentProfile }) {
         action={zones.length === 1 && s.schedule.length > 0 ? <span className="rec-sheet__aside">{zoneLabel(zones[0]!, locale)}</span> : undefined}
       >
         {s.schedule.length === 0 ? (
-          <p className="rec-empty">{tx(P.noSchedule)}</p>
+          <>
+            <p className="rec-empty">{tx(P.noSchedule)}</p>
+            {waiting.length > 0 && (
+              <>
+                <p>{tx(P.timesWaiting)}</p>
+                <ul className="rec-list">
+                  {waiting.map((x, i) => (
+                    <li key={i} className="rec-slot-row">
+                      <strong className="rec-slot-row__day">{tx(WEEKDAY[x.weekday] ?? { en: String(x.weekday), ar: String(x.weekday) })}</strong>
+                      <span className="rec-slot-row__time">
+                        <bdi dir="ltr">{x.start}</bdi>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {waiting[0]?.reason && <p className="rec-empty">{waiting[0].reason}</p>}
+              </>
+            )}
+          </>
         ) : (
           <ul className="rec-list">
             {s.schedule.map((x, i) => {
