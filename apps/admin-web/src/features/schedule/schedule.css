@@ -801,6 +801,31 @@ button.sc-heat--off { cursor: pointer; }
   .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { flex: 1 1 100%; min-block-size: 44px; justify-content: center; text-align: center; }
 }
 
+/* Find a free teacher. */
+.sc-find { display: grid; gap: var(--space-3); }
+.sc-find__days { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.sc-find__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-find__day, .sc-find__len {
+  min-inline-size: 48px; min-block-size: 44px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+}
+.sc-find__day[aria-pressed='true'], .sc-find__len[aria-pressed='true'] { background: var(--teal-tint); border-color: var(--teal); font-weight: 600; }
+.sc-find__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.sc-find__row .input { inline-size: 100%; min-block-size: 44px; }
+.sc-find__go { min-block-size: 44px; justify-self: stretch; }
+.sc-find__results { margin-block-start: var(--space-4); display: grid; gap: var(--space-3); }
+.sc-find__title { margin: 0 0 var(--space-2); font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; }
+.sc-find__count { font-weight: 400; color: var(--ink-muted); }
+.sc-find__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.sc-find__item { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--space-3); align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sc-find__who { display: grid; min-inline-size: 0; }
+.sc-find__who strong { overflow: hidden; text-overflow: ellipsis; }
+.sc-find__cat { font-size: var(--fs-xs); color: var(--ink-muted); }
+.sc-find__slot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--fs-sm); }
+.sc-find__free { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.sc-find__busy { color: var(--ink-muted); }
+.sc-find__item .btn { grid-row: 1; grid-column: 2; min-block-size: 40px; }
+@media (max-width: 767px) { .sc-find-toggle { min-block-size: 44px; } }
 /* The week: each day's lessons as small tappable chips (time, then the student), the hours a small total under them. */
 .sc-grid--week { --sc-row-h: 96px; }
 .sc-wk { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }

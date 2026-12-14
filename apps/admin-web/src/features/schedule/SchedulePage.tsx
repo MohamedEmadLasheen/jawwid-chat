@@ -13,6 +13,7 @@ import { AgendaView, MonthAgenda } from './Agenda'
 import type { CalendarLesson } from './api'
 import { AttentionPanel, type Highlight } from './Attention'
 import { MonthView, WeekBoard } from './Board'
+import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
 import { FilterBar } from './FilterBar'
 import { StudentsDesk } from '@/features/teachers/StudentSchedulesPage'
@@ -64,6 +65,7 @@ export function SchedulePage() {
   const narrow = useMediaQuery('(max-width: 720px)')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [byTeacher, setByTeacher] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
   const [attnFolded, setAttnFolded] = useStoredFlag('jawwid.schedule.attention-folded', typeof window !== 'undefined' && window.innerWidth < 1200 && window.innerWidth > 720)
   const [attnFoldedNarrow, setAttnFoldedNarrow] = useState(true)
   // What an attention item points at: while hovered, and after it is chosen.
@@ -230,6 +232,10 @@ export function SchedulePage() {
             <div className="page-header__actions sc-mast__actions">
               {narrow && !studentsMode && steps}
               {views}
+              <button type="button" className="btn btn--sm btn--primary sc-find-toggle" aria-haspopup="dialog" onClick={() => setFindOpen(true)}>
+                <Icon name="search" size={16} />
+                {tx(S.findButton)}
+              </button>
               {!studentsMode && (<>
               <button type="button" className="btn btn--sm sc-byteacher-toggle" aria-expanded={byTeacher} disabled={(stats.data?.teachers.length ?? 0) === 0} onClick={() => setByTeacher((v) => !v)}>
                 <Icon name="rows" size={16} />
@@ -324,6 +330,7 @@ export function SchedulePage() {
           </>
         )}
       </div>
+      {findOpen && <FindFreeDialog onClose={() => setFindOpen(false)} />}
       {lesson && (
         <LessonDetails
           lesson={lesson}

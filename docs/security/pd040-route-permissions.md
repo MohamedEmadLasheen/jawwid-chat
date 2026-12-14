@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-655 routes.
+656 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -94,6 +94,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/billing/settings` | billing.view | `billing/payments.controller.ts#PaymentsController.settings` |
 | POST | `/api/v1/billing/settings` | billing.verify | `billing/payments.controller.ts#PaymentsController.setSettings` |
 | GET | `/api/v1/calendar` | schedule.view | `calendar/calendar.controller.ts#CalendarController.window` |
+| GET | `/api/v1/calendar/find-free` | schedule.view | `calendar/calendar.controller.ts#CalendarController.findFree` |
 | GET | `/api/v1/calendar/options` | self-service | `calendar/calendar.controller.ts#CalendarController.options` |
 | GET | `/api/v1/calendar/stats` | schedule.view | `calendar/calendar.controller.ts#CalendarController.stats` |
 | GET | `/api/v1/calendar/summary` | schedule.view | `calendar/calendar.controller.ts#CalendarController.summary` |
