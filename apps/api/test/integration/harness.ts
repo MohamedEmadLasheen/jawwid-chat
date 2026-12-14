@@ -112,7 +112,7 @@ export function buildGraph(
   // /stories/media would have recorded; a key Stories never issued (any other
   // prefix, or already granted to someone) is left to be refused.
   const createStory = stories.create.bind(stories);
-  stories.create = async (actorId, input) => {
+  stories.create = async (actorId, input, trusted) => {
     const key = input.mediaObjectKey;
     if (key && /^stories\/[^/]+$/.test(key)) {
       await prisma.$executeRaw`
@@ -120,7 +120,7 @@ export function buildGraph(
         SELECT ${key}, s.organization_id, s.id, ${input.mediaMime ?? 'image/png'}, 1 FROM chat.staff s WHERE s.id = ${actorId}::uuid
         ON CONFLICT (object_key) DO NOTHING`.catch(() => undefined);
     }
-    return createStory(actorId, input);
+    return createStory(actorId, input, trusted);
   };
   const storySweeper = new StorySweeper(prisma, config, outbox, storage);
   // PD-72: the announcements service over the same pipeline, resolver and audit writer.
