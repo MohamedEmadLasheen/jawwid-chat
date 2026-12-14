@@ -31,7 +31,7 @@ export interface TeacherWorkLinks {
 export function teacherAreaLinks(basePath: string): TeacherWorkLinks | undefined {
   if (!basePath.startsWith('/teachers')) return undefined
   return {
-    schedule: (id) => `/teachers/schedules?teacher=${encodeURIComponent(id)}`,
+    schedule: (id) => `/schedule?students=1&teacher=${encodeURIComponent(id)}`,
     stats: (id, month) => `/teachers?teacher=${encodeURIComponent(id)}&month=${encodeURIComponent(month)}`,
   }
 }

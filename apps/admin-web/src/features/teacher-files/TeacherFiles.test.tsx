@@ -356,7 +356,7 @@ describe('schedule and monthly performance', () => {
     const row = (await within(section).findByText('Child Alpha')).closest('tr')!
     expect(within(row).getByText('Make-up')).toBeInTheDocument()
     expect(within(row).getByText('Report overdue')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: 'Edit in Schedules' })).toHaveAttribute('href', '/teachers/schedules?teacher=t-1')
+    expect(within(section).getByRole('link', { name: 'Edit in Schedules' })).toHaveAttribute('href', '/schedule?students=1&teacher=t-1')
     const query = new URL(String(calls('GET', /\/lessons\?/)[0]![0]), 'http://admin.test').searchParams
     expect(query.get('teacherId')).toBe('t-1')
     // Fourteen whole ACADEMY days from Cairo's midnight (PD-22): both ends are

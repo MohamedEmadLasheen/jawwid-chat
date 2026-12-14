@@ -100,6 +100,7 @@ export const S = {
   dash: { en: '—', ar: '—' },
 
   // Phone layout
+  viewStudents: { en: 'Students', ar: 'الطلاب' },
   filtersButton: { en: 'Filters', ar: 'عوامل التصفية' },
   done: { en: 'Done', ar: 'تم' },
   availableSlot: { en: 'Available, no student', ar: 'متاح بدون طالب' },

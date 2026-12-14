@@ -833,3 +833,10 @@ button.sc-heat--off { cursor: pointer; }
 /* A lesson's details: the actions stack, each one whole, at every width (owner, 2026-12-14). */
 .dialog:has(.sc-details) .dialog__actions { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { inline-size: 100%; max-inline-size: 100%; min-block-size: 40px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------- the Students view */
+.ss-embedded { display: flex; flex-direction: column; gap: var(--space-3); }
+.ss-figures { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-figure { min-block-size: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.ss-figure--urgent strong { color: var(--danger, #b42318); }
+@media (max-width: 720px) { .sc-views { flex-wrap: wrap; } }

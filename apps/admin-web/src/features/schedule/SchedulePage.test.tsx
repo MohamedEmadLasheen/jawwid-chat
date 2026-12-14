@@ -117,6 +117,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
   on('GET', /\/lessons\/access$/, () => json({ lessonManager: true, calendar: true }))
+  on('GET', /\/lessons\/roster$/, () => json({
+    teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, timezone: 'Africa/Cairo' }],
+    learners: [{ id: 'k-1', name: 'Child Alpha', family: { id: 'f-1', displayName: 'Family One' }, teacherId: 't-1', slots: [], suspension: null }],
+  }))
   on('GET', /\/calendar\/options$/, () => json(OPTIONS))
   on('GET', /\/calendar\?/, () => json(WINDOW))
   on('GET', /\/calendar\/stats\?/, () => json(STATS))
@@ -288,6 +292,27 @@ describe('the academy schedule', () => {
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
   })
 
+  it('the two old scheduling pages are the Students view now: their addresses redirect and keep their filters', async () => {
+    for (const old of ['/teachers/schedules?teacher=t-1', '/schedule/students?teacher=t-1']) {
+      const r = renderWithProviders(<AppRoutes />, { staff: manager, route: old })
+      const view = await screen.findByRole('button', { name: 'Students' })
+      expect(view).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('table', { name: 'Schedule' })).toBeNull()
+      // The desk's own teacher filter came across.
+      expect(await screen.findByRole('combobox', { name: 'Teacher' })).toHaveAttribute('data-value', 't-1')
+      r.unmount()
+    }
+  })
+
+  it('the Students view is one tap from the calendar and back', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Students' }))
+    expect(await screen.findByRole('combobox', { name: 'Student' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Week' }))
+    expect(await screen.findByRole('row', { name: 'Teacher One' })).toBeInTheDocument()
+  })
+
   it('an Operations supervisor opens on their own students', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { staffId: 'staff_a', scope: 'supervisor', canEditShifts: false, canEditColors: false } }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/schedule?view=day&date=2026-10-26' })
@@ -436,7 +461,7 @@ describe('third pass: what needs a person, the week board, the keys', () => {
       expect.stringContaining('The lesson of Child Gamma with Teacher Two at 4:00 PM is suspended until the family pays.'),
     ])
     // The leave: the desk where a student's teacher is changed (the manager opens it).
-    expect(within(items[1]!).getByRole('link', { name: 'Open Teachers\' schedules' })).toHaveAttribute('href', '/teachers/schedules?teacher=t-2')
+    expect(within(items[1]!).getByRole('link', { name: 'Open Teachers\' schedules' })).toHaveAttribute('href', '/schedule?students=1&teacher=t-2')
     expect(within(items[2]!).getByRole('link', { name: 'Open student profile' })).toHaveAttribute('href', '/students/k-10')
     // Pointing at an item lights its teacher's row and its lessons.
     await userEvent.hover(within(items[0]!).getByText(/has two lessons/))

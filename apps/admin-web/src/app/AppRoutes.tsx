@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
 import { canOpenArea, holdsAny, isDepartment, isSuperAdmin, type NavArea } from '@/core/permissions/capabilities'
 import { LoadingState } from '@/shared/components/States'
@@ -21,8 +21,6 @@ import { RequestsPage } from '@/features/requests/RequestsPage'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
 import { NeedsActionPage } from '@/features/teachers/NeedsActionPage'
-import { SchedulesPage } from '@/features/teachers/SchedulesPage'
-import { StudentSchedulesPage } from '@/features/teachers/StudentSchedulesPage'
 import { StudentsPage } from '@/features/teachers/StudentsPage'
 import { CasesPage } from '@/features/cases/CasesPage'
 import { TrialsPage } from '@/features/trials/TrialsPage'
@@ -129,11 +127,11 @@ export function AppRoutes() {
         {/* The Teachers area (features/teachers/area.tsx): Statistics is its base tab. */}
         <Route path="/teachers" element={<Area area="teachers"><TeacherStatsPage inTeachersArea /></Area>} />
         <Route path="/teachers/needs-action" element={<Area area="teachers"><NeedsActionPage /></Area>} />
-        <Route path="/teachers/schedules" element={<Area area="teachers"><SchedulesPage /></Area>} />
+        <Route path="/teachers/schedules" element={<Area area="teachers"><OldDeskRedirect /></Area>} />
         <Route path="/teachers/students" element={<Area area="teachers"><StudentsPage /></Area>} />
         {/* PD-38: the academy's scheduling calendar; the server decides each request (GET /calendar*). */}
         <Route path="/schedule" element={<Area area="schedule"><SchedulePage /></Area>} />
-        <Route path="/schedule/students" element={<Area area="student-schedules"><StudentSchedulesPage /></Area>} />
+        <Route path="/schedule/students" element={<Area area="student-schedules"><OldDeskRedirect /></Area>} />
         {/* PD-10 Teacher Files: a tab of the same area; the server refuses anyone else. */}
         <Route path="/teachers/files" element={<Area area="teachers"><TeacherFilesPage basePath="/teachers/files" /></Area>} />
         <Route path="/teachers/files/:teacherId" element={<Area area="teachers"><TeacherFilePage basePath="/teachers/files" /></Area>} />
@@ -279,4 +277,16 @@ export function AppRoutes() {
     </AppShell>
     </LegalGuard>
   )
+}
+
+/**
+ * The two old scheduling desks (/teachers/schedules, /schedule/students) are the Students view of the one
+ * calendar now: the same teacher / student / times keys carry over, and the old address is replaced, not kept
+ * in the history. (A single-page app can only redirect in the browser; no server rule exists for it.)
+ */
+function OldDeskRedirect() {
+  const { search } = useLocation()
+  const next = new URLSearchParams(search)
+  next.set('students', '1')
+  return <Navigate to={`/schedule?${next.toString()}`} replace />
 }

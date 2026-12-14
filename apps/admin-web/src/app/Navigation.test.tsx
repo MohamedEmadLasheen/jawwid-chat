@@ -87,9 +87,9 @@ describe('The navigation registry', () => {
     // Certificates (PD-41) and Lesson audio (PD-48, under More), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // Team (the staff directory, beside Accounts and Users).
-    expect(keys).toHaveLength(39)
+    expect(keys).toHaveLength(37)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key), 'needs-action', 'chat', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'team'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key), 'needs-action', 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'team'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
@@ -111,7 +111,8 @@ describe('The navigation registry', () => {
         // and Instalments likewise waits for Operations (GET /instalments/access).
         // Escalations (`cases`) is a tab of Tasks, not an entry of the rail.
         const allowed = navAreas(role, { lessonManager, billingReader })
-          .filter((a): a is Exclude<NavArea, 'settings' | 'cases'> => a !== 'settings' && a !== 'cases')
+          // The two scheduling desks are the Students view of the Schedule: areas for permission, no rail entry.
+          .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'teacher-schedules' | 'student-schedules'> => !['settings', 'cases', 'teacher-schedules', 'student-schedules'].includes(a))
           .map((a) => AREA_PATH[a])
         // Team is not an area: a manager lists their own team (GET /staff-profiles/team decides who).
         if (role === 'manager') allowed.push('/team')
@@ -163,7 +164,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/teachers/schedules', '/schedule/students', '/teachers/needs-action', '/lesson-audio', '/certificates', '/materials'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/teachers/needs-action', '/lesson-audio', '/certificates', '/materials'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -285,7 +286,7 @@ describe('No URL was lost in the redesign', () => {
 
   it('every URL that existed before the redesign still opens for the roles that had it', async () => {
     const legacy = [
-      '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action', '/teachers/schedules',
+      '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action',
       '/teachers/students', '/teachers/files', '/cases', '/certificates',
       '/lesson-audio', '/moderation', '/instalments', '/parents', '/payments', '/materials', '/tasks', '/dashboard',
       '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-profiles', '/teacher-attendance', '/teacher-grants',
@@ -688,7 +689,7 @@ describe('The drawer, below desktop width', () => {
     // PD-52: its own heading under People.
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).getByRole('link', { name: 'المنح والشهادات الطيبة' })).toHaveAttribute('href', '/admin/teacher-grants')
-    expect(within(nav).getAllByRole('link')).toHaveLength(39)
+    expect(within(nav).getAllByRole('link')).toHaveLength(37)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

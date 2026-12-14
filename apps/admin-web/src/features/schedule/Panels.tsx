@@ -309,7 +309,7 @@ export function LessonDetails({
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>
           )}
           {uncovered && deskAccess && (
-            <Link className="btn btn--sm btn--primary" to={`/teachers/schedules?teacher=${encodeURIComponent(lesson.teacherId)}`}>{tx(S.openDesk)}</Link>
+            <Link className="btn btn--sm btn--primary" to={`/schedule?students=1&teacher=${encodeURIComponent(lesson.teacherId)}`}>{tx(S.openDesk)}</Link>
           )}
         </>
       }
