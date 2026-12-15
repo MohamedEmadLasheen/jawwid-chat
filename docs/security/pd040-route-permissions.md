@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-656 routes.
+657 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -218,6 +218,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/families/:id/billing-supervisor` | billing.view | `billing/billing.controller.ts#BillingController.billingSupervisor` |
 | POST | `/api/v1/families/:id/billing-supervisor` | billing.assign | `billing/billing.controller.ts#BillingController.setBillingSupervisor` |
 | POST | `/api/v1/families/:id/instalments` | billing.record | `billing/billing.controller.ts#BillingController.createInstalments` |
+| GET | `/api/v1/families/:id/learners/:learnerId/period-end` | billing.record | `billing/payments.controller.ts#PaymentsController.periodEnd` |
 | POST | `/api/v1/families/:id/payment-requests` | billing.record | `billing/payments.controller.ts#PaymentsController.createRequest` |
 | POST | `/api/v1/families/:id/payments` | billing.record | `billing/payments.controller.ts#PaymentsController.recordManual` |
 | POST | `/api/v1/family-intake` | new_students.manage | `new-students/intake.controller.ts#FamilyIntakeController.enter` |
