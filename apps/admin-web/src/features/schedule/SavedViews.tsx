@@ -83,6 +83,7 @@ export function SavedViewsMenu({
               <button type="button" className="sc-saved__del" aria-label={`${tx(S.viewDelete)}: ${v.name}`} onClick={() => onRemove(v.id)}>×</button>
             </div>
           ))}
+          <p className="sc-saved__hint">{tx(S.savedViewsHint)}</p>
           <form
             className="sc-saved__save"
             onSubmit={(e) => {
