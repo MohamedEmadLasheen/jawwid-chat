@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PALETTE, PALETTE_KEYS, contrast, paletteCss } from './palette'
+import { PALETTE, PALETTE_KEYS, RETIRED_KEYS, contrast, paletteCss } from './palette'
 
 /**
  * PD-38: the supervisor colors are readable, in both schemes, by measurement --
@@ -20,10 +20,13 @@ describe('the palette', () => {
     },
   )
 
-  it('is the same list of keys the server accepts', () => {
+  it('offers every key the server still takes except the retired red-like ones, which are none of the offered', () => {
     const server = readFileSync(resolve(__dirname, '../../../../api/src/calendar/palette.ts'), 'utf8')
     const keys = [...(/PALETTE_KEYS = \[([^\]]*)\]/.exec(server)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1])
-    expect(keys).toEqual([...PALETTE_KEYS])
+    const retired = [...(/RETIRED_PALETTE_KEYS = \[([^\]]*)\]/.exec(server)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1])
+    expect([...PALETTE_KEYS, ...RETIRED_KEYS].sort()).toEqual([...keys].sort())
+    expect([...RETIRED_KEYS].sort()).toEqual([...retired].sort())
+    for (const k of RETIRED_KEYS) expect(PALETTE_KEYS as readonly string[]).not.toContain(k)
   })
 
   it('generates one rule per key and scheme, with the dark scheme under the same selectors as tokens.css', () => {

@@ -641,10 +641,12 @@ describe('changing a shift and a color', () => {
   });
 
   it('colors are the Operations Manager\'s, for Operations staff only, and a palette key', async () => {
-    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_DENIED);
-    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
     expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: '#ff0000' }))).toBe(CommErrorCode.VALIDATION);
-    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'red' })).toMatchObject({ colorKey: 'red' });
+    // Red-like shades are retired (red is free time, orange a clash): still valid in the table, never given again.
+    for (const retired of ['red', 'peach', 'pink', 'brown']) expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: retired }))).toBe(CommErrorCode.VALIDATION);
+    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'green' })).toMatchObject({ colorKey: 'green' });
     expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: null })).toMatchObject({ colorKey: null });
   });
 });

@@ -81,7 +81,7 @@ const WINDOW: CalendarWindow = {
       status: 'trial', colorKey: null, matches: true, outsideShift: false,
       learner: null, prospect: { name: 'Prospect P' }, outcome: null, suspendedFor: null, movedFrom: null,
     },
-    { id: 'l-3', teacherId: 't-2', startsAt: '2026-10-26T14:00:00Z', endsAt: '2026-10-26T15:00:00Z', kind: 'regular', status: 'paused', colorKey: 'red', matches: true, outsideShift: false, anonymous: true },
+    { id: 'l-3', teacherId: 't-2', startsAt: '2026-10-26T14:00:00Z', endsAt: '2026-10-26T15:00:00Z', kind: 'regular', status: 'paused', colorKey: 'purple', matches: true, outsideShift: false, anonymous: true },
   ],
 }
 
@@ -146,7 +146,7 @@ describe('the academy schedule', () => {
     expect(row.querySelectorAll('.sc-band--shift')).toHaveLength(1)
     // Another supervisor's child: "Booked", time and color only.
     const other = within(screen.getByRole('row', { name: 'Teacher Two' })).getByRole('button', { name: /^Booked, 5:00 PM – 6:00 PM, Temporarily paused/ })
-    expect(other).toHaveClass('sc-c-red', 'sc-lesson--paused')
+    expect(other).toHaveClass('sc-c-purple', 'sc-lesson--paused')
   })
 
   it('the stats bar reads the same filters, and the legend names each supervisor\'s color', async () => {
@@ -316,6 +316,15 @@ describe('the academy schedule', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a teacher with no working hours set carries a visible warning on their row: free time can\'t be shown until they are', async () => {
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, teachers: [...WINDOW.teachers, teacher('t-9', 'No Hours Teacher', { category: 'unset', lessons: 0, matching: 0 })] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    const row = await screen.findByRole('row', { name: 'No Hours Teacher' })
+    expect(within(row).getByRole('note')).toHaveTextContent("No working hours set: free time can't be shown until they are")
+    // A teacher whose hours are set has no such warning.
+    expect(within(screen.getByRole('row', { name: 'Teacher One' })).queryByRole('note')).toBeNull()
   })
 
   it('find a free teacher: days, a start time and a length are sent as one search; teachers free on all the days come first, each opens its calendar', async () => {
@@ -758,14 +767,14 @@ describe('supervisor colors, on the Organization page', () => {
     await waitFor(() => expect(urls(/calendar-color/)).toHaveLength(1))
     const [, init] = fetchMock.mock.calls.find(([u]) => /calendar-color/.test(String(u)))!
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({ colorKey: 'green' })
-    expect(within(screen.getByRole('group', { name: 'Color for Supervisor One' })).getByRole('button', { name: 'Light blue' }))
+    expect(within(screen.getByRole('group', { name: 'Color for Supervisor One' })).getByRole('button', { name: 'Blue' }))
       .toHaveAttribute('aria-pressed', 'true')
   })
 
   it('anyone else reads the colors and cannot change them', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { ...OPTIONS.viewer, canEditColors: false } }))
     renderWithProviders(<SupervisorColors />, { staff: manager })
-    expect(await screen.findByText('Light blue')).toBeInTheDocument()
+    expect(await screen.findByText('Blue')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /Color for/ })).toBeNull()
   })
 
