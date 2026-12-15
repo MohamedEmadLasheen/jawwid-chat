@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { familyPlans } from './family-plan';
 import { PrismaService } from '../../platform/prisma.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
 import type { Actor } from '../../platform/types';
@@ -80,14 +81,13 @@ export function parseSegmentFilter(raw: unknown): StorySegmentFilter {
 /** True when a family with these facts is inside the filter. */
 export function familyMatchesSegment(
   f: StorySegmentFilter,
-  family: { countryCode: string | null; subscriptionPlanMonths: number | null; childCount: number },
+  // `planMonths`: the family's current plan(s) from its children's subscriptions (family-plan.ts). Without it the plan typed on the family.
+  family: { countryCode: string | null; subscriptionPlanMonths: number | null; childCount: number; planMonths?: readonly number[] },
 ): boolean {
   if (f.countries.length && (!family.countryCode || !f.countries.includes(family.countryCode))) return false;
-  if (
-    f.planMonths.length &&
-    (family.subscriptionPlanMonths === null || !f.planMonths.includes(family.subscriptionPlanMonths))
-  ) {
-    return false;
+  if (f.planMonths.length) {
+    const plans = family.planMonths ?? (family.subscriptionPlanMonths === null ? [] : [family.subscriptionPlanMonths]);
+    if (!plans.some((p) => f.planMonths.includes(p))) return false;
   }
   if (f.children.length) {
     const bucket = Math.min(family.childCount, CHILDREN_FOUR_OR_MORE);
@@ -280,10 +280,11 @@ export class StoryAudienceResolver {
       };
     }
     const famWhere = onlyFamilies ? { id: { in: [...onlyFamilies] } } : {};
+    const planOf = await familyPlans(this.prisma, org, onlyFamilies ?? null);
     const [families, contacts, teachers] = await Promise.all([
       this.prisma.family.findMany({
         where: { organizationId: org, ...famWhere },
-        select: { countryCode: true, subscriptionPlanMonths: true, _count: { select: { learners: true } } },
+        select: { id: true, countryCode: true, _count: { select: { learners: true } } },
       }),
       this.prisma.contact.count({
         where: { organizationId: org, isActive: true, canMessage: true, ...(onlyFamilies ? { familyId: { in: [...onlyFamilies] } } : {}) },
@@ -300,8 +301,9 @@ export class StoryAudienceResolver {
     for (const f of families) {
       if (f.countryCode) countries.set(f.countryCode, (countries.get(f.countryCode) ?? 0) + 1);
       else unknownCountry += 1;
-      if (f.subscriptionPlanMonths) plans.set(f.subscriptionPlanMonths, (plans.get(f.subscriptionPlanMonths) ?? 0) + 1);
-      else unknownPlan += 1;
+      const familyPlansList = planOf.get(f.id) ?? [];
+      for (const months of familyPlansList) plans.set(months, (plans.get(months) ?? 0) + 1);
+      if (familyPlansList.length === 0) unknownPlan += 1;
       const n = f._count.learners;
       if (n === 0) noChildren += 1;
       else {
@@ -599,15 +601,17 @@ export class StoryAudienceResolver {
         ...(org ? { organizationId: org } : {}),
         ...(mine ? { id: { in: [...mine] } } : {}),
         ...(filter.countries.length ? { countryCode: { in: filter.countries } } : {}),
-        ...(filter.planMonths.length ? { subscriptionPlanMonths: { in: filter.planMonths } } : {}),
       },
       select: { id: true, countryCode: true, subscriptionPlanMonths: true, _count: { select: { learners: true } } },
     });
+    // The plan is the one the student page shows (family-plan.ts), not the family's typed field.
+    const planOf = filter.planMonths.length ? await familyPlans(this.prisma, org, families.map((f) => f.id)) : null;
     const ids = families
       .filter((f) =>
         familyMatchesSegment(filter, {
           countryCode: f.countryCode,
           subscriptionPlanMonths: f.subscriptionPlanMonths,
+          ...(planOf ? { planMonths: planOf.get(f.id) ?? [] } : {}),
           childCount: f._count.learners,
         }),
       )
