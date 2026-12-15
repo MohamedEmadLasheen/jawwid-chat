@@ -11,6 +11,7 @@ import { useDocumentTitle } from '@/features/admin/common'
 import { useText } from '@/features/admin/copy'
 import { OCCASION_KINDS, type OccasionKind, type OccasionPerson } from './api'
 import { useOccasionPeople } from './hooks'
+import { GreetingsSection } from './GreetingsSection'
 import { OccasionEditor } from './OccasionEditor'
 import { KIND_MANY, KIND_ONE, O, formatBirthday, formatJoined } from './copy'
 import './occasions.css'
@@ -50,6 +51,7 @@ export function OccasionsPage() {
       <div className="page__inner">
         <PageHeader title={tx(O.title)} />
         <p className="occ-subtitle">{tx(O.subtitle)}</p>
+        <GreetingsSection />
         <section className="sheet">
           <div className="sheet-bar occ-bar">
             <SearchableSelect
