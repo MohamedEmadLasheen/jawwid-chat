@@ -67,3 +67,30 @@ export const occasionsApi = {
   family: (familyId: string, body: { optedOut: boolean; reason?: string }) =>
     api.patch<{ familyId: string; optedOut: boolean }>(`/occasions/families/${encodeURIComponent(familyId)}`, body),
 }
+
+export type TemplateKey = 'occasion_birthday' | 'occasion_anniversary'
+export const TEMPLATE_KEYS: readonly TemplateKey[] = ['occasion_birthday', 'occasion_anniversary']
+export type TemplateLocale = 'ar' | 'en'
+export const TEMPLATE_LOCALES: readonly TemplateLocale[] = ['ar', 'en']
+
+export interface OccasionTemplate {
+  key: TemplateKey
+  locale: TemplateLocale
+  title: string
+  body: string
+  version: number
+  placeholders: string[]
+}
+
+export interface OccasionSettings {
+  enabled: boolean
+  canEdit: boolean
+  templates: OccasionTemplate[]
+}
+
+export const settingsApi = {
+  get: () => api.get<OccasionSettings>('/occasions/settings'),
+  setEnabled: (enabled: boolean) => api.patch<{ enabled: boolean }>('/occasions/settings', { enabled }),
+  saveTemplate: (key: TemplateKey, locale: TemplateLocale, body: { title: string; body: string }) =>
+    api.put<OccasionTemplate>(`/occasions/templates/${key}/${locale}`, body),
+}

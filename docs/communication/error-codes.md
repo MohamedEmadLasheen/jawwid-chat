@@ -113,6 +113,7 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.OCCASION_INVALID` | 400 | PD-74: a birth day and month (both or neither, a real date; Feb 29 allowed), a year (1900 to 2100, only with a date), a join day (not in the future) or a switch is malformed. |
 | `COMM.OCCASION_NOT_FOUND` | 404 | PD-74: no such person or family in your organization. |
 | `COMM.OCCASION_BIRTH_IN_ENROLMENT` | 409 | PD-74: this student's birth date is recorded in the student's details; edit it there. |
+| `COMM.OCCASION_TEMPLATE_INVALID` | 400 | PD-74: a greeting template field is empty or too long, uses a placeholder the template does not have, or spells the academy's Arabic name other than "جَوِّد". |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal

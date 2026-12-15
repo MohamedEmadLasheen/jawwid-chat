@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { OutboxWorker } from './communication/outbox/outbox.worker';
 import { ReportDigestService } from './lessons/report-digest.service';
+import { OccasionGreetingService } from './occasions/occasion-greeting.service';
 import { StorySweeper } from './communication/stories/story-sweeper.service';
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
@@ -97,6 +98,12 @@ const LESSON_SWEEP_MS = Number(process.env.LESSON_SWEEP_MS ?? 300_000);
 const PAYMENT_REMINDER_SWEEP_MS = 60 * 60_000;
 /** PD-67: how often the end-of-day report digest is looked at. The hour is each teacher's own; the day is once (a row). */
 const REPORT_DIGEST_SWEEP_MS = Number(process.env.REPORT_DIGEST_SWEEP_MS ?? 600_000);
+/**
+ * PD-74: how often birthday and join-anniversary greetings are looked at. Does nothing at all while the super admin's switch
+ * (chat.config occasions.greetings_enabled) is off, which is how it ships. Each greeting is once (the notification's dedupe key),
+ * so every replica may run it; this bounds only how late a person's morning greeting can be.
+ */
+const OCCASION_SWEEP_MS = Number(process.env.OCCASION_SWEEP_MS ?? 600_000);
 /**
  * PD-27 completion: how often card attempts are reconciled with Stripe (a paid
  * checkout whose webhook never came is recorded; refunds that arrived before
@@ -271,6 +278,7 @@ async function bootstrap(): Promise<void> {
   const lifecycle = app.get(LifecycleService);
   const paymentReminders = app.get(PaymentReminders);
   const reportDigest = app.get(ReportDigestService);
+  const occasionGreetings = app.get(OccasionGreetingService);
   const stripeReconciler = app.get(StripeReconciler);
   const pipeline = app.get(NotificationPipeline);
   const covers = app.get(SupervisorCoverService);
@@ -329,6 +337,7 @@ async function bootstrap(): Promise<void> {
   let nextLessonSweep = 0;
   let nextPaymentReminderSweep = 0;
   let nextReportDigestSweep = 0;
+  let nextOccasionSweep = 0;
   let nextCoverSweep = 0;
   let nextFamilyAccessSweep = 0;
   let nextMentionSweep = 0;
@@ -534,6 +543,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextPaymentReminderSweep = Date.now() + PAYMENT_REMINDER_SWEEP_MS;
+      }
+    }
+
+    // PD-74: birthday and join-anniversary greetings (a no-op while the super admin's switch is off).
+    if (Date.now() >= nextOccasionSweep) {
+      draining = true;
+      try {
+        await occasionGreetings.sweep();
+      } catch (e) {
+        report(log, 'occasion greeting sweep', 'occasions.greeting', e);
+      } finally {
+        draining = false;
+        nextOccasionSweep = Date.now() + OCCASION_SWEEP_MS;
       }
     }
 
