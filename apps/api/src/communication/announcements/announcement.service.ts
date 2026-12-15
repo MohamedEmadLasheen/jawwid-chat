@@ -10,7 +10,7 @@ import type { AuditService } from '../../platform/audit.service';
 import { actorRefKey, type IdentityService } from '../../platform/identity.service';
 import type { Actor } from '../../platform/types';
 import type { AnnouncementReadScope, AnnouncementScope } from '../../platform/authorization.service';
-import { isPrimarySupervisor, managedDepartmentMembers, supervisedFamilyIds } from '../../platform/supervisor-scope';
+import { isPrimarySupervisor, managedDepartmentKind, managedDepartmentMembers, supervisedFamilyIds } from '../../platform/supervisor-scope';
 import { NotificationStatus } from '../contracts/vocab';
 import { NotificationPipeline, type EmitInput } from '../notifications/notification-pipeline.service';
 import {
@@ -18,6 +18,7 @@ import {
   type ResolvedAudience,
   type ResolvedRecipient,
   type StoryAudienceFacts,
+  type AuthorReach,
 } from '../stories/story-audience.resolver';
 import { TEACHER_PAY_TYPES, type PayType, type TeacherPayTypes } from './pay-type.port';
 import {
@@ -176,7 +177,12 @@ export class AnnouncementService {
       const mine = await supervisedFamilyIds(this.prisma, actor.actorId);
       return { ...(await this.audience.facts(actor.organizationId!, mine)), scope, rateLimit: await this.rateLimitInfo() };
     }
-    // Super admin only (a supervisor returned above): the teachers' pay types as COUNTS. Audited like every pay-type read.
+    if (scope === 'operations_manager' || scope === 'teachers_manager') {
+      // A department manager sees the numbers of HIS audience only (no org-wide cross numbers, no pay-type counts).
+      const only = scope === 'operations_manager' ? 'families' : 'teachers';
+      return { ...(await this.audience.facts(actor.organizationId!, undefined, only)), scope };
+    }
+    // Super admin only (a supervisor and a manager returned above): the teachers' pay types as COUNTS. Audited like every pay-type read.
     const org = actor.organizationId!;
     const [facts, teachers, byTeacher] = await Promise.all([
       this.audience.facts(org),
@@ -268,7 +274,7 @@ export class AnnouncementService {
     });
     if (existing) {
       // A repeated key is only ever the CALLER's own campaign: another sender's is answered like an unknown key.
-      if (scope === 'supervisor' && existing.createdBy !== actor.actorId) {
+      if (scope !== 'org' && existing.createdBy !== actor.actorId) {
         throw new CommError(CommErrorCode.ANNOUNCEMENT_KEY_INVALID, 'idempotencyKey is already used; choose another', 400);
       }
       return this.resume(existing);
@@ -328,7 +334,7 @@ export class AnnouncementService {
         const other = await this.prisma.announcementCampaign.findUnique({
           where: { organizationId_idempotencyKey: { organizationId: org, idempotencyKey: key } },
         });
-        if (other && (scope !== 'supervisor' || other.createdBy === actor.actorId)) return this.resume(other);
+        if (other && (scope === 'org' || other.createdBy === actor.actorId)) return this.resume(other);
       }
       throw e;
     }
@@ -352,9 +358,17 @@ export class AnnouncementService {
       const message = parseMessage(c.message);
       const creator = await this.identity.resolveActor(c.createdBy);
       if (creator && creator.organizationId === c.organizationId && creator.isActive) {
-        const scope: AnnouncementScope = creator.staffRole === 'super_admin' ? 'org' : 'supervisor';
+        const kind = creator.staffRole === 'super_admin' ? null : await managedDepartmentKind(this.prisma, creator.actorId);
+        const scope: AnnouncementScope =
+          creator.staffRole === 'super_admin' ? 'org'
+          : kind === 'operations' ? 'operations_manager'
+          : kind === 'teachers' ? 'teachers_manager'
+          // Any other department's manager has no sending scope (nothing is sent); everyone else is clamped as a supervisor.
+          : 'supervisor';
         let recipients: readonly ResolvedRecipient[] = [];
-        if (scope === 'org' || filter.who === 'families') {
+        // Re-checked under the creator's CURRENT scope: a creator whose audience is no longer allowed sends nothing more.
+        const stillAllowed = kind === null || kind === 'operations' || kind === 'teachers';
+        if (stillAllowed && this.audienceFitsScope(scope, filter)) {
           const resolved = await this.resolveFor(creator, scope, filter, 'resume');
           recipients = scope === 'supervisor' ? (await this.applyFamilyLimit(resolved.recipients, c.id)).kept : resolved.recipients;
         }
@@ -968,8 +982,9 @@ export class AnnouncementService {
     const actor = await this.identity.resolveActor(actorId);
     if (!actor) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
     const isStaff = actor.kind === 'staff' && actor.isActive && actor.staffRole !== 'super_admin';
-    const supervises = isStaff ? await isPrimarySupervisor(this.prisma, actor.actorId) : false;
-    const decision = this.authz.announcementSendScope(actor, supervises);
+    const managed = isStaff ? await managedDepartmentKind(this.prisma, actor.actorId) : null;
+    const supervises = isStaff && managed === null ? await isPrimarySupervisor(this.prisma, actor.actorId) : false;
+    const decision = this.authz.announcementSendScope(actor, supervises, managed);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason, 403);
     return { actor, scope: decision.scope };
   }
@@ -986,19 +1001,32 @@ export class AnnouncementService {
     return {
       actor,
       scope: decision.scope,
-      senderIds: decision.scope === 'org' ? null : decision.scope === 'department' ? members! : [actor.actorId],
+      // A department manager reads his OWN sends plus his department members' (owner 2026-12-14: managers now send).
+      senderIds: decision.scope === 'org' ? null : decision.scope === 'department' ? [...new Set([actor.actorId, ...members!])] : [actor.actorId],
     };
   }
 
   /** A supervisor sends to families only: teachers and everyone are refused (403 ANNOUNCEMENT_SCOPE_FORBIDDEN). */
   private assertAudienceInScope(scope: AnnouncementScope, filter: AnnouncementAudience): void {
-    if (scope === 'supervisor' && filter.who !== 'families') {
-      throw new CommError(
-        CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN,
-        'a supervisor sends to her own students\' families only (who: families)',
-        403,
-      );
+    if (scope === 'org') return;
+    if (!this.audienceFitsScope(scope, filter)) {
+      const why: Record<Exclude<AnnouncementScope, 'org'>, string> = {
+        supervisor: 'a supervisor sends to her own students\' families only (who: families)',
+        operations_manager: 'the Operations manager sends to families only (who: families)',
+        teachers_manager: 'the Teachers manager sends to teachers only (who: teachers)',
+      };
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_SCOPE_FORBIDDEN, why[scope], 403);
     }
+  }
+
+  /**
+   * Whether an audience filter is inside the scope. supervisor / Operations manager: who = families. Teachers manager:
+   * who = teachers. The pay-type filter is the super admin's alone (it needs the audited pay read): a manager is refused.
+   */
+  private audienceFitsScope(scope: AnnouncementScope, filter: AnnouncementAudience): boolean {
+    if (scope === 'org') return true;
+    if (filter.payType) return false;
+    return scope === 'teachers_manager' ? filter.who === 'teachers' : filter.who === 'families';
   }
 
   /**
@@ -1014,7 +1042,9 @@ export class AnnouncementService {
     purpose: 'estimate' | 'recipients' | 'create' | 'resume',
   ): Promise<ResolvedAudience & { unknownPayType?: number }> {
     const { payType, ...base } = filter;
-    const resolved = await this.audience.resolve(actor, [{ kind: 'segment', filter: base }], scope === 'supervisor' ? { forceSupervisorScope: true } : {});
+    const force: AuthorReach | null =
+      scope === 'supervisor' ? 'supervisor' : scope === 'operations_manager' ? 'operations' : scope === 'teachers_manager' ? 'teachers' : null;
+    const resolved = await this.audience.resolve(actor, [{ kind: 'segment', filter: base }], force ? { forceReach: force } : {});
     if (!payType) return resolved;
     // Only the super admin reaches here with who=teachers (a supervisor's teachers filter is refused before this).
     if (scope !== 'org' || filter.who !== 'teachers') {
@@ -1074,6 +1104,7 @@ export class AnnouncementService {
            AND i.created_at > now() - make_interval(hours => ${hours}::int)
            AND i.cancelled_at IS NULL
            AND s.role <> 'super_admin'
+           AND NOT EXISTS (SELECT 1 FROM chat.department dm WHERE dm.manager_id = s.id)
            AND (${exceptCampaign}::text IS NULL OR c.id::text <> ${exceptCampaign}::text)
          GROUP BY 1`;
       for (const r of rows) {

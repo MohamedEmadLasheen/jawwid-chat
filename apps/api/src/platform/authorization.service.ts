@@ -52,7 +52,7 @@ export interface AccountAdminTarget {
   managedByActor?: boolean;
 }
 
-export type AnnouncementScope = 'org' | 'supervisor';
+export type AnnouncementScope = 'org' | 'supervisor' | 'operations_manager' | 'teachers_manager';
 export type AnnouncementReadScope = 'org' | 'department' | 'own';
 
 export type Decision =
@@ -1203,6 +1203,7 @@ export class AuthorizationService {
   announcementSendScope(
     actor: Actor,
     supervises: boolean,
+    managedDepartmentKind: string | null = null,
   ): { allowed: true; scope: AnnouncementScope } | { allowed: false; code: CommErrorCode; reason: string } {
     if (!actor.isActive) {
       return refuse(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not send an announcement');
@@ -1214,13 +1215,22 @@ export class AuthorizationService {
       return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'an actor with no organization cannot send an announcement');
     }
     if (actor.staffRole === StaffRole.SUPER_ADMIN) return { allowed: true, scope: 'org' };
+    // Owner 2026-12-14: the Operations manager sends to all families, the Teachers manager to all teachers. Identified by
+    // the stable department kind (chat.department.kind), never by a display name. A manager scope WINS over a supervisor
+    // one (no union): a manager is never a department member, so the overlap is not expected anyway.
+    if (managedDepartmentKind === 'operations') return { allowed: true, scope: 'operations_manager' };
+    if (managedDepartmentKind === 'teachers') return { allowed: true, scope: 'teachers_manager' };
+    // Managers of any other department (sales...) do not send; they are refused even if they happen to supervise.
+    if (managedDepartmentKind !== null) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, the Operations or Teachers manager, or a supervisor may send an announcement');
+    }
     if (supervises) return { allowed: true, scope: 'supervisor' };
-    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin or a supervisor may send an announcement');
+    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, the Operations or Teachers manager, or a supervisor may send an announcement');
   }
 
   /** The org-wide check of phase 1 as a Decision: the super admin yes; anyone else only when `supervises`. */
-  canSendAnnouncement(actor: Actor, supervises = false): Decision {
-    const d = this.announcementSendScope(actor, supervises);
+  canSendAnnouncement(actor: Actor, supervises = false, managedDepartmentKind: string | null = null): Decision {
+    const d = this.announcementSendScope(actor, supervises, managedDepartmentKind);
     return d.allowed ? allow() : d;
   }
 

@@ -8,7 +8,7 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
 import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type PayType, type SavedSegment, type SavedTemplate, type SendScope } from './api'
-import { A, COUNT_FAMILIES, COUNT_PEOPLE, LINK_LABEL } from './copy'
+import { A, COUNT_FAMILIES, COUNT_PEOPLE, COUNT_TEACHERS, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
 import { CountPanel } from './CountPanel'
 import {
@@ -75,7 +75,16 @@ function draftFromTemplate(t: SavedTemplate): Draft {
  */
 export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => void; scope?: SendScope }) {
   const supervisor = scope === 'supervisor'
-  const fixedAudience: AudienceDraft = supervisor ? { ...EMPTY_AUDIENCE, who: 'families' } : EMPTY_AUDIENCE
+  // Every non-org sender has a fixed audience (the server clamps it too): a supervisor and the Operations
+  // manager send to families, the Teachers manager to teachers. Only the super admin picks who and a pay type.
+  const clamped = scope !== 'org'
+  const fixedWho = scope === 'teachers_manager' ? 'teachers' : clamped ? 'families' : null
+  const fixedAudience: AudienceDraft = fixedWho ? { ...EMPTY_AUDIENCE, who: fixedWho } : EMPTY_AUDIENCE
+  const lockedNote =
+    scope === 'supervisor' ? { label: A.lockedAudience, hint: A.lockedAudienceHint }
+    : scope === 'operations_manager' ? { label: A.lockedAllFamilies, hint: A.lockedAllFamiliesHint }
+    : scope === 'teachers_manager' ? { label: A.lockedAllTeachers, hint: A.lockedAllTeachersHint }
+    : null
   const tx = useText()
   const plural = usePlural()
   const { number } = useI18n()
@@ -92,7 +101,7 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const [viewing, setViewing] = useState(false)
 
   const facts = useAnnouncementFacts()
-  const teacherFilter = !supervisor && audienceDraft.who === 'teachers'
+  const teacherFilter = !clamped && audienceDraft.who === 'teachers'
   const audience: Audience | null = useMemo(() => {
     const f = toClauses(audienceDraft)?.[0]?.filter ?? null
     return f && teacherFilter && payType ? { ...f, payType } : f
@@ -122,12 +131,12 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const loadSegment = (s: SavedSegment) => {
     const f = s.audience
     setAudienceDraft({
-      who: supervisor ? 'families' : f.who,
+      who: fixedWho ?? f.who,
       planMonths: f.planMonths ?? [],
       children: f.children ?? [],
       countries: f.countries ?? [],
     })
-    setPayType(!supervisor && f.who === 'teachers' ? f.payType : undefined)
+    setPayType(!clamped && f.who === 'teachers' ? f.payType : undefined)
     setNotice({ tone: 'ok', text: tx(A.savedAudienceLoaded) })
   }
   const loadTemplate = (t: SavedTemplate) => {
@@ -206,7 +215,9 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const sendErrorText = (e: unknown): string => {
     if (e instanceof ApiError) {
       if (e.status === 429 || e.code.endsWith('ANNOUNCEMENT_RATE_LIMITED')) return tx(A.rateLimited)
-      if (e.code.endsWith('ANNOUNCEMENT_SCOPE_FORBIDDEN')) return tx(A.scopeForbidden)
+      if (e.code.endsWith('ANNOUNCEMENT_SCOPE_FORBIDDEN')) {
+        return tx(scope === 'operations_manager' ? A.scopeForbiddenOps : scope === 'teachers_manager' ? A.scopeForbiddenTeachers : A.scopeForbidden)
+      }
     }
     return tx(A.sendFailed)
   }
@@ -223,12 +234,12 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
           <AudienceBuilder
             value={audienceDraft}
             onChange={(next) => {
-              setAudienceDraft(supervisor ? { ...next, who: 'families' } : next)
+              setAudienceDraft(fixedWho ? { ...next, who: fixedWho } : next)
               if (next.who !== 'teachers') setPayType(undefined)
             }}
             facts={facts.data}
             dataPath={null}
-            locked={supervisor ? { label: tx(A.lockedAudience), hint: tx(A.lockedAudienceHint) } : undefined}
+            locked={lockedNote ? { label: tx(lockedNote.label), hint: tx(lockedNote.hint) } : undefined}
           />
           {teacherFilter && (
             <PayTypeControl value={payType} onChange={setPayType} facts={facts.data?.payTypes} onView={() => setViewing(true)} />
@@ -309,6 +320,11 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
           loading={estimate.isFetching && !estimate.data}
           error={estimate.error}
           supervisor={supervisor}
+          lockedLine={
+            scope === 'operations_manager' && estimate.data ? `${tx(A.lockedAllFamilies)}: ${plural(COUNT_FAMILIES, estimate.data.families)}`
+            : scope === 'teachers_manager' && estimate.data ? `${tx(A.lockedAllTeachers)}: ${plural(COUNT_TEACHERS, estimate.data.matched)}`
+            : undefined
+          }
           payTypeChosen={teacherFilter && payType !== undefined}
         />
         <AnnouncementPreview
@@ -364,6 +380,8 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
             })}
           </p>
           {supervisor && <p><strong>{fill(tx(A.confirmSupervisor), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
+          {scope === 'operations_manager' && <p><strong>{fill(tx(A.confirmAllFamilies), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
+          {scope === 'teachers_manager' && <p><strong>{fill(tx(A.confirmAllTeachers), { teachers: plural(COUNT_TEACHERS, estimate.data.matched) })}</strong></p>}
           <p className="field__hint">
             {tx(A.confirmAudience)}: {summarize({ audiences: [{ kind: 'segment', refId: null, filter: audience }] })}
           </p>

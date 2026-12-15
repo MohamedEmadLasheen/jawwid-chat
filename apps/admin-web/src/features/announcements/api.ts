@@ -45,7 +45,7 @@ export interface AudienceEstimate {
 }
 
 /** Which authority the server applied: the whole organization (super admin) or the caller's own students' families. */
-export type SendScope = 'org' | 'supervisor'
+export type SendScope = 'org' | 'supervisor' | 'operations_manager' | 'teachers_manager'
 /** payTypes: super admin only, counts of active teachers by current pay type. */
 export type AnnouncementFacts = AudienceFacts & { scope: SendScope; payTypes?: { shift: number; hourly: number; unknown: number } }
 

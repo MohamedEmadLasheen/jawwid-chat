@@ -16,7 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { CommError, CommErrorCode } from '@platform/errors';
 import { StoryAudienceKind } from '@communication/contracts/vocab';
-import { buildGraph, seed, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
+import { buildGraph, seed, seedManagerOf, supervise, truncate, withAssignmentGate, type Scenario } from './harness';
 
 jest.setTimeout(180_000);
 
@@ -129,7 +129,9 @@ describe('1. who may send, and with what scope', () => {
   it('a supervisor may; a backup, a department manager, a supervisor-less admin, a teacher and a parent may not', async () => {
     expect(await codeOf(announcements.estimate(sup1, { audience: { who: 'families' } }))).toBe('ok');
     expect(await codeOf(announcements.estimate(sup2, { audience: { who: 'families' } }))).toBe('ok');
-    for (const who of [backupId, s.managerId, teachersManagerId, teachersMemberId, s.teacherId, s.parentId]) {
+    // Owner 2026-12-14: the Operations and Teachers managers now send (announcements-managers.spec.ts); a Sales manager does not.
+    const salesManager = await seedManagerOf(prisma, 'sales');
+    for (const who of [backupId, salesManager, teachersMemberId, s.teacherId, s.parentId]) {
       expect(await codeOf(announcements.estimate(who, { audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.audienceFacts(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.testSend(who, { message: message() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
@@ -263,8 +265,47 @@ describe('3. resume re-resolves under the creator\'s CURRENT scope', () => {
     const actor = (await g.identity.resolveActor(backupId))!;
     const forced = await storyAudience.resolve(actor, [{ kind: 'segment', filter: { who: 'families', planMonths: [], children: [], countries: [] } }], { forceSupervisorScope: true });
     expect(forced.recipients).toEqual([]);
-    const unforced = await storyAudience.resolve(actor, [{ kind: 'segment', filter: { who: 'families', planMonths: [], children: [], countries: [] } }]);
-    expect(unforced.recipients.length).toBeGreaterThan(0); // a non-supervisor keeps today's (story) behaviour
+    // Owner 2026-12-14: a story author with no learners (and no Operations / Teachers department) can no longer broadcast.
+    expect(await codeOf(storyAudience.resolve(actor, [{ kind: 'segment', filter: { who: 'families', planMonths: [], children: [], countries: [] } }]))).toBe(CommErrorCode.STORY_AUDIENCE_INVALID);
+  });
+});
+
+describe('3b. resume under a department manager\'s CURRENT scope (owner 2026-12-14)', () => {
+  async function crashed(creator: string, who: string, k: string) {
+    const org = (await prisma.staff.findUniqueOrThrow({ where: { id: creator }, select: { organizationId: true } })).organizationId;
+    return prisma.announcementCampaign.create({
+      data: {
+        organizationId: org, createdBy: creator, audience: { who, planMonths: [], children: [], countries: [] },
+        message: { title: { ar: 'إعلان', en: 'Notice' }, body: { ar: 'نص', en: 'Body' }, link: { kind: 'none' } },
+        linkKind: 'none', idempotencyKey: k, status: 'sending', targeted: 99,
+      },
+    });
+  }
+
+  it('the Operations manager resumes to every family and no teacher; the Teachers manager to teachers only', async () => {
+    const k1 = key();
+    const c1 = await crashed(s.managerId, 'families', k1);
+    expect((await announcements.create(s.managerId, { audience: { who: 'families' }, message: message(), idempotencyKey: k1 })).id).toBe(c1.id);
+    expect(await recipientsOfCampaign(c1.id)).toEqual(sorted(A, B, C, D, E));
+    const k2 = key();
+    const c2 = await crashed(teachersManagerId, 'teachers', k2);
+    await announcements.create(teachersManagerId, { audience: { who: 'teachers' }, message: message(), idempotencyKey: k2 });
+    expect(await recipientsOfCampaign(c2.id)).toEqual([s.teacherId, s.newTeacherId, s.unrelatedTeacherId].sort());
+  });
+
+  it('a campaign whose audience no longer fits its creator\'s scope sends nothing more (a Teachers manager with a families audience)', async () => {
+    const k = key();
+    const c = await crashed(teachersManagerId, 'families', k);
+    await announcements.create(teachersManagerId, { audience: { who: 'teachers' }, message: message(), idempotencyKey: k }).catch(() => undefined);
+    expect(await recipientsOfCampaign(c.id)).toEqual([]);
+  });
+
+  it('a Sales manager as creator (not a sender) sends nothing on resume', async () => {
+    const sales = await seedManagerOf(prisma, 'sales');
+    const k = key();
+    const c = await crashed(sales, 'families', k);
+    expect(await codeOf(announcements.create(sales, { audience: { who: 'families' }, message: message(), idempotencyKey: k }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
+    expect(await recipientsOfCampaign(c.id)).toEqual([]);
   });
 });
 

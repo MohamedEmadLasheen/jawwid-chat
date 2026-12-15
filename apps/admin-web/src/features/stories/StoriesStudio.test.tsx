@@ -413,3 +413,98 @@ describe('a supervisor posts only to her own families', () => {
     expect(screen.queryByText("Your students' families only")).not.toBeInTheDocument()
   })
 })
+
+describe('story audiences by role (managers, no-learner admin)', () => {
+  const forbidden403 = { __status: 403 }
+  function stub(factsAnswer: object | 'forbidden', extra: Record<string, Handler | object> = {}) {
+    const base = server({
+      'GET /stories/audience/facts': FACTS,
+      'POST /stories/audience/estimate': { recipients: 3, contacts: 3, teachers: 0, families: 2, excludedByReplyScope: 0 },
+      ...extra,
+    })
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith('/announcements/audience/facts')) {
+        return factsAnswer === 'forbidden'
+          ? jsonResponse({ error: { code: 'COMM.ANNOUNCEMENT_FORBIDDEN', message: 'no' } }, forbidden403.__status)
+          : jsonResponse(factsAnswer)
+      }
+      return base(input, init)
+    }))
+  }
+  const mgr = makeStaff({ id: 'mgr_m', name: 'Manager M', role: 'manager' })
+
+  it('Operations manager: locked to all families (no who cards), posts who=families, AR note', async () => {
+    const created: unknown[] = []
+    stub({ ...FACTS, teachers: 0, scope: 'operations_manager' }, {
+      'POST /stories': (b: unknown) => { created.push(b); return story({ id: 'new1', state: 'draft' }) },
+      'POST /stories/new1/publish': story({ id: 'new1' }),
+      'GET /stories/new1': story({ id: 'new1' }),
+      'GET /stories/new1/analytics': { ...ANALYTICS, storyId: 'new1' },
+    })
+    renderWithProviders(<AppRoutes />, { staff: mgr, route: '/stories/new' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Write your story…' }), 'Hello')
+    expect(await screen.findByText('All families')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument()
+    expect(await screen.findByText('3 people')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Publish now/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publish this story?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toMatchObject({ audiences: [{ kind: 'segment', filter: { who: 'families' } }] })
+  })
+
+  it('Operations manager in Arabic shows the locked note', async () => {
+    stub({ ...FACTS, teachers: 0, scope: 'operations_manager' })
+    renderWithProviders(<AppRoutes />, { staff: mgr, route: '/stories/new', locale: 'ar' })
+    expect(await screen.findByText('كل العائلات')).toBeInTheDocument()
+  })
+
+  it('Teachers manager: locked to all teachers, no family filters, posts who=teachers', async () => {
+    const created: unknown[] = []
+    stub({ ...FACTS, families: 0, contacts: 0, scope: 'teachers_manager' }, {
+      'POST /stories/audience/estimate': { recipients: 3, contacts: 0, teachers: 3, families: 0, excludedByReplyScope: 0 },
+      'POST /stories': (b: unknown) => { created.push(b); return story({ id: 'new1', state: 'draft' }) },
+      'POST /stories/new1/publish': story({ id: 'new1' }),
+      'GET /stories/new1': story({ id: 'new1' }),
+      'GET /stories/new1/analytics': { ...ANALYTICS, storyId: 'new1' },
+    })
+    renderWithProviders(<AppRoutes />, { staff: mgr, route: '/stories/new' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Write your story…' }), 'Hello')
+    expect(await screen.findByText('All teachers')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Families/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Plan' })).not.toBeInTheDocument()
+    expect(await screen.findByText('3 people')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Publish now/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publish this story?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toMatchObject({ audiences: [{ kind: 'segment', filter: { who: 'teachers' } }] })
+  })
+
+  it('no-learner admin (facts 403): no broadcast audience, a friendly note, and a friendly refusal message', async () => {
+    stub('forbidden')
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/stories/new' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Write your story…' }), 'Hello')
+    expect(await screen.findByText('No broadcast audience for this account')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Everyone/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Teachers/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Families/ })).not.toBeInTheDocument()
+  })
+
+  it('a manager of another department (facts 403) keeps the who cards', async () => {
+    stub('forbidden')
+    renderWithProviders(<AppRoutes />, { staff: mgr, route: '/stories/new' })
+    expect(await screen.findByRole('radio', { name: /Everyone/ })).toBeInTheDocument()
+  })
+
+  it('supervisor and super admin are unchanged', async () => {
+    stub({ ...FACTS, teachers: 0, scope: 'supervisor' })
+    const { unmount } = renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/stories/new' })
+    expect(await screen.findByText("Your students' families only")).toBeInTheDocument()
+    unmount()
+    stub({ ...FACTS, scope: 'org' })
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/stories/new' })
+    expect(await screen.findByRole('radio', { name: /Everyone/ })).toBeInTheDocument()
+  })
+})

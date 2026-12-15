@@ -339,7 +339,7 @@ describe('e. a supervisor, her backup and her department manager over HTTP', () 
     expect(senders.json.senders.map((x: { id: string }) => x.id)).toEqual([sup.id]);
   });
 
-  it('the department manager reads the department log (both supervisors, filterable) but sends nothing', async () => {
+  it('the department manager reads the department log (both supervisors, filterable); a Sales manager sends nothing', async () => {
     const mgr = m.operationsManager.subject;
     const log = await http(mgr, 'GET', '/announcements/log');
     expect(log.status).toBe(200);
@@ -356,8 +356,9 @@ describe('e. a supervisor, her backup and her department manager over HTTP', () 
     expect(options.json.senders.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([sup.id, other.id]));
     expect((await http(mgr, 'GET', `/announcements/${supCampaign}`)).status).toBe(200);
     expect((await http(mgr, 'GET', `/announcements/${saCampaign}`)).status).toBe(404);
+    // Owner 2026-12-14: the Operations manager now sends (announcements-managers-http.spec.ts); a Sales manager still does not.
     for (const [method, path, body] of sendRoutes) {
-      const r = await http(mgr, method, path, body());
+      const r = await http(m.salesManager.subject, method, path, body());
       expect([method, path, r.status, r.code]).toEqual([method, path, 403, 'COMM.ANNOUNCEMENT_FORBIDDEN']);
     }
   });
@@ -370,7 +371,10 @@ describe('e. a supervisor, her backup and her department manager over HTTP', () 
     expect((await http(tm, 'GET', `/announcements/${supCampaign}`)).status).toBe(404);
     expect((await http(tm, 'GET', `/announcements/log?senderId=${sup.id}`)).status).toBe(404);
     expect(((await http(tm, 'GET', '/announcements')).json as unknown[])).toEqual([]);
-    for (const [method, path, body] of sendRoutes) expect((await http(tm, method, path, body())).status).toBe(403);
+    // The Teachers manager sends to teachers only (announcements-managers-http.spec.ts): the families routes are 403 scope.
+    for (const [method, path, body] of sendRoutes.filter(([, p]) => p !== '/announcements/audience/facts' && p !== '/announcements/test')) {
+      expect((await http(tm, method, path, body())).status).toBe(403);
+    }
   });
 
   it('a backup of the supervisor sends nothing for her families (403 on every send route) and reads nothing', async () => {

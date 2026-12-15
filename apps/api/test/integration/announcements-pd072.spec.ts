@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CommError, CommErrorCode } from '@platform/errors';
-import { buildGraph, seed, truncate, type Scenario } from './harness';
+import { buildGraph, seed, seedManagerOf, truncate, type Scenario } from './harness';
 
 jest.setTimeout(120_000);
 
@@ -75,8 +75,9 @@ describe('A. only the super admin or a supervisor', () => {
       expect(await codeOf(announcements.create(who, { audience: { who: 'everyone' }, message: message(), idempotencyKey: key() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.list(who, {}))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
     }
-    // The department manager reads the department's log but is never a sender.
-    const who = s.managerId;
+    // A manager of a department other than Operations / Teachers (here Sales) reads the log but is never a sender
+    // (owner 2026-12-14: only the Operations and Teachers managers send; the seeded manager_c runs Operations).
+    const who = await seedManagerOf(prisma, 'sales');
     expect(await codeOf(announcements.audienceFacts(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
     expect(await codeOf(announcements.estimate(who, { audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
     expect(await codeOf(announcements.testSend(who, { message: message() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);

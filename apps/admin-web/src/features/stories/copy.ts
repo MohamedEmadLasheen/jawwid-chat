@@ -153,6 +153,29 @@ export const S = {
     en: 'A supervisor posts stories to the families of her own students. You can narrow them below.',
     ar: 'تنشر المشرفة الحالات لعائلات طلابها هي فقط. يمكنك تضييق الاختيار أدناه.',
   },
+  lockedAllFamilies: { en: 'All families', ar: 'كل العائلات' },
+  lockedAllFamiliesHint: {
+    en: 'The Operations manager posts stories to families. You can narrow them below.',
+    ar: 'ينشر مدير العمليات الحالات للعائلات. يمكنك تضييق الاختيار أدناه.',
+  },
+  lockedAllTeachers: { en: 'All teachers', ar: 'كل المعلمين' },
+  lockedAllTeachersHint: {
+    en: 'The Teachers manager posts stories to teachers.',
+    ar: 'ينشر مدير المعلمين الحالات للمعلمين.',
+  },
+  limitedAudience: { en: 'No broadcast audience for this account', ar: 'لا جمهور عامًّا لهذا الحساب' },
+  limitedAudienceHint: {
+    en: 'This account has no students of its own, so it cannot post a story to all families or all teachers.',
+    ar: 'هذا الحساب بلا طلاب خاصين به، فلا يمكنه نشر حالة لكل العائلات أو كل المعلمين.',
+  },
+  limitedAudienceRefused: {
+    en: 'This account cannot post to all families, all teachers or a group. Nothing was published.',
+    ar: 'لا يمكن لهذا الحساب النشر لكل العائلات أو كل المعلمين أو لمجموعة. لم تُنشر الحالة.',
+  },
+  managerAudienceRefused: {
+    en: 'A department manager can post only to his own audience (families or teachers). Nothing was published.',
+    ar: 'يمكن لمدير القسم النشر لجمهور قسمه فقط (العائلات أو المعلمين). لم تُنشر الحالة.',
+  },
   supervisorAudienceRefused: {
     en: "A supervisor can post only to her own students' families. Nothing was published.",
     ar: 'يمكن للمشرفة النشر لعائلات طلابها فقط. لم تُنشر الحالة.',

@@ -15,8 +15,10 @@ import './announcements.css'
  * Notifications center: announcements and the sent log. The server decides who
  * is who (a supervisor is data, not a role), so the mode comes from its answers
  * (useAnnouncementMode): the super admin composes for everyone; a supervisor
- * composes for her own students' families only and reads her sends; a
- * department manager only reads the log of his department. A refusal shows the
+ * composes for her own students' families only and reads her sends; the
+ * Operations manager composes for all families and the Teachers manager for all
+ * teachers (locked, the server clamps too) and both read their department's
+ * log; a manager of any other department only reads that log. A refusal shows the
  * standard forbidden state.
  */
 export function AnnouncementsPage() {
@@ -26,11 +28,11 @@ export function AnnouncementsPage() {
   const [sent, setSent] = useState(false)
   useDocumentTitle(tx(A.title))
 
-  const canSend = mode === 'org' || mode === 'supervisor'
+  const canSend = mode !== 'viewer' && mode !== null
   // The org keeps its announcement history; a supervisor's own sends are her log.
-  const tabs: Array<'new' | 'history' | 'log'> = mode === 'org' ? ['new', 'history', 'log'] : mode === 'supervisor' ? ['new', 'log'] : ['log']
+  const tabs: Array<'new' | 'history' | 'log'> = mode === 'org' ? ['new', 'history', 'log'] : canSend ? ['new', 'log'] : ['log']
   const active = tabs.includes(tab) ? tab : tabs[0]!
-  const logLabel = mode === 'org' ? A.tabLogOrg : mode === 'supervisor' ? A.tabLogSupervisor : A.tabLogDepartment
+  const logLabel = mode === 'org' ? A.tabLogOrg : mode === 'supervisor' ? A.tabLogSupervisor : A.tabLogDepartment // managers and viewers: "Sent by my department"
   const label = (k: 'new' | 'history' | 'log') => tx(k === 'new' ? A.tabNew : k === 'history' ? A.tabHistory : logLabel)
 
   return (
@@ -38,7 +40,7 @@ export function AnnouncementsPage() {
       <div className="page__inner">
         <PageHeader
           title={tx(A.title)}
-          subtitle={tx(mode === 'supervisor' ? A.subtitleSupervisor : mode === 'viewer' ? A.subtitleViewer : A.subtitle)}
+          subtitle={tx(mode === 'supervisor' ? A.subtitleSupervisor : mode === 'operations_manager' ? A.subtitleOpsManager : mode === 'teachers_manager' ? A.subtitleTeachersManager : mode === 'viewer' ? A.subtitleViewer : A.subtitle)}
           tabs={
             tabs.length > 1 ? (
               <div className="seg studio-tabs" role="group" aria-label={tx(A.views)}>
@@ -62,7 +64,7 @@ export function AnnouncementsPage() {
           {sent && active !== 'new' && <p className="ann-notice ann-notice--ok" role="status">{tx(A.sentOk)}</p>}
           {canSend && active === 'new' ? (
             <AnnouncementComposer
-              scope={mode === 'supervisor' ? 'supervisor' : 'org'}
+              scope={mode === 'org' || mode === null ? 'org' : mode}
               onSent={() => {
                 setSent(true)
                 setTab(mode === 'org' ? 'history' : 'log')

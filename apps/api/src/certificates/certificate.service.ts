@@ -796,7 +796,7 @@ export class CertificateService {
     const row = await this.requireRequesterSide(ctx, id, 'story');
     if (row.storyId) {
       const story = await this.prisma.story.findUnique({ where: { id: row.storyId }, select: { state: true } });
-      if (story?.state === 'draft' && !row.storyWithdrawnAt) await this.stories.publish(row.storyId, actorId);
+      if (story?.state === 'draft' && !row.storyWithdrawnAt) await this.stories.publish(row.storyId, actorId, { certificate: true });
       return { certificate: await this.dtoOf(ctx, id), replayed: true };
     }
     if (!row.publishStory) throw new CommError(CommErrorCode.CERTIFICATE_STORY_NOT_OPTED_IN, 'this request did not opt in to a Story', 409);
@@ -819,7 +819,7 @@ export class CertificateService {
         mediaKind: 'image',
         mediaMime: file.mimeType,
         audiences: [{ kind: category.storyAudience }],
-      });
+      }, { certificate: true });
       draftId = draft.id;
       await this.act(actorId, id, CertificateAct.STORY, async (tx, l) => {
         if (category.storyNeedsConsent && !(await this.consentGranted(tx, l.row.id))) throw consentMissing();
@@ -835,7 +835,7 @@ export class CertificateService {
       throw e;
     }
     // Linked: now it may go live. A failure here leaves a linked draft, which a retry publishes.
-    await this.stories.publish(draftId, actorId);
+    await this.stories.publish(draftId, actorId, { certificate: true });
     return { certificate: await this.dtoOf(ctx, id), replayed: false };
   }
 

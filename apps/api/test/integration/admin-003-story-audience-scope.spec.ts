@@ -113,8 +113,10 @@ describe('ADMIN-003: a Story singles out only a family its author reaches', () =
     expect((await stories.feed(s.parentId)).map((x: { id: string }) => x.id)).toContain(draft.id);
   });
 
-  it('broadcast clauses are unchanged: admin_b may still send to all families', async () => {
-    expect(await answer(s.otherAdminId, [{ kind: StoryAudienceKind.ALL_FAMILIES }])).toBe('created');
+  it('broadcast clauses (owner 2026-12-14): the Operations manager and the super admin may address all families; admin_b, with no learners, may not', async () => {
+    expect(await answer(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }])).toBe('created');
+    expect(await answer(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }])).toBe('created');
+    expect(await answer(s.otherAdminId, [{ kind: StoryAudienceKind.ALL_FAMILIES }])).toBe(CommErrorCode.STORY_AUDIENCE_INVALID);
   });
 
   it('publish re-checks: a draft made in reach is refused once the family has left the author\'s reach', async () => {

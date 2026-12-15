@@ -272,11 +272,13 @@ describe('§2 the button', () => {
   });
 
   it('teachers keep a reply button -- teacher <-> staff is always open', async () => {
-    const estimate = await stories.estimate(s.managerId, {
+    // Owner 2026-12-14: the Operations manager addresses families only, so "everyone" is the super admin's, who reaches
+    // every family: nothing is narrowed and the teachers are kept.
+    const estimate = await stories.estimate(superAdminId, {
       audiences: segment({ who: 'everyone' }),
       ctaKind: 'message_publisher',
     });
-    expect(estimate).toMatchObject({ recipients: 6, teachers: 3, contacts: 3, excludedByReplyScope: 2 });
+    expect(estimate).toMatchObject({ recipients: 8, teachers: 3, contacts: 5, excludedByReplyScope: 0 });
   });
 
   it('the super admin reaches every family, so nothing is narrowed', async () => {
@@ -353,8 +355,10 @@ describe('§4 targeting: the segment clause', () => {
 
   it.each(cases)('%s', async (_name, filter, expected) => {
     const audiences = segment(filter);
-    const estimate = await stories.estimate(s.managerId, { audiences });
-    const id = await publish(s.managerId, audiences);
+    // Teachers and everyone are the super admin's (owner 2026-12-14); the Operations manager keeps the families-only cases.
+    const author = filter.who === 'families' ? s.managerId : superAdminId;
+    const estimate = await stories.estimate(author, { audiences });
+    const id = await publish(author, audiences);
     const got = await recipientsOf(id);
     expect(got).toEqual(expected().sort());
     // The number a publisher confirms is the number that went out.
@@ -545,7 +549,9 @@ describe('§7 audience data', () => {
   it('facts are counts any publisher may read', async () => {
     // A supervisor reads only the shape of HER families (owner 2026-12-14): never another family's numbers, no teachers.
     expect(await stories.audienceFacts(s.ownerId)).toMatchObject({ families: 1, contacts: 2, teachers: 0 });
-    const f = await stories.audienceFacts(s.managerId);
+    // The Operations manager sees the families only: no teacher count (owner 2026-12-14).
+    expect(await stories.audienceFacts(s.managerId)).toMatchObject({ families: 4, contacts: 5, teachers: 0 });
+    const f = await stories.audienceFacts(superAdminId);
     expect(f).toMatchObject({
       families: 4,
       contacts: 5,
