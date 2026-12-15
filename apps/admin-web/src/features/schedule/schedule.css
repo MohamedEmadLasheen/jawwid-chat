@@ -950,19 +950,11 @@ button.sc-heat--off { cursor: pointer; }
   --sc-none-border: #263238;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sc-page, :root:not([data-theme='light']) .sc-colors {
-    --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438;
-    --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2;
-    --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab;
-    --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc;
-  }
+  :root:not([data-theme='light']) .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+  :root:not([data-theme='light']) .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
 }
-:root[data-theme='dark'] .sc-page, :root[data-theme='dark'] .sc-colors {
-  --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438;
-  --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2;
-  --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab;
-  --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc;
-}
+:root[data-theme='dark'] .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+:root[data-theme='dark'] .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
 
 /* Time: outside working hours is plain neutral; working hours are white; free time is solid red. */
 .sc-track { background-color: var(--sc-off); }
