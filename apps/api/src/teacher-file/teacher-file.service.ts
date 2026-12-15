@@ -3,6 +3,7 @@ import { LessonNotices } from '../communication/notifications/lesson-notices.ser
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AuthorizationService } from '../platform/authorization.service';
+import { DELETED_AUTHOR } from '../platform/deleted-account';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
@@ -230,7 +231,7 @@ export class TeacherFileService {
         bonuses: entries
           .filter((e) => e.kind === 'bonus')
           // A bonus always has a staff author; only an app complaint has none.
-          .map((e) => ({ id: e.id, reason: e.body, createdAt: e.createdAt, author: person(e.createdBy as string) })),
+          .map((e) => ({ id: e.id, reason: e.body, createdAt: e.createdAt, author: e.createdBy ? person(e.createdBy) : { ...DELETED_AUTHOR } })),
         deductions: deductions.map((v) => ({
           id: v.id,
           step: v.decision as 'deduction_1' | 'deduction_2',
@@ -1095,7 +1096,7 @@ export function shapeTimeline(
     else followUpsOf.set(e.refersTo, [...(followUpsOf.get(e.refersTo) ?? []), e]);
   }
   // An app complaint (PD-32) has no staff author: its parent is in `parentFeedback`.
-  const brief = (e: Entry) => ({ id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? person(e.createdBy) : null });
+  const brief = (e: Entry) => ({ id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? person(e.createdBy) : e.authorErased ? { ...DELETED_AUTHOR } : null });
 
   const complaints = entries
     .filter((e) => e.kind === TeacherFileEntryKind.COMPLAINT)

@@ -102,7 +102,8 @@ export class StudentDirectoryService {
       access.push(scope.all ? {} : { teacherId: { in: [...scope.teacherIds] } });
     }
     if (supervised.length > 0 || access.length === 0) access.push({ id: { in: supervised } });
-    const accessible: Prisma.LearnerWhereInput = { organizationId: org, OR: access };
+    // PD-73: a child left as an empty shell (its family was deleted; a record about a teacher still hangs on it) is not a student.
+    const accessible: Prisma.LearnerWhereInput = { organizationId: org, purgedAt: null, OR: access };
 
     const and: Prisma.LearnerWhereInput[] = [accessible];
     if (query.q) {

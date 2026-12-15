@@ -41,6 +41,8 @@ const preview = (over: Partial<PurgePreview> = {}): PurgePreview => ({
   kind: 'family',
   name: 'Parent Alpha',
   tables: { account: 1, contact: 1, family: 1, learner: 1, invoice: 2, family_instalment: 3, message: 12, some_new_table: 4 },
+  kept: {},
+  keptTotal: 0,
   invoices: [{ currency: 'USD', count: 2, totalMinor: 15000 }],
   instalments: [{ currency: 'USD', count: 3, totalMinor: 30000, paid: 2 }],
   payments: [{ currency: 'USD', method: 'cash', count: 2, totalMinor: 15000 }],
@@ -102,6 +104,25 @@ describe('PD-73: Delete account completely', () => {
     await userEvent.click(del)
     await waitFor(() => expect(calls('POST', /purge$/)).toHaveLength(1))
     expect(JSON.parse(String((calls('POST', /purge$/)[0]![1] as RequestInit).body))).toEqual({ reason: 'test account', confirmName: 'parent  alpha' })
+  })
+
+  it('says how many teacher records will be kept, by kind, and that they stay on the teacher', async () => {
+    on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [account()], truncated: false }))
+    on('GET', /\/admin\/accounts\/a-1\/purge-preview$/, () => json(preview({ kept: { teacher_supervision_entry: 2, parent_feedback: 1, lesson: 5, lesson_report: 4 }, keptTotal: 12 })))
+    const dialog = await openDialog()
+    const kept = await within(dialog).findByRole('region', { name: 'Teacher records that will be kept' })
+    expect(within(kept).getByText('Teacher records kept: 12')).toBeInTheDocument()
+    expect(within(kept).getByText('Lessons: 5')).toBeInTheDocument()
+    expect(within(kept).getByText('Lesson reports: 4')).toBeInTheDocument()
+    expect(within(kept).getByText(/stay on the teacher's file/)).toBeInTheDocument()
+  })
+
+  it('shows no "kept" section when nothing about a teacher stays', async () => {
+    on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [account()], truncated: false }))
+    on('GET', /\/admin\/accounts\/a-1\/purge-preview$/, () => json(preview()))
+    const dialog = await openDialog()
+    await within(dialog).findByText('Messages: 12')
+    expect(within(dialog).queryByRole('region', { name: 'Teacher records that will be kept' })).not.toBeInTheDocument()
   })
 
   it('a wrong name keeps the button disabled', async () => {

@@ -67,6 +67,8 @@ model Staff {
 }
 
 model Family {
+  /// PD-73: set when the family was deleted completely but records about a teacher still hang on it (an empty shell).
+  purgedAt               DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId         String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id                     String    @id @default(uuid()) @db.Uuid
@@ -105,6 +107,8 @@ model Family {
 }
 
 model Contact {
+  /// PD-73: an empty shell kept for records about a teacher after the parent was deleted completely.
+  purgedAt          DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId    String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id                String   @id @default(uuid()) @db.Uuid
@@ -136,6 +140,8 @@ model Contact {
 }
 
 model Learner {
+  /// PD-73: an empty shell kept for records about a teacher or a lesson after the family was deleted completely.
+  purgedAt        DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId  String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id              String    @id @default(uuid()) @db.Uuid
@@ -1866,6 +1872,8 @@ model LearnerSuspension {
 
 /// PD-10/PD-11: one entry on a teacher's supervision timeline. Append-only.
 model TeacherSupervisionEntry {
+  /// PD-73: the staff member who wrote this was deleted completely; created_by is gone, the author shows as a deleted account.
+  authorErased      Boolean   @default(false) @map("author_erased")
   id                String    @id @default(uuid()) @db.Uuid
   organizationId    String    @map("organization_id") @db.Uuid
   teacherId         String    @map("teacher_id") @db.Uuid

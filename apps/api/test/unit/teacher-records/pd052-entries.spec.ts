@@ -77,6 +77,18 @@ describe('PD-52: a void in the complaint timeline', () => {
   });
 });
 
+describe('PD-73 amendment: an entry whose staff author was deleted completely', () => {
+  it('keeps its text and shows the author as a deleted account; a parent-app complaint still has no author', () => {
+    const erased = entry({ id: 'c1', createdBy: null, authorErased: true, complaintSource: 'management' });
+    const app = entry({ id: 'c2', createdBy: null, complaintSource: 'parent_app', parentFeedbackId: 'pf1' });
+    const named = entry({ id: 'c3', createdBy: 's1', complaintSource: 'management' });
+    const byId = new Map(shapeTimeline([erased, app, named], [], (id) => ({ id, name: `staff ${id}` })).complaints.map((c) => [c.id, c]));
+    expect(byId.get('c1')).toMatchObject({ body: erased.body, author: { name: 'حساب محذوف' } });
+    expect(byId.get('c2')?.author).toBeNull();
+    expect(byId.get('c3')?.author).toEqual({ id: 's1', name: 'staff s1' });
+  });
+});
+
 describe('PD-52: the month filter', () => {
   it('YYYY-MM is [first day, next first day); nothing is everything; anything else is refused', () => {
     expect(monthRange('2026-12')).toEqual({ from: new Date('2026-12-01T00:00:00Z'), to: new Date('2027-01-01T00:00:00Z') });

@@ -4,6 +4,7 @@ import { ConversationService, isUuid } from '../communication/conversations/conv
 import { decisionForStep, Decision } from '../discipline/ladder';
 import type { AuditService } from '../platform/audit.service';
 import { CommError, CommErrorCode } from '../platform/errors';
+import { DELETED_AUTHOR } from '../platform/deleted-account';
 import { PermissionService } from '../platform/permissions/permission.service';
 import { PrismaService } from '../platform/prisma.service';
 import { decideTeacherRecordsAccess, type TeacherRecordsAccess } from '../platform/teacher-records-policy';
@@ -91,7 +92,7 @@ export class TeacherRecordsService {
         child: r.learnerId ? { id: r.learnerId, name: names.learner.get(r.learnerId) ?? '' } : null,
         familyId: r.familyId,
         prospect: r.trialProspectId ? { id: r.trialProspectId, name: names.prospect.get(r.trialProspectId) ?? '' } : null,
-        author: r.createdBy ? { id: r.createdBy, name: names.staff.get(r.createdBy) ?? '' } : null,
+        author: r.createdBy ? { id: r.createdBy, name: names.staff.get(r.createdBy) ?? '' } : r.authorErased ? { ...DELETED_AUTHOR } : null,
         parent: null,
         status: null,
         response: null,
@@ -560,7 +561,7 @@ export function monthRange(month: string | undefined): { from?: Date; to?: Date 
 }
 
 function brief(e: Entry, staff: ReadonlyMap<string, string>) {
-  return { id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? { id: e.createdBy, name: staff.get(e.createdBy) ?? '' } : null };
+  return { id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? { id: e.createdBy, name: staff.get(e.createdBy) ?? '' } : e.authorErased ? { ...DELETED_AUTHOR } : null };
 }
 
 function requireText(field: string, value: unknown, max: number): string {
