@@ -27,10 +27,10 @@ export interface OccasionPersonDto {
   name: string;
   familyId: string | null;
   isActive: boolean;
-  /** The day they joined, `YYYY-MM-DD`. */
-  joinedOn: string;
-  /** backfill and admin are stored; default = the day the person's record was created (no row yet). */
-  joinedSource: 'backfill' | 'admin' | 'default';
+  /** The day they joined Jawwid, `YYYY-MM-DD`, as entered by a person; null = not entered (no anniversary greeting). */
+  joinedOn: string | null;
+  /** 'admin' when joinedOn is set; never a default from the account's creation day. */
+  joinedSource: 'admin' | null;
   /** Day and month always; the year only when given. null = no birth date known. */
   birth: { month: number; day: number; year: number | null; source: 'profile' | 'enrolment' } | null;
   optedOut: boolean;
@@ -43,7 +43,7 @@ interface Row {
   name: string;
   family_id: string | null;
   is_active: boolean;
-  joined_on: string;
+  joined_on: string | null;
   joined_source: string;
   has_row: boolean;
   birth_month: number | null;
@@ -61,7 +61,8 @@ interface Row {
  *    (the person's own edit waits for the next app build). Every route decides here, never in the controller.
  *  - A student's birth date is read from chat.learner_enrollment.birth_date (the only place it is recorded); this service is
  *    the one reader of it for occasions. When the enrolment has none, an administrator may give day and month here.
- *  - `joined_on` is the stored day (backfilled from created_at, or typed by an administrator), else the created_at day.
+ *  - `joined_on` is the day a person entered (an administrator, or the child's supervisor on the student page); empty means
+ *    no anniversary greeting. It never falls back to the account's creation day.
  *  - Every change is one transaction with one audit line.
  */
 @Injectable()
@@ -149,8 +150,8 @@ export class OccasionsService {
       kind === 'staff' ? { staffId: id } : kind === 'teacher' ? { teacherId: id } : kind === 'contact' ? { contactId: id } : { learnerId: id };
     const data: Prisma.PersonOccasionUncheckedUpdateInput = { updatedBy: actor.actorId, updatedAt: new Date() };
     if (birth) Object.assign(data, { birthMonth: birth.month, birthDay: birth.day, birthYear: birth.year });
-    // joinedOn null = back to the default (the record's created day), never an empty join date.
-    if (joinedOn !== undefined) Object.assign(data, { joinedOn: joinedOn ? new Date(`${joinedOn}T00:00:00Z`) : new Date(`${current.joined_on}T00:00:00Z`), joinedSource: joinedOn ? 'admin' : current.joined_source === 'default' ? 'backfill' : current.joined_source });
+    // null clears the day: no anniversary greeting until one is entered.
+    if (joinedOn !== undefined) Object.assign(data, { joinedOn: joinedOn ? new Date(`${joinedOn}T00:00:00Z`) : null, joinedSource: 'admin' });
     if (optedOut !== undefined) data.optedOut = optedOut;
 
     await this.prisma.$transaction(async (tx) => {
@@ -160,8 +161,7 @@ export class OccasionsService {
         create: {
           organizationId: org,
           ...fk,
-          joinedOn: new Date(`${current.joined_on}T00:00:00Z`),
-          joinedSource: 'backfill',
+          joinedSource: 'admin',
           ...(data as Prisma.PersonOccasionUncheckedCreateInput),
         },
       });
@@ -230,7 +230,7 @@ export class OccasionsService {
       familyId: r.family_id,
       isActive: r.is_active,
       joinedOn: r.joined_on,
-      joinedSource: r.has_row ? (r.joined_source === 'admin' ? 'admin' : 'backfill') : 'default',
+      joinedSource: r.joined_on ? 'admin' : null,
       birth: enrol
         ? { ...enrol, source: 'enrolment' }
         : r.birth_month !== null && r.birth_day !== null
@@ -246,32 +246,31 @@ export class OccasionsService {
     org: string,
     f: { kind?: OccasionKind | null; id?: string; like?: string | null; onlyOff?: boolean; limit: number; offset: number },
   ): Promise<Row[]> {
-    const day = (created: Prisma.Sql) => Prisma.sql`to_char((${created} at time zone ${ACADEMY_ZONE})::date, 'YYYY-MM-DD')`;
     return this.prisma.$queryRaw<Row[]>(Prisma.sql`
       WITH people AS (
         SELECT 'staff'::text AS kind, s.id, s.name, NULL::uuid AS family_id, s.is_active,
-               coalesce(to_char(o.joined_on, 'YYYY-MM-DD'), ${day(Prisma.sql`s.created_at`)}) AS joined_on,
+               to_char(o.joined_on, 'YYYY-MM-DD') AS joined_on,
                coalesce(o.joined_source, 'default') AS joined_source, (o.id IS NOT NULL) AS has_row,
                o.birth_month::int, o.birth_day::int, o.birth_year::int, NULL::text AS enrol_birth, o.opted_out, NULL::boolean AS family_opted_out
           FROM chat.staff s LEFT JOIN chat.person_occasion o ON o.staff_id = s.id
          WHERE s.organization_id = ${org}::uuid
         UNION ALL
         SELECT 'teacher', t.id, t.name, NULL, t.is_active,
-               coalesce(to_char(o.joined_on, 'YYYY-MM-DD'), ${day(Prisma.sql`t.created_at`)}),
+               to_char(o.joined_on, 'YYYY-MM-DD'),
                coalesce(o.joined_source, 'default'), (o.id IS NOT NULL),
                o.birth_month::int, o.birth_day::int, o.birth_year::int, NULL, o.opted_out, NULL
           FROM chat.teacher t LEFT JOIN chat.person_occasion o ON o.teacher_id = t.id
          WHERE t.organization_id = ${org}::uuid
         UNION ALL
         SELECT 'contact', c.id, c.name, c.family_id, c.is_active,
-               coalesce(to_char(o.joined_on, 'YYYY-MM-DD'), ${day(Prisma.sql`c.created_at`)}),
+               to_char(o.joined_on, 'YYYY-MM-DD'),
                coalesce(o.joined_source, 'default'), (o.id IS NOT NULL),
                o.birth_month::int, o.birth_day::int, o.birth_year::int, NULL, o.opted_out, fs.opted_out
           FROM chat.contact c LEFT JOIN chat.person_occasion o ON o.contact_id = c.id LEFT JOIN chat.family_occasion_setting fs ON fs.family_id = c.family_id
          WHERE c.organization_id = ${org}::uuid
         UNION ALL
         SELECT 'learner', l.id, l.name, l.family_id, true,
-               coalesce(to_char(o.joined_on, 'YYYY-MM-DD'), ${day(Prisma.sql`l.created_at`)}),
+               to_char(o.joined_on, 'YYYY-MM-DD'),
                coalesce(o.joined_source, 'default'), (o.id IS NOT NULL),
                o.birth_month::int, o.birth_day::int, o.birth_year::int, to_char(e.birth_date, 'YYYY-MM-DD'), o.opted_out, fs.opted_out
           FROM chat.learner l LEFT JOIN chat.person_occasion o ON o.learner_id = l.id

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/core/auth/SessionProvider'
 import { isSuperAdmin } from '@/core/permissions/capabilities'
 import { useInstalmentAccess } from '@/features/instalments/hooks'
+import { journeyApi } from '@/features/journey/api'
 import { signedPutHeaders } from '@/features/chat/chatApi'
 import { instalmentKeys } from '@/features/instalments/api'
 import {
@@ -51,6 +52,15 @@ export function useFamilyBilling(familyId: string | undefined) {
 
 export function useStudent(id: string) {
   return useQuery({ queryKey: profileKeys.student(id), queryFn: () => profilesApi.student(id), enabled: id !== '', refetchInterval: 4 * 60_000 })
+}
+
+/** Staff: set or clear a student's joining day and date of birth; only the fields sent change. */
+export function useSetStudentDates(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { birthDate?: string | null; joinedOn?: string | null }) => journeyApi.setEnrollment(id, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: profileKeys.student(id) }),
+  })
 }
 
 export function useUpdateParent(id: string) {

@@ -176,6 +176,20 @@ describe('E and F. a child goes to the parents; sender and wording', () => {
   });
 });
 
+describe('F2. no entered join day, no anniversary', () => {
+  it('a person with no join day gets no anniversary greeting, whatever day their account was created', async () => {
+    await turnOn();
+    // Everyone was created "today" in the fixture; a year later is their account anniversary, but nobody entered a join day.
+    await greetings.sweep(new Date('2027-12-20T10:00:00Z'));
+    await greetings.sweep(new Date(Date.now() + 366 * 86_400_000));
+    expect(await items('occasion_anniversary')).toHaveLength(0);
+    // Entered on the student page (the child's supervisor), the student's parents are told on the day.
+    await prisma.personOccasion.create({ data: { learnerId: s.learnerId, joinedOn: new Date('2026-03-10T00:00:00Z'), joinedSource: 'admin' } });
+    await greetings.sweep(MARCH_10_CAIRO_NOON);
+    expect((await items('occasion_anniversary')).map((i) => i.recipientId).sort()).toEqual([s.parentId, s.otherParentId].sort());
+  });
+});
+
 describe('G. 29 February', () => {
   it('is celebrated on 28 February in a common year, and not on 1 March; in a leap year on the 29th', async () => {
     await turnOn();
