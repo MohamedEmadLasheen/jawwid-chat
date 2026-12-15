@@ -279,7 +279,7 @@ export class StoryAudienceResolver {
         unknownCountry: 0, unknownPlan: 0, noChildren: 0,
       };
     }
-    const famWhere = onlyFamilies ? { id: { in: [...onlyFamilies] } } : {};
+    const famWhere = { purgedAt: null, ...(onlyFamilies ? { id: { in: [...onlyFamilies] } } : {}) };
     const planOf = await familyPlans(this.prisma, org, onlyFamilies ?? null);
     const [families, contacts, teachers] = await Promise.all([
       this.prisma.family.findMany({
@@ -599,6 +599,7 @@ export class StoryAudienceResolver {
     const families = await this.prisma.family.findMany({
       where: {
         ...(org ? { organizationId: org } : {}),
+        purgedAt: null,
         ...(mine ? { id: { in: [...mine] } } : {}),
         ...(filter.countries.length ? { countryCode: { in: filter.countries } } : {}),
       },

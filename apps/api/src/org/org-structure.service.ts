@@ -197,7 +197,8 @@ export class OrgStructureService {
   private async learnerList(actor: Actor, filter: { supervisorId?: string; unassigned?: boolean }) {
     const org = actor.organizationId as string;
 
-    let where: Prisma.LearnerWhereInput = { organizationId: org };
+    // PD-73: an empty shell kept for a teacher's records is not a child.
+    let where: Prisma.LearnerWhereInput = { organizationId: org, purgedAt: null };
     if (actor.staffRole !== StaffRole.SUPER_ADMIN) {
       const dept = await this.prisma.department.findFirst({
         where: { organizationId: org, managerId: actor.actorId },
@@ -214,12 +215,13 @@ export class OrgStructureService {
               await this.prisma.$queryRaw<Array<{ id: string }>>`
                 SELECT l.id::text AS id FROM chat.learner l
                  WHERE l.organization_id = ${org}::uuid
+                   AND l.purged_at IS NULL
                    AND NOT EXISTS (SELECT 1 FROM chat.learner_supervision ls
                                      JOIN chat.staff s ON s.id = ls.supervisor_id
                                     WHERE ls.learner_id = l.id AND s.is_active AND s.left_at IS NULL)`
             ).map((r) => r.id)
           : [];
-      where = { organizationId: org, id: { in: [...supervised.map((r) => r.learnerId), ...unassigned] } };
+      where = { organizationId: org, purgedAt: null, id: { in: [...supervised.map((r) => r.learnerId), ...unassigned] } };
     }
 
     const rows = await this.prisma.learner.findMany({

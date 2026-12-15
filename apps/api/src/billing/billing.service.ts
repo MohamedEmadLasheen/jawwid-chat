@@ -907,6 +907,7 @@ export class BillingService {
         LEFT JOIN chat.contact pc ON pc.id = f.primary_contact_id AND pc.family_id = f.id
         LEFT JOIN chat.family_billing_supervision b ON b.family_id = f.id
        WHERE f.organization_id = ${org}::uuid
+         AND f.purged_at IS NULL
          AND ${familyInScopeSql(actor.actorId, access.scope, Prisma.sql`f.id`)}`;
   }
 

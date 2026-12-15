@@ -1051,6 +1051,7 @@ export class StoryService {
     const rows = await this.prisma.family.findMany({
       where: {
         organizationId: actor.organizationId!,
+        purgedAt: null,
         ...(search ? { displayName: { contains: search, mode: 'insensitive' as const } } : {}),
         ...(params.missing ? { OR: [{ countryCode: null }, { subscriptionPlanMonths: null }] } : {}),
       },

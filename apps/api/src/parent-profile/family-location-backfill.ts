@@ -109,6 +109,7 @@ export async function backfillFamilyLocation(db: Db, opts: { apply: boolean }): 
       FROM chat.family f
       LEFT JOIN chat.contact c ON c.family_id = f.id AND c.is_active
       LEFT JOIN chat.parent_file pf ON pf.contact_id = c.id
+     WHERE f.purged_at IS NULL
      GROUP BY f.id
      ORDER BY f.id`;
 
