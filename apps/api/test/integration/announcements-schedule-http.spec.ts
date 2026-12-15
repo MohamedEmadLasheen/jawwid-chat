@@ -649,6 +649,35 @@ describe('G. the audience is resolved at fire time, under the creator\'s CURRENT
   });
 });
 
+describe('G2. on-time grace and chronological processing', () => {
+  it('a worker fire 1.5 s after the due instant is on time: exact due instant, firedLate 0', async () => {
+    const r = await schedule(m.superAdmin.subject, FAMILIES, { mode: 'local', localDate: localDateAhead(4), localTime: '18:00' });
+    const due = await dueAt(r.json.id);
+    await tick(new Date(due.getTime() + 1500));
+    const items = await itemsOf(r.json.id);
+    expect(items.length).toBe((await contactsOfOrg()).length);
+    const earliest = items.filter((i) => i.visibleAt.getTime() === due.getTime());
+    expect(earliest.length).toBeGreaterThan(0);
+    for (const i of items) expect(i.visibleAt.getTime()).toBeGreaterThanOrEqual(due.getTime());
+    expect(((await auditRows('announcement.sent', r.json.id))[0]!.after as { firedLate: number }).firedLate).toBe(0);
+  });
+
+  it('several due campaigns of one supervisor: the earliest send_at wins the per-family limit, whatever the creation order', async () => {
+    const sup = m.supervisors[2]!;
+    for (let i = 0; i < 2; i++) {
+      expect((await http(sup.subject, 'POST', '/announcements', { audience: FAMILIES, message: message(), idempotencyKey: key() })).status).toBe(201);
+    }
+    const later = await schedule(sup.subject, FAMILIES, atSchedule(3, '12:00', { acceptQuietShift: true })); // created first, due later
+    const earlier = await schedule(sup.subject, FAMILIES, atSchedule(3, '11:00', { acceptQuietShift: true }));
+    const t = await tick(new Date((await dueAt(later.json.id)).getTime() + 1000));
+    expect(t.fired).toBe(2);
+    expect((await itemsOf(earlier.json.id)).length).toBeGreaterThan(0);
+    expect((await g.prisma.announcementCampaign.findUniqueOrThrow({ where: { id: earlier.json.id } })).status).toBe('sent');
+    expect(await itemsOf(later.json.id)).toHaveLength(0);
+    expect((await g.prisma.announcementCampaign.findUniqueOrThrow({ where: { id: later.json.id } })).status).toBe('skipped');
+  });
+});
+
 describe('H. list, log and audit', () => {
   it('?status=scheduled lists the waiting campaigns within each role\'s visibility; log rows carry the status and sendAt', async () => {
     const sup = m.supervisors[2]!;

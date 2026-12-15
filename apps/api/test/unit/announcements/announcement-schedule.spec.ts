@@ -149,6 +149,19 @@ describe('PD-72 phase 4: delivery plan', () => {
     expect(iso(late2.at)).toBe('2026-12-21T06:00:00.000Z');
   });
 
+  it('on-time grace: a fire within 2 minutes of the due instant keeps the exact instant and is not late', () => {
+    const t = new Date('2026-12-20T14:00:00.000Z'); // 18:00 Dubai
+    const d = planDelivery({ ...local, now: new Date(t.getTime() + 1500) }, 'Asia/Dubai');
+    expect([iso(d.at), d.late]).toEqual(['2026-12-20T14:00:00.000Z', false]);
+    const edge = planDelivery({ ...local, now: new Date(t.getTime() + 120_000) }, 'Asia/Dubai');
+    expect([iso(edge.at), edge.late]).toEqual(['2026-12-20T14:00:00.000Z', false]);
+    const past = planDelivery({ ...local, now: new Date(t.getTime() + 120_001) }, 'Asia/Dubai');
+    expect(past.late).toBe(true);
+    expect(iso(past.at)).toBe('2026-12-20T14:02:00.001Z');
+    const at = { mode: 'at' as const, sendAt: t, localDate: null, localTime: null, now: new Date(t.getTime() + 1000) };
+    expect(iso(planDelivery(at, 'Asia/Dubai').at)).toBe(iso(t));
+  });
+
   it('mode at fired after its moment uses now (never the past)', () => {
     const at = { mode: 'at' as const, sendAt: new Date('2026-12-15T09:00:00Z'), localDate: null, localTime: null, now };
     expect(iso(planDelivery(at, 'Africa/Cairo').at)).toBe('2026-12-15T10:00:00.000Z');

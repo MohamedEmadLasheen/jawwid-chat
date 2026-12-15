@@ -13,6 +13,8 @@ export const QUIET_END_MINUTE = 8 * 60;
 export const MIN_LEAD_MS = 5 * 60_000;
 /** ... and at most this far (180 days). */
 export const MAX_AHEAD_MS = 180 * 24 * 3_600_000;
+/** A fire within this long after a recipient's due instant is on time: it keeps the exact due instant. */
+export const ON_TIME_GRACE_MS = 2 * 60_000;
 export const FALLBACK_ZONE = ACADEMY_ZONE;
 
 export type ScheduleMode = 'now' | 'at' | 'local';
@@ -197,7 +199,7 @@ export interface PlannedDelivery {
 /**
  * One recipient's delivery instant.
  *  - now:   `now` (the pipeline's own quiet hours apply; this module adds none).
- *  - at:    max(sendAt, now), moved to 08:00 local if inside 00:00-07:59 local.
+ *  - at:    sendAt (or now when fired more than 2 minutes late), moved to 08:00 local if inside 00:00-07:59 local.
  *  - local: the chosen local date and time in the recipient's zone (unknown zone = Cairo). If that moment has already
  *           passed at `now` (fired late) it goes as soon as allowed: `now`, or 08:00 local when `now` is in the quiet hours.
  */
@@ -205,12 +207,13 @@ export function planDelivery(p: PlanInput, rawZone: string | null | undefined): 
   const { zone, fallback } = zoneOrFallback(rawZone);
   if (p.mode === 'now') return { at: p.now, zone, fallback, shifted: false, late: false };
   if (p.mode === 'at') {
-    const wanted = new Date(Math.max(p.sendAt!.getTime(), p.now.getTime()));
+    const onTime = p.now.getTime() - p.sendAt!.getTime() <= ON_TIME_GRACE_MS;
+    const wanted = onTime ? p.sendAt! : p.now;
     const r = outOfQuiet(wanted, zone);
     return { at: r.at, zone, fallback, shifted: r.shifted, late: false };
   }
   const chosen = zonedInstant(p.localDate!, p.localTime!, zone);
-  const late = chosen.getTime() < p.now.getTime();
+  const late = p.now.getTime() - chosen.getTime() > ON_TIME_GRACE_MS;
   const r = outOfQuiet(late ? p.now : chosen, zone);
   return { at: r.at, zone, fallback, shifted: r.shifted, late };
 }

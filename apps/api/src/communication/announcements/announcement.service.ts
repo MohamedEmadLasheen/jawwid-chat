@@ -805,7 +805,7 @@ export class AnnouncementService {
        WHERE id IN (
          SELECT id FROM chat.announcement_campaign
           WHERE status = 'scheduled' AND send_at <= ${now}::timestamptz
-          ORDER BY send_at, id
+          ORDER BY send_at, created_at, id
           LIMIT ${batch}::int
           FOR UPDATE SKIP LOCKED)
       RETURNING id`;
@@ -815,17 +815,21 @@ export class AnnouncementService {
        WHERE id IN (
          SELECT id FROM chat.announcement_campaign
           WHERE status = 'sending' AND schedule_mode <> 'now' AND fired_at <= ${now}::timestamptz - interval '5 minutes'
-          ORDER BY fired_at, id
+          ORDER BY fired_at, created_at, id
           LIMIT ${batch}::int
           FOR UPDATE SKIP LOCKED)
       RETURNING id`;
-    for (const { id } of [...due, ...stale]) {
+    // Chronological (send_at, created_at, id): the earliest campaign wins a shared per-family limit, deterministically.
+    const claimedRows = await this.prisma.announcementCampaign.findMany({
+      where: { id: { in: [...due, ...stale].map((x) => x.id) } },
+      orderBy: [{ sendAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    });
+    for (const row of claimedRows) {
       try {
-        const row = await this.prisma.announcementCampaign.findUnique({ where: { id } });
-        if (row && row.status === 'sending') await this.fire(row, now);
+        if (row.status === 'sending') await this.fire(row, now);
       } catch (e) {
         // Left 'sending': the lease expires and a later tick finishes it.
-        this.log.error(`announcement ${id}: firing failed: ${(e as Error).message}`);
+        this.log.error(`announcement ${row.id}: firing failed: ${(e as Error).message}`);
       }
     }
     return { fired: due.length, resumed: stale.length };
