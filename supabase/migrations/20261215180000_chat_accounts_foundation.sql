@@ -37,8 +37,7 @@ create table if not exists chat.fin_setting (
   books_start_date         date,
   -- Reserved: the amount above which a payment needs a second approval. Left empty in this phase; nothing reads it yet.
   approval_limit_usd_minor bigint check (approval_limit_usd_minor is null or approval_limit_usd_minor >= 0),
-  -- Plain uuid, no foreign key: seeded reference rows must survive a cascade from chat.staff (test harnesses truncate it).
-  updated_by               uuid,
+  -- Who changed it is in chat.audit_log (no staff reference here: seeded rows must survive a cascade from chat.staff).
   updated_at               timestamptz not null default now()
 );
 
@@ -88,8 +87,7 @@ create table if not exists chat.fin_account (
   is_system       boolean not null default false,
   is_active       boolean not null default true,
   sort_order      smallint not null default 0,
-  -- Plain uuid, no foreign key: seeded reference rows must survive a cascade from chat.staff (test harnesses truncate it).
-  updated_by      uuid,
+  -- Who changed it is in chat.audit_log (no staff reference here: seeded rows must survive a cascade from chat.staff).
   updated_at      timestamptz not null default now(),
   unique (organization_id, key),
   unique (organization_id, id),

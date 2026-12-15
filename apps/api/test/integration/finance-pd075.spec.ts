@@ -199,9 +199,11 @@ describe('D. currencies', () => {
       now: new Date(`${day}T12:00:00Z`),
       get: async () => ({ result: 'success', base_code: 'USD', rates: { EGP: 54.5 } }),
     });
-    expect(auto.stored).toBe(1);
+    expect(auto.stored).toBeGreaterThanOrEqual(1); // one per organization in the database
     // Once a day: a second run the same day stores nothing.
-    expect((await finance.refreshRates({ now: new Date(`${day}T18:00:00Z`), get: async () => { throw new Error('should not be asked'); } })).skipped).toBe(1);
+    const again = await finance.refreshRates({ now: new Date(`${day}T18:00:00Z`), get: async () => { throw new Error('should not be asked'); } });
+    expect(again.stored).toBe(0);
+    expect(again.skipped).toBe(auto.stored);
     expect((await post(ownerId, { currency: 'EGP', date: day })).lines[0].rate).toBe('54.5');
     await finance.setManualRate(ownerId, { currency: 'EGP', date: day, rate: '55', note: 'bank rate' });
     expect((await post(ownerId, { currency: 'EGP', date: day })).lines[0].rate).toBe('55');

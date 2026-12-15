@@ -56,6 +56,7 @@ import { RewardModule } from '../../src/rewards/reward.module';
 import { CertificateModule } from '../../src/certificates/certificate.module';
 import { StaffProfileModule } from '../../src/staff-profile/staff-profile.module';
 import { OccasionsModule } from '../../src/occasions/occasions.module';
+import { FinanceModule } from '../../src/finance/finance.module';
 import { PARENT_NOTICES } from '../../src/lesson-audio/parent-notices';
 import { FIRST_LOGIN_MAILER, type MailSender } from '../../src/account-recovery/recovery-delivery';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
@@ -225,7 +226,7 @@ beforeAll(async () => {
     imports: [
       PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
       WhiteboardModule, BillingModule, ScheduledCallModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
-      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule,
+      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule,
     ],
   })
     .overrideProvider(FIRST_LOGIN_MAILER)

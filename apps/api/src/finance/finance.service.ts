@@ -187,7 +187,7 @@ export class FinanceService {
     const w = await this.owner(actorId);
     const date = parseDay(body.date, 'date');
     await this.write(async (tx) => {
-      await tx.$executeRaw`update chat.fin_setting set books_start_date = ${date}::date, updated_by = ${w.viewer.staffId}::uuid where organization_id = ${w.orgId}::uuid`;
+      await tx.$executeRaw`update chat.fin_setting set books_start_date = ${date}::date where organization_id = ${w.orgId}::uuid`;
       await this.audit.audit(tx, { actorId: w.viewer.staffId, action: 'finance.books_start_set', entity: 'fin_setting', entityId: w.orgId, after: { booksStartDate: date }, reason: 'accounts settings' });
     });
     return { booksStartDate: date };
@@ -205,9 +205,9 @@ export class FinanceService {
       const taken = await tx.$queryRaw<{ id: string }[]>`select id from chat.fin_account where organization_id = ${w.orgId}::uuid and key = ${key}`;
       if (taken.length) throw invalid('that key is already a money line');
       const [row] = await tx.$queryRaw<{ id: string }[]>`
-        insert into chat.fin_account (organization_id, key, name_ar, name_en, kind, department_id, sort_order, updated_by)
+        insert into chat.fin_account (organization_id, key, name_ar, name_en, kind, department_id, sort_order)
         values (${w.orgId}::uuid, ${key}, ${nameAr}, ${nameEn}, ${kind}, ${dept}::uuid,
-                (select coalesce(max(sort_order), 0) + 1 from chat.fin_account where organization_id = ${w.orgId}::uuid), ${w.viewer.staffId}::uuid)
+                (select coalesce(max(sort_order), 0) + 1 from chat.fin_account where organization_id = ${w.orgId}::uuid))
         returning id`;
       await this.audit.audit(tx, { actorId: w.viewer.staffId, action: 'finance.money_line_created', entity: 'fin_account', entityId: row.id, after: { key, kind }, reason: 'accounts settings' });
     });
@@ -226,8 +226,7 @@ export class FinanceService {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         update chat.fin_account
            set name_ar = coalesce(${nameAr}::text, name_ar), name_en = coalesce(${nameEn}::text, name_en),
-               is_active = coalesce(${isActive}::boolean, is_active), department_id = coalesce(${dept}::uuid, department_id),
-               updated_by = ${w.viewer.staffId}::uuid
+               is_active = coalesce(${isActive}::boolean, is_active), department_id = coalesce(${dept}::uuid, department_id)
          where organization_id = ${w.orgId}::uuid and key = ${key}
         returning id`;
       if (!rows.length) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such money line', 404);
