@@ -191,6 +191,8 @@ export enum CommErrorCode {
   OCCASION_NOT_FOUND = 'COMM.OCCASION_NOT_FOUND',
   /** A student's birth date lives in the student's details (enrolment); it is edited there (409). */
   OCCASION_BIRTH_IN_ENROLMENT = 'COMM.OCCASION_BIRTH_IN_ENROLMENT',
+  /** A greeting template is malformed: a field empty or too long, an unknown placeholder, or the academy's name misspelt (400). */
+  OCCASION_TEMPLATE_INVALID = 'COMM.OCCASION_TEMPLATE_INVALID',
 
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */

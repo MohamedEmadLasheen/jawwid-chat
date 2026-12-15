@@ -103,6 +103,10 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   // PD-72: a staff announcement. ALWAYS category announcement (never marketing: offers are phase 3 and need an opt-in).
   // The button is chosen per campaign (message.link.kind -> ActionKind, see announcement.service.ts); none by default.
   announcement_custom: { version: 1, category: 'announcement', inbox: 'inbox.announcement_custom' },
+  // PD-74: a birthday or join-anniversary greeting from the academy (or, to staff, from its management). The recipient's own
+  // 'announcement' push switch applies; no button.
+  occasion_birthday: { version: 1, category: 'announcement', inbox: 'inbox.occasion_birthday' },
+  occasion_anniversary: { version: 1, category: 'announcement', inbox: 'inbox.occasion_anniversary' },
   payment_received: { version: 1, category: 'payment', inbox: 'inbox.payment_received', action: 'view_payments' },
   payment_receipt_rejected: { version: 1, category: 'payment', inbox: 'inbox.payment_receipt_rejected', action: 'view_payments' },
   // PD-30 (#126) writes these without a rule; filed under payments until it moves onto the pipeline.

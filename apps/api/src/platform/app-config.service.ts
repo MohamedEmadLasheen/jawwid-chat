@@ -118,6 +118,13 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    *   ('moderation.content_filter.enabled', 'false'::jsonb, 'moderation')
    *   on conflict (key) do update set value = excluded.value;
    */
+  /**
+   * PD-74: automatic birthday and join-anniversary greetings. OFF until the super admin turns it on (Admin Web, Occasions): the
+   * dates and the wording are checked first. A code default, never an environment value.
+   */
+  'occasions.greetings_enabled': false as boolean,
+  /** PD-74: the local hour a person's greeting goes out at (each person's own zone). */
+  'occasions.greeting_hour': 9,
   'moderation.content_filter.enabled': true as boolean,
   /** initial hypothesis - how long a published story stays readable */
   'story.default_lifetime_hours': 24,

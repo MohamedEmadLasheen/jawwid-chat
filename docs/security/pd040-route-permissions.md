@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-653 routes.
+656 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -424,6 +424,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/occasions/people` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.list` |
 | GET | `/api/v1/occasions/people/:kind/:id` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.one` |
 | PATCH | `/api/v1/occasions/people/:kind/:id` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.update` |
+| GET | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.getSettings` |
+| PATCH | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.setSwitch` |
+| PUT | `/api/v1/occasions/templates/:key/:locale` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.saveTemplate` |
 | POST | `/api/v1/org/backups` | org.manage | `org/org-structure.controller.ts#OrgStructureController.createBackup` |
 | POST | `/api/v1/org/backups/:id/activate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.activateBackup` |
 | POST | `/api/v1/org/backups/:id/deactivate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.deactivateBackup` |
