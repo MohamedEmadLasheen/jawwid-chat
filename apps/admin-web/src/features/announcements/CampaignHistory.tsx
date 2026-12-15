@@ -7,6 +7,8 @@ import { useText } from '@/features/admin/copy'
 import { westernDigits } from '@/features/chat/chatView'
 import { useAudienceSummary } from '@/features/stories/StoriesStudio'
 import type { Campaign } from './api'
+import { STATUS_LABEL, STATUS_TONE } from './statusBadge'
+import { useWhenText } from './schedule'
 import { A, LINK_LABEL } from './copy'
 import { useCampaign, useCampaigns } from './hooks'
 
@@ -19,6 +21,7 @@ export function CampaignHistory() {
   const tx = useText()
   const { number, dateTime, locale } = useI18n()
   const summary = useSummary()
+  const whenText = useWhenText()
   const query = useCampaigns()
   const [openId, setOpenId] = useState<string | null>(null)
   const list = query.data ?? []
@@ -41,10 +44,10 @@ export function CampaignHistory() {
             <li key={c.id} className="ann-card">
               <div className="ann-card__head">
                 <strong className="ann-card__title">{pick(c.message)}</strong>
-                <Badge tone={c.status === 'sent' ? 'ok' : 'waiting'}>{tx(c.status === 'sent' ? A.statusSent : A.statusSending)}</Badge>
+                <Badge tone={STATUS_TONE[c.status]}>{tx(STATUS_LABEL[c.status])}</Badge>
               </div>
               <p className="ann-card__meta">
-                <span>{dateTime(c.createdAt)}</span> · <span>{tx(A.colSender)}: {c.createdBy.name}</span> · <span>{summary(c)}</span>
+                <span>{dateTime(c.createdAt)}</span>{c.status === 'scheduled' && c.schedule && <> · <span>{tx(A.sendAtLabel)}: {whenText(c.schedule)}</span></>} · <span>{tx(A.colSender)}: {c.createdBy.name}</span> · <span>{summary(c)}</span>
               </p>
               <dl className="ann-card__counts">
                 <Count label={tx(A.cTargeted)} value={number(c.counts.targeted)} />

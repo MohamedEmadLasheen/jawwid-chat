@@ -23,6 +23,7 @@ export const qk = {
   // Announcements (notifications center, phase 1): everything under ['announcements'].
   announcementsAll: ['announcements'] as const,
   announcementList: ['announcements', 'list'] as const,
+  announcementScheduled: ['announcements', 'scheduled'] as const,
   announcement: (id: string) => ['announcements', 'one', id] as const,
   announcementFacts: ['announcements', 'audience', 'facts'] as const,
   announcementSenders: ['announcements', 'log', 'senders'] as const,

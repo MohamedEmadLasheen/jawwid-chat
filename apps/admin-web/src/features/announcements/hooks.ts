@@ -3,7 +3,7 @@ import { useSession } from '@/core/auth/SessionProvider'
 import { ApiError } from '@/core/api/errors'
 import { qk } from '@/core/api/queryKeys'
 import { useDebounced } from '@/shared/hooks/useDebounced'
-import { announcementsApi, type Audience, type LogKind, type LogScope, type RecipientsPage } from './api'
+import { announcementsApi, type Audience, type ScheduleInput, type LogKind, type LogScope, type RecipientsPage } from './api'
 
 export function useAnnouncementFacts(enabled = true) {
   return useQuery({ queryKey: qk.announcementFacts, queryFn: announcementsApi.facts, staleTime: 60_000, enabled })
@@ -90,6 +90,42 @@ export function useAnnouncementEstimate(audience: Audience | null) {
   })
 }
 
+/** The schedule preview: the estimate asked with a complete schedule. Debounced like the count. */
+export function useSchedulePreview(audience: Audience | null, schedule: ScheduleInput | null) {
+  const key = useDebounced(JSON.stringify({ audience, schedule }), 350)
+  const parsed = JSON.parse(key) as { audience: Audience | null; schedule: ScheduleInput | null }
+  return useQuery({
+    queryKey: qk.announcementEstimate(`schedule:${key}`),
+    queryFn: () => announcementsApi.estimate(parsed.audience!, parsed.schedule!),
+    enabled: parsed.audience !== null && parsed.schedule !== null,
+    placeholderData: (previous) => previous,
+    retry: false,
+  })
+}
+
+export function useScheduledCampaigns() {
+  return useQuery({ queryKey: qk.announcementScheduled, queryFn: announcementsApi.scheduled })
+}
+
+function useInvalidateAnnouncements() {
+  const client = useQueryClient()
+  return () => {
+    void client.invalidateQueries({ queryKey: qk.announcementList })
+    void client.invalidateQueries({ queryKey: qk.announcementScheduled })
+    void client.invalidateQueries({ queryKey: qk.announcementLogAll })
+  }
+}
+
+export function useUpdateAnnouncement() {
+  const done = useInvalidateAnnouncements()
+  return useMutation({ mutationFn: announcementsApi.update, onSuccess: done })
+}
+
+export function useCancelAnnouncement() {
+  const done = useInvalidateAnnouncements()
+  return useMutation({ mutationFn: announcementsApi.cancel, onSuccess: done, onError: done })
+}
+
 export function useCampaigns() {
   return useQuery({ queryKey: qk.announcementList, queryFn: announcementsApi.list })
 }
@@ -107,14 +143,8 @@ export function useSendTest() {
 }
 
 export function useSendAnnouncement() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: announcementsApi.send,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: qk.announcementList })
-      void client.invalidateQueries({ queryKey: qk.announcementLogAll })
-    },
-  })
+  const done = useInvalidateAnnouncements()
+  return useMutation({ mutationFn: announcementsApi.send, onSuccess: done })
 }
 
 /** Saved audiences / templates: the server returns the caller's own list (shared for the super admin, private for a supervisor). */
