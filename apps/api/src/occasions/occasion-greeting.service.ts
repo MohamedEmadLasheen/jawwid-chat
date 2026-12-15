@@ -40,6 +40,8 @@ interface Subject {
  *    sends nothing twice.
  *  - A student is greeted through the parents of the family (active contacts with a login); every other person is greeted
  *    themself. Staff are greeted from the management, everyone else from the academy (the sender text of the greeting).
+ *  - An anniversary needs a join day a person entered (the student page, Admin Web); no day, no anniversary greeting, never
+ *    the account's creation day.
  *  - Skipped: an inactive person, a person or a family that switched greetings off, a day that is not theirs. 29 February
  *    counts as 28 February in a year without it.
  */
@@ -119,21 +121,21 @@ export class OccasionGreetingService {
     return this.prisma.$queryRaw<Subject[]>`
       SELECT 'staff'::text AS kind, s.id::text AS id, s.name, NULL::text AS family_id,
              o.birth_month::int AS birth_month, o.birth_day::int AS birth_day,
-             to_char(coalesce(o.joined_on, (s.created_at AT TIME ZONE 'Africa/Cairo')::date), 'YYYY-MM-DD') AS joined_on,
+             to_char(o.joined_on, 'YYYY-MM-DD') AS joined_on,
              coalesce(o.opted_out, false) AS opted_out, false AS family_opted_out
         FROM chat.staff s LEFT JOIN chat.person_occasion o ON o.staff_id = s.id
        WHERE s.is_active AND s.left_at IS NULL
       UNION ALL
       SELECT 'teacher', t.id::text, t.name, NULL,
              o.birth_month::int, o.birth_day::int,
-             to_char(coalesce(o.joined_on, (t.created_at AT TIME ZONE 'Africa/Cairo')::date), 'YYYY-MM-DD'),
+             to_char(o.joined_on, 'YYYY-MM-DD'),
              coalesce(o.opted_out, false), false
         FROM chat.teacher t LEFT JOIN chat.person_occasion o ON o.teacher_id = t.id
        WHERE t.is_active AND t.left_at IS NULL
       UNION ALL
       SELECT 'contact', c.id::text, c.name, c.family_id::text,
              o.birth_month::int, o.birth_day::int,
-             to_char(coalesce(o.joined_on, (c.created_at AT TIME ZONE 'Africa/Cairo')::date), 'YYYY-MM-DD'),
+             to_char(o.joined_on, 'YYYY-MM-DD'),
              coalesce(o.opted_out, false), coalesce(fs.opted_out, false)
         FROM chat.contact c
         LEFT JOIN chat.person_occasion o ON o.contact_id = c.id
@@ -143,7 +145,7 @@ export class OccasionGreetingService {
       SELECT 'learner', l.id::text, l.name, l.family_id::text,
              CASE WHEN e.birth_date IS NOT NULL THEN extract(month FROM e.birth_date)::int ELSE o.birth_month::int END,
              CASE WHEN e.birth_date IS NOT NULL THEN extract(day FROM e.birth_date)::int ELSE o.birth_day::int END,
-             to_char(coalesce(o.joined_on, (l.created_at AT TIME ZONE 'Africa/Cairo')::date), 'YYYY-MM-DD'),
+             to_char(o.joined_on, 'YYYY-MM-DD'),
              coalesce(o.opted_out, false), coalesce(fs.opted_out, false)
         FROM chat.learner l
         LEFT JOIN chat.person_occasion o ON o.learner_id = l.id

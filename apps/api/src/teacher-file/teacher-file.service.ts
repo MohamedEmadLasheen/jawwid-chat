@@ -346,7 +346,7 @@ export class TeacherFileService {
       });
       // PD-74: the day a teacher joined is also what their join anniversary counts from. One day, two places: the Teacher File
       // is where it is recorded, chat.person_occasion is what the greeting reads, so an edit here moves both.
-      if (patch.joinedOn) {
+      if (patch.joinedOn !== undefined) {
         await tx.personOccasion.upsert({
           where: { teacherId: teacher.id },
           create: { organizationId: teacher.organizationId, teacherId: teacher.id, joinedOn: patch.joinedOn, joinedSource: 'admin', updatedBy: actor.actorId },
