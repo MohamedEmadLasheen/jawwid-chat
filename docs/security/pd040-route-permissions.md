@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-659 routes.
+671 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -236,6 +236,18 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/family-intake/learners/:learnerId/carried-over` | subscriptions.carry_over | `new-students/intake.controller.ts#FamilyIntakeController.carryOver` |
 | POST | `/api/v1/family-intake/learners/:learnerId/carried-over/void` | subscriptions.carry_over | `new-students/intake.controller.ts#FamilyIntakeController.voidCarryOver` |
 | GET | `/api/v1/family-intake/options` | new_students.manage | `new-students/intake.controller.ts#FamilyIntakeController.options` |
+| PUT | `/api/v1/finance/books-start` | org.view | `finance/finance.controller.ts#FinanceController.booksStart` |
+| GET | `/api/v1/finance/entries` | org.view | `finance/finance.controller.ts#FinanceController.list` |
+| POST | `/api/v1/finance/entries` | org.view | `finance/finance.controller.ts#FinanceController.post` |
+| POST | `/api/v1/finance/entries/:id/reverse` | org.view | `finance/finance.controller.ts#FinanceController.reverse` |
+| GET | `/api/v1/finance/export.csv` | org.view | `finance/finance.controller.ts#FinanceController.export` |
+| POST | `/api/v1/finance/locks` | org.view | `finance/finance.controller.ts#FinanceController.lock` |
+| POST | `/api/v1/finance/money-lines` | org.view | `finance/finance.controller.ts#FinanceController.createLine` |
+| PATCH | `/api/v1/finance/money-lines/:key` | org.view | `finance/finance.controller.ts#FinanceController.updateLine` |
+| GET | `/api/v1/finance/overview` | org.view | `finance/finance.controller.ts#FinanceController.overview` |
+| GET | `/api/v1/finance/people/:staffId/pay` | org.view | `finance/finance.controller.ts#FinanceController.pay` |
+| POST | `/api/v1/finance/rates` | org.view | `finance/finance.controller.ts#FinanceController.rate` |
+| GET | `/api/v1/finance/view-log` | org.view | `finance/finance.controller.ts#FinanceController.viewLog` |
 | GET | `/api/v1/geo/countries` | self-service | `geo/geo.controller.ts#GeoController.countries` |
 | GET | `/api/v1/geo/countries/:country/subdivisions` | self-service | `geo/geo.controller.ts#GeoController.subdivisions` |
 | GET | `/api/v1/health` | public | `infra/health/health.controller.ts#HealthController.detail` |

@@ -118,6 +118,11 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.OCCASION_NOT_FOUND` | 404 | PD-74: no such person or family in your organization. |
 | `COMM.OCCASION_BIRTH_IN_ENROLMENT` | 409 | PD-74: this student's birth date is recorded in the student's details; edit it there. |
 | `COMM.OCCASION_TEMPLATE_INVALID` | 400 | PD-74: a greeting template field is empty or too long, uses a placeholder the template does not have, or spells the academy's Arabic name other than "جَوِّد". |
+| `COMM.FINANCE_FORBIDDEN` | 403 | PD-75: the books are the super admin's; a department manager sees only their own department's money, and nobody sees the pay of someone above or beside them. |
+| `COMM.FINANCE_INVALID` | 400 | PD-75: an amount, currency, date, money line or body is malformed. |
+| `COMM.FINANCE_NOT_FOUND` | 404 | PD-75: no such entry, money line or person in your organization. |
+| `COMM.FINANCE_CLOSED` | 409 | PD-75: the month is locked, the day is before the books start date, the books have not started, or the entry is already reversed. |
+| `COMM.FINANCE_NO_RATE` | 409 | PD-75: no exchange rate is known for that currency on that day. |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal

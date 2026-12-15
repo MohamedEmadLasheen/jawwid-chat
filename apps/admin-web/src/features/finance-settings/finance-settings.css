@@ -1,0 +1,33 @@
+/* Accounts settings: stacked cards, mobile first (390px). Logical properties only (RTL). */
+.fin-subtitle { margin: 0 0 var(--space-4); color: var(--ink-muted); font-size: var(--fs-sm); max-inline-size: 70ch; }
+.fin { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.fin-card { display: grid; gap: var(--space-3); padding: var(--space-4); min-inline-size: 0; }
+.fin-card__title { margin: 0; font-size: var(--fs-lg, 1.125rem); }
+.fin-help { margin: 0; color: var(--ink-muted); font-size: var(--fs-sm); }
+.fin-muted { color: var(--ink-muted); font-size: var(--fs-sm); }
+.fin-form { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.fin-form .input, .fin-card .input, .fin-card .select { inline-size: 100%; min-block-size: 44px; box-sizing: border-box; }
+.fin-form .btn, .fin-card .btn { min-block-size: 44px; }
+.fin-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fin-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.fin-list { display: grid; margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
+.fin-list > li { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-block-end: 1px solid var(--line-2); min-inline-size: 0; }
+.fin-list > li:last-child { border-block-end: 0; }
+.fin-line__names { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
+.fin-line__name { font-weight: 600; }
+.fin-line__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fin-line__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.fin-switch { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.fin-switch input { inline-size: 24px; block-size: 24px; flex: none; }
+.fin-table { inline-size: 100%; border-collapse: collapse; }
+.fin-table th, .fin-table td { padding: 10px var(--space-2); text-align: start; border-block-end: 1px solid var(--line-2); vertical-align: middle; }
+.fin-table thead th { font-size: var(--fs-sm); color: var(--ink-muted); font-weight: 600; }
+.fin-scroll { overflow-x: auto; min-inline-size: 0; }
+.fin-error { color: var(--danger, #b42318); font-size: var(--fs-sm); margin: 0; }
+.fin-ok { color: var(--ok, inherit); font-size: var(--fs-sm); margin: 0; }
+.fin-dialog { display: grid; gap: var(--space-3); min-inline-size: 0; }
+
+@media (min-width: 720px) {
+  .fin-form--row { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
+  .fin-list > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}

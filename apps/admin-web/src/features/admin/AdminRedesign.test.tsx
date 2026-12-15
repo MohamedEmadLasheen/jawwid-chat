@@ -300,10 +300,12 @@ describe('Section placeholders', () => {
     expect(within(screen.getByTestId('development-placeholder')).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('shows no "available now" list in a group where nothing is built yet', async () => {
+  it('lists only Accounts settings as available in Administration, where everything else is unbuilt', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
+    // Administration had nothing built (and so no list) until Accounts settings was.
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/audit' })
     await screen.findByTestId('development-placeholder')
-    expect(screen.queryByRole('complementary', { name: 'Available now in this group' })).not.toBeInTheDocument()
+    const aside = screen.getByRole('complementary', { name: 'Available now in this group' })
+    expect(within(aside).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/admin/settings'])
   })
 })
