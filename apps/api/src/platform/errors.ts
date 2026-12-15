@@ -202,6 +202,18 @@ export enum CommErrorCode {
   /** A greeting template is malformed: a field empty or too long, an unknown placeholder, or the academy's name misspelt (400). */
   OCCASION_TEMPLATE_INVALID = 'COMM.OCCASION_TEMPLATE_INVALID',
 
+  // --- PD-75 accounts (the academy's internal books) ---
+  /** Not the super admin, or a money line / person / department outside the caller's scope (403). */
+  FINANCE_FORBIDDEN = 'COMM.FINANCE_FORBIDDEN',
+  /** An amount, a currency, a date, a line or a body is malformed (400). */
+  FINANCE_INVALID = 'COMM.FINANCE_INVALID',
+  /** No such entry, money line or person in the caller's organization (404). */
+  FINANCE_NOT_FOUND = 'COMM.FINANCE_NOT_FOUND',
+  /** The books are not open for this: month locked, before the books start date, books not started, already reversed (409). */
+  FINANCE_CLOSED = 'COMM.FINANCE_CLOSED',
+  /** No rate is known for a currency on that day (409). */
+  FINANCE_NO_RATE = 'COMM.FINANCE_NO_RATE',
+
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
   ADMIN_INSPECTION_DENIED = 'COMM.ADMIN_INSPECTION_DENIED',

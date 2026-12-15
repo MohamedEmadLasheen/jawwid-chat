@@ -16,6 +16,7 @@ import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
+import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 
 /**
@@ -64,6 +65,8 @@ export function AdminSectionPage() {
       return <CallsPage />
     case 'tasks':
       return <AdminTasks section={section} />
+    case 'settings':
+      return <FinanceSettingsPage />
     default:
       return <DevelopmentPlaceholder section={section} />
   }

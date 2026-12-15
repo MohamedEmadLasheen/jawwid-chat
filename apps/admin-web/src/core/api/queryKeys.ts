@@ -20,6 +20,9 @@ export const qk = {
 
   coverageAll: ['coverage'] as const,
 
+  // Accounts settings (the Finance API): everything under ['finance'].
+  financeAll: ['finance'] as const,
+  financeOverview: ['finance', 'overview'] as const,
   // Occasions (birthdays and joining days): everything under ['occasions'].
   occasionsAll: ['occasions'] as const,
   occasionSettings: ['occasions', 'settings'] as const,

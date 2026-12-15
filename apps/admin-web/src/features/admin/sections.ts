@@ -411,11 +411,12 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     key: 'settings',
     group: 'administration',
     icon: 'settings',
-    status: 'in_development',
-    label: { en: 'System settings', ar: 'إعدادات النظام' },
+    status: 'managed',
+    label: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
+    navLabel: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
     purpose: {
-      en: 'Organization-wide configuration.',
-      ar: 'إعدادات المؤسسة العامة.',
+      en: 'The academy’s internal accounting: when the books start, closed months, exchange rates, money lines and departments. Super admin only.',
+      ar: 'الحسابات الداخلية للأكاديمية: بداية الدفاتر، والأشهر المقفلة، وأسعار الصرف، وبنود الأموال، والأقسام. للمدير العام فقط.',
     },
     note: {
       en: 'Payment settings are on the Payments page; notification settings on Notifications.',
