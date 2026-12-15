@@ -393,7 +393,15 @@ const id = (v: string) => encodeURIComponent(v)
 /** The trial's requests, on the trials controller beside PD-16's other New Students routes. */
 const trialRequests = (trialId: string) => `/trials/new-students/${id(trialId)}/payment-requests`
 
+/** The date a lesson package's Nth lesson falls on, from the child's weekly times; null when there are none. */
+export interface PeriodEndSuggestion {
+  periodEnd: string | null
+  reason: 'no_times' | null
+}
+
 export const paymentsApi = {
+  periodEnd: (familyId: string, learnerId: string, from: string, lessons: number) =>
+    api.get<PeriodEndSuggestion>(`/families/${id(familyId)}/learners/${id(learnerId)}/period-end`, { from, lessons }),
   receipts: (status: ReceiptStatus) => api.get<ReceiptList>('/payment-receipts', { status }),
   approveReceipt: (receiptId: string, body: { amountMinor?: number; paidOn?: string }) =>
     api.post<{ receipt: Receipt }>(`/payment-receipts/${id(receiptId)}/approve`, body),

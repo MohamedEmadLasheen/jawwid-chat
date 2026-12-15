@@ -188,6 +188,8 @@ export const PAY = {
   noPlan: { en: 'None', ar: 'بدون' },
   periodStart: { en: 'Period from', ar: 'الفترة من' },
   periodEnd: { en: 'Period to', ar: 'الفترة إلى' },
+  periodEndAuto: { en: 'Calculated automatically from the child’s lesson times', ar: 'محسوبة تلقائيًا من مواعيد الطفل' },
+  periodEndNoTimes: { en: 'The child has no weekly lesson times yet: enter the date by hand.', ar: 'لا توجد مواعيد أسبوعية للطفل بعد: أدخل التاريخ يدويًا.' },
   expiresIn: { en: 'Link valid for (days)', ar: 'صلاحية الرابط (أيام)' },
   expiresInHint: { en: 'Between 1 and 90 days.', ar: 'من 1 إلى 90 يومًا.' },
   createLink: { en: 'Create link', ar: 'إنشاء الرابط' },

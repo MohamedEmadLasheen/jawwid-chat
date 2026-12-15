@@ -1,10 +1,11 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { CURRENCIES } from '@/features/trials/copy'
 import { formatDay, formatMoney } from '@/features/instalments/copy'
 import type { Payment, PaymentRequest, PlanMonths, RequestPurpose } from '@/features/payments/api'
 import { METHOD, PAY, PURPOSE_LABEL, fromMinor, owed } from '@/features/payments/copy'
+import { usePeriodEndSuggestion } from '@/features/payments/hooks'
 import { LinkPanel, ReasonDialog, ServerError as PaymentError } from '@/features/payments/PaymentParts'
 import { S as SUB, monthsLabel } from '@/features/subscriptions/copy'
 import { useSubscription } from '@/features/subscriptions/hooks'
@@ -589,7 +590,20 @@ export function RequestPaymentDialog({
   const [days, setDays] = useState('14')
   const [lessons, setLessons] = useState('')
   const [packageId, setPackageId] = useState('')
+  // Period to is filled in from the child's weekly times until the supervisor types a date of her own.
+  const [endByHand, setEndByHand] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const wantedLessons = lessons.trim() === '' ? null : Number(lessons)
+  const suggest = usePeriodEndSuggestion(
+    billing.familyId,
+    takesPackage(purpose) ? learnerId : '',
+    periodStart,
+    wantedLessons !== null && Number.isInteger(wantedLessons) && wantedLessons >= 1 && wantedLessons <= 1000 ? wantedLessons : null,
+  )
+  const suggested = suggest.data
+  useEffect(() => {
+    if (!endByHand && suggested) setPeriodEnd(suggested.periodEnd ?? '')
+  }, [suggested, endByHand])
 
   if (created) {
     return (
@@ -705,8 +719,32 @@ export function RequestPaymentDialog({
             <Field label={tx(PAY.periodStart)} error={errors.period}>
               {(id) => <input id={id} className="input" type="date" dir="ltr" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />}
             </Field>
-            <Field label={tx(PAY.periodEnd)}>
-              {(id) => <input id={id} className="input" type="date" dir="ltr" min={periodStart || undefined} value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />}
+            <Field
+              label={tx(PAY.periodEnd)}
+              hint={
+                endByHand || !suggested
+                  ? undefined
+                  : suggested.periodEnd
+                    ? tx(PAY.periodEndAuto)
+                    : tx(PAY.periodEndNoTimes)
+              }
+            >
+              {(id, d) => (
+                <input
+                  id={id}
+                  className="input"
+                  type="date"
+                  dir="ltr"
+                  min={periodStart || undefined}
+                  value={periodEnd}
+                  aria-describedby={d}
+                  onChange={(e) => {
+                    setPeriodEnd(e.target.value)
+                    // Typing a date takes the field over; clearing it hands it back to the calculation.
+                    setEndByHand(e.target.value !== '')
+                  }}
+                />
+              )}
             </Field>
           </div>
         </>
