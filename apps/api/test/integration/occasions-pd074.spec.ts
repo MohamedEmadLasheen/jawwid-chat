@@ -60,26 +60,26 @@ describe('A. who may', () => {
 });
 
 describe('B. the list', () => {
-  it('reads staff, teachers, parents and students, with a join day for each (created day when no row exists)', async () => {
+  it('reads staff, teachers, parents and students; a join day only where a person entered one (never the created day)', async () => {
     const all = (await occasions.list(superId, { limit: 100 })).people;
     expect(new Set(all.map((p) => p.kind))).toEqual(new Set(['staff', 'teacher', 'contact', 'learner']));
     const parent = all.find((p) => p.id === s.parentId)!;
-    expect(parent.joinedSource).toBe('default');
-    expect(parent.joinedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(parent.joinedSource).toBeNull();
+    expect(parent.joinedOn).toBeNull();
     expect(parent.birth).toBeNull();
     expect(parent.optedOut).toBe(false);
     expect((await occasions.list(superId, { kind: 'teacher' })).people.every((p) => p.kind === 'teacher')).toBe(true);
     expect((await occasions.list(superId, { q: 'parent_p' })).people.map((p) => p.name)).toEqual(['parent_p']);
   });
 
-  it('a stored join day (the migration backfill, the Teacher File, an administrator) wins over the created day', async () => {
+  it('a stored join day (the Teacher File, the student page, an administrator) is read as entered', async () => {
     await prisma.$executeRawUnsafe(
-      `insert into chat.person_occasion (organization_id, teacher_id, joined_on, joined_source) select organization_id, id, '2024-03-05', 'backfill' from chat.teacher where id = $1::uuid`,
+      `insert into chat.person_occasion (organization_id, teacher_id, joined_on, joined_source) select organization_id, id, '2024-03-05', 'admin' from chat.teacher where id = $1::uuid`,
       s.teacherId,
     );
     const t = await occasions.get(superId, 'teacher', s.teacherId);
     expect(t.joinedOn).toBe('2024-03-05');
-    expect(t.joinedSource).toBe('backfill');
+    expect(t.joinedSource).toBe('admin');
   });
 });
 
@@ -101,6 +101,11 @@ describe('C. editing', () => {
     expect(r.joinedOn).toBe('2025-01-10');
     expect(r.joinedSource).toBe('admin');
     expect(r.optedOut).toBe(true);
+    // Clearing it leaves none (no anniversary greeting), not the created day.
+    const cleared = await occasions.update(s.managerId, 'staff', s.ownerId, { joinedOn: null });
+    expect(cleared.joinedOn).toBeNull();
+    expect(cleared.joinedSource).toBeNull();
+    await occasions.update(s.managerId, 'staff', s.ownerId, { joinedOn: '2025-01-10' });
     const row = await prisma.personOccasion.findUniqueOrThrow({ where: { staffId: s.ownerId } });
     expect(row.updatedBy).toBe(s.managerId);
   });

@@ -30,8 +30,6 @@
     },
     "lesson_audio.view": {
       "files": {
-        "apps/admin-web/src/app/AppRoutes.tsx": "web-route-ux",
-        "apps/api/src/lesson-audio/lesson-audio.controller.ts": "route",
         "apps/api/src/platform/lesson-audio-policy.ts": "definition",
         "apps/api/src/platform/permissions/catalogue.ts": "definition",
         "apps/api/src/platform/permissions/legacy-bundles.ts": "definition",
@@ -44,8 +42,6 @@
     },
     "lesson_audio.review": {
       "files": {
-        "apps/admin-web/src/app/AppRoutes.tsx": "web-route-ux",
-        "apps/api/src/lesson-audio/lesson-audio.controller.ts": "route",
         "apps/api/src/platform/lesson-audio-policy.ts": "definition",
         "apps/api/src/platform/permissions/catalogue.ts": "definition",
         "apps/api/src/platform/permissions/legacy-bundles.ts": "definition",
@@ -58,7 +54,6 @@
     },
     "certificates.design": {
       "files": {
-        "apps/admin-web/src/app/AppRoutes.tsx": "web-route-ux",
         "apps/api/src/certificates/certificates.controller.ts": "route",
         "apps/api/src/platform/pd041-policy.ts": "definition",
         "apps/api/src/platform/permissions/catalogue.ts": "definition",

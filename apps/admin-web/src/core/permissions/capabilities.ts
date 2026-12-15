@@ -43,7 +43,6 @@ export type NavArea =
   | 'schedule'
   | 'cases'
   | 'certificates'
-  | 'lesson-audio'
   | 'moderation'
   | 'teacher-attendance'
   | 'teacher-grants'
@@ -100,8 +99,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    // `lesson-audio` (PD-48): the voice-over review page, under More.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -114,8 +112,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    // PD-48: Lesson audio -- offered when GET /lesson-audio/access opens it (the Teachers manager).
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -132,16 +129,14 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // teacher-profiles: admin and coverage pass the reviewer role check, but
     // only the Teachers department reviews (ADMIN-006), so the entry waits for
     // the server's word (SERVER_CONFIRMED_AREAS).
-    // PD-48: Lesson audio, for a Teachers supervisor (listens) -- on the server's word.
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'teacher-attendance', 'teacher-grants']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'teacher-grants']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
-    // tasks given to them, as every staff member has; PD-48: the Pronunciation
-    // reviewer -- the Lesson audio page, on the server's word.
+    // tasks given to them, as every staff member has.
     // Educational materials: a designated Content author is a specialist, on the server's word.
-    return ['certificates', 'tasks', 'lesson-audio', 'materials']
+    return ['certificates', 'tasks', 'materials']
   }
   if (isDepartment(role)) {
     // Departments get tasks — they may not open family records — and, PD-21
@@ -197,8 +192,6 @@ export interface DepartmentAccess {
   supervisionPage?: boolean
   /** PD-41: GET /certificates/access -- the account holds a certificates key. */
   certificates?: boolean
-  /** PD-48: GET /lesson-audio/access -- the account holds lesson_audio.view or .review. */
-  lessonAudio?: boolean
   /** PD-52: GET /teacher-records/access -- attendance.view, the Attendance & Complaints page. */
   teacherAttendance?: boolean
   /** PD-52: GET /teacher-records/access -- grants.view, the Grants & Testimonials page. */
@@ -243,8 +236,6 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   schedule: (a) => a.calendar === true,
   // PD-41: the Certificates page, for whoever holds a certificates key.
   certificates: (a) => a.certificates === true,
-  // PD-48: the Lesson audio review page, for whoever may listen.
-  'lesson-audio': (a) => a.lessonAudio === true,
   // ADMIN-006: credential review is the Teachers department's and the super
   // admin's -- the same people GET /lessons/access calls lessonManager.
   'teacher-profiles': (a) => a.lessonManager === true,

@@ -93,6 +93,8 @@ export interface Course {
 
 export interface EnrollmentInput {
   birthDate?: string | null
+  /** The day the student joined Jawwid ('YYYY-MM-DD'), or null to clear it. */
+  joinedOn?: string | null
   courseId?: string | null
   packageLessons?: number | null
 }

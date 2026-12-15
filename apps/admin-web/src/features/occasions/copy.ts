@@ -37,8 +37,8 @@ export const O = {
   day: { en: 'Day', ar: 'اليوم' },
   year: { en: 'Year (optional)', ar: 'السنة (اختياري)' },
   joinedOn: { en: 'Joining day', ar: 'يوم الانضمام' },
-  joinedDefault: { en: 'The day the record was created.', ar: 'يوم إنشاء السجل.' },
-  joinedBackfill: { en: 'Filled in from the records the academy already had.', ar: 'مأخوذ من السجلات التي كانت لدى الأكاديمية.' },
+  joinedNone: { en: 'Not entered. Leave empty until someone enters it.', ar: 'لم يُدخل بعد. اتركه فارغًا حتى يُدخله أحد.' },
+  notEntered: { en: 'Not entered', ar: 'لم يُدخل' },
   joinedAdmin: { en: 'Set by a manager.', ar: 'حدده أحد المديرين.' },
   birthFromProfile: { en: 'From the profile.', ar: 'من الملف الشخصي.' },
   birthInEnrolment: {

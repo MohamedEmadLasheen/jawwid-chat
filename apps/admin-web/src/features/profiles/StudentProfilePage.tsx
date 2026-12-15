@@ -27,6 +27,7 @@ import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
 import { PauseStudentDialog, ReturnNowDialog, useActivePause } from '@/features/schedule/PauseActions'
 import { S as SCHED, dayLabel, useScheduleText } from '@/features/schedule/copy'
+import { StudentDatesDialog } from './StudentDatesDialog'
 import './profiles.css'
 
 const ACCESS_TONE: Record<AccessState, Tone> = { open: 'ok', grace: 'warn', locked: 'danger' }
@@ -375,6 +376,7 @@ function StudentFacts({ s }: { s: StudentProfile }) {
   const tx = useCopy()
   const { locale } = useI18n()
   const notSet = <span className="rec-missing">{tx(P.notSet)}</span>
+  const [editing, setEditing] = useState(false)
   // Age, course and teacher are the head's highlights; the margin keeps what they do not say.
   if (s.birthDate === undefined) return null
   return (
@@ -383,12 +385,22 @@ function StudentFacts({ s }: { s: StudentProfile }) {
         <h2 id="st-info" className="aside-group__title">
           {tx(P.studentInfo)}
         </h2>
+        {s.canEditDates === true && (
+          <button type="button" className="btn btn--sm rec-group__edit" onClick={() => setEditing(true)}>
+            {tx(P.editDates)}
+          </button>
+        )}
       </div>
       <dl className="rec-facts">
         <Fact icon="calendar" label={tx(P.birthDate)}>
           {s.birthDate ? longDay(s.birthDate, locale) : notSet}
         </Fact>
+        <Fact icon="calendar" label={tx(P.joinedOn)}>
+          {s.joinedOn ? longDay(s.joinedOn, locale) : notSet}
+          {!s.joinedOn && <span className="rec-fact__note">{tx(P.joinedNote)}</span>}
+        </Fact>
       </dl>
+      {editing && <StudentDatesDialog s={s} onClose={() => setEditing(false)} />}
     </section>
   )
 }
