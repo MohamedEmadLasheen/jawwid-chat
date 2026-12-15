@@ -150,7 +150,8 @@ export class OccasionGreetingService {
         FROM chat.learner l
         LEFT JOIN chat.person_occasion o ON o.learner_id = l.id
         LEFT JOIN chat.learner_enrollment e ON e.learner_id = l.id
-        LEFT JOIN chat.family_occasion_setting fs ON fs.family_id = l.family_id`;
+        LEFT JOIN chat.family_occasion_setting fs ON fs.family_id = l.family_id
+       WHERE l.purged_at IS NULL`;
   }
 
   /** Who is told about each subject: themself, or (a student) the active parents with a login in the family. */

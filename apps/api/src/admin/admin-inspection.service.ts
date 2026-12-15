@@ -124,8 +124,9 @@ export class AdminInspectionService {
         this.prisma.account.groupBy({ by: ['kind', 'isActive'], where, _count: { _all: true } }),
         this.prisma.staff.groupBy({ by: ['role'], where, _count: { _all: true } }),
         this.prisma.teacher.count({ where }),
-        this.prisma.family.count({ where }),
-        this.prisma.contact.count({ where }),
+        // PD-73: an empty shell kept for a teacher's records is neither a family nor a parent.
+        this.prisma.family.count({ where: { ...where, purgedAt: null } }),
+        this.prisma.contact.count({ where: { ...where, purgedAt: null } }),
         this.prisma.conversation.groupBy({ by: ['type'], where, _count: { _all: true } }),
         this.prisma.message.count({ where }),
         this.prisma.story.groupBy({ by: ['state'], where, _count: { _all: true } }),

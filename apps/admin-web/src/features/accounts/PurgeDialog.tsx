@@ -6,7 +6,7 @@ import { moneyParts } from '@/features/instalments/copy'
 import type { AccountSummary, PurgePreview } from './api'
 import { describeError, useCopy } from './copy'
 import { usePurge, usePurgePreview } from './hooks'
-import { P, TABLE_LABEL } from './purgeCopy'
+import { KEPT_LABEL, P, TABLE_LABEL } from './purgeCopy'
 
 /** The same comparison the server makes: ignoring case and repeated spaces. */
 export function sameName(typed: string, name: string): boolean {
@@ -80,6 +80,18 @@ export function PurgeDialog({ account, onClose }: { account: AccountSummary; onC
             <h3>{tx(P.willDelete)}</h3>
             <ul>{summaryLines(data, tx, locale, money).map((l) => <li key={l.key}>{l.text}</li>)}</ul>
           </section>
+          {data.keptTotal > 0 && (
+            <section aria-label={tx(P.keptHead)}>
+              <h3>{tx(P.keptHead)}</h3>
+              <p>{tx(P.keptTotal, { n: data.keptTotal })}</p>
+              <ul>
+                {Object.entries(data.kept).map(([table, n]) => (
+                  <li key={table}>{`${KEPT_LABEL[table] ? tx(KEPT_LABEL[table]) : table}: ${n}`}</li>
+                ))}
+              </ul>
+              <p>{tx(P.keptNote)}</p>
+            </section>
+          )}
           {data.warnings.length > 0 && (
             <section aria-label={tx(P.warningsHead)}>
               <h3>{tx(P.warningsHead)}</h3>

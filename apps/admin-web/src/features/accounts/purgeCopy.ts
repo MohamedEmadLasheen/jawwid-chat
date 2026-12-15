@@ -5,11 +5,17 @@ export const P = {
   action: { en: 'Delete account completely', ar: 'حذف الحساب نهائيًا' },
   title: { en: 'Delete {name} completely', ar: 'حذف {name} نهائيًا' },
   warn: {
-    en: 'This deletes the account and everything linked to it, for good. It cannot be undone. It is meant for test accounts.',
-    ar: 'سيُحذف الحساب وكل ما يرتبط به حذفًا نهائيًا، ولا يمكن التراجع. هذا الإجراء مخصص لحسابات التجربة.',
+    en: 'This deletes the account and the family\'s personal data, for good. It cannot be undone. Records about teachers and lessons are kept (see below). It is meant for test accounts.',
+    ar: 'سيُحذف الحساب والبيانات الشخصية للأسرة حذفًا نهائيًا، ولا يمكن التراجع. تبقى السجلات المتعلقة بالمعلمين والحصص (انظر أدناه). هذا الإجراء مخصص لحسابات التجربة.',
   },
   loading: { en: 'Counting everything that is linked…', ar: 'جارٍ حساب كل ما يرتبط بالحساب…' },
   willDelete: { en: 'What will be deleted', ar: 'ما سيُحذف' },
+  keptHead: { en: 'Teacher records that will be kept', ar: 'سجلات المعلمين التي ستبقى' },
+  keptTotal: { en: 'Teacher records kept: {n}', ar: 'سجلات المعلمين المحفوظة: {n}' },
+  keptNote: {
+    en: 'These belong to the teacher, not to the account. They stay on the teacher\'s file and statistics, and the person is shown as a deleted account (حساب محذوف). Their name, photo and contact details are removed.',
+    ar: 'هذه السجلات تخص المعلم لا الحساب. تبقى في ملف المعلم وإحصاءاته، ويظهر صاحبها كحساب محذوف. تُحذف أسماؤهم وصورهم وبيانات التواصل.',
+  },
   other: { en: 'Other linked records', ar: 'سجلات أخرى مرتبطة' },
   invoices: { en: 'Invoices', ar: 'الفواتير' },
   instalments: { en: 'Instalments', ar: 'الأقساط' },
@@ -43,6 +49,21 @@ export const P = {
   lessons_of_other_students: { en: '{n} lesson(s) of students who stay will be deleted.', ar: 'سيُحذف {n} حصة لطلاب سيبقون.' },
   busy: { en: 'The system is busy. Try again in a moment.', ar: 'النظام مشغول. حاول بعد لحظات.' },
 } satisfies Record<string, Pair>
+
+/** The records that stay, named for people (a table not listed is counted by its own name). */
+export const KEPT_LABEL: Record<string, Pair> = {
+  lesson: { en: 'Lessons', ar: 'الحصص' },
+  lesson_report: { en: 'Lesson reports', ar: 'تقارير الحصص' },
+  lesson_report_revision: { en: 'Report revisions', ar: 'تعديلات التقارير' },
+  lesson_count_decision: { en: 'Lesson count decisions', ar: 'قرارات احتساب الحصص' },
+  lesson_ruling: { en: 'Lesson rulings', ar: 'قرارات الحصص' },
+  lesson_correction: { en: 'Lesson corrections', ar: 'تصحيحات الحصص' },
+  report_correction_request: { en: 'Report correction requests', ar: 'طلبات تصحيح التقارير' },
+  apology_request: { en: 'Apology requests', ar: 'طلبات الاعتذار' },
+  teacher_violation: { en: 'Violations', ar: 'المخالفات' },
+  teacher_supervision_entry: { en: 'Complaints, notes and supervision entries', ar: 'الشكاوى والملاحظات وسجلات الإشراف' },
+  parent_feedback: { en: 'Parents\' complaints, praise and suggestions', ar: 'شكاوى أولياء الأمور وثناؤهم ومقترحاتهم' },
+}
 
 /** Known tables, named for people. Everything else is counted as "other linked records". */
 export const TABLE_LABEL: Record<string, Pair> = {

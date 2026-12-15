@@ -652,7 +652,7 @@ function requireReason(raw: unknown): string {
 interface PurgeRaw {
   kind: string;
   name: string;
-  tables: Record<string, unknown> & { _money?: PurgeMoney };
+  tables: Record<string, unknown> & { _money?: PurgeMoney; _kept?: Record<string, number> };
   blockers: Array<{ code: string } & Record<string, unknown>>;
   warnings: Array<{ code: string; count?: number }>;
   objectKeys?: string[];
@@ -669,6 +669,12 @@ export interface PurgePreviewDto {
   name: string;
   /** Rows that will be deleted, per table (the Admin Web names the known ones). */
   tables: Record<string, number>;
+  /**
+   * PD-73 amendment: records about a teacher or a lesson that STAY (complaints, praise, reports, violations, lessons),
+   * per table, and their total. Their family, child and parent stay only as empty shells.
+   */
+  kept: Record<string, number>;
+  keptTotal: number;
   invoices: Array<{ currency: string; count: number; totalMinor: number }>;
   instalments: Array<{ currency: string; count: number; totalMinor: number; paid: number }>;
   payments: Array<{ currency: string; method: string; count: number; totalMinor: number }>;
@@ -682,12 +688,16 @@ function toPurgePreview(accountId: string, raw: PurgeRaw): PurgePreviewDto {
   const money = raw.tables?._money;
   const num = <T extends { totalMinor: number | string }>(rows: T[] | undefined) => (rows ?? []).map((r) => ({ ...r, totalMinor: Number(r.totalMinor) }));
   const tables: Record<string, number> = {};
-  for (const [k, v] of Object.entries(raw.tables ?? {})) if (k !== '_money' && typeof v === 'number') tables[k] = v;
+  for (const [k, v] of Object.entries(raw.tables ?? {})) if (k !== '_money' && k !== '_kept' && typeof v === 'number') tables[k] = v;
+  const kept: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw.tables?._kept ?? {})) if (typeof v === 'number' && v > 0) kept[k] = v;
   return {
     accountId,
     kind: raw.kind,
     name: raw.name,
     tables,
+    kept,
+    keptTotal: Object.values(kept).reduce((a, n) => a + n, 0),
     invoices: num(money?.invoices),
     instalments: num(money?.instalments),
     payments: num(money?.payments),

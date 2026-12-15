@@ -70,6 +70,9 @@ export interface PurgePreview {
   name: string
   /** Rows to be deleted, per table. */
   tables: Record<string, number>
+  /** PD-73: records about a teacher or a lesson that STAY, per table, and their total. */
+  kept: Record<string, number>
+  keptTotal: number
   invoices: Array<{ currency: string; count: number; totalMinor: number }>
   instalments: Array<{ currency: string; count: number; totalMinor: number; paid: number }>
   payments: Array<{ currency: string; method: string; count: number; totalMinor: number }>

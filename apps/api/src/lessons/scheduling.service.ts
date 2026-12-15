@@ -275,7 +275,7 @@ export class SchedulingService {
       // The zone a teacher's weekly times are read in (chat.teacher_zone: her work pattern's, else the academy's).
       this.prisma.$queryRaw<Array<{ teacherId: string; timezone: string | null }>>`SELECT t.id AS "teacherId", chat.teacher_zone(t.id) AS timezone FROM chat.teacher t WHERE t.organization_id = ${org}::uuid`,
       this.prisma.learner.findMany({
-        where: { organizationId: org, ...theirs },
+        where: { organizationId: org, purgedAt: null, ...theirs },
         include: { family: { select: { id: true, displayName: true } } },
         orderBy: { name: 'asc' },
         take: 5000,

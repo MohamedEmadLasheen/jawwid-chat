@@ -139,6 +139,7 @@ export class ParentRecordService implements OnModuleInit {
   private listWhere(actor: Actor, scope: Scope, search: string): Prisma.Sql {
     return Prisma.sql`c.organization_id = ${actor.organizationId as string}::uuid
          AND c.is_active
+         AND c.purged_at IS NULL
          AND (${search} = '' OR c.name ILIKE '%' || ${search} || '%' OR f.display_name ILIKE '%' || ${search} || '%')
          AND ${familyInScopeSql(actor.actorId, scope, Prisma.sql`f.id`)}`;
   }

@@ -275,7 +275,7 @@ export class OccasionsService {
                o.birth_month::int, o.birth_day::int, o.birth_year::int, to_char(e.birth_date, 'YYYY-MM-DD'), o.opted_out, fs.opted_out
           FROM chat.learner l LEFT JOIN chat.person_occasion o ON o.learner_id = l.id
           LEFT JOIN chat.learner_enrollment e ON e.learner_id = l.id LEFT JOIN chat.family_occasion_setting fs ON fs.family_id = l.family_id
-         WHERE l.organization_id = ${org}::uuid
+         WHERE l.organization_id = ${org}::uuid AND l.purged_at IS NULL
       )
       SELECT kind, id::text AS id, name, family_id::text AS family_id, is_active, joined_on, joined_source, has_row,
              birth_month, birth_day, birth_year, enrol_birth, opted_out, family_opted_out
