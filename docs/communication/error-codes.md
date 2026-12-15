@@ -109,6 +109,10 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.ANNOUNCEMENT_SAVED_NOT_FOUND` | 404 | No such saved segment / template among the ones you may see (another owner's private one, the super admin's list for a supervisor, another organization's: all read the same). |
 | `COMM.ANNOUNCEMENT_SAVED_DUPLICATE` | 409 | You already have a saved segment / template with this name (case-insensitive). |
 | `COMM.ANNOUNCEMENT_SAVED_LIMIT` | 409 | At most 50 saved segments and 50 saved templates per owner (the super admin's shared list counts as one owner). Delete one first. |
+| `COMM.OCCASION_FORBIDDEN` | 403 | PD-74: the caller is not the super admin or a manager. Birth and join dates are theirs (and the person's own, in the app). |
+| `COMM.OCCASION_INVALID` | 400 | PD-74: a birth day and month (both or neither, a real date; Feb 29 allowed), a year (1900 to 2100, only with a date), a join day (not in the future) or a switch is malformed. |
+| `COMM.OCCASION_NOT_FOUND` | 404 | PD-74: no such person or family in your organization. |
+| `COMM.OCCASION_BIRTH_IN_ENROLMENT` | 409 | PD-74: this student's birth date is recorded in the student's details; edit it there. |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal
