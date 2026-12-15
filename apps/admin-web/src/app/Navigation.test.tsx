@@ -84,12 +84,12 @@ describe('The navigation registry', () => {
     // Materials (PD-29: the library the super admin manages), the Schedule
     // (PD-38: the academy's calendar), Trials and New students (PD-11 T4,
     // PD-16, now Sales), the Teachers' and Student schedules (Scheduling), Teacher credentials review, Escalations (PD-35 B5) and
-    // Certificates (PD-41) and Lesson audio (PD-48, under More), and
+    // Certificates (PD-41) (Needs action and Lesson audio have no entry), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // Team (the staff directory, beside Accounts and Users).
-    expect(keys).toHaveLength(38)
+    expect(keys).toHaveLength(36)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key), 'needs-action', 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'team', 'occasions'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'team', 'occasions'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
@@ -112,7 +112,8 @@ describe('The navigation registry', () => {
         // Escalations (`cases`) is a tab of Tasks, not an entry of the rail.
         const allowed = navAreas(role, { lessonManager, billingReader })
           // The two scheduling desks are the Students view of the Schedule: areas for permission, no rail entry.
-          .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'teacher-schedules' | 'student-schedules'> => !['settings', 'cases', 'teacher-schedules', 'student-schedules'].includes(a))
+          // Needs action: hidden from the menu for every role (its page stays; see the test below).
+          .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'needs-action' | 'teacher-schedules' | 'student-schedules'> => !['settings', 'cases', 'needs-action', 'teacher-schedules', 'student-schedules'].includes(a))
           .map((a) => AREA_PATH[a])
         // Team is not an area: a manager lists their own team (GET /staff-profiles/team decides who).
         if (role === 'manager') allowed.push('/team')
@@ -142,8 +143,6 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('materials') ? ['materials'] : []),
           // PD-41: Certificates waits for GET /certificates/access.
           ...(visibleAreas(role).includes('certificates') ? ['certificates'] : []),
-          // PD-48: Lesson audio waits for GET /lesson-audio/access.
-          ...(visibleAreas(role).includes('lesson-audio') ? ['lesson-audio'] : []),
           // PD-57: the moderation queue waits for the moderation.view permission.
           ...(visibleAreas(role).includes('moderation') ? ['moderation'] : []),
           // PD-52: Attendance & complaints waits for GET /teacher-records/access.
@@ -164,7 +163,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/teachers/needs-action', '/lesson-audio', '/certificates', '/materials'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -218,11 +217,11 @@ describe('The nine sections', () => {
   })
 
   it('Schedule & lessons holds the lesson follow-up (once Operations); Certificates & materials holds both (once two icons)', () => {
-    const access = { lessonManager: true, certificates: true, lessonAudio: true, materialsWorkspace: true }
+    const access = { lessonManager: true, certificates: true, materialsWorkspace: true }
     const lessons = destinationsFor('manager', access).find((d) => d.key === 'scheduling')!.groups.find((g) => g.key === 'lessons')!
     expect(lessons.entries.map((e) => e.path)).toEqual([
       // The Teachers department's Trial lessons page is listed here, not under Sales (PD-59 owner decision).
-      '/teachers/needs-action', '/lesson-audio', '/trials',
+      '/trials',
     ])
     expect(pathsIn('certificates', 'manager', access)).toEqual(['/certificates', '/materials'])
     expect(pathsIn('scheduling', 'admin', {})).not.toContain('/teachers/needs-action')
@@ -255,7 +254,7 @@ describe('The nine sections', () => {
 })
 
 describe('No URL was lost in the redesign', () => {
-  const ALL = { lessonManager: true, sales: true, operations: true, billingReader: true, calendar: true, materialsWorkspace: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true, moderation: true }
+  const ALL = { lessonManager: true, sales: true, operations: true, billingReader: true, calendar: true, materialsWorkspace: true, certificates: true, teacherAttendance: true, teacherGrants: true, moderation: true }
 
   /** Every path this suite can render must stay where it points: not sent home, not Forbidden. */
   async function staysPut(role: StaffRole, path: string) {
@@ -284,11 +283,23 @@ describe('No URL was lost in the redesign', () => {
     }
   }, 60_000)
 
+  it('Needs action is in no role\'s menu, yet its address still opens; the old Lesson audio address lands on the Academy calendar', async () => {
+    for (const role of ['admin', 'manager', 'super_admin'] as const) {
+      const keys = destinationsFor(role, { lessonManager: true, operations: true, sales: true, calendar: true, billingReader: true, certificates: true, materialsWorkspace: true }).flatMap((d) => entriesOf(d).map((e) => e.key))
+      expect(keys, role).not.toContain('needs-action')
+      expect(keys, role).not.toContain('lesson-audio')
+    }
+    await staysPut('manager', '/teachers/needs-action')
+    vi.stubGlobal('fetch', routeFetch({}))
+    const moved = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_manager', role: 'manager', permissions: [] }), route: '/lesson-audio' })
+    await waitFor(() => expect(moved.getByTestId('where').textContent).toContain('/schedule'))
+  })
+
   it('every URL that existed before the redesign still opens for the roles that had it', async () => {
     const legacy = [
       '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action',
       '/teachers/students', '/teachers/files', '/cases', '/certificates',
-      '/lesson-audio', '/moderation', '/instalments', '/parents', '/payments', '/materials', '/tasks', '/dashboard',
+      '/moderation', '/instalments', '/parents', '/payments', '/materials', '/tasks', '/dashboard',
       '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-profiles', '/teacher-attendance', '/teacher-grants',
     ]
     for (const path of legacy) await staysPut('manager', path)
@@ -690,7 +701,7 @@ describe('The drawer, below desktop width', () => {
     // PD-52: its own heading under People.
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).getByRole('link', { name: 'المنح والشهادات الطيبة' })).toHaveAttribute('href', '/admin/teacher-grants')
-    expect(within(nav).getAllByRole('link')).toHaveLength(38)
+    expect(within(nav).getAllByRole('link')).toHaveLength(36)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {
