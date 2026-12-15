@@ -583,7 +583,8 @@ export function RequestPaymentDialog({
   const [label, setLabel] = useState('')
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState(billing.currency ?? 'AED')
-  const [learnerId, setLearnerId] = useState('')
+  // A family with one child needs no choosing: the child is picked, so the lesson dates can be worked out.
+  const [learnerId, setLearnerId] = useState(children.length === 1 ? children[0]!.id : '')
   const [plan, setPlan] = useState(billing.planMonths && (PLAN_MONTHS as readonly number[]).includes(billing.planMonths) ? String(billing.planMonths) : '')
   const [periodStart, setPeriodStart] = useState('')
   const [periodEnd, setPeriodEnd] = useState('')
@@ -629,6 +630,7 @@ export function RequestPaymentDialog({
     if (amountMinor === null) next.amount = tx(PAY.invalidAmount)
     if (expiresInDays === null) next.days = tx(PAY.invalidDays)
     if (periodStart && periodEnd && periodEnd < periodStart) next.period = tx(PAY.periodOrder)
+    if (takesPackage(purpose) && periodEnd === '') next.periodEnd = tx(PAY.required)
     const lessonCount = lessons.trim() === '' ? null : Number(lessons)
     if (lessonCount !== null && !(Number.isInteger(lessonCount) && lessonCount >= 1 && lessonCount <= 1000)) next.lessons = tx(SUB.invalidLessons)
     setErrors(next)
@@ -721,12 +723,17 @@ export function RequestPaymentDialog({
             </Field>
             <Field
               label={tx(PAY.periodEnd)}
+              error={errors.periodEnd}
               hint={
-                endByHand || !suggested
+                endByHand
                   ? undefined
-                  : suggested.periodEnd
-                    ? tx(PAY.periodEndAuto)
-                    : tx(PAY.periodEndNoTimes)
+                  : suggested
+                    ? suggested.periodEnd
+                      ? tx(PAY.periodEndAuto)
+                      : tx(PAY.periodEndNoTimes)
+                    : children.length > 0 && learnerId === ''
+                      ? tx(PAY.periodEndPickChild)
+                      : undefined
               }
             >
               {(id, d) => (

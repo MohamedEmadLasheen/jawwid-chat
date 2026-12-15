@@ -386,6 +386,27 @@ describe('PD-27 on the Parent Profile', () => {
       expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('')
     })
 
+    it('Period to is required for a package: nothing is sent without it', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: null, reason: 'no_times' }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText('Label'), 'Package')
+      await userEvent.type(within(dialog).getByLabelText('Amount'), '100')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }))
+      expect(within(dialog).getByText('Required.')).toBeInTheDocument()
+      expect(calls('POST', /payment-requests$/)).toHaveLength(0)
+    })
+
+    it('with no child chosen it says to choose one, and never calls the route', async () => {
+      serve(billing({ requests: [] }))
+      renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Request payment' }))
+      const dialog = screen.getByRole('dialog')
+      await userEvent.type(within(dialog).getByLabelText('Lessons'), '8')
+      await userEvent.type(within(dialog).getByLabelText('Period from'), '2027-03-01')
+      expect(within(dialog).getByText(/Choose the child above/)).toBeInTheDocument()
+      expect(calls('GET', /period-end/)).toHaveLength(0)
+    })
+
     it('reads in Arabic with the hint "محسوبة تلقائيًا من مواعيد الطفل"', async () => {
       on('GET', /\/period-end/, () => json({ periodEnd: '2027-03-25', reason: null }))
       const dialog = await openForm('ar')
@@ -406,7 +427,8 @@ describe('PD-27 on the Parent Profile', () => {
     const dialog = screen.getByRole('dialog', { name: 'Request a payment' })
     // Nothing is sent without a label and an amount.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }))
-    expect(within(dialog).getByText('Required.')).toBeInTheDocument()
+    // The label and Period to are needed (the amount has its own message).
+    expect(within(dialog).getAllByText('Required.')).toHaveLength(2)
     expect(calls('POST', /\/payment-requests$/)).toHaveLength(0)
 
     await userEvent.type(within(dialog).getByLabelText('Label'), 'Winter package')
