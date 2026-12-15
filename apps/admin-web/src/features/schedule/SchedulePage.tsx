@@ -13,6 +13,7 @@ import { AgendaView, MonthAgenda } from './Agenda'
 import type { CalendarLesson } from './api'
 import { AttentionPanel, type Highlight } from './Attention'
 import { MonthView, WeekBoard } from './Board'
+import { PhoneWeek } from './PhoneWeek'
 import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
 import { FilterBar } from './FilterBar'
@@ -294,7 +295,8 @@ export function SchedulePage() {
                 <ScrollBox narrow={narrow} busy={active.isFetching} sideways={state.view === 'day'} watch={win.data}>
                   {teachers && teachers.length > 0 && narrow && (
                     <>
-                      {!month && win.data && <AgendaView data={win.data} findings={findings} now={now} onLesson={setLesson} />}
+                      {state.view === 'week' && win.data && <PhoneWeek data={win.data} today={today} onLesson={setLesson} />}
+                      {!month && state.view !== 'week' && win.data && <AgendaView data={win.data} findings={findings} now={now} onLesson={setLesson} />}
                       {month && summary.data && <MonthAgenda data={summary.data} onOpenDay={(d) => openDay(d)} />}
                     </>
                   )}
