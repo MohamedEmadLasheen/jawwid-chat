@@ -8,6 +8,8 @@ import { fill, usePlural, useText } from '@/features/admin/copy'
 import { westernDigits } from '@/features/chat/chatView'
 import type { LogEntry, LogKind } from './api'
 import { A, COUNT_FAMILIES, COUNT_RECIPIENTS, COUNT_TEACHERS } from './copy'
+import { STATUS_LABEL } from './statusBadge'
+import { useMomentFormat } from './schedule'
 import { useLogSenders, useSentLog } from './hooks'
 
 const KINDS: ReadonlyArray<{ key: LogKind | ''; label: typeof A.kindAll }> = [
@@ -17,8 +19,7 @@ const KINDS: ReadonlyArray<{ key: LogKind | ''; label: typeof A.kindAll }> = [
 ]
 
 const STATUS = {
-  sending: A.statusSending,
-  sent: A.statusSent,
+  ...STATUS_LABEL,
   published: A.statusPublished,
   expired: A.statusExpired,
   deleted: A.statusDeleted,
@@ -37,6 +38,7 @@ export function SentLog() {
   const { dateTime, locale } = useI18n()
   const plural = usePlural()
   const lang = locale === 'ar' ? 'ar' : 'en'
+  const moment = useMomentFormat()
   const [senderId, setSenderId] = useState('')
   const [kind, setKind] = useState<LogKind | ''>('')
   const [open, setOpen] = useState<LogEntry | null>(null)
@@ -87,10 +89,10 @@ export function SentLog() {
               <div className="ann-card__head">
                 <Badge tone={e.kind === 'story' ? 'info' : 'internal'}>{tx(e.kind === 'story' ? A.badgeStory : A.badgeAnnouncement)}</Badge>
                 <strong className="ann-card__title">{headline(e, tx, lang)}</strong>
-                <Badge tone={e.status === 'sent' || e.status === 'published' ? 'ok' : e.status === 'deleted' ? 'danger' : 'waiting'}>{tx(STATUS[e.status])}</Badge>
+                <Badge tone={logTone(e.status)}>{tx(STATUS[e.status])}</Badge>
               </div>
               <p className="ann-card__meta">
-                <span>{dateTime(e.at)}</span> · <span>{tx(A.colSender)}: {e.sender.name}</span> · <span>{audienceText(e, plural)}</span>
+                <span>{dateTime(e.at)}</span>{e.sendAt && <> · <span>{tx(A.sendAtLabel)}: {moment(e.sendAt)}</span></>} · <span>{tx(A.colSender)}: {e.sender.name}</span> · <span>{audienceText(e, plural)}</span>
               </p>
               <Excerpts entry={e} />
               <Counts entry={e} />
@@ -109,6 +111,15 @@ export function SentLog() {
       {open && <LogDetail entry={open} onClose={() => setOpen(null)} />}
     </div>
   )
+}
+
+function logTone(status: LogEntry['status']): 'ok' | 'danger' | 'waiting' | 'info' | 'neutral' | 'warn' {
+  if (status === 'sent' || status === 'published') return 'ok'
+  if (status === 'deleted') return 'danger'
+  if (status === 'scheduled') return 'info'
+  if (status === 'cancelled') return 'neutral'
+  if (status === 'skipped') return 'warn'
+  return 'waiting'
 }
 
 type Tx = ReturnType<typeof useText>
@@ -150,9 +161,20 @@ function Excerpts({ entry: e }: { entry: LogEntry }) {
   )
 }
 
+const SKIP_REASON = {
+  creator_inactive: A.skipCreatorInactive,
+  creator_out_of_scope: A.skipCreatorOutOfScope,
+  audience_empty: A.skipAudienceEmpty,
+  rate_limited: A.skipRateLimited,
+} as const
+
 function Counts({ entry: e }: { entry: LogEntry }) {
   const tx = useText()
   const { number } = useI18n()
+  if (e.kind === 'announcement' && (e.status === 'skipped' || e.status === 'cancelled')) {
+    const reason = e.status === 'skipped' && e.reason ? SKIP_REASON[e.reason as keyof typeof SKIP_REASON] : undefined
+    return <p className="ann-card__meta" data-testid="log-note">{tx(reason ?? (e.status === 'skipped' ? A.skippedNote : A.cancelledNote))}</p>
+  }
   return e.kind === 'story' ? (
     <dl className="ann-card__counts">
       <Cell label={tx(A.cTargeted)} value={number(e.counts.targeted)} />
@@ -183,12 +205,13 @@ function LogDetail({ entry: e, onClose }: { entry: LogEntry; onClose: () => void
   const tx = useText()
   const { dateTime } = useI18n()
   const plural = usePlural()
+  const moment = useMomentFormat()
   return (
     <Dialog title={tx(A.logDetailTitle)} onClose={onClose} variant="sheet">
       <div className="ann-detail">
         <p className="ann-card__meta">
           <Badge tone={e.kind === 'story' ? 'info' : 'internal'}>{tx(e.kind === 'story' ? A.badgeStory : A.badgeAnnouncement)}</Badge>{' '}
-          {dateTime(e.at)} · {tx(A.colSender)}: {e.sender.name} · {audienceText(e, plural)} · {tx(STATUS[e.status])}
+          {dateTime(e.at)} · {tx(A.colSender)}: {e.sender.name} · {audienceText(e, plural)} · {tx(STATUS[e.status])}{e.sendAt ? ` · ${tx(A.sendAtLabel)}: ${moment(e.sendAt)}` : ''}
         </p>
         <div className="ann-detail__msgs">
           {e.kind === 'story' ? (

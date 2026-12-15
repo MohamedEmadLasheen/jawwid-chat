@@ -7,13 +7,15 @@ import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from '@/features/stories/AudienceBuilder'
-import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type LinkKind, type PayType, type SavedSegment, type SavedTemplate, type SendScope } from './api'
+import { BODY_MAX, LINK_KINDS, TITLE_MAX, type AnnouncementMessage, type Audience, type Bilingual, type Campaign, type LinkKind, type PayType, type SavedSegment, type SavedTemplate, type SendScope } from './api'
 import { A, COUNT_FAMILIES, COUNT_PEOPLE, COUNT_TEACHERS, LINK_LABEL } from './copy'
 import { AnnouncementPreview } from './AnnouncementPreview'
+import { ScheduleSection } from './ScheduleSection'
+import { buildSchedule, draftFromSchedule, NOW_SCHEDULE, quietShiftedFrom, scheduleErrorKind, useWhenText, type ScheduleDraft } from './schedule'
 import { CountPanel } from './CountPanel'
 import {
   useAnnouncementEstimate, useAnnouncementFacts, useDeleteSegment, useDeleteTemplate, useRenameSegment, useRenameTemplate,
-  useSavedSegments, useSavedTemplates, useSaveSegment, useSaveTemplate, useSendAnnouncement, useSendTest,
+  useSavedSegments, useSavedTemplates, useSaveSegment, useSaveTemplate, useSchedulePreview, useSendAnnouncement, useSendTest, useUpdateAnnouncement,
 } from './hooks'
 import { NameDialog, PayTypeControl, RecipientsDialog, SavedPicker, savedErrorKey } from './SavedLists'
 import { useAudienceSummary } from '@/features/stories/StoriesStudio'
@@ -68,12 +70,27 @@ function draftFromTemplate(t: SavedTemplate): Draft {
   }
 }
 
+function draftFromCampaign(c: Campaign): Draft {
+  return draftFromTemplate({ message: c.message, linkKind: c.linkKind } as SavedTemplate)
+}
+function audienceDraftOf(f: Audience, fixedWho: 'families' | 'teachers' | null): AudienceDraft {
+  return { who: fixedWho ?? f.who, planMonths: f.planMonths ?? [], children: f.children ?? [], countries: f.countries ?? [] }
+}
+
 /**
  * Audience, message, then send. Nothing leaves the console until the dialog
  * has shown the exact count; the send carries one idempotency key per attempt
  * (kept across a retry of the same content, so a lost response never sends twice).
  */
-export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => void; scope?: SendScope }) {
+export function AnnouncementComposer({
+  onSent, scope = 'org', editing, onStopEditing,
+}: {
+  onSent: (kind: 'sent' | 'scheduled' | 'updated') => void
+  scope?: SendScope
+  /** A scheduled campaign being edited: the form opens pre-filled and saves with PATCH. */
+  editing?: Campaign
+  onStopEditing?: () => void
+}) {
   const supervisor = scope === 'supervisor'
   // Every non-org sender has a fixed audience (the server clamps it too): a supervisor and the Operations
   // manager send to families, the Teachers manager to teachers. Only the super admin picks who and a pay type.
@@ -90,12 +107,14 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const { number } = useI18n()
   const summarize = useAudienceSummary()
 
-  const [audienceDraft, setAudienceDraft] = useState<AudienceDraft>(fixedAudience)
-  const [draft, setDraft] = useState<Draft>(EMPTY)
+  const [audienceDraft, setAudienceDraft] = useState<AudienceDraft>(() => (editing ? audienceDraftOf(editing.audience, fixedWho) : fixedAudience))
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftFromCampaign(editing) : EMPTY))
+  const [sched, setSched] = useState<ScheduleDraft>(() => (editing ? draftFromSchedule(editing.schedule) : NOW_SCHEDULE))
+  const [serverShift, setServerShift] = useState<number | null>(null)
   const [attempted, setAttempted] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
-  const [payType, setPayType] = useState<PayType | undefined>(undefined)
+  const [payType, setPayType] = useState<PayType | undefined>(() => (editing && !clamped && editing.audience.who === 'teachers' ? editing.audience.payType : undefined))
   const [saving, setSaving] = useState<'segment' | 'template' | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [viewing, setViewing] = useState(false)
@@ -116,6 +135,21 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   const deleteTemplate = useDeleteTemplate()
   const estimate = useAnnouncementEstimate(audience)
   const send = useSendAnnouncement()
+  const update = useUpdateAnnouncement()
+  const whenText = useWhenText()
+  const built = buildSchedule(sched)
+  const scheduled = sched.mode !== 'now'
+  const previewInput = scheduled && built.complete && !built.quiet && built.timing === 'ok' ? built.input ?? null : null
+  const preview = useSchedulePreview(audience, previewInput)
+  const previewErrKind = scheduleErrorKind(preview.error)
+  const shiftNeeded = preview.fresh && Boolean(preview.data?.schedule?.quietShiftNeedsAccept)
+  const needAccept = sched.mode === 'at' && built.complete && built.timing === 'ok' && (shiftNeeded || serverShift !== null)
+  const pending = send.isPending || update.isPending
+  const setSchedule = (next: ScheduleDraft) => {
+    setSched(next)
+    setServerShift(null)
+    setNotice(null)
+  }
   const test = useSendTest()
 
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
@@ -130,12 +164,7 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
 
   const loadSegment = (s: SavedSegment) => {
     const f = s.audience
-    setAudienceDraft({
-      who: fixedWho ?? f.who,
-      planMonths: f.planMonths ?? [],
-      children: f.children ?? [],
-      countries: f.countries ?? [],
-    })
+    setAudienceDraft(audienceDraftOf(f, fixedWho))
     setPayType(!clamped && f.who === 'teachers' ? f.payType : undefined)
     setNotice({ tone: 'ok', text: tx(A.savedAudienceLoaded) })
   }
@@ -164,6 +193,9 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
     setAttempted(true)
     setNotice(null)
     if (!audience || !messageOk) return
+    if (scheduled && (!built.complete || built.quiet || built.timing !== 'ok')) return
+    if (scheduled && (previewErrKind === 'invalid' || previewErrKind === 'quiet')) return
+    if (needAccept && !sched.accept) return setNotice({ tone: 'error', text: tx(A.needAcceptShift) })
     // Never silent: nobody to send to (an empty audience, or every family already at the rate limit).
     if (matched === 0) {
       setNotice({ tone: 'error', text: (estimate.data?.skippedRateLimited ?? 0) > 0 ? tx(A.rateLimited) : tx(A.countEmpty) })
@@ -183,37 +215,51 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
     })
   }
 
+  const finish = (kind: 'sent' | 'scheduled' | 'updated') => {
+    attempt.current = null
+    setConfirming(false)
+    setDraft(EMPTY)
+    setAudienceDraft(fixedAudience)
+    setSched(NOW_SCHEDULE)
+    setAttempted(false)
+    onSent(kind)
+  }
+  const fail = (e: unknown) => {
+    setConfirming(false)
+    if (scheduleErrorKind(e) === 'shift') setServerShift(quietShiftedFrom(e))
+    setNotice({ tone: 'error', text: sendErrorText(e) })
+  }
+
   const confirmSend = () => {
     if (inFlight.current || !audience) return
     const message = toMessage(draft)
-    const fingerprint = JSON.stringify({ audience, message })
-    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: newIdempotencyKey() }
+    const schedule = buildSchedule(sched, true).input
     inFlight.current = true
+    const settled = { onSettled: () => { inFlight.current = false } }
+    if (editing) {
+      update.mutate(
+        { id: editing.id, message, audience, schedule: schedule ?? { mode: 'now' } },
+        { onSuccess: () => finish(schedule ? 'updated' : 'sent'), onError: fail, ...settled },
+      )
+      return
+    }
+    const fingerprint = JSON.stringify({ audience, message, schedule })
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: newIdempotencyKey() }
     send.mutate(
-      { audience, message, idempotencyKey: attempt.current.key },
-      {
-        onSuccess: () => {
-          attempt.current = null
-          setConfirming(false)
-          setDraft(EMPTY)
-          setAudienceDraft(fixedAudience)
-          setAttempted(false)
-          onSent()
-        },
-        onError: (e) => {
-          setConfirming(false)
-          setNotice({ tone: 'error', text: sendErrorText(e) })
-        },
-        onSettled: () => {
-          inFlight.current = false
-        },
-      },
+      { audience, message, idempotencyKey: attempt.current.key, ...(schedule ? { schedule } : {}) },
+      { onSuccess: () => finish(schedule ? 'scheduled' : 'sent'), onError: fail, ...settled },
     )
   }
 
   /** The server's refusals, in words. A rate-limit or scope refusal sent nothing; any other failure may be retried safely (same key). */
   const sendErrorText = (e: unknown): string => {
     if (e instanceof ApiError) {
+      const kind = scheduleErrorKind(e)
+      if (kind === 'shift') return tx(A.quietShiftNotAccepted)
+      if (kind === 'quiet') return tx(A.quietHoursError)
+      if (kind === 'invalid') return tx(A.errScheduleInvalid)
+      if (kind === 'notScheduled') return tx(A.alreadyWent)
+      if (kind === 'notFound' && editing) return tx(A.editNotYours)
       if (e.status === 429 || e.code.endsWith('ANNOUNCEMENT_RATE_LIMITED')) return tx(A.rateLimited)
       if (e.code.endsWith('ANNOUNCEMENT_SCOPE_FORBIDDEN')) {
         return tx(scope === 'operations_manager' ? A.scopeForbiddenOps : scope === 'teachers_manager' ? A.scopeForbiddenTeachers : A.scopeForbidden)
@@ -222,6 +268,7 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
     return tx(A.sendFailed)
   }
 
+  const primaryLabel = editing ? (scheduled ? A.saveChanges : A.whenNow) : scheduled ? A.schedule : A.send
   const showErr = (k: FieldKey) => {
     const p = attempted ? problem(draft, k) : null
     return p === 'required' ? tx(A.required) : p === 'long' ? fill(tx(A.tooLong), { max: number(LIMIT[k]) }) : null
@@ -230,6 +277,13 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
   return (
     <div className="ann-compose">
       <div className="ann-compose__form">
+        {editing && (
+          <div className="ann-editing" role="note">
+            <strong>{tx(A.editingTitle)}</strong>
+            <p className="field__hint">{tx(A.editingHint)}</p>
+            <button type="button" className="btn btn--sm" onClick={onStopEditing}>{tx(A.stopEditing)}</button>
+          </div>
+        )}
         <Step n={1} title={tx(A.stepAudience)}>
           <AudienceBuilder
             value={audienceDraft}
@@ -311,6 +365,21 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
             <p className="field__hint">{tx(A.linkHint)}</p>
           </div>
         </Step>
+
+        <Step n={4} title={tx(A.stepWhen)}>
+          <ScheduleSection
+            value={sched}
+            onChange={setSchedule}
+            timing={built.timing}
+            preview={preview.data?.schedule}
+            previewing={preview.isFetching}
+            previewError={preview.isError}
+            previewErrorText={previewErrKind === 'invalid' ? tx(A.errScheduleInvalid) : previewErrKind === 'quiet' ? tx(A.quietHoursError) : null}
+            serverShift={serverShift}
+            showIncomplete={attempted}
+            shiftNeeded={shiftNeeded}
+          />
+        </Step>
       </div>
 
       <aside className="ann-compose__aside">
@@ -343,9 +412,14 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
         <button type="button" className="btn" onClick={requestTest} disabled={test.isPending}>
           {test.isPending ? tx(A.sendingTest) : tx(A.sendTest)}
         </button>
-        <button type="button" className="btn btn--primary" onClick={requestSend} disabled={send.isPending}>
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={requestSend}
+          disabled={pending || (scheduled && built.quiet) || (needAccept && !sched.accept)}
+        >
           <Icon name="send" size={16} />
-          {tx(A.send)}
+          {tx(primaryLabel)}
         </button>
       </div>
 
@@ -362,23 +436,33 @@ export function AnnouncementComposer({ onSent, scope = 'org' }: { onSent: () => 
 
       {confirming && estimate.data && audience && (
         <Dialog
-          title={tx(A.confirmTitle)}
-          onClose={() => !send.isPending && setConfirming(false)}
+          title={tx(scheduled ? (editing ? A.confirmSaveTitle : A.confirmScheduleTitle) : editing ? A.confirmSendNowTitle : A.confirmTitle)}
+          onClose={() => !pending && setConfirming(false)}
           footer={
             <>
-              <DialogCancelButton onClick={() => setConfirming(false)} disabled={send.isPending} />
-              <button type="button" className="btn btn--primary" onClick={confirmSend} disabled={send.isPending}>
-                {send.isPending ? tx(A.sending) : tx(A.confirmSend)}
+              <DialogCancelButton onClick={() => setConfirming(false)} disabled={pending} />
+              <button type="button" className="btn btn--primary" onClick={confirmSend} disabled={pending}>
+                {pending ? tx(scheduled ? A.scheduling : A.sending) : tx(scheduled ? (editing ? A.confirmSave : A.confirmSchedule) : A.confirmSend)}
               </button>
             </>
           }
         >
-          <p>
-            {fill(tx(written(draft, 'ar') && written(draft, 'en') ? A.confirmBody : written(draft, 'ar') ? A.confirmBodyAr : A.confirmBodyEn), {
-              people: plural(COUNT_PEOPLE, estimate.data.matched),
-              push: plural(COUNT_PEOPLE, estimate.data.willReceive),
-            })}
-          </p>
+          {scheduled && built.input ? (
+            <p>
+              {fill(tx(A.confirmScheduleBody), {
+                when: whenText({ ...built.input, at: built.input.at ?? null }),
+                people: plural(COUNT_PEOPLE, estimate.data.matched),
+                push: plural(COUNT_PEOPLE, estimate.data.willReceive),
+              })}
+            </p>
+          ) : (
+            <p>
+              {fill(tx(written(draft, 'ar') && written(draft, 'en') ? A.confirmBody : written(draft, 'ar') ? A.confirmBodyAr : A.confirmBodyEn), {
+                people: plural(COUNT_PEOPLE, estimate.data.matched),
+                push: plural(COUNT_PEOPLE, estimate.data.willReceive),
+              })}
+            </p>
+          )}
           {supervisor && <p><strong>{fill(tx(A.confirmSupervisor), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
           {scope === 'operations_manager' && <p><strong>{fill(tx(A.confirmAllFamilies), { families: plural(COUNT_FAMILIES, estimate.data.families) })}</strong></p>}
           {scope === 'teachers_manager' && <p><strong>{fill(tx(A.confirmAllTeachers), { teachers: plural(COUNT_TEACHERS, estimate.data.matched) })}</strong></p>}

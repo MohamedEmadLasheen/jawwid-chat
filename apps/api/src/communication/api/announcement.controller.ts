@@ -31,7 +31,7 @@ export class AnnouncementController {
 
   @Requires('stories.publish')
   @Post('audience/estimate')
-  async estimate(@ActorId() actorId: string, @Body() body: { audience?: unknown }) {
+  async estimate(@ActorId() actorId: string, @Body() body: { audience?: unknown; schedule?: unknown }) {
     return this.announcements.estimate(actorId, body ?? {});
   }
 
@@ -103,8 +103,29 @@ export class AnnouncementController {
   @Requires('stories.publish')
   @RequiresLegal()
   @Post()
-  async create(@ActorId() actorId: string, @Body() body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown }) {
+  async create(
+    @ActorId() actorId: string,
+    @Body() body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown; schedule?: unknown },
+  ) {
     return this.announcements.create(actorId, body ?? {});
+  }
+
+  /**
+   * Phase 4: change a campaign that is still `scheduled` (its creator only). Body `{ message?, audience?, schedule? }`.
+   * Gated like create (it changes what will be delivered). 409 COMM.ANNOUNCEMENT_NOT_SCHEDULED once it went out.
+   */
+  @Requires('stories.publish')
+  @RequiresLegal()
+  @Patch(':id')
+  async update(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.announcements.update(actorId, id, body);
+  }
+
+  /** Phase 4: cancel a scheduled campaign (its creator, or the super admin). Nothing is sent. Not legal-gated: it only stops a delivery. */
+  @Requires('stories.publish')
+  @Post(':id/cancel')
+  async cancel(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.announcements.cancel(actorId, id);
   }
 
   /**
@@ -138,9 +159,10 @@ export class AnnouncementController {
     @ActorId() actorId: string,
     @Query('limit') limit: string | undefined,
     @Query('cursor') cursor: string | undefined,
+    @Query('status') status: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const page = await this.announcements.list(actorId, { limit, cursor });
+    const page = await this.announcements.list(actorId, { limit, cursor, status });
     if (page.nextCursor) {
       res.setHeader('X-Next-Cursor', page.nextCursor);
       res.setHeader('Access-Control-Expose-Headers', 'X-Next-Cursor');
