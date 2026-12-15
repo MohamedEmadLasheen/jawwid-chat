@@ -98,11 +98,11 @@ select v.key, v.locale, 1, v.title, v.body
     ('renewal_two_left_named', 'en', 'Jawwid', '{child} has 2 lessons left in their Jawwid package. Contact the supervisor to renew.'),
     ('renewal_two_left', 'ar', 'جَوِّد', 'باقي حصتين في إحدى باقات أبنائك مع جَوِّد. تواصل مع المشرفة لتجديد الباقة.'),
     ('renewal_two_left', 'en', 'Jawwid', '2 lessons are left in one of your children''s Jawwid packages. Contact the supervisor to renew.'),
-    ('inbox.renewal_low', 'ar', 'جَوِّد', 'باقة {child} مع جَوِّد شارفت على الانتهاء. تواصل مع المشرفة لتجديد الباقة.'),
+    ('inbox.renewal_low', 'ar', 'جَوِّد', 'باقة {child} مع جَوِّد قربت تخلص. تواصل مع المشرفة لتجديد الباقة.'),
     ('inbox.renewal_low', 'en', 'Jawwid', '{child}''s Jawwid package is almost used up. Contact the supervisor to renew.'),
-    ('renewal_low_named', 'ar', 'جَوِّد', 'باقة {child} مع جَوِّد شارفت على الانتهاء. تواصل مع المشرفة لتجديد الباقة.'),
+    ('renewal_low_named', 'ar', 'جَوِّد', 'باقة {child} مع جَوِّد قربت تخلص. تواصل مع المشرفة لتجديد الباقة.'),
     ('renewal_low_named', 'en', 'Jawwid', '{child}''s Jawwid package is almost used up. Contact the supervisor to renew.'),
-    ('renewal_low', 'ar', 'جَوِّد', 'إحدى باقات أبنائك مع جَوِّد شارفت على الانتهاء. تواصل مع المشرفة لتجديد الباقة.'),
+    ('renewal_low', 'ar', 'جَوِّد', 'إحدى باقات أبنائك مع جَوِّد قربت تخلص. تواصل مع المشرفة لتجديد الباقة.'),
     ('renewal_low', 'en', 'Jawwid', 'One of your children''s Jawwid packages is almost used up. Contact the supervisor to renew.')
   ) as v(key, locale, title, body)
  where not exists (select 1 from chat.notification_template t where t.key = v.key and t.locale = v.locale);
