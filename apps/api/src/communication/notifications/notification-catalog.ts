@@ -72,6 +72,8 @@ const BY_RULE: Readonly<Record<string, CatalogEntry>> = {
   new_message: { version: 1, category: 'conversation', inbox: 'inbox.new_messages', action: 'open_conversation' },
   missed_call: { version: 1, category: 'call', inbox: 'inbox.missed_call', action: 'open_calls' },
   // CHATSCHED-013: a 1:1 call ended because the connection was lost.
+  // PD-72 phase 5: a trial lesson, 30 minutes before, to the salesperson who owns it (else the Sales manager). Staff, never the parent.
+  trial_owner_t30m: { version: 1, category: 'lesson', inbox: 'inbox.trial_reminder_owner', namedPush: 'trial_reminder_owner_named' },
   call_connection_lost: { version: 1, category: 'call', inbox: 'inbox.call_connection_lost', action: 'open_calls' },
   incoming_call: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
   group_call_started: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
@@ -107,6 +109,12 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   // 'announcement' push switch applies; no button.
   occasion_birthday: { version: 1, category: 'announcement', inbox: 'inbox.occasion_birthday' },
   occasion_anniversary: { version: 1, category: 'announcement', inbox: 'inbox.occasion_anniversary' },
+  // PD-72 phase 5: what staff do with a lesson tells its family. Lock screen generic; names (and the day and time) behind sign-in
+  // and for someone who turned lock-screen names on. The button opens the lesson where there is one.
+  lesson_cancelled_parent: { version: 1, category: 'lesson', inbox: 'inbox.lesson_cancelled_parent', namedPush: 'lesson_cancelled_parent_named', action: 'view_lesson' },
+  lesson_cancelled_teacher: { version: 1, category: 'lesson', inbox: 'inbox.lesson_cancelled_teacher', namedPush: 'lesson_cancelled_teacher_named', action: 'view_lesson' },
+  teacher_leave_parent: { version: 1, category: 'lesson', inbox: 'inbox.teacher_leave_parent', namedPush: 'teacher_leave_parent_named' },
+  lesson_absent_parent: { version: 1, category: 'lesson', inbox: 'inbox.lesson_absent_parent', namedPush: 'lesson_absent_parent_named', action: 'view_lesson' },
   // PD-72: one renewal reminder to the parents when a child's package has exactly 2 lessons left (renewal_low: the one-off
   // catch-up for a package already at 1 or 0). The lock screen is generic; someone who turned names on gets the named text.
   renewal_two_left: { version: 1, category: 'payment', inbox: 'inbox.renewal_two_left', namedPush: 'renewal_two_left_named' },

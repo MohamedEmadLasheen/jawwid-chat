@@ -1124,7 +1124,7 @@ export class SchedulingService {
       },
       include: {
         learner: { select: { familyId: true, name: true, family: { select: { language: true } } } },
-        prospect: { select: { displayName: true } },
+        prospect: { select: { displayName: true, ownerStaffId: true } },
       },
       orderBy: { startsAt: 'asc' },
       take: 500,
@@ -1154,9 +1154,37 @@ export class SchedulingService {
         refs: { lessonId: lesson.id, learnerId: lesson.learnerId },
         skipPast: true,
       });
+      // PD-72 phase 5: a trial lesson reminds the salesperson who owns it (else the Sales manager) 30 minutes before. Never the parent:
+      // a trial family has no app yet. Staff read it in Arabic, the language of their own account.
+      if (lesson.kind === 'trial') {
+        const ownerId = await this.trialOwnerOf(lesson.organizationId, lesson.prospect?.ownerStaffId ?? null);
+        if (ownerId) {
+          await this.reminders.scheduleForEvent('trial_scheduled', {
+            subjectId: lesson.id,
+            anchorAt: lesson.startsAt,
+            recipients: [{ actorId: ownerId, role: 'sales_owner', locale: 'ar' }],
+            variables: { startsAt: lesson.startsAt.toISOString(), child: lesson.prospect?.displayName ?? '' },
+            subjectType: 'trial_lesson',
+            refs: { lessonId: lesson.id },
+            skipPast: true,
+          });
+        }
+      }
       await LessonWriter.markRemindersScheduled(this.prisma, lesson.id);
     }
     return due.length;
+  }
+
+  /** The trial's owner when they are still active; else the Sales department's manager; else nobody. */
+  private async trialOwnerOf(organizationId: string, ownerStaffId: string | null): Promise<string | null> {
+    if (ownerStaffId) {
+      const owner = await this.prisma.staff.findFirst({ where: { id: ownerStaffId, organizationId, isActive: true, leftAt: null }, select: { id: true } });
+      if (owner) return owner.id;
+    }
+    const sales = await this.prisma.department.findFirst({ where: { organizationId, kind: 'sales' }, select: { managerId: true } });
+    if (!sales?.managerId) return null;
+    const manager = await this.prisma.staff.findFirst({ where: { id: sales.managerId, organizationId, isActive: true, leftAt: null }, select: { id: true } });
+    return manager?.id ?? null;
   }
 
   /**

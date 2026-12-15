@@ -40,6 +40,7 @@ import { ReminderService } from './notifications/reminder.service';
 import { TemplateService } from './notifications/template.service';
 import { QuietHoursService } from './notifications/quiet-hours.service';
 import { NotificationPipeline } from './notifications/notification-pipeline.service';
+import { LessonNotices } from './notifications/lesson-notices.service';
 import { NotificationInboxService } from './notifications/notification-inbox.service';
 import { selectPushProvider } from './notifications/push.provider.selector';
 import { RealtimeGateway } from './realtime/realtime.gateway';
@@ -139,6 +140,7 @@ import { SeatController } from './seats/seat.controller';
     TemplateService,
     QuietHoursService,
     NotificationPipeline,
+    LessonNotices,
     NotificationInboxService,
     TypingService,
     PresenceService,
@@ -183,6 +185,7 @@ import { SeatController } from './seats/seat.controller';
     NotificationService,
     ReminderService,
     NotificationPipeline,
+    LessonNotices,
     OutboxWorker,
     RealtimeRelay,
     // PD-17: the Parent and Student Profiles show and (for a parent) change photos.
