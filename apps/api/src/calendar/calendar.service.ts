@@ -437,9 +437,10 @@ export class CalendarService {
    * "Find a free teacher": who can take a new weekly lesson at `start` for `minutes` on every one of the chosen
    * `weekdays`, for each of the next `weeks` occurrences. Free is the calendar's own definition
    * (chat.calendar_capacity): inside the working hours (shift, or availability for hourly and unset teachers)
-   * and no lesson (active, trial or paused), leave or day off over any of it. One statement.
+   * and no lesson (active, trial or paused) over any of it. Leave and days off do NOT count against a teacher (owner,
+   * 2026-12-15: a leave day is a marker, never a block): the teacher is listed, with `leaveDates` for the note. One statement.
    * Teachers free on all of the days come first; those free on only some follow (free every week on some days, or
-   * free on at least half of the occurrences, e.g. one week of leave in the way).
+   * free on at least half of the occurrences, e.g. one week of booked time in the way).
    */
   async findFree(actorId: string, query: Query) {
     const { actor, scope } = await this.requireScope(actorId);
@@ -467,7 +468,7 @@ export class CalendarService {
     const teacherIds = scope.kind === 'teachers' ? [...scope.teacherIds] : null;
     if (teacherIds !== null && teacherIds.length === 0) return { zone, start, minutes, weeks, weekdays: days, occurrences: {}, teachers: [] };
 
-    type Row = { teacher_id: string; name: string; category: string; day: string; wd: number; ok: boolean };
+    type Row = { teacher_id: string; name: string; category: string; day: string; wd: number; ok: boolean; on_leave: boolean };
     const rows = await this.prisma.$queryRaw<Row[]>`
       WITH occ AS (
         SELECT d::date AS day, extract(isodow FROM d)::int AS wd,
@@ -487,7 +488,8 @@ export class CalendarService {
              tstzmultirange(tstzrange(
                (o.day + ${start}::time) AT TIME ZONE ${zone},
                ((o.day + ${start}::time) + make_interval(mins => ${minutes}::int)) AT TIME ZONE ${zone}
-             )) <@ (c.empty + c.free) AS ok
+             )) <@ (c.empty + c.free + ((c.leave * (c.shift + c.work)) - c.booked - c.paused)) AS ok,
+             NOT isempty(c.leave) AS on_leave
         FROM cap c
         JOIN occ_n o ON o.day = c.day
         JOIN chat.teacher te ON te.id = c.teacher_id
@@ -522,9 +524,11 @@ export class CalendarService {
           total,
           freeWeekdays,
           busyDates: t.rows.filter((r) => !r.ok).map((r) => r.day),
+          // A note beside the teacher, never a reason to hide them: the searched dates they are on leave.
+          leaveDates: t.rows.filter((r) => r.on_leave).map((r) => r.day),
         };
       })
-      // Free on every week of some chosen day, or free on at least half the occurrences (one week of leave in the way).
+      // Free on every week of some chosen day, or free on at least half the occurrences (one booked week in the way).
       .filter((t) => t.freeWeekdays.length > 0 || (t.freeCount > 0 && t.freeCount * 2 >= total))
       .sort((a, b) => Number(b.freeAll) - Number(a.freeAll) || b.freeWeekdays.length - a.freeWeekdays.length || a.name.localeCompare(b.name));
     return { zone, start, minutes, weeks, weekdays: days, occurrences, teachers };

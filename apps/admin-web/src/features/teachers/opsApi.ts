@@ -107,6 +107,8 @@ export interface MoveSlots {
   timezone: string
   familyTimeZone?: string | null
   slots: string[]
+  /** Offered starts on a leave day: a note, the time stays pickable. */
+  leaveSlots?: string[]
   locked: Locked
   refusal: MoveRefusal | null
   familyMovesLeft: number | null
@@ -134,6 +136,8 @@ export interface FreeSlots {
   /** The family's own zone, when known: each time is also shown on its clock. */
   familyTimeZone?: string | null
   slots: string[]
+  /** The offered starts that fall on a day the teacher is on leave: a note, the time stays pickable. */
+  leaveSlots?: string[]
   locked?: Locked
   reason?: NoTimesReason | null
   /** The next real free times beyond the booking window (ISO), when the teacher is booked up. */
@@ -145,12 +149,14 @@ export interface TeacherCandidate {
   name: string
   isActive: boolean
   away: null | { kind: 'leave' | 'suspended'; until: string }
+  /** Coming leave / day-off dates (YYYY-MM-DD): a note beside the name, never a reason to grey it out. Optional: older servers omit it. */
+  leaveDates?: string[]
   /** PD-43: still being set up -- a warning, never a reason to grey out. Optional: older servers omit it. */
   readiness?: TeacherReadiness | null
 }
 
 export interface TransferPreview {
-  toTeacher: { id: string; name: string; away: TeacherCandidate['away'] }
+  toTeacher: { id: string; name: string; away: TeacherCandidate['away']; leaveDates?: string[] }
   locked: Locked
   /** The conversation route only; more than one means the client must say which teacher is replaced. */
   groupTeachers?: Array<{ id: string; name: string }>

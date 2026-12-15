@@ -11,7 +11,7 @@ import { CATEGORY_LABEL, S, WEEKDAYS, dayLabel, joinList, useScheduleText } from
 /**
  * "Find a free teacher": the days, a start time and a lesson length in, the teachers who can take that weekly
  * lesson out. Free is the server's own definition (GET /calendar/find-free: inside the working hours, and no
- * lesson, pause, leave or day off over any of it) on every chosen day for each of the next four weeks. Teachers
+ * lesson or pause over any of it; leave is only noted) on every chosen day for each of the next four weeks. Teachers
  * free on all the days come first; those free on only some are listed after, with the days they are free.
  */
 
@@ -124,6 +124,11 @@ function FindResults({ data, onPick }: { data: FindFreeResult; onPick: () => voi
             {t.freeWeekdays.length > 0 ? `${dayNames(t.freeWeekdays)} · ${slot}` : `${slot} · ${tx(S.findMost, { n: String(t.freeCount), total: String(t.total) })}`}
           </span>
           {!t.freeAll && <span className="sc-find__busy">{tx(S.findBusy, { days: busy })}</span>}
+          {(t.leaveDates?.length ?? 0) > 0 && (
+            <span className="sc-find__busy" data-testid="leave-note">
+              {tx(S.findLeave, { days: joinList(t.leaveDates!.map((d) => dayLabel(d, locale, { day: 'numeric', month: 'short' })), locale) })}
+            </span>
+          )}
         </div>
         <Link className="btn btn--sm" to={`/schedule?view=week&date=${freeDay}&teacherIds=${encodeURIComponent(t.id)}`} onClick={onPick}>
           {tx(S.findOpen)}

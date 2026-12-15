@@ -254,6 +254,9 @@ export const O = {
     ar: 'تبقى الحصص السابقة وتقاريرها مع المعلم الحالي. تنتقل الحصص القادمة والمواعيد الأسبوعية إلى المعلم الجديد دفعة واحدة.',
   },
   currentTeacher: { en: 'Current teacher', ar: 'المعلم الحالي' },
+  leaveDayNote: { en: 'The teacher is on leave this day.', ar: 'المعلم في إجازة هذا اليوم.' },
+  leaveOnDates: { en: 'leave on {dates}', ar: 'إجازة في {dates}' },
+  leaveOnDatesNote: { en: 'The teacher is on leave on {dates}. This does not stop the move.', ar: 'المعلم في إجازة في {dates}. هذا لا يمنع النقل.' },
   onLeaveUntil: { en: 'on leave until {date}', ar: 'في إجازة حتى {date}' },
   suspendedUntil: { en: 'suspended until {date}', ar: 'موقوف حتى {date}' },
   inactiveTeacher: { en: 'inactive', ar: 'غير نشط' },
@@ -359,6 +362,12 @@ export function describeOpsError(error: unknown, locale: 'ar' | 'en'): string {
  * A calendar day the server sends as YYYY-MM-DD, in the reader's language. Read
  * as UTC so no reader's time zone can move it to the day before.
  */
+/** A few leave dates for a note: the first four, then "…". */
+export function leaveList(days: string[], locale: 'ar' | 'en'): string {
+  const shown = days.slice(0, 4).map((d) => formatDay(d, locale))
+  return days.length > 4 ? `${shown.join(locale === 'ar' ? '، ' : ', ')}…` : shown.join(locale === 'ar' ? '، ' : ', ')
+}
+
 export function formatDay(day: string, locale: 'ar' | 'en'): string {
   const d = new Date(`${day}T00:00:00Z`)
   if (Number.isNaN(d.getTime())) return day
