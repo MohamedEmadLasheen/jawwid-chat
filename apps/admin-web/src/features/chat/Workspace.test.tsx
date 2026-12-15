@@ -861,7 +861,7 @@ describe('the message box', () => {
     stubApi([conv('c1')])
     renderChat('/chat/c1')
     expect(await screen.findByLabelText('Message')).toHaveAttribute('dir', 'ltr')
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send (Enter)')
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send (Ctrl+Enter)')
   })
 })
 

@@ -67,7 +67,7 @@ export function ChatComposer({
   onSend: (input: ComposerSend) => void
   /** PD-61: the supervisor this viewer may choose to be shown as (management and supervisors); null = no choice. */
   speakAsName?: string | null
-  /** Editing one of the viewer's messages: the box holds its text, Enter saves. */
+  /** Editing one of the viewer's messages: the box holds its text, Ctrl/Cmd+Enter saves. */
   editing?: EditTarget | null
   onSaveEdit?: (body: string) => void
   onCancelEdit?: () => void
@@ -532,7 +532,8 @@ export function ChatComposer({
               setDismissed(body)
               return
             }
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            // Enter is a new line (the browser's default). Only Ctrl/Cmd+Enter sends, and never mid-IME.
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
               e.preventDefault()
               submit()
             }
