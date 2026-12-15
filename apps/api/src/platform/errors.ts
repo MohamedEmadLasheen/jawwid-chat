@@ -182,6 +182,16 @@ export enum CommErrorCode {
   /** The caller already holds the maximum of saved segments / templates (409). */
   ANNOUNCEMENT_SAVED_LIMIT = 'COMM.ANNOUNCEMENT_SAVED_LIMIT',
 
+  // --- PD-74 occasions (birthdays and join anniversaries) ---
+  /** Not the super admin or a manager (403). */
+  OCCASION_FORBIDDEN = 'COMM.OCCASION_FORBIDDEN',
+  /** A date, a switch or a kind is malformed (400). */
+  OCCASION_INVALID = 'COMM.OCCASION_INVALID',
+  /** No such person or family in the caller's organization (404). */
+  OCCASION_NOT_FOUND = 'COMM.OCCASION_NOT_FOUND',
+  /** A student's birth date lives in the student's details (enrolment); it is edited there (409). */
+  OCCASION_BIRTH_IN_ENROLMENT = 'COMM.OCCASION_BIRTH_IN_ENROLMENT',
+
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
   ADMIN_INSPECTION_DENIED = 'COMM.ADMIN_INSPECTION_DENIED',
