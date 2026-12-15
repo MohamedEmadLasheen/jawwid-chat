@@ -61,7 +61,63 @@ export const O = {
   joinedError: { en: 'Choose a valid day.', ar: 'اختر يومًا صحيحًا.' },
   failed: { en: 'Could not save. Try again.', ar: 'تعذّر الحفظ. حاول مرة أخرى.' },
   notFound: { en: 'This person is no longer in the list.', ar: 'هذا الشخص لم يعد في القائمة.' },
+
+  // greetings section
+  gTitle: { en: 'Greetings', ar: 'التهنئات' },
+  gIntro: {
+    en: 'Each person is greeted in their own morning, at their local time. You can switch a person or a family off in the list below.',
+    ar: 'تصل التهنئة لكل شخص في صباحه حسب توقيته المحلي. يمكنك إيقاف التهنئة لشخص أو لعائلة من القائمة أدناه.',
+  },
+  gSwitch: { en: 'Automatic greetings', ar: 'التهنئة التلقائية' },
+  gStateOn: { en: 'On', ar: 'مفعّلة' },
+  gStateOff: { en: 'Off', ar: 'متوقفة' },
+  gOffNote: {
+    en: 'Nothing is being sent until you turn this on.',
+    ar: 'لا يُرسل شيء إلى أن تفعّل هذا الخيار.',
+  },
+  gReadOnly: {
+    en: 'Only the super admin can change the switch or the texts. You can read them here.',
+    ar: 'المدير العام وحده يستطيع تغيير المفتاح أو النصوص. يمكنك الاطلاع عليها هنا.',
+  },
+  gConfirmTitle: { en: 'Turn on automatic greetings?', ar: 'تفعيل التهنئة التلقائية؟' },
+  gConfirmBody: {
+    en: 'Greetings will go out every morning, at each person’s local time, to everyone who is not switched off.',
+    ar: 'ستُرسل التهنئات كل صباح في التوقيت المحلي لكل شخص، لكل من لم تُوقف تهنئته.',
+  },
+  gConfirmYes: { en: 'Turn on', ar: 'تفعيل' },
+  gTexts: { en: 'Greeting texts', ar: 'نصوص التهنئة' },
+  gBirthday: { en: 'Birthday', ar: 'عيد الميلاد' },
+  gAnniversary: { en: 'Anniversary', ar: 'ذكرى الانضمام' },
+  gArabic: { en: 'Arabic', ar: 'العربية' },
+  gEnglish: { en: 'English', ar: 'الإنجليزية' },
+  gFieldTitle: { en: 'Title', ar: 'العنوان' },
+  gFieldBody: { en: 'Message', ar: 'الرسالة' },
+  gPlaceholders: { en: 'Tap to insert:', ar: 'اضغط للإدراج:' },
+  gInsert: { en: 'Insert {placeholder}', ar: 'إدراج {placeholder}' },
+  gPreview: { en: 'Preview', ar: 'معاينة' },
+  gVersion: { en: 'Version {n}', ar: 'الإصدار {n}' },
+  gSaved: { en: 'Saved.', ar: 'تم الحفظ.' },
+  gLoadFailed: { en: 'Could not load the greetings settings.', ar: 'تعذّر تحميل إعدادات التهنئة.' },
+  gExpand: { en: 'Show', ar: 'عرض' },
+  gCollapse: { en: 'Hide', ar: 'إخفاء' },
+  gSaveFor: { en: 'Save {which}', ar: 'حفظ {which}' },
 } satisfies Record<string, Bilingual>
+
+export const TEMPLATE_LABEL: Record<string, Bilingual> = {
+  occasion_birthday: { en: 'Birthday', ar: 'عيد الميلاد' },
+  occasion_anniversary: { en: 'Anniversary', ar: 'ذكرى الانضمام' },
+}
+
+/** Sample values for the live preview. The academy's Arabic name carries its diacritics. */
+export const SAMPLE: Record<'ar' | 'en', Record<string, string>> = {
+  ar: { name: 'أحمد', sender: 'جَوِّد', duration: 'سنة كاملة', years: '1' },
+  en: { name: 'Sam', sender: 'Jawwid', duration: 'a full year', years: '1' },
+}
+
+export function fillPlaceholders(text: string, locale: 'ar' | 'en'): string {
+  const v = SAMPLE[locale]
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
+}
 
 export const KIND_ONE: Record<OccasionKind, Bilingual> = {
   staff: { en: 'Staff', ar: 'موظف' },
