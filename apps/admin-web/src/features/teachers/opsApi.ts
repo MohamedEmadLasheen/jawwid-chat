@@ -195,6 +195,8 @@ export interface Roster {
     name: string
     family: { id: string; displayName: string }
     teacherId: string | null
+    /** Whether this viewer may change the student's lesson times (the server refuses anyone else all the same). */
+    canEdit?: boolean
     slots: WeeklySlot[]
     suspension: { id: string; kind: 'temporary' | 'permanent'; returnOn: string | null } | null
   }>

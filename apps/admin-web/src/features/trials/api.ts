@@ -180,6 +180,7 @@ export const trialsApi = {
   /** The teacher's day-by-day times for a trial: every start, free or closed (by a lesson only), and the lessons that close them. */
   slots: (teacherId: string, durationMinutes: number, from?: string, days = 14) =>
     api.get<TrialSlotsDto>('/trials/slots', { teacherId, durationMinutes: String(durationMinutes), days: String(days), ...(from ? { from } : {}) }),
+  get: (trialId: string) => api.get<TrialDto>(`/trials/${id(trialId)}`),
   list: (query: { from?: string; to?: string; teacherId?: string } = {}) => api.get<{ trials: TrialDto[] }>('/trials', query),
   /** PD-45: `location` is optional at booking; it only pre-fills Sales' subscription form. */
   book: (body: { students: Array<{ name: string; level?: string; note?: string }>; teacherId: string; startsAt: string; durationMinutes: number; location?: LocationInput }) =>

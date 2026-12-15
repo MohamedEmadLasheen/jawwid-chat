@@ -95,11 +95,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/auth/signup/verify` | public | `platform/auth/parent-signup.controller.ts#ParentSignupController.verify` |
 | GET | `/api/v1/billing/settings` | billing.view | `billing/payments.controller.ts#PaymentsController.settings` |
 | POST | `/api/v1/billing/settings` | billing.verify | `billing/payments.controller.ts#PaymentsController.setSettings` |
-| GET | `/api/v1/calendar` | schedule.view | `calendar/calendar.controller.ts#CalendarController.window` |
-| GET | `/api/v1/calendar/find-free` | schedule.view | `calendar/calendar.controller.ts#CalendarController.findFree` |
+| GET | `/api/v1/calendar` | self-service | `calendar/calendar.controller.ts#CalendarController.window` |
+| GET | `/api/v1/calendar/find-free` | self-service | `calendar/calendar.controller.ts#CalendarController.findFree` |
 | GET | `/api/v1/calendar/options` | self-service | `calendar/calendar.controller.ts#CalendarController.options` |
-| GET | `/api/v1/calendar/stats` | schedule.view | `calendar/calendar.controller.ts#CalendarController.stats` |
-| GET | `/api/v1/calendar/summary` | schedule.view | `calendar/calendar.controller.ts#CalendarController.summary` |
+| GET | `/api/v1/calendar/stats` | self-service | `calendar/calendar.controller.ts#CalendarController.stats` |
+| GET | `/api/v1/calendar/summary` | self-service | `calendar/calendar.controller.ts#CalendarController.summary` |
 | POST | `/api/v1/calls` | calls.use | `communication/api/call.controller.ts#CallController.start` |
 | POST | `/api/v1/calls/:id/accept` | calls.use | `communication/api/call.controller.ts#CallController.accept` |
 | POST | `/api/v1/calls/:id/decline` | calls.use | `communication/api/call.controller.ts#CallController.decline` |
@@ -314,7 +314,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/blocked/:id/schedule` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.scheduleBlocked` |
 | GET | `/api/v1/lessons/blocked/:id/slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.blockedSlots` |
 | GET | `/api/v1/lessons/needs-action` | lessons.view | `lessons/lesson.controller.ts#LessonController.needsAction` |
-| GET | `/api/v1/lessons/roster` | lessons.view | `lessons/scheduling.controller.ts#SchedulingController.roster` |
+| GET | `/api/v1/lessons/roster` | self-service | `lessons/scheduling.controller.ts#SchedulingController.roster` |
 | POST | `/api/v1/livekit/webhook` | public | `communication/api/livekit-webhook.controller.ts#LiveKitWebhookController.webhook` |
 | GET | `/api/v1/materials/admin/access` | self-service | `materials/materials.controller.ts#MaterialsController.access` |
 | POST | `/api/v1/materials/admin/import` | materials.manage | `materials/materials.controller.ts#MaterialsController.import` |
@@ -613,7 +613,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teachers/:id/supervision` | teacher_files.supervise | `lessons/lifecycle.controller.ts#LifecycleController.addEntry` |
 | GET | `/api/v1/teachers/:id/supervision-chat` | supervision.chats | `lessons/lifecycle.controller.ts#LifecycleController.supervisionChat` |
 | POST | `/api/v1/teachers/:id/testimonials` | teacher_supervision.record | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.recordTestimonial` |
-| GET | `/api/v1/teachers/:id/work-pattern` | schedule.view | `calendar/calendar.controller.ts#CalendarController.pattern` |
+| GET | `/api/v1/teachers/:id/work-pattern` | self-service | `calendar/calendar.controller.ts#CalendarController.pattern` |
 | POST | `/api/v1/teachers/:id/work-pattern` | schedule.manage | `calendar/calendar.controller.ts#CalendarController.setPattern` |
 | GET | `/api/v1/teachers/:teacherId/evaluations` | teacher_files.view | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.forTeacher` |
 | POST | `/api/v1/teachers/:teacherId/evaluations` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.evaluate` |

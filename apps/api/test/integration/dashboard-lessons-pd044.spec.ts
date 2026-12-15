@@ -133,11 +133,17 @@ async function openRuling(lessonId: string) {
  * are: lessons whose outcome the viewer may see (not anonymous), not moved,
  * not paused.
  */
-async function calendarToday(actorId: string): Promise<Record<(typeof TODAY_KEYS)[number], number>> {
+async function calendarToday(actorId: string, mine = false): Promise<Record<(typeof TODAY_KEYS)[number], number>> {
+  // `mine`: the Schedule page an Operations supervisor starts on -- their own students (the whole calendar is open to them
+  // since 2026-12-15; the tile still counts their own, as the page's starting view does).
   const view = await calendar.calendar(actorId, { from: await day(0), to: await day(1) });
+  const own = mine
+    ? new Set((await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(`select learner_id::text as id from chat.learner_supervision where supervisor_id = $1::uuid`, actorId)).map((r) => r.id))
+    : null;
   const now = Date.now();
   const out = Object.fromEntries(TODAY_KEYS.map((k) => [k, 0])) as Record<(typeof TODAY_KEYS)[number], number>;
   for (const l of view.lessons as Array<{ anonymous?: boolean; outcome?: string | null; status: string; startsAt: string }>) {
+    if (own && !own.has((l as { learner?: { id: string } }).learner?.id ?? '')) continue;
     if (l.anonymous || l.status === 'moved' || l.status === 'paused') continue;
     const o = l.outcome ?? null;
     if (o === null) out[Date.parse(l.startsAt) > now ? 'lessons.today_upcoming' : 'lessons.today_unreported'] += 1;
@@ -150,9 +156,9 @@ async function calendarToday(actorId: string): Promise<Record<(typeof TODAY_KEYS
 }
 
 /** Every tile against the pages it links to; the outcome queue only where it applies. */
-async function expectParity(actorId: string, queue: boolean) {
+async function expectParity(actorId: string, queue: boolean, mine = false) {
   const tiles = await calendar.dashboardCounts(actorId);
-  const page = await calendarToday(actorId);
+  const page = await calendarToday(actorId, mine);
   for (const k of TODAY_KEYS) expect({ actorId, k, n: tileOf(tiles, k)?.count }).toEqual({ actorId, k, n: page[k] });
   if (queue) {
     const q = await lessons.needsAction(actorId);
@@ -240,15 +246,15 @@ describe('GET /dashboard/lessons -- today and the outcome queue', () => {
 
   it('equals the Schedule page and the Needs action queue for every persona', async () => {
     // [persona, gets the outcome queue]
-    const personas: Array<[string, boolean]> = [
+    const personas: Array<[string, boolean, boolean?]> = [
       [tmgr, true], // the Teachers Manager: academy, and the queue
       [tsup, true], // a Teachers supervisor: department-wide with the switch off
       [s.managerId, false], // the Operations Manager: academy, no queue
-      [s.ownerId, false], // an Operations supervisor: their own children named
+      [s.ownerId, false, true], // an Operations supervisor: their own children (the page's starting view)
       [sa, true],
       [sa2, true],
     ];
-    for (const [p, queue] of personas) await expectParity(p, queue);
+    for (const [p, queue, mine] of personas) await expectParity(p, queue, mine);
 
     // Outcome-based tiles do not depend on the hour.
     const t = await calendar.dashboardCounts(tmgr);
@@ -274,8 +280,8 @@ describe('GET /dashboard/lessons -- today and the outcome queue', () => {
   it('counts for an Operations supervisor only the lessons the Schedule names to them', async () => {
     const own = await calendar.dashboardCounts(s.ownerId);
     const other = await calendar.dashboardCounts(s.otherAdminId);
-    await expectParity(s.ownerId, false);
-    await expectParity(s.otherAdminId, false);
+    await expectParity(s.ownerId, false, true);
+    await expectParity(s.otherAdminId, false, true);
     const total = (tiles: DashboardTile[]) => TODAY_KEYS.reduce((n, k) => n + (tileOf(tiles, k)?.count ?? 0), 0);
     // admin_b names only learner_n's lesson; admin_a names learner_l's six
     // (the paused one is in no tile) and learner_m's one, never learner_n's.

@@ -59,6 +59,8 @@ interface LessonBase {
   colorKey: string | null
   matches: boolean
   outsideShift: boolean
+  /** Whether THIS viewer may change the lesson (a trial: move or cancel it). Everyone else reads it only. */
+  canEdit?: boolean
 }
 
 /** A lesson the viewer may name -- or, for an Operations supervisor, another supervisor's child: time and color only. */

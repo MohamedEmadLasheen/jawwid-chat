@@ -299,7 +299,7 @@ describe('6. reminders', () => {
 });
 
 describe('7. the roster the Schedules tab reads', () => {
-  it('gives the Teachers department every teacher (with zone) and learner (with regular times); nobody else', async () => {
+  it('gives the Teachers department every teacher (with zone) and learner (with regular times); every other staff member reads it, a teacher does not', async () => {
     await openAllWeek();
     const wd = await weekdayIn(2);
     await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '18:00', durationMinutes: 30 }] });
@@ -310,7 +310,9 @@ describe('7. the roster the Schedules tab reads', () => {
     const l = r.learners.find((x) => x.id === s.learnerId)!;
     expect(l).toMatchObject({ teacherId: s.teacherId, suspension: null, slots: [{ weekday: wd, start: '18:00', durationMinutes: 30 }] });
     expect(l.family.id).toBe(s.familyId);
-    expect(await code(scheduling.roster(s.ownerId))).toBe(CommErrorCode.LESSON_DENIED);
+    // Every staff member reads it (the calendar's Students view is open to all); only editors get canEdit.
+    expect((await scheduling.roster(s.ownerId)).learners.find((x) => x.id === s.learnerId)?.canEdit).toBe(true);
+    expect((await scheduling.roster(s.otherAdminId)).learners.find((x) => x.id === s.learnerId)?.canEdit).toBe(false);
     expect(await code(scheduling.roster(s.teacherId))).toBe(CommErrorCode.LESSON_DENIED);
   });
 });

@@ -30,28 +30,28 @@ export class CalendarController {
   }
 
   /** Day and week views: teachers, their shift / working hours / leave / empty time per day, lessons. */
-  @Requires('schedule.view')
+  @SelfService()
   @Get('calendar')
   window(@ActorId() actorId: string, @Query() query: Q) {
     return this.calendar.calendar(actorId, query);
   }
 
   /** Month view: per teacher and day, minutes and counts only. */
-  @Requires('schedule.view')
+  @SelfService()
   @Get('calendar/summary')
   summary(@ActorId() actorId: string, @Query() query: Q) {
     return this.calendar.summary(actorId, query);
   }
 
   /** Find a free teacher: free at one start time for a lesson length on every chosen weekday, for the next weeks. */
-  @Requires('schedule.view')
+  @SelfService()
   @Get('calendar/find-free')
   findFree(@ActorId() actorId: string, @Query() query: Q) {
     return this.calendar.findFree(actorId, query);
   }
 
   /** The stats bar, from the same query as the calendar. */
-  @Requires('schedule.view')
+  @SelfService()
   @Get('calendar/stats')
   stats(@ActorId() actorId: string, @Query() query: Q) {
     return this.calendar.stats(actorId, query);
@@ -64,7 +64,7 @@ export class CalendarController {
     return this.calendar.mine(actorId, query);
   }
 
-  @Requires('schedule.view')
+  @SelfService()
   @Get('teachers/:id/work-pattern')
   pattern(@ActorId() actorId: string, @Param('id') id: string) {
     return this.patterns.pattern(actorId, id);

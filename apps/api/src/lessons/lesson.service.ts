@@ -1650,6 +1650,31 @@ export class LessonService {
     return rows[0]?.ok === true;
   }
 
+  /**
+   * Who may CHANGE a lesson, for a viewer who may SEE it (owner, 2026-12-15): the super admin, the Operations Manager and a
+   * backup supervisor any child's lesson times; an Operations supervisor her own children's; the Teachers department the
+   * children of the teachers in its scope. A trial is the trial desk's (Sales, Operations, the super admin) or the Teachers
+   * department's for a teacher in its scope -- the standing TrialService decides with. Everyone else reads only.
+   */
+  async timesEditor(actor: Actor): Promise<(l: { kind?: string; teacherId: string | null; learnerId: string | null }) => boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return () => false;
+    const superAdmin = actor.staffRole === StaffRole.SUPER_ADMIN;
+    const [teachers, anyChild, own, sales, operations] = await Promise.all([
+      this.teachersFacts(actor),
+      this.changesAnyChildsTimes(actor),
+      this.supervisedLearnerIds(actor, new Date()),
+      this.inDepartment(actor, 'sales'),
+      this.inDepartment(actor, 'operations'),
+    ]);
+    const ownSet = new Set(own);
+    const trialDesk = superAdmin || sales || operations;
+    return (l) => {
+      const department = teachers.department && scopeCovers(teachers.scope, l.teacherId);
+      if (l.kind === 'trial') return trialDesk || department;
+      return superAdmin || anyChild || department || (l.learnerId !== null && ownSet.has(l.learnerId));
+    };
+  }
+
   async requireManager(actor: Actor) {
     const d = this.authz.canManageLessons(actor, actor.organizationId ?? '', { teachersDepartment: await this.isManager(actor) });
     if (!d.allowed) throw new CommError(CommErrorCode.LESSON_DENIED, d.reason);

@@ -136,12 +136,13 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
     // tasks given to them, as every staff member has.
     // Educational materials: a designated Content author is a specialist, on the server's word.
-    return ['certificates', 'tasks', 'materials']
+    // The Academy calendar is every staff member's to open (owner, 2026-12-15), read-only unless the server says otherwise.
+    return ['certificates', 'tasks', 'materials', 'schedule']
   }
   if (isDepartment(role)) {
     // Departments get tasks — they may not open family records — and, PD-21
     // (owner decision: every staff role), account administration.
-    return ['tasks', 'accounts']
+    return ['tasks', 'accounts', 'schedule']
   }
   return []
 }
