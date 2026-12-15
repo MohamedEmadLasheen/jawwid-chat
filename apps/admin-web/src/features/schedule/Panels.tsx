@@ -11,6 +11,7 @@ import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
 import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
 import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
+import { PauseStudentDialog, ReturnNowDialog } from './PauseActions'
 import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
@@ -287,12 +288,17 @@ export function LessonDetails({
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
-  const [editing, setEditing] = useState<'move' | 'weekly' | null>(null)
+  const [editing, setEditing] = useState<'move' | 'weekly' | 'pause' | 'return' | null>(null)
   // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers
   // department for its teachers' children, a supervisor for their own), and audits every change.
   const open = !lesson.anonymous && !lesson.outcome && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
   const canMove = !!student && open && lesson.kind !== 'trial'
   const canWeekly = !!student && lesson.kind === 'regular' && lesson.status !== 'moved'
+  // Pause the student on an open, unpaused lesson; end a running pause from one of its paused lessons. Same rules and audit as the desk's.
+  const canPause = !!student && !lesson.anonymous && !lesson.pause && lesson.status !== 'paused' && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  const pauseId = !lesson.anonymous && lesson.pause?.active ? lesson.pause.id : null
+  if (editing === 'pause' && student) return <PauseStudentDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'return' && student && pauseId) return <ReturnNowDialog pauseId={pauseId} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
   if (editing === 'move' && student) return <MoveOneLessonDialog lessonId={lesson.id} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
   if (editing === 'weekly' && student) return <WeeklyChangeDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
   return (
@@ -304,6 +310,8 @@ export function LessonDetails({
         <>
           {canMove && <button type="button" className="btn btn--sm" onClick={() => setEditing('move')}>{tx(S.moveThisLesson)}</button>}
           {canWeekly && <button type="button" className="btn btn--sm" onClick={() => setEditing('weekly')}>{tx(S.changeWeekly)}</button>}
+          {canPause && <button type="button" className="btn btn--sm" onClick={() => setEditing('pause')}>{tx(S.pauseStudent)}</button>}
+          {student && pauseId && <button type="button" className="btn btn--sm" onClick={() => setEditing('return')}>{tx(S.returnNow)}</button>}
           {/* One primary: the desk where a substitute is arranged when the lesson needs one, else the student. */}
           {student && (
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>

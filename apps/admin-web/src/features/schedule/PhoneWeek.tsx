@@ -4,7 +4,7 @@ import type { CalendarLesson, CalendarWindow } from './api'
 import { S, WEEKDAYS, dayLabel, lessonsCount, useScheduleText } from './copy'
 import { dayOfLesson } from './issues'
 import { swatchClass } from './palette'
-import { clockShort, lessonLabel, lessonName } from './Timeline'
+import { backLabel, clockShort, lessonLabel, lessonName } from './Timeline'
 import { daysOf, isoWeekday } from './viewState'
 
 /** A day with more lessons than this shows the first ones and a button for the rest. */
@@ -98,6 +98,7 @@ export function PhoneWeek({ data, today, onLesson }: { data: CalendarWindow; tod
                   >
                     <span className="sc-chip__time">{clockShort(l.startsAt)}</span>
                     <bdi className="sc-pw__who">{lessonName(l, tx)}</bdi>
+                    {backLabel(l, tx, locale) && <span className="sc-chip__back">{backLabel(l, tx, locale)}</span>}
                     {data.teachers.length > 1 && <bdi className="sc-pw__teacher">{teacherOf.get(l.teacherId) ?? ''}</bdi>}
                   </button>
                 </li>

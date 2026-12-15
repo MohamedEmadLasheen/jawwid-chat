@@ -924,3 +924,8 @@ button.sc-heat--off { cursor: pointer; }
 /* The phone's scroller has no top padding of its own: a sticky bar then sits flush at its top, with nothing scrolling past above it. */
 .sc-page--narrow { padding-block-start: 0; }
 .sc-page--narrow > .page__inner { padding-block-start: 18px; }
+
+/* "Back 22 Dec" on a paused lesson: the return day, said on the lesson itself. */
+.sc-chip__back, .sc-lesson__back { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0.9; }
+.sc-lesson__back { display: block; line-height: 1.2; }
+.sc-pw__row .sc-chip__back { margin-inline-start: auto; }
