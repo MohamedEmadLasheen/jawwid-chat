@@ -25,6 +25,8 @@ import { useCarriedOver } from '@/features/intake/hooks'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
+import { PauseStudentDialog, ReturnNowDialog, useActivePause } from '@/features/schedule/PauseActions'
+import { S as SCHED, dayLabel, useScheduleText } from '@/features/schedule/copy'
 import { StudentDatesDialog } from './StudentDatesDialog'
 import './profiles.css'
 
