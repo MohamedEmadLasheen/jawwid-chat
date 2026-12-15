@@ -163,3 +163,14 @@ export function useCancelTrialRequest(trialId: string) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: paymentKeys.trial(trialId) }),
   })
 }
+
+/** The "Period to" a payment link form suggests; idle until the child, the lessons and the start are all set. */
+export function usePeriodEndSuggestion(familyId: string, learnerId: string, from: string, lessons: number | null) {
+  const ready = learnerId !== '' && from !== '' && lessons !== null
+  return useQuery({
+    queryKey: ['payments', 'period-end', familyId, learnerId, from, lessons],
+    queryFn: () => paymentsApi.periodEnd(familyId, learnerId, from, lessons as number),
+    enabled: ready,
+    staleTime: 0,
+  })
+}
