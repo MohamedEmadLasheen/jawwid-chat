@@ -332,11 +332,12 @@ describe('B. the journey, from every entry point', () => {
     // Before it starts: nobody can report or decide it.
     expect(await code(trials.attendance(s.teacherId, t.id, { attended: true, covered: 'x' }))).toBe(CommErrorCode.LESSON_STATE);
     expect(await code(trials.outcome(salesId, t.id, { result: 'no_show' }))).toBe(CommErrorCode.LESSON_STATE);
-    // The teacher's reminder is scheduled for the trial (in Arabic, to the teacher only: a prospect has no account).
+    // The reminders scheduled for the trial: the teacher's and (PD-72 phase 5) the salesperson who booked it -- never a parent: a prospect has no account.
     expect(await scheduling.scheduleDueReminders()).toBe(1);
     const reminders = await g.prisma.notification.findMany({ where: { dedupeKey: { contains: `:${t.id}:` } } });
     expect(reminders.length).toBeGreaterThan(0);
-    expect(new Set(reminders.map((r) => r.recipientId))).toEqual(new Set([s.teacherId]));
+    expect(new Set(reminders.map((r) => r.recipientId))).toEqual(new Set([s.teacherId, salesId]));
+    expect(reminders.filter((r) => r.recipientId === salesId).every((r) => r.eventType === 'trial_scheduled')).toBe(true);
 
     await startIt(t.id);
     expect((await trials.get(s.teacherId, t.id)).attendance).toBe('awaiting');
