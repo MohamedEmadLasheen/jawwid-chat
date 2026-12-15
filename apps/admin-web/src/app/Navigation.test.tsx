@@ -87,9 +87,9 @@ describe('The navigation registry', () => {
     // Certificates (PD-41) and Lesson audio (PD-48, under More), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // Team (the staff directory, beside Accounts and Users).
-    expect(keys).toHaveLength(37)
+    expect(keys).toHaveLength(38)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key), 'needs-action', 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'team'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key), 'needs-action', 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'team', 'occasions'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
@@ -164,7 +164,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/teachers/needs-action', '/lesson-audio', '/certificates', '/materials'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/team', '/teacher-profiles', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/teachers/needs-action', '/lesson-audio', '/certificates', '/materials'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -188,7 +188,7 @@ describe('People & Organization', () => {
       ['Staff & accounts', ['accounts', 'users', 'team']],
       ['Teachers', ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants']],
       ['Families', ['parents', 'students']],
-      ['Organization', ['teams']],
+      ['Organization', ['teams', 'occasions']],
     ])
     // Money, trials, scheduling and escalations moved out; they are not people management.
     const keys = entriesOf(people).map((e) => e.key)
@@ -503,7 +503,8 @@ describe('The desktop rail', () => {
       'Grants & testimonials',
       'Parents', // PD-17: the families,
       'Students', // PD-60: and their children,
-      'Organization', // PD-8: and the structure, then the menu wraps.
+      'Organization', // PD-8: and the structure,
+      'Occasions', // birthdays and joining days, then the menu wraps.
       'Accounts',
     ]) {
       await userEvent.keyboard('{ArrowDown}')
@@ -689,7 +690,7 @@ describe('The drawer, below desktop width', () => {
     // PD-52: its own heading under People.
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).getByRole('link', { name: 'المنح والشهادات الطيبة' })).toHaveAttribute('href', '/admin/teacher-grants')
-    expect(within(nav).getAllByRole('link')).toHaveLength(37)
+    expect(within(nav).getAllByRole('link')).toHaveLength(38)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {
