@@ -194,15 +194,17 @@ export function NewStudentSetup({
             </strong>
             <span className="rq-note">{tx(NS.codeValid)}</span>
             <ParentCodeCopy code={signup.code} />
-            <button
-              type="button"
-              className="btn btn--sm btn--ghost"
-              disabled={pending}
-              title={tx(NS.invalidateHint)}
-              onClick={() => void signupAction(() => trialsApi.invalidateSignupCode(s.trialId), tx(NS.invalidated))}
-            >
-              {tx(NS.invalidate)}
-            </button>
+            {e.canManageSignup !== false && (
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={pending}
+                title={tx(NS.invalidateHint)}
+                onClick={() => void signupAction(() => trialsApi.invalidateSignupCode(s.trialId), tx(NS.invalidated))}
+              >
+                {tx(NS.invalidate)}
+              </button>
+            )}
           </div>
         )}
         {attempts && attempts.wrong > 0 && (

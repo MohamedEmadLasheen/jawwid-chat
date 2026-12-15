@@ -91,6 +91,10 @@ export class NewStudentEnrolmentService {
     if (!viewer.superAdmin && !viewer.opsManager && !viewer.operations && !viewer.sales) return [];
     const org = actor.organizationId as string;
     const all = viewer.superAdmin || viewer.opsManager;
+    // Sales also sees (and follows up) the families it owns: what the page shows, the tile counts.
+    const salesSees = [...(await this.salesCodeEnrolments(actor, viewer, await this.prisma.studentEnrolment.findMany({
+      where: { organizationId: org, lessonId: { not: null } }, select: { lessonId: true, familyId: true },
+    })))];
     const [r] = await this.prisma.$queryRaw<Array<{ unassigned: number; unassigned_oldest: Date | null; waiting: number; total: number }>>`
       WITH forms AS (
         SELECT f.lesson_id, f.recorded_at
@@ -100,7 +104,7 @@ export class NewStudentEnrolmentService {
          LIMIT ${NEW_STUDENTS_LIMIT}
       ),
       entry AS (
-        SELECT forms.recorded_at, e.lesson_id IS NOT NULL AS enrolled, e.learner_ids,
+        SELECT forms.recorded_at, forms.lesson_id, e.lesson_id IS NOT NULL AS enrolled, e.learner_ids,
                (e.account_id IS NOT NULL AND EXISTS (SELECT 1 FROM chat.account_credential c WHERE c.account_id = e.account_id)) AS signed_up
           FROM forms
           LEFT JOIN chat.student_enrolment e ON e.lesson_id = forms.lesson_id AND e.organization_id = ${org}::uuid
@@ -108,7 +112,7 @@ export class NewStudentEnrolmentService {
       SELECT count(*) FILTER (WHERE NOT enrolled AND (${all}::boolean OR ${viewer.sales}::boolean))::int AS unassigned,
              min(recorded_at) FILTER (WHERE NOT enrolled AND (${all}::boolean OR ${viewer.sales}::boolean)) AS unassigned_oldest,
              count(*) FILTER (WHERE enrolled AND NOT signed_up
-                                AND (${all}::boolean OR learner_ids && ${viewer.supervised}::uuid[]))::int AS waiting,
+                                AND (${all}::boolean OR learner_ids && ${viewer.supervised}::uuid[] OR lesson_id = ANY(${salesSees}::uuid[])))::int AS waiting,
              (SELECT count(*)::int FROM chat.trial_subscription f
                WHERE f.organization_id = ${org}::uuid AND f.withdrawn_at IS NULL) AS total
         FROM entry`;
@@ -157,12 +161,15 @@ export class NewStudentEnrolmentService {
       await Promise.all(waiting.map(async (a) => [a, await signupWrongCodes(this.prisma, { accountId: a })] as const)),
     );
     const mine = new Set(viewer.supervised);
+    // The parent's code is also the Sales follow-up: the Sales manager sees every family's, a salesperson only
+    // the families they own (chat.family_sales_owner). Read-only: acting on the code stays with the supervisor.
+    const salesSees = await this.salesCodeEnrolments(actor, viewer, enrolments);
 
     const visible = forms.filter((f) => {
       const e = byTrial.get(f.trialId);
       if (viewer.superAdmin || viewer.opsManager) return true;
       if (!e) return viewer.sales;
-      return e.learnerIds.some((l) => mine.has(l));
+      return e.learnerIds.some((l) => mine.has(l)) || salesSees.has(e.lessonId ?? '');
     });
     return {
       canAssign: viewer.superAdmin || viewer.opsManager,
@@ -172,6 +179,7 @@ export class NewStudentEnrolmentService {
         const supervisor = supervisorOf.get(e.learnerIds[0]) ?? null;
         const code = e.accountId ? codeOf.get(e.accountId) : undefined;
         const responsible = viewer.superAdmin || viewer.opsManager || e.learnerIds.some((l) => mine.has(l));
+        const sees = responsible || salesSees.has(e.lessonId ?? '');
         const wrong = e.accountId ? wrongOf.get(e.accountId) : undefined;
         // Only whoever is responsible sees the code, the wrong tries, and may act on them.
         const attempts = responsible && wrong ? { attempts: { wrong: wrong.wrong, cap: wrong.cap, locked: wrong.locked } } : {};
@@ -184,6 +192,7 @@ export class NewStudentEnrolmentService {
             assignedAt: e.assignedAt.toISOString(),
             groupConversationId: e.groupConversationId,
             canCreateGroup: responsible && e.groupConversationId === null,
+            canManageSignup: responsible,
             parentSignup: e.accountId && signedUp.has(e.accountId)
               ? { state: 'signed_up' as const }
               : code
@@ -191,7 +200,7 @@ export class NewStudentEnrolmentService {
                     state: 'code_waiting' as const,
                     // The code the supervisor relays on WhatsApp -- only to whoever is
                     // responsible. PD-32: it is valid until used or invalidated.
-                    ...(responsible ? { code: code.relayCode, issuedAt: code.createdAt.toISOString() } : {}),
+                    ...(sees ? { code: code.relayCode, issuedAt: code.createdAt.toISOString() } : {}),
                     ...attempts,
                   }
                 : { state: 'not_started' as const, ...attempts },
@@ -658,6 +667,30 @@ export class NewStudentEnrolmentService {
   }
 
   // ------------------------------------------------------------------
+
+  /**
+   * The enrolments (by trial id) whose parent code Sales may read: all of them for the Sales manager; for a
+   * salesperson the families they own -- the Sales owner of an entered family (chat.family_sales_owner), or, for a
+   * family made from a trial, the salesperson who recorded its subscription form.
+   */
+  private async salesCodeEnrolments(
+    actor: Actor,
+    viewer: { superAdmin: boolean; opsManager: boolean; sales: boolean },
+    enrolments: Array<{ lessonId: string | null; familyId: string }>,
+  ) {
+    if (!viewer.sales || viewer.superAdmin || viewer.opsManager || enrolments.length === 0) return new Set<string>();
+    const [row] = await this.prisma.$queryRaw<Array<{ manager: boolean }>>`
+      SELECT (chat.sales_department_role(${actor.actorId}::uuid) = 'manager') AS manager`;
+    if (row?.manager) return new Set(enrolments.map((e) => e.lessonId ?? ''));
+    const lessonIds = enrolments.flatMap((e) => (e.lessonId ? [e.lessonId] : []));
+    const owned = await this.prisma.$queryRaw<Array<{ lesson_id: string }>>`
+      SELECT e.lesson_id::text AS lesson_id
+        FROM chat.student_enrolment e
+       WHERE e.lesson_id = ANY(${lessonIds}::uuid[])
+         AND (EXISTS (SELECT 1 FROM chat.family_sales_owner o WHERE o.family_id = e.family_id AND o.staff_id = ${actor.actorId}::uuid)
+              OR EXISTS (SELECT 1 FROM chat.trial_subscription t WHERE t.lesson_id = e.lesson_id AND t.recorded_by = ${actor.actorId}::uuid))`;
+    return new Set(owned.map((o) => o.lesson_id));
+  }
 
   private async viewer(actor: Actor) {
     const staff = actor.kind === ActorKind.STAFF && actor.isActive && !!actor.organizationId;

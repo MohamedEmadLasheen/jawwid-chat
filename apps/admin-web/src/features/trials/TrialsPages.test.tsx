@@ -788,6 +788,24 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     expect(within(card).queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
   })
 
+  it('Sales sees the parent\'s code to follow up and copy it, but cannot end it or create the group', async () => {
+    access({ sales: true })
+    const assigned: NewStudentDto = {
+      ...BASE,
+      enrolment: {
+        familyId: 'f-1', learnerIds: ['k-1'], supervisor: { id: 'sup-1', name: 'Supervisor One' }, assignedAt: '2026-10-21T08:00:00Z',
+        groupConversationId: null, canCreateGroup: false, canManageSignup: false, parentSignup: { state: 'code_waiting', code: '482913', issuedAt: '2026-10-21T08:00:00Z' },
+      },
+    }
+    on('GET', /\/trials\/new-students$/, () => json({ students: [assigned], canAssign: false }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = await openFamily('Parent Delta')
+    expect(within(card).getByText('482913')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Copy WhatsApp message' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Invalidate code' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Create group' })).not.toBeInTheDocument()
+  })
+
   it('PD-24: the Operations manager changes the supervisor after Assign, with a reason; the history is kept', async () => {
     access({ operations: true })
     const assigned: NewStudentDto = {

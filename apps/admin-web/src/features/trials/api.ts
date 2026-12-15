@@ -127,6 +127,8 @@ export interface NewStudentEnrolment {
   assignedAt: string
   groupConversationId: string | null
   canCreateGroup: boolean
+  /** The supervisor side (and Operations) may end the code or clear its wrong tries; Sales only reads and copies it. */
+  canManageSignup?: boolean
   /**
    * PD-32: a code has no time expiry -- it is valid until used or invalidated.
    * `code` and `attempts` reach only whoever is responsible for the family.
