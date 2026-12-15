@@ -28,7 +28,7 @@ export function OccasionEditor({ person, onClose }: { person: OccasionPerson; on
   const [month, setMonth] = useState(person.birth ? String(person.birth.month) : '')
   const [day, setDay] = useState(person.birth ? String(person.birth.day) : '')
   const [year, setYear] = useState(person.birth?.year ? String(person.birth.year) : '')
-  const [joined, setJoined] = useState(person.joinedOn)
+  const [joined, setJoined] = useState(person.joinedOn ?? '')
   const [optedOut, setOptedOut] = useState(person.optedOut)
   const [familyOut, setFamilyOut] = useState(person.familyOptedOut)
   const [reason, setReason] = useState('')
@@ -47,7 +47,7 @@ export function OccasionEditor({ person, onClose }: { person: OccasionPerson; on
   }
   const birthChanged = !birthLocked && (month !== initial.month || day !== initial.day)
   const yearChanged = !birthLocked && showYear && year !== initial.year
-  const joinedChanged = joined !== person.joinedOn
+  const joinedChanged = joined !== (person.joinedOn ?? '')
   const personChanged = optedOut !== person.optedOut
   const familyChanged = hasFamily && familyOut !== person.familyOptedOut
   const dirty = birthChanged || yearChanged || joinedChanged || personChanged || familyChanged
@@ -74,7 +74,7 @@ export function OccasionEditor({ person, onClose }: { person: OccasionPerson; on
         else if (month === '' || day.trim() === '') errs.year = tx(O.yearNeedsDate)
       }
     }
-    if (joinedChanged && !/^\d{4}-\d{2}-\d{2}$/.test(joined)) errs.joined = tx(O.joinedError)
+    if (joinedChanged && joined !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(joined)) errs.joined = tx(O.joinedError)
     setFieldErrors(errs)
     if (Object.keys(errs).length > 0) return
     setError(null)
@@ -87,7 +87,7 @@ export function OccasionEditor({ person, onClose }: { person: OccasionPerson; on
       if (m === null) patch.birthYear = null
     }
     if (yearChanged && m !== null) patch.birthYear = year.trim() === '' ? null : asInt(year)
-    if (joinedChanged) patch.joinedOn = joined
+    if (joinedChanged) patch.joinedOn = joined === '' ? null : joined
     if (personChanged) patch.optedOut = optedOut
     const why = reason.trim()
     if (why && personChanged) patch.reason = why
@@ -112,8 +112,7 @@ export function OccasionEditor({ person, onClose }: { person: OccasionPerson; on
     }
   }
 
-  const sourceNote =
-    person.joinedSource === 'default' ? O.joinedDefault : person.joinedSource === 'backfill' ? O.joinedBackfill : O.joinedAdmin
+  const sourceNote = person.joinedOn === null ? O.joinedNone : O.joinedAdmin
 
   return (
     <Dialog

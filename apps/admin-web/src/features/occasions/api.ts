@@ -25,8 +25,9 @@ export interface OccasionPerson {
   name: string
   familyId: string | null
   isActive: boolean
-  joinedOn: string
-  joinedSource: 'backfill' | 'admin' | 'default'
+  /** Only a day someone entered; null when nobody has. */
+  joinedOn: string | null
+  joinedSource: 'admin' | null
   birth: Birth | null
   optedOut: boolean
   familyOptedOut: boolean

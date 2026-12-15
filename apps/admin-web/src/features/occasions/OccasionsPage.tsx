@@ -103,7 +103,7 @@ export function OccasionsPage() {
                       </th>
                       <td data-label={tx(O.kind)}>{tx(KIND_ONE[p.kind])}</td>
                       <td data-label={tx(O.birthday)}>{birthday(p)}</td>
-                      <td data-label={tx(O.joined)}><bdi>{formatJoined(p.joinedOn, locale)}</bdi></td>
+                      <td data-label={tx(O.joined)}><bdi>{p.joinedOn ? formatJoined(p.joinedOn, locale) : tx(O.notEntered)}</bdi></td>
                       <td data-label={tx(O.status)}>{status(p)}</td>
                     </tr>
                   ))}

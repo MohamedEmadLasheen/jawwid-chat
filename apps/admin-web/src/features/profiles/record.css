@@ -436,3 +436,10 @@ html[lang='ar'] .rec :is(.rec-history, .rec-main) .tf-section__title { font-fami
 @media (prefers-reduced-motion: reduce) {
   .rec-index__link { transition: none; }
 }
+
+/* Student dates: the quiet note under an empty joining day, and the edit dialog's rows. */
+.rec-fact__note { display: block; margin-block-start: 2px; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); }
+.rec-group__head .rec-group__edit { min-block-size: 44px; }
+.sd-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.sd-row .input { flex: 1 1 160px; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; text-align: start; }
+.sd-row .btn { min-block-size: 44px; min-inline-size: 44px; }

@@ -194,6 +194,10 @@ export interface StudentProfile {
   age: number | null
   /** Staff only. */
   birthDate?: string | null
+  /** Staff only: the day the student joined Jawwid, as entered by someone; null when nobody has. */
+  joinedOn?: string | null
+  /** Staff only: whether this viewer may edit the two dates. */
+  canEditDates?: boolean
   course: { id: string; name: string } | null
   teacher: { id: string; name: string } | null
   /** `start` is the teacher's wall clock in `timezone`; `nextStartsAt` the next real start (PD-22). */

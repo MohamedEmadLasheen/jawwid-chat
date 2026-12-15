@@ -48,7 +48,7 @@ const person = (over: Record<string, unknown> = {}) => ({
 })
 
 const STAFF = person()
-const PARENT = person({ kind: 'contact', id: 'c1', name: 'Pat Parent', familyId: 'f1', birth: null, joinedSource: 'default' })
+const PARENT = person({ kind: 'contact', id: 'c1', name: 'Pat Parent', familyId: 'f1', birth: null, joinedOn: null, joinedSource: null })
 const KID = person({
   kind: 'learner', id: 'l1', name: 'Kid Learner', familyId: 'f1',
   birth: { month: 2, day: 9, year: 2016, source: 'enrolment' }, familyOptedOut: true,
