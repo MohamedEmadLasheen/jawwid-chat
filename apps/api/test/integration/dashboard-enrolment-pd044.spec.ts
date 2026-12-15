@@ -261,8 +261,9 @@ describe('GET /dashboard/enrolment -- trials and new students', () => {
     expect(tileOf(mgr, 'trials.upcoming')?.count).toBe(2);
     expect(tileOf(mgr, 'new_students.unassigned')?.count).toBe(1);
     expect(tileOf(mgr, 'new_students.waiting')?.count).toBe(1);
-    // Sales sees only what is not yet assigned; admin_b none of admin_a's children.
-    expect(tileOf(await both(salesId), 'new_students.waiting')?.count).toBe(0);
+    // Sales sees what is not yet assigned and the families it owns (here: the one it recorded, whose parent has not
+    // signed up); admin_b none of admin_a's children.
+    expect(tileOf(await both(salesId), 'new_students.waiting')?.count).toBe(1);
     expect(tileOf(await both(salesId), 'new_students.unassigned')?.count).toBe(1);
     expect(tileOf(await both(s.otherAdminId), 'new_students.waiting')?.count).toBe(0);
     expect(tileOf(await both(s.ownerId), 'new_students.waiting')?.count).toBe(1);

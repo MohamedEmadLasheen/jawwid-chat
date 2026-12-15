@@ -313,7 +313,7 @@ export class SchedulingService {
 
   async schedule(actorId: string, learnerId: string) {
     const actor = await this.conversations.requireActor(actorId);
-    const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule');
+    const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     const slots = await this.prisma.learnerScheduleSlot.findMany({
       where: { learnerId: learner.id, validTo: null },
       orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
@@ -363,8 +363,8 @@ export class SchedulingService {
   /** The Teachers department sets a learner's regular times (replacing the current ones). */
   async setSchedule(actorId: string, learnerId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
-    await this.lessons.requireManager(actor);
-    const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule');
+    // Teachers department and super admin; the child's Operations supervisor; any child for the Operations Manager and a backup.
+    const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', 'manage_enrollment', true);
     const slots = slotsField(body.slots, true);
     const effectiveFrom = body.effectiveFrom === undefined ? null : dateOnlyField(body.effectiveFrom, 'effectiveFrom');
     await this.applySchedule(actor, learner, slots, effectiveFrom, null);
@@ -385,7 +385,7 @@ export class SchedulingService {
    */
   async scheduleOptions(actorId: string, learnerId: string, teacherId?: string) {
     const actor = await this.conversations.requireActor(actorId);
-    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule');
+    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     let forTeacher = learner.teacherId;
     if (teacherId !== undefined && teacherId !== learner.teacherId) {
       this.requireAct(actor, standing, 'transfer');
@@ -427,7 +427,7 @@ export class SchedulingService {
    */
   async requestScheduleChange(actorId: string, learnerId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
-    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule');
+    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     this.requireAct(actor, standing, 'request_schedule_change');
     if (!learner.teacherId) throw stateError('this learner has no teacher yet');
     if (await this.lockOf(learner.id)) throw stateError('locked');
@@ -690,7 +690,7 @@ export class SchedulingService {
    */
   async moveSlots(actorId: string, lessonId: string) {
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, true);
     this.requireAct(actor, standing, 'move_lesson');
     const duration = minutesBetween(lesson.startsAt, lesson.endsAt);
     const check = await this.moveCheck(actor, lesson);
@@ -720,7 +720,7 @@ export class SchedulingService {
   async moveLesson(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const startsAt = dateField(body, 'startsAt');
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, true);
     this.requireAct(actor, standing, 'move_lesson');
     const check = await this.moveCheck(actor, lesson);
     if (check.locked) throw stateError('locked');
@@ -787,7 +787,7 @@ export class SchedulingService {
         return created;
       }),
     );
-    return this.lessons.get(actorId, moved.id);
+    return this.lessons.get(actorId, moved.id, true);
   }
 
   private async moveCheck(actor: Actor, lesson: { id: string; learnerId: string; kind: string; outcome: string | null; startsAt: Date; movedFrom: string | null; createdByKind: string }) {
@@ -838,7 +838,7 @@ export class SchedulingService {
   async learnerFreeSlots(actorId: string, learnerId: string, durationMinutes?: string) {
     const actor = await this.conversations.requireActor(actorId);
     if (actor.kind !== ActorKind.STAFF) throw new CommError(CommErrorCode.LESSON_DENIED, 'staff only');
-    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule');
+    const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     this.requireAct(actor, standing, 'manage_enrollment');
     const duration = durationMinutes === undefined ? await this.currentDuration(learner.id) : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 240) throw invalid('durationMinutes: 15 to 240');
@@ -1690,7 +1690,7 @@ export class SchedulingService {
   }
 
   /** How the actor stands to a learner -- the same standing a lesson of theirs would give. */
-  async learnerFor(actor: Actor, learnerId: string, act: LessonAct): Promise<{ learner: Learner; standing: LessonStanding }> {
+  async learnerFor(actor: Actor, learnerId: string, act: LessonAct, then?: LessonAct, forTimes = false): Promise<{ learner: Learner; standing: LessonStanding }> {
     if (!isUuid(learnerId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'learner not found');
     const learner = await this.prisma.learner.findUnique({ where: { id: learnerId } });
     if (!learner) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'learner not found');
@@ -1701,11 +1701,14 @@ export class SchedulingService {
       {
         // PD-35: the Teachers department stands to the learners of the teachers in its scope.
         teachersDepartment: staff ? await this.lessons.supervisesTeacher(actor, learner.teacherId) : false,
-        supervisesLearner: staff ? (await this.lessons.supervisedLearnerIds(actor, new Date(), learner.id)).length > 0 : false,
+        supervisesLearner: staff
+          ? (await this.lessons.supervisedLearnerIds(actor, new Date(), learner.id)).length > 0 || (forTimes && (await this.lessons.changesAnyChildsTimes(actor)))
+          : false,
       },
     );
     if (!standing) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'learner not found');
     this.requireAct(actor, standing, act);
+    if (then) this.requireAct(actor, standing, then);
     return { learner, standing };
   }
 

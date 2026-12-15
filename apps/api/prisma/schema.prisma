@@ -3493,6 +3493,16 @@ model AnnouncementCampaign {
   families       Int       @default(0)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   sentAt         DateTime? @map("sent_at") @db.Timestamptz
+  /// Phase 4 (20261214140000): 'now' | 'at' | 'local'; status also 'scheduled' | 'cancelled' | 'skipped'.
+  scheduleMode     String    @default("now") @map("schedule_mode")
+  sendAt           DateTime? @map("send_at") @db.Timestamptz
+  localDate        DateTime? @map("local_date") @db.Date
+  localTime        String?   @map("local_time")
+  acceptQuietShift Boolean   @default(false) @map("accept_quiet_shift")
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  firedAt          DateTime? @map("fired_at") @db.Timestamptz
+  cancelledAt      DateTime? @map("cancelled_at") @db.Timestamptz
+  cancelledBy      String?   @map("cancelled_by") @db.Uuid
 
   @@unique([organizationId, idempotencyKey], map: "announcement_campaign_key_per_org")
   @@map("announcement_campaign")

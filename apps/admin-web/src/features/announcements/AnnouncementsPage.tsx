@@ -5,6 +5,8 @@ import { useDocumentTitle } from '@/features/admin/common'
 import { AnnouncementComposer } from './AnnouncementComposer'
 import { CampaignHistory } from './CampaignHistory'
 import { SentLog } from './SentLog'
+import { ScheduledList } from './ScheduledList'
+import type { Campaign } from './api'
 import { useAnnouncementMode } from './hooks'
 import { QueryBoundary } from '@/shared/components/States'
 import { A } from './copy'
@@ -21,19 +23,22 @@ import './announcements.css'
  * log; a manager of any other department only reads that log. A refusal shows the
  * standard forbidden state.
  */
+type Tab = 'new' | 'scheduled' | 'history' | 'log'
+
 export function AnnouncementsPage() {
   const tx = useText()
   const { mode, isLoading, error, retry } = useAnnouncementMode()
-  const [tab, setTab] = useState<'new' | 'history' | 'log'>('new')
-  const [sent, setSent] = useState(false)
+  const [tab, setTab] = useState<Tab>('new')
+  const [sent, setSent] = useState<'sent' | 'scheduled' | 'updated' | null>(null)
+  const [editing, setEditing] = useState<Campaign | null>(null)
   useDocumentTitle(tx(A.title))
 
   const canSend = mode !== 'viewer' && mode !== null
   // The org keeps its announcement history; a supervisor's own sends are her log.
-  const tabs: Array<'new' | 'history' | 'log'> = mode === 'org' ? ['new', 'history', 'log'] : canSend ? ['new', 'log'] : ['log']
+  const tabs: Tab[] = mode === 'org' ? ['new', 'scheduled', 'history', 'log'] : canSend ? ['new', 'scheduled', 'log'] : ['log']
   const active = tabs.includes(tab) ? tab : tabs[0]!
   const logLabel = mode === 'org' ? A.tabLogOrg : mode === 'supervisor' ? A.tabLogSupervisor : A.tabLogDepartment // managers and viewers: "Sent by my department"
-  const label = (k: 'new' | 'history' | 'log') => tx(k === 'new' ? A.tabNew : k === 'history' ? A.tabHistory : logLabel)
+  const label = (k: Tab) => tx(k === 'new' ? (editing ? A.editingTitle : A.tabNew) : k === 'scheduled' ? A.tabScheduled : k === 'history' ? A.tabHistory : logLabel)
 
   return (
     <div className="page stories-studio announcements">
@@ -51,7 +56,7 @@ export function AnnouncementsPage() {
                     className="seg__item studio-tab"
                     aria-pressed={active === k}
                     aria-current={active === k ? 'true' : undefined}
-                    onClick={() => setTab(k)}
+                    onClick={() => { setTab(k); setSent(null); if (k !== 'new') setEditing(null) }}
                   >
                     {label(k)}
                   </button>
@@ -61,15 +66,21 @@ export function AnnouncementsPage() {
           }
         />
         <QueryBoundary isLoading={isLoading} error={error} onRetry={retry}>
-          {sent && active !== 'new' && <p className="ann-notice ann-notice--ok" role="status">{tx(A.sentOk)}</p>}
+          {sent && active !== 'new' && <p className="ann-notice ann-notice--ok" role="status">{tx(sent === 'scheduled' ? A.scheduledOk : sent === 'updated' ? A.updatedOk : A.sentOk)}</p>}
           {canSend && active === 'new' ? (
             <AnnouncementComposer
+              key={editing?.id ?? 'new'}
               scope={mode === 'org' || mode === null ? 'org' : mode}
-              onSent={() => {
-                setSent(true)
-                setTab(mode === 'org' ? 'history' : 'log')
+              editing={editing ?? undefined}
+              onStopEditing={() => { setEditing(null); setTab('scheduled') }}
+              onSent={(kind) => {
+                setSent(kind)
+                setEditing(null)
+                setTab(kind === 'sent' ? (mode === 'org' ? 'history' : 'log') : 'scheduled')
               }}
             />
+          ) : active === 'scheduled' ? (
+            <ScheduledList onEdit={(c) => { setSent(null); setEditing(c); setTab('new') }} />
           ) : active === 'history' ? (
             <CampaignHistory />
           ) : mode ? (

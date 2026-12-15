@@ -103,7 +103,11 @@ export class CalendarService {
     if (await this.managesDepartment(actor, 'operations')) return { kind: 'academy', staffId: actor.actorId };
     const assigned: ReadonlySet<string> = teachers.department && !teachers.scope.all ? teachers.scope.teacherIds : new Set();
     if (await this.lessons.inDepartment(actor, 'operations')) {
-      const own = await this.lessons.supervisedLearnerIds(actor, new Date());
+      // Owner, 2026-12-15: a backup supervisor changes any child's lesson times, so the calendar names every child to them.
+      const every = await this.lessons.changesAnyChildsTimes(actor);
+      const own = every
+        ? (await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.learner WHERE organization_id = ${actor.organizationId}::uuid`).map((r) => r.id)
+        : await this.lessons.supervisedLearnerIds(actor, new Date());
       // The children of the assigned teachers may be asked for by name too.
       const taught = assigned.size === 0 ? [] : await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT id::text AS id FROM chat.learner

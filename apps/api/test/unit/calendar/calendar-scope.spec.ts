@@ -45,6 +45,7 @@ function service(f: Facts): CalendarService {
     }),
     inDepartment: async (_a: Actor, kind: string) => kind === 'operations' && f.operationsMember === true,
     supervisedLearnerIds: async () => f.ownLearners ?? [],
+    changesAnyChildsTimes: async () => false,
   };
   return new CalendarService(prisma as never, {} as never, lessons as never, {} as never, {} as never);
 }

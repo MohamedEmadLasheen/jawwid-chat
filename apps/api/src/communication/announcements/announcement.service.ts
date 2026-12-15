@@ -40,6 +40,17 @@ import {
   type AnnouncementMessage,
   type EstimateCounts,
 } from './announcement-rules';
+import {
+  assertLocalTimeNotQuiet,
+  assertWithinWindow,
+  earliestLocalInstant,
+  parseSchedule,
+  planDelivery,
+  summarize,
+  type ScheduleInput,
+  type ScheduleMode,
+  type ZoneBreakdown,
+} from './announcement-schedule';
 
 const CATEGORY = 'announcement';
 const EVENT = 'announcement_custom';
@@ -56,7 +67,20 @@ export interface CampaignDto {
   audience: AnnouncementAudience;
   message: { title: { ar: string; en: string }; body: { ar: string; en: string }; link?: { kind: AnnouncementLinkKind } };
   linkKind: AnnouncementLinkKind;
-  status: 'sending' | 'sent';
+  /** scheduled: waiting for its time; cancelled: nothing sent; skipped: it fired but could send nothing (see schedule.skipReason). */
+  status: 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'skipped';
+  /** Phase 4. mode 'now' = sent at once (no time). `fireAt` = when the worker fires it (mode at: the chosen moment; mode local: the earliest recipient moment). */
+  schedule: {
+    mode: ScheduleMode;
+    at: string | null;
+    localDate: string | null;
+    localTime: string | null;
+    acceptQuietShift: boolean;
+    fireAt: string | null;
+    firedAt: string | null;
+    cancelledAt: string | null;
+    cancelledBy: string | null;
+  };
   counts: {
     targeted: number;
     pushScheduled: number;
@@ -86,8 +110,20 @@ export interface SentLogEntry {
   };
   /** announcement: the same counts as the campaign. story: targeted (recipients) and read = people who viewed it. */
   counts: CampaignDto['counts'];
-  /** announcement: sending | sent. story: published | expired | deleted. */
+  /** announcement: scheduled | sending | sent | cancelled | skipped. story: published | expired | deleted. */
   status: string;
+  /** announcement: when a scheduled one fires (ISO), else null. */
+  sendAt?: string | null;
+}
+
+export interface SchedulePreview extends ZoneBreakdown {
+  mode: ScheduleMode;
+  /** When the worker fires the campaign (ISO). */
+  fireAt: string | null;
+  /** True when some recipients would be moved to 08:00 local: a save needs acceptQuietShift: true. */
+  quietShiftNeedsAccept: boolean;
+  /** The fixed announcement quiet window, local to each recipient. */
+  quietHours: { start: '00:00'; end: '08:00' };
 }
 
 export interface SavedSegmentDto {
@@ -199,9 +235,13 @@ export class AnnouncementService {
     return { ...facts, scope, payTypes };
   }
 
-  async estimate(actorId: string, body: { audience?: unknown }): Promise<EstimateCounts & { skippedRateLimited?: number; rateLimit?: RateLimitInfo }> {
+  async estimate(
+    actorId: string,
+    body: { audience?: unknown; schedule?: unknown },
+  ): Promise<EstimateCounts & { skippedRateLimited?: number; rateLimit?: RateLimitInfo; schedule?: SchedulePreview }> {
     const { actor, scope } = await this.requireSender(actorId);
     const filter = parseAudience(body?.audience);
+    const schedule = parseSchedule(body?.schedule);
     this.assertAudienceInScope(scope, filter);
     const resolved = await this.resolveFor(actor, scope, filter, 'estimate');
     const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
@@ -219,7 +259,53 @@ export class AnnouncementService {
       ...(narrowsFamilies && filter.planMonths.length ? { unknownPlan: await this.unknownContacts(actor, 'plan', mine) } : {}),
       ...(filter.payType ? { unknownPayType: resolved.unknownPayType ?? 0 } : {}),
     });
-    return limit ? { ...counts, skippedRateLimited: limit.skippedFamilies, rateLimit: await this.rateLimitInfo() } : counts;
+    const preview = schedule.mode === 'now' ? undefined : (await this.prepareSchedule(recipients, schedule, new Date(), true)).preview;
+    return {
+      ...counts,
+      ...(limit ? { skippedRateLimited: limit.skippedFamilies, rateLimit: await this.rateLimitInfo() } : {}),
+      ...(preview ? { schedule: preview } : {}),
+    };
+  }
+
+  /**
+   * Validates a scheduled send against the recipients and plans it (nothing is written).
+   *  - local mode with a time in 00:00-07:59: 400 ANNOUNCEMENT_QUIET_HOURS.
+   *  - the moment (mode at) or the earliest recipient moment (mode local) must be 5 minutes to 180 days ahead
+   *    (`enforceWindow`; an edit that leaves the time alone skips it): 400 ANNOUNCEMENT_SCHEDULE_INVALID.
+   * The preview counts recipients per zone, those on Cairo time because no zone is known, and those moved to 08:00.
+   */
+  private async prepareSchedule(
+    recipients: readonly ResolvedRecipient[],
+    schedule: ScheduleInput,
+    now: Date,
+    enforceWindow: boolean,
+  ): Promise<{ sendAt: Date; preview: SchedulePreview }> {
+    if (schedule.mode === 'local') assertLocalTimeNotQuiet(schedule.localTime!);
+    const zoneBy = await this.zonesOf(recipients.map((r) => r.actorId));
+    const zones = recipients.map((r) => zoneBy.get(r.actorId) ?? null);
+    const sendAt = schedule.mode === 'at' ? schedule.at! : earliestLocalInstant(schedule.localDate!, schedule.localTime!, zones);
+    if (enforceWindow) assertWithinWindow(sendAt, now);
+    const breakdown = summarize({ mode: schedule.mode, sendAt, localDate: schedule.localDate ?? null, localTime: schedule.localTime ?? null, now }, zones);
+    return {
+      sendAt,
+      preview: {
+        ...breakdown,
+        mode: schedule.mode,
+        fireAt: sendAt.toISOString(),
+        quietShiftNeedsAccept: breakdown.quietShifted > 0,
+        quietHours: { start: '00:00', end: '08:00' },
+      },
+    };
+  }
+
+  /** The stored time zone of each person (parents' contacts too); absent = unknown (Cairo is used). */
+  private async zonesOf(ids: readonly string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    for (const part of chunks(ids, IN_CHUNK)) {
+      const rows = await this.prisma.actorTimeZone.findMany({ where: { actorId: { in: part } }, select: { actorId: true, timeZone: true } });
+      for (const r of rows) out.set(r.actorId, r.timeZone);
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------
@@ -260,13 +346,14 @@ export class AnnouncementService {
 
   async create(
     actorId: string,
-    body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown },
-  ): Promise<CampaignDto & { skippedRateLimited?: number }> {
+    body: { audience?: unknown; message?: unknown; idempotencyKey?: unknown; schedule?: unknown },
+  ): Promise<CampaignDto & { skippedRateLimited?: number; preview?: SchedulePreview }> {
     const { actor, scope } = await this.requireSender(actorId);
     const org = actor.organizationId!;
     const key = parseIdempotencyKey(body?.idempotencyKey);
     const filter = parseAudience(body?.audience);
     const message = parseMessage(body?.message);
+    const schedule = parseSchedule(body?.schedule);
     this.assertAudienceInScope(scope, filter);
 
     const existing = await this.prisma.announcementCampaign.findUnique({
@@ -284,6 +371,7 @@ export class AnnouncementService {
     if (resolved.recipients.length === 0) {
       throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_EMPTY, 'this audience reaches nobody', 400);
     }
+    if (schedule.mode !== 'now') return this.createScheduled(actor, scope, key, filter, message, schedule, resolved.recipients);
     // A supervisor's send skips the families already at the rolling limit (not an error). All skipped: 429.
     const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
     const recipients = limit ? limit.kept : resolved.recipients;
@@ -353,6 +441,8 @@ export class AnnouncementService {
    * finishes as `sent` with whatever was delivered before. A supervisor's families at the rolling limit are skipped.
    */
   private async resume(c: AnnouncementCampaign): Promise<CampaignDto> {
+    // A campaign that was scheduled and is mid-send is finished by the same path the worker uses.
+    if (c.status === 'sending' && c.scheduleMode !== 'now') return this.dto(await this.fire(c, new Date()));
     if (c.status === 'sending') {
       const filter = parseAudience(c.audience);
       const message = parseMessage(c.message);
@@ -383,7 +473,13 @@ export class AnnouncementService {
     return this.prisma.announcementCampaign.update({ where: { id: c.id }, data: { status: 'sent', sentAt: c.sentAt ?? new Date() } });
   }
 
-  private async deliver(c: AnnouncementCampaign, message: AnnouncementMessage, recipients: readonly ResolvedRecipient[]): Promise<void> {
+  private async deliver(
+    c: AnnouncementCampaign,
+    message: AnnouncementMessage,
+    recipients: readonly ResolvedRecipient[],
+    /** Per recipient delivery instant (scheduled campaigns); absent = now. */
+    plan?: ReadonlyMap<string, Date>,
+  ): Promise<void> {
     const ids = recipients.map((r) => r.actorId);
     const withDevice = await this.devicesOf(ids);
     const resolved = await this.identity.resolveActors(recipients.map((r) => ({ actorId: r.actorId, actorKind: r.actorKind })));
@@ -403,7 +499,7 @@ export class AnnouncementService {
             familyId: r.familyId ?? null,
             refs: { campaignId: c.id },
             subject: { type: 'announcement', id: c.id },
-            scheduledAt: now,
+            scheduledAt: plan?.get(r.actorId) ?? now,
           }));
         } catch (e) {
           // One recipient's failure never stops the rest; a repeat of the request fills the gap (dedupe).
@@ -439,17 +535,422 @@ export class AnnouncementService {
   }
 
   // ------------------------------------------------------------------
+  // Phase 4: scheduled sends
+  // ------------------------------------------------------------------
+
+  private notScheduled(status: string): CommError {
+    return new CommError(
+      CommErrorCode.ANNOUNCEMENT_NOT_SCHEDULED,
+      `this announcement is ${status}; only a scheduled one can be changed or cancelled`,
+      409,
+      { status },
+    );
+  }
+
+  private async createScheduled(
+    actor: Actor,
+    scope: AnnouncementScope,
+    key: string,
+    filter: AnnouncementAudience,
+    message: AnnouncementMessage,
+    schedule: ScheduleInput,
+    resolvedAll: readonly ResolvedRecipient[],
+  ): Promise<CampaignDto & { skippedRateLimited?: number; preview?: SchedulePreview }> {
+    const org = actor.organizationId!;
+    const now = new Date();
+    // Informational: the limit is applied again when it fires. If every family is limited right now the plan still stands.
+    const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolvedAll, null) : null;
+    const recipients = limit && limit.kept.length > 0 ? limit.kept : resolvedAll;
+    const { sendAt, preview } = await this.prepareSchedule(recipients, schedule, now, true);
+    this.assertQuietShiftAccepted(preview, schedule.acceptQuietShift, recipients.length);
+
+    let campaign: AnnouncementCampaign;
+    try {
+      campaign = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.announcementCampaign.create({
+          data: {
+            organizationId: org,
+            createdBy: actor.actorId,
+            audience: filter as unknown as Prisma.InputJsonValue,
+            message: { title: message.title, body: message.body, link: { kind: message.linkKind } } as Prisma.InputJsonValue,
+            linkKind: message.linkKind,
+            idempotencyKey: key,
+            status: 'scheduled',
+            targeted: recipients.length,
+            families: familiesOf(recipients),
+            ...this.scheduleColumns(schedule, sendAt),
+          },
+        });
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.scheduled',
+          entity: 'announcement',
+          entityId: row.id,
+          after: {
+            audience: filter,
+            linkKind: message.linkKind,
+            estimatedTargeted: row.targeted,
+            category: CATEGORY,
+            scope,
+            schedule: this.auditSchedule(schedule, sendAt, preview),
+          },
+          reason: 'announcement scheduled; the audience is resolved when it fires',
+        });
+        return row;
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        const other = await this.prisma.announcementCampaign.findUnique({
+          where: { organizationId_idempotencyKey: { organizationId: org, idempotencyKey: key } },
+        });
+        if (other && (scope === 'org' || other.createdBy === actor.actorId)) return this.resume(other);
+      }
+      throw e;
+    }
+    const dto = await this.dto(campaign);
+    return { ...dto, preview, ...(limit ? { skippedRateLimited: limit.skippedFamilies } : {}) };
+  }
+
+  private scheduleColumns(schedule: ScheduleInput, sendAt: Date) {
+    return {
+      scheduleMode: schedule.mode,
+      sendAt,
+      localDate: schedule.mode === 'local' ? new Date(`${schedule.localDate}T00:00:00.000Z`) : null,
+      localTime: schedule.mode === 'local' ? schedule.localTime! : null,
+      acceptQuietShift: schedule.acceptQuietShift,
+    };
+  }
+
+  private auditSchedule(schedule: ScheduleInput, sendAt: Date | null, preview?: SchedulePreview) {
+    return {
+      mode: schedule.mode,
+      sendAt: sendAt ? sendAt.toISOString() : null,
+      localDate: schedule.localDate ?? null,
+      localTime: schedule.localTime ?? null,
+      acceptQuietShift: schedule.acceptQuietShift,
+      ...(preview ? { fallbackToCairo: preview.fallbackToCairo, quietShifted: preview.quietShifted, zones: preview.perZone.length } : {}),
+    };
+  }
+
+  /** Mode at with recipients whose local time is in 00:00-07:59: they move to 08:00, and the sender must say they accept it. */
+  private assertQuietShiftAccepted(preview: SchedulePreview, accepted: boolean, total: number): void {
+    if (preview.quietShifted > 0 && !accepted) {
+      throw new CommError(
+        CommErrorCode.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED,
+        `${preview.quietShifted} of ${total} recipients would receive it between 00:00 and 08:00 their time; it is moved to 08:00 for them. Send acceptQuietShift: true to accept, or choose another time`,
+        409,
+        { quietShifted: preview.quietShifted, recipients: total, fallbackToCairo: preview.fallbackToCairo, zones: preview.perZone },
+      );
+    }
+  }
+
+  /** The caller's own campaign (or, for the super admin when `anyone`, any in the organization); else 404 like an unknown id. */
+  private async campaignFor(actor: Actor, id: string, anyone: boolean): Promise<AnnouncementCampaign> {
+    const notFound = () => new CommError(CommErrorCode.ANNOUNCEMENT_NOT_FOUND, 'announcement not found', 404);
+    if (!UUID.test(id)) throw notFound();
+    const row = await this.prisma.announcementCampaign.findFirst({
+      where: { id, organizationId: actor.organizationId!, ...(anyone ? {} : { createdBy: actor.actorId }) },
+    });
+    if (!row) throw notFound();
+    return row;
+  }
+
+  private scheduleOf(row: AnnouncementCampaign): ScheduleInput {
+    return {
+      mode: row.scheduleMode as ScheduleMode,
+      ...(row.scheduleMode === 'at' && row.sendAt ? { at: row.sendAt } : {}),
+      ...(row.scheduleMode === 'local' ? { localDate: row.localDate!.toISOString().slice(0, 10), localTime: row.localTime! } : {}),
+      acceptQuietShift: row.acceptQuietShift,
+    };
+  }
+
+  /**
+   * Edit a campaign while it is still `scheduled` (409 ANNOUNCEMENT_NOT_SCHEDULED otherwise; the creator only, anyone
+   * else 404). Body `{ message?, audience?, schedule? }`, at least one; the merged result is validated by the very rules
+   * of create under the creator's CURRENT scope. `schedule.mode: 'now'` sends it immediately. The write is a conditional
+   * UPDATE (status still 'scheduled' and not yet due), so it cannot race the worker's claim.
+   */
+  async update(actorId: string, id: string, body: unknown): Promise<CampaignDto & { preview?: SchedulePreview; skippedRateLimited?: number }> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const row = await this.campaignFor(actor, id, false);
+    if (row.status !== 'scheduled') throw this.notScheduled(row.status);
+    const raw = body as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, 'a body object is required', 400);
+    }
+    for (const k of Object.keys(raw)) {
+      if (!['message', 'audience', 'schedule'].includes(k)) {
+        throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, `unknown field "${k}"`, 400);
+      }
+    }
+    if (raw.message === undefined && raw.audience === undefined && raw.schedule === undefined) {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, 'send a message, an audience and/or a schedule to change', 400);
+    }
+    const filter = raw.audience !== undefined ? parseAudience(raw.audience) : parseAudience(row.audience);
+    const message = raw.message !== undefined ? parseMessage(raw.message) : parseMessage(row.message);
+    this.assertAudienceInScope(scope, filter);
+    const scheduleGiven = raw.schedule !== undefined;
+    let schedule = scheduleGiven ? parseSchedule(raw.schedule) : this.scheduleOf(row);
+    if (scheduleGiven) {
+      const o = raw.schedule as Record<string, unknown>;
+      // Acceptance not restated = what the sender accepted before.
+      if (o && typeof o === 'object' && o.acceptQuietShift === undefined) schedule = { ...schedule, acceptQuietShift: row.acceptQuietShift };
+    }
+
+    const resolved = await this.resolveFor(actor, scope, filter, 'create');
+    if (resolved.recipients.length === 0) throw new CommError(CommErrorCode.ANNOUNCEMENT_AUDIENCE_EMPTY, 'this audience reaches nobody', 400);
+    const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, null) : null;
+    const recipients = limit && limit.kept.length > 0 ? limit.kept : resolved.recipients;
+    const now = new Date();
+    const before = { audience: row.audience, message: row.message, schedule: this.auditSchedule(this.scheduleOf(row), row.sendAt) };
+    const common = {
+      audience: filter as unknown as Prisma.InputJsonValue,
+      message: { title: message.title, body: message.body, link: { kind: message.linkKind } } as Prisma.InputJsonValue,
+      linkKind: message.linkKind,
+      targeted: recipients.length,
+      families: familiesOf(recipients),
+      updatedAt: now,
+    };
+
+    if (schedule.mode === 'now') {
+      // Send now: claim it (still scheduled), then deliver by the same path as the worker.
+      const claimed = await this.prisma.$transaction(async (tx) => {
+        const res = await tx.announcementCampaign.updateMany({
+          where: { id: row.id, status: 'scheduled' },
+          data: { ...common, status: 'sending', scheduleMode: 'now', sendAt: null, localDate: null, localTime: null, acceptQuietShift: false, firedAt: now },
+        });
+        if (res.count !== 1) return null;
+        await this.audit.audit(tx, {
+          actorId: actor.actorId,
+          action: 'announcement.schedule_updated',
+          entity: 'announcement',
+          entityId: row.id,
+          before,
+          after: { audience: filter, linkKind: message.linkKind, schedule: { mode: 'now' } },
+          reason: 'scheduled announcement changed to send now',
+        });
+        return tx.announcementCampaign.findUniqueOrThrow({ where: { id: row.id } });
+      });
+      if (!claimed) throw this.notScheduled((await this.currentStatus(row.id)) ?? 'unavailable');
+      return this.dto(await this.fire(claimed, now));
+    }
+
+    const { sendAt, preview } = await this.prepareSchedule(recipients, schedule, now, scheduleGiven);
+    this.assertQuietShiftAccepted(preview, schedule.acceptQuietShift, recipients.length);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.announcementCampaign.updateMany({
+        // Still waiting AND not yet due: the worker's claim (status 'sending') or a due time wins the race.
+        where: { id: row.id, status: 'scheduled', sendAt: { gt: now } },
+        data: { ...common, ...this.scheduleColumns(schedule, sendAt) },
+      });
+      if (res.count !== 1) return null;
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'announcement.schedule_updated',
+        entity: 'announcement',
+        entityId: row.id,
+        before,
+        after: { audience: filter, linkKind: message.linkKind, estimatedTargeted: recipients.length, schedule: this.auditSchedule(schedule, sendAt, preview) },
+        reason: 'scheduled announcement changed before it went out',
+      });
+      return tx.announcementCampaign.findUniqueOrThrow({ where: { id: row.id } });
+    });
+    if (!updated) throw this.notScheduled((await this.currentStatus(row.id)) ?? 'unavailable');
+    return { ...(await this.dto(updated)), preview, ...(limit ? { skippedRateLimited: limit.skippedFamilies } : {}) };
+  }
+
+  private async currentStatus(id: string): Promise<string | null> {
+    return (await this.prisma.announcementCampaign.findUnique({ where: { id }, select: { status: true } }))?.status ?? null;
+  }
+
+  /**
+   * Cancel a scheduled campaign: status `cancelled`, nothing is ever sent. The creator, or the super admin for anyone's
+   * (everyone else 404). 409 ANNOUNCEMENT_NOT_SCHEDULED once it fired (or was already cancelled / skipped).
+   */
+  async cancel(actorId: string, id: string): Promise<CampaignDto> {
+    const { actor, scope } = await this.requireSender(actorId);
+    const row = await this.campaignFor(actor, id, scope === 'org');
+    const now = new Date();
+    const done = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.announcementCampaign.updateMany({
+        where: { id: row.id, status: 'scheduled' },
+        data: { status: 'cancelled', cancelledAt: now, cancelledBy: actor.actorId, updatedAt: now },
+      });
+      if (res.count !== 1) return null;
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'announcement.schedule_cancelled',
+        entity: 'announcement',
+        entityId: row.id,
+        before: { schedule: this.auditSchedule(this.scheduleOf(row), row.sendAt), createdBy: row.createdBy },
+        after: { status: 'cancelled' },
+        reason: 'scheduled announcement cancelled before it went out; nothing was sent',
+      });
+      return tx.announcementCampaign.findUniqueOrThrow({ where: { id: row.id } });
+    });
+    if (!done) throw this.notScheduled((await this.currentStatus(row.id)) ?? 'unavailable');
+    return this.dto(done);
+  }
+
+  /**
+   * The worker tick. Claims the campaigns that are due (`status = 'scheduled' AND send_at <= now`) with ONE conditional
+   * UPDATE ... FOR UPDATE SKIP LOCKED, so any number of workers / ticks fire each exactly once; then delivers each
+   * (dedupe keys make a repeat harmless). A campaign left `sending` by a crash (lease: fired_at older than 5 minutes) is
+   * claimed the same way and finished. `now` is a parameter so tests control the clock.
+   */
+  async runDueScheduled(now: Date = new Date(), batch = 20): Promise<{ fired: number; resumed: number }> {
+    const due = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      UPDATE chat.announcement_campaign
+         SET status = 'sending', fired_at = ${now}::timestamptz, updated_at = ${now}::timestamptz
+       WHERE id IN (
+         SELECT id FROM chat.announcement_campaign
+          WHERE status = 'scheduled' AND send_at <= ${now}::timestamptz
+          ORDER BY send_at, created_at, id
+          LIMIT ${batch}::int
+          FOR UPDATE SKIP LOCKED)
+      RETURNING id`;
+    const stale = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      UPDATE chat.announcement_campaign
+         SET fired_at = ${now}::timestamptz, updated_at = ${now}::timestamptz
+       WHERE id IN (
+         SELECT id FROM chat.announcement_campaign
+          WHERE status = 'sending' AND schedule_mode <> 'now' AND fired_at <= ${now}::timestamptz - interval '5 minutes'
+          ORDER BY fired_at, created_at, id
+          LIMIT ${batch}::int
+          FOR UPDATE SKIP LOCKED)
+      RETURNING id`;
+    // Chronological (send_at, created_at, id): the earliest campaign wins a shared per-family limit, deterministically.
+    const claimedRows = await this.prisma.announcementCampaign.findMany({
+      where: { id: { in: [...due, ...stale].map((x) => x.id) } },
+      orderBy: [{ sendAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    });
+    for (const row of claimedRows) {
+      try {
+        if (row.status === 'sending') await this.fire(row, now);
+      } catch (e) {
+        // Left 'sending': the lease expires and a later tick finishes it.
+        this.log.error(`announcement ${row.id}: firing failed: ${(e as Error).message}`);
+      }
+    }
+    return { fired: due.length, resumed: stale.length };
+  }
+
+  /** The creator's CURRENT sending scope (same rule as resume): super admin = org, department managers theirs, others = clamped supervisor. */
+  private async creatorScope(creator: Actor): Promise<{ scope: AnnouncementScope; allowed: boolean }> {
+    const kind = creator.staffRole === 'super_admin' ? null : await managedDepartmentKind(this.prisma, creator.actorId);
+    const scope: AnnouncementScope =
+      creator.staffRole === 'super_admin' ? 'org'
+      : kind === 'operations' ? 'operations_manager'
+      : kind === 'teachers' ? 'teachers_manager'
+      : 'supervisor';
+    return { scope, allowed: kind === null || kind === 'operations' || kind === 'teachers' };
+  }
+
+  /**
+   * Fire a claimed (`sending`) scheduled campaign. The audience is resolved NOW under the creator's CURRENT scope
+   * (a supervisor who lost students sends nothing outside her scope; an inactive creator sends nothing: status
+   * `skipped`), her per-family limit is applied now, and every recipient gets its own delivery instant
+   * (announcement-schedule.ts planDelivery: quiet hours 00:00-08:00 local never delivered). Finishes as `sent`.
+   */
+  private async fire(c: AnnouncementCampaign, now: Date): Promise<AnnouncementCampaign> {
+    const filter = parseAudience(c.audience);
+    const message = parseMessage(c.message);
+    const creator = await this.identity.resolveActor(c.createdBy);
+    if (!creator || creator.organizationId !== c.organizationId || !creator.isActive) return this.skip(c, 'creator_inactive', now);
+    const { scope, allowed } = await this.creatorScope(creator);
+    if (!allowed || !this.audienceFitsScope(scope, filter)) return this.skip(c, 'creator_out_of_scope', now);
+    const resolved = await this.resolveFor(creator, scope, filter, 'fire');
+    if (resolved.recipients.length === 0) return this.skip(c, 'audience_empty', now);
+    const limit = scope === 'supervisor' ? await this.applyFamilyLimit(resolved.recipients, c.id) : null;
+    const recipients = limit ? limit.kept : resolved.recipients;
+    if (recipients.length === 0) return this.skip(c, 'rate_limited', now);
+
+    const zoneBy = await this.zonesOf(recipients.map((r) => r.actorId));
+    const input = {
+      mode: c.scheduleMode as ScheduleMode,
+      sendAt: c.sendAt,
+      localDate: c.localDate ? c.localDate.toISOString().slice(0, 10) : null,
+      localTime: c.localTime,
+      now,
+    };
+    const plan = new Map<string, Date>();
+    let fallbackToCairo = 0;
+    let quietShifted = 0;
+    let late = 0;
+    for (const r of recipients) {
+      const d = planDelivery(input, zoneBy.get(r.actorId) ?? null);
+      plan.set(r.actorId, d.at);
+      if (d.fallback) fallbackToCairo += 1;
+      if (d.shifted) quietShifted += 1;
+      if (d.late) late += 1;
+    }
+    await this.deliver(c, message, recipients, plan);
+    return this.prisma.$transaction(async (tx) => {
+      const res = await tx.announcementCampaign.updateMany({
+        where: { id: c.id, status: 'sending' },
+        data: { status: 'sent', sentAt: now, targeted: recipients.length, families: familiesOf(recipients), updatedAt: now },
+      });
+      if (res.count === 1) {
+        await this.audit.audit(tx, {
+          actorId: creator.actorId,
+          action: 'announcement.sent',
+          entity: 'announcement',
+          entityId: c.id,
+          after: {
+            audience: filter,
+            linkKind: message.linkKind,
+            targeted: recipients.length,
+            category: CATEGORY,
+            scope,
+            scheduled: true,
+            mode: c.scheduleMode,
+            fallbackToCairo,
+            quietShifted,
+            firedLate: late,
+            ...(limit ? { skippedRateLimited: limit.skippedFamilies } : {}),
+          },
+          reason: 'scheduled announcement sent to its audience',
+        });
+      }
+      return tx.announcementCampaign.findUniqueOrThrow({ where: { id: c.id } });
+    });
+  }
+
+  /** It fired but there was nobody it could be sent to under the creator's current scope: status `skipped`, nothing delivered. */
+  private async skip(c: AnnouncementCampaign, reason: string, now: Date): Promise<AnnouncementCampaign> {
+    return this.prisma.$transaction(async (tx) => {
+      const res = await tx.announcementCampaign.updateMany({
+        where: { id: c.id, status: 'sending' },
+        data: { status: 'skipped', targeted: 0, updatedAt: now },
+      });
+      if (res.count === 1) {
+        await this.audit.audit(tx, {
+          actorId: c.createdBy,
+          action: 'announcement.skipped',
+          entity: 'announcement',
+          entityId: c.id,
+          after: { reason, category: CATEGORY, mode: c.scheduleMode },
+          reason: 'scheduled announcement fired but sent nothing',
+        });
+      }
+      return tx.announcementCampaign.findUniqueOrThrow({ where: { id: c.id } });
+    });
+  }
+
+  // ------------------------------------------------------------------
   // Reads
   // ------------------------------------------------------------------
 
-  async list(actorId: string, q: { limit?: unknown; cursor?: unknown }): Promise<{ campaigns: CampaignDto[]; nextCursor: string | null }> {
+  async list(actorId: string, q: { limit?: unknown; cursor?: unknown; status?: unknown }): Promise<{ campaigns: CampaignDto[]; nextCursor: string | null }> {
     const { actor, senderIds } = await this.requireReader(actorId);
     const limit = this.pageLimit(q.limit);
+    const status = this.parseStatusFilter(q.status);
     const cursor = this.decodeCursor(q.cursor);
     const rows = await this.prisma.announcementCampaign.findMany({
       where: {
         organizationId: actor.organizationId!,
         ...(senderIds ? { createdBy: { in: senderIds } } : {}),
+        ...(status ? { status } : {}),
         ...(cursor
           ? { OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }] }
           : {}),
@@ -463,6 +964,15 @@ export class AnnouncementService {
       campaigns: await this.dtos(page),
       nextCursor: rows.length > limit && last ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString('base64url') : null,
     };
+  }
+
+  /** `?status=` of the list: one of the campaign statuses, or absent. */
+  private parseStatusFilter(raw: unknown): string | null {
+    if (raw === undefined || raw === null || raw === '') return null;
+    if (typeof raw !== 'string' || !['scheduled', 'sending', 'sent', 'cancelled', 'skipped'].includes(raw)) {
+      throw new CommError(CommErrorCode.ANNOUNCEMENT_MESSAGE_INVALID, 'status must be scheduled, sending, sent, cancelled or skipped', 400);
+    }
+    return raw;
   }
 
   async get(actorId: string, id: string): Promise<CampaignDto> {
@@ -546,6 +1056,7 @@ export class AnnouncementService {
           text: { title: c.message.title, body: c.message.body, storyBody: null, mediaKind: null },
           counts: c.counts,
           status: c.status,
+          sendAt: row.sendAt ? row.sendAt.toISOString() : null,
         };
         return { at: row.createdAt, id: row.id, entry };
       }),
@@ -660,7 +1171,18 @@ export class AnnouncementService {
         audience: c.audience as unknown as AnnouncementAudience,
         message: { title: message.title, body: message.body, link: { kind: c.linkKind as AnnouncementLinkKind } },
         linkKind: c.linkKind as AnnouncementLinkKind,
-        status: c.status === 'sent' ? 'sent' : 'sending',
+        status: (['scheduled', 'sent', 'cancelled', 'skipped'] as const).find((x) => x === c.status) ?? 'sending',
+        schedule: {
+          mode: c.scheduleMode as ScheduleMode,
+          at: c.scheduleMode === 'at' && c.sendAt ? c.sendAt.toISOString() : null,
+          localDate: c.localDate ? c.localDate.toISOString().slice(0, 10) : null,
+          localTime: c.localTime,
+          acceptQuietShift: c.acceptQuietShift,
+          fireAt: c.sendAt ? c.sendAt.toISOString() : null,
+          firedAt: c.firedAt ? c.firedAt.toISOString() : null,
+          cancelledAt: c.cancelledAt ? c.cancelledAt.toISOString() : null,
+          cancelledBy: c.cancelledBy,
+        },
         counts: {
           targeted: c.targeted,
           pushScheduled: Number(i?.scheduled ?? 0),
@@ -1039,7 +1561,7 @@ export class AnnouncementService {
     actor: Actor,
     scope: AnnouncementScope,
     filter: AnnouncementAudience,
-    purpose: 'estimate' | 'recipients' | 'create' | 'resume',
+    purpose: 'estimate' | 'recipients' | 'create' | 'resume' | 'fire',
   ): Promise<ResolvedAudience & { unknownPayType?: number }> {
     const { payType, ...base } = filter;
     const force: AuthorReach | null =

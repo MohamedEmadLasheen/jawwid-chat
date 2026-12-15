@@ -406,11 +406,11 @@ export class FamilyIntakeService {
       canAssignSupervisor: everyFamily,
       families: rows.map((r) => {
         const o = owners.get(r.family_id)!;
-        // Who relays the sign-up code (review of #214, as PD-16): the super
-        // admin and the Operations manager; the children's supervisor; while
-        // no child has one yet, the Sales owner and the Sales manager.
+        // Who sees the sign-up code (review of #214, as PD-16): the super admin and the Operations manager; the
+        // children's supervisor; and, always (Sales follows the parent up until they are in the app), the family's
+        // Sales owner and the Sales manager.
         const responsible = everyFamily || o.supervisorIds.includes(s.actor.actorId)
-          || (o.supervisorIds.length === 0 && (o.salesOwner?.id === s.actor.actorId || s.standing === 'sales_manager'));
+          || o.salesOwner?.id === s.actor.actorId || s.standing === 'sales_manager';
         const signupState = r.account_id ? (signup.get(r.account_id) ?? { state: 'not_started' as const }) : { state: 'no_email' as const };
         return {
           enrolmentId: r.id,
