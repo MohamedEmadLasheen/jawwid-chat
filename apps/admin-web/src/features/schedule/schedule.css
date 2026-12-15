@@ -890,3 +890,37 @@ button.sc-heat--off { cursor: pointer; }
   .sc-saved { position: static; }
   .sc-saved__menu { inset-inline: 0; max-inline-size: none; }
 }
+
+/* The week on a phone: a strip of seven days, one-line lesson rows, empty days folded to a thin line. */
+.sc-pw { display: block; }
+.sc-pw__strip { position: sticky; inset-block-start: 0; z-index: 3; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 6px var(--space-2); background: var(--surface); border-block-end: 1px solid var(--line); }
+.sc-pw__day { display: grid; justify-items: center; gap: 0; min-block-size: 56px; padding: 3px 0; border: 1.5px solid transparent; border-radius: 10px; background: none; color: var(--ink-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.sc-pw__day:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.sc-pw__day--today { border-color: var(--gold); }
+.sc-pw__day[aria-pressed='true'] { background: var(--teal-solid); border-color: var(--teal); color: #fff; }
+.sc-pw__n { font-family: var(--font-head); font-size: var(--fs-md); font-weight: 600; color: var(--ink); font-variant-numeric: lining-nums; }
+.sc-pw__day[aria-pressed='true'] .sc-pw__n { color: #fff; }
+.sc-pw__count { min-inline-size: 20px; padding-inline: 4px; border-radius: 8px; background: color-mix(in srgb, var(--teal) 16%, var(--surface)); color: var(--ink); font-size: 11.5px; font-weight: 600; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums lining-nums; }
+.sc-pw__day--none .sc-pw__count { background: none; color: var(--ink-muted); font-weight: 400; }
+.sc-pw__day[aria-pressed='true'] .sc-pw__count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.sc-pw__section { scroll-margin-block-start: 76px; border-block-end: 1px solid var(--line-2); }
+.sc-pw__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 8px var(--space-3) 4px; font-family: var(--font-head); font-size: var(--fs-md); font-weight: 600; }
+.sc-pw__head--today { color: var(--gold-text); }
+.sc-pw__total { font-family: var(--font); font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); }
+.sc-pw__list { display: grid; gap: 3px; margin: 0; padding: 0 var(--space-2) var(--space-2); list-style: none; }
+.sc-pw__row { display: flex; align-items: center; gap: var(--space-2); inline-size: 100%; min-block-size: 44px; padding: 4px var(--space-3); text-align: start; font: inherit; font-size: var(--fs-sm); cursor: pointer; background: var(--sc-fill, var(--surface)); color: var(--sc-text, var(--ink)); border: 1px solid color-mix(in srgb, var(--sc-border, var(--teal)) 32%, transparent); border-inline-start: 4px solid var(--sc-border, var(--teal)); border-radius: 8px; }
+.sc-pw__row.sc-c-none { --sc-fill: var(--surface); --sc-border: var(--teal); --sc-text: var(--ink); }
+.sc-pw__row:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.sc-pw__who { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sc-pw__teacher { flex: 0 1 38%; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--ink-muted); text-align: end; }
+.sc-pw__row.sc-chip--trial { border: 1.5px dashed var(--sc-border); border-inline-start-width: 4px; }
+.sc-pw__row.sc-chip--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
+.sc-pw__row.sc-chip--moved { background: var(--surface-2); color: var(--ink-muted); border: 0; }
+.sc-pw__row.sc-chip--moved .sc-chip__time { text-decoration: line-through; }
+.sc-pw__more { display: block; inline-size: calc(100% - 2 * var(--space-2)); min-block-size: 40px; margin: 0 var(--space-2) var(--space-2); border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.sc-pw__empty { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-block-size: 32px; padding: 0 var(--space-3); border-block-end: 1px solid var(--line-2); font-size: var(--fs-xs); color: var(--ink-muted); scroll-margin-block-start: 76px; }
+.sc-pw__empty--today { color: var(--gold-text); font-weight: 600; }
+.sc-saved__hint { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-xs); color: var(--ink-muted); border-block-start: 1px solid var(--line-2); }
+/* The phone's scroller has no top padding of its own: a sticky bar then sits flush at its top, with nothing scrolling past above it. */
+.sc-page--narrow { padding-block-start: 0; }
+.sc-page--narrow > .page__inner { padding-block-start: 18px; }
