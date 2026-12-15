@@ -5,6 +5,7 @@ import { AppModule } from './app.module';
 import { OutboxWorker } from './communication/outbox/outbox.worker';
 import { ReportDigestService } from './lessons/report-digest.service';
 import { StorySweeper } from './communication/stories/story-sweeper.service';
+import { AnnouncementService } from './communication/announcements/announcement.service';
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
 import { LifecycleService } from './lessons/lifecycle.service';
@@ -115,6 +116,12 @@ const NOTIFICATION_PURGE_MS = 24 * 60 * 60_000;
  * active_until does that to the second -- only how late the return line and
  * the "welcome back" push can be. Idempotent claims, so every replica may run it.
  */
+/**
+ * PD-72 phase 4: how often scheduled announcements that are due are fired. Exactly-once per campaign (one conditional
+ * UPDATE ... FOR UPDATE SKIP LOCKED claims it; items carry dedupe keys), so every replica may run it. It bounds only how
+ * late a scheduled announcement can fire; each recipient's push still goes at its own planned instant.
+ */
+const ANNOUNCEMENT_SCHEDULE_MS = Number(process.env.ANNOUNCEMENT_SCHEDULE_MS ?? 30_000);
 const COVER_SWEEP_MS = Number(process.env.COVER_SWEEP_MS ?? 60_000);
 
 /**
@@ -265,6 +272,7 @@ async function bootstrap(): Promise<void> {
   });
   const outbox = app.get(OutboxWorker);
   const stories = app.get(StorySweeper);
+  const announcements = app.get(AnnouncementService);
   const calls = app.get(CallService);
   const notifications = app.get(NotificationService);
   const scheduling = app.get(SchedulingService);
@@ -330,6 +338,7 @@ async function bootstrap(): Promise<void> {
   let nextPaymentReminderSweep = 0;
   let nextReportDigestSweep = 0;
   let nextCoverSweep = 0;
+  let nextAnnouncementSchedule = 0;
   let nextFamilyAccessSweep = 0;
   let nextMentionSweep = 0;
   let nextSignupFailurePurge = 0;
@@ -479,6 +488,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextLessonSweep = Date.now() + LESSON_SWEEP_MS;
+      }
+    }
+
+    // PD-72 phase 4: scheduled announcements that are due. Its own try: a failure never stops event delivery.
+    if (Date.now() >= nextAnnouncementSchedule) {
+      draining = true;
+      try {
+        await announcements.runDueScheduled();
+      } catch (e) {
+        report(log, 'announcement schedule', 'announcements.runDueScheduled', e);
+      } finally {
+        draining = false;
+        nextAnnouncementSchedule = Date.now() + ANNOUNCEMENT_SCHEDULE_MS;
       }
     }
 

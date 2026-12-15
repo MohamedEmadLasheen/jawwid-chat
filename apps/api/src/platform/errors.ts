@@ -181,6 +181,14 @@ export enum CommErrorCode {
   ANNOUNCEMENT_SAVED_DUPLICATE = 'COMM.ANNOUNCEMENT_SAVED_DUPLICATE',
   /** The caller already holds the maximum of saved segments / templates (409). */
   ANNOUNCEMENT_SAVED_LIMIT = 'COMM.ANNOUNCEMENT_SAVED_LIMIT',
+  /** The schedule object is malformed, in the past, under the 5 minute lead or beyond 180 days (400). */
+  ANNOUNCEMENT_SCHEDULE_INVALID = 'COMM.ANNOUNCEMENT_SCHEDULE_INVALID',
+  /** Local-time mode with a chosen time inside the quiet hours 00:00-07:59 (400). Nothing is saved. */
+  ANNOUNCEMENT_QUIET_HOURS = 'COMM.ANNOUNCEMENT_QUIET_HOURS',
+  /** Some recipients' local time falls in 00:00-07:59 and the sender has not set acceptQuietShift (409, detail has the counts). */
+  ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED = 'COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED',
+  /** Edit / cancel of a campaign that is not (or no longer) scheduled: it already went out, was cancelled or skipped (409). */
+  ANNOUNCEMENT_NOT_SCHEDULED = 'COMM.ANNOUNCEMENT_NOT_SCHEDULED',
 
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */

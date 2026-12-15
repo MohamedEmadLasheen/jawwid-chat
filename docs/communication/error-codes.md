@@ -109,6 +109,10 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.ANNOUNCEMENT_SAVED_NOT_FOUND` | 404 | No such saved segment / template among the ones you may see (another owner's private one, the super admin's list for a supervisor, another organization's: all read the same). |
 | `COMM.ANNOUNCEMENT_SAVED_DUPLICATE` | 409 | You already have a saved segment / template with this name (case-insensitive). |
 | `COMM.ANNOUNCEMENT_SAVED_LIMIT` | 409 | At most 50 saved segments and 50 saved templates per owner (the super admin's shared list counts as one owner). Delete one first. |
+| `COMM.ANNOUNCEMENT_SCHEDULE_INVALID` | 400 | PD-72 phase 4: the `schedule` object is malformed (unknown mode / field, bad date or time, an `at` without its offset), or the time is under 5 minutes ahead, in the past, or beyond 180 days. |
+| `COMM.ANNOUNCEMENT_QUIET_HOURS` | 400 | Local-time mode with a chosen time between 00:00 and 07:59: announcements are never delivered then. Choose 08:00 or later. Nothing saved. |
+| `COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED` | 409 | Single-moment mode where some recipients' local time is 00:00-07:59; they would get 08:00. `error.detail` = `{ quietShifted, recipients, fallbackToCairo, zones }`. Resend with `schedule.acceptQuietShift: true` or pick another time. |
+| `COMM.ANNOUNCEMENT_NOT_SCHEDULED` | 409 | Edit or cancel of an announcement that is no longer scheduled (already sent, cancelled or skipped). `error.detail.status` = its status. |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal

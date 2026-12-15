@@ -238,6 +238,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'DELETE /announcements/segments/:id': 'staff delete a saved audience filter; sends nothing',
   'POST /announcements/templates': 'staff save an announcement text for later; delivered to no one (the send and the test send are gated)',
   'PATCH /announcements/templates/:id': 'staff change a saved announcement text; delivered to no one',
+  'POST /announcements/:id/cancel': 'staff cancel a scheduled announcement before it goes out; it only stops a delivery and sends nothing (create and edit are gated)',
   'DELETE /announcements/templates/:id': 'staff delete a saved announcement text; delivered to no one',
   'POST /stories/audience/families/:familyId': 'staff count or preview an audience; publishes nothing',
   'POST /stripe/reconcile': 'billing records kept by staff; not content families see as UGC',

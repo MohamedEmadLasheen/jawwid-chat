@@ -171,7 +171,8 @@ A stored campaign returns both keys, with '' for a language left out. Test send 
 ## Campaign
 ```
 { id, createdAt, createdBy: { id, name }, audience, message, linkKind,
-  status: 'sending' | 'sent',
+  status: 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'skipped',   // scheduled / cancelled / skipped: phase 4
+  schedule: { mode: 'now' | 'at' | 'local', at, localDate, localTime, acceptQuietShift, fireAt, firedAt, cancelledAt, cancelledBy },  // phase 4
   counts: { targeted, pushScheduled, pushSent, pushDelivered /* provider accepted */, pushFailed, inboxCreated, read } }
 ```
 `pushSent/pushDelivered/pushFailed` are derived from `chat.notification` delivery rows linked to the campaign's items.
@@ -240,3 +241,76 @@ Uses `payType` -> one `announcement.paytype_read` audit row per request.
 
 ## Status codes at a glance
 POST estimate / recipients / segments / templates / announcements / test: 201. GET: 200. PATCH: 200. DELETE: 200 `{ deleted: true }`.
+
+# Phase 4 (Notifications center): scheduled announcements
+
+Same roles, same audiences, same per-family limit (supervisors only; managers exempt), same `stories.publish` permission layer and
+`announcementSendScope` service check as a send now. Announcement category only, never marketing, no approval step.
+
+## The schedule object (create, edit, estimate)
+```
+schedule?: {
+  mode: 'now' | 'at' | 'local',     // absent = 'now' (today's behaviour, nothing changes)
+  at?: ISO string WITH offset,      // mode 'at': one moment for everyone, e.g. "2026-12-20T18:00:00+02:00" (a bare local time is 400)
+  localDate?: 'YYYY-MM-DD',         // mode 'local': deliver at this local date ...
+  localTime?: 'HH:mm',              // ... and 24 h time in EACH recipient's own zone (chat.actor_time_zone; no zone known = Africa/Cairo)
+  acceptQuietShift?: boolean }      // mode 'at' only matters: accept that recipients in their night get 08:00 instead
+```
+Unknown fields, a field of another mode, a bad date or time: 400 `COMM.ANNOUNCEMENT_SCHEDULE_INVALID`. The moment (mode `at`) or the EARLIEST
+recipient moment (mode `local`) must be at least 5 minutes and at most 180 days ahead, else 400 `COMM.ANNOUNCEMENT_SCHEDULE_INVALID`.
+
+## Quiet hours (decision, exact)
+Announcements are never delivered between **00:00 and 07:59 local to the recipient** (fixed window, not the per-person setting).
+- **mode `local`**, chosen `localTime` inside 00:00-07:59: **refused**, 400 `COMM.ANNOUNCEMENT_QUIET_HOURS`, nothing saved (also by the estimate). 08:00 is allowed.
+- **mode `at`**: recipients whose local time at that moment is inside 00:00-07:59 are moved to **08:00 of their local day**. The save refuses with
+  409 `COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED` (`error.detail = { quietShifted, recipients, fallbackToCairo, zones }`) unless `schedule.acceptQuietShift: true`.
+  The estimate returns the same count first (`schedule.quietShifted`, `schedule.quietShiftNeedsAccept`).
+- **mode `now`**: unchanged (no extra window; the notification pipeline's own rules apply).
+- A person's OWN stricter quiet hours are still applied afterwards by the notification pipeline when the item is emitted (`respectQuietHours: true`): it can only move the push later, never earlier.
+- At fire time the same rule is applied again to each recipient (see "Late firing"), so no delivery instant ever lands inside 00:00-07:59 local.
+
+## POST /announcements/audience/estimate   (body `{ audience, schedule? }`)
+Unchanged counts, plus when `schedule.mode` is `at` or `local`:
+```
+schedule: { mode, fireAt /* ISO: when the worker fires it */, quietShiftNeedsAccept: boolean, quietHours: { start: '00:00', end: '08:00' },
+  perZone: [{ zone: 'Africa/Cairo', recipients: 120, fallback: 118 }, { zone: 'Asia/Dubai', recipients: 9, fallback: 0 }],   // recipients per zone actually used
+  fallbackToCairo: 118,            // recipients with no known zone, delivered on Cairo time (also counted in perZone Africa/Cairo.fallback)
+  quietShifted: 0,                 // recipients moved to 08:00 local (mode at)
+  firstDeliveryAt, lastDeliveryAt: ISO | null }   // the planned delivery window
+```
+Errors: 400 `COMM.ANNOUNCEMENT_SCHEDULE_INVALID`, 400 `COMM.ANNOUNCEMENT_QUIET_HOURS`. (The preview never returns the 409; it reports `quietShiftNeedsAccept`.)
+
+## POST /announcements   (body adds `schedule?`)  -> 201
+`mode: 'now'` or absent: exactly as before (`status: 'sent'`). `mode: 'at' | 'local'`: the campaign is saved with `status: 'scheduled'` (nothing is sent, no
+items exist yet) and the response is the Campaign plus `preview` (the same object as `estimate.schedule`) and `skippedRateLimited?`. `counts.targeted` is an
+estimate. Same `idempotencyKey` rules (a repeat returns the same campaign). Legal-gated like create. Audit `announcement.scheduled`.
+Errors: as create, plus `COMM.ANNOUNCEMENT_SCHEDULE_INVALID`, `COMM.ANNOUNCEMENT_QUIET_HOURS` (400), `COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED` (409).
+`schedule.fireAt` of the campaign: mode `at` = the chosen moment; mode `local` = the earliest recipient moment (the worker fires then; later zones are emitted with their own later instants).
+
+## PATCH /announcements/:id   (edit while scheduled)  -> 200 Campaign (+ `preview`)
+Body `{ message?, audience?, schedule? }`, at least one; unknown field 400 `COMM.ANNOUNCEMENT_MESSAGE_INVALID`. The merged campaign is validated by the very rules of create
+under the caller's CURRENT scope (audience clamp, window, quiet hours, `acceptQuietShift` not restated = as before). `schedule: { mode: 'now' }` sends it immediately (response `status: 'sent'`).
+Only the **creator** may edit (anyone else, the super admin included: 404 `COMM.ANNOUNCEMENT_NOT_FOUND`). Not scheduled any more (already fired, cancelled, skipped): 409 `COMM.ANNOUNCEMENT_NOT_SCHEDULED`
+(`error.detail.status`). The write is one conditional UPDATE (`status = 'scheduled' AND send_at > now()`), so it cannot race the worker. Legal-gated like create. Audit `announcement.schedule_updated` (before / after).
+
+## POST /announcements/:id/cancel  -> 201 Campaign (`status: 'cancelled'`, `schedule.cancelledAt`, `schedule.cancelledBy`)
+Nothing is ever sent. The creator, or the super admin for anyone's campaign; everyone else 404. Already fired / cancelled / skipped: 409 `COMM.ANNOUNCEMENT_NOT_SCHEDULED`. Not legal-gated (it only stops a delivery). Audit `announcement.schedule_cancelled`.
+
+## Lists
+`GET /announcements?status=scheduled|sending|sent|cancelled|skipped` (bad value 400 `COMM.ANNOUNCEMENT_MESSAGE_INVALID`); ordering and cursor unchanged (newest created first).
+`GET /announcements/log` entries carry `status` (the five values above) and `sendAt` (ISO for a scheduled campaign, else null). Visibility is unchanged (own / department / org).
+
+## How it fires (worker)
+The worker ticks every 30 s (`ANNOUNCEMENT_SCHEDULE_MS`). One conditional `UPDATE ... SET status = 'sending' WHERE status = 'scheduled' AND send_at <= now ... FOR UPDATE SKIP LOCKED RETURNING`
+claims each due campaign, so it fires exactly once however many ticks / workers run; items have dedupe keys `announcement:<campaign>:<recipient>`. A campaign left `sending` by a crash
+(lease 5 minutes) is claimed again and finished. Then:
+- **The audience is resolved at FIRE time**, under the creator's CURRENT scope and clamp (the estimate at save time is informational). A supervisor who lost students sends only to the families she supervises then;
+  an inactive creator, a creator who lost the right to send, an empty audience, or every family at the rate limit sends nothing and the campaign ends `status: 'skipped'` (audit `announcement.skipped`, `after.reason` = `creator_inactive | creator_out_of_scope | audience_empty | rate_limited`).
+- **The per-family limit** (supervisors, 3 per rolling 24 h) is checked at fire time. Scheduled campaigns that have not fired yet do not count toward it.
+- Each recipient is emitted with their own `scheduledAt` (the Center entry and the push go then): mode `at` = the moment; mode `local` = the chosen date and time in their zone (unknown = Africa/Cairo), DST-safe (Intl, no fixed offsets).
+- **Late firing (decision):** if a recipient's moment has already passed when the campaign fires (worker down, late tick, a family whose zone changed to an earlier one), they get it **immediately**, unless "now" is inside 00:00-07:59 for them, then at 08:00 local.
+- Finishes `status: 'sent'` (`counts.targeted` = the real number), audit `announcement.sent` with `after.scheduled: true, mode, fallbackToCairo, quietShifted, firedLate`.
+- After it fires, edit / cancel are 409 even if some far-zone recipients' items are still waiting for their own later instant (a local-mode campaign fires at its earliest zone).
+
+## Statuses
+`scheduled` (waiting, editable, cancellable) -> `sending` (claimed, seconds) -> `sent`; `scheduled` -> `cancelled`; `sending` -> `skipped`. Existing campaigns are `sending` / `sent` only.
