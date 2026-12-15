@@ -107,6 +107,10 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   // 'announcement' push switch applies; no button.
   occasion_birthday: { version: 1, category: 'announcement', inbox: 'inbox.occasion_birthday' },
   occasion_anniversary: { version: 1, category: 'announcement', inbox: 'inbox.occasion_anniversary' },
+  // PD-72: one renewal reminder to the parents when a child's package has exactly 2 lessons left (renewal_low: the one-off
+  // catch-up for a package already at 1 or 0). The lock screen is generic; someone who turned names on gets the named text.
+  renewal_two_left: { version: 1, category: 'payment', inbox: 'inbox.renewal_two_left', namedPush: 'renewal_two_left_named' },
+  renewal_low: { version: 1, category: 'payment', inbox: 'inbox.renewal_low', namedPush: 'renewal_low_named' },
   payment_received: { version: 1, category: 'payment', inbox: 'inbox.payment_received', action: 'view_payments' },
   payment_receipt_rejected: { version: 1, category: 'payment', inbox: 'inbox.payment_receipt_rejected', action: 'view_payments' },
   // PD-30 (#126) writes these without a rule; filed under payments until it moves onto the pipeline.
