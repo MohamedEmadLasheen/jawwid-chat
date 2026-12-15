@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
@@ -28,17 +28,32 @@ describe('speak as the responsible supervisor', () => {
   it('defaults to my own name, and choosing the supervisor applies to ONE message only', async () => {
     const sent = setup('Supervisor One')
     const box = screen.getByRole('combobox', { name: 'Message' })
-    await userEvent.type(box, 'first{Enter}')
+    await userEvent.type(box, 'first{Control>}{Enter}{/Control}')
     expect(sent[0]?.speakAs).toBeUndefined()
     await userEvent.click(screen.getByRole('button', { name: 'As Supervisor One' }))
-    await userEvent.type(box, 'second{Enter}')
+    await userEvent.type(box, 'second{Control>}{Enter}{/Control}')
     expect(sent[1]?.speakAs).toBe('supervisor')
-    await userEvent.type(box, 'third{Enter}')
+    await userEvent.type(box, 'third{Control>}{Enter}{/Control}')
     expect(sent[2]?.speakAs).toBeUndefined() // back to my own name
   })
 
   it('offers no choice to someone without the permission', () => {
     setup(null)
     expect(screen.queryByRole('button', { name: /^As / })).toBeNull()
+  })
+})
+
+describe('composer Enter key', () => {
+  it('Enter adds a new line and sends nothing; Ctrl+Enter and Cmd+Enter send; IME composing never sends', async () => {
+    const sent = setup('Supervisor One')
+    const box = screen.getByRole('combobox', { name: 'Message' })
+    await userEvent.type(box, 'one{Enter}two')
+    expect(sent).toHaveLength(0)
+    expect((box as HTMLTextAreaElement).value).toBe('one\ntwo')
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true })
+    expect(sent).toHaveLength(0)
+    fireEvent.keyDown(box, { key: 'Enter', metaKey: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.body).toBe('one\ntwo')
   })
 })
