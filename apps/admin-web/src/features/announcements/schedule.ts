@@ -134,3 +134,17 @@ export function useWhenText() {
     return iso ? moment(iso) : ''
   }
 }
+
+const ZONE_AR: Record<string, string> = {
+  'Africa/Cairo': 'القاهرة', 'Asia/Dubai': 'دبي', 'Asia/Riyadh': 'الرياض', 'Asia/Kuwait': 'الكويت', 'Asia/Qatar': 'الدوحة',
+  'Asia/Bahrain': 'المنامة', 'Asia/Muscat': 'مسقط', 'Asia/Baghdad': 'بغداد', 'Asia/Amman': 'عمّان', 'Asia/Beirut': 'بيروت',
+  'Asia/Damascus': 'دمشق', 'Africa/Casablanca': 'الدار البيضاء', 'Africa/Tunis': 'تونس', 'Africa/Algiers': 'الجزائر',
+  'Africa/Tripoli': 'طرابلس', 'Africa/Khartoum': 'الخرطوم', 'Europe/London': 'لندن', 'Europe/Paris': 'باريس', 'Europe/Berlin': 'برلين',
+  'Europe/Istanbul': 'إسطنبول', 'Asia/Karachi': 'كراتشي', 'America/New_York': 'نيويورك', 'America/Toronto': 'تورنتو',
+  'America/Chicago': 'شيكاغو', 'America/Los_Angeles': 'لوس أنجلوس', 'Australia/Sydney': 'سيدني', 'Asia/Kuala_Lumpur': 'كوالالمبور',
+}
+/** A zone's display name: a known Arabic city name in Arabic, else the IANA city ('Asia/Dubai' -> 'Dubai'). */
+export function zoneName(zone: string, locale: 'ar' | 'en'): string {
+  if (locale === 'ar' && ZONE_AR[zone]) return ZONE_AR[zone]!
+  return zone.split('/').pop()!.replace(/_/g, ' ')
+}

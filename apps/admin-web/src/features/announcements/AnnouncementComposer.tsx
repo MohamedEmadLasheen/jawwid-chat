@@ -142,7 +142,8 @@ export function AnnouncementComposer({
   const previewInput = scheduled && built.complete && !built.quiet && built.timing === 'ok' ? built.input ?? null : null
   const preview = useSchedulePreview(audience, previewInput)
   const previewErrKind = scheduleErrorKind(preview.error)
-  const needAccept = sched.mode === 'at' && (Boolean(preview.data?.schedule?.quietShiftNeedsAccept) || serverShift !== null)
+  const shiftNeeded = preview.fresh && Boolean(preview.data?.schedule?.quietShiftNeedsAccept)
+  const needAccept = sched.mode === 'at' && built.complete && built.timing === 'ok' && (shiftNeeded || serverShift !== null)
   const pending = send.isPending || update.isPending
   const setSchedule = (next: ScheduleDraft) => {
     setSched(next)
@@ -376,6 +377,7 @@ export function AnnouncementComposer({
             previewErrorText={previewErrKind === 'invalid' ? tx(A.errScheduleInvalid) : previewErrKind === 'quiet' ? tx(A.quietHoursError) : null}
             serverShift={serverShift}
             showIncomplete={attempted}
+            shiftNeeded={shiftNeeded}
           />
         </Step>
       </div>

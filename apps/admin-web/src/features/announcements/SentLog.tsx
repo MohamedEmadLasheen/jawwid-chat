@@ -161,9 +161,20 @@ function Excerpts({ entry: e }: { entry: LogEntry }) {
   )
 }
 
+const SKIP_REASON = {
+  creator_inactive: A.skipCreatorInactive,
+  creator_out_of_scope: A.skipCreatorOutOfScope,
+  audience_empty: A.skipAudienceEmpty,
+  rate_limited: A.skipRateLimited,
+} as const
+
 function Counts({ entry: e }: { entry: LogEntry }) {
   const tx = useText()
   const { number } = useI18n()
+  if (e.kind === 'announcement' && (e.status === 'skipped' || e.status === 'cancelled')) {
+    const reason = e.status === 'skipped' && e.reason ? SKIP_REASON[e.reason as keyof typeof SKIP_REASON] : undefined
+    return <p className="ann-card__meta" data-testid="log-note">{tx(reason ?? (e.status === 'skipped' ? A.skippedNote : A.cancelledNote))}</p>
+  }
   return e.kind === 'story' ? (
     <dl className="ann-card__counts">
       <Cell label={tx(A.cTargeted)} value={number(e.counts.targeted)} />

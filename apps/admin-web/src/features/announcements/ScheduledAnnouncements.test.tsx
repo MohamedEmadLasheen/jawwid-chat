@@ -400,6 +400,55 @@ describe('the Scheduled list', () => {
   })
 })
 
+describe('QA fixes', () => {
+  it('the quiet-shift warning and its checkbox vanish when the schedule turns invalid, and the box resets', async () => {
+    vi.stubGlobal('fetch', server(base({
+      'POST /announcements/audience/estimate': (b: { schedule?: unknown }) =>
+        b.schedule ? { ...ESTIMATE, schedule: { ...PLAN, mode: 'at', quietShiftNeedsAccept: true, quietShifted: 7 } } : ESTIMATE,
+    })))
+    render()
+    await userEvent.click(await screen.findByRole('radio', { name: /Everyone/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'On a date and time' }))
+    setWhen('2026-12-20', '20:00')
+    await userEvent.click(within(await screen.findByTestId('quiet-shift')).getByRole('checkbox'))
+    setWhen('2027-12-20', '20:00')
+    await waitFor(() => expect(screen.queryByTestId('quiet-shift')).not.toBeInTheDocument())
+    setWhen('2026-12-15', '10:01')
+    expect(screen.queryByTestId('quiet-shift')).not.toBeInTheDocument()
+    setWhen('2026-12-20', '20:00')
+    const again = await screen.findByTestId('quiet-shift')
+    expect(within(again).getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('a skipped campaign in the log says nothing was sent (with its reason) instead of counts', async () => {
+    const entry = (status: string, id: string, reason: string | null) => ({
+      kind: 'announcement', id, at: '2026-12-10T09:30:00.000Z', sender: { id: 'owner_o', name: 'Owner O' }, audience: { targeted: 0, families: 0 },
+      text: { title: { ar: '', en: `T-${id}` }, body: { ar: '', en: 'b' }, storyBody: null, mediaKind: null },
+      counts: { targeted: 0, pushScheduled: 0, pushSent: 0, pushDelivered: 0, pushFailed: 0, inboxCreated: 0, read: 0 }, status, sendAt: null, reason,
+    })
+    vi.stubGlobal('fetch', server(base({
+      'GET /announcements/log': { scope: 'org', nextCursor: null, entries: [entry('skipped', 'a', 'audience_empty'), entry('skipped', 'b', null)] },
+      'GET /announcements/log/senders': { scope: 'org', senders: [] },
+    })))
+    render()
+    await userEvent.click(await screen.findByRole('button', { name: 'All sends' }))
+    expect(await screen.findByText('Skipped: nobody was left in the audience. Nothing was sent.')).toBeInTheDocument()
+    expect(screen.getByText('Skipped: nothing was sent.')).toBeInTheDocument()
+    expect(screen.queryByText('People')).not.toBeInTheDocument()
+  })
+
+  it('Arabic singular fallback note and the edit refusal read naturally', async () => {
+    vi.stubGlobal('fetch', server(base({
+      'POST /announcements/audience/estimate': (b: { schedule?: unknown }) => (b.schedule ? { ...ESTIMATE, schedule: { ...PLAN, fallbackToCairo: 1 } } : ESTIMATE),
+    })))
+    render(owner, 'ar')
+    await userEvent.click(await screen.findByRole('radio', { name: /الجميع/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'بتوقيت كل مستلم المحلي' }))
+    setWhen('2026-12-20', '18:00', 'ar')
+    expect(await screen.findByText('شخص واحد بتوقيت القاهرة لأن منطقته الزمنية غير معروفة.')).toBeInTheDocument()
+  })
+})
+
 describe('Arabic', () => {
   it('speaks Arabic in the When step, the plan and the Scheduled list (RTL), with plural forms', async () => {
     const f = server(base({
@@ -412,9 +461,11 @@ describe('Arabic', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'في تاريخ ووقت محدد' }))
     setWhen('2026-12-20', '20:00', 'ar')
     const plan = await screen.findByRole('region', { name: 'خطة التسليم' })
-    expect(await within(plan).findByText('شخصان بتوقيت القاهرة لأن منطقتهم الزمنية غير معروفة.')).toBeInTheDocument()
-    expect(await screen.findByTestId('quiet-shift')).toHaveTextContent('شخص واحد سيصلهم الإعلان في 08:00 بتوقيتهم')
+    expect(await within(plan).findByText('شخصان بتوقيت القاهرة لأن المنطقة الزمنية لكل منهما غير معروفة.')).toBeInTheDocument()
+    expect(await screen.findByTestId('quiet-shift')).toHaveTextContent('شخص واحد سيصله الإعلان في 08:00 بتوقيته')
     expect(screen.getByRole('button', { name: 'جدولة' })).toBeDisabled()
+    expect(within(plan).getByText('القاهرة')).toBeInTheDocument()
+    expect(within(plan).getByText('دبي')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'أرسل الآن' }))
     expect(screen.getByRole('button', { name: 'إرسال' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'المجدولة' }))

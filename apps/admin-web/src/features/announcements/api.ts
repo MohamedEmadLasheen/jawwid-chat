@@ -111,6 +111,8 @@ export interface LogEntry {
   status: CampaignStatus | 'published' | 'expired' | 'deleted'
   /** ISO for a scheduled campaign, else null. */
   sendAt?: string | null
+  /** A skipped campaign's reason code, when the server supplies one. */
+  reason?: string | null
 }
 
 export interface LogPage {

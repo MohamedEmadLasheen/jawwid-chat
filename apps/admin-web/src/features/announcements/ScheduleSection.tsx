@@ -4,7 +4,7 @@ import { Icon } from '@/shared/components/Icon'
 import { fill, usePlural, useText } from '@/features/admin/copy'
 import type { AudienceEstimate, ScheduleMode } from './api'
 import { A, COUNT_PEOPLE } from './copy'
-import { browserZone, inQuietHours, useMomentFormat, type ScheduleDraft, type Timing } from './schedule'
+import { browserZone, inQuietHours, useMomentFormat, zoneName, type ScheduleDraft, type Timing } from './schedule'
 
 const MODES: ReadonlyArray<{ key: ScheduleMode; label: typeof A.whenNow }> = [
   { key: 'now', label: A.whenNow },
@@ -14,7 +14,7 @@ const MODES: ReadonlyArray<{ key: ScheduleMode; label: typeof A.whenNow }> = [
 
 /** The "When" step: now / one moment / each recipient's own local time, with the live delivery plan. */
 export function ScheduleSection({
-  value, onChange, timing, preview, previewing, previewError, previewErrorText, serverShift, showIncomplete,
+  value, onChange, timing, preview, previewing, previewError, previewErrorText, serverShift, showIncomplete, shiftNeeded,
 }: {
   value: ScheduleDraft
   onChange: (next: ScheduleDraft) => void
@@ -26,16 +26,19 @@ export function ScheduleSection({
   /** From a 409: recipients that would be moved to 08:00 (shown even when the plan is not loaded). */
   serverShift: number | null
   showIncomplete: boolean
+  /** The plan on screen answers the current inputs and says the 08:00 shift needs accepting. */
+  shiftNeeded: boolean
 }) {
   const tx = useText()
   const plural = usePlural()
-  const { number } = useI18n()
+  const { number, locale } = useI18n()
   const moment = useMomentFormat()
   const id = useId()
   const scheduled = value.mode !== 'now'
   const quiet = value.mode === 'local' && inQuietHours(value.time)
-  const shifted = value.mode === 'at' ? (preview?.quietShiftNeedsAccept ? preview.quietShifted : serverShift ?? 0) : 0
-  const needAccept = value.mode === 'at' && (Boolean(preview?.quietShiftNeedsAccept) || serverShift !== null)
+  const valid = value.mode === 'at' && Boolean(value.date && value.time) && timing === 'ok' && !previewError
+  const shifted = valid ? (shiftNeeded ? preview?.quietShifted ?? 0 : serverShift ?? 0) : 0
+  const needAccept = valid && (shiftNeeded || serverShift !== null)
   const incomplete = scheduled && (!value.date || !value.time)
   const set = (patch: Partial<ScheduleDraft>) => onChange({ ...value, ...patch })
 
@@ -97,7 +100,7 @@ export function ScheduleSection({
                   <ul className="ann-plan__zones">
                     {preview.perZone.map((z) => (
                       <li key={z.zone} className="ann-plan__zone">
-                        <span dir="ltr">{zoneCity(z.zone)}</span>
+                        <span>{zoneName(z.zone, locale === 'ar' ? 'ar' : 'en')}</span>
                         <strong>{number(z.recipients)}</strong>
                       </li>
                     ))}
@@ -106,7 +109,7 @@ export function ScheduleSection({
               )}
               {preview.fallbackToCairo > 0 && (
                 <p className="ann-count__skipped" role="note">
-                  <Icon name="info" size={14} /> {fill(tx(A.fallbackCairo), { people: plural(COUNT_PEOPLE, preview.fallbackToCairo) })}
+                  <Icon name="info" size={14} /> {fill(tx(preview.fallbackToCairo === 1 ? A.fallbackCairoOne : preview.fallbackToCairo === 2 ? A.fallbackCairoTwo : A.fallbackCairo), { people: plural(COUNT_PEOPLE, preview.fallbackToCairo) })}
                 </p>
               )}
               <p className="field__hint">{tx(A.quietNote)}</p>
@@ -118,7 +121,7 @@ export function ScheduleSection({
       {needAccept && (
         <div className="ann-shift" role="alert" data-testid="quiet-shift">
           <p className="ann-shift__text">
-            <Icon name="info" size={14} /> {shifted > 0 ? fill(tx(A.quietShiftWarning), { people: plural(COUNT_PEOPLE, shifted) }) : tx(A.quietShiftNotAccepted)}
+            <Icon name="info" size={14} /> {shifted > 0 ? fill(tx(shifted === 1 ? A.quietShiftWarningOne : shifted === 2 ? A.quietShiftWarningTwo : A.quietShiftWarning), { people: plural(COUNT_PEOPLE, shifted) }) : tx(A.quietShiftNotAccepted)}
           </p>
           <label className="ann-shift__accept">
             <input type="checkbox" checked={value.accept} onChange={(e) => set({ accept: e.target.checked })} />
@@ -128,9 +131,4 @@ export function ScheduleSection({
       )}
     </div>
   )
-}
-
-/** 'Asia/Dubai' -> 'Dubai' (the city is what an operator knows; the id stays in the tooltip data). */
-function zoneCity(zone: string): string {
-  return zone.split('/').pop()!.replace(/_/g, ' ')
 }

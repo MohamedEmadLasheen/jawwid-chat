@@ -311,7 +311,23 @@ export const A = {
   firstDelivery: { en: 'First delivery', ar: 'أول تسليم' },
   lastDelivery: { en: 'Last delivery', ar: 'آخر تسليم' },
   perZoneTitle: { en: 'By time zone', ar: 'حسب المنطقة الزمنية' },
-  fallbackCairo: { en: '{people} use Cairo time because no time zone is known.', ar: '{people} بتوقيت القاهرة لأن منطقتهم الزمنية غير معروفة.' },
+  fallbackCairo: { en: '{people} use Cairo time because no time zone is known.', ar: '{people} بتوقيت القاهرة لأن مناطقهم الزمنية غير معروفة.' },
+  fallbackCairoOne: { en: '{people} uses Cairo time because no time zone is known.', ar: '{people} بتوقيت القاهرة لأن منطقته الزمنية غير معروفة.' },
+  fallbackCairoTwo: { en: '{people} use Cairo time because no time zone is known.', ar: '{people} بتوقيت القاهرة لأن المنطقة الزمنية لكل منهما غير معروفة.' },
+  quietShiftWarningOne: {
+    en: '{people} would receive it at 08:00 their time instead, because your time falls in their night.',
+    ar: '{people} سيصله الإعلان في 08:00 بتوقيته بدلًا من ذلك، لأن الوقت المختار يقع في ليله.',
+  },
+  quietShiftWarningTwo: {
+    en: '{people} would receive it at 08:00 their time instead, because your time falls in their night.',
+    ar: '{people} سيصلهما الإعلان في 08:00 بتوقيتهما بدلًا من ذلك، لأن الوقت المختار يقع في ليلهما.',
+  },
+  skippedNote: { en: 'Skipped: nothing was sent.', ar: 'لم يُرسَل: لم يصل الإعلان إلى أحد.' },
+  cancelledNote: { en: 'Cancelled: nothing was sent.', ar: 'أُلغي: لم يُرسَل شيء.' },
+  skipCreatorInactive: { en: 'Skipped: the sender is no longer active. Nothing was sent.', ar: 'لم يُرسَل: لم يعد المُرسِل نشطًا.' },
+  skipCreatorOutOfScope: { en: 'Skipped: the sender no longer has the right to send this. Nothing was sent.', ar: 'لم يُرسَل: لم تعد لدى المُرسِل صلاحية إرسال هذا الإعلان.' },
+  skipAudienceEmpty: { en: 'Skipped: nobody was left in the audience. Nothing was sent.', ar: 'لم يُرسَل: لم يبقَ أحد في الجمهور.' },
+  skipRateLimited: { en: 'Skipped: every family had already reached the daily limit. Nothing was sent.', ar: 'لم يُرسَل: بلغت كل العائلات الحد اليومي للرسائل.' },
   quietNote: {
     en: 'Never delivered between 00:00 and 08:00 on the recipient\'s clock.',
     ar: 'لا تُسلَّم أبدًا بين 00:00 و08:00 بساعة المستلم.',
@@ -340,7 +356,7 @@ export const A = {
   editingHint: { en: 'Nothing has been sent yet. Choose "Send now" to send it immediately.', ar: 'لم يُرسَل شيء بعد. اختر "أرسل الآن" لإرساله فورًا.' },
   stopEditing: { en: 'Back without saving', ar: 'رجوع دون حفظ' },
   alreadyWent: { en: 'It already went out, or was cancelled, so it can no longer be changed. The list was refreshed.', ar: 'خرج الإعلان بالفعل أو أُلغي، فلا يمكن تغييره. حُدّثت القائمة.' },
-  editNotYours: { en: 'Only the person who scheduled it can edit it.', ar: 'يستطيع تعديله من جدوله فقط.' },
+  editNotYours: { en: 'Only the person who scheduled it can edit it.', ar: 'يمكن لمن جدول الإعلان وحده تعديله.' },
   quietShiftNotAccepted: { en: 'Some recipients are in their night at that time. Accept the 08:00 shift or choose another time.', ar: 'بعض المستلمين في ليلهم عند هذا الوقت. اقبل التأجيل إلى 08:00 أو اختر وقتًا آخر.' },
 
   // scheduled list

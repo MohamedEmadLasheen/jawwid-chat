@@ -94,13 +94,16 @@ export function useAnnouncementEstimate(audience: Audience | null) {
 export function useSchedulePreview(audience: Audience | null, schedule: ScheduleInput | null) {
   const key = useDebounced(JSON.stringify({ audience, schedule }), 350)
   const parsed = JSON.parse(key) as { audience: Audience | null; schedule: ScheduleInput | null }
-  return useQuery({
+  const query = useQuery({
     queryKey: qk.announcementEstimate(`schedule:${key}`),
     queryFn: () => announcementsApi.estimate(parsed.audience!, parsed.schedule!),
     enabled: parsed.audience !== null && parsed.schedule !== null,
     placeholderData: (previous) => previous,
     retry: false,
   })
+  // fresh: the data answers the inputs on screen right now (not a previous key, not mid-debounce).
+  const fresh = key === JSON.stringify({ audience, schedule }) && parsed.schedule !== null && !query.isPlaceholderData && !query.isError && !query.isFetching
+  return { ...query, fresh }
 }
 
 export function useScheduledCampaigns() {
