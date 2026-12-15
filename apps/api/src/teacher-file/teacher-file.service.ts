@@ -1,4 +1,5 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional, Logger } from '@nestjs/common';
+import { LessonNotices } from '../communication/notifications/lesson-notices.service';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AuthorizationService } from '../platform/authorization.service';
@@ -74,6 +75,8 @@ export class TeacherFileService {
   readonly teacherScope: TeacherScopeService;
   private readonly permissions: PermissionService;
 
+  private readonly dayOffLog = new Logger('TeacherFileDayOff');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
@@ -86,6 +89,8 @@ export class TeacherFileService {
     @Optional() permissions?: PermissionService,
     // PD-52 (plan §7): a complaint that names a family tells who follows it up.
     @Optional() private readonly outbox: OutboxService = new OutboxService(),
+    // PD-72 phase 5: a day off recorded here tells the parents of the children with a lesson that day.
+    @Optional() private readonly notices?: LessonNotices,
   ) {
     this.teacherScope = teacherScope ?? new TeacherScopeService(prisma);
     this.permissions = permissions ?? new PermissionService(prisma);
@@ -535,6 +540,8 @@ export class TeacherFileService {
         });
         return created;
       });
+      await this.notices?.onTeacherDaysOff({ teacherId: teacher.id, days: [isoDate(day)], eventId: `dayoff:${row.id}` })
+        .catch((e: unknown) => this.dayOffLog.warn(`day-off notice not sent for ${row.id}: ${e instanceof Error ? e.message : String(e)}`));
       return { id: row.id, kind, createdAt: row.createdAt };
     }
     const id = requireUuid('refersTo', body.refersTo);
