@@ -6,7 +6,7 @@ import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import { CATEGORY_LABEL, KIND_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, lessonsCount, statusOf, useScheduleText } from './copy'
 import type { Findings } from './issues'
-import { lessonClasses, lessonLabel, lessonName, lessonTime } from './Timeline'
+import { backLabel, lessonClasses, lessonLabel, lessonName, lessonTime } from './Timeline'
 import { daysOf } from './viewState'
 
 /**
@@ -121,6 +121,7 @@ export function AgendaView({
                           const plain = l.status === 'active' && statusOf(l) === STATUS_LABEL.active
                           const state = [
                             plain ? null : tx(statusOf(l)),
+                            backLabel(l, tx, locale),
                             l.kind === 'makeup' ? tx(KIND_LABEL.makeup) : null,
                             !l.anonymous && l.suspendedFor === 'payment' ? tx(S.paymentHold) : null,
                             !l.anonymous && l.returning ? tx(S.returning) : null,

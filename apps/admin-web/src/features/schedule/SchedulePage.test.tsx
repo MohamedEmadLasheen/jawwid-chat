@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -265,7 +265,7 @@ describe('the academy schedule', () => {
       id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,
       status: 'paused' as const, colorKey: 'sky', matches: true, outsideShift: false,
       learner: { id: 'k-1', name: 'Child Alpha' }, prospect: null, outcome: 'suspended', suspendedFor: null, movedFrom: null,
-      pause: { returnOn: '2026-11-02', note: 'Family is travelling' }, returning: false,
+      pause: { id: 'sp-1', active: true, returnOn: '2026-11-02', note: 'Family is travelling' }, returning: false,
     }
     const back = { ...paused, id: 'l-r', startsAt: '2026-10-26T15:00:00Z', endsAt: '2026-10-26T15:30:00Z', status: 'active' as const, outcome: null, pause: null, returning: true }
     on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: [paused, back] }))
@@ -278,6 +278,44 @@ describe('the academy schedule', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
     expect(within(dialog).getByText('Paused until 2 November')).toBeInTheDocument()
     expect(within(dialog).getByText('Family is travelling')).toBeInTheDocument()
+  })
+
+  it('pause from the calendar: "Pause student" on an upcoming lesson sends the same pause as the desk; a paused lesson says "Back 2 Nov" and offers "Return now"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      const paused = {
+        id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,
+        status: 'paused' as const, colorKey: 'sky', matches: true, outsideShift: false,
+        learner: { id: 'k-2', name: 'Child Beta' }, prospect: null, outcome: 'suspended', suspendedFor: null, movedFrom: null,
+        pause: { id: 'sp-1', active: true, returnOn: '2026-11-02', note: null }, returning: false,
+      }
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: [...WINDOW.lessons.filter((l) => l.id === 'l-1'), paused] }))
+      on('POST', /\/learners\/k-1\/suspensions$/, () => json({ id: 'sp-9' }, 201))
+      on('POST', /\/suspensions\/sp-1\/end$/, () => json({ id: 'sp-1' }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      // The paused lesson names its return day, on the lesson itself.
+      await userEvent.click(await screen.findByRole('button', { name: /Child Beta, 3:00 PM – 4:00 PM.*Back 2 Nov/ }))
+      const back = await screen.findByRole('dialog', { name: 'Child Beta' })
+      expect(within(back).queryByRole('button', { name: 'Pause student' })).toBeNull()
+      await userEvent.click(within(back).getByRole('button', { name: 'Return now' }))
+      const confirm = await screen.findByRole('dialog', { name: 'Return now: Child Beta' })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Return now' }))
+      await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => /\/suspensions\/sp-1\/end$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toBe(true))
+
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(dialog).queryByRole('button', { name: 'Return now' })).toBeNull()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Pause student' }))
+      const form = await screen.findByRole('dialog', { name: 'Pause student: Child Alpha' })
+      fireEvent.change(within(form).getByLabelText(/^Return date/), { target: { value: '2026-11-09' } })
+      fireEvent.change(within(form).getByLabelText('Note (optional)'), { target: { value: 'Exams week' } })
+      await userEvent.click(within(form).getByRole('button', { name: 'Pause' }))
+      await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => /\/learners\/k-1\/suspensions$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toBe(true))
+      const [, init] = fetchMock.mock.calls.find(([u, i]) => /\/learners\/k-1\/suspensions$/.test(String(u)) && (i as RequestInit)?.method === 'POST')!
+      expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ kind: 'temporary', returnOn: '2026-11-09', startsOn: '2026-10-19', reason: 'other', note: 'Exams week' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('find a free teacher: days, a start time and a length are sent as one search; teachers free on all the days come first, each opens its calendar', async () => {

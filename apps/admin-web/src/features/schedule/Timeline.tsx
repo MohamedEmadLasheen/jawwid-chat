@@ -4,7 +4,7 @@ import { ACADEMY_ZONE, clock12In, hour12Label } from '@/core/time/academyTime'
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import type { CalendarDay, CalendarLesson, CalendarTeacher, CalendarWindow, Interval } from './api'
-import { CATEGORY_LABEL, KIND_LABEL, S, hoursOf, joinList, notTaught, percentOf, statusOf, useScheduleText } from './copy'
+import { CATEGORY_LABEL, KIND_LABEL, S, dayLabel, hoursOf, joinList, notTaught, percentOf, statusOf, useScheduleText } from './copy'
 import { dayOfLesson, laneMap, type Findings } from './issues'
 import { swatchClass } from './palette'
 import { minuteOfDay } from './viewState'
@@ -89,6 +89,12 @@ export function lessonTime(l: { startsAt: string; endsAt: string }, locale: 'ar'
   return `${clock12In(l.startsAt, ACADEMY_ZONE, locale)} – ${clock12In(l.endsAt, ACADEMY_ZONE, locale)}`
 }
 
+/** "Back 22 Dec": on a paused lesson, the day the student returns (null when there is none or the viewer may not know). */
+export function backLabel(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en'): string | null {
+  if (l.anonymous || l.status !== 'paused' || !l.pause?.returnOn) return null
+  return tx(S.backOn, { date: dayLabel(l.pause.returnOn, locale, { day: 'numeric', month: 'short' }) })
+}
+
 /** What a lesson block says to a screen reader and in its tooltip: who, when, its state. */
 export function lessonLabel(
   l: CalendarLesson,
@@ -100,6 +106,8 @@ export function lessonLabel(
   const parts = [lessonName(l, tx), lessonTime(l, locale), tx(statusOf(l))]
   if (l.kind === 'makeup') parts.push(tx(KIND_LABEL.makeup))
   if (!l.anonymous && l.suspendedFor === 'payment') parts.push(tx(S.paymentHold))
+  const back = backLabel(l, tx, locale)
+  if (back) parts.push(back)
   if (!l.anonymous && l.returning) parts.push(tx(S.returning))
   if (l.outsideShift) parts.push(tx(S.outsideMark))
   if (flags.clash) parts.push(tx(S.clash))
@@ -221,6 +229,7 @@ export function Track({
                 <bdi className="sc-lesson__short" aria-hidden="true">{shortName(lessonName(l, tx))}</bdi>
               </span>
             )}
+            {backLabel(l, tx, locale) && <span className="sc-lesson__back" aria-hidden="true">{backLabel(l, tx, locale)}</span>}
             <span className="sc-lesson__line">
               {marks}
               <span className="sc-lesson__time sc-lesson__time--range">{lessonTime(l, locale)}</span>

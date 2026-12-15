@@ -3,7 +3,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import type { CalendarLesson, CalendarSummary, CalendarWindow } from './api'
 import { S, WEEKDAYS, dayLabel, hoursOf, joinList, lessonsCount, percentOf, useScheduleText, type Pair } from './copy'
 import { ISSUE_ORDER, dayOfLesson, minutesBetween, minutesOf, type Findings, type IssueKind } from './issues'
-import { TeacherHead, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
+import { TeacherHead, backLabel, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
 import { swatchClass } from './palette'
 import { daysOf, isoWeekday } from './viewState'
 
@@ -140,6 +140,7 @@ export function WeekBoard({
                         >
                           <span className="sc-chip__time">{clockShort(l.startsAt)}</span>
                           <bdi className="sc-chip__name">{lessonName(l, tx)}</bdi>
+                          {backLabel(l, tx, locale) && <span className="sc-chip__back">{backLabel(l, tx, locale)}</span>}
                         </button>
                       </li>
                     ))}
