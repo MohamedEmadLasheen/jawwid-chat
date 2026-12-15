@@ -28,7 +28,7 @@ import { SqlSubscriptionLock, type SubscriptionLockReader } from '@platform/subs
 import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { StatsService } from '../../src/lessons/stats.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
-import { buildGraph, seed, truncate, Scenario } from './harness';
+import { activateBackup, buildGraph, withAssignmentGate, seed, truncate, Scenario } from './harness';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -545,5 +545,75 @@ describe('6. review fixes', () => {
     expect((await lifecycle.candidates(s.ownerId)).teachers.length).toBeGreaterThan(0);
     expect((await lifecycle.candidates(s.managerId)).teachers.length).toBeGreaterThan(0);
     expect(await code(lifecycle.candidates(s.otherAdminId))).toBe(CommErrorCode.LESSON_DENIED);
+  });
+});
+
+describe('6. who changes a child\'s lesson times (owner, 2026-12-15)', () => {
+  /** A child no Operations supervisor looks after, at the same teacher. */
+  async function strangersChild(): Promise<string> {
+    const id = randomUUID();
+    await withAssignmentGate(
+      g.prisma,
+      `insert into chat.learner (id, family_id, name, teacher_id) values ('${id}'::uuid, '${s.familyId}'::uuid, 'learner_z', '${s.teacherId}'::uuid)`,
+    );
+    return id;
+  }
+  async function backupStaff(): Promise<string> {
+    const id = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'backup_e', 'admin', true)`, id);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.department_member (staff_id, organization_id, department_id, position)
+       values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
+      id, s.departmentId,
+    );
+    await activateBackup(g.prisma, s.otherAdminId, id);
+    return id;
+  }
+
+  it('the weekly times: the child\'s own supervisor may, another Operations supervisor may not; the Manager and a backup may for any child', async () => {
+    const wd = await weekdayIn(3);
+    const other = await strangersChild();
+    const backupId = await backupStaff();
+    const body = (start: string) => ({ slots: [{ weekday: wd, start, durationMinutes: 30 }] });
+
+    // Her own student: allowed (this is the reported bug).
+    await scheduling.setSchedule(s.ownerId, s.learnerId, body('15:00'));
+    expect((await scheduling.schedule(s.ownerId, s.learnerId)).slots).toEqual([expect.objectContaining({ start: '15:00' })]);
+    // Someone else's student: refused, and not leaked.
+    expect(await code(scheduling.setSchedule(s.otherAdminId, s.learnerId, body('16:00')))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(scheduling.setSchedule(s.ownerId, other, body('16:00')))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    // Operations Manager and a backup: any student.
+    await scheduling.setSchedule(s.managerId, other, body('16:00'));
+    await scheduling.setSchedule(backupId, s.learnerId, body('17:00'));
+    expect((await scheduling.schedule(backupId, s.learnerId)).slots).toEqual([expect.objectContaining({ start: '17:00' })]);
+    // Teachers department and super admin: unchanged.
+    await scheduling.setSchedule(tsupId, s.learnerId, body('18:00'));
+    // The same validation: off-step times, and a time another child of the teacher holds, are refused for each.
+    await expect(scheduling.setSchedule(s.ownerId, s.learnerId, body('18:07'))).rejects.toBeInstanceOf(CommError);
+    await expect(scheduling.setSchedule(s.managerId, s.learnerId, body('16:00'))).rejects.toBeInstanceOf(CommError);
+    // A parent and a teacher still may not.
+    for (const who of [s.parentId, s.teacherId]) expect(await code(scheduling.setSchedule(who, s.learnerId, body('19:00')))).toBe(CommErrorCode.LESSON_DENIED);
+    // Audited under the person who did it.
+    const rows = await g.prisma.$queryRawUnsafe<Array<{ n: number }>>(
+      `select count(*)::int as n from chat.audit_log where actor_id = $1::uuid`, s.ownerId,
+    );
+    expect(rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('one lesson moves: the child\'s own supervisor, the Manager and a backup may; another Operations supervisor may not', async () => {
+    const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
+    const backupId = await backupStaff();
+    const offer = await scheduling.moveSlots(tsupId, id);
+    expect(await code(scheduling.moveSlots(s.otherAdminId, id))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(scheduling.moveLesson(s.otherAdminId, id, { startsAt: offer.slots[10] }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    const a = await scheduling.moveLesson(s.ownerId, id, { startsAt: offer.slots[10] });
+    const b = await scheduling.moveLesson(s.managerId, a.id, { startsAt: offer.slots[11] });
+    const c = await scheduling.moveLesson(backupId, b.id, { startsAt: offer.slots[12] });
+    expect(c.startsAt).toBe(offer.slots[12]);
+    // A lesson of a child nobody supervises: the Manager may, the other supervisor may not.
+    const other = await strangersChild();
+    const oneOff = (await lessons.schedule(tsupId, { learnerId: other, startsAt: at(4 * DAY), endsAt: at(4 * DAY + HOUR / 2) })).id;
+    expect(await code(scheduling.moveSlots(s.ownerId, oneOff))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect((await scheduling.moveSlots(s.managerId, oneOff)).refusal).toBeNull();
   });
 });

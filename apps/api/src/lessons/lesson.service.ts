@@ -388,9 +388,9 @@ export class LessonService {
     return r ? { used: r.used, allowance: r.allowance, month: r.month.toISOString().slice(0, 7), willCount: r.will_count } : null;
   }
 
-  async get(actorId: string, lessonId: string) {
+  async get(actorId: string, lessonId: string, forTimes = false) {
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.load(actor, lessonId);
+    const { lesson, standing } = await this.load(actor, lessonId, forTimes);
     const now = new Date();
     const request = await this.requestView(lesson.id, standing);
     // PD-70: while a request waits, the requester has nothing more to file for this lesson.
@@ -1609,7 +1609,7 @@ export class LessonService {
   }
 
   /** Load a lesson the actor may see. A lesson they may not see is answered exactly as an unknown one. */
-  async load(actor: Actor, lessonId: string): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
+  async load(actor: Actor, lessonId: string, forTimes = false): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
     if (!isUuid(lessonId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
     const row = await this.prisma.lesson.findUnique({ where: { id: lessonId }, include: LESSON_INCLUDE });
     // A trial is TrialService's; here it is answered exactly as an unknown lesson.
@@ -1618,7 +1618,9 @@ export class LessonService {
     const staff = actor.kind === ActorKind.STAFF;
     const standing = this.authz.lessonStanding(actor, this.scopeOf(lesson), {
       teachersDepartment: staff ? await this.supervisesTeacher(actor, lesson.teacherId) : false,
-      supervisesLearner: staff ? (await this.supervisedLearnerIds(actor, new Date(), lesson.learnerId)).length > 0 : false,
+      supervisesLearner: staff
+        ? (await this.supervisedLearnerIds(actor, new Date(), lesson.learnerId)).length > 0 || (forTimes && (await this.changesAnyChildsTimes(actor)))
+        : false,
     });
     if (!standing) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
     return { lesson, standing };
@@ -1631,6 +1633,21 @@ export class LessonService {
   requireAct(actor: Actor, standing: LessonStanding, act: LessonAct) {
     const d = this.authz.canRecordLessonAct(actor, standing, act);
     if (!d.allowed) throw new CommError(d.code, d.reason);
+  }
+
+  /**
+   * Owner, 2026-12-15: changing a child's lesson times (weekly times, one lesson) is the Teachers department's and the
+   * super admin's, the child's own Operations supervisor's, and -- for any child -- the Operations Manager's and an
+   * Operations backup supervisor's. This is the last two. It widens ONLY the times, never another lesson act.
+   */
+  async changesAnyChildsTimes(actor: Actor): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || !actor.isActive) return false;
+    const rows = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+      SELECT (chat.is_operations_manager(${actor.actorId}::uuid, ${actor.organizationId}::uuid)
+              OR EXISTS (SELECT 1 FROM chat.supervisor_backup b
+                          WHERE b.backup_id = ${actor.actorId}::uuid AND b.organization_id = ${actor.organizationId}::uuid
+                            AND b.ended_at IS NULL)) AS ok`;
+    return rows[0]?.ok === true;
   }
 
   async requireManager(actor: Actor) {
