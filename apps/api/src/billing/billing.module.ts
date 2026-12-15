@@ -18,6 +18,7 @@ import { StripeWebhookController } from './stripe-webhook.controller';
 import { SubscriptionLedger } from './subscription-ledger.service';
 import { SubscriptionsController } from './subscriptions.controller';
 import { StripeReconciler } from './stripe-reconciler.service';
+import { StripeChargeIntake } from './stripe-charge-intake.service';
 import { TransactionsController } from './transactions.controller';
 import { TransactionsService } from './transactions.service';
 
@@ -41,12 +42,14 @@ import { TransactionsService } from './transactions.service';
     CheckoutService,
     // PD-27 completion: status sync with Stripe, and the academy's transaction lists.
     StripeReconciler,
+    // PD-75 phase 3: Stripe charges Chat did not open, fees, and posting to the books.
+    StripeChargeIntake,
     TransactionsService,
     // PD-30: a child's lesson ledger and its exceptions.
     SubscriptionLedger,
     { provide: STRIPE_GATEWAY, useFactory: () => new StripeSdkGateway() },
     { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage },
   ],
-  exports: [BillingService, PaymentLedger, PaymentsService, PaymentReminders, SubscriptionLedger, StripeReconciler],
+  exports: [BillingService, PaymentLedger, PaymentsService, PaymentReminders, SubscriptionLedger, StripeReconciler, StripeChargeIntake],
 })
 export class BillingModule {}

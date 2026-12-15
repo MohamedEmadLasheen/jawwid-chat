@@ -48,6 +48,14 @@ export class FakeStripe implements StripeGateway {
   private readonly verifier = new StripeSdkGateway({ STRIPE_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET } as NodeJS.ProcessEnv);
   private readonly signer = new Stripe('sk_test_signing_only');
 
+  /** PD-75 phase 3: what the fake says about a charge (set per test); a charge not set up has no fee and no reason. */
+  readonly chargeFactsById = new Map<string, { feeMinor: number | null; feeCurrency: string | null; billingReason: string | null; planMonths: number | null }>();
+
+  async chargeFacts(chargeId: string) {
+    this.reads.push(`charge:${chargeId}`);
+    return this.chargeFactsById.get(chargeId) ?? { feeMinor: null, feeCurrency: null, billingReason: null, planMonths: null };
+  }
+
   async createCheckout(input: CheckoutInput): Promise<CheckoutSession> {
     if (this.failNextCheckout) {
       const e = this.failNextCheckout;

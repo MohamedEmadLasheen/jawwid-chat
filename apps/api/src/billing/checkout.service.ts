@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { StripeChargeIntake } from './stripe-charge-intake.service';
 import type { Payment, PaymentCheckout, PaymentRequest } from '@prisma/client';
 import type Stripe from 'stripe';
 import { PrismaService } from '../platform/prisma.service';
@@ -126,6 +127,10 @@ export type WebhookOutcome =
   | 'checkout_expired'
   | 'checkout_failed'
   | 'refund_recorded'
+  /** PD-75 phase 3: a Stripe charge Chat did not open, kept as money in (or waiting for the super admin to match it). */
+  | 'charge_recorded'
+  | 'charge_needs_matching'
+  | 'charge_refund_recorded'
   /** A refund whose payment Chat has not recorded yet (it arrived first): kept, and recorded with the payment. */
   | 'refund_deferred'
   | 'refund_not_final'
@@ -223,6 +228,8 @@ export class CheckoutService {
     private readonly ledger: PaymentLedger,
     @Inject(STRIPE_GATEWAY) private readonly stripe: StripeGateway,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    // PD-75 phase 3: optional only for suites that build the service by hand.
+    @Optional() private readonly intake?: StripeChargeIntake,
   ) {}
 
   get available(): boolean {
@@ -560,6 +567,10 @@ export class CheckoutService {
       case 'refund.updated':
       case 'refund.failed':
         return this.refundEvent(meta, toRefundFacts(event.data.object as Stripe.Refund));
+      case 'charge.succeeded': {
+        const out = this.intake ? await this.intake.charge(event.data.object as Stripe.Charge) : 'ignored';
+        return this.remember(meta, out);
+      }
       case 'charge.refunded':
         return this.chargeRefunded(meta, event.data.object as Stripe.Charge);
       default:
@@ -773,7 +784,11 @@ export class CheckoutService {
     if (!intent) return this.remember(m, 'ignored');
     const payment = await this.prisma.payment.findUnique({ where: { stripePaymentIntentId: intent } });
     // Not Chat's payment: not_chat. Chat's but not recorded yet: kept for the sync.
-    if (!payment) return this.unrecordedRefund(m, intent);
+    if (!payment) {
+      const foreign = this.intake ? await this.intake.refund(charge) : null;
+      if (foreign) return this.remember(m, foreign);
+      return this.unrecordedRefund(m, intent);
+    }
     // No key to list the refunds with: kept for the sync.
     if (!this.stripe.checkoutAvailable) return this.remember({ ...m, organizationId: payment.organizationId }, 'refund_deferred');
     const recorded = await this.syncRefunds(payment);
