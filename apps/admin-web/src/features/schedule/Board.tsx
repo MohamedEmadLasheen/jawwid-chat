@@ -3,7 +3,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import type { CalendarLesson, CalendarSummary, CalendarWindow } from './api'
 import { S, WEEKDAYS, dayLabel, hoursOf, joinList, lessonsCount, percentOf, useScheduleText, type Pair } from './copy'
 import { ISSUE_ORDER, dayOfLesson, minutesBetween, minutesOf, type Findings, type IssueKind } from './issues'
-import { TeacherHead, backLabel, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
+import { LessonMarks, TeacherHead, backLabel, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
 import { swatchClass } from './palette'
 import { daysOf, isoWeekday } from './viewState'
 
@@ -107,6 +107,7 @@ export function WeekBoard({
             const booked = mine.filter((l) => l.status !== 'moved' && l.status !== 'paused').reduce((n, l) => n + minutesBetween(l.startsAt, l.endsAt), 0)
             const marks = findings.byCell.get(k)
             const mark = ISSUE_ORDER.find((kind) => marks?.has(kind) && !(chronic && kind === 'outside'))
+            const free = minutesOf(iv?.empty) + minutesOf(iv?.free)
             const fullLeave = leave > 0 && leave >= work
             if (work === 0 && mine.length === 0) {
               return <div key={d} role="cell" className={`sc-cell sc-cell--off${!working[i] ? ' sc-cell--narrow' : ''}`} />
@@ -123,7 +124,7 @@ export function WeekBoard({
             const load = base > 0 ? Math.min(1, booked / base) : 0
             // Nothing booked and nothing to flag: a quiet blank, not a column of "0 h" (owner, 2026-11-28).
             // It still opens the day, and its facts stay in its name and tooltip.
-            const empty = booked === 0 && !mark && !fullLeave
+            const empty = booked === 0 && !mark && !fullLeave && free === 0
             return (
               <div key={d} role="cell" className="sc-cellwrap">
                 {/* The lessons themselves: who and when, each one tappable (owner, 2026-12-14). The hours stay below as a small total. */}
@@ -139,6 +140,7 @@ export function WeekBoard({
                           onClick={() => onLesson(l)}
                         >
                           <span className="sc-chip__time">{clockShort(l.startsAt)}</span>
+                          <LessonMarks l={l} size={11} />
                           <bdi className="sc-chip__name">{lessonName(l, tx)}</bdi>
                           {backLabel(l, tx, locale) && <span className="sc-chip__back">{backLabel(l, tx, locale)}</span>}
                         </button>
@@ -157,13 +159,20 @@ export function WeekBoard({
                 >
                   {!empty && (
                     <>
-                      <span className="sc-cell__figure">
-                        <span className="sc-cell__n">{h(booked)}</span>
-                        <span className="sc-cell__of">{tx(S.hours, { h: '' }).trim()}</span>
-                      </span>
-                      <span className="sc-cell__bar" aria-hidden="true">
-                        {base > 0 && <span style={{ inlineSize: `${load * 100}%` }} />}
-                      </span>
+                      {booked > 0 && (
+                        <span className="sc-cell__figure">
+                          <span className="sc-cell__n">{h(booked)}</span>
+                          <span className="sc-cell__of">{tx(S.hours, { h: '' }).trim()}</span>
+                        </span>
+                      )}
+                      {/* The working day as a bar: booked in blue, what is left in solid red (free time). */}
+                      {base > 0 && (
+                        <span className="sc-cell__bar" aria-hidden="true">
+                          <span className="sc-cell__booked" style={{ inlineSize: `${load * 100}%` }} />
+                          {free > 0 && <span className="sc-cell__free" style={{ inlineSize: `${Math.min(100 - load * 100, (free / base) * 100)}%` }} />}
+                        </span>
+                      )}
+                      {free > 0 && <span className="sc-cell__freeword">{tx(S.freeOf, { h: h(free) })}</span>}
                     </>
                   )}
                   {mark && <span className={`sc-mark sc-mark--${mark}`}>{tx(MARK[mark])}</span>}
@@ -178,11 +187,15 @@ export function WeekBoard({
   )
 }
 
-/** Shift used (shift teachers) or booked hours against working hours (hourly) as a five-step heat. */
-function heat(cell: { utilization: number | null; shiftMinutes: number; bookedMinutes: number; workMinutes: number }): number {
-  if (cell.shiftMinutes > 0 && cell.utilization !== null) return Math.min(4, Math.floor(cell.utilization * 5))
-  const base = cell.workMinutes || 480
-  return cell.bookedMinutes === 0 ? 0 : Math.min(4, Math.floor((cell.bookedMinutes / base) * 5))
+/**
+ * A day's colour step, from the free time inside working hours: 0 none, 4 nearly all of it free (solid red).
+ * Owner, 2026-12-15: red is free time, in the month too.
+ */
+function heat(cell: { shiftMinutes: number; workMinutes: number; leaveMinutes: number; emptyMinutes: number; freeMinutes: number }): number {
+  const capacity = Math.max(0, (cell.shiftMinutes > 0 ? cell.shiftMinutes : cell.workMinutes) - cell.leaveMinutes)
+  const free = cell.emptyMinutes + cell.freeMinutes
+  if (capacity === 0 || free <= 0) return 0
+  return Math.min(4, Math.max(1, Math.ceil((free / capacity) * 4)))
 }
 
 export function MonthView({ data, today, onOpenDay }: { data: CalendarSummary; today: string; onOpenDay: (day: string, teacherId: string) => void }) {
@@ -237,7 +250,7 @@ export function MonthView({ data, today, onOpenDay }: { data: CalendarSummary; t
             const summary = joinList([
               day,
               shift ? `${tx(S.utilization)} ${percentOf(c.utilization, locale)}` : null,
-              c.emptyMinutes > 0 ? `${tx(S.emptyHours)} ${tx(S.hours, { h: hoursOf(c.emptyMinutes, locale) })}` : null,
+              c.emptyMinutes + c.freeMinutes > 0 ? `${tx(S.emptyHours)} ${tx(S.hours, { h: hoursOf(c.emptyMinutes + c.freeMinutes, locale) })}` : null,
               c.leaveMinutes > 0 ? tx(S.leaveHours) : null,
               c.outsideMinutes > 0 ? tx(S.outsideShift) : null,
               lessonsCount(c.lessons, locale),
