@@ -1,0 +1,41 @@
+/* Phase 3: Money in. Table on wide screens; cards below 768px, so a phone never scrolls sideways. */
+.mi-page .page__inner { min-inline-size: 0; }
+.mi-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); align-items: end; margin-block: var(--space-4); }
+.mi-filters .field { min-inline-size: 0; }
+.mi-filters .input, .mi-filters .select { inline-size: 100%; }
+.mi-notice { margin: 0 0 var(--space-4); padding: 10px var(--space-4); border-radius: var(--radius-md, 8px); background: var(--waiting-bg, #fff6e0); color: var(--ink); line-height: 1.5; }
+.mi-note, .mi-summary { margin-block: var(--space-4); color: var(--ink); font-weight: 600; }
+.mi-sheet { background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); margin-block-end: var(--space-5); overflow-wrap: anywhere; }
+.mi-break__title { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--fs-md); }
+.mi-table { inline-size: 100%; border-collapse: collapse; }
+.mi-table th, .mi-table td { padding: 10px var(--space-3); text-align: start; vertical-align: top; border-block-end: 1px solid var(--line-2, #eee); }
+.mi-table thead th { font-size: var(--fs-sm); color: var(--ink-muted); font-weight: 600; }
+.mi-table time, .mi-pct { font-variant-numeric: tabular-nums; }
+.mi-row--void { opacity: 0.6; }
+.mi-sub { display: block; font-size: var(--fs-sm); color: var(--ink-muted); line-height: 1.5; }
+.mi-muted { color: var(--ink-muted); }
+.mi-marks { display: flex; flex-wrap: wrap; gap: 4px; }
+.mi-totals { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
+.mi-totals dt { font-size: var(--fs-sm); color: var(--ink-muted); }
+.mi-totals dd { margin: 0; font-weight: 600; }
+.mi-bar { display: inline-block; inline-size: 90px; max-inline-size: 40%; block-size: 8px; border-radius: 4px; background: var(--line-2, #eee); vertical-align: middle; margin-inline-end: 8px; overflow: hidden; }
+.mi-bar > span { display: block; block-size: 100%; background: var(--teal, #0a7c80); }
+
+.mi-match { margin-block: var(--space-4); padding: var(--space-4); border: 1px solid var(--waiting, #d9a400); border-radius: var(--radius-md, 8px); background: var(--surface, #fff); }
+.mi-match__title { margin: 0 0 4px; font-size: var(--fs-md); }
+.mi-match__list, .mi-match__found { list-style: none; margin: 0; padding: 0; }
+.mi-match__item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-3); padding-block: var(--space-3); border-block-start: 1px solid var(--line-2, #eee); }
+.mi-match__what, .mi-match__how { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; align-items: flex-start; }
+.mi-match__how .input { inline-size: 100%; }
+.mi-match__found { inline-size: 100%; }
+.mi-match__found li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-block: 4px; }
+
+@media (max-width: 767px) {
+  .mi-table, .mi-table tbody, .mi-table tfoot, .mi-table tr, .mi-table td, .mi-table tfoot th, .mi-table tbody th { display: block; inline-size: 100%; box-sizing: border-box; }
+  .mi-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mi-row { padding: var(--space-3); border-block-end: 1px solid var(--line-2, #eee); }
+  .mi-table td, .mi-table tbody th { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: var(--space-3); }
+  .mi-table td[data-label]::before, .mi-table tbody th[data-label]::before { content: attr(data-label); color: var(--ink-muted); font-size: var(--fs-sm); flex: none; }
+  .mi-table tfoot td, .mi-table tfoot th { display: block; padding: var(--space-3); }
+  .mi-match__item { grid-template-columns: minmax(0, 1fr); }
+}

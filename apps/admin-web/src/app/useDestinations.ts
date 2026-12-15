@@ -6,6 +6,7 @@ import { useInstalmentAccess } from '@/features/instalments/hooks'
 import { useMaterialsAccess } from '@/features/materials/hooks'
 import { useCertificateAccess } from '@/features/certificates/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
+import { useMoneyInAccess } from '@/features/money-in/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
@@ -39,12 +40,15 @@ export function useDestinations(): Destination[] {
   // Announcements: a supervisor is data, not a role, so the entry waits for GET /announcements/log/senders (200).
   const announcementAccess = useAnnouncementAccess(staff !== null && operator && canOpenArea(staff.role, 'announcements'))
   const announcements = announcementAccess.data !== undefined
+  // Phase 3: Money in -- shown only when GET /money-in/access says enabled.
+  const moneyInAccess = useMoneyInAccess(staff !== null)
+  const moneyIn = moneyInAccess.data?.enabled === true
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn],
   )
 }
 

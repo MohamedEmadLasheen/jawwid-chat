@@ -78,7 +78,8 @@ import './payments.css'
  */
 
 const STATUSES: readonly TransactionStatus[] = ['standing', 'partially_refunded', 'refunded', 'voided']
-const METHODS: readonly PaymentMethod[] = ['card', 'bank_transfer', 'cash', 'invoice']
+/** Staff no longer choose cash (Phase 3): rows already recorded as cash are still shown, with their label. */
+const METHODS: readonly PaymentMethod[] = ['card', 'bank_transfer', 'invoice']
 const PURPOSES: readonly RequestPurpose[] = ['subscription', 'renewal', 'instalment', 'balance', 'other']
 const PLANS: readonly PlanMonths[] = [1, 3, 6, 12]
 const ATTEMPT_FILTERS: readonly AttemptFilter[] = ['failed', 'open', 'expired', 'complete', 'all']

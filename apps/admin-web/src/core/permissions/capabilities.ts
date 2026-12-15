@@ -47,6 +47,7 @@ export type NavArea =
   | 'teacher-attendance'
   | 'teacher-grants'
   | 'occasions'
+  | 'money-in'
   | 'settings'
 
 /** Roles that operate the customer relationship. */
@@ -99,7 +100,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'money-in', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -112,7 +113,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'money-in', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -130,7 +131,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // only the Teachers department reviews (ADMIN-006), so the entry waits for
     // the server's word (SERVER_CONFIRMED_AREAS).
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'teacher-grants']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'teacher-grants', 'money-in']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
@@ -142,7 +143,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
   if (isDepartment(role)) {
     // Departments get tasks — they may not open family records — and, PD-21
     // (owner decision: every staff role), account administration.
-    return ['tasks', 'accounts', 'schedule']
+    return ['tasks', 'accounts', 'schedule', 'money-in']
   }
   return []
 }
@@ -204,6 +205,8 @@ export interface DepartmentAccess {
    * families) or a department manager (reads his department's sent log). Supervisor is data, not a role.
    */
   announcements?: boolean
+  /** Phase 3: GET /money-in/access answers enabled -- the Money in page. */
+  moneyIn?: boolean
 }
 
 /**
@@ -247,6 +250,8 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   moderation: (a) => a.moderation === true,
   // Announcements: a supervisor is a fact in the database, not a role; the server's log/senders answer decides.
   announcements: (a) => a.announcements === true,
+  // Phase 3: Money in, on GET /money-in/access (the feature flag and the viewer's right to see money).
+  'money-in': (a) => a.moneyIn === true,
 }
 
 /** What navigation shows: the areas this role may open, minus those the server has not confirmed. */

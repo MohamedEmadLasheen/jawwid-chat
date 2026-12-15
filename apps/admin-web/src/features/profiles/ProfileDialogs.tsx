@@ -476,7 +476,8 @@ export function NewInstalmentsDialog({
   )
 }
 
-const INSTALMENT_METHODS: readonly InstalmentPaymentMethod[] = ['invoice', 'bank_transfer', 'cash']
+/** Staff no longer choose cash (Phase 3). */
+const INSTALMENT_METHODS: readonly InstalmentPaymentMethod[] = ['invoice', 'bank_transfer']
 
 /** A payment for the whole remaining amount: the day it arrived, how, and an optional reference. */
 export function RecordPaymentDialog({ billing, instalment, onClose }: { billing: FamilyBilling; instalment: TimelineInstalment; onClose: () => void }) {
@@ -847,7 +848,7 @@ export function CancelRequestDialog({ billing, request, onClose }: { billing: Fa
 }
 
 /**
- * PD-27: money already received -- cash or a bank transfer, by any payment
+ * PD-27: money already received -- a bank transfer (cash is no longer offered), by any payment
  * recorder (PD-17 / PD-20). Optionally towards an open request or
  * instalment, whose remaining amount it prefills.
  */
@@ -865,7 +866,7 @@ export function RecordFamilyPaymentDialog({
   const record = useRecordFamilyPayment(billing.familyId)
   // ADMIN-001: one key for this form, resent on every retry of it.
   const [paymentId] = useState(newSubmitKey)
-  const [method, setMethod] = useState<NewFamilyPayment['method']>('cash')
+  const [method, setMethod] = useState<NewFamilyPayment['method']>('bank_transfer')
   const [towards, setTowards] = useState('')
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState(billing.currency ?? 'AED')
@@ -919,7 +920,6 @@ export function RecordFamilyPaymentDialog({
       <Field label={tx(PAY.method)}>
         {(id) => (
           <SearchableSelect id={id} className="select" value={method} onValueChange={(v) => setMethod(v as NewFamilyPayment['method'])}>
-            <option value="cash">{tx(METHOD.cash)}</option>
             <option value="bank_transfer">{tx(METHOD.bank_transfer)}</option>
           </SearchableSelect>
         )}
