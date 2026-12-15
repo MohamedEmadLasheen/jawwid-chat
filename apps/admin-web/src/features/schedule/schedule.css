@@ -124,11 +124,11 @@
 .sc-sample--struck { background: var(--surface-2) linear-gradient(var(--ink-muted), var(--ink-muted)) center / 60% 1px no-repeat; border: 0; }
 .sc-sample--off { background: var(--sc-off); border: 0; box-shadow: inset 0 0 0 1px var(--line); }
 .sc-sample--pair { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; padding: 0; background: none; border: 0; }
-.sc-sample--pair > span { border-radius: 2px; background: var(--sc-fill); box-shadow: 0 0 0 1.5px var(--urgent); }
-.sc-sample--held { border-inline-start: 4px solid var(--urgent); }
+.sc-sample--pair > span { border-radius: 2px; background: var(--sc-fill); box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-sample--held { border-inline-start: 4px solid var(--sc-alert); }
 .sc-sample--past { background: var(--surface-2); border-color: var(--line); border-inline-start-color: var(--line-strong); }
 .sc-sample--outside::after { content: ''; position: absolute; inset-block-start: 2px; inset-inline-end: 2px; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
-.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
+.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
 .sc-sample--ghost { background: var(--surface); border: 1.5px dashed var(--ink-muted); }
 .sc-sample--plain { --sc-fill: var(--surface); --sc-border: var(--teal); }
 .sc-sample--band { background: var(--sc-band); border: 0; box-shadow: inset 0 0 0 1px var(--line); }
@@ -380,7 +380,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-lesson__name .icon { flex: none; }
 .sc-lesson__line { display: flex; align-items: center; gap: 3px; min-inline-size: 0; }
 .sc-lesson__marks { display: inline-flex; flex: none; gap: 2px; color: currentColor; }
-.sc-lesson--held .sc-lesson__marks { color: var(--urgent); }
+.sc-lesson--held .sc-lesson__marks { color: var(--sc-alert); }
 .sc-lesson__time { font-size: 13px; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: clip; font-variant-numeric: tabular-nums; unicode-bidi: isolate; text-align: start; }
 /* How much fits: the whole time, its start, or only the name (the tooltip says it all). */
 .sc-lesson__time--range { display: none; }
@@ -403,15 +403,14 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-lesson--anon .sc-lesson__time { font-weight: 600; }
 
 .sc-lesson--trial { border: 1.5px dashed var(--sc-border); border-inline-start-width: 3px; }
-.sc-lesson.sc-c-none.sc-lesson--trial { --sc-fill: var(--teal-tint); }
 .sc-lesson--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
 .sc-lesson--moved, .sc-lesson--not-taught { background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: var(--ink-muted); border: 0; }
 .sc-lesson--moved .sc-lesson__time, .sc-lesson--not-taught .sc-lesson__time { text-decoration: line-through; }
-.sc-lesson.sc-lesson--past { --sc-fill: var(--surface-2); color: var(--ink-muted); }
-.sc-lesson--held { border-inline-start: 4px solid var(--urgent); }
+.sc-lesson.sc-lesson--past { opacity: 0.6; }
+.sc-lesson--held { border-inline-start: 4px solid var(--sc-alert); }
 .sc-lesson--outside::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-end: 3px; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
-.sc-lesson--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
-.sc-lesson--clash:hover { box-shadow: 0 0 0 1.5px var(--urgent), var(--shadow-lift); }
+.sc-lesson--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-lesson--clash:hover { box-shadow: 0 0 0 1.5px var(--sc-alert), var(--shadow-lift); }
 /* Needs a substitute: a hollow block over the hatched leave; the red is the one count on the teacher. */
 .sc-lesson--ghost { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--ink-muted); }
 .sc-lesson.sc-lesson--other { --sc-fill: var(--surface-2); --sc-border: var(--line-strong); --sc-text: var(--ink-muted); }
@@ -475,7 +474,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-cell__bar > span { display: block; block-size: 100%; border-radius: 2px; background: color-mix(in srgb, var(--teal) 55%, var(--surface)); }
 /* A mark: the word in ink, its dot in the state's colour (red is the dot, never the reason). */
 .sc-mark { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; line-height: 1; color: var(--ink-2); white-space: nowrap; }
-.sc-mark::before { content: ''; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--urgent-solid); }
+.sc-mark::before { content: ''; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--sc-alert); }
 .sc-mark--outside::before { background: var(--waiting); }
 .sc-row__sub .sc-mark { font-weight: 500; }
 
@@ -516,7 +515,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-heat--leave { background: var(--sc-hatch); background-color: var(--surface); color: var(--ink); }
 .sc-heat--outside::after { content: ''; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
 .sc-heat--4.sc-heat--outside::after { box-shadow: 0 0 0 1.5px var(--surface); }
-.sc-heat--uncovered::after { content: ''; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--urgent-solid); box-shadow: 0 0 0 1.5px var(--surface); }
+.sc-heat--uncovered::after { content: ''; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--sc-alert); box-shadow: 0 0 0 1.5px var(--surface); }
 .sc-heat--match { box-shadow: inset 0 0 0 2px var(--teal); }
 
 /* ------------------------------------------------- needs your attention */
@@ -530,7 +529,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-attn__item:last-child { border-block-end: 0; }
 .sc-attn__item:hover, .sc-attn__item:focus-within { background: var(--surface-hover); }
 /* What kind: urgent red, or amber for a lesson outside working hours. */
-.sc-attn__item::before { content: ''; position: absolute; inset-inline-start: 12px; inset-block-start: 23px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--urgent-solid); }
+.sc-attn__item::before { content: ''; position: absolute; inset-inline-start: 12px; inset-block-start: 23px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--sc-alert); }
 .sc-attn__item--outside::before { background: var(--waiting); }
 .sc-attn__text { display: grid; gap: 2px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .sc-attn__day { margin: 0; padding: 10px var(--space-4) 2px; font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
@@ -563,7 +562,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-details__notes .sc-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); font-size: var(--fs-sm); }
 .sc-details__notes .sc-note::before { content: ''; flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--waiting); }
 .sc-details__notes .sc-note--urgent { font-weight: 600; }
-.sc-details__notes .sc-note--urgent::before { background: var(--urgent-solid); }
+.sc-details__notes .sc-note--urgent::before { background: var(--sc-alert); }
 
 /* Supervisor dots (filters, legend). */
 .sc-legend__sup {
@@ -696,10 +695,10 @@ button.sc-heat--off { cursor: pointer; }
 .sc-agenda__item--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
 .sc-agenda__item--moved, .sc-agenda__item--not-taught { background: var(--surface-2); color: var(--ink-muted); border: 0; }
 .sc-agenda__item--moved .sc-agenda__time, .sc-agenda__item--not-taught .sc-agenda__time { text-decoration: line-through; }
-.sc-agenda__item.sc-agenda__item--past { --sc-fill: var(--surface-2); color: var(--ink-muted); }
-.sc-agenda__item--held { border-inline-start-color: var(--urgent); }
+.sc-agenda__item.sc-agenda__item--past { opacity: 0.6; }
+.sc-agenda__item--held { border-inline-start-color: var(--sc-alert); }
 .sc-agenda__item--outside::after { content: ''; position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--waiting); }
-.sc-agenda__item--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
+.sc-agenda__item--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
 .sc-agenda__item--ghost { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--ink-muted); }
 .sc-agenda__time { grid-row: span 2; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; unicode-bidi: isolate; }
 .sc-agenda__name { display: flex; align-items: center; gap: 4px; min-inline-size: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -828,7 +827,7 @@ button.sc-heat--off { cursor: pointer; }
 @media (max-width: 767px) { .sc-find-toggle { min-block-size: 44px; } }
 /* The week: each day's lessons as small tappable chips (time, then the student), the hours a small total under them. */
 .sc-grid--week { --sc-row-h: 96px; }
-.sc-wk { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sc-wk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .sc-chip {
   inline-size: 100%;
   display: flex; align-items: baseline; gap: 5px; min-inline-size: 0;
@@ -924,3 +923,133 @@ button.sc-heat--off { cursor: pointer; }
 /* The phone's scroller has no top padding of its own: a sticky bar then sits flush at its top, with nothing scrolling past above it. */
 .sc-page--narrow { padding-block-start: 0; }
 .sc-page--narrow > .page__inner { padding-block-start: 18px; }
+
+/* "Back 22 Dec" on a paused lesson: the return day, said on the lesson itself. */
+.sc-chip__back, .sc-lesson__back { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0.9; }
+.sc-lesson__back { display: block; line-height: 1.2; }
+.sc-pw__row .sc-chip__back { margin-inline-start: auto; }
+
+/* =====================================================================================================
+   Colours (owner, 2026-12-15). Red means free time inside working hours, and only that. A lesson is filled with
+   its supervisor's colour; orange is a clash or a lesson that needs a substitute; grey with a pause icon is a
+   paused student; blue is "returning"; plain neutral is outside working hours. Status is also a shape or a word,
+   never colour alone.
+   ===================================================================================================== */
+.sc-page, .sc-colors {
+  --sc-free: #d92d20;
+  --sc-band: #ffffff;
+  --sc-off: #dddbd3;
+  --sc-alert: #e56a00;
+  --sc-alert-fill: #ffe0bd;
+  --sc-alert-text: #4a2200;
+  --sc-pause-fill: #cdd2d6;
+  --sc-pause-text: #1f272c;
+  --sc-pause-border: #59636a;
+  --sc-return: #1565c0;
+  --sc-none-fill: #455a64;
+  --sc-none-border: #263238;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+  :root:not([data-theme='light']) .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+}
+:root[data-theme='dark'] .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+:root[data-theme='dark'] .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+
+/* Time: outside working hours is plain neutral; working hours are white; free time is solid red. */
+.sc-track { background-color: var(--sc-off); }
+.sc-band--shift, .sc-band--work { background: var(--sc-band); }
+.sc-empty { container-type: inline-size; display: flex; align-items: center; justify-content: center; background: var(--sc-free); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+.sc-empty__word { color: #fff; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; }
+@container (max-width: 46px) { .sc-empty__word { display: none; } }
+
+/* Lessons: solid fill in the supervisor's colour, a darker edge, white name. */
+.sc-lesson, .sc-chip, .sc-agenda__item, .sc-pw__row {
+  background: var(--sc-fill);
+  color: var(--sc-text);
+  border: 1px solid var(--sc-border);
+  border-inline-start-width: 4px;
+}
+.sc-lesson { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.sc-lesson.sc-c-none, .sc-chip.sc-c-none, .sc-agenda__item.sc-c-none, .sc-pw__row.sc-c-none, .sc-sample--plain {
+  --sc-fill: var(--sc-none-fill); --sc-border: var(--sc-none-border); --sc-text: #fff;
+}
+/* Trial keeps its own mark: a dashed white edge inside the fill, and the word. */
+.sc-lesson--trial, .sc-chip--trial, .sc-agenda__item--trial, .sc-pw__row.sc-chip--trial {
+  border: 1px solid var(--sc-border); border-inline-start-width: 4px; outline: 2px dashed rgba(255, 255, 255, 0.92); outline-offset: -5px;
+}
+.sc-lesson--trial:focus-visible, .sc-chip--trial:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* Paused: grey, with a pause icon (the lesson also says "Back 22 Dec"). */
+.sc-lesson--paused, .sc-chip--paused, .sc-agenda__item--paused, .sc-pw__row.sc-chip--paused {
+  background: var(--sc-pause-fill); color: var(--sc-pause-text);
+  border: 1.5px solid var(--sc-pause-border); border-inline-start: 4px solid var(--sc-pause-border); outline: 0;
+}
+/* Returning: a clear blue badge. */
+.sc-return { display: inline-grid; place-items: center; inline-size: 17px; block-size: 17px; border-radius: 50%; background: var(--sc-return); color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.sc-lesson__marks { align-items: center; }
+/* Orange: a clash (ringed, with a mark) and a lesson that needs a substitute (dashed, orange-filled). */
+.sc-lesson--clash, .sc-agenda__item--clash { box-shadow: 0 0 0 3px var(--sc-alert); }
+.sc-lesson--clash:hover { box-shadow: 0 0 0 3px var(--sc-alert), var(--shadow-lift); }
+.sc-lesson--clash::before, .sc-agenda__item--clash::before {
+  content: '!'; position: absolute; z-index: 2; inset-block-start: 2px; inset-inline-end: 3px; display: grid; place-items: center;
+  inline-size: 15px; block-size: 15px; border-radius: 50%; background: var(--sc-alert); color: #fff; font-size: 11px; font-weight: 800; line-height: 1;
+}
+.sc-lesson--ghost, .sc-agenda__item--ghost, .sc-sample--ghost {
+  background: var(--sc-alert-fill); color: var(--sc-alert-text); border: 2px dashed var(--sc-alert); outline: 0;
+}
+.sc-lesson--held, .sc-agenda__item--held { border-inline-start: 4px solid var(--sc-alert); }
+/* Outside working hours (a lesson placed there): a plain dark dot with a white ring, no hue. */
+.sc-lesson--outside::after, .sc-agenda__item--outside::after, .sc-sample--outside::after { background: var(--ink); border: 2px solid #fff; }
+.sc-lesson--outside::after { box-sizing: border-box; }
+.sc-count--urgent, .sc-page .sc-row__head .count--urgent { background: var(--sc-alert); color: #fff; box-shadow: none; }
+
+/* The week: each working day as a bar, booked in teal, the rest solid red; the free hours in red words. */
+.sc-cell--off { background: var(--sc-off); }
+.sc-cell__bar { display: flex; block-size: 8px; border-radius: 4px; background: var(--sc-off); overflow: hidden; }
+.sc-cell__bar > span { display: block; block-size: 100%; border-radius: 0; background: none; }
+.sc-cell__bar > .sc-cell__booked { background: var(--teal-solid); }
+.sc-cell__bar > .sc-cell__free { background: var(--sc-free); }
+.sc-cell__freeword { color: var(--sc-free); font-weight: 700; white-space: nowrap; }
+.sc-grid--week .sc-cell__bar { flex: 1 1 36px; }
+.sc-grid--week .sc-cell { flex-wrap: wrap; }
+
+/* The month: red steps by how much of the working day is free. */
+.sc-heat--none, .sc-heat--off { background: var(--sc-off); }
+.sc-heat--0 { background: var(--surface); }
+.sc-heat--1 { background: color-mix(in srgb, var(--sc-free) 18%, var(--surface)); }
+.sc-heat--2 { background: color-mix(in srgb, var(--sc-free) 38%, var(--surface)); }
+.sc-heat--3 { background: color-mix(in srgb, var(--sc-free) 62%, var(--surface)); color: var(--ink); font-weight: 600; }
+.sc-heat--4 { background: var(--sc-free); color: #fff; font-weight: 700; }
+.sc-agenda__month--empty .sc-agenda__status { color: var(--sc-free); font-weight: 700; }
+
+/* A phone's free time: a solid red bar with white words. */
+.sc-agenda__empty { background: var(--sc-free); color: #fff; font-weight: 600; }
+.sc-agenda__empty .sc-agenda__free-label, .sc-agenda__empty .sc-agenda__free { color: #fff; }
+
+/* Legend samples. */
+.sc-sample--free { background: var(--sc-free); border: 0; }
+.sc-sample--band { background: var(--sc-band); border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sc-sample--off { background: var(--sc-off); border: 0; box-shadow: none; }
+.sc-sample--paused { background: var(--sc-pause-fill); border: 1.5px solid var(--sc-pause-border); border-inline-start-width: 3px; color: var(--sc-pause-text); }
+.sc-sample--icon { color: #fff; }
+.sc-sample--paused.sc-sample--icon { color: var(--sc-pause-text); }
+.sc-sample.sc-sample--past { background: var(--sc-fill); border-color: var(--sc-border); opacity: 0.55; }
+.sc-sample--trial { border: 1px solid var(--sc-border); border-inline-start-width: 3px; outline: 2px dashed rgba(255, 255, 255, 0.92); outline-offset: -4px; }
+.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-sample .sc-return { inline-size: 14px; block-size: 14px; box-shadow: none; }
+
+/* A teacher with no working hours set: free time can't be shown until they are. */
+.sc-nohours {
+  grid-area: 3 / 1 / 4 / -1; display: flex; align-items: flex-start; gap: 5px; margin: 4px 0 0; padding: 3px 7px;
+  border: 1px solid var(--sc-alert); border-radius: 6px; background: var(--sc-alert-fill); color: var(--sc-alert-text);
+  font-size: 11.5px; font-weight: 600; line-height: 1.3;
+}
+.sc-nohours svg { flex: none; margin-block-start: 1px; }
+.sc-agenda__teacher > .sc-nohours { margin-block-end: var(--space-2); font-size: var(--fs-sm); padding: 6px 10px; }
+.sc-colors__retired { font-size: var(--fs-xs); color: var(--sc-alert-text); background: var(--sc-alert-fill); border: 1px solid var(--sc-alert); border-radius: 6px; padding: 1px 6px; }
+
+/* Phone week rows and chips on a solid fill. */
+.sc-pw__row .sc-chip__time, .sc-chip .sc-chip__time { color: inherit; }
+/* Secondary text on a solid lesson fill stays readable: it inherits the fill's own text colour. */
+.sc-pw__teacher { color: inherit; opacity: 0.85; }
+.sc-agenda__item .sc-agenda__status { color: inherit; opacity: 0.85; }

@@ -11,7 +11,7 @@ import { LessonService } from '../lessons/lesson.service';
 import { SchedulingService } from '../lessons/scheduling.service';
 import { CalendarService } from './calendar.service';
 import { clockField, dayField, SHIFT_CATEGORIES, type Category } from './calendar-filters';
-import { isPaletteKey } from './palette';
+import { isOfferedPaletteKey } from './palette';
 
 type WorkCategory = Exclude<Category, 'unset'>;
 const WORK_CATEGORIES: readonly WorkCategory[] = ['full_shift', 'part_shift', 'hourly'];
@@ -237,7 +237,7 @@ export class WorkPatternService {
     const target = (await this.calendar.supervisors(org)).find((s) => s.id === staffId);
     if (!target) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'supervisor not found');
     const colorKey = body.colorKey;
-    if (colorKey !== null && !isPaletteKey(colorKey)) throw invalid('colorKey: a palette key, or null');
+    if (colorKey !== null && !isOfferedPaletteKey(colorKey)) throw invalid('colorKey: an offered palette key (not a red-like shade), or null');
 
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {

@@ -6,7 +6,7 @@ import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import { CATEGORY_LABEL, KIND_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, lessonsCount, statusOf, useScheduleText } from './copy'
 import type { Findings } from './issues'
-import { lessonClasses, lessonLabel, lessonName, lessonTime } from './Timeline'
+import { LessonMarks, backLabel, lessonClasses, lessonLabel, lessonName, lessonTime } from './Timeline'
 import { daysOf } from './viewState'
 
 /**
@@ -26,7 +26,7 @@ type Row =
 function rowsOf(day: CalendarDay | undefined, lessons: CalendarLesson[]): Row[] {
   const rows: Row[] = [
     ...lessons.map((l): Row => ({ kind: 'lesson', at: l.startsAt, lesson: l })),
-    ...(day?.empty ?? []).map(([from, to]): Row => ({ kind: 'empty', at: from, to })),
+    ...[...(day?.empty ?? []), ...(day?.free ?? [])].map(([from, to]): Row => ({ kind: 'empty', at: from, to })),
   ].sort((a, b) => ('at' in a ? a.at : '').localeCompare('at' in b ? b.at : ''))
   return (day?.leave.length ?? 0) > 0 ? [{ kind: 'leave' }, ...rows] : rows
 }
@@ -63,7 +63,7 @@ export function AgendaView({
       {daysOf(data.from, data.to).map((day) => {
         const teachers = data.teachers
           .map((t) => ({ t, rows: rowsOf(byDay.days.get(`${t.id}|${day}`), byDay.lessons.get(`${t.id}|${day}`) ?? []) }))
-          .filter((x) => x.rows.length > 0)
+          .filter((x) => x.rows.length > 0 || x.t.category === 'unset')
         const headingId = `sc-agenda-${day}`
         return (
           <section key={day} className="sc-agenda__day" aria-labelledby={headingId}>
@@ -91,6 +91,12 @@ export function AgendaView({
                     <span className="sc-cat">{tx(CATEGORY_LABEL[t.category])}</span>
                   )}
                 </div>
+                {t.category === 'unset' && (
+                  <p className="sc-nohours" role="note">
+                    <Icon name="alert" size={14} />
+                    {tx(S.noHoursWarn)}
+                  </p>
+                )}
                 {folded > 0 && (
                   <button type="button" className="sc-agenda__more" onClick={() => setUnfolded(new Set([...unfolded, key]))}>
                     {tx(S.pastLessons, { n: lessonsCount(folded, locale) })}
@@ -121,6 +127,7 @@ export function AgendaView({
                           const plain = l.status === 'active' && statusOf(l) === STATUS_LABEL.active
                           const state = [
                             plain ? null : tx(statusOf(l)),
+                            backLabel(l, tx, locale),
                             l.kind === 'makeup' ? tx(KIND_LABEL.makeup) : null,
                             !l.anonymous && l.suspendedFor === 'payment' ? tx(S.paymentHold) : null,
                             !l.anonymous && l.returning ? tx(S.returning) : null,
@@ -137,7 +144,7 @@ export function AgendaView({
                             >
                               <span className="sc-agenda__time">{lessonTime(l, locale)}</span>
                               <span className="sc-agenda__name">
-                                {l.status === 'paused' && <Icon name="pause" size={14} />}
+                                <LessonMarks l={l} size={14} />
                                 <bdi>{lessonName(l, tx)}</bdi>
                               </span>
                               <span className="sc-agenda__status">{joinList(state, locale)}</span>
