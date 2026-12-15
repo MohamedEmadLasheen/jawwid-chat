@@ -261,12 +261,15 @@ export class SchedulingService {
    */
   async roster(actorId: string) {
     const actor = await this.conversations.requireActor(actorId);
-    await this.lessons.requireManager(actor);
+    // Owner, 2026-12-15: the Students view of the calendar is every staff member's to read, whole. Changing anything in it
+    // is decided by each change's own route.
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) {
+      throw new CommError(CommErrorCode.LESSON_DENIED, 'the schedule belongs to the administration');
+    }
     const org = actor.organizationId as string;
-    // PD-35: the roster of the teachers in the caller's scope (every one, with the switch off).
-    const scope = await this.lessons.teacherScope.scopeOf(actor);
-    const ours = scope.all ? {} : { id: { in: [...scope.teacherIds] } };
-    const theirs = scope.all ? {} : { teacherId: { in: [...scope.teacherIds] } };
+    const ours = {};
+    const theirs = {};
+    const mayEdit = await this.lessons.timesEditor(actor);
     const [teachers, zones, learners, slots, pauses] = await Promise.all([
       this.prisma.teacher.findMany({ where: { organizationId: org, ...ours }, select: { id: true, name: true, isActive: true, leftAt: true }, orderBy: { name: 'asc' } }),
       // The zone a teacher's weekly times are read in (chat.teacher_zone: her work pattern's, else the academy's).
@@ -296,6 +299,7 @@ export class SchedulingService {
           name: l.name,
           family: { id: l.family.id, displayName: l.family.displayName },
           teacherId: l.teacherId,
+          canEdit: mayEdit({ teacherId: l.teacherId, learnerId: l.id }),
           slots: slots
             .filter((x) => x.learnerId === l.id)
             .map((x) => ({ weekday: x.weekday, start: hhmm(x.startMinute), durationMinutes: x.durationMinutes })),

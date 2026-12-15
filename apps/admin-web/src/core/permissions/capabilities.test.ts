@@ -47,10 +47,10 @@ describe('role → navigation', () => {
     }
   })
 
-  it('gives departments tasks and, PD-21, account administration -- nothing else', () => {
+  it('gives departments tasks, PD-21 account administration and the Academy calendar (every staff member opens it) -- nothing else', () => {
     for (const role of ['finance', 'technical', 'academic'] as const) {
       expect(isDepartment(role)).toBe(true)
-      expect(visibleAreas(role)).toEqual(['tasks', 'accounts'])
+      expect(visibleAreas(role)).toEqual(['tasks', 'accounts', 'schedule'])
       // Departments must never reach a family record (AI #5 matrix §1).
       expect(canOpenArea(role, 'chat')).toBe(false)
     }
@@ -185,6 +185,6 @@ describe('permission keys → pages', () => {
     // PD-47 plan §3.12: Tasks is in every staff role's navigation -- a Designer
     // may be given a task too. PD-48: Lesson audio, on the server's word. Still never Accounts.
     // Educational materials: a designated Content author is a specialist, on the server's word.
-    expect(visibleAreas('specialist')).toEqual(['certificates', 'tasks', 'materials'])
+    expect(visibleAreas('specialist')).toEqual(['certificates', 'tasks', 'materials', 'schedule'])
   })
 })

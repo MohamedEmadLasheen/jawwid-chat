@@ -124,7 +124,8 @@ export function StudentScheduleDesk({ students, teachers }: { students: Schedule
           )}
         </td>
         <td className="cell-actions">
-          <RowActions
+          {/* Read-only for a viewer who may not change this student's times (the server refuses them anyway). */}
+          {l.canEdit !== false && <RowActions
             primary={
               noTeacher ? (
                 <button type="button" className="btn btn--sm" onClick={() => setOpen({ kind: 'teacher', learner: l })}>
@@ -138,7 +139,7 @@ export function StudentScheduleDesk({ students, teachers }: { students: Schedule
             }
             more={more}
             label={fill(tx(MORE), { name: l.name })}
-          />
+          />}
         </td>
       </tr>
     )

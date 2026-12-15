@@ -260,6 +260,42 @@ describe('the academy schedule', () => {
     expect(within(other).queryByRole('button', { name: /Move this lesson only|Change weekly times/ })).not.toBeInTheDocument()
   })
 
+  it('a viewer who may not change a lesson opens it read-only: no move, weekly, pause or trial buttons (owner, 2026-12-15)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: WINDOW.lessons.map((l) => ({ ...l, canEdit: false })) }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(dialog).queryByRole('button', { name: /Move this lesson only|Change weekly times|Pause student/ })).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('link', { name: /Open student/ })).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      await userEvent.click(screen.getByRole('button', { name: /Prospect P.* Trial/ }))
+      const trial = await screen.findByRole('dialog', { name: 'Prospect P' })
+      expect(within(trial).queryByRole('button', { name: /Move trial|Cancel trial/ })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a trial the viewer may change (Sales) offers Move trial and Cancel trial -- and still no paid-lesson edit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: WINDOW.lessons.map((l) => ({ ...l, canEdit: l.kind === 'trial' })) }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const paid = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(paid).queryByRole('button', { name: /Move this lesson only|Change weekly times/ })).not.toBeInTheDocument()
+      await userEvent.click(within(paid).getByRole('button', { name: 'Close' }))
+      await userEvent.click(screen.getByRole('button', { name: /Prospect P.* Trial/ }))
+      const trial = await screen.findByRole('dialog', { name: 'Prospect P' })
+      expect(within(trial).getByRole('button', { name: 'Move trial' })).toBeInTheDocument()
+      expect(within(trial).getByRole('button', { name: 'Cancel trial' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a paused lesson shows until when and the note it was given; the first lesson after the return says "Returning"', async () => {
     const paused = {
       id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,

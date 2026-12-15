@@ -524,7 +524,7 @@ function TrialDetail({
  * /trials/slots). The server checks again, and the database's
  * no-double-booking rule has the last word.
  */
-function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: TrialDto }) {
+export function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: TrialDto }) {
   const { locale } = useI18n()
   const tx = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
   const teachers = useTrialTeachers(true)

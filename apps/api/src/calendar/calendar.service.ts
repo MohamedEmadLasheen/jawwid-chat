@@ -91,7 +91,21 @@ export class CalendarService {
   // Access
   // ------------------------------------------------------------------
 
+  /**
+   * Owner, 2026-12-15: the Academy calendar is the core of the academy and every staff member of the organization opens
+   * the whole of it -- all teachers, all students, every view. Seeing is not editing: `editFacts` says, per lesson,
+   * who may change it. A teacher and a parent keep their own schedule (another route).
+   */
   async scopeOf(actor: Actor): Promise<CalendarScope | null> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return null;
+    return { kind: 'academy', staffId: actor.actorId };
+  }
+
+  /**
+   * The dashboard tiles keep the narrower bases (Operations: the supervisor's own children; the Teachers department: its
+   * PD-35 scope). Only the calendar itself opens to every staff member.
+   */
+  private async dashboardScopeOf(actor: Actor): Promise<CalendarScope | null> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return null;
     if (actor.staffRole === StaffRole.SUPER_ADMIN) return { kind: 'academy', staffId: actor.actorId };
     // Every basis, then their union -- no single check is final.
@@ -154,7 +168,7 @@ export class CalendarService {
     if (actor.kind !== ActorKind.STAFF) throw new CommError(CommErrorCode.LESSON_DENIED, 'the schedule belongs to the administration');
     if (!actor.isActive || !actor.organizationId) return [];
     const org = actor.organizationId;
-    const [scope, facts] = await Promise.all([this.scopeOf(actor), this.lessons.teachersFacts(actor)]);
+    const [scope, facts] = await Promise.all([this.dashboardScopeOf(actor), this.lessons.teachersFacts(actor)]);
     const queue: TeacherScope | null = actor.staffRole === StaffRole.SUPER_ADMIN ? ALL_TEACHERS : facts.department ? facts.scope : null;
     const tiles: DashboardTile[] = [];
 
@@ -267,9 +281,11 @@ export class CalendarService {
       superAdmin || this.managesDepartment(actor, 'teachers'),
       superAdmin || this.managesDepartment(actor, 'operations'),
     ]);
+    const opsSupervisor = !superAdmin && (await this.lessons.inDepartment(actor, 'operations')) && !(await this.managesDepartment(actor, 'operations'));
     return {
       zone,
-      viewer: { staffId: actor.actorId, scope: scope.kind, canEditShifts: editShifts, canEditColors: editColors },
+      // 'supervisor' is only a hint for the page (her own students as the starting view); it hides nothing.
+      viewer: { staffId: actor.actorId, scope: opsSupervisor ? 'supervisor' : 'academy', canEditShifts: editShifts, canEditColors: editColors },
       palette: PALETTE_KEYS,
       teachers: teachers
         .filter((t) => scope.kind !== 'teachers' || scope.teacherIds.has(t.id))
@@ -318,13 +334,8 @@ export class CalendarService {
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
       pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
-    // The pause note is the Teachers department's and the super admin's, and a supervisor's for their own students
-    // (owner, 2026-12-14), and the Operations Manager's; never a teacher's (the teacher's own calendar is another route and carries none).
-    // Owner, 2026-12-14: the Operations Manager reads it too.
-    const noteAll =
-      actor.staffRole === StaffRole.SUPER_ADMIN ||
-      (await this.lessons.teachersFacts(actor)).department ||
-      (await this.managesDepartment(actor, 'operations'));
+    // Owner, 2026-12-15: the pause note, 'returning' and the supervisor colors show to every viewer of the calendar.
+    const mayEdit = await this.lessons.timesEditor(actor);
     const [{ teachers, days, lessons }] = await this.prisma.$queryRaw<Array<{ teachers: TeacherRow[]; days: DayRow[]; lessons: LessonRow[] }>>`
       ${ctes}
       SELECT
@@ -395,6 +406,8 @@ export class CalendarService {
           colorKey: l.color_key,
           matches: l.matches,
           outsideShift: shift && !l.within_hours,
+          // Whether THIS viewer may change the lesson (the server refuses anyone else's change all the same).
+          canEdit: mayEdit({ kind: l.kind, teacherId: l.teacher_id, learnerId: l.learner_id }),
           // Another supervisor's child: time, status and color only.
           ...(named
             ? {
@@ -410,7 +423,7 @@ export class CalendarService {
                         id: l.pause_id,
                         active: l.pause_active === true,
                         returnOn: l.pause_return_on,
-                        note: l.pause_note && (noteAll || (scope.kind === 'supervisor' && scope.ownLearners.has(l.learner_id))) ? l.pause_note : null,
+                        note: l.pause_note,
                       }
                     : null,
               }

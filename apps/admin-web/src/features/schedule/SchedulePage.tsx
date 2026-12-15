@@ -111,7 +111,7 @@ export function SchedulePage() {
 
   const setView = (view: View) => update({ ...state, view })
   /** The Students view: the scheduling desk (roster, teacher, times, pause) inside this page; its own URL keys stay. */
-  const studentsMode = params.get('students') === '1' && deskAccess
+  const studentsMode = params.get('students') === '1'
   const openStudents = () => setParams(new URLSearchParams({ students: '1' }))
   /** Open a day; from a board cell, that teacher's row is brought into view and lit. */
   const focusRef = useRef<string | null>(null)
@@ -210,11 +210,9 @@ export function SchedulePage() {
           {tx(VIEW_LABEL[v])}
         </button>
       ))}
-      {deskAccess && (
-        <button type="button" className="sc-view sc-view--students" aria-pressed={studentsMode} onClick={openStudents}>
-          {tx(S.viewStudents)}
-        </button>
-      )}
+      <button type="button" className="sc-view sc-view--students" aria-pressed={studentsMode} onClick={openStudents}>
+        {tx(S.viewStudents)}
+      </button>
     </div>
   )
 
