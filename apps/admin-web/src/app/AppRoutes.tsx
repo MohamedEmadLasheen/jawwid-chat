@@ -31,7 +31,6 @@ import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
 import { CertificatesPage } from '@/features/certificates/CertificatesPage'
 import { ReportsPage, MODERATION_VIEW_KEYS } from '@/features/moderation/ReportsPage'
-import { LessonAudioPage } from '@/features/lesson-audio/LessonAudioPage'
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
 import { TeacherAttendancePage } from '@/features/teacher-records/TeacherAttendancePage'
@@ -96,9 +95,9 @@ function SuperAdminOnly({ children }: { children: ReactElement }) {
 function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   const role = staff.role
   if (isSuperAdmin(role)) return adminSectionPath('conversations')
-  // PD-40/PD-41: the Designer's whole Admin Web is the Certificates page;
-  // PD-48: a Pronunciation reviewer's is Lesson audio.
-  if (role === 'specialist') return holdsAny(staff, ['lesson_audio.view', 'lesson_audio.review']) && !holdsAny(staff, ['certificates.view', 'certificates.design']) ? '/lesson-audio' : '/certificates'
+  // PD-40/PD-41: the Designer's whole Admin Web is the Certificates page. (A Pronunciation reviewer used to land
+  // on Lesson audio, which is gone: they land here like any specialist.)
+  if (role === 'specialist') return '/certificates'
   // The legacy department roles (finance, technical, academic) have no
   // conversations: they land on their Tasks (PD-47). Operators land in their
   // conversations: the chat workspace on the real API.
@@ -138,8 +137,8 @@ export function AppRoutes() {
         {/* PD-12: the department's queues, tabs of the same area. */}
         {/* PD-41: certificates have their own page; the PD-12 tab lands there. */}
         <Route path="/certificates" element={<Area area="certificates"><CertificatesPage /></Area>} />
-        {/* PD-48: lesson voice-over review (listen; two different reviewers approve each clip). */}
-        <Route path="/lesson-audio" element={<Area area="lesson-audio"><LessonAudioPage /></Area>} />
+        {/* Lesson audio's admin page is gone (2026-12): its old address lands on the Academy calendar. */}
+        <Route path="/lesson-audio" element={<Navigate to="/schedule" replace />} />
         {/* PD-57: the moderation queue; the server decides each request (GET /moderation/reports*). */}
         <Route path="/moderation" element={<Area area="moderation"><RequirePermission any={MODERATION_VIEW_KEYS}><ReportsPage /></RequirePermission></Area>} />
         <Route path="/teachers/certificates" element={<Navigate to="/certificates?category=student" replace />} />

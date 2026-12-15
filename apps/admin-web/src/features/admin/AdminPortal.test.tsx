@@ -149,7 +149,7 @@ describe('Admin Portal registry and navigation', () => {
     // PD-52: the two teacher-records pages, their own group under People.
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
     // Plus Team (the staff directory) under People.
-    expect(within(nav).getAllByRole('link')).toHaveLength(37)
+    expect(within(nav).getAllByRole('link')).toHaveLength(35)
     // PD-57: plus the moderation queue (Reports) under More.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length
     expect(within(nav).getAllByText('In development')).toHaveLength(inDevelopment)

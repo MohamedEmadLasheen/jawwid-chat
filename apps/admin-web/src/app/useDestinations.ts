@@ -5,7 +5,6 @@ import { useLessonAccess } from '@/features/teachers/hooks'
 import { useInstalmentAccess } from '@/features/instalments/hooks'
 import { useMaterialsAccess } from '@/features/materials/hooks'
 import { useCertificateAccess } from '@/features/certificates/hooks'
-import { useLessonAudioAccess } from '@/features/lesson-audio/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
@@ -31,9 +30,6 @@ export function useDestinations(): Destination[] {
   // PD-41: the Certificates page, for whoever holds a certificates key (the Designer included).
   const certificateAccess = useCertificateAccess(operator)
   const certificates = certificateAccess.data?.canOpen === true
-  // PD-48: the Lesson audio page, for whoever may listen (the Pronunciation reviewer included).
-  const lessonAudioAccess = useLessonAudioAccess(operator)
-  const lessonAudio = lessonAudioAccess.data?.view === true
   // PD-52: the teacher-records pages, on the server's basis-and-key answer.
   const recordsAccess = useTeacherRecordsAccess(operator)
   const teacherAttendance = recordsAccess.data?.attendance.view === true
@@ -46,9 +42,9 @@ export function useDestinations(): Destination[] {
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants, announcements })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants, announcements],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements],
   )
 }
 

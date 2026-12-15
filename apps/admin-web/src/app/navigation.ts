@@ -74,7 +74,7 @@ export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label
   { key: 'dashboard', icon: 'dashboard', label: { en: 'Dashboard', ar: 'لوحة المتابعة' } },
   { key: 'people', icon: 'people', label: { en: 'People & Organization', ar: 'الأشخاص والهيكل التنظيمي' } },
   { key: 'sales', icon: 'sales', label: { en: 'Sales', ar: 'المبيعات' } },
-  // The lessons' place: the calendars, and the follow-up of lessons (Needs action, Lesson audio) that
+  // The lessons' place: the calendars, and the follow-up of lessons that
   // was its own Operations icon. Fewer icons on the folded rail, each easier to tell apart.
   { key: 'scheduling', icon: 'calendar', label: { en: 'Schedule & lessons', ar: 'الجدولة والحصص' } },
   // What the academy hands out: certificates and the educational materials (once two icons). The
@@ -140,11 +140,11 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   // The two scheduling desks are the Students view of the Schedule now: pages of their own no more, no rail entry.
   'teacher-schedules': null,
   'student-schedules': null,
-  'needs-action': 'scheduling',
+  // Needs action: no menu entry for any role (hidden 2026-12); its page and links still work.
+  'needs-action': null,
   // Escalations are the Escalations tab of Tasks (PAGE_OF): a page, but no entry of its own in the rail.
   cases: null,
   certificates: 'certificates',
-  'lesson-audio': 'scheduling',
   materials: 'certificates',
   instalments: 'finance',
   payments: 'finance',
@@ -179,7 +179,6 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   schedule: '/schedule',
   cases: '/cases',
   certificates: '/certificates',
-  'lesson-audio': '/lesson-audio',
   moderation: '/moderation',
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
@@ -210,7 +209,6 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   schedule: 'calendar',
   cases: 'tasks',
   certificates: 'certificates',
-  'lesson-audio': 'lessonAudio',
   moderation: 'moderation',
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
@@ -279,14 +277,12 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'new-students', destination: 'sales' },
   // Teacher Profile V2: the credential review queue.
   { area: 'teacher-profiles', destination: 'people', label: ADMIN_TEACHER_CREDENTIALS_LABEL },
-  // The supervisors' daily queue.
-  { area: 'needs-action', destination: 'scheduling' },
+  // Needs action has no menu entry (hidden 2026-12): its page stays reachable at /teachers/needs-action
+  // from the dashboard tiles, the task links, the Teachers statistics and the Teachers tab.
   // PD-29: the Materials library.
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
-  // PD-48: lesson voice-over review.
-  { area: 'lesson-audio', destination: 'scheduling' },
   // PD-57: the moderation queue.
   { area: 'moderation', destination: 'conversations' },
 ]
@@ -372,7 +368,7 @@ export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: r
 /** Schedule & lessons: the calendars, then the follow-up of lessons (once the Operations icon). */
 export const SCHEDULING_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'calendars', label: { en: 'Calendars', ar: 'التقاويم' }, members: ['schedule'] },
-  { key: 'lessons', label: { en: 'Lesson follow-up', ar: 'متابعة الحصص' }, members: ['needs-action', 'lesson-audio', 'trials'] },
+  { key: 'lessons', label: { en: 'Lesson follow-up', ar: 'متابعة الحصص' }, members: ['trials'] },
 ]
 
 /** Certificates & materials: the certificates, then the library (once two icons). */
