@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { familyPlans } from '../stories/family-plan';
 import { Prisma, type AnnouncementCampaign } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../platform/prisma.service';
@@ -1672,13 +1673,25 @@ export class AnnouncementService {
 
   /** Active communicating contacts of families that have no country (or plan): what a country (plan) filter leaves out. */
   private async unknownContacts(actor: Actor, fact: 'country' | 'plan', onlyFamilies?: readonly string[]): Promise<number> {
+    if (fact === 'plan') {
+      // No current subscription plan (the student page's "current subscription") and none typed on the family.
+      const plans = await familyPlans(this.prisma, actor.organizationId!, onlyFamilies ?? null);
+      const unknown = [...plans.entries()].filter(([, list]) => list.length === 0).map(([id]) => id);
+      let n = 0;
+      for (let i = 0; i < unknown.length; i += 500) {
+        n += await this.prisma.contact.count({
+          where: { organizationId: actor.organizationId!, isActive: true, canMessage: true, familyId: { in: unknown.slice(i, i + 500) } },
+        });
+      }
+      return n;
+    }
     return this.prisma.contact.count({
       where: {
         organizationId: actor.organizationId!,
         isActive: true,
         canMessage: true,
         ...(onlyFamilies ? { familyId: { in: [...onlyFamilies] } } : {}),
-        family: fact === 'country' ? { countryCode: null } : { subscriptionPlanMonths: null },
+        family: { countryCode: null },
       },
     });
   }
