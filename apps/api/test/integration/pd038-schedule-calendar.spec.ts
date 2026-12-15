@@ -341,30 +341,26 @@ describe('who sees what', () => {
     expect((await calendar.options(tmgrId)).viewer).toMatchObject({ scope: 'academy', canEditShifts: true, canEditColors: false });
   });
 
-  it('an Operations supervisor reads the capacity; another supervisor\'s child is an anonymous colored block', async () => {
+  it('an Operations supervisor reads the whole calendar, every child named; only their own are editable', async () => {
     const cal = await calendar.calendar(s.otherAdminId, w);
-    const mine = cal.lessons.find((l) => 'learner' in l && l.learner?.id === learnerN);
-    expect(mine).toBeDefined();
-    const other = cal.lessons.find((l) => 'anonymous' in l)!;
-    expect(other).toMatchObject({ anonymous: true, colorKey: 'sky' });
-    expect(JSON.stringify(other)).not.toContain(s.learnerId);
-    expect(JSON.stringify(cal)).not.toContain('learner_l');
+    expect(cal.lessons.every((l) => !('anonymous' in l))).toBe(true);
+    const other = cal.lessons.find((l) => 'learner' in l && l.learner?.id === s.learnerId)!;
+    expect(other).toMatchObject({ canEdit: false });
+    expect(cal.lessons.find((l) => 'learner' in l && l.learner?.id === learnerN)).toMatchObject({ canEdit: true });
     const opts = await calendar.options(s.otherAdminId);
-    expect(opts.viewer.scope).toBe('supervisor');
-    expect(opts.learners.map((l) => l.id)).toEqual([learnerN]);
-    // Filtering by a child outside the scope is "not found", not a probe.
-    expect(await code(calendar.calendar(s.otherAdminId, { ...w, learnerIds: s.learnerId }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(opts.viewer.scope).toBe('supervisor'); // only the default "my students" filter
+    expect(opts.learners.map((l) => l.id)).toEqual(expect.arrayContaining([learnerN, s.learnerId]));
   });
 
-  it('a teacher, a parent and Sales have no academy schedule', async () => {
+  it('a teacher and a parent have no academy schedule; Sales opens it (read-only)', async () => {
     expect(await code(calendar.calendar(s.teacherId, w))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(calendar.stats(s.parentId, w))).toBe(CommErrorCode.LESSON_DENIED);
     const salesId = randomUUID();
     await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'sales_a', 'admin', true)`, salesId);
-    expect(await code(calendar.options(salesId))).toBe(CommErrorCode.LESSON_DENIED);
+    expect((await calendar.options(salesId)).viewer.scope).toBe('academy');
   });
 
-  it('the stats access flag offers the calendar to exactly those who may open it', async () => {
+  it('the stats access flag offers the calendar to every staff member, not to a teacher', async () => {
     expect((await stats.access(tsupId)).calendar).toBe(true);
     expect((await stats.access(s.otherAdminId)).calendar).toBe(true);
     expect((await stats.access(s.teacherId)).calendar).toBe(false);
@@ -777,12 +773,12 @@ describe('a pause on the calendar: its note, and the lesson that returns', () =>
     }
   });
 
-  it('the Operations Manager reads the pause note too; another supervisor sees neither', async () => {
+  it('the Operations Manager reads the pause note too; so does every other staff member (the calendar is open to all)', async () => {
     const asManager = find(await calendar.calendar(s.managerId, w), paused);
     expect(asManager.pause).toEqual({ id: expect.any(String), active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
     const other = find(await calendar.calendar(s.ownerId, w), paused);
-    expect(other.anonymous).toBe(true);
-    expect(JSON.stringify(other)).not.toMatch(/travelling|returnOn|returning|"pause"/);
+    expect(other.anonymous).toBeUndefined();
+    expect(other.pause).toMatchObject({ active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
   });
 
   it('a payment hold is not a pause: no pause, no note', async () => {
