@@ -83,6 +83,10 @@ function StudentFile({ s }: { s: StudentProfile }) {
   const mayChangeTeacher = useMayChangeTeacher()
   const [changing, setChanging] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  // "Pause student" / "Return now": the same actions and rules as the calendar's lesson panel (the server decides and audits).
+  const stx = useScheduleText()
+  const active = useActivePause(s.id)
+  const [pausing, setPausing] = useState<'pause' | 'return' | null>(null)
 
   // PD-30: lessons bought and used, the lock, exceptions -- billing readers only (the server decides).
   // PD-42: the package carried over from Jawwid Core -- when the server answers for this viewer.
@@ -137,22 +141,36 @@ function StudentFile({ s }: { s: StudentProfile }) {
         highlights={highlights}
         callout={callout}
         actions={
-          mayChangeTeacher &&
-          s.teacher && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setDone(null)
-                setChanging(true)
-              }}
-            >
-              {otx(O.changeTeacher)}
-            </button>
-          )
+          <>
+            {mayChangeTeacher && s.teacher && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setDone(null)
+                  setChanging(true)
+                }}
+              >
+                {otx(O.changeTeacher)}
+              </button>
+            )}
+            {s.viewer === 'staff' && active.pause && (
+              <>
+                <Badge tone="warn">
+                  {stx(SCHED.pausedNow, { date: active.pause.returnOn ? dayLabel(active.pause.returnOn, locale, { day: 'numeric', month: 'long' }) : '' })}
+                </Badge>
+                <button type="button" className="btn" onClick={() => setPausing('return')}>{stx(SCHED.returnNow)}</button>
+              </>
+            )}
+            {s.viewer === 'staff' && active.ready && !active.pause && (
+              <button type="button" className="btn" onClick={() => setPausing('pause')}>{stx(SCHED.pauseStudent)}</button>
+            )}
+          </>
         }
         tabs={<RecordTabs name="st" label={tx(P.fileIndex)} tabs={tabs} value={tab} onChange={openTab} />}
       />
+      {pausing === 'pause' && <PauseStudentDialog learner={{ id: s.id, name: s.name }} onClose={() => setPausing(null)} />}
+      {pausing === 'return' && active.pause && <ReturnNowDialog pauseId={active.pause.id} name={s.name} onClose={() => setPausing(null)} />}
       {changing && (
         <ChangeTeacherDialog
           target={{ kind: 'learner', id: s.id, name: s.name, currentTeacherId: s.teacher?.id ?? null }}

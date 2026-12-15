@@ -14,3 +14,13 @@ export type PaletteKey = (typeof PALETTE_KEYS)[number];
 export function isPaletteKey(v: unknown): v is PaletteKey {
   return typeof v === 'string' && (PALETTE_KEYS as readonly string[]).includes(v);
 }
+
+/**
+ * Owner, 2026-12-15: red means free time and orange a clash, so no supervisor wears a red-like shade. These keys stay
+ * valid in the table (rows already stored keep working; no migration) but can no longer be given to a supervisor.
+ */
+export const RETIRED_PALETTE_KEYS = ['red', 'peach', 'pink', 'brown'] as const;
+
+export function isOfferedPaletteKey(v: unknown): v is PaletteKey {
+  return isPaletteKey(v) && !(RETIRED_PALETTE_KEYS as readonly string[]).includes(v);
+}
