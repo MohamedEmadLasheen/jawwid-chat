@@ -370,7 +370,7 @@ describe('the academy schedule', () => {
         occurrences: { '1': ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'], '4': ['2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] },
         teachers: [
           { id: 't-1', name: 'Teacher One', category: 'full_shift', freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [] },
-          { id: 't-3', name: 'Teacher Three', category: 'hourly', freeAll: false, freeCount: 4, total: 8, freeWeekdays: [1], busyDates: ['2026-10-29'] },
+          { id: 't-3', name: 'Teacher Three', category: 'hourly', freeAll: false, freeCount: 4, total: 8, freeWeekdays: [1], busyDates: ['2026-10-29'], leaveDates: ['2026-11-05'] },
         ],
       }),
     )
@@ -393,6 +393,8 @@ describe('the academy schedule', () => {
     const some = within(dialog).getByRole('region', { name: 'Free on some of the days' })
     expect(some).toHaveTextContent('Teacher Three')
     expect(some).toHaveTextContent('Not free: 29 Oct')
+    // Leave is a note beside the teacher, never why they are missing (owner, 2026-12-15).
+    expect(within(some).getByTestId('leave-note')).toHaveTextContent('On leave: 5 Nov')
     expect(within(some).getByRole('link', { name: 'Open calendar' })).toHaveAttribute('href', '/schedule?view=week&date=2026-10-26&teacherIds=t-3')
   })
 

@@ -707,6 +707,7 @@ export class SchedulingService {
       timezone: tz,
       familyTimeZone: await this.familyZoneOfLearner(lesson.learnerId),
       slots: slots.map((d) => d.toISOString()),
+      leaveSlots: await this.leaveSlotsOf(lesson.teacherId, slots),
       locked: check.locked,
       refusal: check.refusal,
       familyMovesLeft: check.familyMovesLeft,
@@ -719,7 +720,7 @@ export class SchedulingService {
    * lesson continues as a new row that names it (`moved_from`), so reminders,
    * free times and statistics stay right. The family and the teacher choose one
    * of the teacher's free times; staff may also record another agreed time
-   * (not on a day off). The database refuses an overlap.
+   * (a leave day is no obstacle). The database refuses an overlap.
    */
   async moveLesson(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const startsAt = dateField(body, 'startsAt');
@@ -853,7 +854,7 @@ export class SchedulingService {
     const slots = locked ? [] : await this.freeSlots(learner.teacherId, duration);
     // Nothing offered: say why (paused for payment, fully booked, nothing in three months).
     const why = slots.length > 0 ? null : locked ? { reason: 'locked' as const, later: [] as string[] } : await this.explainNoFreeTime(learner.teacherId, duration);
-    return { durationMinutes: duration, timezone: tz, familyTimeZone, slots: slots.map((d) => d.toISOString()), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
+    return { durationMinutes: duration, timezone: tz, familyTimeZone, slots: slots.map((d) => d.toISOString()), leaveSlots: await this.leaveSlotsOf(learner.teacherId, slots), locked, reason: why?.reason ?? null, later: why?.later ?? [] };
   }
 
   // ------------------------------------------------------------------
@@ -1432,6 +1433,21 @@ export class SchedulingService {
   }
 
   /** The zone a teacher's pickers and dates are shown in (chat.teacher_zone), or null when she has no hours at all. */
+  /**
+   * Which of these starts fall on a day the teacher is on leave (or has a plain day off), as ISO strings. A note for the
+   * person choosing, never a refusal: leave does not close a day (owner, 2026-12-15). A suspension is not leave.
+   */
+  async leaveSlotsOf(teacherId: string, slots: Date[]): Promise<string[]> {
+    if (slots.length === 0) return [];
+    const zone = (await this.zoneOfTeacher(teacherId)) ?? 'Africa/Cairo';
+    const rows = await this.prisma.$queryRaw<Array<{ at: Date }>>`
+      SELECT s.at FROM unnest(${slots}::timestamptz[]) AS s(at)
+       WHERE EXISTS (SELECT 1 FROM chat.teacher_day_off o
+                      WHERE o.teacher_id = ${teacherId}::uuid AND o.suspension_id IS NULL
+                        AND o.day = (s.at AT TIME ZONE ${zone})::date)`;
+    return rows.map((r) => r.at.toISOString());
+  }
+
   async zoneOfTeacher(teacherId: string): Promise<string | null> {
     const [row] = await this.prisma.$queryRaw<Array<{ zone: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS zone`;
     return row?.zone ?? null;

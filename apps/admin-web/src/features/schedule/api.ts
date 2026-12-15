@@ -197,6 +197,8 @@ export interface FoundTeacher {
   /** The chosen weekdays (ISO) on which the teacher is free every week. */
   freeWeekdays: number[]
   busyDates: string[]
+  /** The searched dates on which the teacher is on leave: a note, never a reason to leave them out. Optional: older servers omit it. */
+  leaveDates?: string[]
 }
 
 export interface FindFreeResult {

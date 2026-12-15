@@ -112,8 +112,8 @@ export class LifecycleService {
 
   /**
    * The teachers a learner may be moved to: active teachers of the
-   * organization, with whether they are away (PD-26: leave or suspension
-   * refuses a new student). For the staff who change teachers.
+   * organization, with whether they are away (PD-26: a suspension refuses a new
+   * student; leave is only a note, with its dates). For the staff who change teachers.
    */
   async candidates(actorId: string) {
     const actor = await this.conversations.requireActor(actorId);
@@ -136,6 +136,7 @@ export class LifecycleService {
        WHERE t.organization_id = ${actor.organizationId}::uuid
        ORDER BY t.name`;
     const shown = rows.filter((r) => scopeCovers(scope, r.id));
+    const leave = await this.leaveDatesOf(shown.map((r) => r.id));
     // PD-43: still being set up, unsupervised, a suspended login -- said beside the name, never a refusal.
     const readiness = await teacherReadiness(this.prisma, shown.map((r) => r.id));
     return {
@@ -144,9 +145,24 @@ export class LifecycleService {
         name: r.name,
         isActive: r.active,
         away: r.kind && r.kind !== 'day_off' && r.until ? { kind: r.kind, until: r.until.toISOString().slice(0, 10) } : null,
+        leaveDates: leave.get(r.id) ?? [],
         readiness: readiness.get(r.id) ?? null,
       })),
     };
+  }
+
+  /** The coming leave (and plain day-off) dates of these teachers, YYYY-MM-DD, 120 days ahead. A note only, never a refusal. */
+  private async leaveDatesOf(teacherIds: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (teacherIds.length === 0) return out;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; day: string }>>`
+      SELECT o.teacher_id::text AS id, to_char(o.day, 'YYYY-MM-DD') AS day
+        FROM chat.teacher_day_off o
+       WHERE o.teacher_id = ANY(${teacherIds}::uuid[]) AND o.suspension_id IS NULL
+         AND o.day >= chat.academy_today() AND o.day < chat.academy_today() + 120
+       ORDER BY o.day`;
+    for (const r of rows) (out.get(r.id) ?? out.set(r.id, []).get(r.id)!).push(r.day);
+    return out;
   }
 
   /**
@@ -239,6 +255,7 @@ export class LifecycleService {
       toTeacher: {
         ...toTeacher,
         away: away && away.kind !== 'day_off' ? { kind: away.kind, until: away.until.toISOString().slice(0, 10) } : null,
+        leaveDates: (await this.leaveDatesOf([toTeacher.id])).get(toTeacher.id) ?? [],
       },
       locked: learners.length ? await this.scheduling.lockOf(learners[0].id) : null,
       ...(groupTeachers ? { groupTeachers } : {}),
@@ -248,7 +265,7 @@ export class LifecycleService {
 
   /**
    * The change of teacher itself (PD-11 T3, made whole by PD-31). Everything is
-   * checked first -- the new teacher is active and not away (PD-26), and free
+   * checked first -- the new teacher is active and not suspended (PD-26; leave never refuses), and free
    * at every weekly time each learner will have -- and then done in ONE
    * transaction: chat.transfer_learner (the guarded writer of
    * chat.learner.teacher_id: the same conversation, the old teacher leaves and

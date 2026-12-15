@@ -133,6 +133,23 @@ describe('2. regular times become lessons', () => {
   });
 });
 
+describe('2c. leave is a note on the offered time, never a refusal (owner, 2026-12-15)', () => {
+  it('the add-lesson offer lists every time as before and names the ones on the leave day', async () => {
+    await openAllWeek();
+    const [{ d }] = await g.prisma.$queryRawUnsafe<Array<{ d: string }>>(
+      `select to_char((now() at time zone '${TZ}')::date + 4, 'YYYY-MM-DD') as d`,
+    );
+    const before = await scheduling.learnerFreeSlots(tsupId, s.learnerId);
+    expect(before.leaveSlots).toEqual([]);
+    await scheduling.addDayOff(tsupId, s.teacherId, { date: d, reason: 'leave' });
+    const after = await scheduling.learnerFreeSlots(tsupId, s.learnerId);
+    expect(after.slots).toEqual(before.slots); // nothing hidden
+    const onDay = after.slots.filter((x) => new Date(x).toLocaleDateString('en-CA', { timeZone: TZ }) === d);
+    expect(onDay.length).toBeGreaterThan(0);
+    expect(after.leaveSlots).toEqual(onDay);
+  });
+});
+
 describe('2b. a teacher\'s day off', () => {
   it('no regular lesson is generated on it, however far ahead it was recorded', async () => {
     await openAllWeek();

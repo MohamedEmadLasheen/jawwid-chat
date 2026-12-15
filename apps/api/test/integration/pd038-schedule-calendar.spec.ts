@@ -827,17 +827,28 @@ describe('find a free teacher: one start time on every chosen day, for the next 
     expect(mine(await find(tsupId), s.teacherId)!.freeAll).toBe(true);
   });
 
-  it('a day off on one Thursday and a paused lesson in the slot on one Monday: partly free, with the two busy dates', async () => {
+  it('a day off on one Thursday does not make the teacher busy; it is only noted. A paused lesson in the slot still does', async () => {
     const r = await find(tsupId);
     await scheduling.addDayOff(tmgrId, s.teacherId, { date: r.occurrences['4'][1], reason: 'leave' });
+    let t = mine(await find(tsupId), s.teacherId)!;
+    // Leave is a marker, never a block (owner, 2026-12-15): still free on all eight, with the leave date said beside them.
+    expect(t).toMatchObject({ freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [], leaveDates: [r.occurrences['4'][1]] });
     await pause(await lessonAt(learnerN, `${r.occurrences['1'][3]} 15:00`, 30)); // a pause still holds the slot
-    const t = mine(await find(tsupId), s.teacherId)!;
-    // Monday blocked by the paused lesson, Thursday by the day off: no weekday is free every week, but six of the
-    // eight occurrences are, so the teacher is listed as partly free with exactly the two busy dates.
+    t = mine(await find(tsupId), s.teacherId)!;
     expect(t.freeAll).toBe(false);
-    expect(t.freeWeekdays).toEqual([]);
-    expect(t.freeCount).toBe(6);
-    expect(t.busyDates).toEqual([r.occurrences['1'][3], r.occurrences['4'][1]].sort());
+    expect(t.freeWeekdays).toEqual([4]);
+    expect(t.freeCount).toBe(7);
+    expect(t.busyDates).toEqual([r.occurrences['1'][3]]);
+    expect(t.leaveDates).toEqual([r.occurrences['4'][1]]);
+  });
+
+  it('a lesson already booked on a leave day still makes that time busy: only the leave stopped counting', async () => {
+    const r = await find(tsupId);
+    await scheduling.addDayOff(tmgrId, s.teacherId, { date: r.occurrences['1'][2], reason: 'leave' });
+    await lessonAt(learnerN, `${r.occurrences['1'][2]} 15:15`, 30);
+    const t = mine(await find(tsupId), s.teacherId)!;
+    expect(t.busyDates).toEqual([r.occurrences['1'][2]]);
+    expect(t.leaveDates).toEqual([r.occurrences['1'][2]]);
   });
 
   it('a start time outside the shift finds nobody on a shift; an hourly teacher is free only inside the hours they gave', async () => {
