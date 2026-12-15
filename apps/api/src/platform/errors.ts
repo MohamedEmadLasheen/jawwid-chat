@@ -190,6 +190,18 @@ export enum CommErrorCode {
   /** Edit / cancel of a campaign that is not (or no longer) scheduled: it already went out, was cancelled or skipped (409). */
   ANNOUNCEMENT_NOT_SCHEDULED = 'COMM.ANNOUNCEMENT_NOT_SCHEDULED',
 
+  // --- PD-74 occasions (birthdays and join anniversaries) ---
+  /** Not the super admin or a manager (403). */
+  OCCASION_FORBIDDEN = 'COMM.OCCASION_FORBIDDEN',
+  /** A date, a switch or a kind is malformed (400). */
+  OCCASION_INVALID = 'COMM.OCCASION_INVALID',
+  /** No such person or family in the caller's organization (404). */
+  OCCASION_NOT_FOUND = 'COMM.OCCASION_NOT_FOUND',
+  /** A student's birth date lives in the student's details (enrolment); it is edited there (409). */
+  OCCASION_BIRTH_IN_ENROLMENT = 'COMM.OCCASION_BIRTH_IN_ENROLMENT',
+  /** A greeting template is malformed: a field empty or too long, an unknown placeholder, or the academy's name misspelt (400). */
+  OCCASION_TEMPLATE_INVALID = 'COMM.OCCASION_TEMPLATE_INVALID',
+
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
   ADMIN_INSPECTION_DENIED = 'COMM.ADMIN_INSPECTION_DENIED',

@@ -641,10 +641,12 @@ describe('changing a shift and a color', () => {
   });
 
   it('colors are the Operations Manager\'s, for Operations staff only, and a palette key', async () => {
-    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_DENIED);
-    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
     expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: '#ff0000' }))).toBe(CommErrorCode.VALIDATION);
-    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'red' })).toMatchObject({ colorKey: 'red' });
+    // Red-like shades are retired (red is free time, orange a clash): still valid in the table, never given again.
+    for (const retired of ['red', 'peach', 'pink', 'brown']) expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: retired }))).toBe(CommErrorCode.VALIDATION);
+    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'green' })).toMatchObject({ colorKey: 'green' });
     expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: null })).toMatchObject({ colorKey: null });
   });
 });
@@ -767,7 +769,7 @@ describe('a pause on the calendar: its note, and the lesson that returns', () =>
   it('the Teachers department and the child\'s own supervisor read the note; the first lesson after the return is marked, and only it', async () => {
     for (const who of [tsupId, tmgrId, s.otherAdminId]) {
       const cal = await calendar.calendar(who, w);
-      expect(find(cal, paused).pause).toEqual({ returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+      expect(find(cal, paused).pause).toEqual({ id: expect.any(String), active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
       expect(find(cal, paused).returning).toBe(false);
       expect(find(cal, returning).returning).toBe(true);
       expect(find(cal, returning).pause).toBeNull();
@@ -777,7 +779,7 @@ describe('a pause on the calendar: its note, and the lesson that returns', () =>
 
   it('the Operations Manager reads the pause note too; another supervisor sees neither', async () => {
     const asManager = find(await calendar.calendar(s.managerId, w), paused);
-    expect(asManager.pause).toEqual({ returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+    expect(asManager.pause).toEqual({ id: expect.any(String), active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
     const other = find(await calendar.calendar(s.ownerId, w), paused);
     expect(other.anonymous).toBe(true);
     expect(JSON.stringify(other)).not.toMatch(/travelling|returnOn|returning|"pause"/);

@@ -507,6 +507,30 @@ describe('the Student Profile', () => {
     expect(within(screen.getByRole('region', { name: 'Parents' })).getByRole('link', { name: 'Parent Alpha' })).toHaveAttribute('href', '/parents/p-1')
   })
 
+  it('pause from the student page: "Pause student" when none is running, "Return now" (and until when) when one is', async () => {
+    on('GET', /\/learners\/k-1\/profile$/, () => json(student()))
+    on('GET', /\/suspensions\?/, () => json({ suspensions: [] }))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause student' }))
+    expect(await screen.findByRole('dialog', { name: 'Pause student: Child One' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Return now' })).toBeNull()
+  })
+
+  it('a running pause shows until when and offers "Return now", which ends it', async () => {
+    on('GET', /\/learners\/k-1\/profile$/, () => json(student()))
+    on('GET', /\/suspensions\?/, () =>
+      json({ suspensions: [{ id: 'sp-1', learner: { id: 'k-1', name: 'Child One' }, kind: 'temporary', reason: 'travel', note: null, startsOn: '2026-12-10', returnOn: '2026-12-22', status: 'active', family: null, teacher: null, packageBalance: null }] }),
+    )
+    on('POST', /\/suspensions\/sp-1\/end$/, () => json({ id: 'sp-1' }))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1' })
+    expect(await screen.findByText('Paused until 22 December')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause student' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Return now' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Return now: Child One' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Return now' }))
+    await waitFor(() => expect(calls('POST', /\/suspensions\/sp-1\/end$/)).toHaveLength(1))
+  })
+
   it('the masthead carries the lessons and the next lesson only when the server sends them; the tabs follow', async () => {
     on('GET', /\/learners\/k-1\/profile$/, () =>
       json(student({ schedule: [{ weekday: 1, start: '16:30', durationMinutes: 30, timezone: 'Africa/Cairo', nextStartsAt: '2027-01-18T14:30:00.000Z' }] })),

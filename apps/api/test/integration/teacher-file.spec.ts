@@ -238,6 +238,10 @@ describe('4. personal information', () => {
       joinedOn: '2025-09-01',
       updatedBy: { id: m.teachersManager.id },
     });
+    // PD-74: the join day also moves what the teacher's join anniversary counts from.
+    const occasion = await g.prisma.personOccasion.findUnique({ where: { teacherId: teacher().id } });
+    expect(occasion?.joinedOn?.toISOString().slice(0, 10)).toBe('2025-09-01');
+    expect(occasion?.joinedSource).toBe('admin');
     const read = await http(m.teacherSupervisors[0].subject, 'GET', `/teacher-files/${teacher().id}`);
     expect(read.json.personal.phone).toBe(PHONE);
     expect(read.json.access).toEqual({ canEditPersonal: false, canWriteSupervision: true, canViewFinance: false });

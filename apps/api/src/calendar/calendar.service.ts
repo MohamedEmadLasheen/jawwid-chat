@@ -312,7 +312,7 @@ export class CalendarService {
       id: string; teacher_id: string; learner_id: string | null; learner_name: string | null; prospect_name: string | null;
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
-      pause_return_on: string | null; pause_note: string | null; returning: boolean;
+      pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
     // The pause note is the Teachers department's and the super admin's, and a supervisor's for their own students
     // (owner, 2026-12-14), and the Operations Manager's; never a teacher's (the teacher's own calendar is another route and carries none).
@@ -337,6 +337,7 @@ export class CalendarService {
                   m.kind, m.st, m.outcome, (m.outcome = 'suspended' AND m.outcome_by_kind = 'system') AS payment_hold,
                   m.starts_at, m.ends_at, m.moved_from::text AS moved_from, m.matches, col.color_key,
                   (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours,
+                  sp.id::text AS pause_id, (sp.status = 'active') AS pause_active,
                   to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
                   (rt.yes IS TRUE) AS returning
              FROM m
@@ -346,7 +347,7 @@ export class CalendarService {
              LEFT JOIN chat.staff_calendar_color col ON col.staff_id = m.supervisor_id
              -- The pause that holds a paused lesson (a payment hold is not a pause), newest first.
              LEFT JOIN LATERAL (
-               SELECT s.return_on, s.note FROM chat.learner_suspension s
+               SELECT s.id, s.status, s.return_on, s.note FROM chat.learner_suspension s
                 WHERE m.st = 'paused' AND m.learner_id IS NOT NULL AND NOT (m.outcome = 'suspended' AND m.outcome_by_kind = 'system')
                   AND s.learner_id = m.learner_id AND s.starts_on <= (m.starts_at AT TIME ZONE ${zone})::date
                   AND (s.return_on IS NULL OR (m.starts_at AT TIME ZONE ${zone})::date < s.return_on)
@@ -402,6 +403,8 @@ export class CalendarService {
                 pause:
                   l.st === 'paused' && !l.payment_hold && l.learner_id
                     ? {
+                        id: l.pause_id,
+                        active: l.pause_active === true,
                         returnOn: l.pause_return_on,
                         note: l.pause_note && (noteAll || (scope.kind === 'supervisor' && scope.ownLearners.has(l.learner_id))) ? l.pause_note : null,
                       }

@@ -73,7 +73,7 @@ export type CalendarLesson =
       /** The first open lesson after a pause ends. */
       returning?: boolean
       /** A paused lesson's pause (not a payment hold); `note` only for who may read it. */
-      pause?: { returnOn: string | null; note: string | null } | null
+      pause?: { id: string | null; active: boolean; returnOn: string | null; note: string | null } | null
     })
   | (LessonBase & { anonymous: true })
 

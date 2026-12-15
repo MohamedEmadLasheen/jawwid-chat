@@ -20,6 +20,11 @@ export const qk = {
 
   coverageAll: ['coverage'] as const,
 
+  // Occasions (birthdays and joining days): everything under ['occasions'].
+  occasionsAll: ['occasions'] as const,
+  occasionSettings: ['occasions', 'settings'] as const,
+  occasionPeople: (kind: string, q: string, optedOut: boolean) => ['occasions', 'people', kind, q, optedOut] as const,
+
   // Announcements (notifications center, phase 1): everything under ['announcements'].
   announcementsAll: ['announcements'] as const,
   announcementList: ['announcements', 'list'] as const,

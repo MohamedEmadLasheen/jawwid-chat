@@ -11,6 +11,7 @@ import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
 import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
 import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
+import { PauseStudentDialog, ReturnNowDialog } from './PauseActions'
 import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
@@ -194,27 +195,28 @@ export function LegendHelp({
       </button>
       {open && (
         <section className="sc-help__panel" aria-label={tx(S.legend)}>
-          <h3 className="sc-help__title">{tx(S.legendLessons)}</h3>
-          <ul className="sc-help__list">
-            <li><Sample cls="sc-c-sky" />{tx(S.scheduled)}</li>
-            <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
-            <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(STATUS_LABEL.trial)}</li>
-            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(KIND_LABEL.makeup)}</li>
-            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="userCheck" size={13} /></span>{tx(S.returning)}</li>
-            <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(STATUS_LABEL.paused)}</li>
-            <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
-            <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
-            <li><Sample cls="sc-sample--past" />{tx(S.pastLesson)}</li>
-            <li><Sample cls="sc-c-sky sc-sample--outside" />{tx(S.outsideShift)}</li>
-            <li><span className="sc-sample sc-sample--pair" aria-hidden="true"><span className="sc-c-sky" /><span className="sc-c-green" /></span>{tx(S.clash)}</li>
-            <li><Sample cls="sc-sample--ghost" />{tx(S.needsSubstitute)}</li>
-          </ul>
           <h3 className="sc-help__title">{tx(S.legendLane)}</h3>
           <ul className="sc-help__list">
+            <li><Sample cls="sc-sample--free" />{tx(S.legendFree)}</li>
             <li><Sample cls="sc-sample--band" />{tx(S.workBand)}</li>
             <li><Sample cls="sc-sample--off" />{tx(S.offHours)}</li>
             <li><Sample cls="sc-sample--leave" />{tx(S.leaveBand)}</li>
             <li><Sample cls="sc-sample--now" />{tx(S.nowLine)}</li>
+          </ul>
+          <h3 className="sc-help__title">{tx(S.legendLessons)}</h3>
+          <ul className="sc-help__list">
+            <li><Sample cls="sc-c-sky" />{tx(S.legendSupervisorFill)}</li>
+            <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(S.legendTrial)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(S.legendMakeup)}</li>
+            <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(S.legendPaused)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><span className="sc-return"><Icon name="userCheck" size={11} /></span></span>{tx(S.legendReturning)}</li>
+            <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--past" />{tx(S.pastLesson)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--outside" />{tx(S.outsideShift)}</li>
+            <li><span className="sc-sample sc-sample--pair" aria-hidden="true"><span className="sc-c-sky" /><span className="sc-c-green" /></span>{tx(S.legendClash)}</li>
+            <li><Sample cls="sc-sample--ghost" />{tx(S.legendSubstitute)}</li>
           </ul>
           {supervisors.length > 0 && (
             <>
@@ -287,12 +289,17 @@ export function LessonDetails({
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
-  const [editing, setEditing] = useState<'move' | 'weekly' | null>(null)
+  const [editing, setEditing] = useState<'move' | 'weekly' | 'pause' | 'return' | null>(null)
   // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers
   // department for its teachers' children, a supervisor for their own), and audits every change.
   const open = !lesson.anonymous && !lesson.outcome && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
   const canMove = !!student && open && lesson.kind !== 'trial'
   const canWeekly = !!student && lesson.kind === 'regular' && lesson.status !== 'moved'
+  // Pause the student on an open, unpaused lesson; end a running pause from one of its paused lessons. Same rules and audit as the desk's.
+  const canPause = !!student && !lesson.anonymous && !lesson.pause && lesson.status !== 'paused' && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  const pauseId = !lesson.anonymous && lesson.pause?.active ? lesson.pause.id : null
+  if (editing === 'pause' && student) return <PauseStudentDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'return' && student && pauseId) return <ReturnNowDialog pauseId={pauseId} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
   if (editing === 'move' && student) return <MoveOneLessonDialog lessonId={lesson.id} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
   if (editing === 'weekly' && student) return <WeeklyChangeDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
   return (
@@ -304,6 +311,8 @@ export function LessonDetails({
         <>
           {canMove && <button type="button" className="btn btn--sm" onClick={() => setEditing('move')}>{tx(S.moveThisLesson)}</button>}
           {canWeekly && <button type="button" className="btn btn--sm" onClick={() => setEditing('weekly')}>{tx(S.changeWeekly)}</button>}
+          {canPause && <button type="button" className="btn btn--sm" onClick={() => setEditing('pause')}>{tx(S.pauseStudent)}</button>}
+          {student && pauseId && <button type="button" className="btn btn--sm" onClick={() => setEditing('return')}>{tx(S.returnNow)}</button>}
           {/* One primary: the desk where a substitute is arranged when the lesson needs one, else the student. */}
           {student && (
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>
