@@ -92,6 +92,20 @@ async function department(kind: string, staffIds: string[]) {
   }
 }
 
+/** Another member of the Sales department, or (position 'manager') its manager: department.manager_id. */
+async function memberOf(kind: string, staffId: string, position: 'supervisor' | 'manager') {
+  const [{ id }] = await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(`select id::text as id from chat.department where kind = $1 limit 1`, kind);
+  if (position === 'manager') {
+    await g.prisma.$executeRawUnsafe(`update chat.department set manager_id = $1::uuid where id = $2::uuid`, staffId, id);
+    return;
+  }
+  await g.prisma.$executeRawUnsafe(
+    `insert into chat.department_member (staff_id, organization_id, department_id, position)
+     values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
+    staffId, id,
+  );
+}
+
 /** A trial that took place an hour ago, for which Sales recorded "subscribed" with a form. */
 /** PD-45 Q1: a new Sales form carries a location; most fixtures only need some valid one. */
 const FORM_LOCATION = { countryCode: 'EG', subdivisionCode: 'EG-C' };
@@ -321,7 +335,8 @@ describe('2. who sees which entry', () => {
     await enrolment.assign(s.managerId, trialId, { supervisorId: s.ownerId });
     expect(await ids(s.ownerId)).toEqual([trialId]);
     expect(await ids(s.managerId)).toEqual([trialId]);
-    expect(await ids(salesId)).toEqual([]);
+    // Sales follows the parent up: the salesperson who recorded the form still sees the entry (and its code).
+    expect(await ids(salesId)).toEqual([trialId]);
     expect(await ids(s.otherAdminId)).toEqual([]);
     const entry = (await enrolment.page(s.ownerId)).students[0];
     expect(entry.enrolment).toMatchObject({ supervisor: { id: s.ownerId }, canCreateGroup: true, parentSignup: { state: 'not_started' } });
@@ -404,8 +419,19 @@ describe('4. the parent signs up', () => {
     expect(entry.enrolment?.parentSignup.state).toBe('code_waiting');
     const relayed = (entry.enrolment?.parentSignup as { code: string }).code;
     expect(relayed).toMatch(/^[0-9]{6}$/);
-    // Sales never sees the code (nor the entry, once assigned).
-    expect((await enrolment.page(salesId)).students).toEqual([]);
+    // The family's own salesperson sees the same code, read-only; another salesperson sees nothing.
+    const mineSales = (await enrolment.page(salesId)).students[0];
+    expect(mineSales.enrolment).toMatchObject({ canManageSignup: false, parentSignup: { state: 'code_waiting', code: relayed } });
+    expect(entry.enrolment).toMatchObject({ canManageSignup: true });
+    const strangerId = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'sales_other', 'admin', true)`, strangerId);
+    await memberOf('sales', strangerId, 'supervisor');
+    expect((await enrolment.page(strangerId)).students).toEqual([]);
+    // The Sales manager sees every family's code.
+    const salesManagerId = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'sales_mgr', 'manager', true)`, salesManagerId);
+    await memberOf('sales', salesManagerId, 'manager');
+    expect((await enrolment.page(salesManagerId)).students[0].enrolment?.parentSignup).toMatchObject({ state: 'code_waiting', code: relayed });
 
     // Owner decision 2026-10-27: 4 characters is the minimum for every account.
     expect(await code(signup.verify(EMAIL, relayed, 'abc'))).toBe(AuthErrorCode.PASSWORD_TOO_WEAK);
