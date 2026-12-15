@@ -8,6 +8,7 @@ import { LegalGuard } from '@/features/legal/LegalGuard'
 import { ChatPage } from '@/features/chat/ChatPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { OccasionsPage } from '@/features/occasions/OccasionsPage'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
@@ -184,6 +185,8 @@ export function AppRoutes() {
         <Route path="/stories/new" element={<Area area="stories"><StoryComposer basePath="/stories" /></Area>} />
         <Route path="/stories/:storyId" element={<Area area="stories"><StoryInsights basePath="/stories" /></Area>} />
         {/* Announcements for a supervisor (her own students' families) and the sent log for a department manager; the super admin uses /admin/notifications. The server decides every request. */}
+        {/* Occasions: birthdays and joining days; super admin and managers. The server decides (COMM.OCCASION_FORBIDDEN). */}
+        <Route path="/occasions" element={<Area area="occasions"><OccasionsPage /></Area>} />
         <Route path="/announcements" element={<Area area="announcements"><AnnouncementsPage /></Area>} />
         {/*
           Teacher qualification certificates: the review queue (Teacher Profile

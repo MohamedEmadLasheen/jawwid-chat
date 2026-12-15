@@ -133,6 +133,8 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   accounts: 'people',
   'teacher-attendance': 'people',
   'teacher-grants': 'people',
+  // Birthdays and joining days: private, so the super admin and managers only (the server answers 403 otherwise).
+  occasions: 'people',
   'sales-pipeline': 'sales',
   trials: 'sales',
   'new-students': 'sales',
@@ -182,6 +184,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   moderation: '/moderation',
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
+  occasions: '/occasions',
 }
 
 const AREA_ICON: Record<OperatorArea, IconName> = {
@@ -212,6 +215,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   moderation: 'moderation',
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
+  occasions: 'grants',
 }
 
 /**
@@ -285,6 +289,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'certificates', destination: 'certificates' },
   // PD-57: the moderation queue.
   { area: 'moderation', destination: 'conversations' },
+  // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
+  { area: 'occasions', destination: 'people' },
 ]
 
 const ADMIN_SUBGROUPS = {
@@ -362,7 +368,7 @@ export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: r
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts', 'users', 'team'] },
   { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
-  { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization'] },
+  { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
 ]
 
 /** Schedule & lessons: the calendars, then the follow-up of lessons (once the Operations icon). */

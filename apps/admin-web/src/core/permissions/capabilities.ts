@@ -46,6 +46,7 @@ export type NavArea =
   | 'moderation'
   | 'teacher-attendance'
   | 'teacher-grants'
+  | 'occasions'
   | 'settings'
 
 /** Roles that operate the customer relationship. */
@@ -98,7 +99,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -111,7 +112,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.

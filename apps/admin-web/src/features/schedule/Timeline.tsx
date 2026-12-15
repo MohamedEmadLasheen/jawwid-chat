@@ -95,6 +95,24 @@ export function backLabel(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en'): strin
   return tx(S.backOn, { date: dayLabel(l.pause.returnOn, locale, { day: 'numeric', month: 'short' }) })
 }
 
+/**
+ * The marks on a lesson, as icons: paused (pause), make-up (history), payment hold (lock) and the blue "returning"
+ * badge. Status is never colour alone: each is a shape.
+ */
+export function LessonMarks({ l, size = 12 }: { l: CalendarLesson; size?: number }) {
+  const returning = !l.anonymous && !!l.returning
+  const any = l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && l.suspendedFor === 'payment') || returning
+  if (!any) return null
+  return (
+    <span className="sc-lesson__marks" aria-hidden="true">
+      {l.status === 'paused' && <Icon name="pause" size={size} />}
+      {l.kind === 'makeup' && <Icon name="history" size={size} />}
+      {!l.anonymous && l.suspendedFor === 'payment' && <Icon name="lock" size={size} />}
+      {returning && <span className="sc-return"><Icon name="userCheck" size={size - 1} /></span>}
+    </span>
+  )
+}
+
 /** What a lesson block says to a screen reader and in its tooltip: who, when, its state. */
 export function lessonLabel(
   l: CalendarLesson,
@@ -182,10 +200,12 @@ export function Track({
       {band(intervals?.work, 'sc-band sc-band--work')}
       {band(intervals?.leave, 'sc-band sc-band--leave')}
       {/* The server's empty stretches: the lane's plain band, named for a pointer. */}
-      {(intervals?.empty ?? []).map(([a, b]) => {
+      {[...(intervals?.empty ?? []), ...(intervals?.free ?? [])].map(([a, b]) => {
         const style = place(a, b, day, lo, hi)
         return style ? (
-          <span key={`e-${a}`} className="sc-empty" style={style} title={`${tx(S.availableSlot)}, ${lessonTime({ startsAt: a, endsAt: b }, locale)}`} />
+          <span key={`e-${a}`} className="sc-empty" style={style} title={`${tx(S.availableSlot)}, ${lessonTime({ startsAt: a, endsAt: b }, locale)}`}>
+            <span className="sc-empty__word" aria-hidden="true">{tx(S.freeWord)}</span>
+          </span>
         ) : null
       })}
       {lessons.map((l) => {
@@ -200,15 +220,7 @@ export function Track({
         const box: CSSProperties = { ...style, insetBlockStart: `calc(${(lane.lane / lane.of) * 100}% + 4px)`, blockSize: `calc(${100 / lane.of}% - 8px)` }
         const cls = `${lessonClasses(l, { miss, past, clash, uncovered })}${lane.of > 1 ? ' sc-lesson--half' : ''}${l.anonymous ? ' sc-lesson--anon' : ''}${highlight.has(l.id) ? ' is-hl' : ''}`
         // The marks ride on the time line, so a narrow block keeps its first name whole.
-        const marks =
-          l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && (l.suspendedFor === 'payment' || l.returning)) ? (
-            <span className="sc-lesson__marks" aria-hidden="true">
-              {l.status === 'paused' && <Icon name="pause" size={12} />}
-              {l.kind === 'makeup' && <Icon name="history" size={12} />}
-              {!l.anonymous && l.suspendedFor === 'payment' && <Icon name="lock" size={12} />}
-              {!l.anonymous && l.returning && <Icon name="userCheck" size={12} />}
-            </span>
-          ) : null
+        const marks = <LessonMarks l={l} size={12} />
         return (
           <button
             key={l.id}
@@ -285,6 +297,12 @@ export function TeacherHead({
         )}
         {outsideDays > 0 && <span className="sc-mark sc-mark--outside">{tx(S.outsideDays, { n: number(outsideDays) })}</span>}
       </span>
+      {t.category === 'unset' && (
+        <span className="sc-nohours" role="note">
+          <Icon name="alert" size={14} />
+          {tx(S.noHoursWarn)}
+        </span>
+      )}
       <span className="sc-row__figure" title={tx(S.utilization)}>{shift ? percentOf(t.utilization, locale) : '—'}</span>
     </div>
   )

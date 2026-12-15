@@ -28,6 +28,7 @@ export function SupervisorColors() {
       {options.data.supervisors.map((s) => (
         <div key={s.id} className="sc-colors__row">
           <span className="sc-colors__name" dir="auto">{s.name}</span>
+          {s.colorKey !== null && !isPaletteKey(s.colorKey) && <span className="sc-colors__retired">{tx(S.colorRetired)}</span>}
           {canEdit ? (
             <div className="sc-swatches" role="group" aria-label={tx(S.colorFor, { name: s.name })}>
               {PALETTE_KEYS.map((k) => (

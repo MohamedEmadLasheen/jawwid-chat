@@ -3530,3 +3530,38 @@ model AnnouncementTemplate {
   @@map("announcement_template")
   @@schema("chat")
 }
+
+/// PD-74: a person's birthday (day + month, year optional), the day they joined and their own off switch. One foreign key
+/// per kind, exactly one set. SQL owns the DDL (20261215100000). A student's birth date stays in LearnerEnrollment.
+model PersonOccasion {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  staffId        String?  @unique @map("staff_id") @db.Uuid
+  teacherId      String?  @unique @map("teacher_id") @db.Uuid
+  contactId      String?  @unique @map("contact_id") @db.Uuid
+  learnerId      String?  @unique @map("learner_id") @db.Uuid
+  birthMonth     Int?     @map("birth_month") @db.SmallInt
+  birthDay       Int?     @map("birth_day") @db.SmallInt
+  birthYear      Int?     @map("birth_year") @db.SmallInt
+  joinedOn       DateTime? @map("joined_on") @db.Date
+  /// backfill | admin
+  joinedSource   String   @default("admin") @map("joined_source")
+  optedOut       Boolean  @default(false) @map("opted_out")
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("person_occasion")
+  @@schema("chat")
+}
+
+/// PD-74: a family's off switch for birthday and anniversary greetings (its parents and its children). SQL owns the DDL.
+model FamilyOccasionSetting {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  familyId       String   @id @map("family_id") @db.Uuid
+  optedOut       Boolean  @default(false) @map("opted_out")
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("family_occasion_setting")
+  @@schema("chat")
+}
