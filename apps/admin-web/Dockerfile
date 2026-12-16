@@ -16,7 +16,7 @@
 # Production builds its own image from the same commit (ADR-006).
 
 # ---------------------------------------------------------------- build
-FROM node:24.18.0-bookworm-slim AS build
+FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -43,7 +43,7 @@ RUN test -n "$VITE_API_BASE_URL" || (echo "VITE_API_BASE_URL is required" && exi
 RUN npm run build
 
 # ---------------------------------------------------------------- runtime
-FROM nginx:1.27-alpine AS runtime
+FROM mirror.gcr.io/library/nginx:1.27-alpine AS runtime
 
 # The official image runs envsubst over /etc/nginx/templates/*.template at
 # startup, so the Content-Security-Policy can name this environment's real API
