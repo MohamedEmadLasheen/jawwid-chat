@@ -475,10 +475,10 @@ describe('The desktop rail', () => {
     expect(items.map((el) => el.getAttribute('data-destination'))).toEqual([
       'conversations', 'dashboard', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
     ])
-    // Conversations is Chat alone now (Reports moved to People), a direct link, and it is
+    // Conversations is a menu -- Chat and All conversations (Reports are in People) -- and it is
     // where the super admin lands.
     await waitFor(() =>
-      expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page'),
+      expect(within(nav).getByRole('button', { name: 'Conversations' })).toHaveAttribute('aria-current', 'true'),
     )
     // Finance holds two pages, so it is a menu; the Dashboard holds the Dashboard and Tasks.
     expect(within(nav).getByRole('button', { name: 'Finance' })).toHaveAttribute('aria-expanded', 'false')
