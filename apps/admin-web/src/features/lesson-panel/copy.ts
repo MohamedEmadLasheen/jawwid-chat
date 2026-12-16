@@ -58,6 +58,7 @@ export const P = {
   lessons: { en: 'Lessons', ar: 'الحصص' },
   apologiesHeader: { en: 'Apologies this month: {n} of {max}', ar: 'الاعتذارات هذا الشهر: {n} من {max}' },
   apologyRow: { en: 'Apology {n} of {max}', ar: 'الاعتذار {n} من {max}' },
+  movedFrom: { en: 'Moved from {when}', ar: 'اتنقلت من {when}' },
   reason: { en: 'Reason', ar: 'السبب' },
   decision: { en: 'Supervisor\'s decision', ar: 'قرار المشرف' },
   makeupKind: { en: 'Make-up', ar: 'تعويضية' },

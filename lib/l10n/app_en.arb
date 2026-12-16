@@ -2677,7 +2677,7 @@
   "@childScheduleLoadFailed": {
     "description": "PD-31: load failure."
   },
-  "childLessonMovedFrom": "Was {when}",
+  "childLessonMovedFrom": "Moved from {when}",
   "@childLessonMovedFrom": {
     "description": "PD-31: a lesson moved here, with the time it was moved from.",
     "placeholders": {

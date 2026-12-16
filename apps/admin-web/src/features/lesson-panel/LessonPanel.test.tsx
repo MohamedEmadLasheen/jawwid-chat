@@ -152,6 +152,17 @@ describe('the panel in a conversation', () => {
     expect(screen.getByTestId('apology-header')).toHaveTextContent('Apologies this month: 2 of 2')
   })
 
+  it('a lesson moved here says where it was, in Arabic; a lesson never moved says nothing', async () => {
+    panel = { canAct: true, children: [child({ lessons: [
+      lesson({ id: 'l-new', outcome: null, state: 'upcoming', absenceBasis: null, reason: null, apologyPosition: null, movedFromStartsAt: '2026-12-16T07:30:00Z' }),
+      lesson({ id: 'l-plain', outcome: null, state: 'upcoming', absenceBasis: null, reason: null, apologyPosition: null }),
+    ] })] }
+    renderWithProviders(<LessonPanel conversationId="c-1" />, { staff, locale: 'ar' })
+    const moved = await screen.findByTestId('lesson-row-l-new')
+    expect(within(moved).getByTestId('moved-from')).toHaveTextContent(/^اتنقلت من /)
+    expect(within(screen.getByTestId('lesson-row-l-plain')).queryByTestId('moved-from')).toBeNull()
+  })
+
   it('a parent never sees the panel: the server refuses, and nothing is drawn', async () => {
     panel = { status: 403 }
     renderWithProviders(<LessonPanel conversationId="c-1" />, { staff })

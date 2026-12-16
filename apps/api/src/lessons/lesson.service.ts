@@ -36,6 +36,7 @@ import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform/teacher-scope';
 import { StaffAccessBasis } from '../platform/staff-scope';
 import { LessonWriter, changeOfOutcome } from './lesson-writer';
+import { NOT_A_MOVED_ORIGINAL, supersededSuspended } from './lesson-listing';
 import { ReportMaterials, hasMaterials, parseReportMaterials, type CardPractice, type ReportMaterialsInput } from '../materials/report-materials';
 
 /** PD-35: no teacher -- the scope of someone outside the Teachers department. */
@@ -339,18 +340,11 @@ export class LessonService {
       throw new CommError(CommErrorCode.LESSON_DENIED, 'only people take part in lessons');
     }
 
-    // PD-30: a lesson held for payment whose slot was filled again after the
-    // unlock is history, not a second lesson at that time. Left out IN THE
-    // QUERY, so the row limit counts only what is shown.
-    const superseded = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT h.id::text FROM chat.lesson h
-       WHERE h.organization_id = ${actor.organizationId}::uuid
-         AND h.outcome = 'suspended' AND h.outcome_by_kind = 'system'
-         AND h.starts_at >= ${from} AND h.starts_at < ${to}
-         AND EXISTS (SELECT 1 FROM chat.lesson x
-                      WHERE x.schedule_slot_id = h.schedule_slot_id AND x.starts_at = h.starts_at
-                        AND x.id <> h.id AND (x.outcome IS NULL OR x.outcome <> 'suspended'))`;
-    if (superseded.length > 0) where.id = { notIn: superseded.map((r) => r.id) };
+    // A moved original is no lesson (hidden); a paused or payment-held row whose slot was filled again is history,
+    // not a second lesson at that time. Both left out IN THE QUERY, so the row limit counts only what is shown.
+    where.AND = [NOT_A_MOVED_ORIGINAL];
+    const superseded = await supersededSuspended(this.prisma, { organizationId: actor.organizationId, from, to });
+    if (superseded.length > 0) where.id = { notIn: superseded };
     const rows = await this.prisma.lesson.findMany({
       where,
       include: LESSON_INCLUDE,

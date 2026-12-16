@@ -28,6 +28,8 @@ export interface PanelLesson {
   kind: string
   startsAt: string
   endsAt: string
+  /** Where a lesson that was moved here was before; its original is not listed. */
+  movedFromStartsAt?: string | null
   teacher: { id: string; name: string }
   outcome: string | null
   state: PanelState

@@ -4060,7 +4060,7 @@ class L10nAr extends L10n {
 
   @override
   String childLessonMovedFrom(String when) {
-    return 'كانت $when';
+    return 'اتنقلت من $when';
   }
 
   @override

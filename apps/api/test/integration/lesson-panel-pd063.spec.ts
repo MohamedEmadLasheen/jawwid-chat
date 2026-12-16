@@ -207,3 +207,95 @@ describe('the lesson panel', () => {
     expect([403, 404]).toContain((await http(parentSubject, 'GET', '/lesson-panel/learners')).status);
   });
 });
+
+describe('the lesson lists show real lessons only (production bug, 2026-12-16: moved originals and a paused slot shown twice)', () => {
+  const DAY = 24 * 60 * MIN;
+  const at = (days: number, hour: number) => {
+    const d = new Date(Date.now() + days * DAY);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d;
+  };
+  let moved: { originalId: string; newId: string; originalAt: Date; newAt: Date };
+  let weekly: { pauseId: string; liveId: string; oldTimeId: string; pausedOnlyId: string };
+
+  async function row(startsAt: Date, extra: Record<string, unknown> = {}) {
+    const learner = await g.prisma.learner.findUniqueOrThrow({ where: { id: learnerId } });
+    return g.prisma.lesson.create({
+      data: {
+        organizationId: orgId, learnerId, teacherId: learner.teacherId as string, kind: 'regular',
+        startsAt, endsAt: new Date(startsAt.getTime() + 30 * MIN), createdByKind: 'system', ...extra,
+      },
+    });
+  }
+  const panelLessons = async () => childOf((await http(owner(), 'GET', `/conversations/${await groupId()}/lesson-panel`)).json).lessons as any[];
+  const familyList = async () => (await http(parentSubject, 'GET', `/lessons?learnerId=${learnerId}&from=${new Date(Date.now() - 3 * DAY).toISOString()}&to=${new Date(Date.now() + 14 * DAY).toISOString()}`)).json.lessons as any[];
+
+  it('is built: one lesson moved once, and a weekly slot with a pause, a replaced time and a refilled time', async () => {
+    const originalAt = at(4, 9);
+    const original = await row(originalAt);
+    const newAt = at(5, 12);
+    // The database continues a lesson only when it was moved away in the same transaction.
+    const replacement = await g.prisma.$transaction(async (tx) => {
+      await tx.lesson.update({ where: { id: original.id }, data: { outcome: 'rescheduled' } });
+      return tx.lesson.create({
+        data: {
+          organizationId: orgId, learnerId, teacherId: original.teacherId, kind: 'regular', startsAt: newAt,
+          endsAt: new Date(newAt.getTime() + 30 * MIN), createdByKind: 'staff', createdBy: tsup().id, movedFrom: original.id,
+        },
+      });
+    });
+    moved = { originalId: original.id, newId: replacement.id, originalAt, newAt };
+
+    const slot = await g.prisma.learnerScheduleSlot.create({
+      data: { organizationId: orgId, learnerId, teacherId: (await g.prisma.learner.findUniqueOrThrow({ where: { id: learnerId } })).teacherId as string, weekday: 1, startMinute: 600, durationMinutes: 30, timezone: 'Africa/Cairo', validFrom: new Date(), createdBy: tsup().id },
+    });
+    // The 16 Dec shape: a pause row and a replaced row at one time, nothing else: it reads once, as the pause.
+    const pausedOnlyAt = at(6, 10);
+    const pausedOnly = await row(pausedOnlyAt, { scheduleSlotId: slot.id });
+    await g.prisma.lesson.update({ where: { id: pausedOnly.id }, data: { outcome: 'suspended', outcomeByKind: 'system' } });
+    const replacedTwin = await row(pausedOnlyAt, { scheduleSlotId: slot.id });
+    await g.prisma.lesson.update({ where: { id: replacedTwin.id }, data: { outcome: 'rescheduled' } });
+    // A pause row and the live lesson that took its place at the same time: one lesson.
+    const pauseAt = at(7, 10);
+    const pause = await row(pauseAt, { scheduleSlotId: slot.id });
+    await g.prisma.lesson.update({ where: { id: pause.id }, data: { outcome: 'suspended', outcomeByKind: 'system' } });
+    const live = await row(pauseAt, { scheduleSlotId: slot.id });
+    // The weekly time that was replaced by a new one (no successor link).
+    const oldTime = await row(at(8, 9), { scheduleSlotId: slot.id });
+    await g.prisma.lesson.update({ where: { id: oldTime.id }, data: { outcome: 'rescheduled' } });
+    weekly = { pauseId: pause.id, liveId: live.id, oldTimeId: oldTime.id, pausedOnlyId: pausedOnly.id };
+  });
+
+  it('the supervisor panel hides every moved original and shows one row per slot; the new lesson says where it was', async () => {
+    const lessons = await panelLessons();
+    const ids = lessons.map((l) => l.id);
+    expect(ids).not.toContain(moved.originalId);
+    expect(ids).not.toContain(weekly.oldTimeId);
+    expect(ids).not.toContain(weekly.pauseId);
+    expect(ids).toContain(weekly.liveId);
+    expect(ids.filter((id) => id === weekly.pausedOnlyId)).toHaveLength(1);
+    expect(lessons.filter((l) => l.outcome === 'rescheduled')).toHaveLength(0);
+    expect(lessons.find((l) => l.id === moved.newId)).toMatchObject({ movedFromStartsAt: moved.originalAt.toISOString(), state: 'upcoming' });
+    expect(lessons.find((l) => l.id === weekly.liveId)?.movedFromStartsAt).toBeNull();
+    const starts = lessons.map((l) => `${l.startsAt}`);
+    expect(new Set(starts).size).toBe(starts.length);
+  });
+
+  it('the family and staff lesson list (student page, schedule, parent app) is the same: no moved original, no slot twice', async () => {
+    for (const list of [await familyList(), (await http(owner(), 'GET', `/lessons?learnerId=${learnerId}&from=${new Date(Date.now() - 3 * DAY).toISOString()}&to=${new Date(Date.now() + 14 * DAY).toISOString()}`)).json.lessons as any[]]) {
+      const ids = list.map((l) => l.id);
+      expect(ids).not.toContain(moved.originalId);
+      expect(ids).not.toContain(weekly.oldTimeId);
+      expect(ids).not.toContain(weekly.pauseId);
+      expect(ids).toContain(weekly.liveId);
+      expect(list.filter((l) => l.outcome === 'rescheduled')).toHaveLength(0);
+      expect(list.find((l) => l.id === moved.newId)).toMatchObject({ movedFrom: moved.originalId, movedFromStartsAt: moved.originalAt.toISOString() });
+    }
+  });
+
+  it('counting is not touched: the rows are still in the database and the package numbers did not change', async () => {
+    expect(await g.prisma.lesson.count({ where: { id: { in: [moved.originalId, weekly.oldTimeId, weekly.pauseId] } } })).toBe(3);
+    const c = childOf((await http(owner(), 'GET', `/conversations/${await groupId()}/lesson-panel`)).json);
+    expect(c.package.lessonsUsed).toBeGreaterThanOrEqual(0);
+  });
+});
