@@ -1,22 +1,21 @@
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
 import { EmptyState } from '@/shared/components/States'
 import { useDocumentTitle, useEyebrow } from './common'
 import { TEXT, useText } from './copy'
-import { adminSectionPath, findAdminSection } from './sections'
+import { adminSectionPath, FINANCE_SETTINGS_PATH, findAdminSection, isUnfinishedAdminSection } from './sections'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { DashboardView } from './DashboardView'
 import { ConversationsView } from './ConversationsView'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
-import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
-import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 
 /**
@@ -38,6 +37,15 @@ export function AdminSectionPage() {
     )
   }
 
+  // Held back while the flag is off: a plain "not available" page, no data, no placeholder.
+  if (isUnfinishedAdminSection(section) && !showUnfinishedAdminPages()) {
+    return (
+      <div className="page" data-testid="section-unavailable">
+        <EmptyState icon="info" title={tx(TEXT.unavailable)} action={<Link className="btn btn--primary" to="/">{tx(TEXT.goToStart)}</Link>} />
+      </div>
+    )
+  }
+
   switch (section.key) {
     case 'dashboard':
       return <DashboardView section={section} />
@@ -51,8 +59,6 @@ export function AdminSectionPage() {
       return <AnnouncementsPage />
     case 'teams':
       return <OrganizationPage />
-    case 'reports':
-      return <TeacherStatsPage />
     case 'teachers':
       return <TeacherFilesPage basePath={adminSectionPath('teachers')} />
     case 'instalments':
@@ -66,7 +72,7 @@ export function AdminSectionPage() {
     case 'tasks':
       return <AdminTasks section={section} />
     case 'settings':
-      return <FinanceSettingsPage />
+      return <Navigate to={FINANCE_SETTINGS_PATH} replace />
     default:
       return <DevelopmentPlaceholder section={section} />
   }

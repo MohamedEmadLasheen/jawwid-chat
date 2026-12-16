@@ -9,6 +9,7 @@ import { OccasionsModule } from './occasions/occasions.module';
 import { FinanceModule } from './finance/finance.module';
 import { MoneyInModule } from './money-in/money-in.module';
 import { MoneyOutModule } from './money-out/money-out.module';
+import { MonthResultModule } from './month-result/month-result.module';
 import { OrgStructureModule } from './org/org-structure.module';
 import { LessonModule } from './lessons/lesson.module';
 import { SalesPipelineModule } from './sales-pipeline/sales-pipeline.module';
@@ -73,6 +74,7 @@ import { ModerationModule } from './moderation/moderation.module';
     FinanceModule,
     MoneyInModule,
     MoneyOutModule,
+    MonthResultModule,
     OrgStructureModule,
     LessonModule,
     SalesPipelineModule,
