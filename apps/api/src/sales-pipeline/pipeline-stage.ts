@@ -281,7 +281,7 @@ export interface LeadFilter {
 export function matchesFilter(row: LeadRowFacts, f: LeadFilter, today: string): boolean {
   if (f.stage && row.stage !== f.stage) return false;
   if (f.followUp === 'due' && !followUpDue(row, today)) return false;
-  if (f.q && !row.displayName.toLocaleLowerCase().includes(f.q.toLocaleLowerCase())) return false;
+  // f.q (a name) is applied by the query, with the shared folding (search-query.ts foldedIds), not here.
   return true;
 }
 

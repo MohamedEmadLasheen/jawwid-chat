@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react'
+import { normalize } from '@/features/search/normalize'
 import { Icon } from '@/shared/components/Icon'
 import { S, useScheduleText } from './copy'
 import type { CalendarOptions } from './api'
@@ -11,7 +12,7 @@ import type { ViewState } from './viewState'
  */
 type Hit = { key: string; kind: 'teacher' | 'student' | 'family'; label: string; sub?: string; apply: (s: ViewState) => ViewState }
 
-const fold = (s: string) => s.toLocaleLowerCase().normalize('NFKD').replace(/[ً-ٰٟ]/g, '')
+const fold = normalize
 
 const add = (s: ViewState, k: 'teacherIds' | 'learnerIds', ids: string[]): ViewState => ({
   ...s,
@@ -57,7 +58,7 @@ export function SearchBox({ options, state, onChange }: { options: CalendarOptio
     <div className="sc-search" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <Icon name="search" size={16} />
       <input
-        type="search"
+        type="search" dir="auto"
         className="input sc-search__input"
         role="combobox"
         aria-expanded={open && hits.length > 0}

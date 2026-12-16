@@ -561,8 +561,11 @@ describe('PD-40: who is offered the Staff accounts page', () => {
     expect(screen.queryByRole('navigation', { name: 'Account pages' })).not.toBeInTheDocument()
     unmount()
 
+    // The tab is no longer a permission wall: it also holds the by-manager view, whose reads the server decides
+    // (here the server says this viewer lists nobody, so it says plainly that the list is closed). No account is asked for.
+    on('GET', /\/staff-profiles\/me$/, () => json({ staffId: 'm-3', viewer: { team: false, organizationOverview: false } }))
     renderWithProviders(<AppRoutes />, { staff: plainManager, route: '/accounts/staff' })
-    expect(await screen.findByText("You don't have permission to access this.")).toBeInTheDocument()
+    expect(await screen.findByText(/The team list opens for managers and the super admin/)).toBeInTheDocument()
     expect(calls('GET', /\/admin\/staff-accounts/)).toHaveLength(0)
   })
 

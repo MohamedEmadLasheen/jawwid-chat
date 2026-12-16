@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/core/api/errors'
@@ -87,9 +88,9 @@ export function StatsList({
     [q.data, locale],
   )
   const sums = useMemo(() => totals(ranked), [ranked])
-  const needle = query.trim().toLocaleLowerCase()
+  const needle = query.trim()
   const visible = useMemo(
-    () => ranked.filter((r) => matches(r, filter) && (!needle || r.row.teacher.name.toLocaleLowerCase().includes(needle))),
+    () => ranked.filter((r) => matches(r, filter) && (!needle || matchesQuery(needle, r.row.teacher.name))),
     [ranked, filter, needle],
   )
   const open = openId ? ranked.find((r) => r.row.teacher.id === openId) ?? null : null

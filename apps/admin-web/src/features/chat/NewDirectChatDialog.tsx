@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -52,17 +53,17 @@ export function NewDirectChatDialog({ onClose, onOpened }: { onClose: () => void
         (p) => ({ id: p.id, displayName: p.displayName, principalKind: p.kind, isActive: true }) as unknown as AdminUser & { principalKind: 'teacher' | 'contact' | 'staff' },
       )
     }
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     if (!superAdmin) {
       return (mine.data?.people ?? [])
         .map((p) => ({ id: p.id, displayName: p.displayName, principalKind: p.kind === 'teacher' ? ('teacher' as const) : ('staff' as const), isActive: true }) as unknown as AdminUser & { principalKind: 'teacher' | 'contact' })
-        .filter((u) => !needle || u.displayName.toLocaleLowerCase().includes(needle))
+        .filter((u) => !needle || matchesQuery(needle, u.displayName))
     }
     return (users.data?.users ?? [])
       .filter((u): u is AdminUser & { principalKind: 'teacher' | 'contact' } =>
         (u.principalKind === 'teacher' || u.principalKind === 'contact') && u.isActive,
       )
-      .filter((u) => !needle || u.displayName.toLocaleLowerCase().includes(needle))
+      .filter((u) => !needle || matchesQuery(needle, u.displayName))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, locale))
   }, [users.data, mine.data, found.data, searching, superAdmin, search, locale])
 

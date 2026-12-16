@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-684 routes.
+698 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -439,6 +439,19 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/money-in/unmatched` | org.view | `money-in/money-in.controller.ts#MoneyInController.unmatched` |
 | POST | `/api/v1/money-in/unmatched/:id/ignore` | org.view | `money-in/money-in.controller.ts#MoneyInController.ignore` |
 | POST | `/api/v1/money-in/unmatched/:id/match` | org.view | `money-in/money-in.controller.ts#MoneyInController.match` |
+| GET | `/api/v1/money-out` | org.view | `money-out/money-out.controller.ts#MoneyOutController.list` |
+| POST | `/api/v1/money-out` | org.view | `money-out/money-out.controller.ts#MoneyOutController.create` |
+| GET | `/api/v1/money-out/:id/receipt` | org.view | `money-out/money-out.controller.ts#MoneyOutController.receiptUrl` |
+| POST | `/api/v1/money-out/:id/reverse` | org.view | `money-out/money-out.controller.ts#MoneyOutController.reverse` |
+| GET | `/api/v1/money-out/access` | org.view | `money-out/money-out.controller.ts#MoneyOutController.access` |
+| POST | `/api/v1/money-out/ads` | org.view | `money-out/money-out.controller.ts#MoneyOutController.ads` |
+| POST | `/api/v1/money-out/drafts/:id/confirm` | org.view | `money-out/money-out.controller.ts#MoneyOutController.confirm` |
+| POST | `/api/v1/money-out/drafts/:id/skip` | org.view | `money-out/money-out.controller.ts#MoneyOutController.skip` |
+| GET | `/api/v1/money-out/options` | org.view | `money-out/money-out.controller.ts#MoneyOutController.options` |
+| POST | `/api/v1/money-out/receipt` | org.view | `money-out/money-out.controller.ts#MoneyOutController.receipt` |
+| GET | `/api/v1/money-out/recurring` | org.view | `money-out/money-out.controller.ts#MoneyOutController.recurring` |
+| POST | `/api/v1/money-out/recurring` | org.view | `money-out/money-out.controller.ts#MoneyOutController.createRecurring` |
+| POST | `/api/v1/money-out/recurring/:id/stop` | org.view | `money-out/money-out.controller.ts#MoneyOutController.stopRecurring` |
 | POST | `/api/v1/notifications/:id/delivered` | self-service | `communication/api/notification.controller.ts#NotificationController.delivered` |
 | POST | `/api/v1/notifications/:id/opened` | self-service | `communication/api/notification.controller.ts#NotificationController.opened` |
 | POST | `/api/v1/notifications/call-ring-reports` | self-service | `communication/api/notification.controller.ts#NotificationController.ringReport` |
@@ -525,6 +538,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/scheduled-calls/:id` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.get` |
 | POST | `/api/v1/scheduled-calls/:id/cancel` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.cancel` |
 | POST | `/api/v1/scheduled-calls/:id/join` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.join` |
+| GET | `/api/v1/search` | self-service | `search/search.controller.ts#SearchController.find` |
 | GET | `/api/v1/seats/candidates` | chat.use | `teacher-supervisors/teacher-supervisor.controller.ts#TeacherSupervisorController.candidates` |
 | GET | `/api/v1/staff-profiles/:staffId` | self-service | `staff-profile/staff-profile.controller.ts#StaffProfileController.profile` |
 | PATCH | `/api/v1/staff-profiles/:staffId` | self-service | `staff-profile/staff-profile.controller.ts#StaffProfileController.update` |

@@ -14,10 +14,10 @@ import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
 import { StoryInsights } from '@/features/stories/StoryInsights'
 import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
+import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
 import { adminSectionPath } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { TodayPage } from '@/features/today/TodayPage'
-import { TeamPage } from '@/features/profile/TeamPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
@@ -47,6 +47,7 @@ import { ParentProfilePage } from '@/features/profiles/ParentProfilePage'
 import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { MoneyInPage } from '@/features/money-in/MoneyInPage'
+import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
@@ -54,7 +55,7 @@ import { TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { StaffAccountsPage } from '@/features/staff-accounts/StaffAccountsPage'
 import { RolesPage } from '@/features/staff-accounts/RolesPage'
-import { ROLE_PAGE_KEYS, STAFF_ACCOUNT_KEYS } from '@/features/staff-accounts/AccountsTabs'
+import { ROLE_PAGE_KEYS } from '@/features/staff-accounts/AccountsTabs'
 import { SupportSessionPage } from '@/features/support/SupportSessionPage'
 import { DevicesPage } from '@/features/devices/DevicesPage'
 import { NotificationsPage } from '@/features/notification-center/NotificationsPage'
@@ -186,6 +187,8 @@ export function AppRoutes() {
         <Route path="/payments" element={<Area area="payments"><PaymentsPage /></Area>} />
         {/* Phase 3: Money in and the customer breakdown (tab); the section is shown only when GET /money-in/access enables it. */}
         <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
+        {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
+        <Route path="/expenses" element={<Area area="expenses"><ExpensesPage /></Area>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}
@@ -221,12 +224,15 @@ export function AppRoutes() {
         {/* PD-40: tabs of the Accounts page, each for the permission keys /me reports; the server decides every request. */}
         <Route
           path="/accounts/staff"
-          element={<Area area="accounts"><RequirePermission any={STAFF_ACCOUNT_KEYS}><StaffAccountsPage /></RequirePermission></Area>}
+          element={<Area area="accounts"><StaffAccountsPage /></Area>}
         />
         <Route
           path="/accounts/roles"
           element={<Area area="accounts"><RequirePermission any={ROLE_PAGE_KEYS}><RolesPage /></RequirePermission></Area>}
         />
+        {/* Users, folded in as the Directory tab (super admin; GET /admin/users is refused to anyone else). */}
+        <Route path="/accounts/directory" element={<SuperAdminOnly><Area area="accounts"><DirectoryPage /></Area></SuperAdminOnly>} />
+        <Route path="/admin/users" element={<MovedTo to="/accounts/directory" />} />
         {/* The Teacher File's Pay tab, moved under Accounts; the file's own flags and the server decide every figure. */}
         <Route path="/accounts/teacher-pay" element={<Area area="accounts"><TeacherPayPage /></Area>} />
         {/* PD-21: a support session (acting as a parent or teacher); the token lives in memory only. */}
@@ -247,8 +253,8 @@ export function AppRoutes() {
         {/* Today: reached from the logo, every role. Each figure on it comes from a
             list the account can already open; the server still answers each one. */}
         <Route path="/today" element={<TodayPage />} />
-        {/* Team: the staff the viewer may list; /staff-profiles decides who that is, as on /profile. */}
-        <Route path="/team" element={<TeamPage />} />
+        {/* Team is the by-manager view of Accounts > Staff accounts now; /staff-profiles still decides who a viewer may list. */}
+        <Route path="/team" element={<Navigate to="/accounts/staff?view=team" replace />} />
         {/* Requests: one read-only queue over the request pages the account already has
             (trials, new students, certificates, renewals, receipts). No gate of its own:
             each list is asked for only if its page is offered, and the server answers each. */}

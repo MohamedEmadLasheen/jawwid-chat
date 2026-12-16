@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { foldedIds } from '../search/search-query';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type MaterialItem } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -167,11 +168,7 @@ export class MaterialsAdminService {
     if (typeof query.ageGroup === 'string' && query.ageGroup) where.OR = [{ ageGroups: { has: query.ageGroup } }, { ageGroups: { isEmpty: true } }];
     if (typeof query.q === 'string' && query.q.trim()) {
       const q = query.q.trim();
-      and.push({ OR: [
-        { titleAr: { contains: q, mode: 'insensitive' } },
-        { titleEn: { contains: q, mode: 'insensitive' } },
-        { externalRef: { contains: q, mode: 'insensitive' } },
-      ] });
+      and.push({ id: { in: await foldedIds(this.prisma, 'material_item', actor.organizationId as string, q) } });
     }
     if (and.length) where.AND = and;
     const items = await this.prisma.materialItem.findMany({ where, take: 2000 });

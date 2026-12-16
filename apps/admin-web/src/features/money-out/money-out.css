@@ -1,0 +1,42 @@
+/* Phase 4: Money out. Table on wide screens; cards below 768px, so a phone never scrolls sideways. */
+.mo-page .page__inner { min-inline-size: 0; }
+.mo-bar { display: flex; justify-content: flex-end; margin-block-start: var(--space-3); }
+.mo-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); align-items: end; margin-block: var(--space-4); }
+.mo-filters .field { min-inline-size: 0; }
+.mo-filters .input, .mo-filters .select { inline-size: 100%; }
+.mo-notice { margin: 0 0 var(--space-4); padding: 10px var(--space-4); border-radius: var(--radius-md, 8px); background: var(--waiting-tint); color: var(--ink); line-height: 1.5; }
+.mo-note { margin-block: var(--space-4); color: var(--ink); font-weight: 600; }
+.mo-hint, .mo-muted { color: var(--ink-muted); }
+.mo-sheet { background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); margin-block-end: var(--space-5); overflow-wrap: anywhere; }
+.mo-section { padding: var(--space-4); }
+.mo-section__title { margin: 0 0 var(--space-2); font-size: var(--fs-md); }
+.mo-table { inline-size: 100%; border-collapse: collapse; }
+.mo-table th, .mo-table td { padding: 10px var(--space-3); text-align: start; vertical-align: top; border-block-end: 1px solid var(--line-2, #eee); }
+.mo-table thead th { font-size: var(--fs-sm); color: var(--ink-muted); font-weight: 600; }
+.mo-table time { font-variant-numeric: tabular-nums; }
+.mo-row--void { opacity: 0.6; }
+.mo-row--rev { background: var(--waiting-tint); }
+.mo-sub { display: block; font-size: var(--fs-sm); color: var(--ink-muted); line-height: 1.5; }
+.mo-marks, .mo-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mo-totalbox { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; justify-content: space-between; }
+.mo-toggle { display: inline-flex; gap: 6px; }
+.mo-radios { border: 0; padding: 0; margin: 0 0 var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.mo-radio { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }
+.mo-list { list-style: none; margin: 0; padding: 0; }
+.mo-draft { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-3); padding-block: var(--space-3); border-block-start: 1px solid var(--line-2, #eee); }
+.mo-draft__what, .mo-draft__how { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; align-items: flex-start; }
+.mo-amount { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 767px) {
+  .mo-table, .mo-table tbody, .mo-table tfoot, .mo-table tr, .mo-table td, .mo-table tfoot th, .mo-table tbody th { display: block; inline-size: 100%; box-sizing: border-box; }
+  .mo-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mo-row { padding: var(--space-3); border-block-end: 1px solid var(--line-2, #eee); }
+  .mo-table td, .mo-table tbody th { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: var(--space-3); }
+  .mo-table td[data-label]::before, .mo-table tbody th[data-label]::before { content: attr(data-label); color: var(--ink-muted); font-size: var(--fs-sm); flex: none; }
+  .mo-table tfoot td, .mo-table tfoot th { display: block; padding: var(--space-3); }
+  .mo-draft { grid-template-columns: minmax(0, 1fr); }
+  .mo-bar .btn { inline-size: 100%; }
+}
+
+/* 390px: every control is at least 44px tall in both languages. */
+.mo-filters .input, .mo-filters select, .mo-filters .btn, .mo-bar .btn, .mo-row .btn, .mo-draft .btn, .mo-draft .input, .mo-toggle .btn { min-block-size: 44px; }

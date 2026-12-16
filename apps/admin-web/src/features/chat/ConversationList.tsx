@@ -9,6 +9,7 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { Icon } from '@/shared/components/Icon'
 import { Menu } from '@/shared/components/Menu'
 import { SearchField } from '@/shared/components/SearchField'
+import { conversationMatches, useParentHits } from './conversationSearch'
 import { SUPERVISION_SEAT } from './SeatParts'
 import { useShiftHandovers } from './ShiftHandover'
 import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit } from './chatApi'
@@ -86,18 +87,16 @@ export function ConversationList({
     return m
   }, [conversations])
 
+  const parentHits = useParentHits(search)
   const named = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     return conversations.filter(
       (c) =>
         (activeSup === 'all' || c.supervisor?.id === activeSup) &&
         (!activeLabel || (c.labels ?? []).some((l) => l.id === activeLabel)) &&
-        (!needle ||
-        [conversationName(c, staff?.id, copy), ...(c.members ?? []).map((m) => m.displayName)].some((t) =>
-          t.toLocaleLowerCase().includes(needle),
-        )),
+        conversationMatches(c, needle, conversationName(c, staff?.id, copy), parentHits),
     )
-  }, [conversations, search, staff?.id, copy, activeLabel, activeSup])
+  }, [conversations, search, staff?.id, copy, activeLabel, activeSup, parentHits])
 
   // The same box also searches message text across every chat in the list
   // (owner decision 2026-10-20); the server answers only from what this

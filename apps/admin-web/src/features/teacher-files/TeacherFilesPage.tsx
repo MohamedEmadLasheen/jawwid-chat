@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -63,9 +64,9 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
   const view: Show = show
 
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     return all
-      .filter((x) => !q || x.name.toLowerCase().includes(q))
+      .filter((x) => !q || matchesQuery(q, x.name))
       .filter((x) => view !== 'setup' || setupIncomplete(x))
       .filter((x) => view !== 'review' || awaiting.has(x.id))
       // Who needs something first: an open complaint, then set-up; those who left last.

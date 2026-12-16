@@ -1,4 +1,6 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { anyMatch, nameMatch } from '../search/search-query';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import type { Actor } from '../platform/types';
@@ -61,7 +63,7 @@ export class TeacherSupervisorService implements OnModuleInit {
     const actor = await this.conversations.requireActor(actorId);
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) throw denied('staff only');
     if (query.teacherId !== undefined && !isUuid(query.teacherId)) throw invalid('teacherId: a uuid');
-    const q = typeof query.q === 'string' && query.q.trim() ? `%${query.q.trim().replace(/[%_\\]/g, '\\$&')}%` : null;
+    const text = typeof query.q === 'string' ? query.q.trim().slice(0, 80) : '';
     const rows = await this.prisma.$queryRaw<
       Array<{ id: string; type: string; title: string | null; teacher_id: string; teacher_name: string; learners: string[] | null; last_activity_at: Date | null; member: boolean; seated: boolean }>
     >`
@@ -96,11 +98,11 @@ export class TeacherSupervisorService implements OnModuleInit {
              EXISTS (SELECT 1 FROM chat.conversation_seat st
                       WHERE st.conversation_id = g.id AND st.staff_id = ${actor.actorId}::uuid AND st.left_at IS NULL) AS seated
         FROM groups g JOIN chat.teacher t ON t.id = g.teacher_id
-       WHERE ${q}::text IS NULL OR g.title ILIKE ${q} OR t.name ILIKE ${q}
+       WHERE ${anyMatch(text, (m) => [nameMatch(Prisma.sql`g.title`, m), nameMatch(Prisma.sql`t.name`, m)])}
           OR EXISTS (SELECT 1 FROM chat.learner x
                       WHERE (x.id = (SELECT c.learner_id FROM chat.conversation c WHERE c.id = g.id)
                              OR x.id IN (SELECT cl.learner_id FROM chat.conversation_learner cl WHERE cl.conversation_id = g.id))
-                        AND x.name ILIKE ${q})
+                        AND ${anyMatch(text, (m) => [nameMatch(Prisma.sql`x.name`, m)])} AND ${text} <> '')
        ORDER BY g.last_activity_at DESC NULLS LAST
        LIMIT ${CANDIDATE_LIMIT}`;
     return {

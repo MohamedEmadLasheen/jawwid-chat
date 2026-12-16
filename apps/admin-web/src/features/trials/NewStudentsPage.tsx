@@ -285,7 +285,7 @@ export function NewStudentsPage() {
                     <span className="sr-only">{tx(NS.search)}</span>
                     <input
                       className="input"
-                      type="search"
+                      type="search" dir="auto"
                       value={search}
                       placeholder={tx(NS.search)}
                       onChange={(e) => setSearch(e.target.value)}

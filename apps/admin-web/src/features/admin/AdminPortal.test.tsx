@@ -149,7 +149,7 @@ describe('Admin Portal registry and navigation', () => {
     // PD-52: the teacher-records page (Grants & testimonials are its tabs now), under People.
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
     // Plus Team (the staff directory) under People. PD-74: plus Occasions under People.
-    expect(within(nav).getAllByRole('link')).toHaveLength(34)
+    expect(within(nav).getAllByRole('link')).toHaveLength(32)
     // PD-57: plus the moderation queue (Reports) under More.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length
     expect(within(nav).getAllByText('In development')).toHaveLength(inDevelopment)
@@ -187,7 +187,7 @@ describe('Admin Portal registry and navigation', () => {
   it('no longer claims the account is read-only: it writes since PD-8, and publishes stories', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/users' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Directory' })).toBeInTheDocument()
     expect(screen.queryByText('Read-only access')).not.toBeInTheDocument()
   })
 

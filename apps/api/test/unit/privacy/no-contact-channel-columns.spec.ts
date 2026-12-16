@@ -58,6 +58,11 @@ const ALLOWED: ReadonlyArray<string> = [
   // sales-pipeline-confinement.spec.ts fails the build if any source outside
   // src/sales-pipeline names the table, its model or these fields. Audit rows
   // name changed fields, never their values.
+  // Detailed search (2026-12-16): two INDEXES over the existing confined phone columns (the last seven digits), no new
+  // column. The search reads them only inside src/parent-profile and src/teacher-file (the confinement specs still
+  // hold) and returns a phone as its last four digits only (admin-detailed-search.spec.ts).
+  'create index if not exists parent_file_search_tail_idx on chat.parent_file (organization_id, right(chat.phone_digits(phone), 7));',
+  'create index if not exists teacher_file_search_tail_idx on chat.teacher_file (organization_id, right(chat.phone_digits(phone), 7));',
   'phone            text constraint sales_lead_contact_phone_is_confined check',
   'whatsapp         text constraint sales_lead_contact_whatsapp_is_confined check',
   'constraint sales_lead_contact_has_channel check (num_nonnulls(phone, whatsapp, email) > 0)',
