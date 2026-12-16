@@ -182,11 +182,11 @@ describe('B6: a case in the department room', () => {
     )
     expect(screen.getByText(/Tsup One escalated a case/)).toBeInTheDocument()
     expect(screen.getByText(/Teachers Manager/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in Escalations' })).toHaveAttribute('href', '/cases?case=c-1')
+    expect(screen.getByRole('link', { name: 'Open in Escalations' })).toHaveAttribute('href', '/today?tab=cases&case=c-1')
   })
 
   it('Escalations opens the case named in the link', async () => {
-    renderWithProviders(<CasesPage />, { staff: makeStaff({ id: 'mgr-t', role: 'manager' }), route: '/cases?case=c-1' })
+    renderWithProviders(<CasesPage />, { staff: makeStaff({ id: 'mgr-t', role: 'manager' }), route: '/today?tab=cases&case=c-1' })
     expect(await screen.findByRole('region', { name: 'Late reports again' })).toBeInTheDocument()
   })
 })

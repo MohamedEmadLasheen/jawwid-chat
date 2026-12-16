@@ -70,8 +70,8 @@ export interface Destination {
  */
 export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label: Bilingual }[] = [
   { key: 'conversations', icon: 'conversations', label: { en: 'Conversations', ar: 'المحادثات' } },
-  // PD-44: a manager's Dashboard is one click from anywhere, beside the chats it counts.
-  { key: 'dashboard', icon: 'dashboard', label: { en: 'Dashboard', ar: 'لوحة المتابعة' } },
+  // No rail item since Today absorbed the Dashboard, Tasks and Escalations: the shell's own Today link (the logo and its first row) is the way in.
+  { key: 'dashboard', icon: 'home', label: { en: 'Today', ar: 'اليوم' } },
   { key: 'people', icon: 'people', label: { en: 'People & Organization', ar: 'الأشخاص والهيكل التنظيمي' } },
   { key: 'sales', icon: 'sales', label: { en: 'Sales', ar: 'المبيعات' } },
   // The lessons' place: the calendars, and the follow-up of lessons that
@@ -447,6 +447,8 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
  */
 export function destinationsFor(role: StaffRole, opts: DepartmentAccess = {}): Destination[] {
   const byKey = isSuperAdmin(role) ? adminDestinations(opts) : operatorDestinations(role, opts)
+  // The Dashboard and Tasks are tabs of the Today page, which the shell links to itself: no rail item of their own.
+  byKey.delete('dashboard')
   const all = [...byKey.values()].flatMap((gs) => gs.flatMap((g) => g.entries))
   for (const e of all) if (all.some((o) => o.path.startsWith(`${e.path}/`))) e.exact = true
   return DESTINATIONS.filter((d) => byKey.has(d.key)).map((d) => ({ ...d, groups: byKey.get(d.key)! }))
@@ -465,8 +467,8 @@ export function soleEntry(destination: Destination): NavEntry | null {
   return entries.length === 1 ? entries[0]! : null
 }
 
-/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. */
-const PAGE_OF: Readonly<Record<string, string>> = { '/cases': '/tasks' }
+/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. None now: Escalations are a tab of /today. */
+const PAGE_OF: Readonly<Record<string, string>> = {}
 
 /**
  * The entry the current page belongs to: the entry whose path it sits under most

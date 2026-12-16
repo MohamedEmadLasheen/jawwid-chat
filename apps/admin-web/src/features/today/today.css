@@ -72,3 +72,11 @@ html[lang='ar'] .today__h { font-weight: 700; }
 
 /* The side column's titles are section titles too. */
 .today__aside .aside-group__title { font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
+
+/* The Today page's tabs: seven at most, so on a phone they scroll sideways rather than wrap. */
+.today-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
+.today-tabs::-webkit-scrollbar { display: none; }
+.today-tabs .ts-tab { flex: none; white-space: nowrap; min-block-size: 44px; }
+.today-strip { margin-block: var(--space-4); }
+.today-panel { min-inline-size: 0; }
+.today--embedded, .tasks--embedded, .cases--embedded { min-inline-size: 0; }

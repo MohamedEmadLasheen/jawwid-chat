@@ -76,7 +76,7 @@ describe('The navigation registry', () => {
   it('gives each of the twenty-one sections exactly one destination, in the nine sections of the rail', () => {
     const destinations = destinationsFor('super_admin')
     expect(destinations.map((d) => d.key)).toEqual([
-      'conversations', 'dashboard', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
+      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
     ])
     const keys = destinations.flatMap((d) => entriesOf(d).map((e) => e.key))
     // The twenty-one sections, plus Chat (PD-8: where the super admin replies),
@@ -87,14 +87,14 @@ describe('The navigation registry', () => {
     // Certificates (PD-41) (Needs action and Lesson audio have no entry), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // (Users and Team are no entries now: tabs and a view of Accounts.)
-    expect(keys).toHaveLength(33)
+    expect(keys).toHaveLength(31)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => !['users', 'dashboard', 'tasks'].includes(k)), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
-    const dashboard = destinations.find((d) => d.key === 'dashboard')!
-    expect(entriesOf(dashboard).map((e) => e.key)).toEqual(['dashboard', 'tasks'])
+    // The old Dashboard and Tasks have no rail destination: they are tabs of Today, which the shell links itself.
+    expect(destinations.find((d) => d.key === 'dashboard')).toBeUndefined()
     const finance = destinations.find((d) => d.key === 'finance')!
     expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments', 'payroll'])
     const admin = destinations.find((d) => d.key === 'admin')!
@@ -115,7 +115,7 @@ describe('The navigation registry', () => {
           // Needs action: hidden from the menu for every role (its page stays; see the test below).
           .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'needs-action' | 'teacher-schedules' | 'student-schedules'> => !['settings', 'cases', 'needs-action', 'teacher-schedules', 'student-schedules'].includes(a))
           .map((a) => AREA_PATH[a])
-        expect([...listed].sort(), role).toEqual([...allowed].sort())
+        expect([...listed].sort(), role).toEqual([...allowed].filter((p) => p !== '/tasks' && p !== '/dashboard').sort())
         expect(listed, role).not.toContain('/inbox')
         const withheld = [
           ...(!lessonManager && visibleAreas(role).includes('teachers') ? ['teachers'] : []),
@@ -230,7 +230,7 @@ describe('The nine sections', () => {
     for (const role of ['admin', 'manager', 'super_admin'] as const) expect(destinationsFor(role, access).flatMap((d) => entriesOf(d).map((e) => e.key)), role).not.toContain('cases')
     // The Marketing designer's whole workspace is one rail item, and nothing else is listed for them but their tasks.
     const designer = destinationsFor('specialist', { certificates: true })
-    expect(designer.map((d) => d.key)).toEqual(['dashboard', 'certificates'])
+    expect(designer.map((d) => d.key)).toEqual(['certificates'])
     expect(soleEntry(designer.find((d) => d.key === 'certificates')!)?.path).toBe('/certificates')
     // Nobody is offered either page without the server's word.
     for (const role of ['manager', 'admin', 'coverage', 'specialist'] as const) {
@@ -308,19 +308,31 @@ describe('No URL was lost in the redesign', () => {
   it('every URL that existed before the redesign still opens for the roles that had it', async () => {
     const legacy = [
       '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action',
-      '/teachers/students', '/teachers/files', '/cases', '/certificates',
-      '/moderation', '/instalments', '/parents', '/payments', '/materials', '/tasks', '/dashboard',
+      '/teachers/students', '/teachers/files', '/certificates',
+      '/moderation', '/instalments', '/parents', '/payments', '/materials', '/today',
       '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-attendance',
     ]
     for (const path of legacy) await staysPut('manager', path)
-    // The Teachers area's old Escalations tab now lives on Tasks: its link lands on /cases.
+    // Tasks, Escalations and the Dashboard are tabs of Today now: their old addresses land there, keeping the query.
+    for (const [from, to] of [['/tasks', '/today?tab=mine'], ['/tasks?tab=team&overdue=true', '/today?tab=team&overdue=true'], ['/cases?tab=department', '/today?tab=cases&view=department'], ['/dashboard', '/today']] as const) {
+      vi.stubGlobal('fetch', routeFetch({}))
+      const r = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_manager', role: 'manager', permissions: [] }), route: from })
+      await waitFor(() => expect(r.getByTestId('where').textContent).toBe(to))
+      r.unmount()
+    }
+    // The Teachers area's old Escalations tab now lives on Today: its link lands on the Escalations tab.
     vi.stubGlobal('fetch', routeFetch({}))
     const redirected = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_manager', role: 'manager', permissions: ['cases.manage'] }), route: '/teachers/cases' })
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/cases'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/today?tab=cases'))
     redirected.unmount()
     // The older Supervision and Leave links keep redirecting to Attendance & complaints (PD-52).
     // They are covered by the PD-52 tests.
-    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance']
+    // The Admin Portal's Tasks section is the Today page's tab too.
+    vi.stubGlobal('fetch', routeFetch({}))
+    const adminTasks = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_root', role: 'super_admin' }), route: '/admin/tasks' })
+    await waitFor(() => expect(adminTasks.getByTestId('where').textContent).toBe('/today?tab=mine'))
+    adminTasks.unmount()
+    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -332,7 +344,7 @@ describe('Landing and deep links', () => {
       ['manager', '/chat'],
       ['admin', '/chat'],
       ['coverage', '/chat'],
-      ['finance', '/tasks'],
+      ['finance', '/today?tab=mine'],
     ]
     for (const [role, home] of expected) {
       vi.stubGlobal('fetch', routeFetch({}))
@@ -384,14 +396,14 @@ describe('Landing and deep links', () => {
       </>,
       { staff: staff('finance'), route: '/no-such-page' },
     )
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/tasks'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/today?tab=mine'))
   })
 
   it('answers a page outside the role with Forbidden, and does not list it', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
-    renderWithProviders(<AppRoutes />, { staff: staff('admin'), route: '/dashboard' })
+    renderWithProviders(<AppRoutes />, { staff: staff('admin'), route: '/organization' })
     expect(await screen.findByRole('alert')).toHaveTextContent("You don't have permission")
-    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Organization' })).not.toBeInTheDocument()
   })
 })
 
@@ -472,7 +484,7 @@ describe('The desktop rail', () => {
     const nav = await screen.findByRole('navigation', { name: 'Admin Portal' })
     const items = [...nav.querySelectorAll('[data-destination]')]
     expect(items.map((el) => el.getAttribute('data-destination'))).toEqual([
-      'conversations', 'dashboard', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
+      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
     ])
     // Conversations is a menu now -- Chat and All conversations -- and it is
     // where the super admin lands.
@@ -549,11 +561,11 @@ describe('The desktop rail', () => {
       // A destination with one page is that page's link; with several it is a menu.
       // A manager has the Dashboard and Tasks (a menu), People (Organization and
       // Accounts), and Calls with Stories; Escalations is a tab of Tasks.
-      ['manager', ['conversations', 'dashboard', 'people', 'communication'], ['Conversations'], ['Dashboard', 'People & Organization', 'Communication']],
-      ['admin', ['conversations', 'dashboard', 'people', 'communication'], ['Conversations', 'Tasks', 'Accounts'], ['Communication']],
-      ['coverage', ['conversations', 'dashboard', 'people', 'communication'], ['Conversations', 'Tasks', 'Accounts'], ['Communication']],
+      ['manager', ['conversations', 'people', 'communication'], ['Conversations'], ['People & Organization', 'Communication']],
+      ['admin', ['conversations', 'people', 'communication'], ['Conversations', 'Accounts'], ['Communication']],
+      ['coverage', ['conversations', 'people', 'communication'], ['Conversations', 'Accounts'], ['Communication']],
       // PD-21: Accounts is every role's; a department has Tasks and Accounts, one page each.
-      ['finance', ['dashboard', 'people'], ['Tasks', 'Accounts'], []],
+      ['finance', ['people'], ['Accounts'], []],
     ]
     for (const [role, keys, links, menus] of cases) {
       vi.stubGlobal('fetch', routeFetch({}))
@@ -664,7 +676,7 @@ describe('The retired Inbox', () => {
     for (const role of ['manager', 'admin', 'coverage'] as StaffRole[]) {
       const fetchMock = routeFetch({})
       vi.stubGlobal('fetch', fetchMock)
-      const { unmount } = renderWithProviders(<AppRoutes />, { staff: staff(role), route: '/tasks' })
+      const { unmount } = renderWithProviders(<AppRoutes />, { staff: staff(role), route: '/today?tab=mine' })
       await screen.findByRole('navigation', { name: 'Jawwid Operations' })
       await waitFor(() => expect(fetchMock).toHaveBeenCalled())
       const paths = fetchMock.mock.calls.map(([url]) => String(url).replace(/^.*\/api\/v1/, '').split('?')[0])
@@ -677,7 +689,7 @@ describe('The retired Inbox', () => {
     vi.stubGlobal('fetch', routeFetch(DASHBOARD_ROUTES))
     renderWithProviders(<AppRoutes />, { staff: dashboardManager, route: '/dashboard' })
     // PD-44: an escalation is counted and opens the Cases page, never the retired Inbox.
-    expect(await screen.findByRole('link', { name: /Open cases in the department/ })).toHaveAttribute('href', '/cases?tab=department')
+    expect(await screen.findByRole('link', { name: /Open cases in the department/ })).toHaveAttribute('href', '/today?tab=cases&view=department')
     const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href') ?? '')
     expect(hrefs.filter((h) => h.startsWith('/inbox'))).toEqual([])
   })
@@ -693,8 +705,8 @@ describe('The drawer, below desktop width', () => {
     expect(within(conversations).getByRole('link', { name: 'كل المحادثات' })).toHaveAttribute('aria-current', 'page')
     expect(within(conversations).getByRole('link', { name: 'الدردشة' })).toHaveAttribute('href', '/chat')
     expect(within(nav).getByRole('group', { name: 'الأشخاص والهيكل التنظيمي' })).toBeInTheDocument()
-    const dashboard = within(nav).getByRole('group', { name: 'لوحة المتابعة' })
-    expect(within(dashboard).getByRole('link', { name: 'لوحة المتابعة' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('group', { name: 'لوحة المتابعة' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'لوحة المتابعة' })).not.toBeInTheDocument()
     // Certificates and Educational materials share one place now; each page is still one tap away.
     expect(within(nav).getByRole('link', { name: 'المواد التعليمية' })).toHaveAttribute('href', '/materials')
     expect(within(nav).getByRole('link', { name: 'الشهادات' })).toHaveAttribute('href', '/certificates')
@@ -707,7 +719,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(33)
+    expect(within(nav).getAllByRole('link')).toHaveLength(31)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

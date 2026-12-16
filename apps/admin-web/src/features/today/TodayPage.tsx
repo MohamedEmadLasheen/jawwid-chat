@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
+import { canOpenArea } from '@/core/permissions/capabilities'
 import { ACADEMY_ZONE, clock12In } from '@/core/time/academyTime'
 import { useDestinations } from '@/app/useDestinations'
 import { entriesOf } from '@/app/navigation'
@@ -90,7 +91,18 @@ function fillN(template: string, n: number | string): string {
   return template.replace('{n}', String(n))
 }
 
-export function TodayPage() {
+/** The date line under the page's title: Gregorian, then Hijri. */
+export function useTodaySubtitle(): string {
+  const { locale } = useI18n()
+  const tag = LOCALE_TAG[locale]
+  const now = new Date()
+  const gregorian = new Intl.DateTimeFormat(tag, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ACADEMY_ZONE }).format(now)
+  const hijri = new Intl.DateTimeFormat(`${tag.replace(/-u-.*/, '')}-u-ca-islamic-umalqura-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: ACADEMY_ZONE }).format(now)
+  return locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`
+}
+
+/** "بانتظاري": what needs this person now. The first tab of the Today page. */
+export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   const { locale } = useI18n()
   const tx = useText()
   const { staff } = useSession()
@@ -98,7 +110,8 @@ export function TodayPage() {
   const paths = useMemo(() => destinations.flatMap(entriesOf).map((e) => e.path), [destinations])
   const pathTo = (suffix: string) => paths.find((p) => p === suffix || p.endsWith(suffix)) ?? null
   const chatPath = pathTo('/chat')
-  const tasksPath = pathTo('/tasks')
+  // Tasks are a tab of this page now: the link is the page's own, for whoever may open Tasks.
+  const tasksPath = staff && canOpenArea(staff.role, 'tasks') ? '/today?tab=mine&overdue=true' : null
   const instalmentsPath = pathTo('/instalments')
   const paymentsPath = pathTo('/payments')
   const calendarPath = pathTo('/schedule')
@@ -247,12 +260,9 @@ export function TodayPage() {
   const weekdayFmt = new Intl.DateTimeFormat(tag, { weekday: 'short', timeZone: 'UTC' })
 
   return (
-    <div className="page today">
-      <div className="page__inner">
-        <PageHeader
-          title={tx(T.title)}
-          subtitle={locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`}
-        />
+    <div className={embedded ? 'today today--embedded' : 'page today'}>
+      <div className={embedded ? undefined : 'page__inner'}>
+        {!embedded && <PageHeader title={tx(T.title)} subtitle={locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`} />}
 
         <div className="split split--wide-aside">
           <section className="today__queue" aria-labelledby="today-next">

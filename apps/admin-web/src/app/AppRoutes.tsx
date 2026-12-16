@@ -6,8 +6,6 @@ import { AppShell } from './AppShell'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { LegalGuard } from '@/features/legal/LegalGuard'
 import { ChatPage } from '@/features/chat/ChatPage'
-import { TasksPage } from '@/features/tasks/TasksPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { OccasionsPage } from '@/features/occasions/OccasionsPage'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
@@ -17,13 +15,13 @@ import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
 import { adminSectionPath } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
-import { TodayPage } from '@/features/today/TodayPage'
+import { TodayPage } from '@/features/today/TodayHub'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
 import { NeedsActionPage } from '@/features/teachers/NeedsActionPage'
 import { StudentsPage } from '@/features/teachers/StudentsPage'
-import { CasesPage } from '@/features/cases/CasesPage'
+import { ToToday } from '@/features/today/redirects'
 import { TrialsPage } from '@/features/trials/TrialsPage'
 import { NewStudentsPage } from '@/features/trials/NewStudentsPage'
 import { SalesPipelinePage } from '@/features/sales-pipeline/SalesPipelinePage'
@@ -119,7 +117,7 @@ function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   // The legacy department roles (finance, technical, academic) have no
   // conversations: they land on their Tasks (PD-47). Operators land in their
   // conversations: the chat workspace on the real API.
-  return isDepartment(role) ? '/tasks' : '/chat'
+  return isDepartment(role) ? '/today?tab=mine' : '/chat'
 }
 
 export function AppRoutes() {
@@ -162,12 +160,12 @@ export function AppRoutes() {
         <Route path="/teachers/certificates" element={<Navigate to="/certificates?category=student" replace />} />
         {/* PD-26's page: since PD-52 only where its old links land (the two teacher-records pages). */}
         <Route path="/teachers/supervision" element={<Area area="teachers"><TeacherSupervisionPage basePath="/teachers" /></Area>} />
-        {/* PD-35 B5: escalation cases. They live on the Tasks page's Escalations tab (/cases); the old Teachers tab's link still lands there. */}
-        <Route path="/teachers/cases" element={<Navigate to="/cases" replace />} />
+        {/* PD-35 B5: escalation cases. They live on the Today page's Escalations tab (/cases redirects there); the old Teachers tab's link still lands there. */}
+        <Route path="/teachers/cases" element={<Navigate to="/today?tab=cases" replace />} />
         {/* PD-39: the teachers' boards, read only; the server decides each teacher. */}
         <Route path="/teachers/boards" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><TeacherBoardsPage basePath="/teachers" /></RequirePermission></Area>} />
         <Route path="/teachers/boards/:boardId" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><BoardViewerPage basePath="/teachers" /></RequirePermission></Area>} />
-        <Route path="/cases" element={<Area area="cases"><CasesPage /></Area>} />
+        <Route path="/cases" element={<ToToday from="cases" />} />
         {/* PD-52: Attendance & Complaints, a page of its own (Operations, the Teachers department, and later Sales). */}
         <Route path="/teacher-attendance" element={<Area area="teacher-attendance"><TeacherAttendancePage basePath="/teachers" /></Area>} />
         {/* Grants & testimonials are tabs of Attendance & Complaints now; the old address lands on the tab. */}
@@ -196,8 +194,8 @@ export function AppRoutes() {
         <Route path="/students" element={<Area area="students"><StudentDirectoryPage /></Area>} />
         <Route path="/students/packages" element={<Area area="students"><LessonPackagesPage /></Area>} />
         <Route path="/students/:learnerId" element={<StudentProfilePage />} />
-        <Route path="/tasks" element={<Area area="tasks"><TasksPage /></Area>} />
-        <Route path="/dashboard" element={<Area area="dashboard"><DashboardPage /></Area>} />
+        <Route path="/tasks" element={<ToToday from="tasks" />} />
+        <Route path="/dashboard" element={<ToToday from="dashboard" />} />
         {/*
           Stories: one studio, two homes. Operators (admin, coverage, manager)
           publish under /stories; the super admin under /admin/stories. The

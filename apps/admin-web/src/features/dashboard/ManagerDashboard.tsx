@@ -23,7 +23,9 @@ type SectionQuery = UseQueryResult<DashboardSection>
 const refused = (error: unknown) => error instanceof ApiError && error.status === 403
 
 /** What a section has to show: the tiles the server sent that this page knows how to name. */
-const tilesOf = (data: DashboardSection | undefined): DashboardTile[] => (data?.tiles ?? []).filter((t) => t.key in TILES)
+/** "My overdue tasks" is the first group of the Today page's own Mine tab, so it is not counted a second time here. */
+const DUPLICATE_TILES: ReadonlySet<string> = new Set(['tasks.mine_overdue'])
+const tilesOf = (data: DashboardSection | undefined): DashboardTile[] => (data?.tiles ?? []).filter((t) => t.key in TILES && !DUPLICATE_TILES.has(t.key))
 
 /**
  * The manager Dashboard's sections (PD-44), shared by the managers' /dashboard
@@ -32,9 +34,9 @@ const tilesOf = (data: DashboardSection | undefined): DashboardTile[] => (data?.
  * leaves out a tile the person is not covered for, and absent is never drawn
  * as zero.
  */
-export function useDashboardSections() {
+export function useDashboardSections(enabled = true) {
   const { staff } = useSession()
-  const sections = SECTIONS.filter((s) => sectionAllowed(s, staff?.permissions))
+  const sections = enabled ? SECTIONS.filter((s) => sectionAllowed(s, staff?.permissions)) : []
   const queries = useQueries({
     queries: sections.map((s) => ({
       queryKey: dashboardKeys.section(s.key),
