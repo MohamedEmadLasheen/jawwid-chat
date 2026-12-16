@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -108,7 +108,7 @@ describe('Dashboard', () => {
     expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/accounts/directory')
     expect(screen.getByRole('link', { name: /^Waiting on us\s*2$/ })).toHaveAttribute(
       'href',
-      '/admin/conversations?state=waiting_on_jawwid',
+      '/chat?view=waiting',
     )
   })
 
@@ -132,63 +132,6 @@ describe('Dashboard', () => {
     expect(await screen.findByText(/Couldn’t refresh\. Showing figures from/)).toBeInTheDocument()
     // The figures stay visible, labelled as old -- not replaced, not presented as current.
     expect(screen.getByText('42')).toBeInTheDocument()
-  })
-})
-
-describe('Conversations', () => {
-  it('groups the list by day and can sort oldest first, keeping the order in the URL', async () => {
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    await screen.findByText('Alpha')
-    // A work queue: what waits on us leads under its own heading, the longest wait first; the rest follows by day.
-    expect(screen.getByRole('heading', { level: 2, name: /^Waiting on us\s*2$/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeInTheDocument()
-
-    const names = () => [...document.querySelectorAll('.conv-row__name')].map((n) => n.textContent)
-    expect(names()).toEqual(['Bravo', 'Charlie', 'Alpha'])
-    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Sort' }), 'oldest')
-    expect(names()).toEqual(['Bravo', 'Charlie', 'Alpha'])
-    // A chosen order is by day only: the older days are headed again.
-    expect(screen.getByRole('heading', { level: 2, name: 'Older' })).toBeInTheDocument()
-    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Sort' }), 'name')
-    expect(names()).toEqual(['Alpha', 'Bravo', 'Charlie'])
-    // Name order has no day sections.
-    expect(screen.queryByRole('heading', { level: 2, name: 'Today' })).not.toBeInTheDocument()
-  })
-
-  it('lets the list be resized from the keyboard, within limits, on a wide screen', async () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({
-      matches: /min-width: (1024|1280)px/.test(q),
-      media: q,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }))
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    const splitter = await screen.findByRole('separator', { name: 'Resize conversation list' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '360')
-    fireEvent.keyDown(splitter, { key: 'ArrowRight' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '376')
-    fireEvent.keyDown(splitter, { key: 'End' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '520')
-    fireEvent.keyDown(splitter, { key: 'Enter' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '360')
-    expect(localStorage.getItem('jawwid.admin.listWidth')).toBe('360')
-  })
-
-  it('shows the read-only bar where a composer would be, with a link to reply in Chat', async () => {
-    const id = CONVERSATIONS.conversations[0]!.id
-    vi.stubGlobal(
-      'fetch',
-      routeFetch({
-        '/admin/conversations': CONVERSATIONS,
-        [`/admin/conversations/${id}/messages`]: { messages: [] },
-      }),
-    )
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${id}` })
-    expect(await screen.findByText('This view is read-only.')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Reply in Chat' })).toHaveAttribute('href', `/chat/${id}`)
   })
 })
 

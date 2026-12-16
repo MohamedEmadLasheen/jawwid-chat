@@ -52,6 +52,7 @@ import {
   readScheduledCallCard,
 } from '@/features/calls-page/ScheduledCallCard'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
+import { FullRecordSheet } from './FullRecordSheet'
 import { CaseEscalatedCard, readCaseEscalatedCard } from '@/features/cases/CaseEscalatedCard'
 
 export { callWhen } from './chatView'
@@ -227,6 +228,7 @@ export function ChatThread({
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [fullRecord, setFullRecord] = useState(false)
   const [scheduling, setScheduling] = useState(false)
   // A trial group's "+ -> Trial" card (trial journey).
   const [trialCard, setTrialCard] = useState(false)
@@ -696,6 +698,10 @@ export function ChatThread({
                 ...(staff?.role === 'super_admin'
                   ? [{ key: 'export', label: copy.exportChat, icon: 'upload' as const, onSelect: () => setExporting(true) }]
                   : []),
+                // What the inspection read holds that this thread does not show (the old "All conversations" page): the super admin's alone, and the server refuses it to anyone else.
+                ...(staff?.role === 'super_admin'
+                  ? [{ key: 'record', label: copy.fullRecord, icon: 'info' as const, onSelect: () => setFullRecord(true) }]
+                  : []),
               ]}
             />
           )}
@@ -937,7 +943,14 @@ export function ChatThread({
             {copy.observedBanner}
           </div>
         )}
-        {!summons && !(conv && isObserved(conv, staff?.id)) && <ChatComposer
+        {/* The server says this viewer may not write here (an archived conversation, a private chat of others): no composer
+            the server would refuse, and the line says why. Who may write is unchanged: this only reflects viewerMayWrite. */}
+        {conv && conv.viewerMayWrite === false && !isObserved(conv, staff?.id) && (
+          <div className="banner banner--info" role="status" data-testid="view-only-banner">
+            {copy.viewOnly}
+          </div>
+        )}
+        {!summons && !(conv && (isObserved(conv, staff?.id) || conv.viewerMayWrite === false)) && <ChatComposer
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,
@@ -977,6 +990,7 @@ export function ChatThread({
 
       {infoOf && <MessageInfoDialog conversationId={conversationId} messageId={infoOf} onClose={() => setInfoOf(null)} />}
 
+      {fullRecord && conv && <FullRecordSheet conversationId={conv.id} onClose={() => setFullRecord(false)} />}
       {exporting && (
         <ExportDialog
           conversationId={conversationId}

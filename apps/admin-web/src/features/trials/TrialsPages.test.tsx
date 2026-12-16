@@ -476,7 +476,7 @@ describe('Trials & new students, as the super admin', () => {
 
     access({ sales: true, operations: true })
     on('GET', /\/trials\/new-students$/, () => json({ students: [] }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
     const nav = await screen.findByRole('navigation', { name: 'Admin Portal' })
     const people = within(nav).getByRole('group', { name: 'Sales' })
     const link = within(people).getByRole('link', { name: 'Trial lessons' })

@@ -2004,3 +2004,68 @@ describe('A card far up the thread (owner report 2026-10-29)', () => {
     expect(gets).toContain('?before=6&limit=1')
   })
 })
+
+describe('All conversations is Chat: read-only and the full record', () => {
+  const OWNER = makeStaff({ id: 'owner_1', role: 'super_admin' })
+  const renderAs = (staff: typeof OWNER, route: string) =>
+    renderWithProviders(
+      <Routes>
+        <Route path="/chat" element={<ChatPage />} />
+        <Route path="/chat/:conversationId" element={<ChatPage />} />
+      </Routes>,
+      { route, staff },
+    )
+
+  it('says "View only" and offers no composer where the server says the viewer may not write (an archived group)', async () => {
+    stubApi({ conversations: [conv('c1', { viewerMayWrite: false, archivedAt: '2026-10-01T00:00:00Z' })], messages: { c1: [msg('m1', 1)] } })
+    renderAs(OWNER, '/chat/c1')
+    expect(await screen.findByTestId('view-only-banner')).toHaveTextContent(chatCopy.en.viewOnly)
+    expect(screen.queryByPlaceholderText(chatCopy.en.placeholder)).not.toBeInTheDocument()
+  })
+
+  it('keeps the composer where the server says the viewer may write', async () => {
+    stubApi({ conversations: [conv('c1', { viewerMayWrite: true })], messages: { c1: [msg('m1', 1)] } })
+    renderAs(OWNER, '/chat/c1')
+    await screen.findByText('body m1')
+    expect(screen.queryByTestId('view-only-banner')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText(chatCopy.en.placeholder)).toBeInTheDocument()
+  })
+
+  it("lists a conversation the super admin is not a member of, as the old All conversations did (the server's list decides)", async () => {
+    stubApi({ conversations: [conv('c1', { title: 'Supervision of Teacher T' }), conv('c2', { title: 'Someone else' })], messages: {} })
+    renderAs(OWNER, '/chat')
+    expect(await screen.findByText('Supervision of Teacher T')).toBeInTheDocument()
+    expect(screen.getByText('Someone else')).toBeInTheDocument()
+  })
+
+  it('offers the full record to the super admin only, from the inspection read, tagging what the chat hides', async () => {
+    const record = {
+      messages: [
+        { id: 'a1', seq: '1', authorKind: 'contact', authorName: 'Parent One', type: 'text', visibility: 'customer', moderation: 'rejected', body: 'rejected words', deleted: false, attachments: 0, createdAt: '2026-10-14T08:00:00.000Z' },
+        { id: 'a2', seq: '2', authorKind: 'staff', authorName: 'Staff One', type: 'text', visibility: 'internal', moderation: 'published', body: 'an internal note', deleted: false, attachments: 0, createdAt: '2026-10-14T08:05:00.000Z' },
+      ],
+    }
+    const calls = stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
+    const inner = fetch as unknown as ReturnType<typeof vi.fn>
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) =>
+      String(input).includes('/admin/conversations/c1/messages')
+        ? new Response(JSON.stringify(record), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : inner(input, init)))
+    renderAs(OWNER, '/chat/c1')
+    await screen.findByText('body m1')
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: chatCopy.en.fullRecord }))
+    expect(await screen.findByText('rejected words')).toBeInTheDocument()
+    expect(screen.getByText('an internal note')).toBeInTheDocument()
+    expect(calls.length).toBeGreaterThan(0)
+  })
+
+  it('does not offer the full record to anyone else', async () => {
+    stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    await screen.findByRole('menuitem', { name: 'Pin chat' })
+    expect(screen.queryByRole('menuitem', { name: chatCopy.en.fullRecord })).not.toBeInTheDocument()
+  })
+})

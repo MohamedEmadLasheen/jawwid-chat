@@ -305,7 +305,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   // than one registry group (More), each group becomes a heading.
   for (const group of ADMIN_GROUPS) {
     // Users, folded into Accounts (its Directory tab); /admin/users redirects.
-    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key && s.key !== 'users')) {
+    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key && s.key !== 'users' && s.key !== 'conversations')) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
       // One heading-less group per destination, except Admin & Settings, whose
