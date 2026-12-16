@@ -5,6 +5,7 @@ import { ParentRecordService } from './parent-record.service';
 import { ParentPhoneDirectory } from './parent-phone-directory';
 import { MyLocationController } from './my-location.controller';
 import { MyLocationService } from './my-location.service';
+import { ParentSearchSource } from './parent-search.source';
 
 /**
  * PD-17: the Parent Profile (`/parent-profiles`), administration only. The only
@@ -16,8 +17,8 @@ import { MyLocationService } from './my-location.service';
   imports: [CommunicationModule],
   controllers: [ParentRecordController, MyLocationController],
   // PD-25: the forgot-e-mail flow finds a parent by the phone on file, here.
-  providers: [ParentRecordService, ParentPhoneDirectory, MyLocationService],
+  providers: [ParentRecordService, ParentPhoneDirectory, MyLocationService, ParentSearchSource],
   // PD-44: the Dashboard's Payments section counts the Parents list's filters.
-  exports: [ParentPhoneDirectory, ParentRecordService],
+  exports: [ParentPhoneDirectory, ParentRecordService, ParentSearchSource],
 })
 export class ParentRecordModule {}

@@ -440,6 +440,8 @@ export enum CommErrorCode {
   SUBSCRIPTION_STATE = 'COMM.SUBSCRIPTION_STATE',
   /** PD-17: Parent Profiles are the administration's -- Operations (in scope), the Operations Manager and the super admin. Never a teacher. 403. */
   PARENT_PROFILE_DENIED = 'COMM.PARENT_PROFILE_DENIED',
+  /** Detailed search is the administration's: a parent or a teacher is refused. 403. */
+  SEARCH_DENIED = 'COMM.SEARCH_DENIED',
   /** PD-17: no such parent in the caller's organization, or none this caller may see. 404. */
   PARENT_PROFILE_NOT_FOUND = 'COMM.PARENT_PROFILE_NOT_FOUND',
   /**

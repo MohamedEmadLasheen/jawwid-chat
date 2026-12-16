@@ -5,6 +5,7 @@ import { CommError, CommErrorCode } from '../platform/errors';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { LessonService, invalid } from './lesson.service';
+import type { Actor } from '../platform/types';
 
 /** PD-60: the page size is bounded on the server, whatever the client asks. */
 export const STUDENTS_DEFAULT_LIMIT = 25;
@@ -72,11 +73,14 @@ export class StudentDirectoryService {
     private readonly lessons: LessonService,
   ) {}
 
-  async list(actorId: string, raw: Record<string, unknown>) {
+  /**
+   * The students this caller may open: the ONE rule of the Students page, also asked by the detailed search.
+   * Refuses (LESSON_DENIED) before anything is looked up.
+   */
+  async accessOf(actorId: string): Promise<{ actor: Actor; org: string; accessible: Prisma.LearnerWhereInput }> {
     const actor = await this.conversations.requireActor(actorId);
     const deny = () => new CommError(CommErrorCode.LESSON_DENIED, 'the student list is for the administration');
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) throw deny();
-    const query = parseStudentsQuery(raw);
     const org = actor.organizationId;
 
     const superAdmin = actor.staffRole === StaffRole.SUPER_ADMIN;
@@ -104,6 +108,13 @@ export class StudentDirectoryService {
     if (supervised.length > 0 || access.length === 0) access.push({ id: { in: supervised } });
     // PD-73: a child left as an empty shell (its family was deleted; a record about a teacher still hangs on it) is not a student.
     const accessible: Prisma.LearnerWhereInput = { organizationId: org, purgedAt: null, OR: access };
+
+    return { actor, org, accessible };
+  }
+
+  async list(actorId: string, raw: Record<string, unknown>) {
+    const { org, accessible } = await this.accessOf(actorId);
+    const query = parseStudentsQuery(raw);
 
     const and: Prisma.LearnerWhereInput[] = [accessible];
     if (query.q) {
