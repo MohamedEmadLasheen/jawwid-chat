@@ -207,6 +207,14 @@ describe('3. a child, a parent, and the family between them', () => {
     expect(fam?.children?.map((c) => c.id)).toContain(f0.children[0].id);
   });
 
+  it("the Parents list (behind the conversation search box) finds a parent by the child's name, phone in any format, and e-mail", async () => {
+    for (const q of ['ليلى', '+971 50 123 4567', '00971501234567', '4567', 'parent.one@exam', 'PARENT.ONE']) {
+      expect((await parentRecords.list(m.superAdmin.id, q)).items.map((x) => x.id)).toContain(f0.parent.id);
+    }
+    const body = JSON.stringify(await parentRecords.list(m.superAdmin.id, '+971 50 123 4567'));
+    expect(body).not.toMatch(/1234567|123 4567|example\.com/i);
+  });
+
   it("a parent's name shows the parent's family with the children", async () => {
     const fam = (await find(m.superAdmin.id, 'أحمد إبراهيم')).groups.family.find((h) => h.id === f0.id);
     expect(fam?.matched).toEqual({ field: 'parent', value: 'أحمد إبراهيم' });

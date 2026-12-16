@@ -144,6 +144,8 @@ export class ParentRecordService implements OnModuleInit {
          AND ${anyMatch(search, (q) => [
            nameMatch(Prisma.sql`c.name`, q), nameMatch(Prisma.sql`f.display_name`, q),
            idMatch(Prisma.sql`c.id`, q), idMatch(Prisma.sql`f.id`, q),
+           // A child's name finds the family's parents (a chat search finds the conversation by its child).
+           q.words.length === 0 ? null : Prisma.sql`EXISTS (SELECT 1 FROM chat.learner l WHERE l.family_id = f.id AND l.purged_at IS NULL AND ${nameMatch(Prisma.sql`l.name`, q)})`,
            ...[phoneMatch(Prisma.sql`pf.phone`, q), emailMatch(Prisma.sql`pf.email`, q)].map((m) =>
              m && Prisma.sql`EXISTS (SELECT 1 FROM chat.parent_file pf WHERE pf.contact_id = c.id AND ${m})`),
          ])}
