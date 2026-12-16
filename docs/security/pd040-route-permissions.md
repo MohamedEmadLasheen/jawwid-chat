@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-680 routes.
+683 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -606,6 +606,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/teacher-files/finance/deduction-defaults` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.deductionDefaults` |
 | POST | `/api/v1/teacher-files/finance/deduction-defaults` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.setDeductionDefault` |
 | GET | `/api/v1/teacher-files/rewards` | teacher_supervision.view | teacher_grants.view | `teacher-file/teacher-file.controller.ts#TeacherFileController.rewards` |
+| GET | `/api/v1/teacher-followup/access` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.access` |
+| GET | `/api/v1/teacher-followup/month` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.month` |
+| GET | `/api/v1/teacher-followup/teachers/:teacherId` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.teacher` |
 | GET | `/api/v1/teacher-leave-overview` | teacher_supervision.view | teacher_attendance.view | `leave/leave.controller.ts#LeaveController.overview` |
 | GET | `/api/v1/teacher-leave-requests` | teacher_supervision.view | teacher_attendance.view | `leave/leave.controller.ts#LeaveController.list` |
 | POST | `/api/v1/teacher-leave-requests/:id/approve` | teacher_supervision.record | teacher_attendance.decide | `leave/leave.controller.ts#LeaveController.approve` |

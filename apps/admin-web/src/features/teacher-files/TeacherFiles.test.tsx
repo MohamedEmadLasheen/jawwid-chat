@@ -136,7 +136,7 @@ describe('the list', () => {
 
 describe('a teacher file', () => {
   it('shows every section; the joining date is the same calendar day in any time zone', async () => {
-    renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/teachers/files/t-1' })
+    const { unmount } = renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/teachers/files/t-1' })
     expect(await screen.findByRole('heading', { level: 1, name: /^Teacher One/ })).toBeInTheDocument()
     const personal = screen.getByRole('region', { name: 'Personal information' })
     expect(within(personal).getByText('+20 100 555 0147')).toBeInTheDocument()
@@ -154,10 +154,14 @@ describe('a teacher file', () => {
     expect(within(screen.getByRole('region', { name: 'Complaints' })).getByText('Started late.')).toBeInTheDocument()
     await openTab('Leave')
     expect(within(screen.getByRole('region', { name: 'Days off' })).getByText('21 Oct 2026')).toBeInTheDocument()
-    await openTab('Pay')
+    // The Pay tab moved to Accounts > Teacher pay: the file no longer has it.
+    expect(within(await screen.findByRole('group', { name: 'Parts of the file' })).queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
+    unmount()
+    on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
+    renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/accounts/teacher-pay?teacher=t-1' })
+    const bonuses = await screen.findByRole('region', { name: 'Bonus history' })
     expect(screen.queryByRole('region', { name: 'Financial summary' })).not.toBeInTheDocument()
     expect(calls('GET', /\/finance/)).toHaveLength(0)
-    const bonuses = screen.getByRole('region', { name: 'Bonus history' })
     expect(within(bonuses).getByText('Two trial students stayed')).toBeInTheDocument()
     expect(within(bonuses).queryByText('Amount')).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Deduction history' })).getByText(/First deduction — Late twice/)).toBeInTheDocument()
@@ -431,14 +435,16 @@ describe('payroll (PD-18), the super admin only', () => {
   })
 
   it('shows the salary, the payment method masked, the month as the server computed it, and every amount', async () => {
-    renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teachers/t-1' })
+    const { unmount } = renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teachers/t-1' })
     const employment = await screen.findByRole('region', { name: 'Employment' })
     expect(await within(employment).findByText('Shift-based')).toBeInTheDocument()
     expect(within(employment).getByText('EGP')).toBeInTheDocument()
     expect(within(employment).getByText(/6,000\.00/)).toBeInTheDocument()
     expect(within(employment).getByText('ending in 0002')).toBeInTheDocument()
 
-    await openTab('Pay')
+    // Pay lives under Accounts > Teacher pay now; the same sections, the same data.
+    unmount()
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/accounts/teacher-pay?teacher=t-1' })
     const summary = await screen.findByRole('region', { name: 'Financial summary' })
     const october = within(summary).getByText('October 2026').closest('tr')!
     expect(within(october).getByText(/6,425\.00/)).toBeInTheDocument()
@@ -458,6 +464,7 @@ describe('payroll (PD-18), the super admin only', () => {
 
   it('prices a recorded bonus and corrects an amount, sending what the server expects', async () => {
     on('POST', /\/finance\/adjustments$/, () => json({ id: 'a-9', kind: 'bonus', month: '2026-10', amount: '250.00', currency: 'EGP' }, 201))
+    // The old Pay link of the file lands on the same teacher's pay in Accounts.
     renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teachers/t-1?tab=pay' })
     const bonuses = await screen.findByRole('region', { name: 'Bonus history' })
     const unpriced = (await within(bonuses).findByText('Covered Saturdays')).closest('tr')!
