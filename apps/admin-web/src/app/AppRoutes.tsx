@@ -51,7 +51,7 @@ import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
-import { TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
+import { PayrollSettingsPage, TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { StaffAccountsPage } from '@/features/staff-accounts/StaffAccountsPage'
 import { RolesPage } from '@/features/staff-accounts/RolesPage'
@@ -233,8 +233,10 @@ export function AppRoutes() {
         {/* Users, folded in as the Directory tab (super admin; GET /admin/users is refused to anyone else). */}
         <Route path="/accounts/directory" element={<SuperAdminOnly><Area area="accounts"><DirectoryPage /></Area></SuperAdminOnly>} />
         <Route path="/admin/users" element={<MovedTo to="/accounts/directory" />} />
-        {/* The Teacher File's Pay tab, moved under Accounts; the file's own flags and the server decide every figure. */}
-        <Route path="/accounts/teacher-pay" element={<Area area="accounts"><TeacherPayPage /></Area>} />
+        {/* Teacher pay is finance, not login accounts: Finance > Payroll (المرتبات); the file's own flags and the server decide every figure. */}
+        <Route path="/payroll" element={<Area area="payroll"><TeacherPayPage /></Area>} />
+        <Route path="/payroll/settings" element={<Area area="payroll"><PayrollSettingsPage /></Area>} />
+        <Route path="/accounts/teacher-pay" element={<MovedTo to="/payroll" />} />
         {/* PD-21: a support session (acting as a parent or teacher); the token lives in memory only. */}
         <Route path="/support/:impersonationId" element={<Area area="accounts"><SupportSessionPage /></Area>} />
         {/*

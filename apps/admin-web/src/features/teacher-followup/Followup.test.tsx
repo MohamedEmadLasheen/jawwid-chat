@@ -250,41 +250,41 @@ describe("the teacher file's Follow-up tab", () => {
   })
 })
 
-describe('Teacher pay, moved to Accounts', () => {
+describe('Teacher pay, in Finance > Payroll (المرتبات)', () => {
   it('is no longer a tab of the file', async () => {
     renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teachers/t-1' })
     expect((await fileTabs()).queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
   })
 
-  it('shows the pay of the chosen teacher with a searchable picker, and the Accounts tab', async () => {
-    renderWithProviders(<AppRoutes />, { staff: owner, route: '/accounts/teacher-pay' })
-    const nav = await screen.findByRole('navigation', { name: 'Account pages' })
-    expect(within(nav).getByRole('link', { name: 'Teacher pay' })).toHaveAttribute('href', '/accounts/teacher-pay')
+  it('shows the pay of the chosen teacher with a searchable picker, under the Payroll tabs (Teacher pay first)', async () => {
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/payroll' })
+    const nav = await screen.findByRole('navigation', { name: 'Payroll sections' })
+    expect(within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/payroll', '/payroll/settings'])
+    expect(within(nav).getByRole('link', { name: 'Teacher pay' })).toHaveAttribute('href', '/payroll')
     const picker = await screen.findByRole('combobox', { name: 'Teacher' })
     expect(picker.tagName).toBe('INPUT')
     expect(screen.queryByRole('region', { name: 'Financial summary' })).not.toBeInTheDocument()
   })
 
-  it('carries the default deduction amounts as a settings section: same route, set in place; hidden when the server refuses', async () => {
+  it('carries the default deduction amounts in the Payroll settings tab (not under Accounts), set in place; hidden when the server refuses', async () => {
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
     on('GET', /\/teacher-files\/finance\/deduction-defaults$/, () => json({ currencies: ['EGP'], defaults: [] }))
     on('POST', /\/teacher-files\/finance\/deduction-defaults$/, () => json({ currencies: ['EGP'], defaults: [{ kind: 'deduction_1', currency: 'EGP', amount: '150.00', setAt: '2026-10-22T09:00:00Z', setBy: { id: 'a', name: 'Admin' } }] }))
-    const first = renderWithProviders(<AppRoutes />, { staff: owner, route: '/accounts/teacher-pay' })
+    const first = renderWithProviders(<AppRoutes />, { staff: owner, route: '/payroll/settings' })
     const defaults = await screen.findByRole('region', { name: 'Default deduction amounts' })
     await userEvent.type(await within(defaults).findByRole('textbox', { name: 'First deduction EGP' }), '150')
     await userEvent.click(within(defaults).getAllByRole('button', { name: 'Set' })[0]!)
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u, i]) => /deduction-defaults$/.test(String(u)) && (i as RequestInit | undefined)?.method === 'POST')).toHaveLength(1))
     first.unmount()
     on('GET', /\/teacher-files\/finance\/deduction-defaults$/, () => json({ error: { code: 'COMM.TEACHER_FILE_DENIED', message: 'no' } }, 403))
-    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/accounts/teacher-pay' })
-    await screen.findByRole('combobox', { name: 'Teacher' })
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/payroll/settings' })
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => /deduction-defaults$/.test(String(u))).length).toBeGreaterThan(1))
     expect(screen.queryByRole('region', { name: 'Default deduction amounts' })).not.toBeInTheDocument()
   })
 
   it('is hidden from a role that may not open Teacher Files', async () => {
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: false }))
-    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/accounts/teacher-pay' })
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/payroll' })
     expect(await screen.findByText(/Teacher pay is for the super admin and the Teachers manager only/)).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Teacher' })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u]) => /teacher-files\/t-1/.test(String(u)))).toBe(false)
@@ -293,14 +293,23 @@ describe('Teacher pay, moved to Accounts', () => {
   it('shows the Teachers manager the tab, and the finance only when the file says canViewFinance', async () => {
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
     on('GET', /\/teacher-files\/t-1$/, () => json(teacherFile({ canEditPersonal: false, canWriteSupervision: true })))
-    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/accounts/teacher-pay?teacher=t-1' })
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/payroll?teacher=t-1' })
     expect(await screen.findByRole('region', { name: 'Bonus history' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Financial summary' })).not.toBeInTheDocument()
     // The default deduction amounts ask their own route (the server refuses it and the section stays hidden); no file finance is read.
     expect(fetchMock.mock.calls.some(([u]) => /\/finance(?!\/deduction-defaults)/.test(String(u)))).toBe(false)
   })
 
-  it('sends the old Pay link of the file to the same teacher in Accounts', async () => {
+  it('sends the old Accounts address of Teacher pay to Payroll, keeping the chosen teacher', async () => {
+    on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
+    on('GET', /\/teacher-files\/t-1$/, () => json(teacherFile({ canEditPersonal: false, canWriteSupervision: true })))
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/accounts/teacher-pay?teacher=t-1' })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Teacher' })).toHaveValue('Teacher One'))
+    expect(await screen.findByRole('navigation', { name: 'Payroll sections' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Account pages' })).not.toBeInTheDocument()
+  })
+
+  it('sends the old Pay link of the file to the same teacher in Payroll', async () => {
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
     on('GET', /\/teacher-files\/t-1$/, () => json(teacherFile({ canEditPersonal: false, canWriteSupervision: true })))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teachers/files/t-1?tab=pay' })

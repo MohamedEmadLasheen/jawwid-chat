@@ -87,16 +87,16 @@ describe('The navigation registry', () => {
     // Certificates (PD-41) (Needs action and Lesson audio have no entry), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // (Users and Team are no entries now: tabs and a view of Accounts.)
-    expect(keys).toHaveLength(32)
+    expect(keys).toHaveLength(33)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
     const dashboard = destinations.find((d) => d.key === 'dashboard')!
     expect(entriesOf(dashboard).map((e) => e.key)).toEqual(['dashboard', 'tasks'])
     const finance = destinations.find((d) => d.key === 'finance')!
-    expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments'])
+    expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments', 'payroll'])
     const admin = destinations.find((d) => d.key === 'admin')!
     expect(admin.groups.map((g) => g.label?.en)).toEqual(['Reports & quality', 'System'])
   })
@@ -143,6 +143,8 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('moderation') ? ['moderation'] : []),
           // PD-52: Attendance & complaints waits for GET /teacher-records/access.
           ...(visibleAreas(role).includes('teacher-attendance') ? ['teacher-attendance'] : []),
+          // Payroll (Finance): Teacher pay keeps the teacher file's gate, GET /lessons/access.
+          ...(!lessonManager && visibleAreas(role).includes('payroll') ? ['payroll'] : []),
           // Phase 3: Money in waits for GET /money-in/access.
           ...(visibleAreas(role).includes('money-in') ? ['money-in'] : []),
           // Phase 4: Expenses waits for GET /money-out/access.
@@ -162,7 +164,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -210,7 +212,7 @@ describe('The nine sections', () => {
   it('Finance holds Instalments and Payments for whoever reads a family\'s money, and nobody else', () => {
     expect(pathsIn('finance', 'admin', { billingReader: true })).toEqual(['/instalments', '/payments'])
     expect(pathsIn('finance', 'admin', {})).toEqual([])
-    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/instalments', '/admin/payments'])
+    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/instalments', '/admin/payments', '/payroll'])
     // Parents stay under People, and their profile is where money is recorded.
     expect(pathsIn('people', 'admin', { billingReader: true })).toContain('/parents')
   })
@@ -705,7 +707,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(32)
+    expect(within(nav).getAllByRole('link')).toHaveLength(33)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

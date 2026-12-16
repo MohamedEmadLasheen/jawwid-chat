@@ -43,3 +43,9 @@
 .th-body > * { min-inline-size: 0; }
 /* A tag in a narrow row wraps inside its cell rather than running past the sheet's edge. */
 .th-body .rw-tags .badge { white-space: normal; text-align: start; }
+/* Payroll settings at 390px: 44px controls, and the amount boxes stack the Set button under them so the table fits. */
+.th-defaults .th-amount, .th-defaults .btn, .th-defaults .btn.btn--sm, .th-defaults .input { min-block-size: 44px; }
+.th-defaults .th-amount { inline-size: 6rem; }
+@media (max-width: 480px) {
+  .th-defaults .table th, .th-defaults .table td { padding-inline: var(--space-2); }
+}

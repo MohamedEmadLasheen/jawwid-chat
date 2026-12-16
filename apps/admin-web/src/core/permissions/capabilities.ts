@@ -49,6 +49,7 @@ export type NavArea =
   | 'occasions'
   | 'money-in'
   | 'expenses'
+  | 'payroll'
   | 'settings'
 
 /** Roles that operate the customer relationship. */
@@ -101,7 +102,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'money-in', 'expenses', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'occasions', 'money-in', 'expenses', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -114,7 +115,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'money-in', 'expenses', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'occasions', 'money-in', 'expenses', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -132,7 +133,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // only the Teachers department reviews (ADMIN-006), so the entry waits for
     // the server's word (SERVER_CONFIRMED_AREAS).
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'money-in', 'expenses']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'payroll', 'money-in', 'expenses']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
@@ -257,6 +258,8 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   'money-in': (a) => a.moneyIn === true,
   // Phase 4: Expenses, on GET /money-out/access.
   expenses: (a) => a.moneyOut === true,
+  // Payroll (Finance): the teacher pay screens keep the teacher file's own gate -- the super admin and the Teachers department.
+  payroll: (a) => a.lessonManager === true,
 }
 
 /** What navigation shows: the areas this role may open, minus those the server has not confirmed. */

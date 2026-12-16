@@ -137,6 +137,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   occasions: 'people',
   'money-in': 'finance',
   expenses: 'finance',
+  payroll: 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
   'new-students': 'sales',
@@ -189,6 +190,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   occasions: '/occasions',
   'money-in': '/money-in',
   expenses: '/expenses',
+  payroll: '/payroll',
 }
 
 const AREA_ICON: Record<OperatorArea, IconName> = {
@@ -222,6 +224,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   occasions: 'grants',
   'money-in': 'payments',
   expenses: 'payments',
+  payroll: 'payments',
 }
 
 /** The super admin's name for /chat, distinct from the read-only section's. */
@@ -287,6 +290,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'money-in', destination: 'finance' },
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
   { area: 'expenses', destination: 'finance' },
+  // Teacher pay is finance, not login accounts: Payroll (المرتبات), first tab Teacher pay, then its settings.
+  { area: 'payroll', destination: 'finance' },
 ]
 
 const ADMIN_SUBGROUPS = {
