@@ -32,16 +32,14 @@ const invalid = (m: string) => new CommError(CommErrorCode.VALIDATION, m, 400);
 const one = (v: unknown): string => (Array.isArray(v) ? (typeof v[0] === 'string' ? v[0] : '') : typeof v === 'string' ? v : '');
 export const likeEscape = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export function parseSearch(raw: Record<string, unknown>): { search: ParsedSearch; filters: SearchFilters } {
-  const text = one(raw.q).trim().replace(/\s+/g, ' ');
-  if (text.length > SEARCH_MAX_CHARS) throw invalid(`q: at most ${SEARCH_MAX_CHARS} characters`);
-  if ([...text].length < SEARCH_MIN_CHARS) throw invalid(`q: at least ${SEARCH_MIN_CHARS} characters`);
-
+/** What a typed text could mean (name, phone, e-mail, id, Stripe reference). Never throws; the caller owns any length rule. */
+export function readText(textIn: string): ParsedSearch {
+  const text = textIn.trim().replace(/\s+/g, ' ');
   const numeric = NUMERIC.test(text);
   const digitsOnly = text.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0)).replace(/\D/g, '').replace(/^00/, '');
   const digits = numeric && digitsOnly.length >= 3 ? digitsOnly : null;
   const lower = text.toLowerCase();
-  const search: ParsedSearch = {
+  return {
     raw: text,
     words: numeric ? [] : text.split(' ').slice(0, 6).map(likeEscape),
     digits,
@@ -49,6 +47,14 @@ export function parseSearch(raw: Record<string, unknown>): { search: ParsedSearc
     idPrefix: /^[0-9a-f-]{6,36}$/i.test(text) && /[a-f-]/i.test(text) ? lower : UUID.test(text) ? lower : null,
     stripe: STRIPE_REF.test(text) ? likeEscape(lower) : null,
   };
+}
+
+export function parseSearch(raw: Record<string, unknown>): { search: ParsedSearch; filters: SearchFilters } {
+  const text = one(raw.q).trim().replace(/\s+/g, ' ');
+  if (text.length > SEARCH_MAX_CHARS) throw invalid(`q: at most ${SEARCH_MAX_CHARS} characters`);
+  if ([...text].length < SEARCH_MIN_CHARS) throw invalid(`q: at least ${SEARCH_MIN_CHARS} characters`);
+
+  const search = readText(text);
 
   const typesRaw = one(raw.types);
   const types = typesRaw === '' ? [...SEARCH_TYPES] : typesRaw.split(',').map((t) => t.trim());
@@ -119,4 +125,16 @@ export const maskedTail = (phone: string | null): string => `…${(phone ?? '').
 export function nameOnly(text: string): ParsedSearch {
   const t = text.trim().replace(/\s+/g, ' ');
   return { raw: t, words: t === '' ? [] : t.split(' ').slice(0, 6).map(likeEscape), digits: null, email: null, idPrefix: null, stripe: null };
+}
+
+/**
+ * The one rule for a directory's own box (Parents, Students, ...): the typed text may be a name (folded, Arabic or Latin),
+ * a phone in any format (full, or its last 3+ digits), an e-mail piece or an id. `parts` are the places to look, each
+ * built with nameMatch / phoneMatch / emailMatch / idMatch; null parts are skipped. An empty text matches everything.
+ */
+export function anyMatch(text: string, build: (q: ParsedSearch) => Array<Prisma.Sql | null>): Prisma.Sql {
+  const q = readText(text.slice(0, 80));
+  if (q.raw === '') return Prisma.sql`TRUE`;
+  const parts = build(q).filter((p): p is Prisma.Sql => p !== null);
+  return parts.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`(${Prisma.join(parts.map((p) => Prisma.sql`(${p})`), ' OR ')})`;
 }

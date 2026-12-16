@@ -6,7 +6,7 @@ import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { LessonService, invalid } from './lesson.service';
 import type { Actor } from '../platform/types';
-import { nameMatch, nameOnly } from '../search/search-query';
+import { anyMatch, idMatch, nameMatch } from '../search/search-query';
 
 /** PD-60: the page size is bounded on the server, whatever the client asks. */
 export const STUDENTS_DEFAULT_LIMIT = 25;
@@ -119,15 +119,16 @@ export class StudentDirectoryService {
 
     const and: Prisma.LearnerWhereInput[] = [accessible];
     if (query.q) {
-      // The shared folding (chat.search_fold): tashkeel, hamza/alef, ة/ه, ى/ي, spaces and case do not matter.
-      const parsed = nameOnly(query.q);
-      const child = nameMatch(Prisma.sql`l.name`, parsed);
-      const fam = nameMatch(Prisma.sql`f.display_name`, parsed);
-      const found = child && fam
-        ? await this.prisma.$queryRaw<Array<{ id: string }>>`
-            SELECT l.id FROM chat.learner l JOIN chat.family f ON f.id = l.family_id
-             WHERE l.organization_id = ${org}::uuid AND l.purged_at IS NULL AND ((${child}) OR (${fam}))`
-        : [];
+      // The shared rule (search-query.ts anyMatch): folded child or family name, or the child's / family's id.
+      // A parent's phone or e-mail is NOT read here: this box needs only students.view, and those are parents.view data
+      // (the detailed search, gated by parents.view, finds a child by its parent's phone).
+      const where = anyMatch(query.q, (q) => [
+        nameMatch(Prisma.sql`l.name`, q), nameMatch(Prisma.sql`f.display_name`, q),
+        idMatch(Prisma.sql`l.id`, q), idMatch(Prisma.sql`f.id`, q),
+      ]);
+      const found = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT l.id FROM chat.learner l JOIN chat.family f ON f.id = l.family_id
+         WHERE l.organization_id = ${org}::uuid AND l.purged_at IS NULL AND ${where}`;
       and.push({ id: { in: found.map((r) => r.id) } });
     }
     if (query.teacher === 'none') and.push({ teacherId: null });
