@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 
 /*
@@ -37,10 +38,7 @@ function fold(text: string): { folded: string; from: number[] } {
  * diacritics and letter variants (the same folding message search uses). An empty query matches everyone.
  */
 export function nameMatches(name: string, query: string): boolean {
-  const words = query.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return true
-  const folded = fold(name).folded
-  return words.every((w) => folded.includes(fold(w).folded))
+  return matchesQuery(query, name)
 }
 
 export function matchRanges(text: string, query: string): Array<[number, number]> {

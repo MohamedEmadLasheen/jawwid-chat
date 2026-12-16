@@ -6,10 +6,16 @@
  * digits, and letter case. Nothing here is sent anywhere; it only decides
  * whether text already on the page matches.
  */
-const TASHKEEL = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g
+const TASHKEEL = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g
+const MARKS = /\p{M}/gu
 
 export function foldChar(ch: string): string {
   const code = ch.charCodeAt(0)
+  // Latin accents (Fâtma -> fatma): decompose and drop the combining marks. Arabic letters are folded below.
+  if (code > 0x7f && code < 0x600) {
+    const plain = ch.normalize('NFKD').replace(MARKS, '')
+    if (plain !== ch) return plain.toLocaleLowerCase()
+  }
   // Arabic-Indic and Extended Arabic-Indic digits.
   if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660)
   if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0)
@@ -22,6 +28,7 @@ export function foldChar(ch: string): string {
     case 'ة':
       return 'ه'
     case 'ى':
+    case 'ی':
       return 'ي'
     case 'ؤ':
       return 'و'
@@ -69,8 +76,10 @@ export function findMatch(text: string, query: string): Match | null {
   let i = 0
   for (const ch of text) {
     if (!TASHKEEL.test(ch)) {
-      folded.push(foldChar(ch))
-      origin.push(i)
+      for (const unit of foldChar(ch)) {
+        folded.push(unit)
+        origin.push(i)
+      }
     }
     TASHKEEL.lastIndex = 0
     i += ch.length

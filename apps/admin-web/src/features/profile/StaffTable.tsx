@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useId, useMemo, useState } from 'react'
 import { useRememberWalk } from '@/features/profiles/RecordHead'
 import { Link, useNavigate } from 'react-router-dom'
@@ -91,8 +92,8 @@ export function StaffTable({ rows, showManager, note }: { rows: StaffSummary[]; 
   }, [rows, locale])
 
   const visible = byNeed(rows, locale).filter((r) => {
-    const q = query.trim().toLocaleLowerCase()
-    if (q && !`${r.displayName} ${r.jobTitle ?? ''}`.toLocaleLowerCase().includes(q)) return false
+    const q = query.trim()
+    if (q && !matchesQuery(q, r.displayName, r.jobTitle)) return false
     if (status === 'active' && !r.isActive) return false
     if (status === 'inactive' && r.isActive) return false
     if (status === 'incomplete' && r.completeness.missing.length === 0) return false

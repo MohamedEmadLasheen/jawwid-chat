@@ -18,6 +18,7 @@ import { AvatarService } from '../communication/profile/avatar.service';
 import { signAvatar } from '../communication/profile/avatar-urls';
 import { billingAccessOf, familyInScopeSql, ownsFamily, reachesFamily, salesEditsFamily } from '../billing/billing-access';
 import { ActorKind } from '../communication/contracts/vocab';
+import { nameMatch, nameOnly } from '../search/search-query';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
 const NAME_MAX = 120;
@@ -140,7 +141,7 @@ export class ParentRecordService implements OnModuleInit {
     return Prisma.sql`c.organization_id = ${actor.organizationId as string}::uuid
          AND c.is_active
          AND c.purged_at IS NULL
-         AND (${search} = '' OR c.name ILIKE '%' || ${search} || '%' OR f.display_name ILIKE '%' || ${search} || '%')
+         AND (${search} = '' OR ${Prisma.sql`(${nameMatch(Prisma.sql`c.name`, nameOnly(search)) ?? Prisma.sql`TRUE`}) OR (${nameMatch(Prisma.sql`f.display_name`, nameOnly(search)) ?? Prisma.sql`TRUE`})`})
          AND ${familyInScopeSql(actor.actorId, scope, Prisma.sql`f.id`)}`;
   }
 
