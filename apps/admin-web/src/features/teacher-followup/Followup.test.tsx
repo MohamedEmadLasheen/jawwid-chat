@@ -100,10 +100,22 @@ function teacherFile(access: TeacherFile['access']): TeacherFile {
   } as unknown as TeacherFile
 }
 
+/** The same month in the shape the real API sends (lessons by bucket, `trial` not `trials`, authors as objects). */
+function asServer(f: TeacherFollowup) {
+  const item = (i: TeacherFollowup['lateness'][number]) => ({
+    id: i.id, date: i.date, label: i.label, status: i.status ?? null, note: null,
+    author: i.authorName ? { id: 'a', name: i.authorName } : null, authorDeleted: i.authorDeleted === true,
+  })
+  const lessons = Object.fromEntries(
+    Object.entries(f.groups).map(([k, g]) => [k === 'trials' ? 'trial' : k, { groups: g.byLength, total: g.total }]),
+  )
+  return { month: f.month, lessons, lateness: f.lateness.map(item), apologies: f.apologies.map(item), leaves: f.leaves.map(item), complaints: f.complaints.map(item), praise: f.praise.map(item), certificates: f.certificates.map(item), missing: f.missing }
+}
+
 function followupOn(canViewAll = true) {
   on('GET', /\/teacher-followup\/access$/, () => json({ enabled: true, canViewAll }))
   on('GET', /\/teacher-followup\/month\?/, () => json(SUMMARY))
-  on('GET', /\/teacher-followup\/teachers\/t-1\?/, () => json(FOLLOWUP))
+  on('GET', /\/teacher-followup\/teachers\/t-1\?/, () => json(asServer(FOLLOWUP)))
 }
 
 beforeEach(() => {
@@ -191,11 +203,11 @@ describe('the Month summary tab', () => {
     expect(fetchMock.mock.calls.some(([u]) => /teacher-followup\/month/.test(String(u)))).toBe(false)
   })
 
-  it('is not offered to a caller who may not see every teacher', async () => {
+  it('is offered to an Operations supervisor too (the server narrows the rows to their own teachers)', async () => {
     followupOn(false)
     renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance' })
     const tabs = await screen.findByRole('group', { name: 'Sections' })
-    expect(within(tabs).queryByRole('button', { name: 'Month summary' })).not.toBeInTheDocument()
+    expect(await within(tabs).findByRole('button', { name: 'Month summary' })).toBeInTheDocument()
   })
 })
 

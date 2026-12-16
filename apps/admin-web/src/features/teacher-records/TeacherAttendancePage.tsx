@@ -37,9 +37,9 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
   const sales = access.data?.basis === 'sales'
   // PD-52 PR-5: Sales has no leave and no excuses (teacher-level and regular-lesson records).
   const base = sales ? SALES_SECTIONS : ATTENDANCE_SECTIONS
-  // The Month summary is the first tab, only while the follow-up flag is on and the caller may see every teacher.
+  // The Month summary is the first tab, only while the follow-up flag is on (the server narrows an Operations supervisor to their own teachers).
   const followup = useFollowupAccess()
-  const sections: readonly AttendanceSection[] = followup.canViewAll && !sales ? ['summary', ...base] : base
+  const sections: readonly AttendanceSection[] = followup.enabled && !sales ? ['summary', ...base] : base
   const asked = params.get('section') as AttendanceSection | null
   const section: AttendanceSection = asked && sections.includes(asked) ? asked : sections[0]!
   const view: ComplaintsView = params.get('view') === 'suggestions' ? 'suggestions' : 'complaints'
