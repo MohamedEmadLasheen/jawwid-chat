@@ -15,7 +15,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { MonthResultService } from '../../src/month-result/month-result.service';
 import { MoneyOutService } from '../../src/money-out/money-out.service';
 import { FinanceService } from '../../src/finance/finance.service';
-import { buildGraph, seed, seedManagerOf, seedSuperAdmin, truncate } from './harness';
+import { buildGraph, seed, seedManagerOf, seedSuperAdmin, truncate, type Scenario } from './harness';
 
 jest.setTimeout(120_000);
 
@@ -27,6 +27,7 @@ const finance = new FinanceService(prisma, g.identity, g.audit);
 
 let ownerId: string;
 let managerId: string;
+let s: Scenario;
 const MONTH = new Date().toISOString().slice(0, 7);
 const TODAY = new Date().toISOString().slice(0, 10);
 const START = `${MONTH}-01`;
@@ -74,7 +75,7 @@ beforeAll(async () => { await prisma.$connect(); });
 afterAll(async () => { await clean(); await feature([]); await outFeature([]); await prisma.$disconnect(); });
 beforeEach(async () => {
   await clean();
-  await seed(prisma);
+  s = await seed(prisma);
   ownerId = await seedSuperAdmin(prisma, 'owner_month');
   managerId = await seedManagerOf(prisma, 'sales', 'manager_sales_month');
   await feature([ownerId]);
@@ -227,7 +228,7 @@ describe('D. close month', () => {
 
 describe('E. who', () => {
   it('only the finance owner on the list is served; everyone else gets a 404, and the access answer says so', async () => {
-    const supervisor = (await seed(prisma)).ownerId;
+    const supervisor = s.otherAdminId;
     await feature([ownerId, managerId, supervisor]);
     expect(await result.access(ownerId)).toEqual({ enabled: true, canManage: true });
     for (const who of [managerId, supervisor]) {
