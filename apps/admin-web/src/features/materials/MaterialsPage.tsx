@@ -197,7 +197,7 @@ function LibraryTab({ access }: { access: MaterialsAccess }) {
           )}
         </header>
       <div className="sheet-bar mt-filters">
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx(M.search)} aria-label={tx(M.search)} />
+        <input className="input" type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx(M.search)} aria-label={tx(M.search)} />
         <SearchableSelect className="select" value={status} onValueChange={(v) => setStatus(v as ItemStatus | '')} aria-label={tx(M.status)}>
           <option value="">{tx(M.status)}: {tx(M.all)}</option>
           {(['draft', 'in_review', 'published', 'retired'] as const).map((s) => (

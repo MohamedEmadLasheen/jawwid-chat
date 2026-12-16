@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
+import { matchesQuery } from '@/shared/text/matchText'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Avatar } from '@/shared/components/Avatar'
@@ -34,7 +35,7 @@ export function LessonPackagesPage() {
   const rows = useMemo(() => {
     const children = list.data?.children ?? []
     return children
-      .filter((c) => !deferred || c.learner.name.toLocaleLowerCase().includes(deferred))
+      .filter((c) => !deferred || matchesQuery(deferred, c.learner.name))
       .filter((c) => matches(c, filter, allowance))
       .sort(byAttention)
   }, [list.data, deferred, filter, allowance])

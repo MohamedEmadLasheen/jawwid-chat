@@ -18,7 +18,7 @@ import { AvatarService } from '../communication/profile/avatar.service';
 import { signAvatar } from '../communication/profile/avatar-urls';
 import { billingAccessOf, familyInScopeSql, ownsFamily, reachesFamily, salesEditsFamily } from '../billing/billing-access';
 import { ActorKind } from '../communication/contracts/vocab';
-import { nameMatch, nameOnly } from '../search/search-query';
+import { anyMatch, emailMatch, idMatch, nameMatch, phoneMatch } from '../search/search-query';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
 const NAME_MAX = 120;
@@ -141,7 +141,14 @@ export class ParentRecordService implements OnModuleInit {
     return Prisma.sql`c.organization_id = ${actor.organizationId as string}::uuid
          AND c.is_active
          AND c.purged_at IS NULL
-         AND (${search} = '' OR ${Prisma.sql`(${nameMatch(Prisma.sql`c.name`, nameOnly(search)) ?? Prisma.sql`TRUE`}) OR (${nameMatch(Prisma.sql`f.display_name`, nameOnly(search)) ?? Prisma.sql`TRUE`})`})
+         AND ${anyMatch(search, (q) => [
+           nameMatch(Prisma.sql`c.name`, q), nameMatch(Prisma.sql`f.display_name`, q),
+           idMatch(Prisma.sql`c.id`, q), idMatch(Prisma.sql`f.id`, q),
+           // A child's name finds the family's parents (a chat search finds the conversation by its child).
+           q.words.length === 0 ? null : Prisma.sql`EXISTS (SELECT 1 FROM chat.learner l WHERE l.family_id = f.id AND l.purged_at IS NULL AND ${nameMatch(Prisma.sql`l.name`, q)})`,
+           ...[phoneMatch(Prisma.sql`pf.phone`, q), emailMatch(Prisma.sql`pf.email`, q)].map((m) =>
+             m && Prisma.sql`EXISTS (SELECT 1 FROM chat.parent_file pf WHERE pf.contact_id = c.id AND ${m})`),
+         ])}
          AND ${familyInScopeSql(actor.actorId, scope, Prisma.sql`f.id`)}`;
   }
 

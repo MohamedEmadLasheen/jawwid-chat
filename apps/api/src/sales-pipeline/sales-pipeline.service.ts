@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { foldedIds } from '../search/search-query';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
@@ -212,7 +213,7 @@ export class SalesPipelineService {
     const now = new Date();
 
     const prospects = await this.prisma.trialProspect.findMany({
-      where: { organizationId: c.organizationId, ...ownScope(c) },
+      where: { organizationId: c.organizationId, ...ownScope(c), ...(filter.q ? { id: { in: await foldedIds(this.prisma, 'trial_prospect', c.organizationId, filter.q) } } : {}) },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: PIPELINE_SCAN_LIMIT,
       select: {

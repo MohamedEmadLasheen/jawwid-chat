@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { foldedIds } from '../search/search-query';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type AppreciationCertificate, type AppreciationCertificateFile, type Conversation } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -235,7 +236,7 @@ export class CertificateService {
       and.push({ state: { in: [...states] } });
     }
     const q = typeof query.q === 'string' ? query.q.trim().slice(0, 80) : '';
-    if (q) and.push({ OR: [{ printedName: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }] });
+    if (q) and.push({ id: { in: await foldedIds(this.prisma, 'appreciation_certificate', ctx.actor.organizationId ?? '', q) } });
     and.push({ OR: await this.scopePredicate(ctx) });
 
     // Oldest first while waiting (a queue), newest first once done.
@@ -344,8 +345,9 @@ export class CertificateService {
     const org = ctx.actor.organizationId ?? '';
     if (category === CertificateCategory.STUDENT) {
       const reached = await this.reachedLearners(ctx.actor);
+      const learnerIds = q ? new Set(await foldedIds(this.prisma, 'learner', org, q)) : null;
       const learners = await this.prisma.learner.findMany({
-        where: { organizationId: org, id: { in: [...reached] }, ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) },
+        where: { organizationId: org, id: { in: learnerIds ? [...reached].filter((x) => learnerIds.has(x)) : [...reached] } },
         select: { id: true, name: true, teacherId: true },
         orderBy: { name: 'asc' },
         take: 50,
@@ -355,7 +357,7 @@ export class CertificateService {
     }
     const scope = await this.supervision.teacherScope.scopeOf(ctx.actor);
     const teachers = await this.prisma.teacher.findMany({
-      where: { organizationId: org, isActive: true, leftAt: null, ...(scope.all ? {} : { id: { in: [...scope.teacherIds] } }), ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) },
+      where: { organizationId: org, isActive: true, leftAt: null, ...(scope.all ? {} : { id: { in: [...scope.teacherIds] } }), ...(q ? { AND: [{ id: { in: await foldedIds(this.prisma, 'teacher', org, q) } }] } : {}) },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
       take: 50,

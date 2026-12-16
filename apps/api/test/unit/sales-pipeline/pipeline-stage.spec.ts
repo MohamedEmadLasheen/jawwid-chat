@@ -177,14 +177,14 @@ describe('follow-up and filters', () => {
     expect(followUpDue({ stage: 'lost', nextFollowUpOn: '2026-06-01' }, '2026-06-10')).toBe(false);
   });
 
-  it('filters by stage, by name (case-insensitive) and by due follow-up', () => {
+  it('filters by stage, and by due follow-up', () => {
     const row = { displayName: 'Layla Hassan', stage: 'contacted' as const, nextFollowUpOn: '2026-06-01' };
     const none = { stage: null, q: null, followUp: null } as const;
     expect(matchesFilter(row, none, '2026-06-10')).toBe(true);
     expect(matchesFilter(row, { ...none, stage: 'contacted' }, '2026-06-10')).toBe(true);
     expect(matchesFilter(row, { ...none, stage: 'new_lead' }, '2026-06-10')).toBe(false);
-    expect(matchesFilter(row, { ...none, q: 'layla' }, '2026-06-10')).toBe(true);
-    expect(matchesFilter(row, { ...none, q: 'omar' }, '2026-06-10')).toBe(false);
+    // the name filter (q) is applied by the query with the shared folding (foldedIds), not by this function
+    expect(matchesFilter(row, { ...none, q: 'omar' }, '2026-06-10')).toBe(true);
     expect(matchesFilter(row, { ...none, followUp: 'due' }, '2026-06-10')).toBe(true);
     expect(matchesFilter({ ...row, nextFollowUpOn: '2026-07-01' }, { ...none, followUp: 'due' }, '2026-06-10')).toBe(false);
   });

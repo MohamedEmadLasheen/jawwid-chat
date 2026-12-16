@@ -317,6 +317,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
             ref={inputRef}
             className="palette__input"
             type="text"
+            dir="auto"
             role="combobox"
             aria-expanded={flat.length > 0}
             aria-controls={listId}

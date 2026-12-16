@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { anyMatch, idMatch, nameMatch } from '../search/search-query';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -105,7 +106,7 @@ export class OccasionsService {
     const onlyOff = q.optedOut === 'true' || q.optedOut === true;
     const rows = await this.query(actor.organizationId!, {
       kind,
-      like: text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null,
+      text,
       onlyOff,
       limit: limit + 1,
       offset,
@@ -244,7 +245,7 @@ export class OccasionsService {
   /** One union over the four kinds, so a person is read the same way everywhere. */
   private query(
     org: string,
-    f: { kind?: OccasionKind | null; id?: string; like?: string | null; onlyOff?: boolean; limit: number; offset: number },
+    f: { kind?: OccasionKind | null; id?: string; text?: string; onlyOff?: boolean; limit: number; offset: number },
   ): Promise<Row[]> {
     return this.prisma.$queryRaw<Row[]>(Prisma.sql`
       WITH people AS (
@@ -283,7 +284,7 @@ export class OccasionsService {
        WHERE is_active
          ${f.kind ? Prisma.sql`AND kind = ${f.kind}` : Prisma.empty}
          ${f.id ? Prisma.sql`AND id = ${f.id}::uuid` : Prisma.empty}
-         ${f.like ? Prisma.sql`AND name ILIKE ${f.like}` : Prisma.empty}
+         AND ${anyMatch(f.text ?? '', (m) => [nameMatch(Prisma.sql`name`, m), idMatch(Prisma.sql`id`, m)])}
          ${f.onlyOff ? Prisma.sql`AND (coalesce(opted_out, false) OR coalesce(family_opted_out, false))` : Prisma.empty}
        ORDER BY kind, name, id
        LIMIT ${f.limit} OFFSET ${f.offset}`);

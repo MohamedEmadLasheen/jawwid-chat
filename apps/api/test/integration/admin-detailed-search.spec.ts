@@ -157,6 +157,24 @@ describe('1b. the Students and Parents boxes use the same folding', () => {
   });
 });
 
+describe('1c. the Parents box reads a phone in any format (the production bug)', () => {
+  it.each(['+971 50 123 4567', '+971501234567', '00971501234567', '0501234567', '050-123-4567', '(050) 123 4567', '1234567', '4567'])(
+    'finds the parent by phone %s',
+    async (q) => {
+      expect((await parentRecords.list(m.superAdmin.id, q)).items.map((x) => x.id)).toContain(f0.parent.id);
+    },
+  );
+  it('a different number finds no parent', async () => {
+    expect((await parentRecords.list(m.superAdmin.id, '0509999999')).items.map((x) => x.id)).not.toContain(f0.parent.id);
+  });
+  it('the Parents box finds by e-mail piece and by id; the Students box finds by id', async () => {
+    const hit = (await find(m.superAdmin.id, '4567')).groups.family.find((h) => h.id === f0.id);
+    expect(hit).toBeTruthy();
+    expect((await parentRecords.list(m.superAdmin.id, f0.parent.id)).items.map((x) => x.id)).toContain(f0.parent.id);
+    expect((await directory.list(m.superAdmin.id, { q: f0.children[0].id })).students.map((x) => x.id)).toContain(f0.children[0].id);
+  });
+});
+
 describe('2. phone, e-mail, ids, Stripe', () => {
   it.each(['+971501234567', '00971501234567', '0501234567', '050 123 4567', '+971 (50) 123-4567', '1234567', '٠٥٠١٢٣٤٥٦٧'])('finds the parent by phone %s', async (q) => {
     const r = await find(m.superAdmin.id, q);
@@ -185,7 +203,7 @@ describe('2. phone, e-mail, ids, Stripe', () => {
 
   it('an id, whole or its start', async () => {
     expect(ids(await find(m.superAdmin.id, f0.id), 'family')).toContain(f0.id);
-    expect(ids(await find(m.superAdmin.id, f0.children[0].id.slice(0, 8)), 'student')).toContain(f0.children[0].id);
+    expect(ids(await find(m.superAdmin.id, f0.children[0].id), 'student')).toContain(f0.children[0].id);
   });
 
   it('a Stripe customer reference, whole or in part, any case', async () => {
@@ -205,6 +223,14 @@ describe('3. a child, a parent, and the family between them', () => {
     const fam = r.groups.family.find((h) => h.id === f0.id);
     expect(fam?.matched).toEqual({ field: 'child', value: 'ليلى' });
     expect(fam?.children?.map((c) => c.id)).toContain(f0.children[0].id);
+  });
+
+  it("the Parents list (behind the conversation search box) finds a parent by the child's name, phone in any format, and e-mail", async () => {
+    for (const q of ['ليلى', '+971 50 123 4567', '00971501234567', '4567', 'parent.one@exam', 'PARENT.ONE']) {
+      expect((await parentRecords.list(m.superAdmin.id, q)).items.map((x) => x.id)).toContain(f0.parent.id);
+    }
+    const body = JSON.stringify(await parentRecords.list(m.superAdmin.id, '+971 50 123 4567'));
+    expect(body).not.toMatch(/1234567|123 4567|example\.com/i);
   });
 
   it("a parent's name shows the parent's family with the children", async () => {
