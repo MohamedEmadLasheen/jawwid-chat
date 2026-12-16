@@ -1,9 +1,10 @@
 import { useSearchParams } from 'react-router-dom'
-import { useI18n } from '@/core/i18n/I18nProvider'
+import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
 import { MonthPicker } from '@/features/teachers/MonthPicker'
 import { QueryBoundary } from '@/shared/components/States'
 import { cairoMonth, useTeacherFollowup } from './api'
-import { F, OUTCOME_LABEL, SECTION_LABEL, useCopy } from './copy'
+import type { Pair } from './copy'
+import { F, ITEM_LABEL, ITEM_STATUS, OUTCOME_LABEL, SECTION_LABEL, useCopy } from './copy'
 import { useCounts } from './useHours'
 import { ITEM_SECTIONS, OUTCOMES, type FollowupItem, type ItemSection, type OutcomeGroup, type TeacherFollowup } from './types'
 import '@/features/teacher-files/teacher-files.css'
@@ -52,6 +53,11 @@ export function FollowupTab({ teacherId }: { teacherId: string }) {
   )
 }
 
+const labelOf = (m: Record<string, Pair>, code: string, tx: (p: Pair) => string): string => {
+  const p = m[code]
+  return p ? tx(p) : code
+}
+
 function OutcomeCard({ outcome, group }: { outcome: (typeof OUTCOMES)[number]; group: OutcomeGroup }) {
   const tx = useCopy()
   const { hours, classes, minutesText } = useCounts()
@@ -85,7 +91,7 @@ function ItemsSection({ section, data }: { section: ItemSection; data: TeacherFo
     const t = new Date(d)
     return Number.isNaN(t.getTime())
       ? d
-      : new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }).format(t)
+      : new Intl.DateTimeFormat(LOCALE_TAG[locale], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }).format(t)
   }
   return (
     <section className="tf-section" aria-label={title}>
@@ -111,8 +117,8 @@ function ItemsSection({ section, data }: { section: ItemSection; data: TeacherFo
               {items.map((i) => (
                 <tr key={i.id}>
                   <td>{when(i.date)}</td>
-                  <td>{i.label}</td>
-                  <td>{i.status ?? ''}</td>
+                  <td>{labelOf(ITEM_LABEL, i.label, tx)}</td>
+                  <td>{i.status ? (labelOf(ITEM_STATUS, i.status, tx)) : ''}</td>
                   <td>{i.authorDeleted ? tx(F.deletedAccount) : (i.authorName ?? '')}</td>
                 </tr>
               ))}

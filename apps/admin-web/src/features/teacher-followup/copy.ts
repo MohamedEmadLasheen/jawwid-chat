@@ -9,6 +9,7 @@ export const F = {
   tabSummary: { ar: 'ملخص الشهر', en: 'Month summary' },
   tabFollowup: { ar: 'المتابعة', en: 'Follow-up' },
   month: { ar: 'الشهر', en: 'Month' },
+  hoursShort: { ar: '{n} س', en: '{n} h' },
   hoursNote: { ar: 'الساعات = المدة المجدولة (النهاية ناقص البداية)', en: 'Hours = scheduled length (end minus start)' },
   timezoneNote: { ar: 'بتوقيت القاهرة', en: 'Cairo time' },
   teacher: { ar: 'المعلم', en: 'Teacher' },
@@ -82,4 +83,27 @@ export const CLASSES: CountedNoun = {
 export const HOURS_LONG: CountedNoun = {
   en: { one: 'hour', other: 'hours' },
   ar: { one: 'ساعة واحدة', two: 'ساعتان', few: 'ساعات', many: 'ساعة' },
+}
+
+/** What a listed record is, by the server's stable code. An unknown code is shown as it is. */
+export const ITEM_LABEL: Record<string, Pair> = {
+  late: { ar: 'تأخير', en: 'Late' },
+  leave: { ar: 'إجازة', en: 'Leave' },
+  leave_unpaid: { ar: 'إجازة بدون أجر', en: 'Unpaid leave' },
+  complaint: { ar: 'شكوى', en: 'Complaint' },
+  praise_parent: { ar: 'ثناء من ولي أمر', en: 'Parent praise' },
+  testimonial: { ar: 'شهادة تقدير', en: 'Testimonial' },
+  certificate: { ar: 'شهادة شكر', en: 'Certificate' },
+  student_apology: { ar: 'اعتذار الطالب', en: 'Student apology' },
+  teacher_apology: { ar: 'اعتذار المعلم', en: 'Teacher apology' },
+}
+export const ITEM_STATUS: Record<string, Pair> = {
+  open: { ar: 'مفتوح', en: 'Open' },
+  received: { ar: 'مستلم', en: 'Received' },
+  warning: { ar: 'إنذار', en: 'Warning' },
+  deduction_1: { ar: 'خصم ١', en: 'Deduction 1' },
+  deduction_2: { ar: 'خصم ٢', en: 'Deduction 2' },
+  temporary_suspension: { ar: 'إيقاف مؤقت', en: 'Temporary suspension' },
+  permanent_suspension: { ar: 'إيقاف دائم', en: 'Permanent suspension' },
+  excused: { ar: 'معذور', en: 'Excused' },
 }

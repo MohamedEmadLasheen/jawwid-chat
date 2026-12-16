@@ -35,7 +35,13 @@ export function MonthSummaryPanel({ basePath, opensFile }: { basePath: string; o
   const [month, setMonth] = useState(cairoMonth)
   const q = useMonthSummary(month, true)
   const cell = (n: number) => number(n)
-  const completed = (t: { count: number; minutes: number }) => `${number(t.count)} · ${hoursFigure(t.minutes)}`
+  // Two lines (count, then hours) so right-to-left reading never swaps the two figures.
+  const completed = (t: { count: number; minutes: number }) => (
+    <span className="fu-tally">
+      <bdi>{number(t.count)}</bdi>
+      <bdi className="fu-tally__hours">{tx(F.hoursShort, { n: hoursFigure(t.minutes) })}</bdi>
+    </span>
+  )
   const rowCells = (r: MonthRow | MonthTotals) => (
     <>
       <td>{completed(r.completed)}</td>
@@ -57,7 +63,7 @@ export function MonthSummaryPanel({ basePath, opensFile }: { basePath: string; o
       </p>
       <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
         {q.data && (
-          <div className="table-wrap">
+          <div className="table-wrap fu-scroll">
             <table className="table" aria-label={tx(F.summaryLabel)}>
               <thead>
                 <tr>

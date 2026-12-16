@@ -172,10 +172,10 @@ describe('the Month summary tab', () => {
 
     const one = within(table).getByRole('link', { name: /Teacher One/ }).closest('tr')!
     // 4 completed lessons of 120 scheduled minutes = 2 hours.
-    expect(within(one).getAllByRole('cell').map((c) => c.textContent)).toEqual(['4 · 2', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
+    expect(within(one).getAllByRole('cell').map((c) => c.textContent)).toEqual(['42 h', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
     expect(within(table).getByText('Teacher Two')).toBeInTheDocument()
     const total = within(table).getByRole('rowheader', { name: 'Total' }).closest('tr')!
-    expect(within(total).getAllByRole('cell')[0]).toHaveTextContent('12 · 6')
+    expect(within(total).getAllByRole('cell')[0]).toHaveTextContent('126 h')
     expect(screen.getByText(/Hours = scheduled length \(end minus start\)/)).toBeInTheDocument()
   })
 
