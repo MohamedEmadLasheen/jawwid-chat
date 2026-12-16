@@ -92,7 +92,7 @@ describe('The navigation registry', () => {
       [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users' && k !== 'conversations'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
-    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
+    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/moderation'])
     const dashboard = destinations.find((d) => d.key === 'dashboard')!
     expect(entriesOf(dashboard).map((e) => e.key)).toEqual(['dashboard', 'tasks'])
     const finance = destinations.find((d) => d.key === 'finance')!
@@ -164,7 +164,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/moderation', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -186,7 +186,7 @@ describe('People & Organization', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     expect(people.groups.map((g) => [g.label?.en, g.entries.map((e) => e.key)])).toEqual([
       ['Staff & accounts', ['accounts']],
-      ['Teachers', ['teachers', 'teacher-attendance', 'moderation']],
+      ['Teachers', ['teachers', 'teacher-attendance']],
       ['Families', ['parents', 'students']],
       ['Organization', ['teams', 'occasions']],
     ])
@@ -474,9 +474,10 @@ describe('The desktop rail', () => {
     expect(items.map((el) => el.getAttribute('data-destination'))).toEqual([
       'conversations', 'dashboard', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'admin',
     ])
-    // Conversations is Chat alone now (a direct link), and it is where the super admin lands.
+    // Conversations is a menu now -- Chat and All conversations -- and it is
+    // where the super admin lands.
     await waitFor(() =>
-      expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page'),
+      expect(within(nav).getByRole('button', { name: 'Conversations' })).toHaveAttribute('aria-current', 'true'),
     )
     // Finance holds two pages, so it is a menu; the Dashboard holds the Dashboard and Tasks.
     expect(within(nav).getByRole('button', { name: 'Finance' })).toHaveAttribute('aria-expanded', 'false')
@@ -517,7 +518,6 @@ describe('The desktop rail', () => {
     for (const name of [
       'Teachers', // PD-10, then the teachers' pages: files,
       'Attendance & complaints', // PD-52 (Grants & testimonials and credential review are tabs of it and of the teacher's file)
-      'Reports', // PD-57: the moderation queue, right after it (owner, 2026-12-16)
       'Parents', // PD-17: the families,
       'Students', // PD-60: and their children,
       'Organization', // PD-8: and the structure,
@@ -689,8 +689,9 @@ describe('The drawer, below desktop width', () => {
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/chat', locale: 'ar' })
     const nav = await screen.findByRole('navigation', { name: 'بوابة الإدارة' })
     expect(document.documentElement.dir).toBe('rtl')
-    expect(within(nav).getByRole('link', { name: 'الدردشة' })).toHaveAttribute('href', '/chat')
-    expect(within(nav).queryByRole('link', { name: 'كل المحادثات' })).not.toBeInTheDocument()
+    const conversations = within(nav).getByRole('group', { name: 'المحادثات' })
+    expect(within(conversations).getByRole('link', { name: 'الدردشة' })).toHaveAttribute('href', '/chat')
+    expect(within(conversations).queryByRole('link', { name: 'كل المحادثات' })).not.toBeInTheDocument()
     expect(within(nav).getByRole('group', { name: 'الأشخاص والهيكل التنظيمي' })).toBeInTheDocument()
     const dashboard = within(nav).getByRole('group', { name: 'لوحة المتابعة' })
     expect(within(dashboard).getByRole('link', { name: 'لوحة المتابعة' })).toBeInTheDocument()
@@ -723,13 +724,10 @@ describe('The drawer, below desktop width', () => {
 })
 
 describe('The old All conversations page (owner, 2026-12-16: Chat is the one conversations page)', () => {
-  it('is in no menu: the super admin\'s Conversations holds Chat alone, and Reports sits in People right after Attendance & complaints', () => {
+  it('is in no menu: the super admin\'s Conversations group holds Chat and Reports only', () => {
     const conversations = destinationsFor('super_admin').find((d) => d.key === 'conversations')!
-    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
+    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/moderation'])
     expect(entriesOf(conversations).map((e) => e.path)).not.toContain('/admin/conversations')
-    const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
-    const keys = entriesOf(people).map((e) => e.key)
-    expect(keys[keys.indexOf('teacher-attendance') + 1]).toBe('moderation')
   })
 
   it('an old link opens the same conversation in Chat; the waiting filter opens Chat\'s waiting view; a bare link opens Chat', async () => {

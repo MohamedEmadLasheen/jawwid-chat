@@ -122,8 +122,7 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
 /** Operator areas. `settings` has no page, so it has no place (as before). */
 export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   chat: 'conversations',
-  // Reports (البلاغات) sit in People, beside Attendance & complaints (owner, 2026-12-16).
-  moderation: 'people',
+  moderation: 'conversations',
   dashboard: 'dashboard',
   tasks: 'dashboard',
   organization: 'people',
@@ -284,7 +283,7 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
   // PD-57: the moderation queue.
-  { area: 'moderation', destination: 'people' },
+  { area: 'moderation', destination: 'conversations' },
   // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
   { area: 'occasions', destination: 'people' },
   // Phase 3: Money in, on the server's word (GET /money-in/access).
@@ -373,7 +372,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance', 'moderation'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
 ]
