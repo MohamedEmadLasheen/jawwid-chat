@@ -51,6 +51,7 @@ import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
 import { TeacherProfilesPage } from '@/features/teacher-profiles/TeacherProfilesPage'
+import { TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { StaffAccountsPage } from '@/features/staff-accounts/StaffAccountsPage'
 import { RolesPage } from '@/features/staff-accounts/RolesPage'
@@ -208,6 +209,8 @@ export function AppRoutes() {
           path="/accounts/roles"
           element={<Area area="accounts"><RequirePermission any={ROLE_PAGE_KEYS}><RolesPage /></RequirePermission></Area>}
         />
+        {/* The Teacher File's Pay tab, moved under Accounts; the file's own flags and the server decide every figure. */}
+        <Route path="/accounts/teacher-pay" element={<Area area="accounts"><TeacherPayPage /></Area>} />
         {/* PD-21: a support session (acting as a parent or teacher); the token lives in memory only. */}
         <Route path="/support/:impersonationId" element={<Area area="accounts"><SupportSessionPage /></Area>} />
         {/*

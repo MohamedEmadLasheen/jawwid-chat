@@ -1,6 +1,6 @@
 import { EraseTeacherButton } from './EraseTeacher'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { STEPS, countLabel } from '@/core/i18n/counts'
 import { Badge } from '@/shared/components/Badge'
@@ -20,7 +20,7 @@ import { AddEntryDialog, EditPersonalDialog, type EntryIntent } from './TeacherF
 import { ComplaintItem, UpholdDialog } from './Complaint'
 import { SupervisionTimeline } from './SupervisionTimeline'
 import { EvaluationsSection } from './Evaluations'
-import { EmploymentSection, FinancialSummarySection, HistorySection, usePayroll } from './Payroll'
+import { EmploymentSection, usePayroll } from './Payroll'
 import { MonthlyKpis, TeacherScheduleSection, currentMonth, teacherAreaLinks, type TeacherWorkLinks } from './TeacherWork'
 import { ShiftSection } from '@/features/schedule/ShiftSection'
 import './teacher-files.css'
@@ -34,8 +34,12 @@ import { DeletionRequestBanner } from './DeletionRequest'
 import { ChangeSignInButton } from './ChangeSignIn'
 import { By } from './Byline'
 import { LessonReports } from './LessonReports'
+import { useFollowupAccess } from '@/features/teacher-followup/api'
+import { F } from '@/features/teacher-followup/copy'
+import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
+import { teacherPayPath } from '@/features/teacher-followup/paths'
 
-const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'pay', 'leave', 'evaluations', 'records']
+const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'leave', 'evaluations', 'records']
 
 /**
  * PD-10: one teacher's file, as a record. The masthead says who this is, what
@@ -73,8 +77,11 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
   const [editing, setEditing] = useState(false)
   const [intent, setIntent] = useState<EntryIntent | null>(null)
   const [params, setParams] = useSearchParams()
+  const followup = useFollowupAccess()
+  // The Follow-up tab exists only while the flag is on; off, the file is as it was.
+  const tabs = FILE_TABS.filter((t) => t !== 'followup' || followup.enabled)
   const asked = params.get('tab') as FileTab | null
-  const tab: FileTab = asked && FILE_TABS.includes(asked) ? asked : 'overview'
+  const tab: FileTab = asked && tabs.includes(asked) ? asked : 'overview'
   const setTab = (next: FileTab) => {
     const p = new URLSearchParams(params)
     if (next === 'overview') p.delete('tab')
@@ -89,7 +96,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
     overview: tx(T.tabOverview),
     students: tx(T.tabStudents),
     schedule: tx(T.schedule),
-    pay: tx(T.tabPay),
+    followup: tx(F.tabFollowup),
     leave: tx(T.tabLeave),
     evaluations: tx(T.tabEvaluations),
     records: tx(T.tabRecords),
@@ -116,11 +123,14 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
       ]
     : []
   const openComplaints = data.supervision.complaints.filter((c) => (c.status ?? (c.resolution ? 'resolved' : 'open')) === 'open').length
-  const tabOptions = FILE_TABS.map((t) => ({
+  const tabOptions = tabs.map((t) => ({
     value: t,
     label: label[t],
     count: t === 'students' && data.assignedStudents.length > 0 ? data.assignedStudents.length : t === 'records' && openComplaints > 0 ? openComplaints : undefined,
   }))
+
+  // The Pay tab moved to Accounts > Teacher pay: an old link lands on the same teacher there.
+  if (params.get('tab') === 'pay') return <Navigate to={teacherPayPath(data.teacher.id)} replace />
 
   return (
     <div className="page tf-record">
@@ -222,14 +232,7 @@ function FileSections({
           <ShiftSection teacherId={file.teacher.id} />
         </>
       )}
-      {tab === 'pay' && (
-        <>
-          {/* PD-18: the super admin and the Teachers manager (PD-43); the server re-checks every route. */}
-          <FinancialSummarySection payroll={payroll} />
-          <HistorySection kind="bonus" file={file} payroll={payroll} />
-          <HistorySection kind="deduction" file={file} payroll={payroll} />
-        </>
-      )}
+      {tab === 'followup' && <FollowupTab teacherId={file.teacher.id} />}
       {tab === 'leave' && (
         <>
           {/* PD-12: the manager (and super admin) edit the record; the same two set the allowance. */}
