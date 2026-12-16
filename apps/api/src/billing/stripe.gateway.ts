@@ -141,6 +141,25 @@ export interface StripeGateway {
   paymentIntentSystem(paymentIntentId: string): Promise<string | null>;
   /** Every refund of a payment intent, newest first (all pages). */
   listRefunds(paymentIntentId: string): Promise<RefundFacts[]>;
+  /** PD-75 phase 3: what Stripe kept on a charge (its fee) and why it was billed (a subscription's first charge or a renewal). */
+  chargeFacts(chargeId: string): Promise<ChargeFacts>;
+}
+
+/** PD-75 phase 3: a charge's fee and the invoice's reason, read from Stripe (never stored beyond these four facts). */
+export interface ChargeFacts {
+  feeMinor: number | null;
+  feeCurrency: string | null;
+  /** subscription_create | subscription_cycle | ... ; null for a one-off charge. */
+  billingReason: string | null;
+  /** 1, 3, 6 or 12 when the invoice's price recurs that many months; else null. */
+  planMonths: number | null;
+}
+
+/** Months a recurring price covers, from Stripe's interval; null for anything Chat has no plan for. */
+export function planMonthsOf(interval: string | null | undefined, count: number | null | undefined): number | null {
+  const n = Number(count ?? 1);
+  const months = interval === 'month' ? n : interval === 'year' ? n * 12 : NaN;
+  return [1, 3, 6, 12].includes(months) ? months : null;
 }
 
 export class StripeSdkGateway implements StripeGateway {
@@ -191,6 +210,21 @@ export class StripeSdkGateway implements StripeGateway {
   async paymentIntentSystem(paymentIntentId: string): Promise<string | null> {
     const pi = await this.requireClient().paymentIntents.retrieve(paymentIntentId);
     return pi.metadata?.system ?? null;
+  }
+
+  async chargeFacts(chargeId: string): Promise<ChargeFacts> {
+    const charge = await this.requireClient().charges.retrieve(chargeId, { expand: ['balance_transaction', 'invoice'] });
+    const bt = typeof charge.balance_transaction === 'object' && charge.balance_transaction ? charge.balance_transaction : null;
+    // The invoice's shape moved between API versions; read what is there and nothing else.
+    const invoice = (typeof (charge as unknown as { invoice?: unknown }).invoice === 'object' ? (charge as unknown as { invoice: Record<string, any> | null }).invoice : null);
+    const line = invoice?.lines?.data?.[0] ?? null;
+    const recurring = line?.price?.recurring ?? line?.pricing?.price_details?.recurring ?? line?.plan ?? null;
+    return {
+      feeMinor: bt ? bt.fee : null,
+      feeCurrency: bt ? bt.currency.toUpperCase() : null,
+      billingReason: invoice?.billing_reason ?? null,
+      planMonths: recurring ? planMonthsOf(recurring.interval, recurring.interval_count) : null,
+    };
   }
 
   async listRefunds(paymentIntentId: string): Promise<RefundFacts[]> {

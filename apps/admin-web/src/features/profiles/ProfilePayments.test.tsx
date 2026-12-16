@@ -533,20 +533,23 @@ describe('PD-27 on the Parent Profile', () => {
     expect(within(requests).queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
   })
 
-  it('Record a payment: cash by default; towards a request prefills its remaining amount', async () => {
+  it('Record a payment: bank transfer by default, cash is not offered; towards a request prefills its remaining amount', async () => {
     serve(billing())
     on('POST', /\/families\/f-1\/payments$/, () => json(billing()))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
     await userEvent.click(await screen.findByRole('button', { name: 'Record a payment' }))
     const dialog = screen.getByRole('dialog', { name: 'Record a payment' })
-    expect(within(dialog).getByLabelText('Method')).toHaveAttribute('data-value', 'cash')
+    expect(within(dialog).getByLabelText('Method')).toHaveAttribute('data-value', 'bank_transfer')
+    await userEvent.click(within(dialog).getByLabelText('Method'))
+    expect(within(screen.getAllByRole('listbox').at(-1)!).queryByRole('option', { name: 'Cash' })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
     await chooseOption(userEvent, within(dialog).getByLabelText('Towards'), 'r:r-1')
     expect(within(dialog).getByLabelText('Amount')).toHaveValue('1200.00')
     await userEvent.type(within(dialog).getByLabelText('Reference'), 'RB-77')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record' }))
     await waitFor(() => expect(calls('POST', /\/families\/f-1\/payments$/)).toHaveLength(1))
     expect(bodyOf(calls('POST', /\/families\/f-1\/payments$/)[0])).toEqual({
-      method: 'cash',
+      method: 'bank_transfer',
       amountMinor: 120000,
       paidOn: '2026-10-22',
       requestId: 'r-1',

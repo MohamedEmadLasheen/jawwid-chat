@@ -48,7 +48,7 @@ export class PaymentsController {
     return this.payments.cancelRequest(actorId, id, body ?? {});
   }
 
-  /** { method: cash | bank_transfer, amountMinor, paidOn, requestId? | instalmentId?, learnerId?, reference? } */
+  /** { method: bank_transfer, amountMinor, paidOn, requestId? | instalmentId?, learnerId?, reference? } */
   @Requires('billing.record')
   @Post('families/:id/payments')
   recordManual(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

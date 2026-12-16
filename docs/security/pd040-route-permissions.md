@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-674 routes.
+683 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -430,6 +430,15 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/moderation/reports/:id/attachments/:index/url` | moderation.view | `moderation/moderation.controller.ts#ModerationController.attachmentUrl` |
 | POST | `/api/v1/moderation/reports/:id/resolve` | moderation.act | `moderation/moderation.controller.ts#ModerationController.resolve` |
 | POST | `/api/v1/moderation/reports/:id/take` | moderation.act | `moderation/moderation.controller.ts#ModerationController.take` |
+| GET | `/api/v1/money-in` | org.view | `money-in/money-in.controller.ts#MoneyInController.list` |
+| POST | `/api/v1/money-in/:source/:id/tag` | org.view | `money-in/money-in.controller.ts#MoneyInController.tag` |
+| GET | `/api/v1/money-in/access` | org.view | `money-in/money-in.controller.ts#MoneyInController.access` |
+| PUT | `/api/v1/money-in/bands` | org.view | `money-in/money-in.controller.ts#MoneyInController.bands` |
+| GET | `/api/v1/money-in/customer-breakdown` | org.view | `money-in/money-in.controller.ts#MoneyInController.breakdown` |
+| GET | `/api/v1/money-in/families` | org.view | `money-in/money-in.controller.ts#MoneyInController.families` |
+| GET | `/api/v1/money-in/unmatched` | org.view | `money-in/money-in.controller.ts#MoneyInController.unmatched` |
+| POST | `/api/v1/money-in/unmatched/:id/ignore` | org.view | `money-in/money-in.controller.ts#MoneyInController.ignore` |
+| POST | `/api/v1/money-in/unmatched/:id/match` | org.view | `money-in/money-in.controller.ts#MoneyInController.match` |
 | POST | `/api/v1/notifications/:id/delivered` | self-service | `communication/api/notification.controller.ts#NotificationController.delivered` |
 | POST | `/api/v1/notifications/:id/opened` | self-service | `communication/api/notification.controller.ts#NotificationController.opened` |
 | POST | `/api/v1/notifications/call-ring-reports` | self-service | `communication/api/notification.controller.ts#NotificationController.ringReport` |

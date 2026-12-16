@@ -501,7 +501,7 @@ describe('PD-30 over HTTP', () => {
     const page = await (await fetch(renewal.json.request.link.replace(/^.*\/api\/v1/, base) + '?lang=en')).text();
     expect(page).toContain('1 month — 8 lessons');
     const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 80000, paidOn: today(), requestId: renewal.json.request.id,
+      method: 'bank_transfer', amountMinor: 80000, paidOn: today(), requestId: renewal.json.request.id,
     });
     expect(paid.status).toBe(201);
     expect(await access(child.id)).toMatchObject({ state: 'open', balance: 6, reasons: [] });
@@ -573,7 +573,7 @@ describe('PD-30 over HTTP', () => {
     expect(await access(child.id)).toMatchObject({ state: 'locked', reasons: ['overdue'] });
 
     // Paying the instalment unlocks at once.
-    expect((await http(m.operationsManager.subject, 'POST', `/instalments/${due.id}/payment`, { paidOn: today(), method: 'cash' })).status).toBe(201);
+    expect((await http(m.operationsManager.subject, 'POST', `/instalments/${due.id}/payment`, { paidOn: today(), method: 'bank_transfer' })).status).toBe(201);
     expect(await access(child.id)).toMatchObject({ state: 'open', reasons: [] });
     expect((await book(child.id, 5)).status).toBe(201);
   });
@@ -623,7 +623,7 @@ describe('PD-30 over HTTP', () => {
 
     const [, paid] = await Promise.all([
       effects.sweep(),
-      http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' }),
+      http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' }),
       effects.sweep(),
       effects.applyEvents(),
     ]);
@@ -690,7 +690,7 @@ describe('PD-30 over HTTP', () => {
     expect(slotsHeld.find((x: any) => x.start === '21:00')?.nextStartsAt ?? null).toBeNull();
 
     // Paid: released and materialized again -- the new time's lessons appear, one per slot and start.
-    await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' });
+    await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' });
     await effects.sweep();
     await scheduling.materialize();
     await effects.sweep();
@@ -723,7 +723,7 @@ describe('PD-30 over HTTP', () => {
       expect((await http(parent.subject, 'GET', `/conversations/${groupId}`)).json.paymentLock).toBeNull();
       expect((await http(parent.subject, 'GET', '/me/billing')).json.subscriptions.find((s: any) => s.child.id === child.id).state).toBe('locked');
       expect((await book(child.id, 3)).status).toBe(201);
-      await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' });
+      await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' });
       await effects.sweep();
       expect(await cards(groupId, 'subscription_unlocked')).toHaveLength(0);
     } finally {
@@ -769,7 +769,7 @@ describe('PD-30 over HTTP', () => {
     const req = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payment-requests`, {
       purpose: 'renewal', label: 'Renewal', amountMinor: 1000, learnerId: child.id, lessonsIncluded: 8,
     });
-    await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1000, paidOn: today(), requestId: req.json.request.id });
+    await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1000, paidOn: today(), requestId: req.json.request.id });
     const credit = await g.prisma.learnerSubscription.findFirstOrThrow({ where: { requestId: req.json.request.id } });
     // Staff void the credit (not the payment): the request stays paid.
     expect((await http(m.salesManager.subject, 'POST', `/subscriptions/${credit.id}/void`, { reason: 'Credited to the sibling instead' })).status).toBe(201);

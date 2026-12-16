@@ -11,6 +11,7 @@ import { ReminderService } from '../communication/notifications/reminder.service
 import { NotificationPipeline } from '../communication/notifications/notification-pipeline.service';
 import { GENERIC_PUSH_TEMPLATE, lockScreenTemplate } from './lock-screen-push';
 import { formatMajor } from './money';
+import { StripeChargeIntake } from './stripe-charge-intake.service';
 import { dateOnly, day } from './validate';
 
 type Tx = Prisma.TransactionClient;
@@ -141,6 +142,8 @@ export class PaymentLedger {
     @Optional() private readonly reminders?: ReminderService,
     // Lock-screen names (lock-screen-push.ts). Without it every push is the generic one.
     @Optional() private readonly pipeline?: NotificationPipeline,
+    // PD-75 phase 3: a recorded payment is posted to the books (when they have started and the feature is on).
+    @Optional() private readonly moneyIn?: StripeChargeIntake,
   ) {}
 
   /** 32 random bytes, base64url: 43 characters, the whole capability of a link. */
@@ -539,6 +542,7 @@ export class PaymentLedger {
   /** "We received your payment" to every active parent of the family; and stop the instalment's reminders. */
   async afterRecorded(recorded: RecordedPayment): Promise<void> {
     const { payment, invoice, settledInstalmentId } = recorded;
+    await this.moneyIn?.postPending();
     if (recorded.overpayment) await this.notifyOverpayment(payment, invoice, recorded.overpayment);
     try {
       if (settledInstalmentId) await this.reminders?.cancelForSubject(settledInstalmentId);

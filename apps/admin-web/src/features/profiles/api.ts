@@ -74,7 +74,7 @@ export type ParentUpdate = Partial<{
 /** A family's usual method (PD-17). What a payment actually used is PD-27's wider set. */
 export type PaymentMethod = 'invoice' | 'bank_transfer'
 /** POST /instalments/:id/payment: the whole remaining amount, by one of these. */
-export type InstalmentPaymentMethod = 'invoice' | 'bank_transfer' | 'cash'
+export type InstalmentPaymentMethod = 'invoice' | 'bank_transfer'
 export type TimelineStatus = 'overdue' | 'due' | 'upcoming' | 'paid' | 'voided'
 
 export interface TimelineInstalment {
@@ -176,7 +176,7 @@ export interface NewPaymentRequest {
 }
 
 export interface NewFamilyPayment {
-  method: 'cash' | 'bank_transfer'
+  method: 'bank_transfer'
   amountMinor: number
   paidOn: string
   requestId?: string
