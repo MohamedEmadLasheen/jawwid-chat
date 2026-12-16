@@ -223,7 +223,9 @@ describe('the lesson lists show real lessons only (production bug, 2026-12-16: m
     return g.prisma.lesson.create({
       data: {
         organizationId: orgId, learnerId, teacherId: learner.teacherId as string, kind: 'regular',
-        startsAt, endsAt: new Date(startsAt.getTime() + 30 * MIN), createdByKind: 'system', ...extra,
+        startsAt, endsAt: new Date(startsAt.getTime() + 30 * MIN),
+        // The database lets only a slot make "system" lessons; a lone lesson is a staff one.
+        ...(extra.scheduleSlotId ? { createdByKind: 'system' } : { createdByKind: 'staff', createdBy: tsup().id }), ...extra,
       },
     });
   }
