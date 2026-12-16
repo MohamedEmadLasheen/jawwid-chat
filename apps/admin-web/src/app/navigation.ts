@@ -137,6 +137,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   occasions: 'people',
   'money-in': 'finance',
   expenses: 'finance',
+  'month-result': 'finance',
   payroll: 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
@@ -190,6 +191,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   occasions: '/occasions',
   'money-in': '/money-in',
   expenses: '/expenses',
+  'month-result': '/month-result',
   payroll: '/payroll',
 }
 
@@ -224,6 +226,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   occasions: 'grants',
   'money-in': 'payments',
   expenses: 'payments',
+  'month-result': 'payments',
   payroll: 'payments',
 }
 
@@ -290,6 +293,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'money-in', destination: 'finance' },
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
   { area: 'expenses', destination: 'finance' },
+  // Phase 5: Month result, on the server's word (GET /month-result/access).
+  { area: 'month-result', destination: 'finance' },
   // Teacher pay is finance, not login accounts: Payroll (المرتبات), first tab Teacher pay, then its settings.
   { area: 'payroll', destination: 'finance' },
 ]
@@ -331,6 +336,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     // Offered only when the server confirms it (Money in).
     if (e.area === 'money-in' && access.moneyIn !== true) continue
     if (e.area === 'expenses' && access.moneyOut !== true) continue
+    if (e.area === 'month-result' && access.monthResult !== true) continue
     const entry: NavEntry = {
       key: e.area,
       path: AREA_PATH[e.area],

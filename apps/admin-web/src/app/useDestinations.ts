@@ -8,6 +8,7 @@ import { useCertificateAccess } from '@/features/certificates/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
 import { useMoneyInAccess } from '@/features/money-in/hooks'
 import { useMoneyOutAccess } from '@/features/money-out/hooks'
+import { useMonthResultAccess } from '@/features/month-result/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
@@ -48,12 +49,15 @@ export function useDestinations(): Destination[] {
   // Phase 4: Expenses -- shown only when GET /money-out/access says enabled.
   const moneyOutAccess = useMoneyOutAccess(staff !== null)
   const moneyOut = moneyOutAccess.data?.enabled === true
+  // Phase 5: Month result -- shown only when GET /month-result/access says enabled.
+  const monthResultAccess = useMonthResultAccess(staff !== null)
+  const monthResult = monthResultAccess.data?.enabled === true
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult],
   )
 }
 
