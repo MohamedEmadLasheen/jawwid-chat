@@ -332,7 +332,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: jawwid_chat_test
@@ -351,7 +351,7 @@ jobs:
       # suite at a shared port -- which is how this hang stayed invisible, since
       # it passed locally against an unrelated container listening on 6410.
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ['6410:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s
@@ -449,7 +449,7 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: jawwid_chat_test
@@ -468,7 +468,7 @@ jobs:
       # suite at a shared port -- which is how this hang stayed invisible, since
       # it passed locally against an unrelated container listening on 6410.
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ['6410:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s
@@ -671,7 +671,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: jawwid_chat_e2e
@@ -680,7 +680,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s

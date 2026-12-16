@@ -16,7 +16,7 @@
 # shipping another means the runtime differences are discovered in production.
 
 # ---------------------------------------------------------------- deps
-FROM node:24.18.0-bookworm-slim AS deps
+FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # npm ci, not npm install: fails loudly if the lockfile and manifest disagree,
@@ -24,7 +24,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 
 # ---------------------------------------------------------------- build
-FROM node:24.18.0-bookworm-slim AS build
+FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS build
 WORKDIR /app
 ENV NODE_ENV=development
 COPY --from=deps /app/node_modules ./node_modules
@@ -36,7 +36,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # ---------------------------------------------------------------- runtime deps
-FROM node:24.18.0-bookworm-slim AS prod-deps
+FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS prod-deps
 # `prisma generate` picks the query engine by the OpenSSL it finds, and the
 # slim base has none: without this it falls back to the openssl-1.1.x engine,
 # while the runtime below has OpenSSL 3 (ca-certificates depends on it), and
@@ -51,7 +51,7 @@ COPY prisma ./prisma
 RUN npm ci --omit=dev && npx prisma generate && npm cache clean --force
 
 # ---------------------------------------------------------------- runtime
-FROM node:24.18.0-bookworm-slim AS runtime
+FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS runtime
 # tini reaps zombies and forwards SIGTERM, which is what makes the graceful
 # shutdown in docs/infrastructure/production-runbook.md actually happen. Without
 # a real init, PID 1 ignores SIGTERM and the platform SIGKILLs us instead --
