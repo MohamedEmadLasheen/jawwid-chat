@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -39,7 +39,7 @@ export function BreakdownTab({ canManage }: { canManage: boolean }) {
                 ? tx(M.breakdownEmpty)
                 : tx(M.breakdownTotal, { families: d.totalFamilies, usd: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(d.totalUsdMinor / 100) })}
             </p>
-            <BreakdownTable title={tx(M.byAmount)} rows={d.amount} label={(r, i) => bandLabels(d.bandsAed, d.amount.map((x) => x.key))[i] ?? r.key} pct={pct} />
+            <BreakdownTable title={tx(M.byAmount)} rows={d.amount} label={(r, i) => <bdi dir="ltr">{bandLabels(d.bandsAed, d.amount.map((x) => x.key))[i] ?? r.key}</bdi>} pct={pct} />
             <BreakdownTable title={tx(M.byPackage)} rows={d.packageLength} label={(r) => (PACKAGE_KEYS[r.key] ? tx(PACKAGE_KEYS[r.key]!) : r.key)} pct={pct} />
             <BreakdownTable title={tx(M.byChildren)} rows={d.children} label={(r) => (CHILDREN_KEYS[r.key] ? tx(CHILDREN_KEYS[r.key]!) : r.key)} pct={pct} />
           </>
@@ -50,7 +50,7 @@ export function BreakdownTab({ canManage }: { canManage: boolean }) {
   )
 }
 
-function BreakdownTable({ title, rows, label, pct }: { title: string; rows: BreakdownRow[]; label: (r: BreakdownRow, i: number) => string; pct: (n: number) => string }) {
+function BreakdownTable({ title, rows, label, pct }: { title: string; rows: BreakdownRow[]; label: (r: BreakdownRow, i: number) => ReactNode; pct: (n: number) => string }) {
   const tx = useCopy()
   return (
     <section className="mi-sheet mi-break" aria-label={title}>
@@ -67,7 +67,7 @@ function BreakdownTable({ title, rows, label, pct }: { title: string; rows: Brea
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.key} className="mi-row">
-              <th scope="row" className="mi-who" data-label={title}>
+              <th scope="row" className="mi-who">
                 {label(r, i)}
               </th>
               <td data-label={tx(M.families)}>{r.families}</td>

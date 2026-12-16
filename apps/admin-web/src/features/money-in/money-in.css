@@ -39,3 +39,6 @@
   .mi-table tfoot td, .mi-table tfoot th { display: block; padding: var(--space-3); }
   .mi-match__item { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 390px: every control is at least 44px tall in both languages (the English font made inputs 41px). */
+.mi-filters .input, .mi-filters select, .mi-filters .btn, .mi-match .input, .mi-row .btn { min-block-size: 44px; }
