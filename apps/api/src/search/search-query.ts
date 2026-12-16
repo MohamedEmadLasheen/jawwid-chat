@@ -151,16 +151,13 @@ const FOLDED_COLUMNS = {
  * Names only; a phone or an e-mail is never read here.
  */
 export async function foldedIds(
-  db: { $queryRaw: <T>(q: TemplateStringsArray | Prisma.Sql, ...v: unknown[]) => Prisma.PrismaPromise<T> },
+  db: { $queryRaw: <T>(q: TemplateStringsArray, ...v: unknown[]) => Prisma.PrismaPromise<T> },
   table: keyof typeof FOLDED_COLUMNS,
   orgId: string,
   text: string,
 ): Promise<string[]> {
-  const rows = await db.$queryRaw<Array<{ id: string }>>(
-    Prisma.sql`SELECT t.id::text AS id FROM ${Prisma.raw(`chat.${table}`)} t
-                WHERE t.organization_id = ${orgId}::uuid
-                  AND ${anyMatch(text, (q) => FOLDED_COLUMNS[table].map((c) => nameMatch(Prisma.raw(`t.${c}`), q)))}
-                LIMIT 2000`,
-  );
+  const where = anyMatch(text, (q) => FOLDED_COLUMNS[table].map((c) => nameMatch(Prisma.raw(`t.${c}`), q)));
+  const rows = await db.$queryRaw<Array<{ id: string }>>`SELECT t.id::text AS id FROM ${Prisma.raw(`chat.${table}`)} t
+                WHERE t.organization_id = ${orgId}::uuid AND ${where} LIMIT 2000`;
   return rows.map((r) => r.id);
 }

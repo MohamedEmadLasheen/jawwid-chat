@@ -89,3 +89,17 @@ describe('matchesQuery with a phone-looking query', () => {
     expect(matchesQuery('٢٠١٠٠', 'Parent', '+20 100-123-4567')).toBe(true)
   })
 })
+
+describe('a phone in any format (one rule with the server)', () => {
+  const stored = '0544716883'
+  it.each(['+971 54 471 6883', '+971544716883', '00971544716883', '054 471 6883', '(054) 471-6883', '4716883', '6883', '٠٥٤٤٧١٦٨٨٣'])('"%s" finds %s', (q) => {
+    expect(matchesQuery(q, 'Ahmed', stored)).toBe(true)
+  })
+  it('stored with the country code is found by the local number', () => {
+    expect(matchesQuery('0544716883', '+971 54 471 6883')).toBe(true)
+  })
+  it('a different number or a different last 7 digits does not', () => {
+    expect(matchesQuery('+971 54 471 6884', stored)).toBe(false)
+    expect(matchesQuery('0509999999', stored)).toBe(false)
+  })
+})
