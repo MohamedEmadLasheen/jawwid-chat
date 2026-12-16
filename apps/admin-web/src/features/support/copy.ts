@@ -29,7 +29,7 @@ export const S = {
   extend: { en: 'Extend the session', ar: 'تمديد الجلسة' },
   exit: { en: 'Exit', ar: 'خروج' },
   ended: { en: 'This support session has ended.', ar: 'انتهت جلسة الدعم هذه.' },
-  backToAccounts: { en: 'Back to Accounts', ar: 'العودة إلى الحسابات' },
+  backToAccounts: { en: 'Back to Access & permissions', ar: 'العودة إلى الدخول والصلاحيات' },
 
   tabsLabel: { en: "{name}'s account", ar: 'حساب {name}' },
   backToChats: { en: 'Back to the chats', ar: 'العودة إلى المحادثات' },

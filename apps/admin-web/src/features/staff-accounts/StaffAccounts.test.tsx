@@ -557,7 +557,7 @@ describe('PD-40: who is offered the Staff accounts page', () => {
     const plainManager = makeStaff({ id: 'm-3', name: 'Manager Three', role: 'manager', permissions: ['org.view'] })
     on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [], truncated: false }))
     const { unmount } = renderWithProviders(<AppRoutes />, { staff: plainManager, route: '/accounts' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Access & permissions' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Account pages' })).not.toBeInTheDocument()
     unmount()
 
