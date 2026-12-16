@@ -2,6 +2,8 @@ import { isGroup } from '@/features/chat/chatView'
 import { academyWallClockToIso, isoToAcademyWallClock } from '@/core/time/academyTime'
 import type { ChatConversation } from '@/features/chat/chatApi'
 import type { ChatCopy } from '@/features/chat/copy'
+import { isSuperAdmin } from '@/core/permissions/capabilities'
+import { adminSectionPath } from '@/features/admin/sections'
 import type { StaffRole } from '@/shared/types/domain'
 import type { AccountCallRow } from './api'
 
@@ -76,7 +78,8 @@ export function isJoinable(joinableFrom: string, joinableUntil: string, now: num
 }
 
 /** Where a conversation opens for this role: the operator workspace, or the portal's. */
-export function chatPathFor(_role: StaffRole | undefined, conversationId: string): string {
+export function chatPathFor(role: StaffRole | undefined, conversationId: string): string {
+  if (role && isSuperAdmin(role)) return `${adminSectionPath('conversations')}?c=${encodeURIComponent(conversationId)}`
   return `/chat/${encodeURIComponent(conversationId)}`
 }
 

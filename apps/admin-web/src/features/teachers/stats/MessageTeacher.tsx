@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
-import { canOpenArea } from '@/core/permissions/capabilities'
+import { canOpenArea, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { describeError } from '@/features/supervision/copy'
+import { adminSectionPath } from '@/features/admin/sections'
 import { useOpenSupervision } from '@/features/supervision/hooks'
 import { Icon } from '@/shared/components/Icon'
 import { TS } from '../copy'
@@ -34,7 +35,9 @@ export function MessageTeacher({
   if (!staff) return null
   const go = (conversationId: string) =>
     navigate(
-      canOpenArea(staff.role, 'chat')
+      isSuperAdmin(staff.role)
+        ? `${adminSectionPath('conversations')}?c=${encodeURIComponent(conversationId)}`
+        : canOpenArea(staff.role, 'chat')
           ? `/chat/${encodeURIComponent(conversationId)}`
           : '/',
     )

@@ -87,13 +87,13 @@ describe('The navigation registry', () => {
     // PD-16, now Sales), the Teachers' and Student schedules (Scheduling), Teacher credentials review, Escalations (PD-35 B5) and
     // Certificates (PD-41) (Needs action and Lesson audio have no entry), and
     // the two teacher-records pages (PD-52, their own group under People), and
-    // (Users, Team and All conversations are no entries now: tabs and a view of Accounts, and Chat.)
-    expect(keys).toHaveLength(32)
+    // (Users and Team are no entries now: tabs and a view of Accounts.)
+    expect(keys).toHaveLength(33)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users' && k !== 'conversations'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
-    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
+    expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations'])
     const dashboard = destinations.find((d) => d.key === 'dashboard')!
     expect(entriesOf(dashboard).map((e) => e.key)).toEqual(['dashboard', 'tasks'])
     const finance = destinations.find((d) => d.key === 'finance')!
@@ -321,7 +321,7 @@ describe('No URL was lost in the redesign', () => {
     redirected.unmount()
     // The older Supervision and Leave links keep redirecting to Attendance & complaints (PD-52).
     // They are covered by the PD-52 tests.
-    const admin = ['/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance']
+    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -329,7 +329,7 @@ describe('No URL was lost in the redesign', () => {
 describe('Landing and deep links', () => {
   it('"/" opens each role\'s conversations, and a department\'s tasks', async () => {
     const expected: [StaffRole, string][] = [
-      ['super_admin', '/chat'],
+      ['super_admin', '/admin/conversations'],
       ['manager', '/chat'],
       ['admin', '/chat'],
       ['coverage', '/chat'],
@@ -408,7 +408,7 @@ describe('The retired Coverage page', () => {
   })
 
   it('is not a route: /coverage falls to the unknown-path handling, like any other', async () => {
-    for (const [role, home] of [['manager', '/chat'], ['super_admin', '/chat']] as const) {
+    for (const [role, home] of [['manager', '/chat'], ['super_admin', '/admin/conversations']] as const) {
       vi.stubGlobal('fetch', routeFetch({}))
       const { unmount } = renderWithProviders(
         <>
@@ -437,7 +437,7 @@ describe('The retired Families page', () => {
   })
 
   it('is not a route: /families falls to the unknown-path handling, like any other', async () => {
-    for (const [role, home] of [['manager', '/chat'], ['super_admin', '/chat']] as const) {
+    for (const [role, home] of [['manager', '/chat'], ['super_admin', '/admin/conversations']] as const) {
       vi.stubGlobal('fetch', routeFetch({}))
       const { unmount } = renderWithProviders(
         <>
@@ -491,7 +491,7 @@ describe('The desktop rail', () => {
 
   it('opens Admin & Settings as a grouped menu; choosing a page goes there and closes it', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
     const nav = await screen.findByRole('navigation', { name: 'Admin Portal' })
     const more = within(nav).getByRole('button', { name: 'Admin & Settings' })
     await userEvent.click(more)
@@ -687,12 +687,12 @@ describe('The retired Inbox', () => {
 describe('The drawer, below desktop width', () => {
   it('lists every destination open, in Arabic and right to left', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard', locale: 'ar' })
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations', locale: 'ar' })
     const nav = await screen.findByRole('navigation', { name: 'بوابة الإدارة' })
     expect(document.documentElement.dir).toBe('rtl')
-    // Conversations is Chat alone (a direct link, no group); Reports are in People, next to Attendance.
-    expect(within(nav).queryByRole('link', { name: 'كل المحادثات' })).not.toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'الدردشة' })).toHaveAttribute('href', '/chat')
+    const conversations = within(nav).getByRole('group', { name: 'المحادثات' })
+    expect(within(conversations).getByRole('link', { name: 'كل المحادثات' })).toHaveAttribute('aria-current', 'page')
+    expect(within(conversations).getByRole('link', { name: 'الدردشة' })).toHaveAttribute('href', '/chat')
     expect(within(nav).getByRole('group', { name: 'الأشخاص والهيكل التنظيمي' })).toBeInTheDocument()
     const dashboard = within(nav).getByRole('group', { name: 'لوحة المتابعة' })
     expect(within(dashboard).getByRole('link', { name: 'لوحة المتابعة' })).toBeInTheDocument()
@@ -708,12 +708,12 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(32)
+    expect(within(nav).getAllByRole('link')).toHaveLength(33)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
     expect(document.documentElement.dir).toBe('ltr')
     const open = await screen.findByRole('button', { name: 'Open navigation' })
     await userEvent.click(open)
@@ -724,22 +724,53 @@ describe('The drawer, below desktop width', () => {
   })
 })
 
-describe('All conversations is Chat now', () => {
-  it('/admin/conversations lands in Chat; ?c= opens that conversation there, the waiting filter the waiting queue', async () => {
-    for (const [from, to] of [
-      ['/admin/conversations', '/chat'],
-      ['/admin/conversations?c=11111111-1111-4111-8111-111111111111', '/chat/11111111-1111-4111-8111-111111111111'],
-      ['/admin/conversations?state=waiting_on_jawwid', '/chat?view=waiting'],
-    ] as const) {
-      vi.stubGlobal('fetch', routeFetch({}))
-      const { unmount } = renderWithProviders(<><AppRoutes /><Where /></>, { staff: superAdmin, route: from })
-      await waitFor(() => expect(screen.getByTestId('where').textContent, from).toBe(to))
-      unmount()
-    }
+describe('Conversation tools live in the conversation workspace', () => {
+  const conversation = (id: string, type: string, name: string) => ({
+    id, type, state: 'open', title: null, familyId: 'f', familyName: name, liveMembers: 2,
+    lastActivityAt: new Date().toISOString(), createdAt: new Date().toISOString(), archivedAt: null,
+  })
+  const CONVERSATIONS = {
+    truncated: false,
+    conversations: [
+      conversation('c1', 'direct', 'Direct one'),
+      conversation('c2', 'direct', 'Direct two'),
+      conversation('c3', 'student_group', 'Student group one'),
+      conversation('c4', 'class_group', 'Class group one'),
+      conversation('c5', 'official', 'Announcements'),
+    ],
+  }
+  const names = () => [...document.querySelectorAll('.conv-row__name')].map((n) => n.textContent)
+
+  it('offers All, Direct, Groups and Official in the inbox, and no unread or favourites view', async () => {
+    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
+    renderWithProviders(
+      <>
+        <AppRoutes />
+        <Where />
+      </>,
+      { staff: superAdmin, route: '/admin/conversations' },
+    )
+    await screen.findByText('Direct one')
+    const list = document.getElementById('conversation-list')!
+    const views = within(list).getByRole('group', { name: 'Conversation type' })
+    expect(within(views).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All5', 'Direct2', 'Groups2', 'Official1',
+    ])
+    await userEvent.click(within(views).getByRole('button', { name: /Groups/ }))
+    expect(names()).toEqual(['Student group one', 'Class group one'])
+    expect(screen.getByTestId('where')).toHaveTextContent('type=groups')
+    // Neither exists in the admin API, so neither is offered.
+    expect(screen.queryByRole('button', { name: /unread|favou?rite/i })).not.toBeInTheDocument()
+    // And the navigation carries none of these filters.
+    expect(within(screen.getByRole('navigation')).queryByRole('button', { name: /Groups/ })).not.toBeInTheDocument()
   })
 
-  it('is no entry of Conversations, which is Chat alone (Reports are in People)', () => {
-    expect(entriesOf(destinationsFor('super_admin').find((d) => d.key === 'conversations')!).map((e) => e.path)).toEqual(['/chat'])
+  it('still honours an older link to a single group type', async () => {
+    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations?type=student_group' })
+    await screen.findByText('Student group one')
+    expect(screen.getByRole('button', { name: /Student group/, pressed: true })).toBeInTheDocument()
+    expect(names()).toEqual(['Student group one'])
   })
 })
 

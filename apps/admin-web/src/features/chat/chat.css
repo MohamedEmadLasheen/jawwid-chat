@@ -1,6 +1,6 @@
 /*
  * The conversation workspace (features/chat) and the super admin's read-only
- * view of it (the old All conversations page, now gone), on the design system
+ * view of it (features/admin/ConversationsView), on the design system
  * (core/theme/system.css, docs/design/admin-rationale.md).
  *
  * Built on the portal's conversation classes (.workspace, .conv-row, .bubble*,

@@ -68,15 +68,6 @@ import type { ReactElement } from 'react'
  * should not see still gets nothing, because every query behind the page is
  * authorised server-side.
  */
-/** The old read-only "All conversations": ?c=<id> opens that conversation in Chat, ?state=waiting_on_jawwid the waiting queue. */
-function ConversationsMoved() {
-  const { search } = useLocation()
-  const q = new URLSearchParams(search)
-  const id = q.get('c')
-  if (id) return <Navigate to={`/chat/${encodeURIComponent(id)}`} replace />
-  return <Navigate to={q.get('state') === 'waiting_on_jawwid' ? '/chat?view=waiting' : '/chat'} replace />
-}
-
 /** An address that moved: lands on the new one and keeps the old query (`?section=`, `?teacher=`, `?month=`). */
 function MovedTo({ to, search, section }: { to: string; search?: string; section?: string }) {
   const here = useLocation()
@@ -121,7 +112,7 @@ function SuperAdminOnly({ children }: { children: ReactElement }) {
  *  conversations. The Dashboard stays at its own URL, under More. */
 function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   const role = staff.role
-  if (isSuperAdmin(role)) return '/chat'
+  if (isSuperAdmin(role)) return adminSectionPath('conversations')
   // PD-40/PD-41: the Designer's whole Admin Web is the Certificates page. (A Pronunciation reviewer used to land
   // on Lesson audio, which is gone: they land here like any specialist.)
   if (role === 'specialist') return '/certificates'
@@ -242,8 +233,6 @@ export function AppRoutes() {
         {/* Users, folded in as the Directory tab (super admin; GET /admin/users is refused to anyone else). */}
         <Route path="/accounts/directory" element={<SuperAdminOnly><Area area="accounts"><DirectoryPage /></Area></SuperAdminOnly>} />
         <Route path="/admin/users" element={<MovedTo to="/accounts/directory" />} />
-        {/* All conversations is Chat now: the super admin's Chat lists every conversation of the organization. ?c= opens that conversation. */}
-        <Route path="/admin/conversations" element={<ConversationsMoved />} />
         {/* Teacher pay is finance, not login accounts: Finance > Payroll (المرتبات); the file's own flags and the server decide every figure. */}
         <Route path="/payroll" element={<Area area="payroll"><TeacherPayPage /></Area>} />
         <Route path="/payroll/settings" element={<Area area="payroll"><PayrollSettingsPage /></Area>} />
