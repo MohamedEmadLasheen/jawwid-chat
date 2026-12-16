@@ -11,7 +11,6 @@ import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
-import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
@@ -60,8 +59,6 @@ export function AdminSectionPage() {
       return <AnnouncementsPage />
     case 'teams':
       return <OrganizationPage />
-    case 'reports':
-      return <TeacherStatsPage />
     case 'teachers':
       return <TeacherFilesPage basePath={adminSectionPath('teachers')} />
     case 'instalments':

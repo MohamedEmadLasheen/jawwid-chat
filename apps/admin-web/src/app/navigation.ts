@@ -50,6 +50,8 @@ export interface NavEntry {
    * `/trials/new-students`): the link is current on its own page only.
    */
   exact?: boolean
+  /** Current on this exact address only, in the whole app's sense too: `/teachers/files` is not this page (it is Teachers). */
+  ownAddressOnly?: boolean
 }
 
 export interface NavEntryGroup {
@@ -112,7 +114,6 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
   calls: 'communication',
   notifications: 'communication',
   whatsapp: 'communication',
-  reports: 'admin',
   quality: 'admin',
   academy: 'admin',
   forms: 'admin',
@@ -373,6 +374,17 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
       inDevelopment: false,
     })
   }
+  // Teacher statistics: the operators' Teachers area already lists it (`/teachers`); the super admin's rail links the same page,
+  // under Teachers. It replaces the duplicate "Reports & analytics" section (`/admin/reports` redirects here).
+  out.get('people')?.[0]?.entries.push({
+    key: 'teacher-stats',
+    path: '/teachers',
+    icon: 'reports',
+    label: { text: { en: 'Statistics', ar: 'الإحصائيات' } },
+    inDevelopment: false,
+    exact: true,
+    ownAddressOnly: true,
+  })
   organizePeople(out)
   // A destination with one group needs no heading.
   for (const groups of out.values()) {
@@ -389,7 +401,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-stats', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
 ]
@@ -503,7 +515,7 @@ export function entryForPath(
     let length = -1
     for (const d of destinations) {
       for (const e of entriesOf(d)) {
-        if ((path === e.path || path.startsWith(`${e.path}/`)) && e.path.length > length) {
+        if ((path === e.path || (!e.ownAddressOnly && path.startsWith(`${e.path}/`))) && e.path.length > length) {
           found = { destination: d.key, entry: e.key }
           length = e.path.length
         }

@@ -42,8 +42,8 @@ afterEach(() => {
 })
 
 describe('hidden unfinished admin pages (flag off)', () => {
-  it('names exactly the unbuilt sections and Reports & analytics', () => {
-    expect([...HIDDEN].sort()).toEqual(['academy', 'approvals', 'audit', 'forms', 'integrations', 'quality', 'reports', 'whatsapp'])
+  it('names exactly the unbuilt sections', () => {
+    expect([...HIDDEN].sort()).toEqual(['academy', 'approvals', 'audit', 'forms', 'integrations', 'quality', 'whatsapp'])
   })
 
   it('leaves them, and the whole Admin & Settings section, out of the super admin\'s navigation', () => {
@@ -96,6 +96,19 @@ describe('hidden unfinished admin pages (flag off)', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(`${FINANCE_SETTINGS_PATH}?x=1`))
   })
 
+  it('redirects /admin/reports (the duplicate Reports & analytics) to the Teachers Statistics tab', async () => {
+    mockFetch()
+    renderWithProviders(<><AppRoutes /><Where /></>, { staff: superAdmin, route: '/admin/reports' })
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/teachers'))
+  })
+
+  it('lists Statistics under People > Teachers for the super admin, current on /teachers only', () => {
+    const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
+    const teachers = people.groups.find((g) => g.key === 'teachers')!
+    expect(teachers.entries.map((e) => e.path)).toEqual(['/admin/teachers', '/teachers', '/admin/teacher-attendance'])
+    expect(teachers.entries[1]!.label).toEqual({ text: { en: 'Statistics', ar: 'الإحصائيات' } })
+  })
+
   it('keeps Finance settings for the super admin only', async () => {
     mockFetch()
     renderWithProviders(<AppRoutes />, { staff: manager, route: FINANCE_SETTINGS_PATH })
@@ -106,7 +119,7 @@ describe('hidden unfinished admin pages (flag off)', () => {
     mockFetch()
     renderWithProviders(<SearchPalette onClose={() => {}} />, { staff: superAdmin, locale: 'en' })
     const input = screen.getByRole('combobox')
-    for (const name of ['Quality', 'Academy operations', 'Forms', 'Integrations', 'Approvals', 'Audit', 'WhatsApp', 'Reports & analytics']) {
+    for (const name of ['Quality', 'Academy operations', 'Forms', 'Integrations', 'Approvals', 'Audit', 'WhatsApp']) {
       await userEvent.clear(input)
       await userEvent.type(input, name)
       expect(within(screen.getByRole('dialog')).queryByText(new RegExp(name, 'i')), name).toBeNull()

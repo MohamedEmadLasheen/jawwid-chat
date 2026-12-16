@@ -252,6 +252,9 @@ function DetailBody({ detail: d }: { detail: TeacherDetail }) {
             </>
           )}
           <Metric label={tx(T.scheduled)} value={fmt.hours(d.workload.scheduledMinutes)} />
+          <Link className="ts-muted ts-fact__link" to="/schedule">
+            {tx(TS.hoursByTeacher)}
+          </Link>
         </Fact>
         {d.summary && (
           <Fact title={tx(TS.more)}>

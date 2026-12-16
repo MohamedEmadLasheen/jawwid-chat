@@ -74,13 +74,13 @@ afterEach(() => {
 })
 
 describe('The navigation registry', () => {
-  it('gives each of the twenty-one sections exactly one destination; the Admin & Settings section is hidden while the flag is off', () => {
+  it('gives each of the twenty sections exactly one destination; the Admin & Settings section is hidden while the flag is off', () => {
     const destinations = destinationsFor('super_admin')
     expect(destinations.map((d) => d.key)).toEqual([
       'conversations', 'dashboard', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication',
     ])
     const keys = destinations.flatMap((d) => entriesOf(d).map((e) => e.key))
-    // The twenty-one sections, plus Chat (PD-8: where the super admin replies),
+    // The twenty sections, plus Statistics (the teacher statistics, once Reports & analytics), Chat (PD-8: where the super admin replies),
     // Accounts (PD-21: where every staff role administers accounts),
     // Materials (PD-29: the library the super admin manages), the Schedule
     // (PD-38: the academy's calendar), Trials and New students (PD-11 T4,
@@ -89,9 +89,9 @@ describe('The navigation registry', () => {
     // the two teacher-records pages (PD-52, their own group under People), and
     // (Users and Team are no entries now: tabs and a view of Accounts.)
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
-    expect(keys).toHaveLength(25)
+    expect(keys).toHaveLength(26)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.filter((s) => s.key !== 'users' && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
+      [...ADMIN_SECTIONS.filter((s) => s.key !== 'users' && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll', 'teacher-stats'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
@@ -165,7 +165,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/finance/settings'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/teachers', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/finance/settings'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -187,7 +187,7 @@ describe('People & Organization', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     expect(people.groups.map((g) => [g.label?.en, g.entries.map((e) => e.key)])).toEqual([
       ['Staff & accounts', ['accounts']],
-      ['Teachers', ['teachers', 'teacher-attendance']],
+      ['Teachers', ['teachers', 'teacher-stats', 'teacher-attendance']],
       ['Families', ['parents', 'students']],
       ['Organization', ['teams', 'occasions']],
     ])
@@ -321,7 +321,7 @@ describe('No URL was lost in the redesign', () => {
     redirected.unmount()
     // The older Supervision and Leave links keep redirecting to Attendance & complaints (PD-52).
     // They are covered by the PD-52 tests.
-    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/finance/settings']
+    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/finance/settings']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -499,8 +499,8 @@ describe('The desktop rail', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true')
 
     const menu = document.getElementById(more.getAttribute('aria-controls')!)!
-    // Reports, Quality, Academy operations and Forms; then Approvals, Integrations and Audit log (Settings moved to Finance).
-    expect(within(menu).getAllByRole('link')).toHaveLength(7)
+    // Quality, Academy operations and Forms; then Approvals, Integrations and Audit log (Settings moved to Finance).
+    expect(within(menu).getAllByRole('link')).toHaveLength(6)
     expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Reports & quality', 'System'])
     await userEvent.click(within(menu).getByRole('link', { name: /^Quality & supervision/ }))
     expect(await screen.findByRole('heading', { level: 1, name: /Quality & supervision/ })).toBeInTheDocument()
@@ -519,6 +519,7 @@ describe('The desktop rail', () => {
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Accounts'))
     for (const name of [
       'Teachers', // PD-10, then the teachers' pages: files,
+      'Statistics', // the teacher statistics (once Reports & analytics),
       'Attendance & complaints', // PD-52 (Grants & testimonials and credential review are tabs of it and of the teacher's file)
       'Parents', // PD-17: the families,
       'Students', // PD-60: and their children,
@@ -709,7 +710,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(25)
+    expect(within(nav).getAllByRole('link')).toHaveLength(26)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

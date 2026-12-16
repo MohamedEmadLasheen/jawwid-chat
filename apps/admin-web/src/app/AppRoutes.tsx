@@ -266,6 +266,8 @@ export function AppRoutes() {
         {/* Finance settings, once "Accounts settings" at /admin/settings (super admin only; the server answers 403 otherwise). */}
         <Route path={FINANCE_SETTINGS_PATH} element={<SuperAdminOnly><FinanceSettingsPage /></SuperAdminOnly>} />
         <Route path="/admin/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
+        {/* Reports & analytics was the teacher statistics a second time: its address lands on the Statistics tab. */}
+        <Route path="/admin/reports" element={<MovedTo to="/teachers" />} />
         <Route
           path="/admin/:section"
           element={<SuperAdminOnly><AdminSectionPage /></SuperAdminOnly>}
