@@ -6,9 +6,12 @@ import {
   ADMIN_GROUPS,
   ADMIN_SECTIONS,
   adminSectionPath,
+  isUnfinishedAdminSection,
+  FINANCE_SETTINGS_PATH,
   type AdminSectionKey,
 } from '@/features/admin/sections'
 import type { Bilingual } from '@/features/admin/copy'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import type { IconName } from '@/shared/components/Icon'
 
 /**
@@ -116,7 +119,7 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
   approvals: 'admin',
   integrations: 'admin',
   audit: 'admin',
-  settings: 'admin',
+  settings: 'finance',
 }
 
 /** Operator areas. `settings` has no page, so it has no place (as before). */
@@ -305,7 +308,11 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   // than one registry group (More), each group becomes a heading.
   for (const group of ADMIN_GROUPS) {
     // Users, folded into Accounts (its Directory tab); /admin/users redirects.
-    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key && s.key !== 'users')) {
+    // Unfinished pages are hidden for everyone while the flag is off (core/featureFlags.ts).
+    // Finance settings is added after the Finance pages, below.
+    for (const section of ADMIN_SECTIONS.filter(
+      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
+    )) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
       // One heading-less group per destination, except Admin & Settings, whose
@@ -344,6 +351,17 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     if (e.lead) first.entries.unshift(entry)
     else first.entries.push(entry)
   }
+  // Finance settings (once "Accounts settings" under Admin & Settings): the last page of Finance. Same permission (super admin).
+  const financeSettings = ADMIN_SECTIONS.find((s) => s.key === 'settings')!
+  const financeGroups = out.get('finance') ?? [{ key: 'finance', label: null, entries: [] }]
+  financeGroups[0]!.entries.push({
+    key: financeSettings.key,
+    path: FINANCE_SETTINGS_PATH,
+    icon: financeSettings.icon,
+    label: { text: financeSettings.navLabel ?? financeSettings.label },
+    inDevelopment: false,
+  })
+  out.set('finance', financeGroups)
   // PD-52: the two teacher-records pages (the super admin's own paths).
   // Grants & testimonials are a tab of this page now (no entry of their own).
   for (const area of ['teacher-attendance'] as const) {

@@ -1,9 +1,9 @@
 import type { Bilingual } from '@/features/admin/copy'
 import type { MoneyLineKind, RateSource } from './api'
 
-/** The Accounts settings page's words, in both languages. Arabic is the primary voice. No accounting jargon. */
+/** The Finance settings page's words, in both languages. Arabic is the primary voice. No accounting jargon. */
 export const F = {
-  title: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
+  title: { en: 'Finance settings', ar: 'إعدادات المالية' },
   subtitle: {
     en: 'How the academy’s internal books are set up. Only the super admin sees this page.',
     ar: 'كيف تُضبط الدفاتر الداخلية للأكاديمية. لا يراها إلا المدير العام.',

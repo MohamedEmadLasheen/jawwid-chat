@@ -134,7 +134,8 @@ describe('Admin Portal registry and navigation', () => {
     expect(ADMIN_SECTIONS.filter((s) => s.status === 'managed').map((s) => s.key).sort()).toEqual(['calls', 'notifications', 'parents', 'payments', 'settings', 'stories', 'tasks', 'teachers', 'teams'])
   })
 
-  it('every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+  it('with the flag on, every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/teams' })
     const nav = await screen.findByRole('navigation')
@@ -166,7 +167,8 @@ describe('Admin Portal registry and navigation', () => {
     expect(within(group).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
   })
 
-  it('an unbuilt section is an explicit placeholder that requests no data', async () => {
+  it('with the flag on, an unbuilt section is an explicit placeholder that requests no data', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     const fetchMock = routeFetch({})
     vi.stubGlobal('fetch', fetchMock)
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/whatsapp' })

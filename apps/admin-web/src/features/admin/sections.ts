@@ -412,8 +412,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     group: 'administration',
     icon: 'settings',
     status: 'managed',
-    label: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
-    navLabel: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
+    label: { en: 'Finance settings', ar: 'إعدادات المالية' },
+    navLabel: { en: 'Finance settings', ar: 'إعدادات المالية' },
     purpose: {
       en: 'The academy’s internal accounting: when the books start, closed months, exchange rates, money lines and departments. Super admin only.',
       ar: 'الحسابات الداخلية للأكاديمية: بداية الدفاتر، والأشهر المقفلة، وأسعار الصرف، وبنود الأموال، والأقسام. للمدير العام فقط.',
@@ -424,6 +424,18 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     },
   },
 ]
+
+/** Finance settings (books start date, month lock...) live under Finance; `/admin/settings` redirects here. */
+export const FINANCE_SETTINGS_PATH = '/finance/settings'
+
+/**
+ * Sections held back from everyone, the super admin included, until the flag in core/featureFlags.ts is on:
+ * every section still "in development", and Reports & analytics (a real page, but it belongs with the
+ * Teachers pages once placed -- see the PR). Hidden, not deleted.
+ */
+export function isUnfinishedAdminSection(section: Pick<AdminSection, 'key' | 'status'>): boolean {
+  return section.status === 'in_development' || section.key === 'reports'
+}
 
 export function adminSectionPath(key: AdminSectionKey): string {
   return `/admin/${key}`
