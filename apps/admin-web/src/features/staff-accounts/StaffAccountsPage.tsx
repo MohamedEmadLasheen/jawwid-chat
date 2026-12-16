@@ -1,6 +1,6 @@
 import { matchesQuery } from '@/shared/text/matchText'
 import { useCallback, useId, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -26,7 +26,10 @@ import { CLOSE_BLOCKED, NOT_SET_UP, SA, STATUS, TIER, localized, pageLabel, useC
 import { countWords } from '@/features/instalments/copy'
 import type { Deny, HeldKey } from './api'
 import { useAccessPreview, useAccessRoles, useAccessView, useDeny, useDenies, useGrantRole, useLiftDeny, useRevokeRole, useEraseStaffAccount, useSetupCode, useStaffAccount, useStaffAccounts } from './hooks'
-import { useAccountsTabs } from './AccountsTabs'
+import { STAFF_ACCOUNT_KEYS, useAccountsTabs } from './AccountsTabs'
+import { useStaffProfile } from '@/features/profile/hooks'
+import { StaffViews } from './StaffViews'
+import { TeamDirectoryView } from './TeamDirectoryView'
 import { ListDetail, Part, rowOpens, useOpenItem, useShown } from './ListDetail'
 import { NewStaffAccountDialog } from './NewStaffAccountDialog'
 import { StaffCodeSheet } from './StaffCodeSheet'
@@ -63,6 +66,18 @@ type Pending =
  * trail yet) and its e-mail (the list does not return it).
  */
 export function StaffAccountsPage() {
+  const { staff } = useSession()
+  const [params] = useSearchParams()
+  const viewer = useStaffProfile('me').data?.viewer
+  const listsTeam = viewer?.team === true || viewer?.organizationOverview === true
+  const accounts = holdsAny(staff, STAFF_ACCOUNT_KEYS)
+  // The by-manager view (the old Team page) is this tab's second view: for whoever may list a team it is offered
+  // beside the accounts; for someone who may only list a team it is the tab. The server decides every read.
+  if (!accounts || params.get('view') === 'team') return <TeamDirectoryView withAccounts={accounts && listsTeam} />
+  return <StaffAccountsList withViews={listsTeam} />
+}
+
+function StaffAccountsList({ withViews }: { withViews: boolean }) {
   const tx = useCopy()
   const { locale, t, number } = useI18n()
   const { staff } = useSession()
@@ -120,6 +135,7 @@ export function StaffAccountsPage() {
             )
           }
         />
+        {withViews && <StaffViews active="accounts" />}
         <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
           <ListDetail
             openId={openId}

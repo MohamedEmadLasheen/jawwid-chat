@@ -33,6 +33,10 @@ export function useCopy() {
 
 export const T = {
   title: { en: 'Organization', ar: 'الهيكل التنظيمي' },
+  /** Staff nobody reports to yet (the super admin leads, so is not counted); the banner links to the list. */
+  unplacedTag: { en: 'Unplaced', ar: 'بلا قسم' },
+  unplacedBanner: { en: '{n} staff have no reporting manager yet.', ar: '{n} من الموظفين بلا مدير مباشر بعد.' },
+  unplacedOpen: { en: 'Show them', ar: 'عرضهم' },
   /** Names in a sentence are parted by the reader's comma. */
   listComma: { en: ', ', ar: '، ' },
   tabChildren: { en: 'Children & supervisors', ar: 'الأطفال والمشرفون' },
