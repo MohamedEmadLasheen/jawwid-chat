@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { anyMatch, nameMatch } from '../search/search-query';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -409,7 +410,7 @@ function filterSql(f: TransactionFilters): Prisma.Sql {
   if (f.familyId) parts.push(Prisma.sql`p.family_id = ${f.familyId}::uuid`);
   if (f.q) {
     const like = `%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    parts.push(Prisma.sql`(f.display_name ILIKE ${like} OR l.name ILIKE ${like} OR p.child_name ILIKE ${like}
+    parts.push(Prisma.sql`(${anyMatch(f.q, (x) => [nameMatch(Prisma.sql`f.display_name`, x), nameMatch(Prisma.sql`l.name`, x), nameMatch(Prisma.sql`p.child_name`, x)])}
       OR i.number ILIKE ${like} OR p.reference ILIKE ${like} OR p.stripe_payment_intent_id = ${f.q}
       OR p.stripe_checkout_session_id = ${f.q} OR p.stripe_charge_id = ${f.q} OR p.stripe_customer_id = ${f.q})`);
   }

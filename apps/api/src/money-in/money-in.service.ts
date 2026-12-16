@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { anyMatch, idMatch, nameMatch } from '../search/search-query';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -234,7 +235,8 @@ export class MoneyInService {
     if (text.length < 2) return { rows: [] };
     const rows = await this.prisma.$queryRaw<{ id: string; name: string }[]>`
       select id::text, display_name as name from chat.family
-       where organization_id = ${w.orgId}::uuid and purged_at is null and display_name ilike ${'%' + text.replace(/[%_\\]/g, '\\$&') + '%'}
+       where organization_id = ${w.orgId}::uuid and purged_at is null
+         and ${anyMatch(text, (m) => [nameMatch(Prisma.sql`display_name`, m), idMatch(Prisma.sql`id`, m)])}
        order by display_name limit 20`;
     return { rows };
   }

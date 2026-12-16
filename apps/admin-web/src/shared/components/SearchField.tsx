@@ -19,6 +19,8 @@ export function SearchField({
       <input
         className="input"
         type="search"
+        // A number or an e-mail address reads left to right even on an Arabic page (no strong letter -> LTR), Arabic text right to left.
+        dir="auto"
         value={value}
         placeholder={label}
         aria-label={label}

@@ -6,7 +6,7 @@
  * folding), so "احمد" finds "أحمد" and "fatma" finds "Fâtma". A query that
  * looks like a phone number is compared by its digits.
  */
-import { digitsOf, isNumeric, normalize } from '@/features/search/normalize'
+import { isNumeric, normalize, phoneDigitsMatch } from '@/features/search/normalize'
 
 /** Folds a string for comparison: no marks, one alef, ي for ى, ه for ة, lower case, Western digits. */
 export function foldForSearch(text: string): string {
@@ -24,8 +24,7 @@ export function matchesQuery(query: string, ...texts: Array<string | null | unde
   if (words.length === 0) return true
   const present = texts.filter((t): t is string => !!t)
   if (isNumeric(query)) {
-    const d = digitsOf(query)
-    if (d && present.some((t) => digitsOf(t).includes(d))) return true
+    if (present.some((t) => phoneDigitsMatch(normalize(query), normalize(t)))) return true
   }
   const haystack = foldForSearch(present.join(' '))
   return words.every((w) => haystack.includes(w))

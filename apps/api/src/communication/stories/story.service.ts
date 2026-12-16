@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { foldedIds } from '../../search/search-query';
 import { Prisma } from '@prisma/client';
 import { MediaUrlSigner } from '../../platform/media-url';
 import { PrismaService } from '../../platform/prisma.service';
@@ -1052,7 +1053,7 @@ export class StoryService {
       where: {
         organizationId: actor.organizationId!,
         purgedAt: null,
-        ...(search ? { displayName: { contains: search, mode: 'insensitive' as const } } : {}),
+        ...(search ? { id: { in: await foldedIds(this.prisma, 'family', actor.organizationId!, search) } } : {}),
         ...(params.missing ? { OR: [{ countryCode: null }, { subscriptionPlanMonths: null }] } : {}),
       },
       orderBy: { displayName: 'asc' },

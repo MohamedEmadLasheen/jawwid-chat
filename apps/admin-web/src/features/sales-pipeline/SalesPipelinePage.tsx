@@ -129,7 +129,7 @@ export function SalesPipelinePage() {
             <label className="search">
               <Icon name="search" size={16} />
               <span className="sr-only">{tx(P.search)}</span>
-              <input className="input" type="search" value={search} placeholder={tx(P.search)} aria-describedby="sp-search-hint" onChange={(e) => setSearch(e.target.value)} />
+              <input className="input" type="search" dir="auto" value={search} placeholder={tx(P.search)} aria-describedby="sp-search-hint" onChange={(e) => setSearch(e.target.value)} />
             </label>
             <span id="sp-search-hint" className="lead-bar__hint" title={tx(P.searchHint)}>{tx(P.searchHint)}</span>
             <div className="rq-bar__end">

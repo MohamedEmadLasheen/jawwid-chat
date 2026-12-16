@@ -58,7 +58,7 @@ export function SearchBox({ options, state, onChange }: { options: CalendarOptio
     <div className="sc-search" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <Icon name="search" size={16} />
       <input
-        type="search"
+        type="search" dir="auto"
         className="input sc-search__input"
         role="combobox"
         aria-expanded={open && hits.length > 0}

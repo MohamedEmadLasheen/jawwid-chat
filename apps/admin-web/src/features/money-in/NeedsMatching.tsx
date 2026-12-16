@@ -67,7 +67,7 @@ function UnmatchedItem({ charge, onIgnore }: { charge: UnmatchedCharge; onIgnore
       <div className="mi-match__how">
         <input
           className="input"
-          type="search"
+          type="search" dir="auto"
           value={text}
           placeholder={tx(M.searchFamily)}
           aria-label={tx(M.searchFamilyFor, { amount: `${(charge.amountMinor / 100).toFixed(2)} ${charge.currency}` })}

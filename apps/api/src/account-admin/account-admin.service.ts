@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { foldedIds } from '../search/search-query';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AUDIT_SERVICE, OBJECT_STORAGE } from '../platform/tokens';
@@ -133,7 +134,10 @@ export class AccountAdminService {
     if (kinds.length === 0) return { accounts: [], truncated: false, administers: [] };
     const kind = query.kind && kinds.includes(query.kind) ? [query.kind] : kinds;
     const q = query.q?.trim().slice(0, MAX_QUERY);
-    const like = q ? { contains: q, mode: Prisma.QueryMode.insensitive } : undefined;
+    const ids = q
+      ? await Promise.all((['staff', 'teacher', 'contact', 'family', 'learner'] as const).map((t) => foldedIds(this.prisma, t, organizationId, q)))
+      : null;
+    const [staffIds, teacherIds, contactIds, familyIds, learnerIds] = ids ?? [[], [], [], [], []];
     // PD-42 S3: under the Sales switch 'own', a Sales member sees the parents of their own families only.
     const owned = await this.salesOwnedFamilies(actor, standing);
     const scope = await this.scope.listFilter(actor);
@@ -147,18 +151,18 @@ export class AccountAdminService {
         // TEACHER-011: a teacher account within the caller's teacher scope only.
         AND: [scope.where],
         ...(owned ? { contacts: { some: { familyId: { in: owned } } } } : {}),
-        ...(like
+        ...(ids
           ? {
               OR: [
-                { staff: { name: like } },
-                { teacher: { name: like } },
+                { staff: { id: { in: staffIds } } },
+                { teacher: { id: { in: teacherIds } } },
                 {
                   contacts: {
                     some: {
                       OR: [
-                        { name: like },
-                        { family: { displayName: like } },
-                        { family: { learners: { some: { name: like } } } },
+                        { id: { in: contactIds } },
+                        { family: { id: { in: familyIds } } },
+                        { family: { learners: { some: { id: { in: learnerIds } } } } },
                       ],
                     },
                   },

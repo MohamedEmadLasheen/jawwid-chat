@@ -50,6 +50,24 @@ export function digitsOf(text: string): string {
   return normalize(text).replace(/\D/g, '')
 }
 
+/**
+ * One phone rule, the server's (apps/api/src/search/search-query.ts phoneMatch): "+", spaces, dashes, brackets, a leading
+ * 00 or 0 and the country code do not matter. Under 7 digits typed: those digits anywhere in the number. 7 or more: the last
+ * 7 digits agree and the shorter number (leading zeros dropped) ends the longer one, so 0544716883, +971 54 471 6883 and
+ * 00971544716883 are one number.
+ */
+export function phoneDigitsMatch(typed: string, stored: string): boolean {
+  const t = typed.replace(/\D/g, '')
+  const s = stored.replace(/\D/g, '')
+  if (t.length < 3 || s.length === 0) return false
+  const tt = t.replace(/^0+/, '')
+  const ss = s.replace(/^0+/, '')
+  if (t.length >= 7 && tt.length >= 7) {
+    return ss.length >= 7 && ss.slice(-7) === tt.slice(-7) && (ss.endsWith(tt) || tt.endsWith(ss))
+  }
+  return s.includes(t)
+}
+
 /** A query that is only a number (spaces, +, - and brackets aside) is matched by its digits. */
 export function isNumeric(query: string): boolean {
   const n = normalize(query)

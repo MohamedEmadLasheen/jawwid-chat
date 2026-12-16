@@ -138,3 +138,29 @@ export function anyMatch(text: string, build: (q: ParsedSearch) => Array<Prisma.
   const parts = build(q).filter((p): p is Prisma.Sql => p !== null);
   return parts.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`(${Prisma.join(parts.map((p) => Prisma.sql`(${p})`), ' OR ')})`;
 }
+
+/** The columns a directory box may read, by table: a whitelist, so no caller can name a table or column of its own. */
+const FOLDED_COLUMNS = {
+  staff: ['name'], teacher: ['name'], contact: ['name'], family: ['display_name'], learner: ['name'],
+  trial_prospect: ['display_name'], appreciation_certificate: ['printed_name', 'title'], material_item: ['title_ar', 'title_en', 'external_ref'],
+} as const;
+
+/**
+ * Ids of the rows of one organization whose name column (any of the table's listed ones) matches the typed text by the
+ * shared folding, for the boxes whose list is a Prisma filter: `where: { id: { in: await foldedIds(...) } }`.
+ * Names only; a phone or an e-mail is never read here.
+ */
+export async function foldedIds(
+  db: { $queryRaw: <T>(q: TemplateStringsArray | Prisma.Sql, ...v: unknown[]) => Prisma.PrismaPromise<T> },
+  table: keyof typeof FOLDED_COLUMNS,
+  orgId: string,
+  text: string,
+): Promise<string[]> {
+  const rows = await db.$queryRaw<Array<{ id: string }>>(
+    Prisma.sql`SELECT t.id::text AS id FROM ${Prisma.raw(`chat.${table}`)} t
+                WHERE t.organization_id = ${orgId}::uuid
+                  AND ${anyMatch(text, (q) => FOLDED_COLUMNS[table].map((c) => nameMatch(Prisma.raw(`t.${c}`), q)))}
+                LIMIT 2000`,
+  );
+  return rows.map((r) => r.id);
+}

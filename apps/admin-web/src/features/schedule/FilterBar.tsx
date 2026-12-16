@@ -133,7 +133,7 @@ function Checklist({
       <legend className="sr-only">{name}</legend>
       {searchable && (
         <input
-          type="search"
+          type="search" dir="auto"
           className="input"
           placeholder={tx(S.search)}
           aria-label={`${tx(S.search)}: ${name}`}
