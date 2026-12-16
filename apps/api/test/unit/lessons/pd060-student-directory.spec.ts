@@ -81,6 +81,7 @@ function build(actor: Actor, opts: { department?: boolean; all?: boolean; scopeT
     { id: L2, name: 'Child B', teacherId: null, family: { id: 'f2', displayName: 'Family B' }, teacher: null },
   ];
   const prisma = {
+    $queryRaw: () => Promise.resolve([{ id: L1 }]),
     learner: { count: rec('count', 2), findMany: (a: Record<string, unknown>) => rec('learner', 'select' in a && (a.select as Record<string, unknown>).family ? learnerRows : learnerRows.map((r) => ({ id: r.id, teacherId: r.teacherId })))(a) },
     departmentMember: { findFirst: () => Promise.resolve(opts.operations ? { staffId: SUP } : null) },
     learnerSuspension: { findMany: rec('suspension', [{ learnerId: L2, kind: 'temporary', returnOn: new Date('2026-12-01T00:00:00Z') }]) },
@@ -156,8 +157,8 @@ describe('StudentDirectoryService: scope, filters, pagination, fields', () => {
     const a = build(staff('super_admin'));
     await a.svc.list(SUP, { q: 'ali', teacher: T1, supervisor: SUP, status: 'paused' });
     const where = JSON.stringify(a.calls.count[0]);
-    expect(where).toContain('"contains":"ali"');
-    expect(where).toContain('displayName');
+    // The name box is the shared folded match (chat.search_fold, asked in SQL): the ids it found narrow the list.
+    expect(where).toContain(JSON.stringify({ id: { in: [L1] } }));
     expect(where).toContain(JSON.stringify({ teacherId: T1 }));
     expect(a.calls.suspension[0]).toMatchObject({ where: { kind: 'temporary', status: 'active' } });
     const b = build(staff('super_admin'));
