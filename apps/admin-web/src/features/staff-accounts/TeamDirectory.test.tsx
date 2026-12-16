@@ -203,9 +203,9 @@ describe('the Organization page: the unplaced banner', () => {
   it('counts the staff nobody reports to and links to that list, for the super admin only', async () => {
     serve({ '/staff-profiles/me': me({ team: false, organizationOverview: true }), '/staff-profiles/organization': { directory, directoryTruncated: false } })
     renderWithProviders(<AppRoutes />, { route: '/admin/teams', staff: owner })
-    const banner = (await screen.findByText(/have no reporting manager yet/)).closest('p')!
-    expect(banner).toHaveTextContent('Unplaced')
-    expect(banner).toHaveTextContent('1 staff have no reporting manager yet.')
+    const banner = (await screen.findByText(/are not under a manager yet/)).closest('p')!
+    expect(banner).toHaveTextContent('No manager')
+    expect(banner).toHaveTextContent('1 staff are not under a manager yet.')
     expect(within(banner).getByRole('link', { name: 'Show them' })).toHaveAttribute('href', '/accounts/staff?view=team&manager=none')
   })
 
@@ -213,7 +213,7 @@ describe('the Organization page: the unplaced banner', () => {
     serve({ '/staff-profiles/me': me({ team: true, organizationOverview: false }) })
     renderWithProviders(<AppRoutes />, { route: '/organization', staff: makeStaff({ id: 'manager_c', name: 'Manager C', role: 'manager' }) })
     await screen.findByRole('heading', { level: 1 })
-    expect(screen.queryByText(/no reporting manager yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not under a manager yet/)).not.toBeInTheDocument()
     expect(asked).not.toContain('/staff-profiles/organization')
   })
 })
