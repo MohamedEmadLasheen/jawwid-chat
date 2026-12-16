@@ -78,6 +78,15 @@ function MovedTo({ to, search, section }: { to: string; search?: string; section
   return <Navigate to={q ? `${to}?${q}` : to} replace />
 }
 
+/** The old /admin/conversations: ?c=<id> opens that conversation in Chat; ?state=waiting_on_jawwid is Chat's waiting view. */
+function AdminConversationsMoved() {
+  const here = useLocation()
+  const params = new URLSearchParams(here.search)
+  const id = params.get('c')
+  if (id) return <Navigate to={`/chat/${encodeURIComponent(id)}`} replace />
+  return <Navigate to={params.get('state') === 'waiting_on_jawwid' ? '/chat?view=waiting' : '/chat'} replace />
+}
+
 /** The old credential-review queue: the Teachers list, filtered to the teachers who still need a review. */
 function CredentialReviewMoved() {
   const { staff } = useSession()
@@ -112,7 +121,7 @@ function SuperAdminOnly({ children }: { children: ReactElement }) {
  *  conversations. The Dashboard stays at its own URL, under More. */
 function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   const role = staff.role
-  if (isSuperAdmin(role)) return adminSectionPath('conversations')
+  if (isSuperAdmin(role)) return '/chat'
   // PD-40/PD-41: the Designer's whole Admin Web is the Certificates page. (A Pronunciation reviewer used to land
   // on Lesson audio, which is gone: they land here like any specialist.)
   if (role === 'specialist') return '/certificates'
@@ -262,6 +271,9 @@ export function AppRoutes() {
             each list is asked for only if its page is offered, and the server answers each. */}
         <Route path="/requests" element={<RequestsPage />} />
         <Route path="/profile/:staffId" element={<ProfilePage />} />
+        {/* The read-only "All conversations" page is gone (owner, 2026-12-16): Chat shows the super admin every conversation.
+            An old link opens the same conversation there. */}
+        <Route path="/admin/conversations" element={<AdminConversationsMoved />} />
         <Route
           path="/admin/:section"
           element={<SuperAdminOnly><AdminSectionPage /></SuperAdminOnly>}

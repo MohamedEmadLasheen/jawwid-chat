@@ -294,8 +294,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
       ar: 'مراجعة جودة المحادثات والإشراف على معايير الرد.',
     },
     note: {
-      en: 'Until it opens, conversations are read under All conversations.',
-      ar: 'وحتى يُفتح، تُقرأ المحادثات من «كل المحادثات».',
+      en: 'Until it opens, conversations are read in Chat.',
+      ar: 'وحتى يُفتح، تُقرأ المحادثات من «الدردشة».',
     },
     meanwhile: 'conversations',
   },

@@ -595,7 +595,7 @@ export function ChatThread({
     memberCount: conv?.memberCount,
     members: conv?.members,
     // A substitute or cover the server lets write here works this chat as much as a member does.
-    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || conv?.viewerMayWrite === true,
+    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || (conv?.type === 'direct' && conv.viewerMayWrite === true),
   })
   // PD-36: asked in while not a member -- the banner asks them to join (or step
   // into a 1:1) visibly; until then the composer waits (a client choice, PD-8 unchanged).
@@ -937,7 +937,13 @@ export function ChatThread({
             {copy.observedBanner}
           </div>
         )}
-        {!summons && !(conv && isObserved(conv, staff?.id)) && <ChatComposer
+        {/* A conversation the server says is closed to writing (an archived one): it opens read-only, with a small line. */}
+        {conv && !isObserved(conv, staff?.id) && conv.viewerMayWrite === false && (
+          <div className="banner banner--info" role="status" data-testid="read-only-line">
+            {copy.readOnlyLine}
+          </div>
+        )}
+        {!summons && !(conv && isObserved(conv, staff?.id)) && !(conv && conv.viewerMayWrite === false) && <ChatComposer
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,

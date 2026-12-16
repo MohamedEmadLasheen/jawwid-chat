@@ -355,7 +355,8 @@ export interface ConversationDto {
   /**
    * Staff viewers, on a private chat they are not a member of: may THIS viewer write in it? (A supervisor's chat with a
    * parent: the substitute, the PD-33 cover, a seated colleague, a department manager and the super admin: yes. A chat
-   * between two staff, or a teacher and staff: only its two members.) Absent = not computed, and the client keeps
+   * between two staff, or a teacher and staff: only its two members.) Also sent for every group and other non-private
+   * conversation: false only when it is archived (closed to everyone). Absent = not computed, and the client keeps
    * deciding from membership as before.
    */
   viewerMayWrite?: boolean;

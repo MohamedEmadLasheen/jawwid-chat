@@ -5,7 +5,6 @@ import { useDocumentTitle, useEyebrow } from './common'
 import { TEXT, useText } from './copy'
 import { adminSectionPath, findAdminSection } from './sections'
 import { DashboardView } from './DashboardView'
-import { ConversationsView } from './ConversationsView'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
@@ -42,7 +41,8 @@ export function AdminSectionPage() {
     case 'dashboard':
       return <DashboardView section={section} />
     case 'conversations':
-      return <ConversationsView section={section} />
+      // Gone from the menu; /admin/conversations redirects to Chat before this renders.
+      return <Navigate to="/chat" replace />
     case 'users':
       return <Navigate to="/accounts/directory" replace />
     case 'stories':

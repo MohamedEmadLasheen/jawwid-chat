@@ -371,6 +371,29 @@ describe('a private chat the viewer is not in: written only where the server say
   })
 })
 
+describe('a conversation the viewer does not belong to opens as it did on the old All conversations page (2026-12-16)', () => {
+  const SUPERVISION = conv('s1', { type: 'teacher_supervision', title: 'Teacher and supervisor', members: [] })
+
+  it('one the viewer may write in (a supervision chat they hold access to) keeps its composer and has no read-only line', async () => {
+    stubApi([{ ...SUPERVISION, viewerMayWrite: true }])
+    renderChat('/chat/s1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByTestId('read-only-line')).not.toBeInTheDocument()
+  })
+
+  it('a closed (archived) one opens read-only: a small line, no composer', async () => {
+    stubApi([{ ...SUPERVISION, viewerMayWrite: false }])
+    renderChat('/chat/s1')
+    expect(await screen.findByTestId('read-only-line')).toHaveTextContent('View only')
+    expect(document.querySelector('textarea')).toBeNull()
+    expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+  })
+
+  it('says it in Arabic: للعرض فقط', () => {
+    expect(chatCopy.ar.readOnlyLine).toBe('للعرض فقط')
+  })
+})
+
 describe('the list search finds registered people, not only chats (2026-12-08)', () => {
   const PEOPLE = {
     people: [
