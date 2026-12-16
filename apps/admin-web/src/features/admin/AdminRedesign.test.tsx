@@ -229,7 +229,9 @@ describe('Users summary and sort', () => {
   })
 })
 
-describe('Section placeholders', () => {
+describe('Section placeholders (flag on: the unfinished pages are shown)', () => {
+  beforeEach(() => vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true'))
+  afterEach(() => vi.unstubAllEnvs())
   it('points to the sections in the same group that work today, and to nothing else', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
     // WhatsApp is unbuilt; its group (Communication) has four built sections.

@@ -106,11 +106,11 @@ afterEach(() => {
 })
 
 describe('Admin Portal registry and navigation', () => {
-  it('registers exactly the twenty-one planned sections, each in a group', () => {
+  it('registers exactly the twenty planned sections, each in a group', () => {
     expect(ADMIN_SECTIONS.map((s) => s.key).sort()).toEqual(
       [
         'academy', 'approvals', 'audit', 'calls', 'conversations', 'dashboard', 'forms', 'instalments', 'integrations',
-        'notifications', 'parents', 'payments', 'quality', 'reports', 'settings', 'stories', 'tasks', 'teachers', 'teams', 'users', 'whatsapp',
+        'notifications', 'parents', 'payments', 'quality', 'settings', 'stories', 'tasks', 'teachers', 'teams', 'users', 'whatsapp',
       ].sort(),
     )
     // Every one has both languages, a purpose and a stated backend status.
@@ -120,7 +120,7 @@ describe('Admin Portal registry and navigation', () => {
         expect(b.ar.length).toBeGreaterThan(0)
       }
     }
-    expect(ADMIN_GROUPS.flatMap((g) => sectionsInGroup(g.key))).toHaveLength(21)
+    expect(ADMIN_GROUPS.flatMap((g) => sectionsInGroup(g.key))).toHaveLength(20)
     // Only the sections with a real endpoint claim to be built: five read-only
     // views -- Reports is the PD-11 teacher statistics (2026-10-19), Instalments
     // lists the instalments recorded in Chat (PD-12 S3, PD-17) -- and those
@@ -129,17 +129,18 @@ describe('Admin Portal registry and navigation', () => {
     // Parents (PD-17: contact information and payments) and Payments (PD-27:
     // receipts to verify, payment settings).
     expect(ADMIN_SECTIONS.filter((s) => s.status === 'read_only').map((s) => s.key).sort()).toEqual(
-      ['conversations', 'dashboard', 'instalments', 'reports', 'users'],
+      ['conversations', 'dashboard', 'instalments', 'users'],
     )
     expect(ADMIN_SECTIONS.filter((s) => s.status === 'managed').map((s) => s.key).sort()).toEqual(['calls', 'notifications', 'parents', 'payments', 'settings', 'stories', 'tasks', 'teachers', 'teams'])
   })
 
-  it('every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+  it('with the flag on, every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/teams' })
     const nav = await screen.findByRole('navigation')
 
-    // Five destinations hold all twenty-one sections plus Chat, (PD-21)
+    // Five destinations hold all twenty sections plus Chat, (PD-21)
     // Accounts, (PD-29) Materials, (PD-38) the Schedule, (PD-11 T4, PD-16)
     // Trials & new students, Teacher credentials review and (PD-35 B5)
     // Escalations. Below desktop width the drawer lists every one of them, none
@@ -166,7 +167,8 @@ describe('Admin Portal registry and navigation', () => {
     expect(within(group).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
   })
 
-  it('an unbuilt section is an explicit placeholder that requests no data', async () => {
+  it('with the flag on, an unbuilt section is an explicit placeholder that requests no data', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     const fetchMock = routeFetch({})
     vi.stubGlobal('fetch', fetchMock)
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/whatsapp' })

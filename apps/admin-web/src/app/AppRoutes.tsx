@@ -13,9 +13,10 @@ import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
 import { StoryInsights } from '@/features/stories/StoryInsights'
+import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
 import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
-import { adminSectionPath } from '@/features/admin/sections'
+import { adminSectionPath, FINANCE_SETTINGS_PATH } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { TodayPage } from '@/features/today/TodayPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
@@ -48,6 +49,7 @@ import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { MoneyInPage } from '@/features/money-in/MoneyInPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
+import { MonthResultPage } from '@/features/month-result/MonthResultPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
@@ -198,6 +200,8 @@ export function AppRoutes() {
         <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
         {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
         <Route path="/expenses" element={<Area area="expenses"><ExpensesPage /></Area>} />
+        {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
+        <Route path="/month-result" element={<Area area="month-result"><MonthResultPage /></Area>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}
@@ -274,6 +278,11 @@ export function AppRoutes() {
         {/* The read-only "All conversations" page is gone (owner, 2026-12-16): Chat shows the super admin every conversation.
             An old link opens the same conversation there. */}
         <Route path="/admin/conversations" element={<AdminConversationsMoved />} />
+        {/* Finance settings, once "Accounts settings" at /admin/settings (super admin only; the server answers 403 otherwise). */}
+        <Route path={FINANCE_SETTINGS_PATH} element={<SuperAdminOnly><FinanceSettingsPage /></SuperAdminOnly>} />
+        <Route path="/admin/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
+        {/* Reports & analytics was the teacher statistics a second time: its address lands on the Statistics tab. */}
+        <Route path="/admin/reports" element={<MovedTo to="/teachers" />} />
         <Route
           path="/admin/:section"
           element={<SuperAdminOnly><AdminSectionPage /></SuperAdminOnly>}

@@ -6,9 +6,12 @@ import {
   ADMIN_GROUPS,
   ADMIN_SECTIONS,
   adminSectionPath,
+  isUnfinishedAdminSection,
+  FINANCE_SETTINGS_PATH,
   type AdminSectionKey,
 } from '@/features/admin/sections'
 import type { Bilingual } from '@/features/admin/copy'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import type { IconName } from '@/shared/components/Icon'
 
 /**
@@ -47,6 +50,8 @@ export interface NavEntry {
    * `/trials/new-students`): the link is current on its own page only.
    */
   exact?: boolean
+  /** Current on this exact address only, in the whole app's sense too: `/teachers/files` is not this page (it is Teachers). */
+  ownAddressOnly?: boolean
 }
 
 export interface NavEntryGroup {
@@ -109,14 +114,13 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
   calls: 'communication',
   notifications: 'communication',
   whatsapp: 'communication',
-  reports: 'admin',
   quality: 'admin',
   academy: 'admin',
   forms: 'admin',
   approvals: 'admin',
   integrations: 'admin',
   audit: 'admin',
-  settings: 'admin',
+  settings: 'finance',
 }
 
 /** Operator areas. `settings` has no page, so it has no place (as before). */
@@ -137,6 +141,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   occasions: 'people',
   'money-in': 'finance',
   expenses: 'finance',
+  'month-result': 'finance',
   payroll: 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
@@ -190,6 +195,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   occasions: '/occasions',
   'money-in': '/money-in',
   expenses: '/expenses',
+  'month-result': '/month-result',
   payroll: '/payroll',
 }
 
@@ -224,6 +230,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   occasions: 'grants',
   'money-in': 'payments',
   expenses: 'payments',
+  'month-result': 'payments',
   payroll: 'payments',
 }
 
@@ -290,6 +297,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'money-in', destination: 'finance' },
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
   { area: 'expenses', destination: 'finance' },
+  // Phase 5: Month result, on the server's word (GET /month-result/access).
+  { area: 'month-result', destination: 'finance' },
   // Teacher pay is finance, not login accounts: Payroll (المرتبات), first tab Teacher pay, then its settings.
   { area: 'payroll', destination: 'finance' },
 ]
@@ -306,7 +315,11 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   for (const group of ADMIN_GROUPS) {
     // Users, folded into Accounts (its Directory tab); /admin/users redirects.
     // 'conversations' (the read-only All conversations page) is gone from the menu: Chat is the one conversations page.
-    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key && s.key !== 'users' && s.key !== 'conversations')) {
+    // Unfinished pages are hidden for everyone while the flag is off (core/featureFlags.ts).
+    // Finance settings is added after the Finance pages, below.
+    for (const section of ADMIN_SECTIONS.filter(
+      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && s.key !== 'conversations' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
+    )) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
       // One heading-less group per destination, except Admin & Settings, whose
@@ -332,6 +345,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     // Offered only when the server confirms it (Money in).
     if (e.area === 'money-in' && access.moneyIn !== true) continue
     if (e.area === 'expenses' && access.moneyOut !== true) continue
+    if (e.area === 'month-result' && access.monthResult !== true) continue
     const entry: NavEntry = {
       key: e.area,
       path: AREA_PATH[e.area],
@@ -345,6 +359,17 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     if (e.lead) first.entries.unshift(entry)
     else first.entries.push(entry)
   }
+  // Finance settings (once "Accounts settings" under Admin & Settings): the last page of Finance. Same permission (super admin).
+  const financeSettings = ADMIN_SECTIONS.find((s) => s.key === 'settings')!
+  const financeGroups = out.get('finance') ?? [{ key: 'finance', label: null, entries: [] }]
+  financeGroups[0]!.entries.push({
+    key: financeSettings.key,
+    path: FINANCE_SETTINGS_PATH,
+    icon: financeSettings.icon,
+    label: { text: financeSettings.navLabel ?? financeSettings.label },
+    inDevelopment: false,
+  })
+  out.set('finance', financeGroups)
   // PD-52: the two teacher-records pages (the super admin's own paths).
   // Grants & testimonials are a tab of this page now (no entry of their own).
   for (const area of ['teacher-attendance'] as const) {
@@ -356,6 +381,17 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
       inDevelopment: false,
     })
   }
+  // Teacher statistics: the operators' Teachers area already lists it (`/teachers`); the super admin's rail links the same page,
+  // under Teachers. It replaces the duplicate "Reports & analytics" section (`/admin/reports` redirects here).
+  out.get('people')?.[0]?.entries.push({
+    key: 'teacher-stats',
+    path: '/teachers',
+    icon: 'reports',
+    label: { text: { en: 'Statistics', ar: 'الإحصائيات' } },
+    inDevelopment: false,
+    exact: true,
+    ownAddressOnly: true,
+  })
   organizePeople(out)
   // A destination with one group needs no heading.
   for (const groups of out.values()) {
@@ -372,7 +408,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-stats', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
 ]
@@ -486,7 +522,7 @@ export function entryForPath(
     let length = -1
     for (const d of destinations) {
       for (const e of entriesOf(d)) {
-        if ((path === e.path || path.startsWith(`${e.path}/`)) && e.path.length > length) {
+        if ((path === e.path || (!e.ownAddressOnly && path.startsWith(`${e.path}/`))) && e.path.length > length) {
           found = { destination: d.key, entry: e.key }
           length = e.path.length
         }

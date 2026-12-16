@@ -37,7 +37,6 @@ export type AdminSectionKey =
   | 'payments'
   | 'stories'
   | 'quality'
-  | 'reports'
   | 'notifications'
   | 'calls'
   | 'academy'
@@ -345,21 +344,6 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
       ar: 'لا يُجمع شيء هنا حاليًا.',
     },
   },
-  {
-    key: 'reports',
-    group: 'operations',
-    icon: 'reports',
-    status: 'read_only',
-    label: { en: 'Reports & analytics', ar: 'التقارير والتحليلات' },
-    purpose: {
-      en: 'Teacher statistics: lessons by outcome and length, reports on time, replies to families, workload.',
-      ar: 'إحصائيات المعلمين: الحصص حسب النتيجة والمدة، والتقارير في موعدها، والرد على الأسر، وعبء العمل.',
-    },
-    note: {
-      en: 'Counted from the recorded lessons. Read-only.',
-      ar: 'تُحسب من الحصص المسجّلة. للاطلاع فقط.',
-    },
-  },
 
   /* -------------------------------------------------------- administration */
   {
@@ -412,8 +396,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     group: 'administration',
     icon: 'settings',
     status: 'managed',
-    label: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
-    navLabel: { en: 'Accounts settings', ar: 'إعدادات الحسابات' },
+    label: { en: 'Finance settings', ar: 'إعدادات المالية' },
+    navLabel: { en: 'Finance settings', ar: 'إعدادات المالية' },
     purpose: {
       en: 'The academy’s internal accounting: when the books start, closed months, exchange rates, money lines and departments. Super admin only.',
       ar: 'الحسابات الداخلية للأكاديمية: بداية الدفاتر، والأشهر المقفلة، وأسعار الصرف، وبنود الأموال، والأقسام. للمدير العام فقط.',
@@ -424,6 +408,17 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     },
   },
 ]
+
+/** Finance settings (books start date, month lock...) live under Finance; `/admin/settings` redirects here. */
+export const FINANCE_SETTINGS_PATH = '/finance/settings'
+
+/**
+ * Sections held back from everyone, the super admin included, until the flag in core/featureFlags.ts is on:
+ * every section still "in development". Hidden, not deleted.
+ */
+export function isUnfinishedAdminSection(section: Pick<AdminSection, 'status'>): boolean {
+  return section.status === 'in_development'
+}
 
 export function adminSectionPath(key: AdminSectionKey): string {
   return `/admin/${key}`

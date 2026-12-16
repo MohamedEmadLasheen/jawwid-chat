@@ -80,11 +80,11 @@ const calls = (f: ReturnType<typeof server>, method: string, path: string) =>
 const sent = (f: ReturnType<typeof server>, method: string, path: string) =>
   JSON.parse(String(calls(f, method, path)[0]![1]!.body))
 
-describe('Accounts settings', () => {
+describe('Finance settings', () => {
   it('renders every section in English', async () => {
     vi.stubGlobal('fetch', server({ 'GET /finance/overview': OVERVIEW }))
     render()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts settings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finance settings' })).toBeInTheDocument()
     await screen.findByRole('heading', { level: 2, name: 'Books start date' })
     for (const h of ['Books start date', 'Month lock', 'Exchange rates', 'Money lines', 'Departments', 'Approval limit']) {
       expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('Accounts settings', () => {
   it('renders in Arabic', async () => {
     vi.stubGlobal('fetch', server({ 'GET /finance/overview': OVERVIEW }))
     render('ar')
-    expect(await screen.findByRole('heading', { level: 1, name: 'إعدادات الحسابات' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'إعدادات المالية' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'قفل الشهر' })).toBeInTheDocument()
     expect(screen.getByText('غير مستخدم بعد.')).toBeInTheDocument()
     expect(screen.getByText('يدوي')).toBeInTheDocument()
