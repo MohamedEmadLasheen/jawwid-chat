@@ -224,6 +224,8 @@ export interface ReviewCertificate {
 export interface CertificateReviewItem {
   /** Used as a React key and a query key. Never rendered. */
   profileId: string
+  /** The teacher this profile is of: the Teachers list's "needs review" filter and the file's Qualifications tab match on it. */
+  teacherId: string
   /** From chat.teacher through the server's join. Never stored client-side. */
   teacherName: string
   pendingCertificates: number
@@ -234,6 +236,12 @@ export const teacherProfileReviewApi = {
   pending: () =>
     api
       .get<{ profiles: CertificateReviewItem[] }>('/teacher-profiles/review')
+      .then((r) => r.profiles),
+
+  /** One teacher's credentials, every state (the teacher file's Qualifications tab). */
+  forTeacher: (teacherId: string) =>
+    api
+      .get<{ profiles: CertificateReviewItem[] }>(`/teacher-profiles/review/teacher/${encodeURIComponent(teacherId)}`)
       .then((r) => r.profiles),
 
   decideCertificate: (certificateId: string, approved: boolean, note?: string) =>

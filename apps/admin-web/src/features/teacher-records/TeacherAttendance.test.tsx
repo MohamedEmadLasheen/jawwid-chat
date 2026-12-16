@@ -137,7 +137,7 @@ describe('PD-52: the old links land on their section', () => {
     on('GET', /\/teacher-files\/rewards/, () => json({ canViewAmounts: false, rewards: [] }))
     on('GET', /\/teacher-records\/testimonials/, () => json({ canRecord: true, testimonials: [] }))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route })
-    expect(await screen.findByRole('heading', { name: 'Grants & testimonials' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Attendance & complaints' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: section, pressed: true })).toBeInTheDocument()
   })
 })
@@ -164,9 +164,19 @@ describe('PD-52: the page offers what the server answers', () => {
   })
 
   it('without the view key the page says so and reads nothing', async () => {
-    on('GET', /\/teacher-records\/access$/, () => json({ ...ALL, attendance: { view: false, record: false, decide: false } }))
+    on('GET', /\/teacher-records\/access$/, () => json({ ...ALL, attendance: { view: false, record: false, decide: false }, grants: { view: false, record: false } }))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-attendance' })
     expect(await screen.findByText('This page is not part of your work.')).toBeInTheDocument()
+    expect(asked(/\/teacher-leave-overview/)).toBe(false)
+  })
+
+  it('with only the grants key the page offers the Grants and Testimonials tabs and none of the attendance ones', async () => {
+    on('GET', /\/teacher-records\/access$/, () => json({ ...ALL, attendance: { view: false, record: false, decide: false }, grants: { view: true, record: false } }))
+    on('GET', /\/teacher-files\/rewards/, () => json({ canViewAmounts: false, rewards: [] }))
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-attendance' })
+    expect(await screen.findByRole('button', { name: 'Grants', pressed: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Testimonials' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument()
     expect(asked(/\/teacher-leave-overview/)).toBe(false)
   })
 

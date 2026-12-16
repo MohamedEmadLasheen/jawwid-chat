@@ -96,7 +96,7 @@ export function routeFor(action: InboxEntryDto['action']): string | null {
     case 'open_teacher_records': {
       const teacher = action.teacherId ? `&teacher=${enc(action.teacherId)}` : ''
       if (action.page === 'attendance') return `/teacher-attendance?section=complaints${teacher}`
-      if (action.page === 'grants') return `/teacher-grants?section=testimonials${teacher}`
+      if (action.page === 'grants') return `/teacher-attendance?section=testimonials${teacher}`
       return null
     }
     default:

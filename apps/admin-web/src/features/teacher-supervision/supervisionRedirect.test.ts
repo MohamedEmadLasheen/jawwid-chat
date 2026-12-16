@@ -15,10 +15,10 @@ describe('supervisionRedirect', () => {
     ['section=feedback&status=received', '/teacher-attendance?section=complaints&status=received'],
     ['section=feedback&status=in_review&teacher=t-1', '/teacher-attendance?section=complaints&status=in_review&teacher=t-1'],
     ['section=feedback&category=complaint', '/teacher-attendance?section=complaints'],
-    ['section=feedback&category=praise&teacher=t-1', '/teacher-grants?section=testimonials&teacher=t-1'],
+    ['section=feedback&category=praise&teacher=t-1', '/teacher-attendance?section=testimonials&teacher=t-1'],
     ['section=feedback&category=suggestion', '/teacher-attendance?section=complaints&view=suggestions'],
     ['section=feedback&category=nonsense', '/teacher-attendance?section=complaints'],
-    ['section=rewards', '/teacher-grants?section=grants'],
+    ['section=rewards', '/teacher-attendance?section=grants'],
     ['section=absences', '/teacher-attendance?section=excuses'],
     ['section=lateness', '/teacher-attendance?section=lateness'],
     ['section=complaints', '/teacher-attendance?section=complaints'],
@@ -30,6 +30,6 @@ describe('supervisionRedirect', () => {
 
   it('the super admin\'s links stay inside the Admin Portal', () => {
     expect(to('/admin/teachers', 'section=feedback&status=received')).toBe('/admin/teacher-attendance?section=complaints&status=received')
-    expect(to('/admin/teachers', 'section=feedback&category=praise')).toBe('/admin/teacher-grants?section=testimonials')
+    expect(to('/admin/teachers', 'section=feedback&category=praise')).toBe('/admin/teacher-attendance?section=testimonials')
   })
 })

@@ -31,6 +31,10 @@ export const F = {
   loadFailed: { ar: 'تعذّر تحميل المتابعة.', en: 'Could not load the follow-up.' },
   // The Accounts area's moved Pay page.
   tabTeacherPay: { ar: 'أجور المعلمين', en: 'Teacher pay' },
+  // Finance > Payroll (المرتبات): its tab strip and its settings tab.
+  payrollTitle: { ar: 'المرتبات', en: 'Payroll' },
+  payrollTabsLabel: { ar: 'أقسام المرتبات', en: 'Payroll sections' },
+  tabPayrollSettings: { ar: 'الإعدادات', en: 'Settings' },
   payTitle: { ar: 'أجر المعلم', en: 'Teacher pay' },
   payPick: { ar: 'اختر معلمًا لعرض أجره', en: 'Choose a teacher to see their pay' },
   payTeacher: { ar: 'المعلم', en: 'Teacher' },

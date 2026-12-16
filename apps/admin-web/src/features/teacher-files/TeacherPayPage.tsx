@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
-import { useAccountsTabs } from '@/features/staff-accounts/AccountsTabs'
+import { PayrollTabs } from './PayrollTabs'
 import { F, useCopy } from '@/features/teacher-followup/copy'
+import { DeductionDefaults } from '@/features/teacher-supervision/RewardsAndComplaints'
+import '@/features/teacher-supervision/teacher-supervision.css'
 import { Refusal, isTeacherFileRefusal } from './Refusal'
 import { FinancialSummarySection, HistorySection, usePayroll } from './Payroll'
 import { useOpensTeacherFiles, useTeacherFile, useTeacherList } from './hooks'
@@ -12,14 +14,13 @@ import type { TeacherFile } from './api'
 import './teacher-files.css'
 
 /**
- * The Pay tab of the Teacher File, moved to the Accounts area (owner: pay is
- * accounts' work). Same data and same gate as before: the sections are the
+ * Finance > Payroll > Teacher pay: the Pay tab of the Teacher File (owner: teacher pay is finance,
+ * not login accounts; "accounts" means login accounts only). Same data and same gate as before: the sections are the
  * file's own, `access.canViewFinance` and the server decide every figure and
  * every request. A teacher is chosen here; `?teacher=` carries the choice.
  */
 export function TeacherPayPage({ eyebrow }: { eyebrow?: string }) {
   const tx = useCopy()
-  const tabs = useAccountsTabs()
   const opens = useOpensTeacherFiles()
   const [params, setParams] = useSearchParams()
   const teacherId = params.get('teacher') ?? ''
@@ -35,7 +36,7 @@ export function TeacherPayPage({ eyebrow }: { eyebrow?: string }) {
   return (
     <div className="page">
       <div className="page__inner">
-        <PageHeader eyebrow={eyebrow} title={tx(F.payTitle)} tabs={tabs ?? undefined} />
+        <PageHeader eyebrow={eyebrow} title={tx(F.payrollTitle)} tabs={<PayrollTabs />} />
         {!opens ? (
           <EmptyState title={tx(F.payDenied)} />
         ) : isTeacherFileRefusal(list.error) ? (
@@ -89,3 +90,23 @@ function PaySections({ file }: { file: TeacherFile }) {
   )
 }
 
+
+/** Finance > Payroll > Settings: the default deduction amounts (the server refuses anyone but the finance tier, which hides the section). */
+export function PayrollSettingsPage({ eyebrow }: { eyebrow?: string }) {
+  const tx = useCopy()
+  const opens = useOpensTeacherFiles()
+  return (
+    <div className="page">
+      <div className="page__inner">
+        <PageHeader eyebrow={eyebrow} title={tx(F.payrollTitle)} tabs={<PayrollTabs />} />
+        {opens ? (
+          <div className="tf-record">
+            <DeductionDefaults />
+          </div>
+        ) : (
+          <EmptyState title={tx(F.payDenied)} />
+        )}
+      </div>
+    </div>
+  )
+}

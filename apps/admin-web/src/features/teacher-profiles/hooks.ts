@@ -23,10 +23,23 @@ import { qk } from '@/core/api/queryKeys'
  * Nothing is optimistic. An optimistic approval would paint the outcome the
  * reviewer expected over the race they just lost.
  */
-export function usePendingReviews() {
+export function usePendingReviews(enabled = true) {
   const query = useQuery({
     queryKey: qk.teacherProfileReviews,
     queryFn: () => teacherProfileReviewApi.pending(),
+    enabled,
+    retry: false,
+  })
+  return { ...query, profiles: query.data ?? [] }
+}
+
+/** One teacher's credentials, every state. Under the queue's key prefix, so a decision refreshes both. */
+export function useTeacherCredentials(teacherId: string, enabled = true) {
+  const query = useQuery({
+    queryKey: [...qk.teacherProfileReviews, 'teacher', teacherId] as const,
+    queryFn: () => teacherProfileReviewApi.forTeacher(teacherId),
+    enabled: enabled && !!teacherId,
+    retry: false,
   })
   return { ...query, profiles: query.data ?? [] }
 }

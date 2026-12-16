@@ -1,6 +1,6 @@
 import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { STEPS, countLabel } from '@/core/i18n/counts'
 import { Avatar } from '@/shared/components/Avatar'
@@ -15,6 +15,8 @@ import { AwayBadge } from './Complaint'
 import { T, useCopy } from './copy'
 import { Refusal, isTeacherFileRefusal } from './Refusal'
 import { useTeacherList } from './hooks'
+import { usePendingReviews } from '@/features/teacher-profiles/hooks'
+import { useLessonAccess } from '@/features/teachers/hooks'
 import './teacher-files.css'
 import '@/features/teachers/rows.css'
 import { TeachersTabs } from '@/features/supervision/TeachersTabs'
@@ -25,7 +27,7 @@ import type { TeacherSummary } from './api'
 /** PD-43: an active teacher with set-up steps still open (a teacher who left is not being set up). */
 const setupIncomplete = (t: TeacherSummary) => t.isActive && (t.setupMissing ?? 0) > 0
 
-type Show = 'all' | 'setup'
+type Show = 'all' | 'setup' | 'review'
 
 /** The noun under a student count, as Arabic says it after the number. */
 function studentNoun(n: number, locale: 'ar' | 'en'): string {
@@ -46,7 +48,14 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
   const list = useTeacherList()
   const [query, setQuery] = useState('')
   const [adding, setAdding] = useState(false)
-  const [show, setShow] = useState<Show>('all')
+  // `?show=review` is where the old credential-review link lands.
+  const [params] = useSearchParams()
+  const [show, setShow] = useState<Show>(params.get('show') === 'review' ? 'review' : 'all')
+  // Needs review: teachers with a credential awaiting a decision. Offered only to those who review (the server answers
+  // 403 to anyone else, and the filter stays hidden).
+  const reviewQueue = usePendingReviews(useLessonAccess().data?.lessonManager === true)
+  const awaiting = useMemo(() => new Set(reviewQueue.profiles.map((p) => p.teacherId)), [reviewQueue.profiles])
+  const canFilterReview = reviewQueue.data !== undefined
   // PD-43: offered only when the server says so.
   const offer = list.data?.onboarding
   const all = useMemo(() => list.data?.teachers ?? [], [list.data])
@@ -59,11 +68,12 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
     return all
       .filter((x) => !q || matchesQuery(q, x.name))
       .filter((x) => view !== 'setup' || setupIncomplete(x))
+      .filter((x) => view !== 'review' || awaiting.has(x.id))
       // Who needs something first: an open complaint, then set-up; those who left last.
       .map((x, i) => ({ x, i, need: !x.isActive ? 9 : x.openComplaints > 0 ? 1 : setupIncomplete(x) ? 2 : 3 }))
       .sort((a, b) => a.need - b.need || a.i - b.i)
       .map(({ x }) => x)
-  }, [all, query, view])
+  }, [all, query, view, awaiting])
 
   return (
     <div className="page tf-roster">
@@ -98,6 +108,7 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
                   options={[
                     { value: 'all', label: tx(T.rosterAll) },
                     { value: 'setup', label: tx(T.setupIncomplete), count: incomplete },
+                    ...(canFilterReview ? [{ value: 'review' as const, label: tx(T.needsReview), count: awaiting.size }] : []),
                   ]}
                 />
               </div>

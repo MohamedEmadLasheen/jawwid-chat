@@ -687,6 +687,45 @@ describe('the certificate review queue', () => {
 });
 
 // ===========================================================================
+describe("one teacher's credentials (the teacher file's Qualifications tab)", () => {
+  it('names the teacher on the queue, and returns that teacher only, every state', async () => {
+    const approved = await attachCertificate(s.teacherId, 'Approved one');
+    await attachCertificate(s.teacherId, 'Pending one');
+    await attachCertificate(s.newTeacherId, 'Someone else');
+    await g.teacherProfiles.decideCertificate(reviewer, approved, { approved: true });
+
+    const queue = await g.teacherProfiles.certificateReviewQueue(reviewer);
+    expect(queue.map((q) => q.teacherId).sort()).toEqual([s.teacherId, s.newTeacherId].sort());
+
+    const [item, ...rest] = await g.teacherProfiles.certificateReviewFor(reviewer, s.teacherId);
+    expect(rest).toEqual([]);
+    expect(item.teacherId).toBe(s.teacherId);
+    expect(item.certificates.map((c) => c.state).sort()).toEqual(['approved', 'pending']);
+    expect(item.pendingCertificates).toBe(1);
+  });
+
+  it('is empty, not an error, for a teacher with no profile, an unknown id or something that is not an id', async () => {
+    expect(await g.teacherProfiles.certificateReviewFor(reviewer, s.newTeacherId)).toEqual([]);
+    expect(await g.teacherProfiles.certificateReviewFor(reviewer, randomUUID())).toEqual([]);
+    expect(await g.teacherProfiles.certificateReviewFor(reviewer, 'not-an-id')).toEqual([]);
+  });
+
+  it('is refused exactly as the queue is: a teacher, a parent, Operations', async () => {
+    await attachCertificate(s.teacherId, 'Cert');
+    for (const who of [s.teacherId, s.parentId, s.managerId]) {
+      expect(await codeOf(() => g.teacherProfiles.certificateReviewFor(who, s.teacherId))).toBe(CommErrorCode.TEACHER_PROFILE_CANNOT_REVIEW);
+    }
+    expect(await g.teacherProfiles.certificateReviewFor(tmgr, s.teacherId)).toHaveLength(1);
+  });
+
+  it('never carries the object key', async () => {
+    await attachCertificate(s.teacherId, 'Cert');
+    const row = await g.prisma.teacherProfileCertificate.findFirstOrThrow();
+    expect(JSON.stringify(await g.teacherProfiles.certificateReviewFor(reviewer, s.teacherId))).not.toContain(row.objectKey);
+  });
+});
+
+// ===========================================================================
 describe('certificate download authorization', () => {
   it('the owning teacher gets a fresh RT-037 media link, bound to them', async () => {
     const id = await attachCertificate(s.teacherId, 'Mine');

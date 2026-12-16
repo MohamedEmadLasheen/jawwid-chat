@@ -109,7 +109,9 @@ afterEach(() => {
 describe('PD-52 page B: grants', () => {
   it('lists the grants (no amount for a supervisor) and records one when allowed', async () => {
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-grants' })
-    expect(await screen.findByRole('heading', { name: 'Grants & testimonials' })).toBeInTheDocument()
+    // Grants & testimonials are tabs of the Attendance & complaints page now; the old address opens on the Grants tab.
+    expect(await screen.findByRole('heading', { name: 'Attendance & complaints' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Grants', pressed: true })).toBeInTheDocument()
     expect(await screen.findByText('Covered three extra lessons')).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Amount' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Record a reward' })).toBeInTheDocument()
@@ -123,7 +125,11 @@ describe('PD-52 page B: grants', () => {
     first.unmount()
     on('GET', /\/teacher-records\/access$/, () => json({ ...ALL, grants: { view: false, record: false } }))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-grants' })
-    expect(await screen.findByText('This page is not part of your work.')).toBeInTheDocument()
+    // Without grants.view the tabs are not there at all (the attendance tabs still are), and nothing of grants is read.
+    expect(await screen.findByRole('heading', { name: 'Attendance & complaints' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Grants' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Testimonials' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Covered three extra lessons')).not.toBeInTheDocument()
   })
 })
 
@@ -299,7 +305,7 @@ describe('PD-52: one teacher\'s strip', () => {
     on('GET', /\/teacher-records\/teachers\/t-1\/summary$/, () => json(summary))
     on('GET', /\/teacher-records\/testimonials\?teacher=t-1$/, () => json({ canRecord: true, testimonials: [praise] }))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-grants?section=testimonials&teacher=t-1', locale: 'ar' })
-    expect(await screen.findByRole('heading', { name: /^المنح والشهادات الطيبة/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^الحضور والتأخير والأعذار والشكاوى/ })).toBeInTheDocument()
     await screen.findByText('المنح في 2026')
     expect(fact('المنح في 2026')).toHaveTextContent('3')
     expect(screen.getByText('ولي الأمر (التطبيق)')).toBeInTheDocument()

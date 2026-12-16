@@ -389,6 +389,28 @@ export class TeacherProfileService {
 
     return profiles.map((profile) => ({
       profileId: profile.id,
+      teacherId: profile.teacherId,
+      teacherName: profile.teacher.name,
+      pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
+      certificates: profile.certificates.map((c) => this.toCertificateView(c)),
+    }));
+  }
+
+  /**
+   * One teacher's credentials for review: every certificate on their profile (the teacher file's Qualifications tab), under
+   * the same permission and the same teacher scope as the queue. A teacher outside the caller's scope, a teacher with no
+   * profile, and an unknown id all answer the same empty list: nothing to review is not a reason to find out who exists.
+   */
+  async certificateReviewFor(actorId: string, teacherId: string): Promise<CertificateReviewItem[]> {
+    const actor = await this.requireReviewer(actorId);
+    if (!isUuid(teacherId)) return [];
+    const profiles = await this.prisma.teacherProfessionalProfile.findMany({
+      where: { ...this.orgScope(actor), ...inScope(await this.teacherScope.scopeOf(actor)), teacherId },
+      include: { teacher: true, certificates: { orderBy: { createdAt: 'asc' } } },
+    });
+    return profiles.map((profile) => ({
+      profileId: profile.id,
+      teacherId: profile.teacherId,
       teacherName: profile.teacher.name,
       pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
       certificates: profile.certificates.map((c) => this.toCertificateView(c)),
@@ -487,6 +509,7 @@ export class TeacherProfileService {
 
       return {
         profileId: profile.id,
+        teacherId: profile.teacherId,
         teacherName: profile.teacher.name,
         pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
         certificates: profile.certificates.map((c) => this.toCertificateView(c)),
@@ -1028,6 +1051,7 @@ export interface TeacherIdentityView {
 /** One row of the certificate review queue. No revision, because there is none. */
 export interface CertificateReviewItem {
   profileId: string;
+  teacherId: string;
   teacherName: string;
   pendingCertificates: number;
   certificates: CertificateView[];

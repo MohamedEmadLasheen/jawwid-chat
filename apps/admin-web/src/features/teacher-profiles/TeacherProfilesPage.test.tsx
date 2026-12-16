@@ -1,12 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders, makeStaff, ROLES } from '@/test/utils'
-import { TeacherProfilesPage } from './TeacherProfilesPage'
+import { renderWithProviders, makeStaff } from '@/test/utils'
+import { CredentialsPanel } from './TeacherProfilesPage'
 import type { CertificateReviewItem, ReviewCertificate } from '@/core/api/endpoints'
-import { visibleAreas } from '@/core/permissions/capabilities'
-import { AppRoutes } from '@/app/AppRoutes'
-import { destinationsFor, entriesOf } from '@/app/navigation'
 
 /**
  * Teacher CREDENTIAL review.
@@ -46,6 +43,7 @@ function makeItem(over: Partial<CertificateReviewItem> = {}): CertificateReviewI
   const certificates = over.certificates ?? [makeCertificate()]
   return {
     profileId: 'prof_1',
+    teacherId: 't-1',
     teacherName: 'Ahmed Al-Masri',
     ...over,
     certificates,
@@ -103,47 +101,10 @@ async function viaMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole('menuitem', { name }))
 }
 
-describe('navigation', () => {
-  it('every operator role may open the area, and no department role may', () => {
-    // The SAME set the server uses (canReviewTeacherProfile): the family-facing
-    // staff and, under PD-8, the super admin. No new permission.
-    for (const role of ROLES) {
-      const areas = visibleAreas(role)
-      const operator = role === 'admin' || role === 'coverage' || role === 'manager' || role === 'super_admin'
-      expect(areas.includes('teacher-profiles')).toBe(operator)
-    }
-  })
-})
-
-describe('the super admin\'s link', () => {
-  // The server admits the super admin as a reviewer, so the Admin Portal links
-  // the queue under People & Organization -- named so it is not mistaken for Teacher
-  // files. Operators keep their own label.
-  it('is "Teacher credentials review" under People & Organization, and opens the queue', async () => {
-    const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
-    const entry = entriesOf(people).find((e) => e.path === '/teacher-profiles')
-    expect(entry?.label).toEqual({ text: { en: 'Teacher credentials review', ar: 'مراجعة مؤهلات المعلمين' } })
-    // ADMIN-006: an operator only when the server confirms the Teachers department.
-    const operatorPeople = destinationsFor('admin', { lessonManager: true }).find((d) => d.key === 'people')!
-    expect(entriesOf(operatorPeople).find((e) => e.path === '/teacher-profiles')?.label).toEqual({ message: 'nav.teacher-profiles' })
-    const opsPeople = destinationsFor('admin', { operations: true }).find((d) => d.key === 'people')
-    expect(opsPeople ? entriesOf(opsPeople).find((e) => e.path === '/teacher-profiles') : undefined).toBeUndefined()
-
-    routes({})
-    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'super_admin' }), route: '/admin/conversations' })
-    const nav = await screen.findByRole('navigation', { name: 'Admin Portal' })
-    const group = within(nav).getByRole('group', { name: 'People & Organization' })
-    const link = within(group).getByRole('link', { name: 'Teacher credentials review' })
-    expect(link).toHaveAttribute('href', '/teacher-profiles')
-    await userEvent.click(link)
-    expect(await screen.findByText('Ahmed Al-Masri')).toBeInTheDocument()
-  })
-})
-
-describe('the review queue', () => {
+describe("one teacher's credentials (the Qualifications tab)", () => {
   it('lists a teacher with their pending credentials', async () => {
     routes({})
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
 
     expect(await screen.findByText('Ahmed Al-Masri')).toBeInTheDocument()
     expect(screen.getByText('Ijazah in Tajweed')).toBeInTheDocument()
@@ -164,7 +125,7 @@ describe('the review queue', () => {
         ],
       }),
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
 
     // Round 3: the count sits beside "Awaiting decision" in the teacher's header (no middle dot).
     expect(await screen.findByText('Awaiting decision')).toHaveTextContent(/^Awaiting decision2$/)
@@ -172,7 +133,7 @@ describe('the review queue', () => {
 
   it('shows an empty state when nothing is waiting', async () => {
     routes({ list: () => ({ profiles: [] }) })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
 
     expect(await screen.findByText('Nothing is waiting for review.')).toBeInTheDocument()
   })
@@ -193,7 +154,7 @@ describe('the review queue', () => {
         headers: { 'content-type': 'application/json' },
       })
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
 
     const retry = await screen.findByRole('button', { name: /retry|try again/i })
     await user.click(retry)
@@ -202,7 +163,7 @@ describe('the review queue', () => {
 
   it('renders NO profile id, reviewer id, object key or storage path', async () => {
     routes({})
-    const { container } = renderWithProviders(<TeacherProfilesPage />, {
+    const { container } = renderWithProviders(<CredentialsPanel teacherId="t-1" />, {
       staff: makeStaff({ role: 'admin' }),
     })
     await screen.findByText('Ahmed Al-Masri')
@@ -218,7 +179,7 @@ describe('the review queue', () => {
 describe('there is no profile approval left', () => {
   it('offers no Approve profile and no Request changes', async () => {
     routes({})
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     expect(screen.queryByRole('button', { name: 'Approve profile' })).toBeNull()
@@ -228,7 +189,7 @@ describe('there is no profile approval left', () => {
 
   it('renders no profile content fields -- the console does not review words', async () => {
     routes({})
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     for (const label of ['Bio', 'Specialization', 'Qualifications', 'Experience']) {
@@ -245,7 +206,7 @@ describe('there is no profile approval left', () => {
         return makeItem()
       },
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     await user.click(screen.getByRole('button', { name: 'Approve' }))
@@ -267,7 +228,7 @@ describe('certificate decisions', () => {
         return makeItem({ certificates: [makeCertificate({ state: 'approved' })] })
       },
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     await user.click(screen.getByRole('button', { name: 'Approve' }))
@@ -283,7 +244,7 @@ describe('certificate decisions', () => {
         return makeItem()
       },
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     await viaMenu(user, 'Reject')
@@ -309,7 +270,7 @@ describe('certificate decisions', () => {
           { status: 403, headers: { 'content-type': 'application/json' } },
         ),
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     await user.click(screen.getByRole('button', { name: 'Approve' }))
@@ -329,7 +290,7 @@ describe('certificate decisions', () => {
         ],
       }),
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
 
     expect(await screen.findByText('Unreadable scan')).toBeInTheDocument()
     expect(screen.getByText('Rejected')).toBeInTheDocument()
@@ -346,7 +307,7 @@ describe('certificate files', () => {
         return null
       })
       routes({ download: () => ({ url: 'https://signed.example/one-time?sig=abc' }) })
-      renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+      renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
       await screen.findByText('Ahmed Al-Masri')
 
       await viaMenu(user, 'Open file')
@@ -365,7 +326,7 @@ describe('certificate files', () => {
         return { url: `https://signed.example/${issued}` }
       },
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Ahmed Al-Masri')
 
     await viaMenu(user, 'Open file')
@@ -393,7 +354,7 @@ describe('several teachers in the queue', () => {
         ],
       }),
     })
-    renderWithProviders(<TeacherProfilesPage />, { staff: makeStaff({ role: 'admin' }) })
+    renderWithProviders(<CredentialsPanel teacherId="t-1" />, { staff: makeStaff({ role: 'admin' }) })
     await screen.findByText('Teacher One')
 
     const rows = screen.getAllByRole('listitem')

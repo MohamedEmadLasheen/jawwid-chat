@@ -35,7 +35,6 @@ import { ReportsPage, MODERATION_VIEW_KEYS } from '@/features/moderation/Reports
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
 import { TeacherAttendancePage } from '@/features/teacher-records/TeacherAttendancePage'
-import { TeacherGrantsPage } from '@/features/teacher-records/TeacherGrantsPage'
 import { TeacherBoardsPage } from '@/features/teacher-boards/TeacherBoardsPage'
 import { BoardViewerPage } from '@/features/teacher-boards/BoardViewerPage'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
@@ -52,8 +51,7 @@ import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
-import { TeacherProfilesPage } from '@/features/teacher-profiles/TeacherProfilesPage'
-import { TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
+import { PayrollSettingsPage, TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { StaffAccountsPage } from '@/features/staff-accounts/StaffAccountsPage'
 import { RolesPage } from '@/features/staff-accounts/RolesPage'
@@ -70,6 +68,22 @@ import type { ReactElement } from 'react'
  * should not see still gets nothing, because every query behind the page is
  * authorised server-side.
  */
+/** An address that moved: lands on the new one and keeps the old query (`?section=`, `?teacher=`, `?month=`). */
+function MovedTo({ to, search, section }: { to: string; search?: string; section?: string }) {
+  const here = useLocation()
+  const params = new URLSearchParams(search ?? here.search)
+  // The old page opened on its first tab: keep that when the old link named none.
+  if (section && !params.get('section')) params.set('section', section)
+  const q = params.toString()
+  return <Navigate to={q ? `${to}?${q}` : to} replace />
+}
+
+/** The old credential-review queue: the Teachers list, filtered to the teachers who still need a review. */
+function CredentialReviewMoved() {
+  const { staff } = useSession()
+  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teachers' : '/teachers/files'} search="show=review" />
+}
+
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
   const { staff } = useSession()
   if (!staff) return null
@@ -156,7 +170,8 @@ export function AppRoutes() {
         <Route path="/cases" element={<Area area="cases"><CasesPage /></Area>} />
         {/* PD-52: Attendance & Complaints, a page of its own (Operations, the Teachers department, and later Sales). */}
         <Route path="/teacher-attendance" element={<Area area="teacher-attendance"><TeacherAttendancePage basePath="/teachers" /></Area>} />
-        <Route path="/teacher-grants" element={<Area area="teacher-grants"><TeacherGrantsPage basePath="/teachers" /></Area>} />
+        {/* Grants & testimonials are tabs of Attendance & Complaints now; the old address lands on the tab. */}
+        <Route path="/teacher-grants" element={<MovedTo to="/teacher-attendance" section="grants" />} />
         <Route path="/teachers/leave" element={<Navigate to="/teacher-attendance?section=leave" replace />} />
         {/* PD-11 T4: Sales' trials and Operations' new students (features/trials/area.tsx). */}
         <Route path="/trials" element={<Area area="trials"><TrialsPage /></Area>} />
@@ -202,7 +217,7 @@ export function AppRoutes() {
         */}
         <Route
           path="/teacher-profiles"
-          element={<Area area="teacher-profiles"><TeacherProfilesPage /></Area>}
+          element={<CredentialReviewMoved />}
         />
         {/* PD-21: account administration -- every staff role; the server decides each account and action. */}
         <Route path="/accounts" element={<Area area="accounts"><AccountsPage /></Area>} />
@@ -218,8 +233,10 @@ export function AppRoutes() {
         {/* Users, folded in as the Directory tab (super admin; GET /admin/users is refused to anyone else). */}
         <Route path="/accounts/directory" element={<SuperAdminOnly><Area area="accounts"><DirectoryPage /></Area></SuperAdminOnly>} />
         <Route path="/admin/users" element={<MovedTo to="/accounts/directory" />} />
-        {/* The Teacher File's Pay tab, moved under Accounts; the file's own flags and the server decide every figure. */}
-        <Route path="/accounts/teacher-pay" element={<Area area="accounts"><TeacherPayPage /></Area>} />
+        {/* Teacher pay is finance, not login accounts: Finance > Payroll (المرتبات); the file's own flags and the server decide every figure. */}
+        <Route path="/payroll" element={<Area area="payroll"><TeacherPayPage /></Area>} />
+        <Route path="/payroll/settings" element={<Area area="payroll"><PayrollSettingsPage /></Area>} />
+        <Route path="/accounts/teacher-pay" element={<MovedTo to="/payroll" />} />
         {/* PD-21: a support session (acting as a parent or teacher); the token lives in memory only. */}
         <Route path="/support/:impersonationId" element={<Area area="accounts"><SupportSessionPage /></Area>} />
         {/*
@@ -256,10 +273,7 @@ export function AppRoutes() {
           path="/admin/teacher-attendance"
           element={<SuperAdminOnly><TeacherAttendancePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
         />
-        <Route
-          path="/admin/teacher-grants"
-          element={<SuperAdminOnly><TeacherGrantsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
-        />
+        <Route path="/admin/teacher-grants" element={<MovedTo to="/admin/teacher-attendance" section="grants" />} />
         <Route
           path="/admin/teachers/supervision"
           element={<SuperAdminOnly><TeacherSupervisionPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
@@ -298,12 +312,6 @@ export function AppRoutes() {
  * calendar now: the same teacher / student / times keys carry over, and the old address is replaced, not kept
  * in the history. (A single-page app can only redirect in the browser; no server rule exists for it.)
  */
-/** An old address that keeps its query (?kind=contact, ?sort=newest). */
-function MovedTo({ to }: { to: string }) {
-  const { search } = useLocation()
-  return <Navigate to={`${to}${search}`} replace />
-}
-
 function OldDeskRedirect() {
   const { search } = useLocation()
   const next = new URLSearchParams(search)

@@ -87,16 +87,16 @@ describe('The navigation registry', () => {
     // Certificates (PD-41) (Needs action and Lesson audio have no entry), and
     // the two teacher-records pages (PD-52, their own group under People), and
     // (Users and Team are no entries now: tabs and a view of Accounts.)
-    expect(keys).toHaveLength(34)
+    expect(keys).toHaveLength(33)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'teacher-profiles', 'certificates', 'moderation', 'teacher-attendance', 'teacher-grants', 'occasions'].sort(),
+      [...ADMIN_SECTIONS.map((s) => s.key).filter((k) => k !== 'users'), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'moderation', 'teacher-attendance', 'occasions', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat', '/admin/conversations', '/moderation'])
     const dashboard = destinations.find((d) => d.key === 'dashboard')!
     expect(entriesOf(dashboard).map((e) => e.key)).toEqual(['dashboard', 'tasks'])
     const finance = destinations.find((d) => d.key === 'finance')!
-    expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments'])
+    expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments', 'payroll'])
     const admin = destinations.find((d) => d.key === 'admin')!
     expect(admin.groups.map((g) => g.label?.en)).toEqual(['Reports & quality', 'System'])
   })
@@ -135,8 +135,6 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('new-students') ? ['new-students'] : []),
           // Announcements waits for GET /announcements/log/senders (a supervisor is data, not a role).
           ...(visibleAreas(role).includes('announcements') ? ['announcements'] : []),
-          // ADMIN-006: Teacher credentials waits for the Teachers department (GET /lessons/access).
-          ...(!lessonManager && visibleAreas(role).includes('teacher-profiles') ? ['teacher-profiles'] : []),
           // PD-29: Materials waits for the Teachers manager (GET /materials/admin/access).
           ...(visibleAreas(role).includes('materials') ? ['materials'] : []),
           // PD-41: Certificates waits for GET /certificates/access.
@@ -145,7 +143,8 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('moderation') ? ['moderation'] : []),
           // PD-52: Attendance & complaints waits for GET /teacher-records/access.
           ...(visibleAreas(role).includes('teacher-attendance') ? ['teacher-attendance'] : []),
-          ...(visibleAreas(role).includes('teacher-grants') ? ['teacher-grants'] : []),
+          // Payroll (Finance): Teacher pay keeps the teacher file's gate, GET /lessons/access.
+          ...(!lessonManager && visibleAreas(role).includes('payroll') ? ['payroll'] : []),
           // Phase 3: Money in waits for GET /money-in/access.
           ...(visibleAreas(role).includes('money-in') ? ['money-in'] : []),
           // Phase 4: Expenses waits for GET /money-out/access.
@@ -165,7 +164,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/teacher-profiles', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/moderation', '/accounts', '/students', '/occasions', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -187,7 +186,7 @@ describe('People & Organization', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     expect(people.groups.map((g) => [g.label?.en, g.entries.map((e) => e.key)])).toEqual([
       ['Staff & accounts', ['accounts']],
-      ['Teachers', ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants']],
+      ['Teachers', ['teachers', 'teacher-attendance']],
       ['Families', ['parents', 'students']],
       ['Organization', ['teams', 'occasions']],
     ])
@@ -213,7 +212,7 @@ describe('The nine sections', () => {
   it('Finance holds Instalments and Payments for whoever reads a family\'s money, and nobody else', () => {
     expect(pathsIn('finance', 'admin', { billingReader: true })).toEqual(['/instalments', '/payments'])
     expect(pathsIn('finance', 'admin', {})).toEqual([])
-    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/instalments', '/admin/payments'])
+    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/instalments', '/admin/payments', '/payroll'])
     // Parents stay under People, and their profile is where money is recorded.
     expect(pathsIn('people', 'admin', { billingReader: true })).toContain('/parents')
   })
@@ -297,12 +296,21 @@ describe('No URL was lost in the redesign', () => {
     await waitFor(() => expect(moved.getByTestId('where').textContent).toContain('/schedule'))
   })
 
+  it('the two merged pages keep their old addresses: they land on the tab that replaced them, keeping the query', async () => {
+    vi.stubGlobal('fetch', routeFetch({}))
+    const g = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_manager', role: 'manager', permissions: [] }), route: '/teacher-grants?section=testimonials&teacher=t-1' })
+    await waitFor(() => expect(g.getByTestId('where').textContent).toBe('/teacher-attendance?section=testimonials&teacher=t-1'))
+    g.unmount()
+    const c = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_manager', role: 'manager', permissions: [] }), route: '/teacher-profiles' })
+    await waitFor(() => expect(c.getByTestId('where').textContent).toBe('/teachers/files?show=review'))
+  })
+
   it('every URL that existed before the redesign still opens for the roles that had it', async () => {
     const legacy = [
       '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action',
       '/teachers/students', '/teachers/files', '/cases', '/certificates',
       '/moderation', '/instalments', '/parents', '/payments', '/materials', '/tasks', '/dashboard',
-      '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-profiles', '/teacher-attendance', '/teacher-grants',
+      '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-attendance',
     ]
     for (const path of legacy) await staysPut('manager', path)
     // The Teachers area's old Escalations tab now lives on Tasks: its link lands on /cases.
@@ -312,7 +320,7 @@ describe('No URL was lost in the redesign', () => {
     redirected.unmount()
     // The older Supervision and Leave links keep redirecting to Attendance & complaints (PD-52).
     // They are covered by the PD-52 tests.
-    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance', '/admin/teacher-grants']
+    const admin = ['/admin/conversations', '/admin/dashboard', '/admin/tasks', '/admin/reports', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/whatsapp', '/admin/audit', '/admin/settings', '/admin/teacher-attendance']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -509,9 +517,7 @@ describe('The desktop rail', () => {
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Accounts'))
     for (const name of [
       'Teachers', // PD-10, then the teachers' pages: files,
-      'Teacher credentials review',
-      'Attendance & complaints', // PD-52
-      'Grants & testimonials',
+      'Attendance & complaints', // PD-52 (Grants & testimonials and credential review are tabs of it and of the teacher's file)
       'Parents', // PD-17: the families,
       'Students', // PD-60: and their children,
       'Organization', // PD-8: and the structure,
@@ -697,11 +703,11 @@ describe('The drawer, below desktop width', () => {
     const sales = within(nav).getByRole('group', { name: 'المبيعات' })
     expect(within(sales).getByRole('link', { name: 'الحصص التجريبية' })).toHaveAttribute('href', '/trials')
     expect(within(sales).getByRole('link', { name: 'الطلاب الجدد' })).toHaveAttribute('href', '/trials/new-students')
-    expect(within(people).getByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).toHaveAttribute('href', '/teacher-profiles')
     // PD-52: its own heading under People.
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
-    expect(within(people).getByRole('link', { name: 'المنح والشهادات الطيبة' })).toHaveAttribute('href', '/admin/teacher-grants')
-    expect(within(nav).getAllByRole('link')).toHaveLength(34)
+    expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
+    expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
+    expect(within(nav).getAllByRole('link')).toHaveLength(33)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

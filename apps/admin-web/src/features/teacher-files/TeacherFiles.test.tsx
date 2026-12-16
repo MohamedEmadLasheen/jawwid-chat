@@ -158,10 +158,10 @@ describe('a teacher file', () => {
     expect(within(await screen.findByRole('group', { name: 'Parts of the file' })).queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
     unmount()
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
-    renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/accounts/teacher-pay?teacher=t-1' })
+    renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/payroll?teacher=t-1' })
     const bonuses = await screen.findByRole('region', { name: 'Bonus history' })
     expect(screen.queryByRole('region', { name: 'Financial summary' })).not.toBeInTheDocument()
-    expect(calls('GET', /\/finance/)).toHaveLength(0)
+    expect(calls('GET', /\/finance(?!\/deduction-defaults)/)).toHaveLength(0)
     expect(within(bonuses).getByText('Two trial students stayed')).toBeInTheDocument()
     expect(within(bonuses).queryByText('Amount')).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Deduction history' })).getByText(/First deduction — Late twice/)).toBeInTheDocument()
@@ -444,7 +444,7 @@ describe('payroll (PD-18), the super admin only', () => {
 
     // Pay lives under Accounts > Teacher pay now; the same sections, the same data.
     unmount()
-    renderWithProviders(<AppRoutes />, { staff: owner, route: '/accounts/teacher-pay?teacher=t-1' })
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/payroll?teacher=t-1' })
     const summary = await screen.findByRole('region', { name: 'Financial summary' })
     const october = within(summary).getByText('October 2026').closest('tr')!
     expect(within(october).getByText(/6,425\.00/)).toBeInTheDocument()

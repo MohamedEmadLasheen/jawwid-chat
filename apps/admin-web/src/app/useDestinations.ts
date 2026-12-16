@@ -34,7 +34,8 @@ export function useDestinations(): Destination[] {
   const certificates = certificateAccess.data?.canOpen === true
   // PD-52: the teacher-records pages, on the server's basis-and-key answer.
   const recordsAccess = useTeacherRecordsAccess(operator)
-  const teacherAttendance = recordsAccess.data?.attendance.view === true
+  // Attendance & Complaints also carries the grants and testimonials tabs: offered to whoever holds either.
+  const teacherAttendance = recordsAccess.data?.attendance.view === true || recordsAccess.data?.grants.view === true
   const teacherGrants = recordsAccess.data?.grants.view === true
   // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all).
   const moderation = holdsAny(staff, ['moderation.view'])
