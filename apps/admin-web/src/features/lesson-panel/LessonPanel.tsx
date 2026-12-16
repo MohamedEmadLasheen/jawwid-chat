@@ -214,6 +214,9 @@ function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct?: (lesson:
         </span>
         <Badge tone={TONE[l.state]} dot>{tx(P.state[l.state])}</Badge>
       </div>
+      {l.movedFromStartsAt && (
+        <div className="lp-moved" data-testid="moved-from">{tx(P.movedFrom, { when: whenOf(l.movedFromStartsAt, locale) })}</div>
+      )}
       {l.absenceBasis && <div className="lp-basis">{tx(P.basis[l.absenceBasis])}</div>}
       {reason && (
         <div className="lp-reason">

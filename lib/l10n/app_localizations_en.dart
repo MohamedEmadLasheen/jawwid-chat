@@ -3979,7 +3979,7 @@ class L10nEn extends L10n {
 
   @override
   String childLessonMovedFrom(String when) {
-    return 'Was $when';
+    return 'Moved from $when';
   }
 
   @override

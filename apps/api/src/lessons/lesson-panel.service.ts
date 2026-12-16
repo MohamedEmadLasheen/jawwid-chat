@@ -11,6 +11,7 @@ import { ActorKind } from '../communication/contracts/vocab';
 import { childSubscriptions, academyToday } from '../billing/subscription-reads';
 import { NOT_LIVE_MAKEUP_OUTCOMES } from '../communication/messages/owed-makeup';
 import { LessonService, MAKEUP_CAUSES } from './lesson.service';
+import { NOT_A_MOVED_ORIGINAL, supersededSuspended } from './lesson-listing';
 import { LessonReasonService, type ReasonRef } from './lesson-reason.service';
 
 /** What a lesson is, for the supervisor's panel -- one plain state per lesson, derived here and nowhere on screen. */
@@ -100,9 +101,19 @@ export class LessonPanelService {
     const [sub] = await childSubscriptions(this.prisma, l.familyId, [l.id]);
     const from = new Date(Date.now() - PANEL_FROM_DAYS * 86_400_000);
     const to = new Date(Date.now() + PANEL_AHEAD_DAYS * 86_400_000);
+    // Real lessons only: a moved original is hidden (the new lesson says where it came from), and a pause row whose
+    // slot a live lesson holds again is history. Counting is untouched: it reads the database, not this list.
+    const org = await this.prisma.learner.findUnique({ where: { id: l.id }, select: { organizationId: true } });
+    const superseded = org ? await supersededSuspended(this.prisma, { organizationId: org.organizationId, learnerId: l.id, from, to }) : [];
     const rows = await this.prisma.lesson.findMany({
-      where: { learnerId: l.id, kind: { not: 'trial' }, startsAt: { gte: from, lt: to } },
-      include: { report: { select: { deletedAt: true } }, teacher: { select: { id: true, name: true } } },
+      where: {
+        learnerId: l.id, kind: { not: 'trial' }, startsAt: { gte: from, lt: to },
+        AND: [NOT_A_MOVED_ORIGINAL], ...(superseded.length > 0 ? { id: { notIn: superseded } } : {}),
+      },
+      include: {
+        report: { select: { deletedAt: true } }, teacher: { select: { id: true, name: true } },
+        movedFromLesson: { select: { startsAt: true } },
+      },
       orderBy: { startsAt: 'desc' },
       take: MAX_LESSONS,
     });
@@ -149,6 +160,8 @@ export class LessonPanelService {
         kind: r.kind,
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
+        // Where a moved lesson was before (its original is hidden from the list); null for a lesson never moved.
+        movedFromStartsAt: r.movedFromLesson?.startsAt.toISOString() ?? null,
         teacher: { id: r.teacher.id, name: r.teacher.name },
         outcome: r.outcome,
         state,
