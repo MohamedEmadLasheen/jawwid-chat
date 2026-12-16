@@ -19,7 +19,8 @@ import { waitTone, waitedFor } from '@/features/chat/queue'
 import { PageHeader, type MastFigure } from '@/shared/components/PageHeader'
 import { useWorkspaceKeys } from '@/features/chat/useWorkspaceKeys'
 import '@/features/chat/chat.css'
-import { ConversationStateBadge, conversationName, matches } from './common'
+import { ConversationStateBadge, conversationName } from './common'
+import { conversationMatches, useParentHits } from '@/features/chat/conversationSearch'
 import {
   AUTHOR_KIND,
   CONVERSATION_STATE,
@@ -141,7 +142,8 @@ export function ConversationsView({ section }: { section: AdminSection }) {
   }
 
   const untitled = tx(TEXT.untitled)
-  const named = all.filter((c) => matches(conversationName(c, untitled), search))
+  const parentHits = useParentHits(search)
+  const named = all.filter((c) => conversationMatches(c, search, conversationName(c, untitled), parentHits))
   const searched = named.filter((c) => typeMatches(c.type, typeFilter))
   // The API returns the list newest-first; the other orders are views of it.
   const sorted = searched.filter((c) => stateFilter === 'all' || c.state === stateFilter)
