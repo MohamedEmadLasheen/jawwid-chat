@@ -283,9 +283,15 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   const searchable = normalizedSlow.length >= SEARCH_MIN_CHARS
   const loading = q.length >= 2 && (people.isFetching || (q !== slowQ && normalize(q).length >= SEARCH_MIN_CHARS))
 
-  const matchedLine = (p: SearchHit): string | null => {
+  const matchedLine = (p: SearchHit): ReactNode => {
     if (!p.matched || p.matched.field === 'name') return null
-    return `${tx(FIELD[p.matched.field] ?? S.fName)}: ${p.matched.value}`
+    // A phone tail, an e-mail or an id reads left to right even inside Arabic text.
+    const ltr = ['phone', 'email', 'id', 'stripe'].includes(p.matched.field)
+    return (
+      <>
+        {tx(FIELD[p.matched.field] ?? S.fName)}: {ltr ? <bdi dir="ltr">{p.matched.value}</bdi> : p.matched.value}
+      </>
+    )
   }
   const link = (l: SearchLink) => (
     <button

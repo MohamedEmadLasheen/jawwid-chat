@@ -6,6 +6,7 @@ import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { LessonService, invalid } from './lesson.service';
 import type { Actor } from '../platform/types';
+import { nameMatch, nameOnly } from '../search/search-query';
 
 /** PD-60: the page size is bounded on the server, whatever the client asks. */
 export const STUDENTS_DEFAULT_LIMIT = 25;
@@ -118,12 +119,16 @@ export class StudentDirectoryService {
 
     const and: Prisma.LearnerWhereInput[] = [accessible];
     if (query.q) {
-      and.push({
-        OR: [
-          { name: { contains: query.q, mode: 'insensitive' } },
-          { family: { displayName: { contains: query.q, mode: 'insensitive' } } },
-        ],
-      });
+      // The shared folding (chat.search_fold): tashkeel, hamza/alef, ة/ه, ى/ي, spaces and case do not matter.
+      const parsed = nameOnly(query.q);
+      const child = nameMatch(Prisma.sql`l.name`, parsed);
+      const fam = nameMatch(Prisma.sql`f.display_name`, parsed);
+      const found = child && fam
+        ? await this.prisma.$queryRaw<Array<{ id: string }>>`
+            SELECT l.id FROM chat.learner l JOIN chat.family f ON f.id = l.family_id
+             WHERE l.organization_id = ${org}::uuid AND l.purged_at IS NULL AND ((${child}) OR (${fam}))`
+        : [];
+      and.push({ id: { in: found.map((r) => r.id) } });
     }
     if (query.teacher === 'none') and.push({ teacherId: null });
     else if (query.teacher) and.push({ teacherId: query.teacher });

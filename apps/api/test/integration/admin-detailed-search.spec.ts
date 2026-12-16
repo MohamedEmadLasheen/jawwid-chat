@@ -23,6 +23,9 @@ import { StaffSearchSource } from '../../src/staff-profile/staff-search.source';
 import { TeacherFileService } from '../../src/teacher-file/teacher-file.service';
 import { TeacherScopeService } from '../../src/platform/teacher-scope';
 import { LessonService } from '../../src/lessons/lesson.service';
+import { SignedLocalObjectStorage } from '@communication/attachments/object-storage';
+import { AvatarService } from '@communication/profile/avatar.service';
+import { ParentRecordService } from '../../src/parent-profile/parent-record.service';
 import { SearchService } from '../../src/search/search.service';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { buildGraph, truncate } from './harness';
@@ -38,9 +41,11 @@ const audit = new PrismaAuditService();
 const scope = new TeacherScopeService(g.prisma);
 const lessons = new LessonService(g.prisma, g.authz, g.conversations, g.outbox, g.config, audit, undefined, undefined, scope);
 const files = new TeacherFileService(g.prisma, g.authz, g.conversations, audit, scope);
+const directory = new StudentDirectoryService(g.prisma, g.conversations, lessons);
+const parentRecords = new ParentRecordService(g.prisma, g.conversations, new AvatarService(g.prisma, g.conversations, new SignedLocalObjectStorage(), audit), audit);
 const search = new SearchService(g.prisma, g.conversations, new PermissionService(g.prisma), [
   new ParentSearchSource(g.prisma),
-  new StudentSearchSource(g.prisma, new StudentDirectoryService(g.prisma, g.conversations, lessons)),
+  new StudentSearchSource(g.prisma, directory),
   new TeacherSearchSource(g.prisma, files),
   new StaffSearchSource(g.prisma, g.authz),
 ]);
@@ -133,6 +138,22 @@ describe('1. names', () => {
   it('a LIKE wildcard typed by the user is text, not a pattern', async () => {
     expect((await find(m.superAdmin.id, '%%')).groups.family).toEqual([]);
     expect((await find(m.superAdmin.id, '__')).groups.student).toEqual([]);
+  });
+});
+
+describe('1b. the Students and Parents boxes use the same folding', () => {
+  it('the Students list finds a child or a family by the folded name', async () => {
+    const byChild = await directory.list(m.superAdmin.id, { q: 'ليلي' });
+    expect(byChild.students.map((x) => x.id)).toContain(f0.children[0].id);
+    const byFamily = await directory.list(m.superAdmin.id, { q: 'عبد  الرحمن' });
+    expect(byFamily.students.map((x) => x.id)).toContain(f0.children[0].id);
+    expect((await directory.list(m.superAdmin.id, { q: '%' })).students).toEqual([]);
+  });
+
+  it('the Parents list finds a parent or a family by the folded name', async () => {
+    expect((await parentRecords.list(m.superAdmin.id, 'احمد ابراهيم')).items.map((x) => x.id)).toContain(f0.parent.id);
+    expect((await parentRecords.list(m.superAdmin.id, 'عبد الرحمن')).items.map((x) => x.id)).toContain(f0.parent.id);
+    expect((await parentRecords.list(m.superAdmin.id, 'FAROUQ')).items.map((x) => x.id)).toContain(f1.parent.id);
   });
 });
 

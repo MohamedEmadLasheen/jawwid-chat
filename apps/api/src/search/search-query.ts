@@ -114,3 +114,9 @@ export const stripeMatch = (column: Prisma.Sql, q: ParsedSearch): Prisma.Sql | n
 
 /** "…4567": a phone is shown by its last four digits only. */
 export const maskedTail = (phone: string | null): string => `…${(phone ?? '').replace(/\D/g, '').slice(-4)}`;
+
+/** A text used for names only (a directory's own box): no length rule, no phone, e-mail or id reading. */
+export function nameOnly(text: string): ParsedSearch {
+  const t = text.trim().replace(/\s+/g, ' ');
+  return { raw: t, words: t === '' ? [] : t.split(' ').slice(0, 6).map(likeEscape), digits: null, email: null, idPrefix: null, stripe: null };
+}
