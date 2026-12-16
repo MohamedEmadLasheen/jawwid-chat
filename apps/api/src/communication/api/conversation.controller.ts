@@ -89,6 +89,10 @@ export class ConversationController {
     const mayWrite = new Map<string, boolean>();
     if (actor.kind === 'staff') {
       const now = new Date();
+      // A group or any other non-private conversation is in this list only because the viewer holds access to it
+      // (visibleConversationIds), and that access is what lets them write: it can only be closed (archived), so the screen
+      // is told that without a query per row. Nothing here widens or narrows who may post: canSend still decides.
+      for (const c of rows) if (c.type !== 'direct') mayWrite.set(c.id, c.archivedAt === null);
       await Promise.all(
         rows
           .filter((c) => c.type === 'direct' && !(members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorId === actor.actorId))

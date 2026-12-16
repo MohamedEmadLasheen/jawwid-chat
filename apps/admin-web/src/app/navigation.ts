@@ -315,10 +315,11 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   // than one registry group (More), each group becomes a heading.
   for (const group of ADMIN_GROUPS) {
     // Users, folded into Accounts (its Directory tab); /admin/users redirects.
+    // 'conversations' (the read-only All conversations page) is gone from the menu: Chat is the one conversations page.
     // Unfinished pages are hidden for everyone while the flag is off (core/featureFlags.ts).
     // Finance settings is added after the Finance pages, below.
     for (const section of ADMIN_SECTIONS.filter(
-      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
+      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && s.key !== 'conversations' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
     )) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
