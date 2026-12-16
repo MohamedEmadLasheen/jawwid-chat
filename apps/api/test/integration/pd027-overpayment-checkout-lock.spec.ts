@@ -271,7 +271,7 @@ describe('M3: money beyond what was owed is recorded AND flagged', () => {
     const sessionId = opened.json.url.slice(opened.json.url.lastIndexOf('/') + 1);
 
     const cash = await http(supervisor.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 90000, paidOn: PAID_ON, instalmentId: inst.id,
+      method: 'bank_transfer', amountMinor: 90000, paidOn: PAID_ON, instalmentId: inst.id,
     });
     expect(cash.status).toBe(201);
     expect(await g.prisma.familyInstalment.findUniqueOrThrow({ where: { id: inst.id } })).toMatchObject({ paidOn: expect.any(Date) });

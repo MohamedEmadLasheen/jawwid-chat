@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, Query, UseFilters } from '@nes
 import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
+import { RequiresLegal } from '../legal/requires-legal.decorator';
 import { MoneyInService } from './money-in.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
@@ -35,6 +36,7 @@ export class MoneyInController {
   }
 
   @Requires('org.view')
+  @RequiresLegal()
   @Put('bands')
   bands(@ActorId() actorId: string, @Body() body: unknown) {
     return this.moneyIn.setBands(actorId, obj(body));
@@ -53,18 +55,21 @@ export class MoneyInController {
   }
 
   @Requires('org.view')
+  @RequiresLegal()
   @Post('unmatched/:id/match')
   match(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
     return this.moneyIn.match(actorId, id, obj(body));
   }
 
   @Requires('org.view')
+  @RequiresLegal()
   @Post('unmatched/:id/ignore')
   ignore(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
     return this.moneyIn.ignore(actorId, id, obj(body));
   }
 
   @Requires('org.view')
+  @RequiresLegal()
   @Post(':source/:id/tag')
   tag(@ActorId() actorId: string, @Param('source') source: string, @Param('id') id: string, @Body() body: unknown) {
     return this.moneyIn.retag(actorId, source, id, obj(body));

@@ -288,7 +288,7 @@ async function lessonAndReport(teacher: Person, parent: Person, learnerId: strin
 /** Recording a payment (cash, by the supervisor) opens the child's sessions; the parent finds the invoice. */
 async function paymentOpensSessions(sup: Person, parent: Person, familyId: string, learnerId: string) {
   await as(owner, 'POST', `/families/${familyId}/billing`, { currency: 'AED' });
-  const paid = await as(sup, 'POST', `/families/${familyId}/payments`, { method: 'cash', amountMinor: 30000, paidOn: today(), learnerId, reference: 'journey' });
+  const paid = await as(sup, 'POST', `/families/${familyId}/payments`, { method: 'bank_transfer', amountMinor: 30000, paidOn: today(), learnerId, reference: 'journey' });
   expect({ status: paid.status, code: paid.code }).toEqual({ status: 201, code: undefined });
   const credit = await g.prisma.learnerSubscription.findMany({ where: { learnerId, source: 'payment', voidedAt: null } });
   expect(credit).toHaveLength(1);
