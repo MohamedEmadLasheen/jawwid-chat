@@ -49,6 +49,7 @@ import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { MoneyInPage } from '@/features/money-in/MoneyInPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
+import { MonthResultPage } from '@/features/month-result/MonthResultPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
@@ -190,6 +191,8 @@ export function AppRoutes() {
         <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
         {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
         <Route path="/expenses" element={<Area area="expenses"><ExpensesPage /></Area>} />
+        {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
+        <Route path="/month-result" element={<Area area="month-result"><MonthResultPage /></Area>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}
