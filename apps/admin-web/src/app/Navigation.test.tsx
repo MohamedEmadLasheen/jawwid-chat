@@ -150,6 +150,8 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('teacher-grants') ? ['teacher-grants'] : []),
           // Phase 3: Money in waits for GET /money-in/access.
           ...(visibleAreas(role).includes('money-in') ? ['money-in'] : []),
+          // Phase 4: Expenses waits for GET /money-out/access.
+          ...(visibleAreas(role).includes('expenses') ? ['expenses'] : []),
         ]
         expect(visibleAreas(role).filter((a) => !navAreas(role, { lessonManager, billingReader }).includes(a)), role).toEqual(withheld)
         expect(listed.some((p) => p.startsWith('/admin/')), role).toBe(false)

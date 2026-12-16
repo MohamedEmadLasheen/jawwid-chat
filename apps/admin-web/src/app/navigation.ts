@@ -136,6 +136,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   // Birthdays and joining days: private, so the super admin and managers only (the server answers 403 otherwise).
   occasions: 'people',
   'money-in': 'finance',
+  expenses: 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
   'new-students': 'sales',
@@ -187,6 +188,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   'teacher-grants': GRANTS_PATH,
   occasions: '/occasions',
   'money-in': '/money-in',
+  expenses: '/expenses',
 }
 
 const AREA_ICON: Record<OperatorArea, IconName> = {
@@ -219,6 +221,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   'teacher-grants': 'grants',
   occasions: 'grants',
   'money-in': 'payments',
+  expenses: 'payments',
 }
 
 /**
@@ -296,6 +299,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'occasions', destination: 'people' },
   // Phase 3: Money in, on the server's word (GET /money-in/access).
   { area: 'money-in', destination: 'finance' },
+  // Phase 4: Expenses, on the server's word (GET /money-out/access).
+  { area: 'expenses', destination: 'finance' },
 ]
 
 const ADMIN_SUBGROUPS = {
@@ -333,6 +338,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   for (const e of ADMIN_AREA_ENTRIES) {
     // Offered only when the server confirms it (Money in).
     if (e.area === 'money-in' && access.moneyIn !== true) continue
+    if (e.area === 'expenses' && access.moneyOut !== true) continue
     const entry: NavEntry = {
       key: e.area,
       path: AREA_PATH[e.area],
