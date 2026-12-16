@@ -19,6 +19,7 @@ import { LeaveModule } from './leave/leave.module';
 import { DisciplineModule } from './discipline/discipline.module';
 import { BillingModule } from './billing/billing.module';
 import { ParentRecordModule } from './parent-profile/parent-record.module';
+import { SearchModule } from './search/search.module';
 import { CoreBoundaryModule } from './core-boundary/core-boundary.module';
 import { ScheduledCallModule } from './scheduled-calls/scheduled-call.module';
 import { AccountAdminModule } from './account-admin/account-admin.module';
@@ -81,6 +82,7 @@ import { ModerationModule } from './moderation/moderation.module';
     DisciplineModule,
     BillingModule,
     ParentRecordModule,
+    SearchModule,
     CoreBoundaryModule,
     ScheduledCallModule,
     AccountAdminModule,

@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -37,11 +38,11 @@ export function ForwardDialog({
   const list = useQuery({ queryKey: chatKeys.list, queryFn: chatApi.list })
 
   const rows = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     return (list.data ?? [])
       .filter((c) => !c.viewerState?.archived || chosen.includes(c.id))
       .map((c) => ({ c, name: conversationName(c, staff?.id, copy) }))
-      .filter(({ name }) => !needle || name.toLocaleLowerCase().includes(needle))
+      .filter(({ name }) => !needle || matchesQuery(needle, name))
   }, [list.data, search, staff?.id, copy, chosen])
 
   const send = useMutation({

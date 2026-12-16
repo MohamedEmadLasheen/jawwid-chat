@@ -15,6 +15,7 @@ import { AuthModule } from '../platform/auth/auth.module';
 import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
 import { TeacherOnboardingController } from './teacher-onboarding.controller';
 import { TeacherOnboardingService } from './teacher-onboarding.service';
+import { TeacherSearchSource } from './teacher-search.source';
 import { TeacherRecordsController } from './teacher-records.controller';
 import { TeacherRecordsService } from './teacher-records.service';
 import { TeacherFollowupController } from './teacher-followup.controller';
@@ -44,6 +45,7 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
   controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController],
   providers: [
     TeacherFileService,
+    TeacherSearchSource,
     TeacherPayrollService,
     TeacherLessonReportsService,
     ParentFeedbackService,
@@ -56,6 +58,6 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
     { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
   ],
   // PD-35 B5: escalation cases ask who a piece of feedback is about (ids only).
-  exports: [ParentFeedbackService],
+  exports: [ParentFeedbackService, TeacherSearchSource],
 })
 export class TeacherFileModule {}

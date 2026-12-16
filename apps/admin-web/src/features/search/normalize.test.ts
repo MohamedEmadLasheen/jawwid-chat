@@ -50,4 +50,11 @@ describe('search matching', () => {
     expect(text.slice(m.start, m.end)).toBe('50 123')
     expect(findMatch(text, '999')).toBeNull()
   })
+
+  it('also drops Latin accents, the dagger alef and reads Persian yeh as yeh', () => {
+    expect(normalize('Fâtma  ÉL-Sayed')).toBe('fatma el-sayed')
+    expect(normalize('رحمٰن')).toBe(normalize('رحمن'))
+    expect(normalize('\u06cc')).toBe(normalize('\u064a'))
+    expect(findMatch('Fâtma Ali', 'fatma')).toEqual({ start: 0, end: 5 })
+  })
 })

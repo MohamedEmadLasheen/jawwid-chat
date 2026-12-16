@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -178,12 +179,12 @@ function ChildrenTab({ operations }: { operations: Department }) {
   const unplaced = (learners.data?.learners ?? []).filter((l) => !l.supervisor).length
   const day = useDay()
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     return (learners.data?.learners ?? []).filter((l) => {
       if (filter === 'unassigned' && l.supervisor) return false
       if (filter !== 'all' && filter !== 'unassigned' && l.supervisor?.id !== filter) return false
       if (!q) return true
-      return l.name.toLowerCase().includes(q) || l.family.displayName.toLowerCase().includes(q)
+      return matchesQuery(q, l.name, l.family.displayName)
     })
   }, [learners.data, query, filter])
 

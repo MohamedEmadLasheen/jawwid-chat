@@ -7,6 +7,7 @@ import { StaffProfileController } from './staff-profile.controller';
 import { StaffPhotoController } from './staff-photo.controller';
 import { StaffProfileService } from './staff-profile.service';
 import { StaffWorkloadService } from './staff-workload.service';
+import { StaffSearchSource } from './staff-search.source';
 
 /**
  * Staff profiles. PlatformModule is @Global, so Prisma, AuthorizationService
@@ -26,8 +27,10 @@ import { StaffWorkloadService } from './staff-workload.service';
   providers: [
     StaffProfileService,
     StaffWorkloadService,
+    StaffSearchSource,
     { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage },
     { provide: ActorScopedDatabase, useFactory: (prisma: PrismaService) => new ActorScopedDatabase(prisma), inject: [PrismaService] },
   ],
+  exports: [StaffSearchSource],
 })
 export class StaffProfileModule {}
