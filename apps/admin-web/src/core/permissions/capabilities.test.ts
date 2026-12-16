@@ -133,10 +133,11 @@ describe('navigation lists what a role may open', () => {
     }
   })
 
-  it('ADMIN-006: Teacher credentials is offered only to the Teachers department and the super admin -- never to Sales or Operations', () => {
-    for (const role of ['admin', 'coverage', 'manager', 'super_admin'] as const) {
-      expect(navAreas(role, { lessonManager: true })).toContain('teacher-profiles')
-      expect(navAreas(role, { sales: true, operations: true, billingReader: true, supervisionPage: true })).not.toContain('teacher-profiles')
+  it('credential review and grants are tabs now: no role is offered a menu entry of their own for either', () => {
+    for (const role of ['admin', 'coverage', 'manager', 'super_admin', 'finance', 'technical', 'academic'] as const) {
+      const areas = navAreas(role, { lessonManager: true, teacherAttendance: true, teacherGrants: true, sales: true, operations: true })
+      expect(areas, role).not.toContain('teacher-profiles')
+      expect(areas, role).not.toContain('teacher-grants')
     }
   })
 

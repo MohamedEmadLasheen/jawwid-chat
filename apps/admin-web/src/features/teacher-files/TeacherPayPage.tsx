@@ -5,6 +5,8 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { useAccountsTabs } from '@/features/staff-accounts/AccountsTabs'
 import { F, useCopy } from '@/features/teacher-followup/copy'
+import { DeductionDefaults } from '@/features/teacher-supervision/RewardsAndComplaints'
+import '@/features/teacher-supervision/teacher-supervision.css'
 import { Refusal, isTeacherFileRefusal } from './Refusal'
 import { FinancialSummarySection, HistorySection, usePayroll } from './Payroll'
 import { useOpensTeacherFiles, useTeacherFile, useTeacherList } from './hooks'
@@ -56,6 +58,8 @@ export function TeacherPayPage({ eyebrow }: { eyebrow?: string }) {
               </SearchableSelect>
             </div>
             {teacherId && <PayBody teacherId={teacherId} />}
+            {/* Settings, not a teacher's pay: the default deduction amounts (the server refuses anyone but the finance tier, which hides the section). */}
+            <DeductionDefaults />
           </div>
         )}
       </div>

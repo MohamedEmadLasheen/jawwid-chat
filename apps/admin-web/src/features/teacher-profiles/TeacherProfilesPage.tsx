@@ -4,11 +4,10 @@ import { QueryBoundary } from '@/shared/components/States'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import type { CertificateReviewItem, ReviewCertificate } from '@/core/api/endpoints'
-import { openCertificate, useDecideCertificate, usePendingReviews } from './hooks'
+import { openCertificate, useDecideCertificate, useTeacherCredentials } from './hooks'
 import './teacher-profiles.css'
 import '@/features/teachers/rows.css'
 import { Icon } from '@/shared/components/Icon'
-import { PageHeader } from '@/shared/components/PageHeader'
 import { RowActions } from '@/shared/components/RowActions'
 
 /**
@@ -32,33 +31,25 @@ import { RowActions } from '@/shared/components/RowActions'
  * id exists in this file only as a React key -- the same way a story id does --
  * and the server never sends the other three.
  */
-export function TeacherProfilesPage() {
+export function CredentialsPanel({ teacherId }: { teacherId: string }) {
   const { t } = useI18n()
-  const query = usePendingReviews()
+  const query = useTeacherCredentials(teacherId)
 
   return (
-    <div className="page">
-      <div className="page__inner">
-        {/* No figure: the list below is the count (round 3). */}
-        <PageHeader title={t('nav.teacher-profiles')} />
-
-        {/* With nothing to review, the page still stands on a sheet. */}
-        <div className={query.profiles.length === 0 ? 'sheet' : undefined}>
-        <QueryBoundary
-          isLoading={query.isLoading}
-          error={query.error}
-          isEmpty={query.profiles.length === 0}
-          emptyTitle={t('tprofile.empty')}
-          onRetry={() => void query.refetch()}
-        >
-          <ul className="tp-list" aria-label={t('tprofile.pending.title')}>
-            {query.profiles.map((profile) => (
-              <TeacherRow key={profile.profileId} profile={profile} />
-            ))}
-          </ul>
-        </QueryBoundary>
-        </div>
-      </div>
+    <div className={query.profiles.length === 0 ? 'sheet' : undefined}>
+      <QueryBoundary
+        isLoading={query.isLoading}
+        error={query.error}
+        isEmpty={query.profiles.length === 0}
+        emptyTitle={t('tprofile.empty')}
+        onRetry={() => void query.refetch()}
+      >
+        <ul className="tp-list" aria-label={t('tprofile.pending.title')}>
+          {query.profiles.map((profile) => (
+            <TeacherRow key={profile.profileId} profile={profile} />
+          ))}
+        </ul>
+      </QueryBoundary>
     </div>
   )
 }

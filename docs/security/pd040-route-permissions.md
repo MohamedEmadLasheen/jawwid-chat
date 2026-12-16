@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-683 routes.
+684 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -617,6 +617,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teacher-profiles/certificates/:id/decide` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.decideCertificate` |
 | GET | `/api/v1/teacher-profiles/certificates/:id/download` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.certificateUrl` |
 | GET | `/api/v1/teacher-profiles/review` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.reviewQueue` |
+| GET | `/api/v1/teacher-profiles/review/teacher/:teacherId` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.reviewForTeacher` |
 | GET | `/api/v1/teacher-records/access` | self-service | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.access` |
 | POST | `/api/v1/teacher-records/entries/:id/void` | teacher_supervision.record | teacher_attendance.decide | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.voidEntry` |
 | POST | `/api/v1/teacher-records/praise/:id/share` | teacher_supervision.record | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.sharePraise` |

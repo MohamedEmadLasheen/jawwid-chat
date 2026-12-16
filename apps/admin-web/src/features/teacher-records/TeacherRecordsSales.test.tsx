@@ -216,8 +216,9 @@ describe('PD-52 PR-5: Sales on Grants & testimonials', () => {
     expect(screen.queryByText('Available')).not.toBeInTheDocument()
   })
 
-  it('both pages are in Sales\' navigation on the server\'s answer', () => {
+  it('the page (with the grants tabs) is in Sales\' navigation on the server\'s answer, and Grants has no entry of its own', () => {
     const paths = destinationsFor('admin', { sales: true, teacherAttendance: true, teacherGrants: true }).flatMap(entriesOf).map((e) => e.path)
-    expect(paths).toEqual(expect.arrayContaining(['/teacher-attendance', '/teacher-grants']))
+    expect(paths).toContain('/teacher-attendance')
+    expect(paths).not.toContain('/teacher-grants')
   })
 })

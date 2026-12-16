@@ -242,10 +242,6 @@ export const ADMIN_SCHEDULE_LABEL: Bilingual = { en: 'Academy calendar', ar: 'ت
 /** PD-11 T4 / PD-16: trial lessons, first page of Sales. */
 export const ADMIN_TRIALS_LABEL: Bilingual = { en: 'Trial lessons', ar: 'الحصص التجريبية' }
 
-/** Teacher Profile V2: the credential review queue, under People -- not "Teacher profiles",
- *  whose Arabic is Teacher files' own name. */
-export const ADMIN_TEACHER_CREDENTIALS_LABEL: Bilingual = { en: 'Teacher credentials review', ar: 'مراجعة مؤهلات المعلمين' }
-
 /** PD-21: account administration, beside the read-only Users section. */
 export const ADMIN_ACCOUNTS_LABEL: Bilingual = { en: 'Accounts', ar: 'الحسابات' }
 
@@ -282,8 +278,7 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'sales-pipeline', destination: 'sales' },
   { area: 'trials', destination: 'sales', label: ADMIN_TRIALS_LABEL },
   { area: 'new-students', destination: 'sales' },
-  // Teacher Profile V2: the credential review queue.
-  { area: 'teacher-profiles', destination: 'people', label: ADMIN_TEACHER_CREDENTIALS_LABEL },
+  // Teacher credential review is a tab of the teacher's file, and a "Needs review" filter of the Teachers list (no entry of its own).
   // Needs action has no menu entry (hidden 2026-12): its page stays reachable at /teachers/needs-action
   // from the dashboard tiles, the task links, the Teachers statistics and the Teachers tab.
   // PD-29: the Materials library.
@@ -347,7 +342,8 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     else first.entries.push(entry)
   }
   // PD-52: the two teacher-records pages (the super admin's own paths).
-  for (const area of ['teacher-attendance', 'teacher-grants'] as const) {
+  // Grants & testimonials are a tab of this page now (no entry of their own).
+  for (const area of ['teacher-attendance'] as const) {
     out.get('people')?.[0]?.entries.push({
       key: area,
       path: `/admin${AREA_PATH[area]}`,
@@ -373,7 +369,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts', 'users', 'team'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
 ]

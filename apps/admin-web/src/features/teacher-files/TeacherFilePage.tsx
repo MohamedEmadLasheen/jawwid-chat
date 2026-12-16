@@ -37,9 +37,11 @@ import { LessonReports } from './LessonReports'
 import { useFollowupAccess } from '@/features/teacher-followup/api'
 import { F } from '@/features/teacher-followup/copy'
 import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
+import { CredentialsPanel } from '@/features/teacher-profiles/TeacherProfilesPage'
+import { useLessonAccess } from '@/features/teachers/hooks'
 import { teacherPayPath } from '@/features/teacher-followup/paths'
 
-const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'leave', 'evaluations', 'records']
+const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'qualifications', 'leave', 'evaluations', 'records']
 
 /**
  * PD-10: one teacher's file, as a record. The masthead says who this is, what
@@ -79,7 +81,10 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
   const [params, setParams] = useSearchParams()
   const followup = useFollowupAccess()
   // The Follow-up tab exists only while the flag is on; off, the file is as it was.
-  const tabs = FILE_TABS.filter((t) => t !== 'followup' || followup.enabled)
+  // Qualifications: this teacher's credentials, for those who review them (the Teachers department and the super admin);
+  // the server re-checks every read and every decision.
+  const reviewer = useLessonAccess().data?.lessonManager === true
+  const tabs = FILE_TABS.filter((t) => (t !== 'followup' || followup.enabled) && (t !== 'qualifications' || reviewer))
   const asked = params.get('tab') as FileTab | null
   const tab: FileTab = asked && tabs.includes(asked) ? asked : 'overview'
   const setTab = (next: FileTab) => {
@@ -97,6 +102,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
     students: tx(T.tabStudents),
     schedule: tx(T.schedule),
     followup: tx(F.tabFollowup),
+    qualifications: tx(T.tabQualifications),
     leave: tx(T.tabLeave),
     evaluations: tx(T.tabEvaluations),
     records: tx(T.tabRecords),
@@ -233,6 +239,7 @@ function FileSections({
         </>
       )}
       {tab === 'followup' && <FollowupTab teacherId={file.teacher.id} />}
+      {tab === 'qualifications' && <CredentialsPanel teacherId={file.teacher.id} />}
       {tab === 'leave' && (
         <>
           {/* PD-12: the manager (and super admin) edit the record; the same two set the allowance. */}

@@ -161,7 +161,7 @@ describe('a teacher file', () => {
     renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/accounts/teacher-pay?teacher=t-1' })
     const bonuses = await screen.findByRole('region', { name: 'Bonus history' })
     expect(screen.queryByRole('region', { name: 'Financial summary' })).not.toBeInTheDocument()
-    expect(calls('GET', /\/finance/)).toHaveLength(0)
+    expect(calls('GET', /\/finance(?!\/deduction-defaults)/)).toHaveLength(0)
     expect(within(bonuses).getByText('Two trial students stayed')).toBeInTheDocument()
     expect(within(bonuses).queryByText('Amount')).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Deduction history' })).getByText(/First deduction — Late twice/)).toBeInTheDocument()

@@ -28,6 +28,7 @@ export const T = {
   // The roster
   rosterTeachers: { en: 'Teachers', ar: 'المعلمون' },
   rosterAll: { en: 'All', ar: 'الكل' },
+  needsReview: { en: 'Needs review', ar: 'بحاجة إلى مراجعة' },
   oneOpenComplaint: { en: 'An open complaint', ar: 'شكوى مفتوحة' },
   nOpenComplaints: { en: '{n} open complaints', ar: 'شكاوى مفتوحة: {n}' },
   openFile: { en: 'Open file', ar: 'فتح الملف' },
@@ -42,6 +43,7 @@ export const T = {
   tabLeave: { en: 'Leave', ar: 'الإجازات' },
   tabEvaluations: { en: 'Evaluations', ar: 'التقييمات' },
   tabRecords: { en: 'Records', ar: 'السجلات' },
+  tabQualifications: { en: 'Qualifications', ar: 'المؤهلات' },
   finishSetup: { en: 'Finish set-up', ar: 'إكمال التجهيز' },
   stepsLeftLabel: { en: 'Set-up steps left', ar: 'خطوات التجهيز المتبقية' },
   escalate: { en: 'Escalate', ar: 'تصعيد' },
