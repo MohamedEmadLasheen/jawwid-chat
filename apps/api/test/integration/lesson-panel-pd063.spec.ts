@@ -238,7 +238,7 @@ describe('the lesson lists show real lessons only (production bug, 2026-12-16: m
     const newAt = at(5, 12);
     // The database continues a lesson only when it was moved away in the same transaction.
     const replacement = await g.prisma.$transaction(async (tx) => {
-      await tx.lesson.update({ where: { id: original.id }, data: { outcome: 'rescheduled', outcomeByKind: 'system', outcomeAt: new Date() } });
+      await tx.lesson.update({ where: { id: original.id }, data: { outcome: 'rescheduled', outcomeByKind: 'staff', outcomeBy: tsup().id, outcomeAt: new Date() } });
       return tx.lesson.create({
         data: {
           organizationId: orgId, learnerId, teacherId: original.teacherId, kind: 'regular', startsAt: newAt,
@@ -254,17 +254,17 @@ describe('the lesson lists show real lessons only (production bug, 2026-12-16: m
     // The 16 Dec shape: a pause row and a replaced row at one time, nothing else: it reads once, as the pause.
     const pausedOnlyAt = at(6, 10);
     const pausedOnly = await row(pausedOnlyAt, { scheduleSlotId: slot.id });
-    await g.prisma.lesson.update({ where: { id: pausedOnly.id }, data: { outcome: 'suspended', outcomeByKind: 'system', outcomeAt: new Date() } });
+    await g.prisma.lesson.update({ where: { id: pausedOnly.id }, data: { outcome: 'suspended', outcomeByKind: 'staff', outcomeBy: tsup().id, outcomeAt: new Date() } });
     const replacedTwin = await row(pausedOnlyAt, { scheduleSlotId: slot.id });
-    await g.prisma.lesson.update({ where: { id: replacedTwin.id }, data: { outcome: 'rescheduled', outcomeByKind: 'system', outcomeAt: new Date() } });
+    await g.prisma.lesson.update({ where: { id: replacedTwin.id }, data: { outcome: 'rescheduled', outcomeByKind: 'staff', outcomeBy: tsup().id, outcomeAt: new Date() } });
     // A pause row and the live lesson that took its place at the same time: one lesson.
     const pauseAt = at(7, 10);
     const pause = await row(pauseAt, { scheduleSlotId: slot.id });
-    await g.prisma.lesson.update({ where: { id: pause.id }, data: { outcome: 'suspended', outcomeByKind: 'system', outcomeAt: new Date() } });
+    await g.prisma.lesson.update({ where: { id: pause.id }, data: { outcome: 'suspended', outcomeByKind: 'staff', outcomeBy: tsup().id, outcomeAt: new Date() } });
     const live = await row(pauseAt, { scheduleSlotId: slot.id });
     // The weekly time that was replaced by a new one (no successor link).
     const oldTime = await row(at(8, 9), { scheduleSlotId: slot.id });
-    await g.prisma.lesson.update({ where: { id: oldTime.id }, data: { outcome: 'rescheduled', outcomeByKind: 'system', outcomeAt: new Date() } });
+    await g.prisma.lesson.update({ where: { id: oldTime.id }, data: { outcome: 'rescheduled', outcomeByKind: 'staff', outcomeBy: tsup().id, outcomeAt: new Date() } });
     weekly = { pauseId: pause.id, liveId: live.id, oldTimeId: oldTime.id, pausedOnlyId: pausedOnly.id };
   });
 
