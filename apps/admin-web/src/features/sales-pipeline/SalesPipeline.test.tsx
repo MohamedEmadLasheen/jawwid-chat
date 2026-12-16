@@ -381,7 +381,7 @@ describe('an account the server refuses', () => {
     access({ lessonManager: true })
     on('GET', /\/sales-pipeline\/access$/, () => json({ allowed: false, standing: null }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 'td', role: 'manager' }), route: '/sales/pipeline' })
-    expect(await screen.findByText(/permission/i)).toBeInTheDocument()
+    expect(await screen.findByText(/don't have permission/i)).toBeInTheDocument()
     expect(document.querySelector('.state--forbidden')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'New lead' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sales pipeline' })).not.toBeInTheDocument()

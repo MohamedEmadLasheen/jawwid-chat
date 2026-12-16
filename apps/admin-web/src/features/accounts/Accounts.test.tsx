@@ -76,13 +76,13 @@ describe('PD-21: the Accounts page', () => {
       json({ accounts: [account(), account({ accountId: 'a-2', kind: 'teacher', name: 'Teacher Omega', familyName: null, children: [] })], truncated: false }),
     )
     renderWithProviders(<AppRoutes />, { staff: finance, route: '/accounts' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Access & permissions' })).toBeInTheDocument()
     expect(await screen.findByText('Parent Alpha')).toBeInTheDocument()
     expect(screen.getByText('Child One')).toBeInTheDocument()
     expect(screen.getByText('Child Two')).toBeInTheDocument()
     expect(screen.getByText('Teacher Omega')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Jawwid Operations' })
-    expect(within(nav).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/accounts')
+    expect(within(nav).getByRole('link', { name: 'Access & permissions' })).toHaveAttribute('href', '/accounts')
   })
 
   it('searches by name on the server', async () => {

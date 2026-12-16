@@ -127,7 +127,7 @@ describe('the cards for departments that have no record yet', () => {
 
   it('is not offered to a supervisor, who is not offered the page at all', async () => {
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 'sup-1', role: 'admin' }), route: '/organization?tab=structure' })
-    expect(await screen.findByText(/not available|permission|forbidden/i)).toBeInTheDocument()
+    expect(await screen.findByText(/not available|don't have permission|forbidden/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: CREATE })).not.toBeInTheDocument()
     expect(calls('GET', /\/org\//)).toHaveLength(0)
   })

@@ -126,7 +126,8 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
 /** Operator areas. `settings` has no page, so it has no place (as before). */
 export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   chat: 'conversations',
-  moderation: 'conversations',
+  // Reports (البلاغات) sit in People, beside Attendance & complaints; the address stays /moderation.
+  moderation: 'people',
   dashboard: 'dashboard',
   tasks: 'dashboard',
   organization: 'people',
@@ -138,7 +139,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   'teacher-attendance': 'people',
   'teacher-grants': 'people',
   // Birthdays and joining days: private, so the super admin and managers only (the server answers 403 otherwise).
-  occasions: 'people',
+  occasions: 'communication',
   'money-in': 'finance',
   expenses: 'finance',
   'month-result': 'finance',
@@ -247,7 +248,7 @@ export const ADMIN_SCHEDULE_LABEL: Bilingual = { en: 'Academy calendar', ar: 'ت
 export const ADMIN_TRIALS_LABEL: Bilingual = { en: 'Trial lessons', ar: 'الحصص التجريبية' }
 
 /** PD-21: account administration, beside the read-only Users section. */
-export const ADMIN_ACCOUNTS_LABEL: Bilingual = { en: 'Accounts', ar: 'الحسابات' }
+export const ADMIN_ACCOUNTS_LABEL: Bilingual = { en: 'Access & permissions', ar: 'الدخول والصلاحيات' }
 
 /**
  * The pages the super admin holds beyond the Admin Portal's own sections: each
@@ -290,9 +291,9 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
   // PD-57: the moderation queue.
-  { area: 'moderation', destination: 'conversations' },
+  { area: 'moderation', destination: 'people' },
   // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
-  { area: 'occasions', destination: 'people' },
+  { area: 'occasions', destination: 'communication' },
   // Phase 3: Money in, on the server's word (GET /money-in/access).
   { area: 'money-in', destination: 'finance' },
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
@@ -407,9 +408,9 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-stats', 'teacher-attendance'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-stats', 'teacher-attendance', 'moderation'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
-  { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
+  { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization'] },
 ]
 
 /** Schedule & lessons: the calendars, then the follow-up of lessons (once the Operations icon). */

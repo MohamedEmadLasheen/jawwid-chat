@@ -105,7 +105,7 @@ describe('hidden unfinished admin pages (flag off)', () => {
   it('lists Statistics under People > Teachers for the super admin, current on /teachers only', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     const teachers = people.groups.find((g) => g.key === 'teachers')!
-    expect(teachers.entries.map((e) => e.path)).toEqual(['/admin/teachers', '/teachers', '/admin/teacher-attendance'])
+    expect(teachers.entries.map((e) => e.path)).toEqual(['/admin/teachers', '/teachers', '/admin/teacher-attendance', '/moderation'])
     expect(teachers.entries[1]!.label).toEqual({ text: { en: 'Statistics', ar: 'الإحصائيات' } })
   })
 
