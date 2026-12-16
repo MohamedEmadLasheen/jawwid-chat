@@ -319,7 +319,7 @@ function RecentActivity({ query }: { query: ConversationsQuery }) {
               return (
                 <tr key={c.id}>
                   <td>
-                    <Link to={`${'/chat'}?c=${c.id}`} className="entity entity--link">
+                    <Link to={`/chat/${encodeURIComponent(c.id)}`} className="entity entity--link">
                       <Avatar name={name} seed={c.id} size="sm" />
                       <span className="entity__text">
                         <span className="entity__name">{name}</span>

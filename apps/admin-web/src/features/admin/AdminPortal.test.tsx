@@ -215,6 +215,8 @@ describe('Dashboard', () => {
     const attention = screen.getByRole('region', { name: 'Conversations and stories' })
     const waiting = await within(attention).findByRole('link', { name: /waiting on a reply from us/ })
     expect(waiting).toHaveAttribute('href', '/chat?view=waiting')
+    // A recent conversation opens in Chat at /chat/<id> (a ?c= on /chat would open nothing).
+    expect(screen.getAllByRole('link').map((l) => l.getAttribute('href'))).toContain('/chat/11111111-1111-4111-8111-111111111111')
     expect(within(attention).getByRole('link', { name: /still in draft/ })).toHaveAttribute(
       'href',
       '/admin/stories?state=draft',

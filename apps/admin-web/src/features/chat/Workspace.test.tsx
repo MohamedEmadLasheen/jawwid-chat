@@ -392,6 +392,45 @@ describe('a conversation the viewer does not belong to opens as it did on the ol
   it('says it in Arabic: للعرض فقط', () => {
     expect(chatCopy.ar.readOnlyLine).toBe('للعرض فقط')
   })
+
+  const OWNER = makeStaff({ id: 'owner_1', role: 'super_admin' })
+  const RECORD = {
+    messages: [
+      { id: 'a1', seq: '1', authorKind: 'contact', authorName: 'Parent One', type: 'text', visibility: 'customer', moderation: 'rejected', body: 'rejected words', deleted: false, attachments: 0, createdAt: '2026-10-14T08:00:00.000Z' },
+      { id: 'a2', seq: '2', authorKind: 'staff', authorName: 'Staff One', type: 'text', visibility: 'internal', moderation: 'published', body: 'an internal note', deleted: false, attachments: 0, createdAt: '2026-10-14T08:05:00.000Z' },
+    ],
+  }
+
+  it('lists a conversation the super admin is not a member of, as the old page did (the server list decides)', async () => {
+    stubApi([SUPERVISION, conv('c2', { title: 'Someone else' })])
+    renderChat('/chat', 'en', OWNER)
+    expect(await screen.findByText('Teacher and supervisor')).toBeInTheDocument()
+    expect(screen.getByText('Someone else')).toBeInTheDocument()
+  })
+
+  it("offers «Full record» to the super admin only, opening the inspection read's messages with what the chat hides, tagged", async () => {
+    const calls = stubApi([{ ...SUPERVISION, viewerMayWrite: true }], { '/admin/conversations/s1/messages': RECORD as never })
+    renderChat('/chat/s1', 'en', OWNER)
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: chatCopy.en.fullRecord }))
+    expect(await screen.findByText('rejected words')).toBeInTheDocument()
+    expect(screen.getByText('an internal note')).toBeInTheDocument()
+    expect(screen.getByText('Rejected')).toBeInTheDocument()
+    expect(calls).toContain('/admin/conversations/s1/messages')
+  })
+
+  it('does not offer the full record to anyone else, and never asks the inspection read for them', async () => {
+    const calls = stubApi([{ ...SUPERVISION, viewerMayWrite: true }])
+    renderChat('/chat/s1')
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    await screen.findByRole('menuitem', { name: 'Pin chat' })
+    expect(screen.queryByRole('menuitem', { name: chatCopy.en.fullRecord })).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.startsWith('/admin/'))).toEqual([])
+  })
+
+  it('says it in Arabic: السجل الكامل', () => {
+    expect(chatCopy.ar.fullRecord).toBe('السجل الكامل')
+  })
 })
 
 describe('the list search finds registered people, not only chats (2026-12-08)', () => {

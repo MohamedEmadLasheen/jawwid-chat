@@ -52,6 +52,7 @@ import {
   readScheduledCallCard,
 } from '@/features/calls-page/ScheduledCallCard'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
+import { FullRecordSheet } from './FullRecordSheet'
 import { CaseEscalatedCard, readCaseEscalatedCard } from '@/features/cases/CaseEscalatedCard'
 
 export { callWhen } from './chatView'
@@ -227,6 +228,7 @@ export function ChatThread({
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [fullRecord, setFullRecord] = useState(false)
   const [scheduling, setScheduling] = useState(false)
   // A trial group's "+ -> Trial" card (trial journey).
   const [trialCard, setTrialCard] = useState(false)
@@ -696,6 +698,10 @@ export function ChatThread({
                 ...(staff?.role === 'super_admin'
                   ? [{ key: 'export', label: copy.exportChat, icon: 'upload' as const, onSelect: () => setExporting(true) }]
                   : []),
+                // What the inspection read holds that this thread does not show (the old "All conversations" page): the super admin's alone, and the server refuses it to anyone else.
+                ...(staff?.role === 'super_admin'
+                  ? [{ key: 'record', label: copy.fullRecord, icon: 'info' as const, onSelect: () => setFullRecord(true) }]
+                  : []),
               ]}
             />
           )}
@@ -983,6 +989,7 @@ export function ChatThread({
 
       {infoOf && <MessageInfoDialog conversationId={conversationId} messageId={infoOf} onClose={() => setInfoOf(null)} />}
 
+      {fullRecord && conv && <FullRecordSheet conversationId={conv.id} onClose={() => setFullRecord(false)} />}
       {exporting && (
         <ExportDialog
           conversationId={conversationId}
