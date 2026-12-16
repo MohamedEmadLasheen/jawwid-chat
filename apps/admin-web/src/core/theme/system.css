@@ -1389,3 +1389,15 @@ html[lang='ar'][data-theme='dark'] .sidebar :is(.side__item, .side__sub-link) { 
   /* Short labels ("All") made a tab or segment 27-28px wide. */
   :root :is(.seg__item, .tasks__tab, .studio-tab) { min-inline-size: 44px; justify-content: center; }
 }
+
+/* Language and appearance: two icon buttons beside the notifications bell, 44px to touch. */
+.tool-btn { position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.tool-btn:hover { background: var(--sidebar-hover); color: var(--ink); }
+.tool-btn--lang { line-height: 1; }
+.side__searchrow .tool-btn { inline-size: 44px; block-size: 44px; }
+.side__searchrow .nc-bell { inline-size: 44px; block-size: 44px; }
+.side__searchrow--drawer { justify-content: flex-start; }
+.topbar .tool-btn:hover { background: var(--surface-2); }
+.sidebar[data-rail='collapsed'] .side__searchrow .tool-btn { inline-size: 44px; block-size: 44px; }
+.sidebar[data-rail='collapsed'] .side__searchrow .nc-bell { inline-size: 44px; block-size: 44px; }
+.side__searchrow:not(.side__searchrow--drawer) .side__search .kbd { display: none; }
