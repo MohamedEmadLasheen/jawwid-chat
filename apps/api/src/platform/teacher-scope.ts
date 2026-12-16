@@ -105,6 +105,17 @@ export class TeacherScopeService {
     const bases = await this.pageBases(actor);
     const whole: TeacherScope = bases.teachers ? await this.scopeOf(actor, at) : NO_TEACHERS;
     if (!bases.operations || whole.all) return { teachers: whole, whole, learnerIds: new Set(), familyIds: new Set() };
+    return this.operationsOnlyRows(actor, whole, at);
+  }
+
+  /**
+   * An Operations supervisor's rows and nothing else: their own teachers
+   * (chat.operations_teacher_ids), and of those only the rows about their own
+   * learners and families. Teachers-department rights are NOT added, so a
+   * caller who also sits in the Teachers department as a member is not widened
+   * (the teacher follow-up report reads this).
+   */
+  async operationsOnlyRows(actor: Actor, whole: TeacherScope = NO_TEACHERS, at: Date = new Date()): Promise<PageScope> {
     const [ops, rows] = await Promise.all([
       this.operationsScopeOf(actor, at),
       this.prisma.$queryRaw<Array<{ learner: string; family: string }>>`
