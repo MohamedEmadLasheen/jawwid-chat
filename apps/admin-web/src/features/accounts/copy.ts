@@ -11,7 +11,7 @@ export { useCopy, type Pair } from '@/features/organization/copy'
  * over a one-time code, and the person chooses.
  */
 export const A = {
-  title: { en: 'Accounts', ar: 'الحسابات' },
+  title: { en: 'Access & permissions', ar: 'الدخول والصلاحيات' },
   search: { en: 'Search a person, a family or a student', ar: 'ابحث عن شخص أو أسرة أو طالب' },
   show: { en: 'Show', ar: 'عرض' },
   all: { en: 'All', ar: 'الكل' },
