@@ -3,6 +3,9 @@ import { NavLink } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
 import { holdsAny } from '@/core/permissions/capabilities'
 import { SA, useCopy, type Pair } from './copy'
+import { useOpensTeacherFiles } from '@/features/teacher-files/hooks'
+import { F } from '@/features/teacher-followup/copy'
+import { TEACHER_PAY_PATH } from '@/features/teacher-followup/paths'
 import './staff-accounts.css'
 
 /**
@@ -20,12 +23,16 @@ interface AccountsTab {
   path: string
   label: Pair
   keys: readonly string[] | null
+  /** The tab is for the super admin and the Teachers department (the file's own gate). */
+  teachers?: boolean
 }
 
 const TABS: AccountsTab[] = [
   { key: 'accounts', path: '/accounts', label: SA.tabAccounts, keys: null },
   { key: 'staff', path: '/accounts/staff', label: SA.tabStaff, keys: STAFF_ACCOUNT_KEYS },
   { key: 'roles', path: '/accounts/roles', label: SA.tabRoles, keys: ROLE_PAGE_KEYS },
+  // The Teacher File's Pay tab, moved here: same readers as the file itself.
+  { key: 'teacher-pay', path: TEACHER_PAY_PATH, label: F.tabTeacherPay, keys: null, teachers: true },
 ]
 
 /**
@@ -35,7 +42,8 @@ const TABS: AccountsTab[] = [
 export function useAccountsTabs(): ReactNode | null {
   const tx = useCopy()
   const { staff } = useSession()
-  const tabs = TABS.filter((t) => t.keys === null || holdsAny(staff, t.keys))
+  const opensTeachers = useOpensTeacherFiles()
+  const tabs = TABS.filter((t) => (t.teachers ? opensTeachers : t.keys === null || holdsAny(staff, t.keys)))
   if (tabs.length < 2) return null
   return (
     <nav className="sa-tabs" aria-label={tx(SA.tabsLabel)}>

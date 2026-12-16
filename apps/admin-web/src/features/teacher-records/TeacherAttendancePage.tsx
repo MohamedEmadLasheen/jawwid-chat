@@ -6,11 +6,14 @@ import { ExcusesSection, LatenessSection, LeaveSection } from '@/features/teache
 import { ParentFeedbackSection } from '@/features/teacher-supervision/ParentFeedback'
 import { ComplaintsSection } from '@/features/teacher-supervision/RewardsAndComplaints'
 import { R, useCopy } from './copy'
+import { useFollowupAccess } from '@/features/teacher-followup/api'
+import { F } from '@/features/teacher-followup/copy'
+import { MonthSummaryPanel } from '@/features/teacher-followup/MonthSummaryPanel'
 import { useTeacherRecordsAccess } from './hooks'
 import { Denied, TeacherPicker, useTeacherFacts } from './TeacherStrip'
 import './teacher-records.css'
 
-export type AttendanceSection = 'leave' | 'lateness' | 'excuses' | 'complaints'
+export type AttendanceSection = 'summary' | 'leave' | 'lateness' | 'excuses' | 'complaints'
 export const ATTENDANCE_SECTIONS: readonly AttendanceSection[] = ['leave', 'lateness', 'excuses', 'complaints']
 const SALES_SECTIONS: readonly AttendanceSection[] = ['lateness', 'complaints']
 type ComplaintsView = 'complaints' | 'suggestions'
@@ -33,7 +36,10 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
   const [params, setParams] = useSearchParams()
   const sales = access.data?.basis === 'sales'
   // PD-52 PR-5: Sales has no leave and no excuses (teacher-level and regular-lesson records).
-  const sections = sales ? SALES_SECTIONS : ATTENDANCE_SECTIONS
+  const base = sales ? SALES_SECTIONS : ATTENDANCE_SECTIONS
+  // The Month summary is the first tab, only while the follow-up flag is on (the server narrows an Operations supervisor to their own teachers).
+  const followup = useFollowupAccess()
+  const sections: readonly AttendanceSection[] = followup.enabled && !sales ? ['summary', ...base] : base
   const asked = params.get('section') as AttendanceSection | null
   const section: AttendanceSection = asked && sections.includes(asked) ? asked : sections[0]!
   const view: ComplaintsView = params.get('view') === 'suggestions' ? 'suggestions' : 'complaints'
@@ -47,6 +53,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
     setParams(p, { replace: true })
   }
   const label: Record<AttendanceSection, string> = {
+    summary: tx(F.tabSummary),
     leave: tx(R.leave),
     lateness: tx(R.lateness),
     excuses: tx(R.excuses),
@@ -55,7 +62,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
 
   const facts = useTeacherFacts(teacher || null, basePath)
   const a = access.data
-  if (access.isLoading) return <LoadingState />
+  if (access.isLoading || (followup.isLoading && !params.get('section'))) return <LoadingState />
   if (!a || !a.attendance.view) {
     return (
       <div className="page">
@@ -107,6 +114,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
         </div>
         )}
         <div className="th-body">
+          {section === 'summary' && <MonthSummaryPanel basePath={basePath} opensFile={a.opensFile} />}
           {section === 'leave' && <LeaveSection basePath={basePath} teacherId={teacher || undefined} />}
           {section === 'lateness' && <LatenessSection {...rights} trialsOnly={sales} />}
           {section === 'excuses' && <ExcusesSection {...rights} />}

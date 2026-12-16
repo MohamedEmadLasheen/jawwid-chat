@@ -19,7 +19,7 @@ import { currentMonth } from './TeacherWork'
  * the viewer may not read, or that failed, is left out, never shown as zero.
  */
 
-export type FileTab = 'overview' | 'students' | 'schedule' | 'pay' | 'leave' | 'evaluations' | 'records'
+export type FileTab = 'overview' | 'students' | 'schedule' | 'followup' | 'leave' | 'evaluations' | 'records'
 
 export function RecordIdentity({
   file,
