@@ -1400,4 +1400,6 @@ html[lang='ar'][data-theme='dark'] .sidebar :is(.side__item, .side__sub-link) { 
 .topbar .tool-btn:hover { background: var(--surface-2); }
 .sidebar[data-rail='collapsed'] .side__searchrow .tool-btn { inline-size: 44px; block-size: 44px; }
 .sidebar[data-rail='collapsed'] .side__searchrow .nc-bell { inline-size: 44px; block-size: 44px; }
-.side__searchrow:not(.side__searchrow--drawer) .side__search .kbd { display: none; }
+.sidebar[data-rail='expanded'] .side__searchrow { flex-wrap: wrap; }
+.sidebar[data-rail='expanded'] .side__searchrow .side__search { flex: 1 1 100%; }
+.sidebar[data-rail='expanded'] .side__searchrow .nc-bell { flex: none; }
