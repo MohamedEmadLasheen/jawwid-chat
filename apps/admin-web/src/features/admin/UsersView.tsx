@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { adminApi, type AdminUser } from '@/core/api/endpoints'
@@ -13,7 +13,6 @@ import { SearchField } from '@/shared/components/SearchField'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { RefreshAction, matches, useRoleLabel } from './common'
 import { ACCOUNT_STATUS, PRINCIPAL_KIND, PRINCIPAL_KIND_PLURAL, TEXT, listTime, useLabel, useText } from './copy'
-import type { AdminSection } from './sections'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import './admin.css'
 import '@/features/teachers/rows.css'
@@ -32,7 +31,7 @@ const userKey = (u: AdminUser) => `${u.principalKind}:${u.id}`
  * No login identifier (an email or a phone) is shown anywhere: the API does
  * not return it, by design.
  */
-export function UsersView({ section }: { section: AdminSection }) {
+export function UsersView({ title, tabs }: { title: string; tabs?: ReactNode }) {
   const tx = useText()
   const label = useLabel()
   const roleLabel = useRoleLabel()
@@ -100,7 +99,8 @@ export function UsersView({ section }: { section: AdminSection }) {
         {/* The directory's counts are the masthead's figures, whatever the filters; a zero is quiet,
             and the inactive count, when there is one, is also the way to list them. */}
         <PageHeader
-          title={tx(section.label)}
+          title={title}
+          tabs={tabs}
           figures={
             query.data && users.length > 0
               ? summary.map((m) => ({
@@ -129,7 +129,7 @@ export function UsersView({ section }: { section: AdminSection }) {
           isEmpty={users.length === 0}
           emptyTitle={tx(TEXT.noUsers)}
         >
-          <section className="sheet" aria-label={tx(section.label)}>
+          <section className="sheet" aria-label={title}>
             <div className="sheet-bar">
               <SearchField value={search} onChange={setSearch} label={tx(TEXT.searchByName)} clearLabel={tx(TEXT.clearSearch)} />
               <FilterChips

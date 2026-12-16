@@ -104,8 +104,8 @@ describe('Dashboard', () => {
     // The least recent of the two waiting conversations is 40 days old.
     expect(waiting).toHaveTextContent('Oldest activity 40 days ago')
 
-    expect(screen.getByRole('link', { name: /Families/ })).toHaveAttribute('href', '/admin/users?kind=contact')
-    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/users')
+    expect(screen.getByRole('link', { name: /Families/ })).toHaveAttribute('href', '/accounts/directory?kind=contact')
+    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/accounts/directory')
     expect(screen.getByRole('link', { name: /^Waiting on us\s*2$/ })).toHaveAttribute(
       'href',
       '/admin/conversations?state=waiting_on_jawwid',

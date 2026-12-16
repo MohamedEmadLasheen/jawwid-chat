@@ -1,6 +1,6 @@
 import { ATTENDANCE_PATH, GRANTS_PATH } from '@/features/teacher-records/paths'
 import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
-import { isManager, isSuperAdmin, navAreas, type DepartmentAccess, type NavArea } from '@/core/permissions/capabilities'
+import { isSuperAdmin, navAreas, type DepartmentAccess, type NavArea } from '@/core/permissions/capabilities'
 import type { StaffRole } from '@/shared/types/domain'
 import {
   ADMIN_GROUPS,
@@ -224,15 +224,6 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   expenses: 'payments',
 }
 
-/**
- * Team: the staff a manager (or the super admin) may list, each opening their
- * profile. Not an area: like /profile it has no gate of its own, and the
- * server's /staff-profiles answers decide what the page shows.
- */
-export const TEAM_PATH = '/team'
-export const TEAM_LABEL: Bilingual = { en: 'Team', ar: 'الفريق' }
-const TEAM_ENTRY: NavEntry = { key: 'team', path: TEAM_PATH, icon: 'staff', label: { text: TEAM_LABEL }, inDevelopment: false }
-
 /** The super admin's name for /chat, distinct from the read-only section's. */
 export const ADMIN_CHAT_LABEL: Bilingual = { en: 'Chat', ar: 'الدردشة' }
 
@@ -313,7 +304,8 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   // Sections keep their registry order; inside a destination that spans more
   // than one registry group (More), each group becomes a heading.
   for (const group of ADMIN_GROUPS) {
-    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key)) {
+    // Users, folded into Accounts (its Directory tab); /admin/users redirects.
+    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key && s.key !== 'users')) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
       // One heading-less group per destination, except Admin & Settings, whose
@@ -362,7 +354,6 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
       inDevelopment: false,
     })
   }
-  out.get('people')?.[0]?.entries.push({ ...TEAM_ENTRY })
   organizePeople(out)
   // A destination with one group needs no heading.
   for (const groups of out.values()) {
@@ -378,7 +369,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  * pages alone).
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
-  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts', 'users', 'team'] },
+  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
   { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization', 'occasions'] },
@@ -443,12 +434,6 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
       inDevelopment: false,
     })
     out.set(dest, groups)
-  }
-  // A manager lists their own team.
-  if (isManager(role)) {
-    const groups = out.get('people') ?? [{ key: 'people', label: null, entries: [] }]
-    groups[0]!.entries.push({ ...TEAM_ENTRY })
-    out.set('people', groups)
   }
   organizePeople(out)
   return out

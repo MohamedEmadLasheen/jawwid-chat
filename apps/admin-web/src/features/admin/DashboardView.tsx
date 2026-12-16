@@ -232,7 +232,7 @@ function Kpis({ o }: { o: AdminOverview }) {
       label: tx(TEXT.families),
       value: o.families,
       sub: plural(PLURAL.contacts, o.contacts),
-      to: `${adminSectionPath('users')}?kind=contact`,
+      to: '/accounts/directory?kind=contact',
     },
     {
       key: 'conversations',
@@ -247,7 +247,7 @@ function Kpis({ o }: { o: AdminOverview }) {
       label: tx(TEXT.people),
       value: staff + o.teachers + o.contacts,
       sub: `${plural(PLURAL.staff, staff)}${sep}${plural(PLURAL.teachers, o.teachers)}`,
-      to: adminSectionPath('users'),
+      to: '/accounts/directory',
     },
   ]
   return (

@@ -170,7 +170,7 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
   ]
   const manager = profile.reportingManager
   // Someone else's file leads back to the list it was opened from, where the viewer has one.
-  const back = own ? undefined : viewer.team || viewer.organizationOverview ? { to: '/team', label: tx(T.teamTitle) } : { to: '/profile', label: tx(T.myProfile) }
+  const back = own ? undefined : viewer.team || viewer.organizationOverview ? { to: '/accounts/staff?view=team', label: tx(T.teamTitle) } : { to: '/profile', label: tx(T.myProfile) }
   const walk = useWalk('staff', profile.staffId, (id) => `/profile/${id}`)
   const startEdit = () => {
     openTab('overview')

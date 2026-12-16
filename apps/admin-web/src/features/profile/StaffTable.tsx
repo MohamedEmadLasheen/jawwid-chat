@@ -1,7 +1,7 @@
 import { matchesQuery } from '@/shared/text/matchText'
 import { useId, useMemo, useState } from 'react'
 import { useRememberWalk } from '@/features/profiles/RecordHead'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { PLURAL, usePlural } from '@/features/admin/copy'
 import { Avatar } from '@/shared/components/Avatar'
@@ -77,9 +77,12 @@ export function StaffTable({ rows, showManager, note }: { rows: StaffSummary[]; 
   const navigate = useNavigate()
   const ids = { status: useId(), role: useId(), manager: useId(), cat: useId(), more: useId() }
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('all')
+  // The address can preset the narrowing: ?manager=none (the unplaced, from the Organization page's banner), ?status=incomplete.
+  const [params] = useSearchParams()
+  const presetStatus = params.get('status')
+  const [status, setStatus] = useState<StatusFilter>(presetStatus === 'active' || presetStatus === 'inactive' || presetStatus === 'incomplete' ? presetStatus : 'all')
   const [role, setRole] = useState('')
-  const [manager, setManager] = useState('')
+  const [manager, setManager] = useState(showManager && params.get('manager') === 'none' ? '__none' : '')
   const [category, setCategory] = useState('')
   // On a phone the pickers wait behind one control; a wide screen always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -98,7 +101,8 @@ export function StaffTable({ rows, showManager, note }: { rows: StaffSummary[]; 
     if (status === 'inactive' && r.isActive) return false
     if (status === 'incomplete' && r.completeness.missing.length === 0) return false
     if (role && r.role !== role) return false
-    if (manager === '__none' && r.reportingManager) return false
+    // The unplaced are the staff nobody reports to; whoever leads the organization has no manager by nature and is not one of them.
+    if (manager === '__none' && (r.reportingManager || r.role === 'super_admin')) return false
     if (manager && manager !== '__none' && r.reportingManager?.staffId !== manager) return false
     if (category && !r.responsibilities.includes(category)) return false
     return true
@@ -254,8 +258,10 @@ export function StaffTable({ rows, showManager, note }: { rows: StaffSummary[]; 
                       {/* Nothing waiting is an empty cell; a count is drawn only where there is one. */}
                       {awaiting > 0 ? <span className="sp-await-n">{number(awaiting)}</span> : <span className="sr-only">{number(0)}</span>}
                     </td>
-                    <td className="dir-cell-quiet sp-cell-file" data-label={tx(T.colProfile)} title={missing || undefined}>
+                    <td className={missing ? 'dir-cell-quiet sp-cell-file sp-cell-file--gap' : 'dir-cell-quiet sp-cell-file'} data-label={tx(T.colProfile)} title={missing || undefined}>
                       <bdi dir="ltr" className="sp-cell-file__n">{tx(T.completeOf, { done: r.completeness.complete, total: r.completeness.total })}</bdi>
+                      {/* What is missing, said in words (the tooltip alone is not there on a phone). */}
+                      {missing && <span className="sp-cell-file__missing">{missing}</span>}
                     </td>
                     <td className="cell-actions">
                       <RowActions

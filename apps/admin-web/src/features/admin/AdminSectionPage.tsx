@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
 import { EmptyState } from '@/shared/components/States'
 import { useDocumentTitle, useEyebrow } from './common'
@@ -5,7 +6,6 @@ import { TEXT, useText } from './copy'
 import { adminSectionPath, findAdminSection } from './sections'
 import { DashboardView } from './DashboardView'
 import { ConversationsView } from './ConversationsView'
-import { UsersView } from './UsersView'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
@@ -44,7 +44,7 @@ export function AdminSectionPage() {
     case 'conversations':
       return <ConversationsView section={section} />
     case 'users':
-      return <UsersView section={section} />
+      return <Navigate to="/accounts/directory" replace />
     case 'stories':
       return <AdminStories section={section} />
     case 'notifications':

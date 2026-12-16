@@ -14,6 +14,10 @@ export const SA = {
   tabsLabel: { ar: 'صفحات الحسابات', en: 'Account pages' },
   tabAccounts: { ar: 'الحسابات', en: 'Accounts' },
   tabStaff: { ar: 'حسابات الموظفين', en: 'Staff accounts' },
+  tabDirectory: { ar: 'الدليل', en: 'Directory' },
+  viewsLabel: { ar: 'طريقة العرض', en: 'View' },
+  viewAccounts: { ar: 'الحسابات', en: 'Accounts' },
+  viewByManager: { ar: 'حسب المدير المباشر', en: 'By reporting manager' },
   tabRoles: { ar: 'الأدوار', en: 'Roles' },
 
   title: { ar: 'حسابات الموظفين', en: 'Staff accounts' },
