@@ -6,6 +6,7 @@ import { OutboxWorker } from './communication/outbox/outbox.worker';
 import { ReportDigestService } from './lessons/report-digest.service';
 import { OccasionGreetingService } from './occasions/occasion-greeting.service';
 import { FinanceService } from './finance/finance.service';
+import { MoneyOutService } from './money-out/money-out.service';
 import { StorySweeper } from './communication/stories/story-sweeper.service';
 import { AnnouncementService } from './communication/announcements/announcement.service';
 import { CallService } from './communication/calls/call.service';
@@ -108,6 +109,8 @@ const REPORT_DIGEST_SWEEP_MS = Number(process.env.REPORT_DIGEST_SWEEP_MS ?? 600_
 const OCCASION_SWEEP_MS = Number(process.env.OCCASION_SWEEP_MS ?? 600_000);
 // PD-75: today's EGP rate. The job stores one automatic rate a day, so a check every 30 minutes retries a failed fetch without hammering.
 const FX_RATE_SWEEP_MS = Number(process.env.FX_RATE_SWEEP_MS ?? 1_800_000);
+// PD-75 phase 4: this month's drafts of the recurring expenses, and expenses waiting for the books. Idempotent (one draft per month).
+const MONEY_OUT_SWEEP_MS = Number(process.env.MONEY_OUT_SWEEP_MS ?? 3_600_000);
 /**
  * PD-27 completion: how often card attempts are reconciled with Stripe (a paid
  * checkout whose webhook never came is recorded; refunds that arrived before
@@ -291,6 +294,7 @@ async function bootstrap(): Promise<void> {
   const reportDigest = app.get(ReportDigestService);
   const occasionGreetings = app.get(OccasionGreetingService);
   const finance = app.get(FinanceService);
+  const moneyOut = app.get(MoneyOutService);
   const stripeReconciler = app.get(StripeReconciler);
   const pipeline = app.get(NotificationPipeline);
   const covers = app.get(SupervisorCoverService);
@@ -351,6 +355,7 @@ async function bootstrap(): Promise<void> {
   let nextReportDigestSweep = 0;
   let nextOccasionSweep = 0;
   let nextFxRateSweep = 0;
+  let nextMoneyOutSweep = 0;
   let nextCoverSweep = 0;
   let nextAnnouncementSchedule = 0;
   let nextFamilyAccessSweep = 0;
@@ -597,6 +602,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextFxRateSweep = Date.now() + FX_RATE_SWEEP_MS;
+      }
+    }
+
+    // PD-75 phase 4: the month's recurring-expense drafts and any expense waiting for the books.
+    if (Date.now() >= nextMoneyOutSweep) {
+      draining = true;
+      try {
+        await moneyOut.sweep();
+      } catch (e) {
+        report(log, 'money out sweep', 'finance.money_out', e);
+      } finally {
+        draining = false;
+        nextMoneyOutSweep = Date.now() + MONEY_OUT_SWEEP_MS;
       }
     }
 
