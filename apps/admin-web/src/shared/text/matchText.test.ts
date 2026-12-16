@@ -81,3 +81,11 @@ describe('matchesQuery', () => {
     expect(matchesQuery('   ', 'anything')).toBe(true)
   })
 })
+
+describe('matchesQuery with a phone-looking query', () => {
+  it('compares digits, ignoring spaces, plus signs, dashes and Arabic-Indic digits', () => {
+    expect(matchesQuery('0100 124', 'Parent', '+20 100-123-4567')).toBe(false)
+    expect(matchesQuery('+20 100 123', 'Parent', '+20 100-123-4567')).toBe(true)
+    expect(matchesQuery('٢٠١٠٠', 'Parent', '+20 100-123-4567')).toBe(true)
+  })
+})

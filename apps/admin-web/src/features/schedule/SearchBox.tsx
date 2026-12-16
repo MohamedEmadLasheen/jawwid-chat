@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react'
+import { normalize } from '@/features/search/normalize'
 import { Icon } from '@/shared/components/Icon'
 import { S, useScheduleText } from './copy'
 import type { CalendarOptions } from './api'
@@ -11,7 +12,7 @@ import type { ViewState } from './viewState'
  */
 type Hit = { key: string; kind: 'teacher' | 'student' | 'family'; label: string; sub?: string; apply: (s: ViewState) => ViewState }
 
-const fold = (s: string) => s.toLocaleLowerCase().normalize('NFKD').replace(/[ً-ٰٟ]/g, '')
+const fold = normalize
 
 const add = (s: ViewState, k: 'teacherIds' | 'learnerIds', ids: string[]): ViewState => ({
   ...s,

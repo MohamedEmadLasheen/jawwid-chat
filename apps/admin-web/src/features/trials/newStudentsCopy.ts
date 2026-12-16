@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import type { Pair } from '../teachers/copy'
 import type { NewStudentDto } from './api'
 
@@ -107,20 +108,7 @@ export function matchesFilter(status: NewStudentStatus, filter: StatusFilter): b
 
 /** Case- and diacritic-insensitive, on the parent's, the trial student's and each child's name. */
 export function matchesSearch(s: NewStudentDto, query: string): boolean {
-  const q = fold(query)
-  if (!q) return true
-  return [s.parent.name, s.prospectName, ...s.children.map((c) => c.name)].some((n) => fold(n).includes(q))
-}
-
-function fold(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ًͯ-ٰٟ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .toLowerCase()
-    .trim()
+  return [s.parent.name, s.prospectName, s.parent.phone, ...s.children.map((c) => c.name)].some((n) => matchesQuery(query, n))
 }
 
 /** Money without noise: whole amounts carry no ".00" (1,300 EGP; ١٬٣٠٠ ج.م.). */

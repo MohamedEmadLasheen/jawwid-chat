@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -87,14 +88,14 @@ export function ConversationList({
   }, [conversations])
 
   const named = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     return conversations.filter(
       (c) =>
         (activeSup === 'all' || c.supervisor?.id === activeSup) &&
         (!activeLabel || (c.labels ?? []).some((l) => l.id === activeLabel)) &&
         (!needle ||
         [conversationName(c, staff?.id, copy), ...(c.members ?? []).map((m) => m.displayName)].some((t) =>
-          t.toLocaleLowerCase().includes(needle),
+          matchesQuery(needle, t),
         )),
     )
   }, [conversations, search, staff?.id, copy, activeLabel, activeSup])

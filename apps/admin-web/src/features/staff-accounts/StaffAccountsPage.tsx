@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useCallback, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -85,7 +86,7 @@ export function StaffAccountsPage() {
   const accounts = list.data?.accounts ?? []
   const departments = structure.data?.departments ?? []
   const departmentName = new Map(departments.map((d) => [d.id, d.displayName]))
-  const q = query.trim().toLocaleLowerCase()
+  const q = query.trim()
   // The accounts not set up yet lead the list (a code still waiting first); the rest keep the server's order.
   const setupRank = (a: StaffAccount) => (a.setupPending ? 0 : a.status === 'provisioned' ? 1 : 2)
   const notSetUp = accounts.filter((a) => setupRank(a) < 2).length
@@ -93,7 +94,7 @@ export function StaffAccountsPage() {
     .map((a, i) => [a, i] as const)
     .filter(
       ([a]) =>
-        (!q || a.name.toLocaleLowerCase().includes(q)) &&
+        (!q || matchesQuery(q, a.name)) &&
         (status === 'all' || a.status === status) &&
         (!roleFilter || a.roles.some((r) => r.id === roleFilter)) &&
         (!departmentFilter || a.departmentId === departmentFilter),
