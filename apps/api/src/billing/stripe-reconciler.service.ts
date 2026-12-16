@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { StripeChargeIntake } from './stripe-charge-intake.service';
 import { Prisma, type PaymentCheckout } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -57,10 +58,13 @@ export class StripeReconciler {
     private readonly checkout: CheckoutService,
     private readonly billing: BillingService,
     @Inject(STRIPE_GATEWAY) private readonly stripe: StripeGateway,
+    // PD-75 phase 3: fees still missing and what is waiting to be posted to the books.
+    @Optional() private readonly intake?: StripeChargeIntake,
   ) {}
 
   async sweep(opts: { organizationId?: string } = {}): Promise<ReconcileSweepResult> {
     const result: ReconcileSweepResult = { checked: 0, recorded: 0, expired: 0, refundsRecorded: 0, errors: 0 };
+    await this.intake?.sweep().catch(() => undefined);
     if (!this.stripe.checkoutAvailable) return result;
     const now = Date.now();
     const stale = await this.prisma.paymentCheckout.findMany({

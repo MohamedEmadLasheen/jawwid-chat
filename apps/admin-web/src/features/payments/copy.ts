@@ -364,7 +364,7 @@ export const REQUEST_STATUS: Record<RequestStatus, Pair> = {
 }
 
 export const METHOD: Record<PaymentMethod, Pair> = {
-  card: { en: 'Card', ar: 'بطاقة' },
+  card: { en: 'Stripe', ar: 'Stripe' },
   bank_transfer: { en: 'Bank transfer', ar: 'تحويل بنكي' },
   cash: { en: 'Cash', ar: 'نقدًا' },
   invoice: { en: 'Invoice', ar: 'فاتورة' },

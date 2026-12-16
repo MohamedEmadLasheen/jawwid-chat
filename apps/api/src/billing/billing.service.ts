@@ -42,7 +42,8 @@ type Responsible = (typeof RESPONSIBLE)[number];
 export const FAMILY_PAYMENT_METHODS = ['invoice', 'bank_transfer'] as const;
 export type FamilyPaymentMethod = (typeof FAMILY_PAYMENT_METHODS)[number];
 /** What staff may name when marking an instalment paid in one go (PD-17 route). */
-const INSTALMENT_PAYMENT_METHODS = ['invoice', 'bank_transfer', 'cash'] as const;
+// PD-75 phase 3: staff mark an instalment paid by invoice or bank transfer; cash is no longer offered (existing cash rows stay).
+const INSTALMENT_PAYMENT_METHODS = ['invoice', 'bank_transfer'] as const;
 const MAX_PLAN = 24;
 
 type FamilyRow = {
@@ -480,7 +481,7 @@ export class BillingService {
 
   /**
    * PD-17's "this instalment is paid": { paidOn: YYYY-MM-DD (not after today),
-   * method?: invoice | bank_transfer | cash, reference? }. Since PD-27 it records
+   * method?: invoice | bank_transfer, reference? }. Since PD-27 it records
    * a payment for everything the instalment still owes (through the ledger, so
    * an invoice is issued); a part payment is POST /families/:id/payments.
    */
@@ -495,7 +496,7 @@ export class BillingService {
       method = (await this.prisma.familyBilling.findUnique({ where: { familyId: inv.familyId } }))?.paymentMethod ?? undefined;
     }
     if (!method || !(INSTALMENT_PAYMENT_METHODS as readonly string[]).includes(method)) {
-      throw invalid('method: invoice | bank_transfer | cash');
+      throw invalid('method: invoice | bank_transfer');
     }
     const reference = body.reference === undefined || body.reference === null || body.reference === ''
       ? null

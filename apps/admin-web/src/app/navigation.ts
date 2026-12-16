@@ -135,6 +135,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   'teacher-grants': 'people',
   // Birthdays and joining days: private, so the super admin and managers only (the server answers 403 otherwise).
   occasions: 'people',
+  'money-in': 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
   'new-students': 'sales',
@@ -185,6 +186,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
   occasions: '/occasions',
+  'money-in': '/money-in',
 }
 
 const AREA_ICON: Record<OperatorArea, IconName> = {
@@ -216,6 +218,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
   occasions: 'grants',
+  'money-in': 'payments',
 }
 
 /**
@@ -291,6 +294,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'moderation', destination: 'conversations' },
   // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
   { area: 'occasions', destination: 'people' },
+  // Phase 3: Money in, on the server's word (GET /money-in/access).
+  { area: 'money-in', destination: 'finance' },
 ]
 
 const ADMIN_SUBGROUPS = {
@@ -298,7 +303,7 @@ const ADMIN_SUBGROUPS = {
   system: { key: 'system', label: { en: 'System', ar: 'النظام' } },
 } as const
 
-function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
+function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, NavEntryGroup[]> {
   const out = new Map<DestinationKey, NavEntryGroup[]>()
   // Sections keep their registry order; inside a destination that spans more
   // than one registry group (More), each group becomes a heading.
@@ -326,6 +331,8 @@ function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
     }
   }
   for (const e of ADMIN_AREA_ENTRIES) {
+    // Offered only when the server confirms it (Money in).
+    if (e.area === 'money-in' && access.moneyIn !== true) continue
     const entry: NavEntry = {
       key: e.area,
       path: AREA_PATH[e.area],
@@ -447,7 +454,7 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
  * GET /instalments/access (PD-12 S3).
  */
 export function destinationsFor(role: StaffRole, opts: DepartmentAccess = {}): Destination[] {
-  const byKey = isSuperAdmin(role) ? adminDestinations() : operatorDestinations(role, opts)
+  const byKey = isSuperAdmin(role) ? adminDestinations(opts) : operatorDestinations(role, opts)
   const all = [...byKey.values()].flatMap((gs) => gs.flatMap((g) => g.entries))
   for (const e of all) if (all.some((o) => o.path.startsWith(`${e.path}/`))) e.exact = true
   return DESTINATIONS.filter((d) => byKey.has(d.key)).map((d) => ({ ...d, groups: byKey.get(d.key)! }))

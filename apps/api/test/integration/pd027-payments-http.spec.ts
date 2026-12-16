@@ -314,14 +314,14 @@ describe('PD-27 over HTTP', () => {
 
     // A supervisor records cash (PD-17 / PD-20: Operations records payments in reach).
     const cash = await http(supervisor.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 40000, paidOn: today(), instalmentId: first.id, reference: 'Receipt book 12',
+      method: 'bank_transfer', amountMinor: 40000, paidOn: today(), instalmentId: first.id, reference: 'Receipt book 12',
     });
     expect(cash.status).toBe(201);
     const partial = cash.json.instalments.find((i: any) => i.id === first.id);
     expect(partial).toMatchObject({ status: expect.any(String), paidMinor: 40000, remainingMinor: 60000, partial: true });
-    expect(cash.json.payments[0]).toMatchObject({ method: 'cash', amountMinor: 40000, recordedBy: { id: supervisor.id } });
+    expect(cash.json.payments[0]).toMatchObject({ method: 'bank_transfer', amountMinor: 40000, recordedBy: { id: supervisor.id } });
     expect((await http(supervisor.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 60001, paidOn: today(), instalmentId: first.id,
+      method: 'bank_transfer', amountMinor: 60001, paidOn: today(), instalmentId: first.id,
     })).code).toBe(CommErrorCode.VALIDATION);
 
     // The parent pays the rest by card, in the app.
@@ -339,7 +339,7 @@ describe('PD-27 over HTTP', () => {
     expect(paid.payment).toMatchObject({ method: 'card', recordedBy: null });
     expect(done.json.totals.find((t: any) => t.currency === 'AED')).toMatchObject({ paidMinor: 100000, outstandingMinor: 50000 });
     // The instalment is paid now, so its cash part is corrected by voiding the instalment, not the payment...
-    const cashPayment = done.json.payments.find((p: any) => p.method === 'cash');
+    const cashPayment = done.json.payments.find((p: any) => p.method === 'bank_transfer');
     expect((await http(m.operationsManager.subject, 'POST', `/payments/${cashPayment.id}/void`, { reason: 'typo' })).code).toBe(CommErrorCode.BILLING_STATE);
     // And an instalment a card paid towards is refunded, never voided.
     expect((await http(m.operationsManager.subject, 'POST', `/instalments/${first.id}/void`, { reason: 'x' })).code).toBe(CommErrorCode.BILLING_STATE);
@@ -451,7 +451,7 @@ describe('PD-27 over HTTP', () => {
     const credits = (standingOnly = false) =>
       g.prisma.learnerSubscription.findMany({ where: { learnerId: kid, source: 'payment', ...(standingOnly ? { voidedAt: null } : {}) } });
     const cash = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 30000, paidOn: today(), requestId: req.id, learnerId: kid,
+      method: 'bank_transfer', amountMinor: 30000, paidOn: today(), requestId: req.id, learnerId: kid,
     });
     expect(cash.json.requests.find((r: any) => r.id === req.id).status).toBe('paid');
     const payment = cash.json.payments.find((p: any) => p.requestId === req.id);
@@ -504,12 +504,12 @@ describe('PD-27 over HTTP', () => {
       label: 'Term', items: [{ amountMinor: 9000, dueDate: PAST_DUE }, { amountMinor: 9000, dueDate: FUTURE_DUE }],
     });
     const [first] = plan.json.instalments as any[];
-    expect((await http(supervisor.subject, 'POST', `/instalments/${first.id}/payment`, { paidOn: today(), method: 'cash' })).status).toBe(201);
+    expect((await http(supervisor.subject, 'POST', `/instalments/${first.id}/payment`, { paidOn: today(), method: 'bank_transfer' })).status).toBe(201);
     // Standalone: one standing and refunded in part, one voided.
-    const standing = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 5000, paidOn: today(), reference: 'R-1' });
+    const standing = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 5000, paidOn: today(), reference: 'R-1' });
     const standingId = standing.json.payments.find((p: any) => p.reference === 'R-1').id;
     expect((await http(m.superAdmin.subject, 'POST', `/payments/${standingId}/refunds`, { amountMinor: 2000, reason: 'a lesson not held' })).status).toBe(201);
-    const mistake = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1000, paidOn: today(), reference: 'R-2' });
+    const mistake = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1000, paidOn: today(), reference: 'R-2' });
     const mistakeId = mistake.json.payments.find((p: any) => p.reference === 'R-2').id;
     expect((await http(m.salesManager.subject, 'POST', `/payments/${mistakeId}/void`, { reason: 'wrong family' })).status).toBe(201);
 
@@ -609,7 +609,7 @@ describe('PD-27 over HTTP', () => {
     const { f, teacher } = familyOf(8);
     const routes: Array<[string, string, unknown?]> = [
       ['POST', `/families/${f.id}/payment-requests`, { purpose: 'other', label: 'x', amountMinor: 1, currency: 'AED' }],
-      ['POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1, paidOn: today() }],
+      ['POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1, paidOn: today() }],
       ['GET', '/payment-receipts'],
       ['GET', '/billing/settings'],
       ['POST', '/billing/settings', { bankAccount: null }],
@@ -642,11 +642,11 @@ describe('PD-27 over HTTP', () => {
     const scheduled = await g.prisma.notification.findMany({ where: { dedupeKey: { contains: `:${id}:` }, status: 'scheduled' } });
     expect(scheduled.map((n) => n.ruleKey).sort()).toEqual(['payment_d0', 'payment_d3', 'payment_d7', 'payment_p3', 'payment_p7']);
     expect(scheduled.every((n) => n.recipientId === f.parent.id)).toBe(true);
-    await http(m.superAdmin.subject, 'POST', `/instalments/${id}/payment`, { paidOn: today(), method: 'cash' });
+    await http(m.superAdmin.subject, 'POST', `/instalments/${id}/payment`, { paidOn: today(), method: 'bank_transfer' });
     expect(await g.prisma.notification.count({ where: { dedupeKey: { contains: `:${id}:` }, status: 'scheduled' } })).toBe(0);
     // ...and the PD-17 route now issues an invoice too.
     const after = await http(m.superAdmin.subject, 'GET', `/families/${f.id}/billing`);
-    expect(after.json.payments.find((p: any) => p.instalmentId === id)).toMatchObject({ method: 'cash', amountMinor: 20000 });
+    expect(after.json.payments.find((p: any) => p.instalmentId === id)).toMatchObject({ method: 'bank_transfer', amountMinor: 20000 });
   });
 });
 
@@ -853,7 +853,7 @@ describe('ADMIN-001: money is recorded once per submit', () => {
   it('a cash payment sent twice at once, then again with the same key: one payment, one invoice, one audit row', async () => {
     const { f } = familyOf(20);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
-    const body = { method: 'cash', amountMinor: 12000, paidOn: today(), reference: 'Receipt book 7', paymentId: randomUUID() };
+    const body = { method: 'bank_transfer', amountMinor: 12000, paidOn: today(), reference: 'Receipt book 7', paymentId: randomUUID() };
     const [a, b] = await Promise.all([
       http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, body),
       http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, body),
@@ -870,11 +870,11 @@ describe('ADMIN-001: money is recorded once per submit', () => {
     const { f } = familyOf(21);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
     const paymentId = randomUUID();
-    expect((await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 5000, paidOn: today(), paymentId })).status).toBe(201);
-    const other = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 5001, paidOn: today(), paymentId });
+    expect((await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 5000, paidOn: today(), paymentId })).status).toBe(201);
+    const other = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 5001, paidOn: today(), paymentId });
     expect({ status: other.status, code: other.code }).toEqual({ status: 409, code: CommErrorCode.BILLING_STATE });
     // ...and another recorder may not replay someone else's submit either.
-    const stranger = await http(m.superAdmin.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 5000, paidOn: today(), paymentId });
+    const stranger = await http(m.superAdmin.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 5000, paidOn: today(), paymentId });
     expect(stranger.status).toBe(409);
     expect(await count(f.id)).toEqual({ payments: 1, invoices: 1, audits: 1 });
   });
@@ -882,7 +882,7 @@ describe('ADMIN-001: money is recorded once per submit', () => {
   it('a refund sent twice at once, then again: one refund; the same key for another amount is refused', async () => {
     const { f } = familyOf(22);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
-    const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 20000, paidOn: today(), paymentId: randomUUID() });
+    const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 20000, paidOn: today(), paymentId: randomUUID() });
     const paymentId = paid.json.payments[0].id;
     const body = { amountMinor: 3000, reason: 'one lesson not held', refundId: randomUUID() };
     const [a, b] = await Promise.all([
@@ -908,7 +908,7 @@ describe('ADMIN-001: money is recorded once per submit', () => {
       label: 'Term', items: [{ amountMinor: 9000, dueDate: PAST_DUE }, { amountMinor: 9000, dueDate: FUTURE_DUE }],
     });
     const [first, second] = plan.json.instalments as any[];
-    const keyed = { paidOn: today(), method: 'cash', paymentId: randomUUID() };
+    const keyed = { paidOn: today(), method: 'bank_transfer', paymentId: randomUUID() };
     const keyedAnswers = await Promise.all([
       http(supervisor.subject, 'POST', `/instalments/${first.id}/payment`, keyed),
       http(supervisor.subject, 'POST', `/instalments/${first.id}/payment`, keyed),
@@ -917,8 +917,8 @@ describe('ADMIN-001: money is recorded once per submit', () => {
     expect(await g.prisma.payment.count({ where: { instalmentId: first.id } })).toBe(1);
     // An old client sends no key: the instalment's row lock still lets only one through.
     const unkeyed = await Promise.all([
-      http(supervisor.subject, 'POST', `/instalments/${second.id}/payment`, { paidOn: today(), method: 'cash' }),
-      http(supervisor.subject, 'POST', `/instalments/${second.id}/payment`, { paidOn: today(), method: 'cash' }),
+      http(supervisor.subject, 'POST', `/instalments/${second.id}/payment`, { paidOn: today(), method: 'bank_transfer' }),
+      http(supervisor.subject, 'POST', `/instalments/${second.id}/payment`, { paidOn: today(), method: 'bank_transfer' }),
     ]);
     expect(unkeyed.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await g.prisma.payment.count({ where: { instalmentId: second.id } })).toBe(1);
@@ -953,7 +953,7 @@ describe('ADMIN-001: money is recorded once per submit', () => {
   it('a void sent twice at once voids once (one audit row); the second is told it is already voided', async () => {
     const { f } = familyOf(24);
     await http(m.superAdmin.subject, 'POST', `/families/${f.id}/billing`, { currency: 'AED' });
-    const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1000, paidOn: today(), paymentId: randomUUID() });
+    const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1000, paidOn: today(), paymentId: randomUUID() });
     const id = paid.json.payments[0].id;
     const answers = await Promise.all([
       http(m.salesManager.subject, 'POST', `/payments/${id}/void`, { reason: 'wrong family' }),
@@ -1099,7 +1099,7 @@ describe('ADMIN-001: a card refund reaches Stripe once per refundId; a manual pa
     });
     const [first, second] = plan.json.instalments as any[];
     const pay = (instalmentId: string, paymentId: string = randomUUID()) => http(supervisor.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 9000, paidOn: today(), instalmentId, paymentId,
+      method: 'bank_transfer', amountMinor: 9000, paidOn: today(), instalmentId, paymentId,
     });
     const answers = await Promise.all([pay(first.id), pay(first.id)]);
     expect(answers.map((r) => r.status).sort()).toEqual([201, 409]);

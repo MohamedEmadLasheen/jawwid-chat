@@ -321,7 +321,7 @@ describe('regression: every mismatched currency -- card refused before Stripe is
     expect(await g.prisma.paymentCheckout.count({ where: { requestId: { in: [r.id, instLink.id] } } })).toBe(0);
 
     // C3 B3: cash and a bank transfer record in full.
-    for (const [method, amountMinor] of [['cash', 100000], ['bank_transfer', 150000]] as const) {
+    for (const [method, amountMinor] of [['bank_transfer', 100000], ['bank_transfer', 150000]] as const) {
       const recorded = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
         method, amountMinor, paidOn: PAID_ON, requestId: r.id,
       });

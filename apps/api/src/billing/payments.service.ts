@@ -280,7 +280,8 @@ export class PaymentsService {
     const { actor, access } = await this.billing.requireRecorder(actorId);
     const family = await this.billing.requireFamily(actor, access, familyId);
     const method = body.method;
-    if (method !== 'cash' && method !== 'bank_transfer') throw invalid('method: cash | bank_transfer');
+    // PD-75 phase 3: a parent pays by Stripe (card, through the payment link) or by bank transfer; staff never record cash.
+    if (method !== 'bank_transfer') throw invalid('method: bank_transfer (a card payment is made through Stripe)');
     const amountMinor = requireAmount('amountMinor', body.amountMinor);
     const paidOn = requireDate('paidOn', body.paidOn);
     if (paidOn > todayIn(await this.billing.timeZone())) throw invalid('paidOn: a payment is recorded once it arrived, not ahead of time');
@@ -372,7 +373,7 @@ export class PaymentsService {
         recordedBy: actor.actorId,
         reference,
         auditActorId: actor.actorId,
-        auditReason: method === 'cash' ? 'cash received' : 'bank transfer confirmed',
+        auditReason: 'bank transfer confirmed',
       });
     }).catch((e) => { throw mapPaymentRefusal(e); });
     if (recorded) await this.ledger.afterRecorded(recorded);

@@ -453,7 +453,7 @@ describe('OA-12: the App Review payment mode', () => {
         [m.salesManager.subject, 'POST', `/families/${f.id}/payment-requests`, { instalmentId: randomUUID() }],
         [m.salesManager.subject, 'POST', `/payment-requests/${requestId}/cancel`, { reason: 'x' }],
         [m.salesManager.subject, 'POST', `/families/${f.id}/instalments`, { label: 'Fees', amountMinor: 50000, currency: 'AED', firstDueDate: '2026-11-01', learnerId: child.id }],
-        [m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1000, paidOn: '2026-11-01', requestId }],
+        [m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1000, paidOn: '2026-11-01', requestId }],
         [m.salesManager.subject, 'POST', `/instalments/${randomUUID()}/payment`, { paidOn: '2026-11-01' }],
         [m.salesManager.subject, 'POST', `/payment-receipts/${randomUUID()}/approve`, {}],
         [m.superAdmin.subject, 'POST', `/families/${f.id}/payment-requests`, { purpose: 'other', label: 'x', amountMinor: 1000, currency: 'AED' }],

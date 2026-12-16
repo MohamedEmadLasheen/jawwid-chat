@@ -198,7 +198,7 @@ describe('3. the database guards money for every writer', () => {
     });
     const recorded = await g.prisma.$transaction((tx) => ledger.record(tx, {
       organizationId: created.organizationId, familyId, trialLessonId: null, learnerId: null, childName: null,
-      requestId: created.id, method: 'cash', amountMinor: 5000, currency: 'AED', paidOn: '2026-10-01',
+      requestId: created.id, method: 'bank_transfer', amountMinor: 5000, currency: 'AED', paidOn: '2026-10-01',
       recordedBy: s.managerId, reference: null, auditActorId: s.managerId, auditReason: 'guard test',
     }));
     return { request: created, ...recorded };
