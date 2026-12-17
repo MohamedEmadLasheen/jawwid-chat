@@ -336,7 +336,14 @@ class _LessonCard extends ConsumerWidget {
             return whole ? l10n.materialsWholeSurah(name) : l10n.materialsAyahRange(name, '${p['ayahFrom']}', '${p['ayahTo']}');
           }(),
     ];
+    // PD-78: a merged ("حصة مدموجة: الحصة 5 و6 من 20") or extended ("مدة الحصة: 60 دقيقة بدل 30") lesson says so at the top of its
+    // report. The server writes the words in both languages; an older build ignores the field and still shows the card's text.
+    final lengthLabel = switch (card.payload['lengthMarker']) {
+      final Map m => m[l10n.localeName.startsWith('ar') ? 'labelAr' : 'labelEn'] as String?,
+      _ => null,
+    };
     final rows = <(String, String)>[
+      if (lengthLabel != null && lengthLabel.isNotEmpty) ('', lengthLabel),
       if (makeupStarts != null) (l10n.cardMakeupLesson, _dayWhen(context, makeupStarts)),
       if (missedStarts != null) (l10n.cardMakeupInsteadOf, _dayWhen(context, missedStarts)),
       if (previous != null && starts != null)

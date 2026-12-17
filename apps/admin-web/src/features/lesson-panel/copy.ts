@@ -66,6 +66,45 @@ export const P = {
   retry: { en: 'Try again', ar: 'أعد المحاولة' },
   loadFailed: { en: 'The lessons could not be loaded.', ar: 'تعذّر تحميل الحصص.' },
 
+  // PD-78: change a lesson's length.
+  lengthButton: { en: 'Change lesson length', ar: 'تغيير مدة الحصة' },
+  lengthUndo: { en: 'Undo the length change', ar: 'التراجع عن تغيير المدة' },
+  lengthUndoConfirm: { en: 'Undo', ar: 'تراجع' },
+  lengthUndoHintMerge: {
+    en: 'The lesson goes back to one lesson and the lesson that was merged returns to the schedule.',
+    ar: 'هترجع الحصة حصة واحدة، والحصة اللي اتدمجت هترجع للجدول.',
+  },
+  lengthUndoHintExtend: { en: 'The original length is restored.', ar: 'هترجع المدة الأصلية.' },
+  lengthTitle: { en: 'Change lesson length', ar: 'تغيير مدة الحصة' },
+  lengthIntro: {
+    en: 'Payment is handled separately: settle it before extending the time.',
+    ar: 'الدفع بيتم بشكل منفصل: خلّص الدفع قبل زيادة الوقت.',
+  },
+  lengthMerge: { en: 'Merge with the next lesson', ar: 'دمج مع الحصة الجاية' },
+  lengthMergeLine: {
+    en: 'Two lessons will be taken from the package, and the next lesson will be removed from the schedule.',
+    ar: 'هيتخصم حصتين من الباقة، والحصة الجاية هتتشال من الجدول',
+  },
+  lengthMergeNext: { en: 'Next lesson: {when}', ar: 'الحصة الجاية: {when}' },
+  lengthMergeNone: { en: 'This student has no next lesson to merge with.', ar: 'مفيش حصة جاية للطالب تتدمج معاها.' },
+  lengthMergeOutside: { en: 'The next lesson is outside this package.', ar: 'الحصة الجاية خارج الباقة دي.' },
+  lengthMergeRequest: { en: 'The next lesson has an apology request waiting: decide it first.', ar: 'الحصة الجاية عليها طلب اعتذار منتظر: اتخذ قراره الأول.' },
+  lengthExtend: { en: 'Extend the time', ar: 'زيادة الوقت' },
+  lengthExtendLine: {
+    en: 'One lesson will be taken from the package, and the teacher will be credited with the new time.',
+    ar: 'هيتخصم حصة واحدة، والمعلم هيتحسبله الوقت الجديد',
+  },
+  lengthMinutes: { en: 'New length (minutes)', ar: 'المدة الجديدة (بالدقائق)' },
+  lengthMinutesInvalid: { en: 'Enter a whole number of minutes from {min} to {max}.', ar: 'اكتب عدد دقائق صحيح من {min} إلى {max}.' },
+  lengthMinutesSame: { en: 'That is the lesson\'s length already.', ar: 'دي مدة الحصة الحالية.' },
+  lengthScopeThis: { en: 'This lesson only', ar: 'الحصة دي بس' },
+  lengthScopeRest: { en: 'All the remaining lessons in the package', ar: 'كل الحصص الباقية في الباقة' },
+  lengthScopeRestCount: { en: '{n} more lessons', ar: '{n} حصص كمان' },
+  lengthConfirm: { en: 'Change the length', ar: 'تغيير المدة' },
+  lengthMarkerMinutes: { en: '{n} min', ar: '{n} دقيقة' },
+  lengthTwoLessons: { en: 'Counts as 2 lessons', ar: 'حصتين' },
+  lengthMergedAway: { en: 'The lesson of {when} was merged into this one', ar: 'حصة {when} اتدمجت في دي' },
+
   // The three actions.
   count: { en: 'Count it', ar: 'احتساب الحصة' },
   notCount: { en: 'Do not count it', ar: 'عدم الاحتساب' },
@@ -153,6 +192,16 @@ const ERROR_BY_TEXT: Array<[RegExp, Pair]> = [
   [/no report yet/i, { en: 'This lesson has no report yet, so there is nothing to count.', ar: 'لا يوجد تقرير لهذه الحصة بعد، فلا شيء يُحتسب.' }],
   [/teacher.s absence never counts/i, { en: 'A teacher\'s absence never counts toward a package.', ar: 'غياب المعلم لا يُحتسب أبدًا من باقة الطالب.' }],
   [/not counted either way/i, { en: 'This lesson is not counted either way.', ar: 'هذه الحصة لا تدخل في الاحتساب أصلًا.' }],
+  [/already has a length change/i, { en: 'This lesson already has a length change: undo it first.', ar: 'الحصة دي عليها تغيير مدة بالفعل: تراجع عنه الأول.' }],
+  [/no next scheduled lesson/i, { en: 'The student has no next lesson to merge with.', ar: 'مفيش حصة جاية للطالب تتدمج معاها.' }],
+  [/not in the same package/i, { en: 'The next lesson is not in the same package.', ar: 'الحصة الجاية مش في نفس الباقة.' }],
+  [/apology request waiting/i, { en: 'The next lesson has an apology request waiting: decide it first.', ar: 'الحصة الجاية عليها طلب اعتذار منتظر: اتخذ قراره الأول.' }],
+  [/no package to apply/i, { en: 'The student has no package to apply this to.', ar: 'الطالب ماله باقة نطبّق عليها.' }],
+  [/already has this length/i, { en: 'The lesson already has this length.', ar: 'الحصة مدتها كده بالفعل.' }],
+  [/teacher already has a lesson/i, { en: 'The teacher has another lesson in that time.', ar: 'المعلم عنده حصة تانية في الوقت ده.' }],
+  [/no length change to undo/i, { en: 'This lesson has no length change to undo.', ar: 'الحصة دي مفيهاش تغيير مدة للتراجع عنه.' }],
+  [/cannot be put back/i, { en: 'The merged lesson cannot be put back: it changed meanwhile.', ar: 'مش ممكن نرجّع الحصة اللي اتدمجت: اتغيرت في الأثناء.' }],
+  [/does not change length|only a student.s regular/i, { en: 'This lesson\'s length cannot be changed.', ar: 'مدة الحصة دي مينفعش تتغير.' }],
   [/regular or make-up lesson/i, { en: 'Only a regular or make-up lesson counts toward a package.', ar: 'تُحتسب من الباقة الحصص العادية والتعويضية فقط.' }],
 ]
 const ERROR_BY_CODE: Record<string, Pair> = {

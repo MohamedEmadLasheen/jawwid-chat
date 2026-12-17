@@ -207,6 +207,11 @@ export const CommEvent = {
    * the reason code only: never the supervisor's free text, a child's name or a family.
    */
   LESSON_COUNTING_CHANGED: 'lesson.counting_changed',
+  /**
+   * PD-78, for Core: a supervisor merged a lesson with the next one (the package loses two lessons, not one), extended its
+   * minutes, or undid either. Ids, numbers and the kind only: never a name or the supervisor's free text.
+   */
+  LESSON_LENGTH_CHANGED: 'lesson.length_changed',
   /** PD-11 T3, for Core: a learner changed teacher in Chat. */
   LEARNER_TRANSFERRED: 'learner.transferred',
   /** PD-11 T3, for Core: a learner's study paused, resumed or stopped -- Core holds the package. */
@@ -555,6 +560,7 @@ export interface CommEventPayloads {
   [CommEvent.LESSON_CHANGED]: LessonChangedPayload;
   [CommEvent.SCHEDULE_REFRESHED]: ScheduleRefreshedPayload;
   [CommEvent.LESSON_COUNTING_CHANGED]: LessonCountingChangedPayload;
+  [CommEvent.LESSON_LENGTH_CHANGED]: LessonLengthChangedPayload;
   [CommEvent.LEARNER_TRANSFERRED]: LearnerTransferredPayload;
   [CommEvent.LEARNER_ENROLLMENT_CHANGED]: LearnerEnrollmentChangedPayload;
   [CommEvent.TEACHER_BONUS_RECORDED]: TeacherBonusRecordedPayload;
@@ -715,6 +721,27 @@ export interface LessonCountingChangedPayload {
   decidedAt: string;
 }
 
+export interface LessonLengthChangedPayload {
+  lessonId: string;
+  learnerId: string;
+  teacherId: string;
+  /** One id per supervisor action (merge, extension of one or all remaining, or the undo of one): Core de-duplicates on it. */
+  batchId: string;
+  action: 'merge' | 'extend' | 'undo';
+  /** Lessons changed by this action: 1, or every remaining lesson of the package for an extension to "all". */
+  lessonIds: string[];
+  /** The lesson a merge removed from the schedule (restored again by the undo); null otherwise. */
+  mergedLessonId: string | null;
+  /** Package lessons the lesson costs now / before: 2 / 1 after a merge. */
+  weight: number;
+  previousWeight: number;
+  minutes: number;
+  previousMinutes: number;
+  /** Whether the lesson counts toward the package right now (chat.lesson_counts). */
+  counts: boolean;
+  startsAt: string;
+}
+
 export interface LearnerEnrollmentChangedPayload {
   learnerId: string;
   suspensionId: string;
@@ -757,7 +784,7 @@ export interface LessonMakeupResolvedPayload {
 }
 
 /** PD-46 §3.3. What changed: `external` is a change the safety net found (a writer that did not announce). */
-export type LessonChange = 'created' | 'moved' | 'cancelled' | 'outcome' | 'held' | 'paused' | 'transferred' | 'trial' | 'external';
+export type LessonChange = 'created' | 'moved' | 'cancelled' | 'outcome' | 'held' | 'paused' | 'transferred' | 'trial' | 'length' | 'external';
 
 export interface LessonChangedPayload {
   lessonId: string;

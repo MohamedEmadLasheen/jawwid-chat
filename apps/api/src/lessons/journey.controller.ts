@@ -6,6 +6,7 @@ import { StudentDirectoryService } from './student-directory.service';
 import { LessonRecordService } from './lesson-record.service';
 import { LessonCountingService } from './lesson-counting.service';
 import { LessonService } from './lesson.service';
+import { LessonLengthService } from './lesson-length.service';
 import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
 
@@ -22,6 +23,7 @@ export class JourneyController {
     private readonly lessons: LessonService,
     private readonly records: LessonRecordService,
     private readonly counting: LessonCountingService,
+    private readonly length: LessonLengthService,
     private readonly enrollment: EnrollmentService,
     private readonly directory: StudentDirectoryService,
   ) {}
@@ -44,6 +46,27 @@ export class JourneyController {
   @Post('lessons/:id/counting')
   decideCounting(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.counting.decide(actorId, id, body ?? {});
+  }
+
+  /** PD-78: what "تغيير مدة الحصة" may do on this lesson now (supervision only; the service refuses everyone else). */
+  @Requires('lessons.manage')
+  @Get('lessons/:id/length')
+  lengthOptions(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.length.options(actorId, id);
+  }
+
+  /** PD-78: merge with the student's next lesson, or extend the minutes (this lesson or all remaining in the package). */
+  @Requires('lessons.manage')
+  @Post('lessons/:id/length')
+  changeLength(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.length.change(actorId, id, body ?? {});
+  }
+
+  /** PD-78: restore the removed lesson / the original length. */
+  @Requires('lessons.manage')
+  @Post('lessons/:id/length/undo')
+  undoLength(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.length.undo(actorId, id, body ?? {});
   }
 
   /** PD-58: the teacher (or staff) rewrites the report card the family sees. */

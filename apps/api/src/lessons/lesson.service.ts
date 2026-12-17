@@ -32,6 +32,7 @@ import { LessonReasonService, reasonOnCard, type ReasonRef } from './lesson-reas
 import { MAKEUP_OWED_CARD_KINDS, owesMakeup } from '../communication/messages/owed-makeup';
 import { COVERED_TOPICS, NEXT_TASKS } from './report-vocab';
 import { lessonPosition } from '../billing/subscription-reads';
+import { lengthMarker } from './length-marker';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform/teacher-scope';
 import { StaffAccessBasis } from '../platform/staff-scope';
@@ -391,8 +392,12 @@ export class LessonService {
     const acts = this.actsFor(actor, standing, lesson, now).filter(
       (a) => !(request?.status === 'pending' && (standing === 'family' || standing === 'teacher') && (a === 'apology' || a === 'teacher_apology')),
     );
+    const numbering = acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : null;
+    const dto = this.toDto(lesson, standing, now, await this.escalationMs());
     return {
-      ...this.toDto(lesson, standing, now, await this.escalationMs()),
+      ...dto,
+      // PD-78: before a report exists, the marker takes its numbers from the place the report form would start at.
+      ...(!lesson.report && numbering ? this.markerPart(lesson, { n: numbering.suggestedLessonNumber, m: numbering.suggestedLessonTotal ?? null }) : {}),
       acts,
       // PD-63 stage 3: which apology of the month this is, out of the allowance -- the supervisor's panel.
       ...(standing === 'manager' || standing === 'supervisor' ? { apologyAllowance: await this.apologyPosition(lesson.id) } : {}),
@@ -400,7 +405,7 @@ export class LessonService {
       ...(acts.includes('apology') || acts.includes('late_apology') || acts.includes('late_excuse') ? { apologyOutlook: await this.apologyOutlook(lesson.id) } : {}),
       // PD-15: the number the report form starts from, as "+" offers it.
       // PD-30: with M, the lessons of the subscription it falls in.
-      ...(acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : {}),
+      ...(numbering ?? {}),
       // PD-70: the apology request on this lesson and where it stands: pending, approved or rejected.
       apologyRequest: request,
     };
@@ -691,6 +696,8 @@ export class LessonService {
             startsAt: l.startsAt.toISOString(),
             endsAt: l.endsAt.toISOString(),
             ...(numbering ?? {}),
+            // PD-78: the report form of a merged or extended lesson says so at the top.
+            ...this.markerPart(l, numbering ? { n: numbering.suggestedLessonNumber, m: numbering.suggestedLessonTotal ?? null } : null),
             ...(outlook ? { apologyOutlook: outlook } : {}),
           });
         }
@@ -828,6 +835,8 @@ export class LessonService {
       ...this.cardBase(lesson),
       lessonNumber: f.lessonNumber,
       ...(total !== null && f.lessonNumber !== null ? { lessonTotal: total } : {}),
+      // PD-78: "حصة مدموجة: الحصة 5 و6 من 20" / "مدة الحصة: 60 دقيقة بدل 30" -- only a changed lesson has one.
+      ...this.markerPart(lesson, { n: f.lessonNumber, m: total }),
       coveredTopics: f.coveredTopics,
       covered: f.covered,
       rating: f.rating,
@@ -1591,6 +1600,12 @@ export class LessonService {
     }
   }
 
+  /** PD-78: `{ weight, lengthMarker }` for a lesson whose length was changed; nothing for a normal one. */
+  markerPart(lesson: { weight: number; originalMinutes: number | null; startsAt: Date; endsAt: Date }, place?: { n: number | null; m: number | null } | null) {
+    const marker = lengthMarker(lesson, place);
+    return marker ? { weight: lesson.weight, lengthMarker: marker } : {};
+  }
+
   cardBase(lesson: Pick<LessonWithRelations, 'id' | 'startsAt' | 'endsAt'> & { learner: { name: string }; teacher: { name: string } }) {
     return {
       lessonId: lesson.id,
@@ -1779,6 +1794,10 @@ export class LessonService {
       startsAt: lesson.startsAt.toISOString(),
       endsAt: lesson.endsAt.toISOString(),
       durationMinutes: Math.round((lesson.endsAt.getTime() - lesson.startsAt.getTime()) / 60_000),
+      // PD-78: how many package lessons this is (2 once merged) and the minutes before an extension.
+      weight: lesson.weight,
+      originalMinutes: lesson.originalMinutes,
+      ...this.markerPart(lesson, lesson.report ? { n: lesson.report.lessonNumber, m: lesson.report.lessonTotal } : null),
       phase: phaseOf(lesson, now, escalationMs),
       outcome: lesson.outcome,
       // PD-30: suspended by the system because the group is locked for payment
@@ -1819,6 +1838,7 @@ export class LessonService {
             enteredBy: staffView ? { kind: lesson.report.enteredByKind, id: lesson.report.enteredBy } : undefined,
             deletedAt: lesson.report.deletedAt?.toISOString() ?? null,
             messageId: lesson.report.messageId,
+            ...this.markerPart(lesson, { n: lesson.report.lessonNumber, m: lesson.report.lessonTotal }),
           }
         : null,
       // A supervisor's excuse keeps its reason on the ruling: staff's only.

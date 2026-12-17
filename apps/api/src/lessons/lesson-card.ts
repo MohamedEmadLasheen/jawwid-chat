@@ -1,6 +1,7 @@
 import { CardKind, LessonOutcome, RulingDecision } from '../communication/contracts/vocab';
 import { performanceLabel, taskLabel, topicLabel } from './report-vocab';
 import { surahOf } from '../materials/quran-surahs';
+import { markerLine } from './length-marker';
 
 export type CardLanguage = 'ar' | 'en';
 
@@ -55,6 +56,35 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
           : counted && !wasCounted
             ? ar ? 'خُصمت حصة واحدة من الباقة.' : 'One lesson was taken from the package.'
             : null,
+      );
+    }
+    case CardKind.LESSON_LENGTH_CHANGED: {
+      // PD-78: what a supervisor did to the lesson's length. No reason text: the family reads what changed, not why.
+      const action = String(p.action ?? '');
+      const minutes = Number(p.minutes ?? 0);
+      const previous = Number(p.previousMinutes ?? 0);
+      if (action === 'merge') {
+        return join(
+          ar ? `🔗 دُمجت حصة ${learner} مع الحصة التالية` : `🔗 ${learner}'s lesson was merged with the next one`,
+          markerLine(p, ar),
+          ar ? 'ستُحتسب حصتين من الباقة، وأُزيلت الحصة التالية من الجدول.' : 'It counts as two lessons of the package, and the next lesson was removed from the schedule.',
+        );
+      }
+      if (action === 'extend') {
+        return join(
+          ar ? `⏱️ تغيّرت مدة حصة ${learner}` : `⏱️ ${learner}'s lesson length changed`,
+          markerLine(p, ar),
+          p.scope === 'rest'
+            ? ar ? `تنطبق المدة الجديدة على ${String(p.lessons ?? '')} حصص من الباقة.` : `The new length applies to ${String(p.lessons ?? '')} lessons of the package.`
+            : null,
+          ar ? 'تُحتسب حصة واحدة من الباقة.' : 'It counts as one lesson of the package.',
+        );
+      }
+      return join(
+        ar ? `↩️ أُلغي تغيير مدة حصة ${learner}` : `↩️ The change to ${learner}'s lesson length was undone`,
+        p.mergedLessonRestored === true
+          ? ar ? 'عادت الحصة التالية إلى الجدول، وتُحتسب الحصة حصة واحدة.' : 'The next lesson is back on the schedule; this lesson counts as one.'
+          : ar ? `عادت المدة إلى ${minutes} دقيقة بدل ${previous}.` : `The length is back to ${minutes} min (was ${previous}).`,
       );
     }
     case CardKind.LESSON_ABSENCE:
@@ -276,6 +306,8 @@ function reportBody(p: Record<string, unknown>, ar: boolean, title: string | nul
   const performance = typeof p.rating === 'number' ? performanceLabel(p.rating, ar) : null;
   return [
     title,
+    // PD-78: a merged or extended lesson says so at the top of its report.
+    markerLine(p, ar),
     // PD-30: "2 of 24" when the report kept its subscription's lessons.
     line(
       ar ? 'رقم الحصة' : 'Lesson no.',

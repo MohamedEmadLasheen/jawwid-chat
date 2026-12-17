@@ -171,3 +171,21 @@ export function forParent(s: StaffChildSubscription): ChildSubscription {
     overdue: s.overdue,
   };
 }
+
+/**
+ * PD-78: the place of the package lesson a lesson STARTS AT -- how many package lessons were used before it (their weights),
+ * and the package's size. { n: 5, m: 20 } for a lesson that is the 5th of 20. Null when the child has no package.
+ */
+export async function positionAt(
+  db: Pick<PrismaService, '$queryRaw' | 'learnerSubscription'>,
+  learnerId: string,
+  before: Date,
+): Promise<{ n: number; m: number } | null> {
+  const standing = standingInOrder(await db.learnerSubscription.findMany({ where: { learnerId } }));
+  if (standing.length === 0) return null;
+  const rows = await db.$queryRaw<{ used: number }[]>`
+    SELECT coalesce(sum(l.weight), 0)::int AS used FROM chat.lesson l
+     WHERE l.learner_id = ${learnerId}::uuid AND chat.lesson_counts(l) AND l.starts_at < ${before}::timestamptz
+       AND (l.starts_at at time zone chat.pd030_zone())::date >= ${day(standing[0]!.startsOn)}::date`;
+  return positionOf(standing, Number(rows[0]?.used ?? 0) + lessonsUsedBefore(standing));
+}
