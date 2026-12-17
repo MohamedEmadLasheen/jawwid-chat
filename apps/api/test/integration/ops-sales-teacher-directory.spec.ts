@@ -136,7 +136,8 @@ describe.each([
 
   it('is refused evaluations, sign-in management, pay and the Teachers-only pages', async () => {
     expect(await code(files.addEntry(who(), s.teacherId, { kind: 'monthly_comment', body: 'x', month: '2026-12' } as never))).toMatch(/(DENIED:403|NOT_FOUND:404)$/);
-    expect(await code(leave.list(who(), {}))).toMatch(/DENIED:403$/);
+    // The leave allowance is the Teachers department's (Operations may read the requests, as before; nobody here sets an allowance).
+    expect(await code(leave.setAllowance(who(), s.teacherId, { year: new Date().getFullYear(), days: 21 }))).toMatch(/DENIED:403$/);
     expect(await code(payroll.finance(who(), s.teacherId, '2026-12'))).toMatch(/(DENIED|NOT_FOUND):40[34]$/);
   });
 });
