@@ -196,9 +196,10 @@ describe('1. the catalogue', () => {
     expect(supervisor).toContain('teachers.create');
     expect(supervisor).not.toContain('teachers.offboard');
     expect(supervisor).not.toContain('teacher_files.finance');
+    // Owner 2026-12-17: Operations and Sales add a teacher (teachers.create) -- and still never offboard or see pay.
     for (const ops of [m.operationsManager, m.supervisors[0]!, m.salesManager]) {
       const held = await permissions(ops.id);
-      expect(held.filter((k) => ['teachers.create', 'teachers.offboard', 'teacher_files.finance'].includes(k))).toEqual([]);
+      expect(held.filter((k) => ['teachers.create', 'teachers.offboard', 'teacher_files.finance'].includes(k))).toEqual(['teachers.create']);
     }
   });
 });
@@ -221,11 +222,12 @@ describe('2. chat.create_teacher', () => {
     expect(JSON.stringify(audit[0]!.after)).not.toMatch(/@|\+20/);
   });
 
-  it('nobody outside the Teachers department adds a teacher, and nothing is left behind', async () => {
-    const before = await g.prisma.teacher.count({ where: { organizationId: orgId } });
-    for (const who of [m.operationsManager, m.supervisors[0]!, m.salesManager]) {
-      expect(await sqlError(createTeacher(who.id, { email: email('f') }))).toMatch(/only the Teachers department or the super admin adds a teacher/);
+  it('Operations and Sales add a teacher (owner 2026-12-17); a plain teacher or an unrelated account does not, and nothing is left behind', async () => {
+    for (const [i, who] of [m.operationsManager, m.supervisors[0]!, m.salesManager].entries()) {
+      expect(await sqlError(createTeacher(who.id, { email: email(`clerk-${i}`) }))).toBe('ok');
     }
+    const before = await g.prisma.teacher.count({ where: { organizationId: orgId } });
+    expect(await sqlError(createTeacher(m.teachers[0]!.id, { email: email('f') }))).toMatch(/only the Teachers department or the super admin adds a teacher|only an active staff member/);
     expect(await g.prisma.teacher.count({ where: { organizationId: orgId } })).toBe(before);
   });
 

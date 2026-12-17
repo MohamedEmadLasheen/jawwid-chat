@@ -21,6 +21,8 @@ export interface ChatMember {
   canOpenDirect?: boolean
   /** Their profile photo: a signed link for this viewer in this conversation, or null. */
   avatarUrl?: string | null
+  /** Staff groups: this member administers the group (rename, add, remove). */
+  isGroupAdmin?: boolean
 }
 
 /** The viewer's own preferences for a conversation (POST /:id/preferences). */
@@ -394,6 +396,16 @@ async function uploadWallpaper(conversationId: string, blob: Blob): Promise<{ wa
   return api.post<{ wallpaperUrl: string }>(`${conv(conversationId)}/wallpaper`, { objectKey: grant.objectKey })
 }
 
+export interface StaffGroupMember {
+  actorId: string
+  actorKind: 'staff' | 'teacher'
+}
+export interface StaffGroupPerson extends StaffGroupMember {
+  name: string
+  department: string | null
+  roleLabel: string | null
+}
+
 export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
@@ -520,6 +532,17 @@ export const chatApi = {
   /** Staff-only; every field is re-validated server-side and a reason is recorded. */
   addMember: (id: string, member: { actorId: string; actorKind: 'contact' | 'teacher'; memberRole: 'parent' | 'teacher' }, reason: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/members`, { action: 'add', ...member, reason }),
+  /** Staff groups (feature flag `staff_groups`): false hides every trace of the feature. */
+  staffGroupsAccess: () => api.get<{ enabled: boolean }>('/conversations/staff-groups/access'),
+  staffGroupCandidates: () =>
+    api.get<{ people: StaffGroupPerson[] }>('/conversations/staff-groups/candidates').then((r) => r.people),
+  createStaffGroup: (input: { title: string; members: StaffGroupMember[] }) =>
+    api.post<ChatConversation>('/conversations/staff-group', input),
+  renameStaffGroup: (id: string, title: string) => api.patch<{ ok: boolean }>(`${conv(id)}/title`, { title }),
+  /** Group admin or super admin; the server re-checks. */
+  changeStaffGroupMember: (id: string, action: 'add' | 'remove', m: StaffGroupMember) =>
+    api.post<{ ok: boolean }>(`${conv(id)}/staff-group-members`, { action, actorId: m.actorId, actorKind: m.actorKind }),
+  leaveStaffGroup: (id: string) => api.post<{ ok: boolean }>(`${conv(id)}/leave`),
   /** Step 1 of an attachment: the server checks membership, MIME and size, then signs. */
   authorizeAttachment: (
     id: string,

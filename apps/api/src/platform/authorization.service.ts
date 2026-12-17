@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember } from '@prisma/client';
-import { COVERAGE_SERVICE, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { COVERAGE_SERVICE, STAFF_GROUP_FLAG_TOKEN, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { NO_STAFF_GROUP_FLAG, type StaffGroupFlag } from './staff-group-flag';
 import { NO_SUBSCRIPTION_LOCK, type SubscriptionLockReader } from './subscription-lock';
 import type { CoverageService } from './coverage.service';
 import { NO_STAFF_SCOPE, StaffAccessBasis, type ActsFor, type StaffScope } from './staff-scope';
@@ -14,7 +15,7 @@ import {
   type StaffProfileAccess,
   type StaffProfileTarget,
 } from './staff-profile-policy';
-import { decideTeacherFileAccess, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
+import { decideTeacherFileAccess, type RecordsDepartmentRole, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
 import { accountAdminActs, type AccountAdminAct, type AccountAdminStanding } from './account-admin-policy';
 import {
   ActorKind,
@@ -256,7 +257,19 @@ export class AuthorizationService {
     @Optional() @Inject(STAFF_SCOPE) private readonly scope: StaffScope = NO_STAFF_SCOPE,
     // PD-63 stage 4: a closed package (no lessons left) keeps the parent from posting. Defaults to no locks at all.
     @Optional() @Inject(SUBSCRIPTION_LOCK) private readonly packageLocks: SubscriptionLockReader = NO_SUBSCRIPTION_LOCK,
+    // Staff groups: who has the feature. Defaults to nobody, so a construction that forgets it hides the feature.
+    @Optional() @Inject(STAFF_GROUP_FLAG_TOKEN) private readonly staffGroupFlag: StaffGroupFlag = NO_STAFF_GROUP_FLAG,
   ) {}
+
+  /** Staff groups: may this actor see anything of the feature at all? (`feature.staff_groups`). */
+  staffGroupsEnabled(actorId: string): Promise<boolean> {
+    return this.staffGroupFlag.enabled(actorId);
+  }
+
+  /** A staff group is a not-found for whoever does not have the feature; every other conversation passes. */
+  private async staffGroupHidden(actor: Actor, conv: { type: string }): Promise<boolean> {
+    return conv.type === ConversationType.STAFF_GROUP && !(await this.staffGroupFlag.enabled(actor.actorId));
+  }
 
   // ------------------------------------------------------------------
   // Opening a 1:1 channel
@@ -520,6 +533,7 @@ export class AuthorizationService {
      *  admin-presence check. When empty the check cannot run and says so. */
     liveMembers: LiveMember[] = [],
   ): Promise<Decision> {
+    if (await this.staffGroupHidden(actor, conv)) return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
     const basis = await this.staffAccess(actor, conv, now);
     const readable = this.canRead(actor, conv, membership, basis !== null);
     if (!readable.allowed) return readable;
@@ -870,12 +884,19 @@ export class AuthorizationService {
       actorBasis: StaffAccessBasis | null;
       /** The actor's own live member_role in this conversation, or null. */
       actorMemberRole: string | null;
+      /** Staff groups: the actor is a live member who is a group admin. */
+      actorIsGroupAdmin?: boolean;
     },
   ): Decision {
     const gate = this.canManageMembership(actor);
     if (!gate.allowed) return gate;
     if (conv.organizationId !== actor.organizationId) {
       return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
+    }
+    // Staff groups: the group's own admins and the super admin; supervisor, backup and manager scope means nothing here.
+    if (conv.type === ConversationType.STAFF_GROUP) {
+      if (conv.actorBasis === StaffAccessBasis.SUPER_ADMIN || conv.actorIsGroupAdmin === true) return allow();
+      return deny(CommErrorCode.CANNOT_MANAGE_MEMBERSHIP, "only the group's admins or the super admin may change this group");
     }
     if (conv.type === ConversationType.DIRECT) {
       return deny(
@@ -952,6 +973,22 @@ export class AuthorizationService {
     const ineligible = (reason: string) => deny(CommErrorCode.INVALID_PARTICIPANTS, reason);
     if (!candidate || candidate.organizationId !== conv.organizationId) {
       return ineligible('no such member can join this conversation');
+    }
+    // Staff groups: active staff and active teachers of the organization, never a family contact.
+    if (conv.type === ConversationType.STAFF_GROUP) {
+      switch (candidate.kind) {
+        case 'contact':
+          return ineligible('a staff group never admits a family contact');
+        case 'teacher':
+          if (requestedRole !== MemberRole.TEACHER) return ineligible('a teacher joins as teacher');
+          if (!candidate.isActive || candidate.leftAt !== null) return ineligible('this teacher is not active');
+          return allow();
+        case 'staff':
+          if (requestedRole !== MemberRole.ADMIN) return ineligible('staff join a staff group as admin');
+          if (!candidate.isActive || candidate.leftAt !== null) return ineligible('this staff member is not active');
+          if (!CONVERSATION_STAFF_ROLES.has(candidate.staffRole)) return ineligible('this staff role does not take part in conversations');
+          return allow();
+      }
     }
     switch (candidate.kind) {
       case 'contact':
@@ -1696,7 +1733,7 @@ export class AuthorizationService {
    */
   teacherFileAccess(
     actor: Actor,
-    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole },
+    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole; recordsDepartmentRole?: RecordsDepartmentRole },
   ): TeacherFileAccess {
     return decideTeacherFileAccess(actor, target);
   }
@@ -1825,6 +1862,7 @@ export class AuthorizationService {
     // substitute's handover or cover, a seat, the manager, the super admin) and a conversation that is not archived --
     // not canSend's "answerable only by its members" rule for a staff-to-staff direct, which is about who may WRITE.
     // A teacher and a parent still go through canSend (membership, silence, can_message, C-4 admin presence).
+    if (await this.staffGroupHidden(actor, conv)) return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
     if (actor.kind === ActorKind.STAFF) {
       const basis = await this.staffAccess(actor, conv, now);
       const readable = this.canRead(actor, conv, membership, basis !== null);

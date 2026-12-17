@@ -9,6 +9,7 @@ import { ContentFilterService } from './content-filter/content-filter.service';
 import { PrismaRelationshipService } from './relationship.service';
 import { RealtimeRevocationHub } from './realtime-revocation';
 import { SqlStaffScope } from './staff-scope';
+import { SqlStaffGroupFlag } from './staff-group-flag';
 import { TimeZoneService } from './time-zone.service';
 import { SqlSubscriptionLock } from './subscription-lock';
 import { TeacherScopeService } from './teacher-scope';
@@ -20,6 +21,7 @@ import {
   REALTIME_REVOCATION,
   RELATIONSHIP_SERVICE,
   STAFF_SCOPE,
+  STAFF_GROUP_FLAG_TOKEN,
   SUBSCRIPTION_LOCK,
 } from './tokens';
 
@@ -49,6 +51,8 @@ import {
     { provide: AUDIT_SERVICE, useClass: PrismaAuditService },
     // PD-8. The staff conversation scope; the rule itself is SQL.
     { provide: STAFF_SCOPE, useClass: SqlStaffScope },
+    // Staff groups: the per-person feature flag (chat.config 'feature.staff_groups').
+    { provide: STAFF_GROUP_FLAG_TOKEN, useClass: SqlStaffGroupFlag },
     // PD-30. Whether a child's group is locked for payment; the state is SQL.
     { provide: SUBSCRIPTION_LOCK, useClass: SqlSubscriptionLock },
     // PD-6. The ONE place the teacher<->parent relationship is resolved.
@@ -74,6 +78,7 @@ import {
     AUDIT_SERVICE,
     RELATIONSHIP_SERVICE,
     STAFF_SCOPE,
+    STAFF_GROUP_FLAG_TOKEN,
     SUBSCRIPTION_LOCK,
     RealtimeRevocationHub,
     REALTIME_REVOCATION,

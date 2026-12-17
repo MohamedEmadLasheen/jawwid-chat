@@ -5,6 +5,7 @@ import '../../../app/providers.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/conversation.dart';
+import '../../staff_groups/application/staff_groups_providers.dart';
 import '../domain/conversation_list.dart';
 
 /// The chat list, sectioned for the signed-in role.
@@ -75,7 +76,10 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
     final repository = ref.read(conversationRepositoryProvider);
 
     try {
-      final loaded = await repository.list(includeArchived: _includeArchived);
+      final all = await repository.list(includeArchived: _includeArchived);
+      // Flag off (or unknown): staff groups are not listed at all. The flag is read once per load and fails closed.
+      final staffGroups = all.any((c) => c.isStaffGroup) && await ref.read(staffGroupsEnabledProvider.future);
+      final loaded = staffGroups ? all : [for (final c in all) if (!c.isStaffGroup) c];
 
       // Reconcile against reads this controller reported while it had nothing
       // loaded to apply them to.

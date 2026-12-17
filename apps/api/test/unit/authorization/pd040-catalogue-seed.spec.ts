@@ -268,6 +268,18 @@ const LATER: readonly Later[] = [
     ],
   },
   {
+    // Owner 2026-12-17: Operations and Sales see every teacher, open a teacher's file without its pay, add a teacher,
+    // and excuse a lateness or absence of any teacher.
+    migration: '20261217200000_chat_ops_sales_teacher_directory.sql',
+    tag: 'opssales',
+    permissions: ['teacher_attendance.excuse'],
+    bundles: (['manager', 'supervisor'] as const).flatMap((tier) =>
+      (['operations', 'sales'] as const).flatMap((kind) =>
+        (['teacher_attendance.excuse', 'teacher_files.view', 'teachers.create'] as const).map((key) => [tier, kind, key] as const),
+      ),
+    ),
+  },
+  {
     // Owner 2026-12-09 (PD-69): calls in every conversation -- the finance, technical and academic roles hold calls.use.
     migration: '20261209160000_chat_calls_every_staff_role.sql',
     tag: 'calls',

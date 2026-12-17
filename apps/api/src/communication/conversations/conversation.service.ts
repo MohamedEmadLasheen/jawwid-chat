@@ -31,6 +31,7 @@ import type { ConversationCoverDto, ConversationWithLearner, MemberAwayDto, Reso
 import { CommEvent } from '../contracts/events';
 import {
   ActorKind,
+  CONVERSATION_STAFF_ROLES,
   ConversationType,
   MemberRole,
   MessageType,
@@ -300,6 +301,9 @@ export class ConversationService {
     conv: Conversation,
     membership: Pick<ConversationMember, 'actorId' | 'actorKind' | 'memberRole' | 'isSilent' | 'leftAt'> | null,
   ) {
+    if (conv.type === ConversationType.STAFF_GROUP && !(await this.authz.staffGroupsEnabled(actor.actorId))) {
+      return { allowed: false as const, code: CommErrorCode.CONVERSATION_NOT_FOUND, reason: 'conversation not found' };
+    }
     return this.authz.canRead(actor, conv, membership, await this.staffInScope(actor, conv));
   }
 
@@ -467,6 +471,7 @@ export class ConversationService {
         actorKind: m.actorKind,
         memberRole: m.memberRole,
         isSilent: m.isSilent,
+        isGroupAdmin: m.isGroupAdmin,
         displayName: actors.get(key)?.displayName ?? '',
         canOpenDirect: openable.has(key),
         // Signed for this viewer in this conversation; without a viewer, none.
@@ -1658,6 +1663,9 @@ export class ConversationService {
     if (!conv) {
       throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
     }
+    if (conv.type === ConversationType.STAFF_GROUP && !(await this.authz.staffGroupsEnabled(actor.actorId))) {
+      throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    }
     const now = new Date();
     const own = await this.membershipOf(conv.id, actor.actorId);
     // PD-35: a seat's member row is presence, never the admin role that may
@@ -1672,6 +1680,7 @@ export class ConversationService {
       organizationId: conv.organizationId,
       actorBasis: await this.membershipBasis(actor, conv, now),
       actorMemberRole: own && !ownIsSeat ? own.memberRole : null,
+      actorIsGroupAdmin: own !== null && own.leftAt === null && own.isGroupAdmin,
     });
     if (!scoped.allowed) {
       const status = scoped.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403;
@@ -1759,6 +1768,221 @@ export class ConversationService {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return;
       throw e;
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Staff groups (owner, 2026-12-17)
+  // ------------------------------------------------------------------
+
+  /** Staff groups: the actor must be an active conversation staff member WITH the feature, or the route is a 404. */
+  private async staffGroupActor(actorId: string): Promise<Actor> {
+    const actor = await this.requireActor(actorId);
+    if (
+      actor.kind !== ActorKind.STAFF || !actor.isActive || !isConversationStaff(actor) || !actor.organizationId ||
+      !(await this.authz.staffGroupsEnabled(actor.actorId))
+    ) {
+      throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'not found', 404);
+    }
+    return actor;
+  }
+
+  /** Whether this actor has the feature (any actor kind; for a teacher or a parent it is simply false). */
+  async staffGroupsAccess(actorId: string): Promise<{ enabled: boolean }> {
+    const actor = await this.requireActor(actorId);
+    return {
+      enabled:
+        actor.kind === ActorKind.STAFF && actor.isActive && isConversationStaff(actor) &&
+        (await this.authz.staffGroupsEnabled(actor.actorId)),
+    };
+  }
+
+  /** Active staff and teachers of the organization a staff group may be made of, with their department. Never a parent. */
+  async staffGroupCandidates(actorId: string) {
+    const actor = await this.staffGroupActor(actorId);
+    const roles = [...CONVERSATION_STAFF_ROLES];
+    const staff = await this.prisma.$queryRaw<Array<{ id: string; name: string; role: string; department: string | null }>>`
+      SELECT s.id::text AS id, s.name, s.role,
+             (SELECT d.display_name FROM chat.department d
+               WHERE d.organization_id = s.organization_id
+                 AND (d.manager_id = s.id OR EXISTS (SELECT 1 FROM chat.department_member m WHERE m.department_id = d.id AND m.staff_id = s.id))
+               ORDER BY d.display_name LIMIT 1) AS department
+        FROM chat.staff s
+       WHERE s.organization_id = ${actor.organizationId}::uuid AND s.is_active AND s.left_at IS NULL
+         AND s.role = ANY(${roles}::text[]) AND s.id <> ${actor.actorId}::uuid
+       ORDER BY s.name`;
+    const teachers = await this.prisma.teacher.findMany({
+      where: { organizationId: actor.organizationId!, isActive: true, leftAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    return {
+      people: [
+        ...staff.map((p) => ({ actorId: p.id, actorKind: ActorKind.STAFF, name: p.name, department: p.department, roleLabel: p.role })),
+        ...teachers.map((t) => ({ actorId: t.id, actorKind: ActorKind.TEACHER, name: t.name, department: null, roleLabel: null })),
+      ],
+    };
+  }
+
+  /**
+   * Any conversation staff member with the feature opens a group, names it and adds active staff and teachers of their
+   * organization. The creator is the group's admin. A teacher or a parent can never get here (staffGroupActor), and a family
+   * contact is refused as a member by canAddMember and again by chat.guard_staff_group_member.
+   */
+  async createStaffGroup(actorId: string, input: { title?: unknown; members?: unknown }): Promise<Conversation> {
+    const actor = await this.staffGroupActor(actorId);
+    const invalid = (why: string) => new CommError(CommErrorCode.VALIDATION, why, 400);
+    const title = typeof input?.title === 'string' ? input.title.trim() : '';
+    if (title.length === 0 || title.length > 80) throw invalid('title: 1 to 80 characters');
+    if (!Array.isArray(input?.members) || input.members.length > 300) throw invalid('members: a list of at most 300');
+    const wanted = new Map<string, { actorId: string; actorKind: string }>();
+    for (const m of input.members as Array<{ actorId?: unknown; actorKind?: unknown }>) {
+      if (typeof m?.actorId !== 'string' || !UUID.test(m.actorId)) throw invalid('members: every actorId must be a uuid');
+      if (m.actorKind !== ActorKind.STAFF && m.actorKind !== ActorKind.TEACHER) throw invalid("members: actorKind is 'staff' or 'teacher'");
+      if (m.actorId !== actor.actorId) wanted.set(m.actorId, { actorId: m.actorId, actorKind: m.actorKind });
+    }
+    const staffIds = [...wanted.values()].filter((m) => m.actorKind === ActorKind.STAFF).map((m) => m.actorId);
+    const teacherIds = [...wanted.values()].filter((m) => m.actorKind === ActorKind.TEACHER).map((m) => m.actorId);
+    const [staff, teachers] = await Promise.all([
+      this.prisma.staff.findMany({ where: { id: { in: staffIds } } }),
+      this.prisma.teacher.findMany({ where: { id: { in: teacherIds } } }),
+    ]);
+    if (staff.length !== staffIds.length || teachers.length !== teacherIds.length) {
+      throw new CommError(CommErrorCode.INVALID_PARTICIPANTS, 'no such member can join this group');
+    }
+    const shape = { type: ConversationType.STAFF_GROUP, organizationId: actor.organizationId!, familyId: null, learnerTeacherId: null };
+    for (const st of staff) {
+      const ok = this.authz.canAddMember(shape, MemberRole.ADMIN, {
+        kind: 'staff', organizationId: st.organizationId, isActive: st.isActive, leftAt: st.leftAt, staffRole: st.role, access: null,
+      });
+      if (!ok.allowed) throw new CommError(ok.code, ok.reason);
+    }
+    for (const t of teachers) {
+      const ok = this.authz.canAddMember(shape, MemberRole.TEACHER, {
+        kind: 'teacher', actorId: t.id, organizationId: t.organizationId, isActive: t.isActive, leftAt: t.leftAt,
+      });
+      if (!ok.allowed) throw new CommError(ok.code, ok.reason);
+    }
+
+    const members = [
+      { actorId: actor.actorId, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN, isGroupAdmin: true },
+      ...staff.map((st) => ({ actorId: st.id, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN, isGroupAdmin: false })),
+      ...teachers.map((t) => ({ actorId: t.id, actorKind: ActorKind.TEACHER, memberRole: MemberRole.TEACHER, isGroupAdmin: false })),
+    ];
+    return this.prisma.$transaction(async (tx) => {
+      await this.assertActorLive(tx, actor);
+      const conv = await tx.conversation.create({
+        data: { organizationId: actor.organizationId!, type: ConversationType.STAFF_GROUP, title },
+      });
+      await tx.conversationMember.createMany({
+        data: members.map((m) => ({ conversationId: conv.id, ...m, addedBy: actor.actorId })),
+      });
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'staff_group.created',
+        entity: 'conversation',
+        entityId: conv.id,
+        after: { title, memberIds: members.map((m) => m.actorId) },
+        reason: 'staff group created',
+      });
+      await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
+        conversationId: conv.id,
+        added: members.map((m) => m.actorId),
+        removed: [],
+      });
+      return conv;
+    });
+  }
+
+  /** The staff group, for a staff actor with the feature; anything else is a 404. */
+  private async requireStaffGroup(conversationId: string): Promise<Conversation> {
+    if (!UUID.test(conversationId)) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv || conv.type !== ConversationType.STAFF_GROUP) {
+      throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    }
+    return conv;
+  }
+
+  /** The group's admins and the super admin may rename the group. */
+  async renameStaffGroup(conversationId: string, actorId: string, rawTitle: unknown): Promise<void> {
+    const actor = await this.staffGroupActor(actorId);
+    const conv = await this.requireStaffGroup(conversationId);
+    const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+    if (title.length === 0 || title.length > 80) throw new CommError(CommErrorCode.VALIDATION, 'title: 1 to 80 characters', 400);
+    const own = await this.membershipOf(conv.id, actor.actorId);
+    const decision = this.authz.canManageMembershipIn(actor, {
+      type: conv.type,
+      organizationId: conv.organizationId,
+      actorBasis: await this.authz.staffAccess(actor, conv, new Date()),
+      actorMemberRole: own?.memberRole ?? null,
+      actorIsGroupAdmin: own !== null && own.leftAt === null && own.isGroupAdmin,
+    });
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason, decision.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({ where: { id: conv.id }, data: { title } });
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'staff_group.renamed',
+        entity: 'conversation',
+        entityId: conv.id,
+        before: { title: conv.title },
+        after: { title },
+        reason: 'staff group renamed',
+      });
+    });
+  }
+
+  /** Add or remove one member; the member's kind decides their role (staff: admin, teacher: teacher). */
+  async setStaffGroupMember(
+    conversationId: string,
+    actorId: string,
+    body: { action?: unknown; actorId?: unknown; actorKind?: unknown },
+  ): Promise<void> {
+    await this.staffGroupActor(actorId);
+    await this.requireStaffGroup(conversationId);
+    const kind = body?.actorKind;
+    if (kind !== ActorKind.STAFF && kind !== ActorKind.TEACHER) {
+      throw new CommError(CommErrorCode.VALIDATION, "actorKind: 'staff' or 'teacher'", 400);
+    }
+    await this.setMembership(
+      conversationId,
+      actorId,
+      {
+        actorId: body.actorId as string,
+        actorKind: kind,
+        memberRole: kind === ActorKind.TEACHER ? MemberRole.TEACHER : MemberRole.ADMIN,
+      },
+      body.action as 'add' | 'remove',
+      'staff group',
+    );
+  }
+
+  /** Any member leaves (a teacher too: this is the member's own act, not a membership change by someone else). */
+  async leaveStaffGroup(conversationId: string, actorId: string): Promise<void> {
+    const actor = await this.requireActor(actorId);
+    if (!actor.isActive || !(await this.authz.staffGroupsEnabled(actor.actorId))) {
+      throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    }
+    const conv = await this.requireStaffGroup(conversationId);
+    const live = await this.prisma.conversationMember.findFirst({
+      where: { conversationId: conv.id, actorId: actor.actorId, leftAt: null },
+    });
+    if (!live) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    await this.prisma.$transaction(async (tx) => {
+      const ended = await tx.conversationMember.updateMany({ where: { id: live.id, leftAt: null }, data: { leftAt: new Date() } });
+      if (ended.count === 0) return;
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'staff_group.left',
+        entity: 'conversation',
+        entityId: conv.id,
+        after: { actorId: actor.actorId },
+        reason: 'left the staff group',
+      });
+      await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, { conversationId: conv.id, added: [], removed: [actor.actorId] });
+    });
+    this.revocation.leaveConversation([actor.actorId], conv.id);
+    await this.revocation.confirmRevoked();
   }
 
   /** The audit row and realtime event for one membership change, in its transaction. */
@@ -1874,6 +2098,13 @@ export class ConversationService {
    * bound.
    */
   async listForActor(actorId: string): Promise<ConversationWithLearner[]> {
+    const rows = await this.listForActorUnfiltered(actorId);
+    // Staff groups are a feature of the people who have the flag; for everyone else they are not in the list.
+    if (!rows.some((c) => c.type === ConversationType.STAFF_GROUP)) return rows;
+    return (await this.authz.staffGroupsEnabled(actorId)) ? rows : rows.filter((c) => c.type !== ConversationType.STAFF_GROUP);
+  }
+
+  private async listForActorUnfiltered(actorId: string): Promise<ConversationWithLearner[]> {
     const actor = await this.requireActor(actorId);
 
     if (actor.kind === ActorKind.STAFF) {

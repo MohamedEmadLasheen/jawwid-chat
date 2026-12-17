@@ -27,7 +27,8 @@ export class DisciplineController {
     return this.discipline.list(actorId, { state, month, teacherId, kind });
   }
 
-  @Requires('teacher_supervision.record', 'teacher_attendance.decide')
+  /** The decide keys, or (owner 2026-12-17) the excuse key: the service lets that one only excuse. */
+  @Requires('teacher_supervision.record', 'teacher_attendance.decide', 'teacher_attendance.excuse')
   @Post('discipline/violations/:id/decide')
   decide(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.discipline.decide(actorId, id, body ?? {});

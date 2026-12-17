@@ -48,6 +48,7 @@
     "is_department_manager": "by_design",
     "is_lesson_manager": "core_only",
     "is_operations_manager": "core_only",
+    "is_teacher_records_clerk": "core_only",
     "lesson_bump_revision": "not_affected",
     "may_administer_staff_account": "id_scoped",
     "may_hand_over_own_book": "id_scoped",

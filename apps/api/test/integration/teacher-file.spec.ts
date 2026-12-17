@@ -154,11 +154,8 @@ describe('1. a Teacher File is administration-only: the Teachers department and 
   });
 
   it('every other staff member, every teacher and every parent is refused, list and detail alike', async () => {
+    // Owner 2026-12-17: Operations and Sales (managers, supervisors, backups) read it, without pay -- see the next test.
     const refused = [
-      m.operationsManager,
-      m.salesManager,
-      ...m.supervisors,
-      ...m.backups,
       ...m.teachers,
       ...m.families.map((f) => f.parent),
     ];
@@ -170,6 +167,18 @@ describe('1. a Teacher File is administration-only: the Teachers department and 
         list: [403, 'COMM.TEACHER_FILE_DENIED'],
         detail: [403, 'COMM.TEACHER_FILE_DENIED'],
       });
+    }
+  });
+
+  it('Operations and Sales open the list and the file as a read-only record: no pay, no set-up, nothing to edit (owner 2026-12-17)', async () => {
+    for (const p of [m.operationsManager, m.salesManager, ...m.supervisors, ...m.backups]) {
+      const list = await http(p.subject, 'GET', '/teacher-files');
+      expect({ who: p.name, status: list.status }).toEqual({ who: p.name, status: 200 });
+      const detail = await http(p.subject, 'GET', `/teacher-files/${teacher().id}`);
+      expect({ who: p.name, status: detail.status }).toEqual({ who: p.name, status: 200 });
+      expect(detail.json.access).toMatchObject({ canEditPersonal: false, canWriteSupervision: false, canViewFinance: false, payHidden: true });
+      expect(detail.json.setup ?? null).toBeNull();
+      expect(detail.json.history).toEqual({ bonuses: [], deductions: [] });
     }
   });
 
@@ -244,7 +253,7 @@ describe('4. personal information', () => {
     expect(occasion?.joinedSource).toBe('admin');
     const read = await http(m.teacherSupervisors[0].subject, 'GET', `/teacher-files/${teacher().id}`);
     expect(read.json.personal.phone).toBe(PHONE);
-    expect(read.json.access).toEqual({ canEditPersonal: false, canWriteSupervision: true, canViewFinance: false });
+    expect(read.json.access).toMatchObject({ canEditPersonal: false, canWriteSupervision: true, canViewFinance: false });
   });
 
   it('a Teachers supervisor may read it but not edit it', async () => {

@@ -98,6 +98,13 @@ const TEACHER_RECORDS = k(
   'teacher_grants.record',
 );
 
+/**
+ * Owner 2026-12-17: Operations and Sales see every teacher, open a teacher's file (never its pay), add a teacher, and
+ * excuse a lateness or absence. The file's pay parts stay behind teacher_files.finance; the services hold each read to
+ * `recordsReader` (decideTeacherFileAccess) and each write to the clerk rule (chat.is_teacher_records_clerk).
+ */
+const TEACHER_DIRECTORY = k('teacher_files.view', 'teachers.create', 'teacher_attendance.excuse');
+
 /** Operations supervisors: their families' money, contact record, lessons and journey (PD-8, PD-15, PD-17). */
 const OPERATIONS_MEMBER = k(
   'org.covers',
@@ -130,6 +137,7 @@ const OPERATIONS_MEMBER = k(
   'teacher_supervision.record',
   // PD-52: the two teacher-records pages, on the same basis (plan §6).
   ...TEACHER_RECORDS,
+  ...TEACHER_DIRECTORY,
   // PD-41: an Operations supervisor requests their students' certificates,
   // approves the design, sends it and publishes its Story (owner 2026-10-28).
   'certificates.view',
@@ -210,6 +218,7 @@ const SALES_MEMBER = k(
   'teacher_attendance.record',
   'teacher_grants.view',
   'teacher_grants.record',
+  ...TEACHER_DIRECTORY,
 );
 
 const BUNDLES: Readonly<Record<string, readonly PermissionKey[]>> = {

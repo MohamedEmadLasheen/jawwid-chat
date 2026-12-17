@@ -1,5 +1,5 @@
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
-import type { TeachersDepartmentRole } from './teacher-file-policy';
+import type { RecordsDepartmentRole, TeachersDepartmentRole } from './teacher-file-policy';
 import type { Actor } from './types';
 
 /**
@@ -12,6 +12,9 @@ import type { Actor } from './types';
  *   offboard a teacher           yes           yes (Q6)           never                     never
  *   reactivate a former teacher  yes           never              never                     never
  *
+ * Owner 2026-12-17: Operations and Sales add a teacher too (a manager as a manager, a member
+ * as a member), as a Teachers member does: they never see the first sign-in code, offboard or reactivate.
+ *
  * "Teacher supervisor" is a member of the Teachers department (admin /
  * coverage), the role re-checked as in decideTeacherFileAccess so a stale
  * department row is harmless. A teacher has no single supervisor, so
@@ -21,6 +24,12 @@ import type { Actor } from './types';
  */
 export interface TeacherOnboardingAccess {
   canCreate: boolean;
+  /**
+   * Give, change or reissue a teacher's sign-in for a teacher that already exists: the Teachers
+   * department and the super admin. Operations and Sales add a teacher (the first sign-in code is
+   * issued in the same request) and go no further.
+   */
+  canManageSignIn: boolean;
   /** Sees the first sign-in code of a teacher they add or reissue: the manager and the super admin, never a plain member. */
   seesFirstLoginCode: boolean;
   canOffboard: boolean;
@@ -29,21 +38,32 @@ export interface TeacherOnboardingAccess {
 
 export const NO_TEACHER_ONBOARDING: TeacherOnboardingAccess = Object.freeze({
   canCreate: false,
+  canManageSignIn: false,
   seesFirstLoginCode: false,
   canOffboard: false,
   canReactivate: false,
 });
 
-export function decideTeacherOnboarding(actor: Actor, teachersDepartmentRole: TeachersDepartmentRole): TeacherOnboardingAccess {
+export function decideTeacherOnboarding(
+  actor: Actor,
+  teachersDepartmentRole: TeachersDepartmentRole,
+  recordsDepartmentRole: RecordsDepartmentRole = null,
+): TeacherOnboardingAccess {
   if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return NO_TEACHER_ONBOARDING;
   if (actor.staffRole === StaffRole.SUPER_ADMIN) {
-    return { canCreate: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: true };
+    return { canCreate: true, canManageSignIn: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: true };
   }
   if (teachersDepartmentRole === 'manager' && actor.staffRole === StaffRole.MANAGER) {
-    return { canCreate: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: false };
+    return { canCreate: true, canManageSignIn: true, seesFirstLoginCode: true, canOffboard: true, canReactivate: false };
   }
   if (teachersDepartmentRole === 'member' && (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE)) {
-    return { canCreate: true, seesFirstLoginCode: false, canOffboard: false, canReactivate: false };
+    return { canCreate: true, canManageSignIn: true, seesFirstLoginCode: false, canOffboard: false, canReactivate: false };
+  }
+  if (
+    (recordsDepartmentRole === 'manager' && actor.staffRole === StaffRole.MANAGER) ||
+    (recordsDepartmentRole === 'member' && (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE))
+  ) {
+    return { canCreate: true, canManageSignIn: false, seesFirstLoginCode: false, canOffboard: false, canReactivate: false };
   }
   return NO_TEACHER_ONBOARDING;
 }

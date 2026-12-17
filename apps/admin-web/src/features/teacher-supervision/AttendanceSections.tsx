@@ -34,6 +34,8 @@ import { DAYS, countLabel } from '@/core/i18n/counts'
 export interface AttendanceRights {
   canRecord: boolean
   canDecide: boolean
+  /** Owner 2026-12-17: Operations and Sales excuse a lateness or an absence of any teacher (the one decision they take). */
+  canExcuse?: boolean
 }
 
 /** This month in the viewer's calendar -- only the filter's default; the server counts in the academy's. */
@@ -217,7 +219,7 @@ function ViolationTable({
 }
 
 /** The teacher's apology, a no-show, a late apology and an absence with no lesson -- with PD-50's reason, for staff. */
-export function ExcusesSection({ canRecord, canDecide }: AttendanceRights) {
+export function ExcusesSection({ canRecord, canDecide, canExcuse = false }: AttendanceRights) {
   const tx = useCopy()
   const categoryWords = useAnyReasonLookup()
   const w = useWindow()
@@ -240,7 +242,7 @@ export function ExcusesSection({ canRecord, canDecide }: AttendanceRights) {
       <WindowFilter w={w} />
       <ViolationTable
         query={query}
-        canDecide={canDecide}
+        canDecide={canDecide || canExcuse}
         empty={w.window === 'open' ? { title: tx(H.emptyOpen), hint: tx(H.emptyOpenHint) } : { title: tx(H.emptyMonth), hint: tx(H.emptyMonthHint) }}
         extraHead={<th scope="col">{tx(H.excuseCategory)}</th>}
         extraCell={(v) => {
@@ -255,7 +257,7 @@ export function ExcusesSection({ canRecord, canDecide }: AttendanceRights) {
 }
 
 /** `trialsOnly` (PD-52 PR-5, Sales): the trial lessons, and no regular ones. */
-export function LatenessSection({ canRecord, canDecide, trialsOnly = false }: AttendanceRights & { trialsOnly?: boolean }) {
+export function LatenessSection({ canRecord, canDecide, canExcuse = false, trialsOnly = false }: AttendanceRights & { trialsOnly?: boolean }) {
   const tx = useCopy()
   const w = useWindow()
   const [picked, setType] = useState<'regular' | 'trial'>('regular')
@@ -292,7 +294,7 @@ export function LatenessSection({ canRecord, canDecide, trialsOnly = false }: At
       <WindowFilter w={w} />
       <ViolationTable
         query={query}
-        canDecide={canDecide}
+        canDecide={canDecide || canExcuse}
         empty={w.window === 'open' ? { title: tx(H.emptyOpen), hint: tx(H.emptyOpenHint) } : { title: tx(H.emptyMonth), hint: tx(H.emptyMonthHint) }}
         // An older server sends no lesson kind: everything reads as regular.
         filter={(v) => (v.lesson?.kind ?? 'regular') === type}
