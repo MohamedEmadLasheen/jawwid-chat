@@ -219,6 +219,8 @@ export interface DepartmentAccess {
   moneyOut?: boolean
   /** Phase 5: GET /month-result/access answers enabled -- the Month result page. */
   monthResult?: boolean
+  /** Payroll tabs: GET /payroll-tabs/access answers enabled -- the department tabs of Payroll (المرتبات). */
+  payrollTabs?: boolean
 }
 
 /**
@@ -269,7 +271,8 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   // Phase 5: Month result, on GET /month-result/access.
   'month-result': (a) => a.monthResult === true,
   // Payroll (Finance): the teacher pay screens keep the teacher file's own gate -- the super admin and the Teachers department.
-  payroll: (a) => a.lessonManager === true,
+  // ...and the department tabs, on GET /payroll-tabs/access (a Sales or Operations manager has no teacher-file gate).
+  payroll: (a) => a.lessonManager === true || a.payrollTabs === true,
 }
 
 /** What navigation shows: the areas this role may open, minus those the server has not confirmed. */

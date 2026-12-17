@@ -21,6 +21,8 @@ export interface DepartmentFigures {
   salariesUsd: number
   outUsd: number
   resultUsd: number
+  /** The salaries figure is the sum of the approved salaries of the Payroll tabs (not the hand-typed total). */
+  salariesFromApproved?: boolean
 }
 
 export type TotalFigures = Omit<DepartmentFigures, 'key' | 'nameAr' | 'nameEn'> & Partial<Pick<DepartmentFigures, 'key' | 'nameAr' | 'nameEn'>>

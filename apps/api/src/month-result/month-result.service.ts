@@ -81,10 +81,23 @@ export class MonthResultService {
        where v.organization_id = ${w.orgId}::uuid and v.kind <> 'reversal' and not v.reversed
          and v.expense_date >= ${first}::date and v.expense_date < (${first}::date + interval '1 month')
        group by v.dept_key, v.kind, v.acct_key`;
-    const salaries = await this.prisma.$queryRaw<{ dept_key: string; usd: bigint }[]>`
+    const typed = await this.prisma.$queryRaw<{ dept_key: string; usd: bigint }[]>`
       select d.key as dept_key, s.amount_usd_minor as usd
         from chat.month_salary s join chat.fin_department d on d.id = s.department_id
        where s.organization_id = ${w.orgId}::uuid and s.month = ${first}::date`;
+    // Payroll tabs: the approved salaries of the month, per finance department (Marketing is a line of its own). Where a department has
+    // any, their sum IS its salaries figure and replaces the hand-typed total (never added to it, so nothing is counted twice).
+    const approved = await this.prisma.$queryRaw<{ dept_key: string; usd: bigint }[]>`
+      select e.tab as dept_key, sum(e.amount_usd_minor)::bigint as usd
+        from chat.salary_entry e
+       where e.organization_id = ${w.orgId}::uuid and e.month = ${first}::date and e.status = 'approved'
+       group by 1`;
+    const salaries = depts.flatMap((d) => {
+      const a = approved.find((x) => x.dept_key === d.key);
+      const t = typed.find((x) => x.dept_key === d.key);
+      return a ? [{ dept_key: d.key, usd: a.usd }] : t ? [t] : [];
+    });
+    const fromApproved = new Set(approved.map((a) => a.dept_key));
 
     const rows = depts.map((d) => {
       const input: DeptInput = {
@@ -99,7 +112,7 @@ export class MonthResultService {
         else if (b === 'tools') input.toolsUsd += Number(o.usd);
         else input.otherUsd += Number(o.usd);
       }
-      return withResult(input);
+      return { ...withResult(input), salariesFromApproved: fromApproved.has(d.key) };
     });
     const total = totalOf(rows);
 

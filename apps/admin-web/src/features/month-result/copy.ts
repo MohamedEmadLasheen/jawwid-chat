@@ -26,6 +26,7 @@ export const R = {
   tools: { en: 'Tools', ar: 'الأدوات' },
   other: { en: 'Other expenses', ar: 'مصاريف أخرى' },
   salaries: { en: 'Salaries (total typed by hand)', ar: 'المرتبات (إجمالي يُدخل يدويًا)' },
+  salariesApproved: { en: 'Salaries (approved in Payroll)', ar: 'المرتبات (المعتمدة في المرتبات)' },
   department: { en: 'Department', ar: 'القسم' },
   departments: { en: 'By department', ar: 'حسب القسم' },
   total: { en: 'Total', ar: 'الإجمالي' },
