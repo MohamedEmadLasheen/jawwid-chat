@@ -263,8 +263,8 @@ const BY_CODE: Record<string, Pair> = {
   },
   'COMM.LEARNER_UNSUPERVISED': { en: 'This child has no supervisor yet.', ar: 'لا يوجد مشرف لهذا الطفل بعد.' },
   'COMM.CANNOT_PROVISION_STUDENT_GROUP': {
-    en: 'Only the children’s supervisor, their active backup or manager may create this group.',
-    ar: 'لا ينشئ هذه المجموعة إلا مشرف الأطفال أو بديله المفعّل أو مديره.',
+    en: 'Only the children’s supervisor, their backup supervisor or manager may create this group.',
+    ar: 'لا ينشئ هذه المجموعة إلا مشرف الأطفال أو بديله أو مديره.',
   },
   'COMM.INVALID_PARTICIPANTS': {
     en: 'Someone chosen cannot join: parents must be from this family, teachers must teach one of the children.',
