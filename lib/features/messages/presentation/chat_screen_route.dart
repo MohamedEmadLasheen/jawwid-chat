@@ -104,8 +104,9 @@ class ChatScreenRoute extends ConsumerWidget {
           avatarUrl: value.avatarUrl,
           isTeacherSupervision: value.isTeacherSupervision,
           isTrialGroup: value.isTrialGroup,
-          onOpenProfile: () =>
-              context.push(Routes.conversationProfile(conversationId)),
+          onOpenProfile: () => context.push(
+            value.isStaffGroup ? Routes.staffGroupInfo(conversationId) : Routes.conversationProfile(conversationId),
+          ),
           // Two different things, and never invented.
           //
           // On the family's own thread with Jawwid: "Handled by …", supplied by

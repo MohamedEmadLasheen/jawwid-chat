@@ -30,6 +30,7 @@ import { OutboxWorker } from '@communication/outbox/outbox.worker';
 import { LiveKitTokenIssuer } from '@communication/calls/media-token';
 import { PrismaRelationshipService } from '@platform/relationship.service';
 import { SqlStaffScope } from '@platform/staff-scope';
+import { SqlStaffGroupFlag } from '@platform/staff-group-flag';
 import { ContentFilterService, type ContentFilterWordList } from '@platform/content-filter/content-filter.service';
 
 process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:55433/jawwid_chat_int';
@@ -63,7 +64,7 @@ export function buildGraph(
   const audit = new PrismaAuditService();
   // PD-8: the real SQL scope, against the same database -- the rule under test.
   const scope = new SqlStaffScope(prisma);
-  const authz = new AuthorizationService(coverage, scope);
+  const authz = new AuthorizationService(coverage, scope, undefined, new SqlStaffGroupFlag(prisma));
   const outbox = new OutboxService();
   const config = new AppConfigService(prisma);
   const storage = new SignedLocalObjectStorage();

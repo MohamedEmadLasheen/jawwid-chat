@@ -6778,7 +6778,7 @@ abstract class L10n {
   /// PD-31: a lesson moved here, with the time it was moved from.
   ///
   /// In en, this message translates to:
-  /// **'Was {when}'**
+  /// **'Moved from {when}'**
   String childLessonMovedFrom(String when);
 
   /// PD-31: the family apologised for this lesson.
@@ -9678,6 +9678,120 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Apology this month'**
   String get cardApologyPositionLabel;
+
+  /// No description provided for @staffGroupNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get staffGroupNew;
+
+  /// No description provided for @staffGroupNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get staffGroupNameLabel;
+
+  /// No description provided for @staffGroupNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name'**
+  String get staffGroupNameRequired;
+
+  /// No description provided for @staffGroupAddPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people'**
+  String get staffGroupAddPeople;
+
+  /// No description provided for @staffGroupPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a person'**
+  String get staffGroupPickerTitle;
+
+  /// No description provided for @staffGroupTeachersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers'**
+  String get staffGroupTeachersHeading;
+
+  /// No description provided for @staffGroupOtherStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Other staff'**
+  String get staffGroupOtherStaff;
+
+  /// No description provided for @staffGroupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get staffGroupCreate;
+
+  /// No description provided for @staffGroupNeedMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one person'**
+  String get staffGroupNeedMembers;
+
+  /// No description provided for @staffGroupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The group could not be created. Try again.'**
+  String get staffGroupCreateFailed;
+
+  /// No description provided for @staffGroupInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group info'**
+  String get staffGroupInfoTitle;
+
+  /// No description provided for @staffGroupAdminBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Group admin'**
+  String get staffGroupAdminBadge;
+
+  /// No description provided for @staffGroupRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get staffGroupRename;
+
+  /// No description provided for @staffGroupRemoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get staffGroupRemoveMember;
+
+  /// No description provided for @staffGroupLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get staffGroupLeave;
+
+  /// No description provided for @staffGroupLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group? You will no longer see it in your chats.'**
+  String get staffGroupLeaveConfirm;
+
+  /// No description provided for @staffGroupActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get staffGroupActionFailed;
+
+  /// No description provided for @staffGroupMembersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String staffGroupMembersHeading(int count);
+
+  /// No description provided for @staffGroupRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this group?'**
+  String staffGroupRemoveConfirm(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

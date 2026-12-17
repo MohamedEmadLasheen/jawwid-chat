@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-712 routes.
+718 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -176,6 +176,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:id/join` | chat.use | `communication/seats/seat.controller.ts#SeatController.join` |
 | PUT | `/api/v1/conversations/:id/labels` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.setLabels` |
 | GET | `/api/v1/conversations/:id/learners` | chat.use | `lessons/journey.controller.ts#JourneyController.groupLearners` |
+| POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/api/conversation.controller.ts#ConversationController.leaveStaffGroup` |
 | POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/seats/seat.controller.ts#SeatController.leave` |
 | GET | `/api/v1/conversations/:id/lesson-now` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonNow` |
 | GET | `/api/v1/conversations/:id/lesson-panel` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanel` |
@@ -184,14 +185,19 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/mention-candidates` | chat.use | `communication/api/mention.controller.ts#MentionController.candidates` |
 | POST | `/api/v1/conversations/:id/mentions/seen` | chat.use | `communication/api/mention.controller.ts#MentionController.seen` |
 | POST | `/api/v1/conversations/:id/preferences` | chat.use | `communication/api/conversation.controller.ts#ConversationController.preferences` |
+| POST | `/api/v1/conversations/:id/staff-group-members` | chat.use | `communication/api/conversation.controller.ts#ConversationController.setStaffGroupMember` |
 | GET | `/api/v1/conversations/:id/supervision-tickets` | chat.use | `supervision/supervision.controller.ts#SupervisionController.tickets` |
 | POST | `/api/v1/conversations/:id/teacher` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.transferGroup` |
 | GET | `/api/v1/conversations/:id/teacher-preview` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.groupPreview` |
+| PATCH | `/api/v1/conversations/:id/title` | chat.use | `communication/api/conversation.controller.ts#ConversationController.renameStaffGroup` |
 | GET | `/api/v1/conversations/:id/trial-tickets` | chat.use | `lessons/trial.controller.ts#TrialTicketsController.tickets` |
 | POST | `/api/v1/conversations/direct` | chat.use | `communication/api/conversation.controller.ts#ConversationController.direct` |
 | GET | `/api/v1/conversations/direct-candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.directCandidates` |
 | POST | `/api/v1/conversations/family-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.familyGroup` |
 | GET | `/api/v1/conversations/people-search` | chat.use | `communication/api/conversation.controller.ts#ConversationController.peopleSearch` |
+| POST | `/api/v1/conversations/staff-group` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroup` |
+| GET | `/api/v1/conversations/staff-groups/access` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroupsAccess` |
+| GET | `/api/v1/conversations/staff-groups/candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroupCandidates` |
 | POST | `/api/v1/conversations/student-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.studentGroup` |
 | POST | `/api/v1/conversations/student-group/:learnerId/sync` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.sync` |
 | GET | `/api/v1/correction-requests` | lessons.view | `lessons/report-correction.controller.ts#ReportCorrectionController.list` |

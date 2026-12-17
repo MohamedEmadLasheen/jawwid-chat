@@ -15,3 +15,10 @@
 .dc-person:hover, .dc-person:focus-visible { background: var(--surface-sunken); }
 .dc-person:disabled { cursor: progress; opacity: 0.6; }
 .dc-person__kind { color: var(--text-muted); font-size: var(--fs-sm); }
+
+/* Staff groups: chosen people as chips under their department. */
+.sg-group { display: flex; flex-direction: column; gap: var(--space-1); margin-block-start: var(--space-2); }
+.sg-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.sg-chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 8px; font-size: var(--fs-sm); }
+.sg-chip__x { border: none; background: none; color: inherit; cursor: pointer; padding: 0; display: inline-flex; }
+.sg-row { display: flex; gap: var(--space-2); align-items: center; }

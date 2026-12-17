@@ -34,6 +34,8 @@ import '../features/settings/presentation/change_password_screen.dart';
 import '../features/settings/presentation/date_time_screen.dart';
 import '../features/settings/presentation/delete_account_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/staff_groups/presentation/new_staff_group_screen.dart';
+import '../features/staff_groups/presentation/staff_group_info_screen.dart';
 import '../features/stories/presentation/story_viewer_screen.dart';
 import '../features/student_profile/presentation/student_profile_screen.dart';
 import '../features/supervision/presentation/my_leave_screen.dart';
@@ -78,6 +80,8 @@ abstract final class Routes {
   /// A person's profile, or a group's info. Reached only by tapping an avatar or a name —
   /// there is no Profile tab, and there never will be.
   static String conversationProfile(String id) => '/chats/$id/info';
+  static const newStaffGroup = '/staff-groups/new';
+  static String staffGroupInfo(String id) => '/staff-groups/$id';
 
   /// What has been shared in one conversation. Secondary navigation, reached only from
   /// conversation info — never a section of the app (§29).
@@ -309,6 +313,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // PD-39: a board opens full screen, above the tab bar: the page needs the room.
+      GoRoute(
+        path: Routes.newStaffGroup,
+        pageBuilder: (context, state) => _page(state, const NewStaffGroupScreen()),
+      ),
+      GoRoute(
+        path: '/staff-groups/:conversationId',
+        pageBuilder: (context, state) =>
+            _page(state, StaffGroupInfoScreen(conversationId: state.pathParameters['conversationId']!)),
+      ),
       GoRoute(
         path: '${Routes.boards}/:boardId',
         pageBuilder: (context, state) => _page(state, BoardEditorScreen(boardId: state.pathParameters['boardId']!)),

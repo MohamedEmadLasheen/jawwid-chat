@@ -87,6 +87,11 @@ export const ConversationType = {
    * the department's manager and its members. Never a contact or a teacher.
    */
   DEPARTMENT_ROOM: 'department_room',
+  /**
+   * Staff groups (owner, 2026-12-17): a WhatsApp-style group of staff and teachers that a staff member opens and names.
+   * Never a contact, never a parent. Behind the `feature.staff_groups` flag.
+   */
+  STAFF_GROUP: 'staff_group',
 } as const;
 
 /** Group conversations: BR-1 admin presence (C-4) applies. */
@@ -109,6 +114,7 @@ export const GROUP_CALL_CONVERSATION_TYPES: ReadonlySet<string> = new Set([
   ConversationType.TEACHER_SUPERVISION,
   // Owner, 2026-12-09: a department room has calls too, and it seats several people.
   ConversationType.DEPARTMENT_ROOM,
+  ConversationType.STAFF_GROUP,
 ]);
 export type ConversationType = (typeof ConversationType)[keyof typeof ConversationType];
 

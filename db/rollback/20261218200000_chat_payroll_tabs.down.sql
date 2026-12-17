@@ -1,4 +1,4 @@
--- Rollback of 20261217300000_chat_payroll_tabs. Run it only after the API of this change is rolled back.
+-- Rollback of 20261218200000_chat_payroll_tabs. Run it only after the API of this change is rolled back.
 drop table if exists chat.salary_entry_history cascade;
 drop function if exists chat.salary_entry_history_guard();
 drop table if exists chat.salary_entry cascade;
