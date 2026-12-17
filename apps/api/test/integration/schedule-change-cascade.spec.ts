@@ -146,7 +146,7 @@ describe('a change of weekly times follows everywhere', () => {
     expect(row.outcome).toBe('suspended');
   });
 
-  it('past, held and reported lessons are never touched', async () => {
+  it('past and closed lessons are never touched', async () => {
     const [a, b] = [await weekdayIn(2), await weekdayIn(3)];
     await set([slot(a, '18:00'), slot(b, '18:00')]);
     const slotB = await g.prisma.learnerScheduleSlot.findFirstOrThrow({ where: { learnerId: s.learnerId, weekday: b, validTo: null } });
@@ -159,9 +159,9 @@ describe('a change of weekly times follows everywhere', () => {
         s.learnerId, s.teacherId, days, slotB.id,
       );
     }
-    // The one of yesterday was held and reported by the teacher; the other nobody closed.
+    // The one of yesterday was closed by the teacher (no-show); the other nobody closed.
     await g.prisma.$executeRawUnsafe(
-      `update chat.lesson set outcome = 'held', outcome_at = now(), outcome_by_kind = 'teacher', outcome_by = $2::uuid
+      `update chat.lesson set outcome = 'student_no_show', outcome_at = now(), outcome_by_kind = 'teacher', outcome_by = $2::uuid
         where learner_id = $1::uuid and starts_at < now() and starts_at > now() - interval '36 hours'`,
       s.learnerId, s.teacherId,
     );
