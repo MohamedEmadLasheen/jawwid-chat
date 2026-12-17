@@ -52,6 +52,7 @@ import {
   readScheduledCallCard,
 } from '@/features/calls-page/ScheduledCallCard'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
+import { FullRecordSheet } from './FullRecordSheet'
 import { CaseEscalatedCard, readCaseEscalatedCard } from '@/features/cases/CaseEscalatedCard'
 
 export { callWhen } from './chatView'
@@ -227,6 +228,7 @@ export function ChatThread({
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [fullRecord, setFullRecord] = useState(false)
   const [scheduling, setScheduling] = useState(false)
   // A trial group's "+ -> Trial" card (trial journey).
   const [trialCard, setTrialCard] = useState(false)
@@ -595,7 +597,7 @@ export function ChatThread({
     memberCount: conv?.memberCount,
     members: conv?.members,
     // A substitute or cover the server lets write here works this chat as much as a member does.
-    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || conv?.viewerMayWrite === true,
+    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || (conv?.type === 'direct' && conv.viewerMayWrite === true),
   })
   // PD-36: asked in while not a member -- the banner asks them to join (or step
   // into a 1:1) visibly; until then the composer waits (a client choice, PD-8 unchanged).
@@ -695,6 +697,10 @@ export function ChatThread({
                 // Exporting copies family data out of the system: the super admin's alone (the server enforces it).
                 ...(staff?.role === 'super_admin'
                   ? [{ key: 'export', label: copy.exportChat, icon: 'upload' as const, onSelect: () => setExporting(true) }]
+                  : []),
+                // What the inspection read holds that this thread does not show (the old "All conversations" page): the super admin's alone, and the server refuses it to anyone else.
+                ...(staff?.role === 'super_admin'
+                  ? [{ key: 'record', label: copy.fullRecord, icon: 'info' as const, onSelect: () => setFullRecord(true) }]
                   : []),
               ]}
             />
@@ -937,7 +943,13 @@ export function ChatThread({
             {copy.observedBanner}
           </div>
         )}
-        {!summons && !(conv && isObserved(conv, staff?.id)) && <ChatComposer
+        {/* A conversation the server says is closed to writing (an archived one): it opens read-only, with a small line. */}
+        {conv && !isObserved(conv, staff?.id) && conv.viewerMayWrite === false && (
+          <div className="banner banner--info" role="status" data-testid="read-only-line">
+            {copy.readOnlyLine}
+          </div>
+        )}
+        {!summons && !(conv && isObserved(conv, staff?.id)) && !(conv && conv.viewerMayWrite === false) && <ChatComposer
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,
@@ -977,6 +989,7 @@ export function ChatThread({
 
       {infoOf && <MessageInfoDialog conversationId={conversationId} messageId={infoOf} onClose={() => setInfoOf(null)} />}
 
+      {fullRecord && conv && <FullRecordSheet conversationId={conv.id} onClose={() => setFullRecord(false)} />}
       {exporting && (
         <ExportDialog
           conversationId={conversationId}

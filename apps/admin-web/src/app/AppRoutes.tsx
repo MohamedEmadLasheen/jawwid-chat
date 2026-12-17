@@ -11,9 +11,10 @@ import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
 import { StoryInsights } from '@/features/stories/StoryInsights'
+import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
 import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
-import { adminSectionPath } from '@/features/admin/sections'
+import { adminSectionPath, FINANCE_SETTINGS_PATH } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { TodayPage } from '@/features/today/TodayHub'
 import { RequestsPage } from '@/features/requests/RequestsPage'
@@ -29,7 +30,6 @@ import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
 import { CertificatesPage } from '@/features/certificates/CertificatesPage'
-import { ReportsPage, MODERATION_VIEW_KEYS } from '@/features/moderation/ReportsPage'
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
 import { TeacherAttendancePage } from '@/features/teacher-records/TeacherAttendancePage'
@@ -46,6 +46,7 @@ import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { MoneyInPage } from '@/features/money-in/MoneyInPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
+import { MonthResultPage } from '@/features/month-result/MonthResultPage'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
@@ -76,10 +77,25 @@ function MovedTo({ to, search, section }: { to: string; search?: string; section
   return <Navigate to={q ? `${to}?${q}` : to} replace />
 }
 
+/** The old /admin/conversations: ?c=<id> opens that conversation in Chat; ?state=waiting_on_jawwid is Chat's waiting view. */
+function AdminConversationsMoved() {
+  const here = useLocation()
+  const params = new URLSearchParams(here.search)
+  const id = params.get('c')
+  if (id) return <Navigate to={`/chat/${encodeURIComponent(id)}`} replace />
+  return <Navigate to={params.get('state') === 'waiting_on_jawwid' ? '/chat?view=waiting' : '/chat'} replace />
+}
+
 /** The old credential-review queue: the Teachers list, filtered to the teachers who still need a review. */
 function CredentialReviewMoved() {
   const { staff } = useSession()
   return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teachers' : '/teachers/files'} search="show=review" />
+}
+
+/** The old /moderation (البلاغات): now the Reports tab of Attendance & complaints (the super admin's own copy under /admin). */
+function ReportsMoved() {
+  const { staff } = useSession()
+  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teacher-attendance' : '/teacher-attendance'} section="reports" />
 }
 
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
@@ -110,7 +126,7 @@ function SuperAdminOnly({ children }: { children: ReactElement }) {
  *  conversations. The Dashboard stays at its own URL, under More. */
 function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   const role = staff.role
-  if (isSuperAdmin(role)) return adminSectionPath('conversations')
+  if (isSuperAdmin(role)) return '/chat'
   // PD-40/PD-41: the Designer's whole Admin Web is the Certificates page. (A Pronunciation reviewer used to land
   // on Lesson audio, which is gone: they land here like any specialist.)
   if (role === 'specialist') return '/certificates'
@@ -156,7 +172,7 @@ export function AppRoutes() {
         {/* Lesson audio's admin page is gone (2026-12): its old address lands on the Academy calendar. */}
         <Route path="/lesson-audio" element={<Navigate to="/schedule" replace />} />
         {/* PD-57: the moderation queue; the server decides each request (GET /moderation/reports*). */}
-        <Route path="/moderation" element={<Area area="moderation"><RequirePermission any={MODERATION_VIEW_KEYS}><ReportsPage /></RequirePermission></Area>} />
+        <Route path="/moderation" element={<ReportsMoved />} />
         <Route path="/teachers/certificates" element={<Navigate to="/certificates?category=student" replace />} />
         {/* PD-26's page: since PD-52 only where its old links land (the two teacher-records pages). */}
         <Route path="/teachers/supervision" element={<Area area="teachers"><TeacherSupervisionPage basePath="/teachers" /></Area>} />
@@ -187,6 +203,8 @@ export function AppRoutes() {
         <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
         {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
         <Route path="/expenses" element={<Area area="expenses"><ExpensesPage /></Area>} />
+        {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
+        <Route path="/month-result" element={<Area area="month-result"><MonthResultPage /></Area>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}
@@ -260,6 +278,14 @@ export function AppRoutes() {
             each list is asked for only if its page is offered, and the server answers each. */}
         <Route path="/requests" element={<RequestsPage />} />
         <Route path="/profile/:staffId" element={<ProfilePage />} />
+        {/* The read-only "All conversations" page is gone (owner, 2026-12-16): Chat shows the super admin every conversation.
+            An old link opens the same conversation there. */}
+        <Route path="/admin/conversations" element={<AdminConversationsMoved />} />
+        {/* Finance settings, once "Accounts settings" at /admin/settings (super admin only; the server answers 403 otherwise). */}
+        <Route path={FINANCE_SETTINGS_PATH} element={<SuperAdminOnly><FinanceSettingsPage /></SuperAdminOnly>} />
+        <Route path="/admin/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
+        {/* Reports & analytics was the teacher statistics a second time: its address lands on the Statistics tab. */}
+        <Route path="/admin/reports" element={<MovedTo to="/teachers" />} />
         <Route
           path="/admin/:section"
           element={<SuperAdminOnly><AdminSectionPage /></SuperAdminOnly>}

@@ -87,12 +87,12 @@ describe('the Teachers area has three pages', () => {
     expect(within(tabs).queryByRole('link', { name: 'Certificates' })).not.toBeInTheDocument()
   })
 
-  it('the super admin has the same pages under Admin > Teachers, without Statistics (that is Admin > Reports)', async () => {
+  it('the super admin has the same pages under Admin > Teachers, and Statistics is a tab of them (the one Teachers statistics page)', async () => {
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'super_admin' }), route: '/admin/teachers/boards' })
     const tabs = await screen.findByRole('navigation', { name: 'Teachers department' })
     expect(within(tabs).getByRole('link', { name: 'Teachers' })).toHaveAttribute('href', '/admin/teachers')
     expect(within(tabs).getByRole('link', { name: 'Supervision' })).toHaveAttribute('href', '/admin/teachers/supervision')
-    expect(within(tabs).queryByRole('link', { name: 'Statistics' })).not.toBeInTheDocument()
+    expect(within(tabs).getByRole('link', { name: 'Statistics' })).toHaveAttribute('href', '/teachers')
   })
 })
 

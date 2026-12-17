@@ -161,6 +161,7 @@ export const TS = {
   // Actions.
   messageTeacher: { en: 'Message teacher', ar: 'مراسلة المعلم' },
   opening: { en: 'Opening…', ar: 'جارٍ الفتح…' },
+  hoursByTeacher: { en: 'Figures by teacher (Schedule)', ar: 'أرقام كل معلم (الجدولة)' },
   openFile: { en: 'Open teacher file', ar: 'فتح ملف المعلم' },
   fullStats: { en: 'Full month statistics', ar: 'إحصائيات الشهر كاملة' },
   exportList: { en: 'Export', ar: 'تصدير' },

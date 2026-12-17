@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
-import { canOpenArea, isSuperAdmin } from '@/core/permissions/capabilities'
+import { canOpenArea } from '@/core/permissions/capabilities'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
-import { adminSectionPath } from '@/features/admin/sections'
 import { S, describeError, useCopy } from './copy'
 import { useOpenSupervision, useTeacherLeave } from './hooks'
 import { LEAVE_STATE, useLeaveDates } from './LeaveRequestsPage'
@@ -106,9 +105,7 @@ export function OpenSupervisionButton({ teacherId, className = 'btn' }: { teache
   if (!staff) return null
   const go = (conversationId: string) =>
     navigate(
-      isSuperAdmin(staff.role)
-        ? `${adminSectionPath('conversations')}?c=${encodeURIComponent(conversationId)}`
-        : canOpenArea(staff.role, 'chat')
+      canOpenArea(staff.role, 'chat')
           ? `/chat/${encodeURIComponent(conversationId)}`
           : '/',
     )

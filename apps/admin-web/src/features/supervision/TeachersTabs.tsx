@@ -21,6 +21,8 @@ export function TeachersTabs({ basePath }: { basePath: string }) {
   if (!basePath.startsWith('/admin')) return <TeachersAreaTabs />
   const tabs = [
     { to: basePath, label: tx(S.tabTeachers), end: true },
+    // Statistics is the operators' Teachers page (the same one): a tab here, not a rail entry of its own.
+    { to: '/teachers', label: tx(S.tabStatistics), end: true },
     { to: `${basePath}/supervision`, label: tx(S.tabSupervision), end: false },
     // PD-39: the teachers' boards, read only.
     ...(holdsAny(staff, BOARD_KEYS) ? [{ to: `${basePath}/boards`, label: tx(S.tabBoards), end: false }] : []),

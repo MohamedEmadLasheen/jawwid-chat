@@ -219,3 +219,40 @@ describe('PD-52: the page offers what the server answers', () => {
     expect(await screen.findByText('مرض')).toBeInTheDocument()
   })
 })
+
+describe('Reports (البلاغات) is a tab of this page', () => {
+  const viewer = makeStaff({ id: 'm-9', role: 'manager', permissions: ['moderation.view'] })
+  const superAdmin = makeStaff({ id: 'root', role: 'super_admin' })
+  beforeEach(() => {
+    on('GET', /\/moderation\/reports(\?.*)?$/, () =>
+      json([{ id: 'r1', targetKind: 'message', reason: 'spam', priority: 'normal', status: 'open', createdAt: '2026-10-25T09:00:00Z', dueAt: '2099-01-01T00:00:00Z', subject: { kind: 'teacher', id: 'sub-t', name: 'Subject Teacher' } }]),
+    )
+  })
+
+  it('is the last tab for whoever holds moderation.view, and shows the queue', async () => {
+    renderWithProviders(<AppRoutes />, { staff: viewer, route: '/teacher-attendance?section=reports' })
+    expect(await screen.findByRole('heading', { name: 'Attendance & complaints' })).toBeInTheDocument()
+    const reports = await screen.findByRole('button', { name: 'Reports', pressed: true })
+    expect(reports.parentElement!.lastElementChild).toBe(reports)
+    expect(await screen.findAllByTestId('report-row')).toHaveLength(1)
+  })
+
+  it('is not offered without moderation.view, and a link to it opens the first tab instead (no queue is asked for)', async () => {
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teacher-attendance?section=reports' })
+    expect(await screen.findByRole('heading', { name: 'Attendance & complaints' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument()
+    expect(asked(/\/moderation\/reports/)).toBe(false)
+  })
+
+  it('the old /moderation address opens that tab (the super admin: its Admin Portal copy)', async () => {
+    renderWithProviders(<AppRoutes />, { staff: viewer, route: '/moderation' })
+    expect(await screen.findByRole('button', { name: 'Reports', pressed: true })).toBeInTheDocument()
+    expect(await screen.findAllByTestId('report-row')).toHaveLength(1)
+  })
+
+  it('the super admin has the tab on the Admin Portal page, read in Arabic as البلاغات', async () => {
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/moderation', locale: 'ar' })
+    expect(await screen.findByRole('button', { name: 'البلاغات', pressed: true })).toBeInTheDocument()
+    expect(document.documentElement.dir).toBe('rtl')
+  })
+})

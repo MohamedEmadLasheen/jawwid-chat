@@ -67,12 +67,12 @@ describe('who has which tab', () => {
     expect(await tabNames()).toEqual(['Waiting for me', 'Mine', 'Team', 'Closed'])
   })
 
-  it('the super admin also has All, before Closed', async () => {
+  it('the super admin also has All, after Closed', async () => {
     open(makeStaff({ role: 'super_admin' }))
     const names = await tabNames()
     expect(names[0]).toBe('Waiting for me')
     expect(names).toContain('All')
-    expect(names.indexOf('All')).toBeLessThan(names.indexOf('Closed'))
+    expect(names.indexOf('All')).toBeGreaterThan(names.indexOf('Closed'))
     expect(names).not.toContain('Team')
   })
 

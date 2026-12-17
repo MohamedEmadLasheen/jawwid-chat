@@ -273,7 +273,7 @@ describe('the access probe, for a Sales manager', () => {
     on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [], truncated: false, administers: ['family'] }))
     on('GET', /\/admin\/impersonations/, () => json({ sessions: [] }))
     const rendered = renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/accounts' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Access & permissions' })).toBeInTheDocument()
     await waitFor(() => expect(calls('GET', /\/certificates\/access$/).length).toBeGreaterThan(0))
     return rendered
   }

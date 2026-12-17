@@ -240,6 +240,8 @@ describe('the statistics', () => {
     expect(within(metric('Conversion')).getByText('75%')).toBeInTheDocument()
     expect(within(trials).getByText('2 upcoming and 1 cancelled are not counted.')).toBeInTheDocument()
     expect(screen.getByText('60 h held in September 2026')).toBeInTheDocument()
+    // The workload points to the Schedule's own hours table; nothing is recounted here.
+    expect(within(screen.getByRole('article', { name: 'Workload' })).getByRole('link', { name: 'Figures by teacher (Schedule)' })).toHaveAttribute('href', '/schedule')
     // PD-31: moving a lesson is information, never a violation.
     const moves = screen.getByRole('article', { name: 'Lessons moved by teacher' })
     expect(within(moves).getByText('4')).toBeInTheDocument()

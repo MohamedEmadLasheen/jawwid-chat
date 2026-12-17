@@ -8,6 +8,7 @@ import { useCertificateAccess } from '@/features/certificates/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
 import { useMoneyInAccess } from '@/features/money-in/hooks'
 import { useMoneyOutAccess } from '@/features/money-out/hooks'
+import { useMonthResultAccess } from '@/features/month-result/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
@@ -32,13 +33,13 @@ export function useDestinations(): Destination[] {
   // PD-41: the Certificates page, for whoever holds a certificates key (the Designer included).
   const certificateAccess = useCertificateAccess(operator)
   const certificates = certificateAccess.data?.canOpen === true
+  // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all). It is the Reports tab of Attendance & complaints, so it also opens that page.
+  const moderation = holdsAny(staff, ['moderation.view'])
   // PD-52: the teacher-records pages, on the server's basis-and-key answer.
   const recordsAccess = useTeacherRecordsAccess(operator)
   // Attendance & Complaints also carries the grants and testimonials tabs: offered to whoever holds either.
-  const teacherAttendance = recordsAccess.data?.attendance.view === true || recordsAccess.data?.grants.view === true
+  const teacherAttendance = recordsAccess.data?.attendance.view === true || recordsAccess.data?.grants.view === true || moderation
   const teacherGrants = recordsAccess.data?.grants.view === true
-  // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all).
-  const moderation = holdsAny(staff, ['moderation.view'])
   // Announcements: a supervisor is data, not a role, so the entry waits for GET /announcements/log/senders (200).
   const announcementAccess = useAnnouncementAccess(staff !== null && operator && canOpenArea(staff.role, 'announcements'))
   const announcements = announcementAccess.data !== undefined
@@ -48,12 +49,15 @@ export function useDestinations(): Destination[] {
   // Phase 4: Expenses -- shown only when GET /money-out/access says enabled.
   const moneyOutAccess = useMoneyOutAccess(staff !== null)
   const moneyOut = moneyOutAccess.data?.enabled === true
+  // Phase 5: Month result -- shown only when GET /month-result/access says enabled.
+  const monthResultAccess = useMonthResultAccess(staff !== null)
+  const monthResult = monthResultAccess.data?.enabled === true
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult],
   )
 }
 

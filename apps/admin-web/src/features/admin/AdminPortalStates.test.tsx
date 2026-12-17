@@ -65,32 +65,6 @@ describe('Dashboard: a failed conversations request', () => {
   }, 10000)
 })
 
-describe('Conversations: a link to a conversation that is not loaded', () => {
-  it('says the conversation is not in the loaded list, not that a section is missing', async () => {
-    vi.stubGlobal(
-      'fetch',
-      routeFetch({
-        '/admin/conversations': {
-          truncated: true,
-          conversations: [
-            {
-              id: '11111111-1111-4111-8111-111111111111', type: 'direct', state: 'open', title: null,
-              familyId: 'f1', familyName: 'Family One', liveMembers: 2, lastActivityAt: NOW, createdAt: NOW, archivedAt: null,
-            },
-          ],
-        },
-      }),
-    )
-    renderWithProviders(<AppRoutes />, {
-      staff: superAdmin,
-      route: '/admin/conversations?c=99999999-9999-4999-8999-999999999999',
-    })
-    expect(await screen.findByText('This conversation isn’t in the loaded list.')).toBeInTheDocument()
-    expect(screen.getByText(/200 most recently active/)).toBeInTheDocument()
-    expect(screen.queryByText('There is no such section.')).not.toBeInTheDocument()
-  })
-})
-
 describe('List timestamps', () => {
   const now = new Date(2026, 9, 13, 15, 30)
 

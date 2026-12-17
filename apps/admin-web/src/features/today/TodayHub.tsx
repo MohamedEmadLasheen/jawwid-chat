@@ -27,8 +27,8 @@ import './today.css'
  *   القرارات   decisions waiting   ?tab=decisions   (tasks.manage)
  *   الفريق     the team's tasks    ?tab=team        (tasks.team / tasks.manage)
  *   التصعيدات  escalation cases    ?tab=cases       (cases.manage)  ?view=mine|department
- *   الكل       every task          ?tab=all         (super admin)
  *   المغلقة    closed tasks        ?tab=closed
+ *   الكل       every task          ?tab=all         (super admin)
  */
 export type HubTab = 'waiting' | 'cases' | TaskTab
 
@@ -51,8 +51,8 @@ export function useHubTabs(): HubTab[] {
     ...(has('decisions') ? (['decisions'] as const) : []),
     ...(has('team') ? (['team'] as const) : []),
     ...(casesOpen ? (['cases'] as const) : []),
-    ...(has('all') ? (['all'] as const) : []),
     ...(has('closed') ? (['closed'] as const) : []),
+    ...(has('all') ? (['all'] as const) : []),
   ]
 }
 

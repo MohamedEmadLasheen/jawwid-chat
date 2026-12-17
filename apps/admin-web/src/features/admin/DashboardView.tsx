@@ -151,7 +151,7 @@ function Attention({ o, query }: { o: AdminOverview; query: ConversationsQuery }
       count: waitingLabel,
       meta: oldest ? fill(tx(TEXT.oldestWaiting), { age: relativeTime(oldest, locale) }) : null,
       cta: tx(TEXT.openQueue),
-      to: `${adminSectionPath('conversations')}?state=waiting_on_jawwid`,
+      to: '/chat?view=waiting',
     },
     drafts > 0 && {
       key: 'drafts',
@@ -233,9 +233,9 @@ function Kpis({ o }: { o: AdminOverview }) {
       label: tx(TEXT.conversations),
       value: sum(o.conversationsByType),
       sub: `${label(CONVERSATION_TYPE, 'direct')} ${number(direct)}${sep}${tx(TEXT.groupConversations)} ${number(groups)}`,
-      to: adminSectionPath('conversations'),
+      to: '/chat',
     },
-    { key: 'messages', label: tx(TEXT.messages), value: o.messages, to: adminSectionPath('conversations') },
+    { key: 'messages', label: tx(TEXT.messages), value: o.messages, to: '/chat' },
     {
       key: 'people',
       label: tx(TEXT.people),
@@ -281,7 +281,7 @@ function RecentActivity({ query }: { query: ConversationsQuery }) {
           {tx(TEXT.recentActivity)}
         </h2>
         {list.length > 0 && (
-          <Link to={adminSectionPath('conversations')} className="card__link">
+          <Link to={'/chat'} className="card__link">
             {tx(TEXT.viewAll)}
             <Icon name="chevronForward" size={14} />
           </Link>
@@ -313,7 +313,7 @@ function RecentActivity({ query }: { query: ConversationsQuery }) {
               return (
                 <tr key={c.id}>
                   <td>
-                    <Link to={`${adminSectionPath('conversations')}?c=${c.id}`} className="entity entity--link">
+                    <Link to={`/chat/${encodeURIComponent(c.id)}`} className="entity entity--link">
                       <Avatar name={name} seed={c.id} size="sm" />
                       <span className="entity__text">
                         <span className="entity__name">{name}</span>
@@ -395,7 +395,7 @@ function StatusBreakdown({ query }: { query: ConversationsQuery }) {
     key: s,
     label: label(CONVERSATION_STATE, s),
     value: counts[s] ?? 0,
-    to: `${adminSectionPath('conversations')}?state=${s}`,
+    to: s === 'waiting_on_jawwid' ? '/chat?view=waiting' : '/chat',
     tone: STATE_TONE[s] ?? 'neutral',
   }))
   return (

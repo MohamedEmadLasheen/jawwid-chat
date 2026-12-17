@@ -456,6 +456,16 @@ describe('3. negative security -- ids manipulated over the real routes', () => {
     expect(await g.prisma.message.count({ where: { body: 'probe' } })).toBe(0);
   });
 
+  it('the super admin\'s chat list holds every conversation of the organization (so the old All conversations page lost nothing), each group told writable', async () => {
+    const list = await http(m.superAdmin.subject, 'GET', '/conversations');
+    expect(list.status).toBe(200);
+    const rows = list.json.conversations as Array<{ id: string; type: string; viewerMayWrite?: boolean }>;
+    expect(new Set(rows.map((c) => c.id))).toEqual(new Set(allConversations().map((c) => c.id)));
+    const groups = rows.filter((c) => c.type !== 'direct');
+    expect(groups.length).toBeGreaterThan(0);
+    expect(groups.every((c) => c.viewerMayWrite === true)).toBe(true);
+  });
+
   it('nothing leaks into the list, the approval queue or the call history list', async () => {
     const noura = sup(NOURA).subject;
     const list = await http(noura, 'GET', '/conversations');
