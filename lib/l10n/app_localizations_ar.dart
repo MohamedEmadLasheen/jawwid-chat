@@ -5738,4 +5738,76 @@ class L10nAr extends L10n {
 
   @override
   String get cardApologyPositionLabel => 'الاعتذار هذا الشهر';
+
+  @override
+  String get staffGroupNew => 'جروب جديد';
+
+  @override
+  String get staffGroupNameLabel => 'اسم الجروب';
+
+  @override
+  String get staffGroupNameRequired => 'اكتب اسم الجروب';
+
+  @override
+  String get staffGroupAddPeople => 'إضافة أشخاص';
+
+  @override
+  String get staffGroupPickerTitle => 'اختر شخصاً';
+
+  @override
+  String get staffGroupTeachersHeading => 'المعلمون';
+
+  @override
+  String get staffGroupOtherStaff => 'موظفون آخرون';
+
+  @override
+  String get staffGroupCreate => 'إنشاء الجروب';
+
+  @override
+  String get staffGroupNeedMembers => 'أضف شخصاً واحداً على الأقل';
+
+  @override
+  String get staffGroupCreateFailed => 'تعذر إنشاء الجروب. حاول مرة أخرى.';
+
+  @override
+  String get staffGroupInfoTitle => 'معلومات الجروب';
+
+  @override
+  String get staffGroupAdminBadge => 'مشرف الجروب';
+
+  @override
+  String get staffGroupRename => 'تغيير اسم الجروب';
+
+  @override
+  String get staffGroupRemoveMember => 'إزالة من الجروب';
+
+  @override
+  String get staffGroupLeave => 'مغادرة الجروب';
+
+  @override
+  String get staffGroupLeaveConfirm =>
+      'هل تريد مغادرة هذا الجروب؟ لن يظهر لك بعد ذلك في محادثاتك.';
+
+  @override
+  String get staffGroupActionFailed => 'لم تتم العملية. حاول مرة أخرى.';
+
+  @override
+  String staffGroupMembersHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عضو',
+      many: '$count عضوًا',
+      few: '$count أعضاء',
+      two: 'عضوان',
+      one: 'عضو واحد',
+      zero: 'لا أعضاء',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffGroupRemoveConfirm(String name) {
+    return 'هل تريد إزالة $name من هذا الجروب؟';
+  }
 }

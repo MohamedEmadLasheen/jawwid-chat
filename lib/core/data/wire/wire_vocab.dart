@@ -17,6 +17,8 @@ abstract final class Wire {
   static const conversationTrialGroup = 'trial_group';
   /// PD-35 B6: a department's staff-only room (Sales sees its own in the app).
   static const conversationDepartmentRoom = 'department_room';
+  /// Staff groups: a WhatsApp-style group any staff member creates, of staff and teachers only (never a parent).
+  static const conversationStaffGroup = 'staff_group';
 
   // MemberRole
   static const memberParent = 'parent';

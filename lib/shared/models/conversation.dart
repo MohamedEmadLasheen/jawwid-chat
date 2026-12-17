@@ -168,6 +168,7 @@ class Conversation {
     this.memberCount,
     this.isTeacherSupervision = false,
     this.isTrialGroup = false,
+    this.isStaffGroup = false,
     this.namedByServer = false,
     this.themeKey,
     this.wallpaperUrl,
@@ -236,6 +237,10 @@ class Conversation {
   /// the supervision conversation it has its own name and its own "+" (the trial report).
   /// Taken from the server's type, never inferred from a title.
   final bool isTrialGroup;
+
+  /// A staff group (type `staff_group`): staff and teachers only, created by a staff member. Taken from the server's type.
+  /// Listed only while the `staff_groups` flag is on for the viewer.
+  final bool isStaffGroup;
 
   /// PD-20: shown under the server's title even when it is a trial group. A teacher has
   /// one trial group and reads it as "Trial lessons"; Sales sees one per teacher, and
@@ -311,6 +316,7 @@ class Conversation {
       memberCount: memberCount,
       isTeacherSupervision: isTeacherSupervision,
       isTrialGroup: isTrialGroup,
+      isStaffGroup: isStaffGroup,
       namedByServer: namedByServer,
       themeKey: themeKey ?? this.themeKey,
       wallpaperUrl: wallpaperUrl ?? this.wallpaperUrl,
