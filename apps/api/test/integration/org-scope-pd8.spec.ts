@@ -817,16 +817,17 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
       expect([403, 404]).toContain(r.status);
     }
 
-    // A retired link: refused for reading and for membership. Restored afterwards.
-    const link = await g.prisma.supervisorBackup.findFirstOrThrow({ where: { backupId: amira.id, primaryId: sup(SALMA).id, endedAt: null } });
-    await g.prisma.supervisorBackup.update({ where: { id: link.id }, data: { endedAt: new Date() } });
-    try {
-      const r = await read(amira.subject);
-      expect([403, 404]).toContain(r.status);
-      expect((await members(amira.subject, 'add', other.id)).status).toBe(403);
-    } finally {
-      await g.prisma.supervisorBackup.update({ where: { id: link.id }, data: { endedAt: null } });
-    }
+    // A retired link: refused for reading and for membership. A link is history once ended and can never be
+    // edited back, so this uses a fresh link (Dalia -> Salma): standing while live, refused the moment it is ended.
+    const dalia = m.backups[1];
+    const made = await http(m.operationsManager.subject, 'POST', '/org/backups', { primaryId: sup(SALMA).id, backupId: dalia.id, reason: 'retired-link probe' });
+    expect(made.status).toBe(201);
+    expect((await read(dalia.subject)).status).toBe(200);
+    const ended = await http(m.operationsManager.subject, 'POST', `/org/backups/${made.json.id}/end`, { reason: 'retired-link probe' });
+    expect(ended.status).toBe(201);
+    const after = await read(dalia.subject);
+    expect([403, 404]).toContain(after.status);
+    expect((await members(dalia.subject, 'remove', other.id)).status).toBe(403);
   });
 
   it('the group picker offers exactly the children each person acts for -- and nothing to anyone else', async () => {
