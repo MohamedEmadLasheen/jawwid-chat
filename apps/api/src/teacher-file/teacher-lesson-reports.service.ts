@@ -77,7 +77,7 @@ export class TeacherLessonReportsService {
   ) {}
 
   async list(actorId: string, teacherId: string, query: { month?: string; status?: string; cursor?: string }) {
-    const { actor } = await this.files.gate(actorId, (a) => a.canView);
+    const { actor } = await this.files.gate(actorId, (a) => a.canView || a.recordsReader);
     const teacher = await this.files.requireTeacher(actor, teacherId);
     if (query.month !== undefined && !MONTH_RE.test(query.month)) throw invalid('month: YYYY-MM');
     if (query.status !== undefined && !(REPORT_STATUSES as readonly string[]).includes(query.status)) {

@@ -14,11 +14,14 @@ const staff = (role: string, over: Partial<Actor> = {}): Actor => ({
   staffRole: role as Actor['staffRole'], organizationId: ORG, ...over,
 });
 
-const NONE = { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false };
-const READ_WRITE = { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false };
+const NONE = { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false, recordsReader: false };
+const READ_WRITE = { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, recordsReader: false };
 // PD-43 N2 (owner 2026-10-27, "Full teacher finance"): the Teachers manager holds payroll too.
-const MANAGER = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true };
-const OWNER = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true };
+const MANAGER = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true, recordsReader: false };
+const OWNER = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true, recordsReader: false };
+// Owner 2026-12-17: Operations and Sales read the list and the file -- `canView` stays false, so no route that is not
+// deliberately open to them (evaluations, deletion requests, search) opens, and they never write or see pay.
+const READER = { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false, recordsReader: true };
 
 const decide = (actor: Actor, rel: TeachersDepartmentRole, org = ORG) =>
   decideTeacherFileAccess(actor, { organizationId: org, teachersDepartmentRole: rel });
@@ -66,5 +69,33 @@ describe('PD-10 Teacher File access', () => {
     expect(decide(staff(StaffRole.SUPER_ADMIN, { organizationId: undefined }), null)).toEqual(NONE);
     expect(decide(staff(StaffRole.SUPER_ADMIN), null, OTHER_ORG)).toEqual(NONE);
     expect(decide(staff(StaffRole.MANAGER), 'manager', OTHER_ORG)).toEqual(NONE);
+  });
+
+  describe('Operations and Sales (owner 2026-12-17)', () => {
+    const asClerk = (actor: Actor, rel: 'manager' | 'member' | null, org = ORG) =>
+      decideTeacherFileAccess(actor, { organizationId: org, teachersDepartmentRole: null, recordsDepartmentRole: rel });
+
+    it('a manager and a member read the file and nothing else: no edit, no write, no pay', () => {
+      expect(asClerk(staff(StaffRole.MANAGER), 'manager')).toEqual(READER);
+      for (const role of [StaffRole.ADMIN, StaffRole.COVERAGE]) expect(asClerk(staff(role), 'member')).toEqual(READER);
+    });
+
+    it('the role is re-checked: a stale or forged relation grants nothing', () => {
+      expect(asClerk(staff(StaffRole.ADMIN), 'manager')).toEqual(NONE);
+      expect(asClerk(staff(StaffRole.MANAGER), 'member')).toEqual(NONE);
+      for (const role of [StaffRole.FINANCE, StaffRole.TECHNICAL, StaffRole.ACADEMIC]) expect(asClerk(staff(role), 'member')).toEqual(NONE);
+      expect(asClerk(staff(StaffRole.MANAGER), null)).toEqual(NONE);
+    });
+
+    it('another tenant, an inactive account or a non-staff actor gets nothing', () => {
+      expect(asClerk(staff(StaffRole.MANAGER), 'manager', OTHER_ORG)).toEqual(NONE);
+      expect(asClerk(staff(StaffRole.MANAGER, { isActive: false }), 'manager')).toEqual(NONE);
+      expect(asClerk(staff(StaffRole.MANAGER, { kind: 'teacher' }), 'manager')).toEqual(NONE);
+    });
+
+    it('the Teachers department wins when someone is in both: their rights are whole, not narrowed', () => {
+      const both = decideTeacherFileAccess(staff(StaffRole.MANAGER), { organizationId: ORG, teachersDepartmentRole: 'manager', recordsDepartmentRole: 'member' });
+      expect(both).toEqual(MANAGER);
+    });
   });
 });

@@ -12,6 +12,11 @@ export interface TeacherFileAccessFlags {
   canWriteSupervision: boolean
   /** PD-18: offer the payroll sections (super admin, Teachers manager since PD-43). Optional: older servers omit it. */
   canViewFinance?: boolean
+  /**
+   * Operations and Sales read the file without its pay, statistics or evaluations: the page offers the read-only record.
+   * Optional: older servers omit it.
+   */
+  payHidden?: boolean
 }
 
 /** PD-26: away today, and the last day (YYYY-MM-DD). Computed from the days off on every read. */

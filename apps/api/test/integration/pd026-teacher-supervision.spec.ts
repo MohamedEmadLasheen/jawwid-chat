@@ -149,11 +149,8 @@ describe('1. an absence with no lesson', () => {
     expect(await code(discipline.recordAbsence(tsupId, s.teacherId, { occurredOn: plusDays(today, 2), note: 'x' }))).toBe(
       CommErrorCode.DISCIPLINE_STATE,
     );
-    // PD-26 amendment: an Operations supervisor works on the teachers of her own
-    // families only; admin_b has no charge over teacher_c (pd026-operations-access.spec).
-    expect(await code(discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'x' }))).toBe(
-      CommErrorCode.DISCIPLINE_NOT_FOUND,
-    );
+    // Owner 2026-12-17: an Operations account records an absence of any teacher (the clerk rule), without the ladder.
+    expect((await discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'x' })).violation).toMatchObject({ kind: 'absence', step: null });
     expect(await code(discipline.recordAbsence(s.parentId, s.teacherId, { occurredOn: today, note: 'x' }))).toBe(
       CommErrorCode.DISCIPLINE_DENIED,
     );
@@ -164,9 +161,10 @@ describe('1. an absence with no lesson', () => {
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', recordedBy: tsupId } })).rejects.toThrow(/lesson_shape/);
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x' } })).rejects.toThrow(/lesson_shape/);
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'teacher_no_show', recordedBy: tsupId } })).rejects.toThrow(/lesson_shape/);
-    await expect(
-      g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.otherAdminId } }),
-    ).rejects.toThrow(/Teachers department/);
+    // Owner 2026-12-17: an Operations account records an absence for any teacher, the database too.
+    await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.otherAdminId } })).resolves.toBeDefined();
+    // A parent is no staff member at all: refused.
+    await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.parentId } })).rejects.toThrow();
   });
 });
 

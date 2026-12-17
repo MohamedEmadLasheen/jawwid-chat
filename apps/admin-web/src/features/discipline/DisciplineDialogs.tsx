@@ -31,8 +31,10 @@ export function DecideDialog({ violation, onClose }: { violation: Violation; onC
   const tx = useCopy()
   const decide = useDecide()
   const noteId = useId()
-  // A reader who may decide always has the suggestion (only Sales reads none, PD-52 PR-5).
-  const [decision, setDecision] = useState<Decision>(violation.suggestedDecision ?? 'warning')
+  // A row with no suggestion is one the reader may only EXCUSE (Sales, PD-52 PR-5; and, owner 2026-12-17, Operations on
+  // a teacher outside their own rows): the ladder, deductions and suspensions are not offered, and the server refuses them.
+  const excuseOnly = violation.suggestedDecision === null
+  const [decision, setDecision] = useState<Decision>(excuseOnly ? 'excused' : (violation.suggestedDecision ?? 'warning'))
   const [note, setNote] = useState('')
   const [startsOn, setStartsOn] = useState(() => localDay(new Date()))
   const [endsOn, setEndsOn] = useState(() => localDay(new Date(Date.now() + 6 * 86_400_000)))
@@ -89,10 +91,10 @@ export function DecideDialog({ violation, onClose }: { violation: Violation; onC
           {tx(D.notCancelled, { n: leftOpen })}
         </div>
       )}
-      <p className="field__hint">{tx(D.decideHint, { n: violation.step ?? 1 })}</p>
+      {!excuseOnly && <p className="field__hint">{tx(D.decideHint, { n: violation.step ?? 1 })}</p>}
       <fieldset className="dc-options">
         <legend className="field__label">{tx(D.outcome)}</legend>
-        {[...LADDER, 'excused' as const].map((d) => (
+        {(excuseOnly ? ['excused' as const] : [...LADDER, 'excused' as const]).map((d) => (
           <label key={d} className="dc-option">
             <input
               type="radio"

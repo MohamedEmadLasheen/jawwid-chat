@@ -61,13 +61,16 @@ export function TeachersAreaTabs({ base = TEACHERS_AREA_BASE }: { base?: string 
   const pageOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.supervisionPage === true
   const held = TEACHERS_TABS.filter((t) => (t.key !== 'boards' || showUnfinishedAdminPages()) && (!t.anyOf || holdsAny(staff, t.anyOf)))
   const tabs = pageOnly ? held.filter((t) => t.key === 'supervision') : held
+  // Owner 2026-12-17: Operations and Sales (not the Teachers department) are offered the Teacher files tab and nothing else here.
+  const filesOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.teacherFiles === true
+  const shown = filesOnly ? held.filter((t) => t.key === 'files') : tabs
   return (
     <nav
       className="ts-tabs"
       aria-label={locale === 'ar' ? 'المعلمون' : 'Teachers'}
       ref={(el) => el?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })}
     >
-      {tabs.map((tab) => (
+      {shown.map((tab) => (
         <NavLink
           key={tab.key}
           to={teachersTabPath(tab, base)}

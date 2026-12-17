@@ -161,16 +161,17 @@ describe('PD-52 PR-5: Sales', () => {
   it('1. is offered both pages and their records, never a decision, a balance, an amount or the Teacher File', async () => {
     expect(await records.access(salesId)).toEqual({
       basis: 'sales',
-      attendance: { view: true, record: true, decide: false },
+      attendance: { view: true, record: true, decide: false, excuse: true },
       grants: { view: true, record: true },
       leaveBalance: false,
       amounts: false,
-      opensFile: false,
+      // Owner 2026-12-17: it opens the teacher's file, without pay (see ops-sales-teacher-directory.spec.ts).
+      opensFile: true,
     });
     const directory = await files.directory(salesId);
     expect(directory).toMatchObject({ basis: 'sales', supervisors: [], familyChats: [] });
-    // family_x's children's teachers (learner_l: teacher_c, learner_m: teacher_d); never teacher_e.
-    expect(directory.teachers.map((t) => t.id).sort()).toEqual([s.teacherId, s.newTeacherId].sort());
+    // Owner 2026-12-17: the Teachers page lists every teacher for Sales, as for Operations.
+    expect(directory.teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId, s.unrelatedTeacherId]));
   });
 
   it('2. files a complaint about its family\'s child or a trial, handled by the Teachers department; never the teacher alone or another family', async () => {
@@ -233,32 +234,38 @@ describe('PD-52 PR-5: Sales', () => {
 
     // The strip: no ladder step and no leave for Sales; counts of its rows.
     const strip = await records.summary(salesId, s.teacherId);
-    expect(strip).toMatchObject({ ladder: null, away: null, opensFile: false, grants: 1, openComplaints: 1 });
+    expect(strip).toMatchObject({ ladder: null, away: null, opensFile: true, grants: 1, openComplaints: 1 });
   });
 
-  it('4. records lateness on a trial it reads; a regular lesson is not found; the list holds no step', async () => {
+  it('4. records lateness on any held lesson (owner 2026-12-17); the list holds no step and no ladder', async () => {
     const { lessonId } = await heldTrial();
     const late = await discipline.recordLateness(salesId, lessonId, { minutes: 20 });
     expect(late.violation).toMatchObject({ kind: 'late', step: null, suggestedDecision: null, decision: null, lesson: { id: lessonId, kind: 'trial' } });
     const regular = await heldRegular();
-    expect(await code(discipline.recordLateness(salesId, regular, { minutes: 20 }))).toBe('COMM.DISCIPLINE_NOT_FOUND:404');
-    await discipline.recordLateness(tsupId, regular, { minutes: 25 });
+    const regularLate = await discipline.recordLateness(salesId, regular, { minutes: 20 });
+    expect(regularLate.violation).toMatchObject({ kind: 'late', step: null, suggestedDecision: null });
 
     const listed = await discipline.list(salesId, { state: 'all' });
-    expect(listed.violations.map((v) => [v.lesson?.id, v.step])).toEqual([[lessonId, null]]);
-    expect((await discipline.list(salesId, { state: 'all', kind: 'absences' })).violations).toEqual([]);
-    // The ladder is the Teachers department's to decide.
+    expect(listed.violations.map((v) => [v.lesson?.id, v.step]).sort()).toEqual([[lessonId, null], [regular, null]].sort());
+    // An absence it records is listed, with no step either.
+    const absent = await discipline.recordAbsence(salesId, s.teacherId, { occurredOn: new Date().toISOString().slice(0, 10), note: 'no show' });
+    expect(absent.violation).toMatchObject({ kind: 'absence', step: null });
+    // The ladder is the Teachers department's to decide; the one decision Sales takes is "excused".
     expect(await code(discipline.decide(salesId, late.violation!.id as string, { decision: 'warning' }))).toMatch(/DISCIPLINE_DENIED:403$/);
+    expect(await code(discipline.decide(salesId, late.violation!.id as string, { decision: 'deduction_1', note: 'x' }))).toMatch(/DISCIPLINE_DENIED:403$/);
+    const excused = await discipline.decide(salesId, late.violation!.id as string, { decision: 'excused', note: 'power cut, confirmed' });
+    expect(excused.violation).toMatchObject({ decision: 'excused', step: null });
   });
 
-  it('5. decides nothing: uphold, take, leave and the held-lessons of a regular lesson are refused or empty', async () => {
+  it('5. decides nothing on the ladder: uphold, take and leave are refused', async () => {
     const c = await files.addEntry(salesId, s.teacherId, { kind: 'complaint', body: 'x', source: 'parent', learnerId: s.learnerId });
     expect(await code(discipline.upholdComplaint(salesId, c.id, { note: 'x' }))).toMatch(/DENIED:403$/);
     const filed = await feedback.file(s.parentId, { learnerId: s.learnerId, category: 'complaint', body: 'Cut short.' });
     expect(await code(feedback.take(salesId, filed.id))).toMatch(/DENIED:403$/);
     expect(await code(leave.list(salesId, {}))).toMatch(/DENIED:403$/);
-    expect((await files.heldLessons(salesId, s.teacherId, 'regular')).lessons).toEqual([]);
     const { lessonId, prospectId } = await heldTrial();
+    const regularHeld = await heldRegular();
+    expect((await files.heldLessons(salesId, s.teacherId, 'regular')).lessons.map((l) => l.id)).toEqual([regularHeld]);
     expect((await files.heldLessons(salesId, s.teacherId, 'trial')).lessons.map((l) => l.id)).toEqual([lessonId]);
     // The record dialogs' picker: its family's child and the trial; never family_y's.
     const picker = await records.students(salesId, s.teacherId);

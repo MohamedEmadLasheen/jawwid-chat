@@ -27,6 +27,7 @@ export function useDestinations(): Destination[] {
   const operations = access.data?.operations === true
   const calendar = access.data?.calendar === true
   const supervisionPage = access.data?.supervisionPage === true
+  const teacherFiles = access.data?.teacherFiles === true
   // Educational materials: the library's managers, its authors and its reviewers (the super admin's entry is a section).
   const materialsAccess = useMaterialsAccess(operator)
   const materialsWorkspace = materialsAccess.data?.canOpen === true
@@ -55,9 +56,9 @@ export function useDestinations(): Destination[] {
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult],
   )
 }
 

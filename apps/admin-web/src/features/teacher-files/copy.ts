@@ -43,6 +43,10 @@ export const T = {
   tabLeave: { en: 'Leave', ar: 'الإجازات' },
   tabEvaluations: { en: 'Evaluations', ar: 'التقييمات' },
   tabRecords: { en: 'Records', ar: 'السجلات' },
+  readOnlyNote: {
+    en: "You are reading this file for your department's work. Pay, statistics and evaluations are not shown to it.",
+    ar: 'أنت تقرأ هذا الملف لعمل قسمك. لا تُعرض فيه المرتبات ولا الإحصائيات ولا التقييمات.',
+  },
   tabQualifications: { en: 'Qualifications', ar: 'المؤهلات' },
   finishSetup: { en: 'Finish set-up', ar: 'إكمال التجهيز' },
   stepsLeftLabel: { en: 'Set-up steps left', ar: 'خطوات التجهيز المتبقية' },

@@ -24,6 +24,8 @@ export const D = {
   outcome: { en: 'Decision', ar: 'القرار' },
   empty: { en: 'Nothing here.', ar: 'لا شيء هنا.' },
   decide: { en: 'Decide', ar: 'قرار' },
+  // A row the reader may only excuse (Sales, and Operations outside their own teachers): the button says so.
+  excuse: { en: 'Excuse', ar: 'قبول العذر' },
   recordLateness: { en: 'Record lateness', ar: 'تسجيل تأخير' },
   kindLate: { en: '{n} min late', ar: 'تأخر {n} دقيقة' },
   kindApology: { en: 'Apologised for the lesson', ar: 'اعتذر عن الحصة' },

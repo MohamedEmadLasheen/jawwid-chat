@@ -33,6 +33,14 @@ export interface TeacherFileAccess {
    * (chat.is_teacher_payroll_author).
    */
   canViewFinance: boolean;
+  /**
+   * Owner 2026-12-17: Operations and Sales read the list of every teacher and open a
+   * teacher's file -- personal details, assigned students, the timeline and the
+   * lesson reports -- and never its pay (no rates, bonuses, deductions, payslips, pay
+   * set-up, payout account) or its evaluations. `canView` stays false for them, so
+   * every route that is not deliberately open to them keeps refusing them.
+   */
+  recordsReader: boolean;
 }
 
 export const NO_TEACHER_FILE_ACCESS: TeacherFileAccess = Object.freeze({
@@ -40,28 +48,39 @@ export const NO_TEACHER_FILE_ACCESS: TeacherFileAccess = Object.freeze({
   canEditPersonal: false,
   canWriteSupervision: false,
   canViewFinance: false,
+  recordsReader: false,
 });
+
+/** Operations or Sales: a manager (manager role) or a member (admin / coverage) of one of those departments. */
+export type RecordsDepartmentRole = 'manager' | 'member' | null;
 
 export function decideTeacherFileAccess(
   actor: Actor,
-  target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole },
+  target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole; recordsDepartmentRole?: RecordsDepartmentRole },
 ): TeacherFileAccess {
   if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return NO_TEACHER_FILE_ACCESS;
   if (actor.organizationId !== target.organizationId) return NO_TEACHER_FILE_ACCESS;
 
   if (actor.staffRole === StaffRole.SUPER_ADMIN) {
-    return { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true };
+    return { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true, recordsReader: false };
   }
   // The role is re-checked, not inferred from the relation: the department
   // tables' triggers guarantee it today, and this keeps a stale row harmless.
   if (target.teachersDepartmentRole === 'manager' && actor.staffRole === StaffRole.MANAGER) {
-    return { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true };
+    return { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true, recordsReader: false };
   }
   if (
     target.teachersDepartmentRole === 'member' &&
     (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE)
   ) {
-    return { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false };
+    return { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, recordsReader: false };
+  }
+  // Operations and Sales (role re-checked): they read; they never write or see pay.
+  if (
+    (target.recordsDepartmentRole === 'manager' && actor.staffRole === StaffRole.MANAGER) ||
+    (target.recordsDepartmentRole === 'member' && (actor.staffRole === StaffRole.ADMIN || actor.staffRole === StaffRole.COVERAGE))
+  ) {
+    return { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false, recordsReader: true };
   }
   return NO_TEACHER_FILE_ACCESS;
 }
@@ -82,7 +101,7 @@ export function teacherFilePageAccess(
   basis: 'super_admin' | 'teachers' | 'operations' | null,
 ): TeacherFilePageAccess {
   if (basis === 'operations') {
-    return { canView: false, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, onPage: true };
+    return { ...access, canView: false, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, onPage: true };
   }
   return { ...access, onPage: basis !== null };
 }

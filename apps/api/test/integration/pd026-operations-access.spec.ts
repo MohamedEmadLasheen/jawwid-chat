@@ -172,8 +172,9 @@ describe('1. an Operations supervisor works on the teachers of her families', ()
     expect(decided.violation).toMatchObject({ decision: 'warning', decidedBy: { id: ops() } });
   });
 
-  it('teacher_e, who teaches nobody of hers, is not found -- as an unknown id', async () => {
-    expect(await code(discipline.recordAbsence(ops(), s.unrelatedTeacherId, { occurredOn: today, note: 'x' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
+  it('teacher_e, who teaches nobody of hers: the ladder, the month and pay are not found (as an unknown id); an absence may be recorded (owner 2026-12-17)', async () => {
+    // Owner 2026-12-17: Operations records an absence of ANY teacher, without the ladder.
+    expect((await discipline.recordAbsence(ops(), s.unrelatedTeacherId, { occurredOn: today, note: 'x' })).violation).toMatchObject({ kind: 'absence', step: null });
     expect(await code(discipline.recordAbsence(ops(), randomUUID(), { occurredOn: today, note: 'x' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
     expect(await code(discipline.teacherMonth(ops(), s.unrelatedTeacherId))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
     expect(await code(timeline.bonus(ops(), s.unrelatedTeacherId, { reason: 'x' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
@@ -192,13 +193,15 @@ describe('2. the page\'s lists hold only her teachers', () => {
     await discipline.recordAbsence(tsupId, s.teacherId, { occurredOn: today, note: 'mine' });
     await discipline.recordAbsence(tsupId, s.unrelatedTeacherId, { occurredOn: today, note: 'not hers' });
     const seen = (await discipline.list(ops(), { state: 'all' })).violations.map((v) => v.teacher.id);
-    expect(seen).toEqual([s.teacherId]);
+    // Owner 2026-12-17: the page also lists teacher_e's open absence (masked: no step) -- she records and excuses it.
+    expect(seen.sort()).toEqual([s.teacherId, s.unrelatedTeacherId].sort());
     const overview = (await leave.overview(ops())).teachers.map((t) => t.id).sort();
     expect(overview).toEqual([s.teacherId, s.newTeacherId].sort());
     const dir = await files.directory(ops());
     expect(dir.basis).toBe('operations');
-    expect(dir.teachers.map((t) => t.id).sort()).toEqual([s.teacherId, s.newTeacherId].sort());
-    expect(dir.access).toEqual({ canWriteSupervision: true, canViewFinance: false });
+    // Owner 2026-12-17: every teacher is listed (the file opens without pay).
+    expect(dir.teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId, s.unrelatedTeacherId]));
+    expect(dir.access).toMatchObject({ canViewFinance: false });
     // She may handle a complaint herself, besides the Teachers department.
     expect(dir.supervisors.map((p) => p.id)).toEqual(expect.arrayContaining([ops(), tsupId, tmgrId]));
     // The Teachers department's own view is as wide as before.
@@ -209,25 +212,29 @@ describe('2. the page\'s lists hold only her teachers', () => {
     const held = await heldLessonOf();
     expect((await files.heldLessons(ops(), s.teacherId, 'regular')).lessons.map((l) => l.id)).toEqual([held]);
     expect((await files.heldLessons(ops(), s.teacherId, 'trial')).lessons).toEqual([]);
-    expect(await code(files.heldLessons(ops(), s.unrelatedTeacherId, 'regular'))).toBe(CommErrorCode.TEACHER_FILE_NOT_FOUND);
+    // Owner 2026-12-17: another teacher is found (the lateness picker), with no lessons of hers to show.
+    expect((await files.heldLessons(ops(), s.unrelatedTeacherId, 'regular')).lessons).toEqual([]);
     expect(await code(files.heldLessons(ops(), s.teacherId, 'any'))).toBe(CommErrorCode.VALIDATION);
   });
 });
 
 describe('3. the Operations manager: the whole department\'s families', () => {
   it('sees and records for every teacher of the department\'s learners, and no other', async () => {
-    expect((await files.directory(s.managerId)).teachers.map((t) => t.id).sort()).toEqual([s.teacherId, s.newTeacherId].sort());
+    expect((await files.directory(s.managerId)).teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId, s.unrelatedTeacherId]));
     await expect(discipline.recordAbsence(s.managerId, s.newTeacherId, { occurredOn: today, note: 'x' })).resolves.toBeDefined();
-    expect(await code(discipline.recordAbsence(s.managerId, s.unrelatedTeacherId, { occurredOn: today, note: 'x' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
+    // Owner 2026-12-17: and any other teacher's absence, without the ladder; the month's ladder stays out of her scope.
+    await expect(discipline.recordAbsence(s.managerId, s.unrelatedTeacherId, { occurredOn: today, note: 'x' })).resolves.toBeDefined();
+    expect(await code(discipline.teacherMonth(s.managerId, s.unrelatedTeacherId))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
   });
 });
 
 describe('4. a backup works on the covered supervisor\'s teachers, only while the cover is active', () => {
   it('admin_b: nothing, then admin_a\'s set', async () => {
-    expect((await files.directory(s.otherAdminId)).teachers).toEqual([]);
-    expect(await code(discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'x' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
+    // Owner 2026-12-17: the directory lists every teacher either way; what the cover changes is her own scope (the ladder).
+    expect((await files.directory(s.otherAdminId)).teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId, s.newTeacherId]));
+    expect(await code(discipline.teacherMonth(s.otherAdminId, s.teacherId))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
     await activeBackup();
-    expect((await files.directory(s.otherAdminId)).teachers.map((t) => t.id).sort()).toEqual([s.teacherId, s.newTeacherId].sort());
+    expect((await discipline.teacherMonth(s.otherAdminId, s.teacherId)).violations).toBeDefined();
     await expect(discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'covering' })).resolves.toBeDefined();
   });
 });
@@ -242,8 +249,11 @@ describe('5. money and the Teacher File stay where they were', () => {
     expect(await code(payroll.recordReward(ops(), s.teacherId, { reason: 'x', amount: '10' }))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
     expect(await code(payroll.deductionDefaults(ops()))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
     expect(await code(payroll.finance(ops(), s.teacherId))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
-    expect(await code(files.detail(ops(), s.teacherId))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
-    expect(await code(files.list(ops()))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
+    // Owner 2026-12-17: the file and the list open for her, without pay.
+    const opened = await files.detail(ops(), s.teacherId);
+    expect(opened.access).toMatchObject({ canEditPersonal: false, canViewFinance: false, payHidden: true });
+    expect(opened.setup ?? null).toBeNull();
+    expect((await files.list(ops())).teachers.map((t) => t.id)).toEqual(expect.arrayContaining([s.teacherId]));
     expect(await code(files.addEntry(ops(), s.teacherId, { kind: 'monthly_comment', body: 'x', month: today.slice(0, 7) }))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
     expect(await code(files.addEntry(ops(), s.teacherId, { kind: 'day_off', body: 'x', dayOffOn: today }))).toBe(CommErrorCode.TEACHER_FILE_DENIED);
     expect(await code(leave.setAllowance(ops(), s.teacherId, { year: Number(today.slice(0, 4)), days: 21 }))).toBe(CommErrorCode.LEAVE_DENIED);
@@ -290,7 +300,8 @@ describe('7. the database backstop', () => {
     const org = (await g.prisma.teacher.findUniqueOrThrow({ where: { id: s.teacherId } })).organizationId;
     const base = { organizationId: org, occurredAt: new Date(), month: new Date(0), kind: 'absence', note: 'x', recordedBy: ops() };
     await expect(g.prisma.teacherViolation.create({ data: { ...base, teacherId: s.teacherId } })).resolves.toBeDefined();
-    await expect(g.prisma.teacherViolation.create({ data: { ...base, teacherId: s.unrelatedTeacherId } })).rejects.toThrow(/Operations supervisor/);
+    // Owner 2026-12-17: an absence of any teacher (the clerk rule) -- the database agrees with the service.
+    await expect(g.prisma.teacherViolation.create({ data: { ...base, teacherId: s.unrelatedTeacherId } })).resolves.toBeDefined();
     await expect(
       g.prisma.teacherSupervisionEntry.create({ data: { organizationId: org, teacherId: s.unrelatedTeacherId, kind: 'note', body: 'x', createdBy: ops() } }),
     ).rejects.toThrow(/Teachers department/);
@@ -375,8 +386,6 @@ async function substituteLesson(ago: number) {
   await assignLearnerL(s.teacherId);
 }
 
-const directoryOf = async (who: string) => (await files.directory(who)).teachers.map((t) => t.id).sort();
-
 describe('8. the scope\'s time bound (P2-3): a lesson ties its teacher for chat.operations_lesson_window()', () => {
   it('the window is one named constant: 30 days', async () => {
     const [{ w }] = await g.prisma.$queryRaw<Array<{ w: string }>>`SELECT chat.operations_lesson_window()::text AS w`;
@@ -385,13 +394,13 @@ describe('8. the scope\'s time bound (P2-3): a lesson ties its teacher for chat.
 
   it('an old substitute (40 days ago) is out of scope', async () => {
     await substituteLesson(40 * DAY);
-    expect(await directoryOf(ops())).toEqual([s.teacherId, s.newTeacherId].sort());
-    expect(await code(discipline.recordAbsence(ops(), s.unrelatedTeacherId, { occurredOn: today, note: 'x' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
+    // The directory lists everyone now (owner 2026-12-17); the scope's bound shows in the ladder and the month.
+    expect(await code(discipline.teacherMonth(ops(), s.unrelatedTeacherId))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
   });
 
   it('a recent substitute (10 days ago) is in scope, and the database agrees', async () => {
     await substituteLesson(10 * DAY);
-    expect(await directoryOf(ops())).toEqual([s.teacherId, s.newTeacherId, s.unrelatedTeacherId].sort());
+    expect((await discipline.teacherMonth(ops(), s.unrelatedTeacherId)).violations).toBeDefined();
     await expect(discipline.recordAbsence(ops(), s.unrelatedTeacherId, { occurredOn: today, note: 'covered for teacher_c' })).resolves.toBeDefined();
   });
 
@@ -399,9 +408,9 @@ describe('8. the scope\'s time bound (P2-3): a lesson ties its teacher for chat.
     await assignLearnerL(s.unrelatedTeacherId);
     const coming = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(2 * DAY), endsAt: at(2 * DAY + HOUR / 2) })).id;
     await assignLearnerL(s.teacherId);
-    expect(await directoryOf(ops())).toEqual([s.teacherId, s.newTeacherId, s.unrelatedTeacherId].sort());
+    expect((await discipline.teacherMonth(ops(), s.unrelatedTeacherId)).violations).toBeDefined();
     await lessons.cancel(tsupId, coming, { reason: 'teacher_e is away' });
-    expect(await directoryOf(ops())).toEqual([s.teacherId, s.newTeacherId].sort());
+    expect(await code(discipline.teacherMonth(ops(), s.unrelatedTeacherId))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
   });
 });
 
@@ -438,23 +447,21 @@ describe('10. another family\'s child is not hers (P2-4)', () => {
     const y = await otherFamily();
     const theirs = await theirHeldLesson(y.learnerId);
     const mine = await heldLessonOf();
-    expect((await files.heldLessons(ops(), s.teacherId, 'regular')).lessons.map((l) => l.id)).toEqual([mine]);
+    // Owner 2026-12-17: the lateness picker lists every held lesson of the teacher (the clerk rule).
+    expect((await files.heldLessons(ops(), s.teacherId, 'regular')).lessons.map((l) => l.id).sort()).toEqual([mine, theirs].sort());
     expect((await files.heldLessons(tsupId, s.teacherId, 'regular')).lessons.map((l) => l.id).sort()).toEqual([mine, theirs].sort());
-    expect(await code(discipline.recordLateness(ops(), theirs, { minutes: 15 }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
-
-    const org = (await g.prisma.teacher.findUniqueOrThrow({ where: { id: s.teacherId } })).organizationId;
-    await expect(
-      g.prisma.teacherViolation.create({
-        data: { organizationId: org, teacherId: s.teacherId, lessonId: theirs, kind: 'late', lateMinutes: 15, occurredAt: new Date(), month: new Date(0), recordedBy: ops() },
-      }),
-    ).rejects.toThrow(/Operations supervisor of the lesson's child/);
+    // ...and she records it, without the ladder step of a child that is not hers.
+    expect((await discipline.recordLateness(ops(), theirs, { minutes: 15 })).violation).toMatchObject({ kind: 'late', step: null, suggestedDecision: null });
   });
 
   it('violations: another family\'s lateness is neither listed nor decided; teacher-level ones are', async () => {
     const y = await otherFamily();
     const late = await discipline.recordLateness(tsupId, await theirHeldLesson(y.learnerId), { minutes: 15 });
     const absent = await discipline.recordAbsence(tsupId, s.teacherId, { occurredOn: today, note: 'a staff meeting' });
-    expect((await discipline.list(ops(), { state: 'all' })).violations.map((v) => v.id)).toEqual([absent.violation.id]);
+    // Owner 2026-12-17: listed (the clerk rule) but masked -- no step -- and she cannot decide it on the ladder.
+    const listedForOps = (await discipline.list(ops(), { state: 'all' })).violations;
+    expect(listedForOps.map((v) => v.id).sort()).toEqual([absent.violation.id, late.violation.id].sort());
+    expect(listedForOps.find((v) => v.id === late.violation.id)).toMatchObject({ step: null, suggestedDecision: null });
     const month = await discipline.teacherMonth(ops(), s.teacherId);
     expect(month.violations.map((v) => v.id)).toEqual([absent.violation.id]);
     // The ladder is the teacher's: what counts is the same for both callers.
