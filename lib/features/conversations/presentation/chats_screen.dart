@@ -20,6 +20,7 @@ import '../../messages/application/drafts_controller.dart';
 import '../../messages/application/search_providers.dart';
 import '../../messages/presentation/starred_messages_screen.dart';
 import '../../notifications/presentation/notification_center_screen.dart';
+import '../../staff_groups/application/staff_groups_providers.dart';
 import '../../stories/application/stories_controller.dart';
 import '../../stories/presentation/stories_rail.dart';
 import '../application/conversations_controller.dart';
@@ -128,7 +129,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               fontWeight: FontWeight.w700,
             ),
         // PD-34: the Notification Center, with the unread count.
-        actions: const [NotificationBell(), _OverflowMenu()],
+        actions: const [_NewStaffGroupButton(), NotificationBell(), _OverflowMenu()],
       ),
       body: Column(
         children: [
@@ -555,6 +556,23 @@ Future<void> _run(
   } on AppError catch (error) {
     final message = ErrorPresenter.present(error, l10n);
     messenger.showSnackBar(SnackBar(content: Text(message.title)));
+  }
+}
+
+/// "جروب جديد": shown only to staff, and only while the `staff_groups` flag is on for them.
+class _NewStaffGroupButton extends ConsumerWidget {
+  const _NewStaffGroupButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canCreateStaffGroupProvider)) return const SizedBox.shrink();
+    final l10n = L10n.of(context);
+    return IconButton(
+      key: const ValueKey('new-staff-group'),
+      tooltip: l10n.staffGroupNew,
+      icon: const Icon(Icons.group_add_outlined),
+      onPressed: () => context.push(Routes.newStaffGroup),
+    );
   }
 }
 

@@ -67,6 +67,8 @@ import '../features/sales_payments/data/sales_payments_repository.dart';
 import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
 import '../features/settings/data/parent_notice_repository.dart';
+import '../features/staff_groups/application/staff_groups_providers.dart';
+import '../features/staff_groups/data/staff_group_repository.dart';
 import '../features/tasks/application/task_signal_channel.dart';
 import '../features/whiteboards/data/board_draft_files.dart';
 import '../features/whiteboards/data/quran_text_repository.dart';
@@ -229,6 +231,13 @@ List<Override> _httpOverrides() {
     ),
     groupRepositoryProvider.overrideWithValue(
       HttpGroupRepository(client: client),
+    ),
+    staffGroupRepositoryProvider.overrideWithValue(
+      HttpStaffGroupRepository(
+        client: client,
+        viewerRole: session.role,
+        viewerActorId: session.actorId,
+      ),
     ),
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),

@@ -74,6 +74,8 @@ abstract final class WireMappers {
         Wire.conversationTrialGroup => ConversationKind.studentGroup,
         // PD-35 B6: a department room is a staff GROUP too, titled by the server.
         Wire.conversationDepartmentRoom => ConversationKind.studentGroup,
+        // A staff group is a staff-only GROUP too (several members, no learner); `Conversation.isStaffGroup` tells it apart.
+        Wire.conversationStaffGroup => ConversationKind.studentGroup,
         Wire.conversationDirect => _directKind(members),
         // An unknown type is not a direct conversation this client understands.
         // adminDirect remains the pre-PD-6 default for backward compatibility;
@@ -352,6 +354,7 @@ abstract final class WireMappers {
       memberCount: (json['memberCount'] as num?)?.toInt(),
       isTeacherSupervision: json['type'] == Wire.conversationTeacherSupervision,
       isTrialGroup: json['type'] == Wire.conversationTrialGroup,
+      isStaffGroup: json['type'] == Wire.conversationStaffGroup,
       // Sales sees every teacher's trial group; the server's title (the teacher's name)
       // is what tells them apart, so it is not replaced by "Trial lessons".
       namedByServer: viewerRole == UserRole.sales,
@@ -727,6 +730,7 @@ abstract final class WireMappers {
       canOpenDirect: json['canOpenDirect'] == true,
       avatarUrl: _nonEmpty(json['avatarUrl']),
       verified: json['verified'] == true,
+      isGroupAdmin: json['isGroupAdmin'] == true,
       away: memberAway(json['away']),
     );
   }

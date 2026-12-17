@@ -5645,4 +5645,73 @@ class L10nEn extends L10n {
 
   @override
   String get cardApologyPositionLabel => 'Apology this month';
+
+  @override
+  String get staffGroupNew => 'New group';
+
+  @override
+  String get staffGroupNameLabel => 'Group name';
+
+  @override
+  String get staffGroupNameRequired => 'Enter a group name';
+
+  @override
+  String get staffGroupAddPeople => 'Add people';
+
+  @override
+  String get staffGroupPickerTitle => 'Choose a person';
+
+  @override
+  String get staffGroupTeachersHeading => 'Teachers';
+
+  @override
+  String get staffGroupOtherStaff => 'Other staff';
+
+  @override
+  String get staffGroupCreate => 'Create group';
+
+  @override
+  String get staffGroupNeedMembers => 'Add at least one person';
+
+  @override
+  String get staffGroupCreateFailed =>
+      'The group could not be created. Try again.';
+
+  @override
+  String get staffGroupInfoTitle => 'Group info';
+
+  @override
+  String get staffGroupAdminBadge => 'Group admin';
+
+  @override
+  String get staffGroupRename => 'Rename group';
+
+  @override
+  String get staffGroupRemoveMember => 'Remove from group';
+
+  @override
+  String get staffGroupLeave => 'Leave group';
+
+  @override
+  String get staffGroupLeaveConfirm =>
+      'Leave this group? You will no longer see it in your chats.';
+
+  @override
+  String get staffGroupActionFailed => 'That did not work. Try again.';
+
+  @override
+  String staffGroupMembersHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffGroupRemoveConfirm(String name) {
+    return 'Remove $name from this group?';
+  }
 }

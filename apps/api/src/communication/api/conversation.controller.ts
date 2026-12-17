@@ -1,7 +1,7 @@
 import { StaffToolsService } from '../staff-tools/staff-tools.service';
 import { groupAvatarUrl, signAvatar } from '../profile/avatar-urls';
 import { AvatarService } from '../profile/avatar.service';
-import { Body, Controller, Delete, Inject, Optional, Get, Param, Post, Query, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Inject, Optional, Get, Param, Patch, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
 import { ActorKind } from '../contracts/vocab';
 import { MessageService } from '../messages/message.service';
@@ -152,6 +152,31 @@ export class ConversationController {
   @Get('direct-candidates')
   async directCandidates(@ActorId() actorId: string) {
     return { people: await this.conversations.directCandidatesFor(actorId) };
+  }
+
+  // ---- Staff groups (owner, 2026-12-17). All behind chat.use AND the feature flag, checked in the service. ----
+
+  @Requires('chat.use')
+  @Get('staff-groups/access')
+  async staffGroupsAccess(@ActorId() actorId: string) {
+    return this.conversations.staffGroupsAccess(actorId);
+  }
+
+  @Requires('chat.use')
+  @Get('staff-groups/candidates')
+  async staffGroupCandidates(@ActorId() actorId: string) {
+    return this.conversations.staffGroupCandidates(actorId);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('staff-group')
+  async staffGroup(@ActorId() actorId: string, @Body() body: Record<string, unknown>) {
+    const conv = await this.conversations.createStaffGroup(actorId, body ?? {});
+    return toConversationDto(
+      conv,
+      await this.conversations.membersOf(conv.id, await this.conversations.requireActor(actorId)),
+    );
   }
 
   @Requires('chat.use')
@@ -395,6 +420,35 @@ export class ConversationController {
   private photos(): AvatarService {
     if (!this.avatars) throw new Error('group photos are not wired in this build');
     return this.avatars;
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Patch(':id/title')
+  async renameStaffGroup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { title?: unknown }) {
+    await this.conversations.renameStaffGroup(id, actorId, body?.title);
+    return { ok: true };
+  }
+
+  /** A staff group's members: its admins and the super admin add and remove; the reason is recorded for them. */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/staff-group-members')
+  async setStaffGroupMember(
+    @ActorId() actorId: string,
+    @Param('id') id: string,
+    @Body() body: { action?: unknown; actorId?: unknown; actorKind?: unknown },
+  ) {
+    await this.conversations.setStaffGroupMember(id, actorId, body ?? {});
+    return { ok: true };
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/leave')
+  async leaveStaffGroup(@ActorId() actorId: string, @Param('id') id: string) {
+    await this.conversations.leaveStaffGroup(id, actorId);
+    return { ok: true };
   }
 
   /** Membership mutations are staff-only, and always carry a reason. */

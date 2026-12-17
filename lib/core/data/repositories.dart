@@ -56,10 +56,14 @@ class GroupMember {
     this.away,
     this.actorKind,
     this.verified = false,
+    this.isGroupAdmin = false,
   });
 
   final String id;
   final String displayName;
+
+  /// Staff groups: the member's `isGroupAdmin` (may rename, add and remove). Advisory; the server enforces it.
+  final bool isGroupAdmin;
 
   /// The server's member `verified`: staff or a teacher of the verified academy.
   final bool verified;
