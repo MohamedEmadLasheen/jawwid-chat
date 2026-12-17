@@ -372,7 +372,11 @@ describe('2. visibility -- every actor against every conversation', () => {
     const convs = await g.prisma.conversation.findMany({ where: { organizationId: orgId } });
     for (const p of allStaff()) {
       const actor = await g.conversations.requireActor(p.id);
-      const expected = expectedForStaff(p.id);
+      // A standing backup also reads the FAMILY GROUPS (only those) of every supervisor she has a live link to,
+      // activated or not (owner decision 2026-12-17).
+      const standing = new Set(m.backupLinks.filter((l) => l.backupId === p.id).map((l) => l.primaryId));
+      const standingGroups = m.families.flatMap((f) => f.groups).filter((gr) => standing.has(gr.supervisorId)).map((gr) => gr.conversationId);
+      const expected = new Set([...expectedForStaff(p.id), ...standingGroups]);
       for (const conv of convs) {
         const membership = await g.conversations.membershipOf(conv.id, p.id);
         const allowed = (await g.conversations.canReadResolved(actor, conv, membership)).allowed;
@@ -564,7 +568,11 @@ describe('4a. backup supervisors over HTTP: dormant until activated, and only by
   it('activated: the backup reads and replies (as coverage); deactivated: refused again at once', async () => {
     const amira = m.backups[0];
     const group = nourasGroup();
-    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(403);
+    // Dormant link: she can read Noura's family group (standing access) but not write in it.
+    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(200);
+    expect((await http(amira.subject, 'POST', `/conversations/${group}/messages`, {
+      type: 'text', body: 'not covering yet', clientMessageId: randomUUID(),
+    })).status).toBe(403);
 
     const on = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/activate`, {
       reason: 'Noura on leave',
@@ -585,7 +593,10 @@ describe('4a. backup supervisors over HTTP: dormant until activated, and only by
     const off = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/deactivate`, { reason: 'Noura back' });
     expect([off.status, off.json.status]).toEqual([201, 'deactivated']);
     activeBackups = activeBackups.filter((l) => l.backupId !== amira.id);
-    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(403);
+    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(200);
+    expect((await http(amira.subject, 'POST', `/conversations/${group}/messages`, {
+      type: 'text', body: 'cover is over', clientMessageId: randomUUID(),
+    })).status).toBe(403);
     expect((await listed(amira.id)).size).toBe(0);
   });
 
@@ -790,14 +801,14 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     const members = (who: string, action: 'add' | 'remove', actorId: string) => http(who, 'POST', `/conversations/${group.conversationId}/members`, {
       action, actorId, actorKind: 'teacher', memberRole: 'teacher', reason: 'backup standing access',
     });
-    const other = m.teachers.find((t) => !group.teacherIds.includes(t.id))!;
+    const other = { id: group.teacherIds[0] }; // an anchor teacher of the group: removed, then admitted again
 
     // The backup, no cover: the group screen opens, and add/remove members is reachable.
     const opened = await read(amira.subject);
     expect(opened.status).toBe(200);
     expect(JSON.stringify(opened.json)).toContain(group.conversationId);
-    expect((await members(amira.subject, 'add', other.id)).status).toBe(201);
     expect((await members(amira.subject, 'remove', other.id)).status).toBe(201);
+    expect((await members(amira.subject, 'add', other.id)).status).toBe(201);
 
     // Not her backup: refused (Dalia backs up Mona and Reem, never Salma; Noura is another supervisor).
     for (const who of [m.backups[1].subject, sup(NOURA).subject]) {
