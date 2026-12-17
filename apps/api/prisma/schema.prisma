@@ -286,6 +286,8 @@ model ConversationMember {
   actorId        String       @map("actor_id") @db.Uuid
   memberRole     String       @map("member_role")
   isSilent       Boolean      @default(false) @map("is_silent")
+  /// Staff groups: may rename the group and add or remove members.
+  isGroupAdmin   Boolean      @default(false) @map("is_group_admin")
   addedBy        String?      @map("added_by") @db.Uuid
   joinedAt       DateTime     @default(now()) @map("joined_at") @db.Timestamptz
   leftAt         DateTime?    @map("left_at") @db.Timestamptz

@@ -187,6 +187,8 @@ export interface ConversationMemberDto {
   actorKind: string;
   memberRole: string;
   isSilent: boolean;
+  /** Staff groups only, and only when true. */
+  isGroupAdmin?: true;
 
   /**
    * PD-26: a teacher member who is away today, and the last day they are away
@@ -520,6 +522,8 @@ export interface ResolvedMember {
   actorKind: string;
   memberRole: string;
   isSilent: boolean;
+  /** Staff groups: may rename the group and change its members. */
+  isGroupAdmin?: boolean;
   away?: MemberAwayDto;
   /** '' when the actor no longer resolves. Never an id. */
   displayName: string;
@@ -576,6 +580,7 @@ export function toConversationDto(
       actorKind: m.actorKind,
       memberRole: m.memberRole,
       isSilent: m.isSilent,
+      ...(m.isGroupAdmin ? { isGroupAdmin: true as const } : {}),
       displayName: m.displayName,
       canOpenDirect: m.canOpenDirect,
       avatarUrl: m.avatarUrl ?? null,

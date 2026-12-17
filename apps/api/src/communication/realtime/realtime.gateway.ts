@@ -1147,10 +1147,20 @@ export class RealtimeGateway
             inScope.set(actor.actorId, await this.conversations.staffInScope(actor, conv));
           }
         }
+        // Staff groups: nothing reaches a member who does not have the feature (flag off hides everything).
+        const hiddenFor = new Set<string>();
+        if (conv.type === 'staff_group') {
+          for (const actor of actors) {
+            if (actor && !hiddenFor.has(actor.actorId) && !(await this.authz.staffGroupsEnabled(actor.actorId))) {
+              hiddenFor.add(actor.actorId);
+            }
+          }
+        }
         const allowed = sockets.map((socket, i) => {
           const actor = actors[i];
           return (
             !!actor &&
+            !hiddenFor.has(actor.actorId) &&
             this.authz.canRead(
               actor,
               conv,

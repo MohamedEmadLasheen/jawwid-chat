@@ -19,3 +19,6 @@ export const RELATIONSHIP_SERVICE = Symbol('RelationshipService');
 export const STAFF_SCOPE = Symbol('StaffScope');
 /** PD-30: whether a child's group is locked for payment (chat.learner_access). */
 export const SUBSCRIPTION_LOCK = Symbol('SubscriptionLock');
+
+/** Staff groups: who has the `feature.staff_groups` flag (chat.config). */
+export const STAFF_GROUP_FLAG_TOKEN = Symbol('StaffGroupFlag');
