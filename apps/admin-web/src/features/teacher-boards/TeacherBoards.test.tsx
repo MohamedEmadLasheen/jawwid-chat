@@ -53,6 +53,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
 const detail = (over: Record<string, unknown> = {}) => ({ ...summary(over), teacherId: T1, canEdit: false, pages: [fixture.page] })
 
 beforeEach(() => {
+  vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true') // the boards are hidden unless this is on
   routes = []
   drawn = []
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -99,6 +100,7 @@ beforeEach(() => {
   on('GET', /\/quran\/ayahs\?surah=1&from=1&to=7$/, () => json(fixture.ayahs))
 })
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   tokenStore.clear()
@@ -110,6 +112,15 @@ const manager = makeStaff({ id: 'm-1', name: 'Manager One', role: 'manager', per
 const noKey = makeStaff({ id: 'x-1', name: 'Staff One', role: 'admin', permissions: ['teacher_supervision.view'] })
 
 const writes = () => fetchMock.mock.calls.filter(([, i]) => ((i as RequestInit)?.method ?? 'GET') !== 'GET')
+
+describe('PD-39 boards hidden (flag off)', () => {
+  it('has no Boards tab, and the board addresses go to /teachers', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', '')
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teachers/boards' })
+    await waitFor(() => expect(calls('GET', /\/teacher-boards/)).toHaveLength(0))
+    expect(screen.queryByRole('link', { name: 'Boards' })).not.toBeInTheDocument()
+  })
+})
 
 describe('PD-39 staff board viewer', () => {
   it("lists a teacher's boards, a departed teacher's with the date they are deleted for good", async () => {

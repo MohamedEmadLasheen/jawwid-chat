@@ -39,6 +39,7 @@ import { TeacherAttendancePage } from '@/features/teacher-records/TeacherAttenda
 import { TeacherBoardsPage } from '@/features/teacher-boards/TeacherBoardsPage'
 import { BoardViewerPage } from '@/features/teacher-boards/BoardViewerPage'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { RouteErrorBoundary } from './ErrorBoundary'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
@@ -93,6 +94,11 @@ function AdminConversationsMoved() {
 function CredentialReviewMoved() {
   const { staff } = useSession()
   return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teachers' : '/teachers/files'} search="show=review" />
+}
+
+/** The teachers' boards are unfinished: with VITE_SHOW_UNFINISHED_ADMIN_PAGES off, their addresses go to /teachers. */
+function HiddenUnlessUnfinished({ children }: { children: ReactElement }) {
+  return showUnfinishedAdminPages() ? children : <Navigate to="/teachers" replace />
 }
 
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
@@ -176,8 +182,8 @@ export function AppRoutes() {
         {/* PD-35 B5: escalation cases. They live on the Tasks page's Escalations tab (/cases); the old Teachers tab's link still lands there. */}
         <Route path="/teachers/cases" element={<Navigate to="/cases" replace />} />
         {/* PD-39: the teachers' boards, read only; the server decides each teacher. */}
-        <Route path="/teachers/boards" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><TeacherBoardsPage basePath="/teachers" /></RequirePermission></Area>} />
-        <Route path="/teachers/boards/:boardId" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><BoardViewerPage basePath="/teachers" /></RequirePermission></Area>} />
+        <Route path="/teachers/boards" element={<HiddenUnlessUnfinished><Area area="teachers"><RequirePermission any={BOARD_KEYS}><TeacherBoardsPage basePath="/teachers" /></RequirePermission></Area></HiddenUnlessUnfinished>} />
+        <Route path="/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><Area area="teachers"><RequirePermission any={BOARD_KEYS}><BoardViewerPage basePath="/teachers" /></RequirePermission></Area></HiddenUnlessUnfinished>} />
         <Route path="/cases" element={<Area area="cases"><CasesPage /></Area>} />
         {/* PD-52: Attendance & Complaints, a page of its own (Operations, the Teachers department, and later Sales). */}
         <Route path="/teacher-attendance" element={<Area area="teacher-attendance"><TeacherAttendancePage basePath="/teachers" /></Area>} />
@@ -299,8 +305,8 @@ export function AppRoutes() {
           path="/admin/teachers/supervision"
           element={<SuperAdminOnly><TeacherSupervisionPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
         />
-        <Route path="/admin/teachers/boards" element={<SuperAdminOnly><TeacherBoardsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>} />
-        <Route path="/admin/teachers/boards/:boardId" element={<SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/boards" element={<HiddenUnlessUnfinished><SuperAdminOnly><TeacherBoardsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
+        <Route path="/admin/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
         <Route
           path="/admin/teachers/:teacherId"
           element={<SuperAdminOnly><TeacherFilePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
