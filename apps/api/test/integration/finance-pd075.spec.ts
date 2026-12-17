@@ -373,7 +373,7 @@ describe('H. money lines', () => {
   it('there are 25 lines in Arabic and English, every one in a department; the owner renames and adds, and nothing is deleted', async () => {
     const o = await finance.overview(ownerId);
     expect(o.moneyLines.length).toBeGreaterThanOrEqual(25);
-    expect(o.departments.map((d) => d.key)).toEqual(['sales', 'operations', 'teaching', 'supervision', 'quality', 'general']);
+    expect(o.departments.map((d) => d.key)).toEqual(['sales', 'operations', 'teaching', 'supervision', 'quality', 'general', 'marketing']);
     expect(o.moneyLines.every((l) => l.nameAr && l.nameEn && l.departmentKey)).toBe(true);
     await finance.updateMoneyLine(ownerId, 'software', { nameEn: 'Software & tools', departmentKey: 'operations' });
     const key = `legal_${Date.now()}`;

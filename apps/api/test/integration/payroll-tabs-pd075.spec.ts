@@ -298,7 +298,7 @@ describe('G. un-approve', () => {
     expect(await codeOf(unapprove(salesMgr, id))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
     expect(await codeOf(unapprove(opsMgr, id))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
     expect(await codeOf(unapprove(ownerId, id, ''))).toBe(CommErrorCode.FINANCE_INVALID);
-    expect(await codeOf(unapprove(ownerId, id, undefined))).toBe(CommErrorCode.FINANCE_INVALID);
+    expect(await codeOf(unapprove(ownerId, id, null))).toBe(CommErrorCode.FINANCE_INVALID);
     const entered = await add(salesMgr, 'sales', { staffId: (await member('sales', 'sales_two')) });
     expect(await codeOf(unapprove(ownerId, entered.id))).toBe(CommErrorCode.FINANCE_CLOSED);
   });
@@ -306,7 +306,7 @@ describe('G. un-approve', () => {
   it('the row goes back to entered, who/when/why is kept, and it can be fixed and approved again', async () => {
     const id = await approvedRow();
     const r = await unapprove(ownerId, id, 'typo in the amount');
-    expect(r).toMatchObject({ status: 'entered', canEdit: false, canApprove: true, canUnapprove: false });
+    expect(r).toMatchObject({ status: 'entered', canEdit: true, canApprove: true, canUnapprove: false });
     expect(r.unapprovals).toHaveLength(1);
     expect(r.unapprovals[0]).toMatchObject({ byName: 'owner_pay', reason: 'typo in the amount' });
     // the manager who entered it can fix it again, then the owner approves it
