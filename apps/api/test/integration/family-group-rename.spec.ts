@@ -38,11 +38,11 @@ beforeEach(async () => {
 describe('renaming a family group', () => {
   it('the children\'s supervisor renames it; the audit log says from -> to; an unchanged name writes nothing', async () => {
     const was = await titleOf();
-    await g.conversations.renameGroup(groupId, s.ownerId, '  أسرة سلمى — المعلمة زينب  ');
-    expect(await titleOf()).toBe('أسرة سلمى — المعلمة زينب');
+    await g.conversations.renameGroup(groupId, s.ownerId, '  أسرة سلمى — المعلمة سارة  ');
+    expect(await titleOf()).toBe('أسرة سلمى — المعلمة سارة');
     expect(await g.prisma.auditLog.findFirstOrThrow({ where: { action: 'family_group.renamed', entityId: groupId } }))
-      .toMatchObject({ actorId: s.ownerId, before: { title: was }, after: { title: 'أسرة سلمى — المعلمة زينب' } });
-    await g.conversations.renameGroup(groupId, s.ownerId, 'أسرة سلمى — المعلمة زينب');
+      .toMatchObject({ actorId: s.ownerId, before: { title: was }, after: { title: 'أسرة سلمى — المعلمة سارة' } });
+    await g.conversations.renameGroup(groupId, s.ownerId, 'أسرة سلمى — المعلمة سارة');
     expect(await g.prisma.auditLog.count({ where: { action: 'family_group.renamed', entityId: groupId } })).toBe(1);
   });
 
