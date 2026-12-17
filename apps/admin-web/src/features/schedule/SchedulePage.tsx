@@ -293,7 +293,7 @@ export function SchedulePage() {
                 <ScrollBox narrow={narrow} busy={active.isFetching} sideways={state.view === 'day'} watch={win.data}>
                   {teachers && teachers.length > 0 && narrow && (
                     <>
-                      {state.view === 'week' && win.data && <PhoneWeek data={win.data} today={today} onLesson={setLesson} />}
+                      {state.view === 'week' && win.data && <PhoneWeek data={win.data} findings={findings} today={today} onLesson={setLesson} />}
                       {!month && state.view !== 'week' && win.data && <AgendaView data={win.data} findings={findings} now={now} onLesson={setLesson} />}
                       {month && summary.data && <MonthAgenda data={summary.data} onOpenDay={(d) => openDay(d)} />}
                     </>
