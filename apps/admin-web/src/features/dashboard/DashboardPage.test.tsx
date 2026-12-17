@@ -63,23 +63,23 @@ afterEach(() => {
 })
 
 const open = (staff = MANAGER, locale: 'en' | 'ar' = 'en') =>
-  renderWithProviders(<AppRoutes />, { staff, route: '/dashboard', locale })
+  renderWithProviders(<AppRoutes />, { staff, route: '/today', locale })
 
 describe('the manager Dashboard', () => {
   it('shows each tile as a count that links to the page resolving it', async () => {
     open()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
 
     const waiting = await screen.findByRole('link', { name: /Chats waiting for our reply/ })
     expect(waiting).toHaveAttribute('href', '/chat?view=waiting')
     expect(within(waiting).getByText('4')).toBeInTheDocument()
     expect(within(waiting).getByText(/^Oldest /)).toBeInTheDocument()
 
-    expect(screen.getByRole('link', { name: /Cases assigned to me/ })).toHaveAttribute('href', '/cases?tab=mine')
+    expect(screen.getByRole('link', { name: /Cases assigned to me/ })).toHaveAttribute('href', '/today?tab=cases&view=mine')
     const department = screen.getByRole('link', { name: /Open cases in the department/ })
-    expect(department).toHaveAttribute('href', '/cases?tab=department')
+    expect(department).toHaveAttribute('href', '/today?tab=cases&view=department')
     expect(within(department).getByText('3')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Cases past their due date/ })).toHaveAttribute('href', '/cases?tab=department')
+    expect(screen.getByRole('link', { name: /Cases past their due date/ })).toHaveAttribute('href', '/today?tab=cases&view=department')
   })
 
   it('marks a backlog that is waiting, and never an empty one', async () => {
@@ -96,7 +96,7 @@ describe('the manager Dashboard', () => {
     const mine = await screen.findByRole('link', { name: /Cases assigned to me/ })
     expect(screen.queryByRole('link', { name: /Open cases in the department/ })).not.toBeInTheDocument()
     // Without the department tab, overdue cases are the caller's own.
-    expect(screen.getByRole('link', { name: /Cases past their due date/ })).toHaveAttribute('href', '/cases?tab=mine')
+    expect(screen.getByRole('link', { name: /Cases past their due date/ })).toHaveAttribute('href', '/today?tab=cases&view=mine')
     expect(within(mine).getByText('2')).toBeInTheDocument()
   })
 
@@ -171,13 +171,14 @@ describe('the manager Dashboard', () => {
         ],
       })
     open()
-    expect(await screen.findByRole('link', { name: /Open tasks \(mine\)/ })).toHaveAttribute('href', '/tasks')
-    expect(screen.getByRole('link', { name: /Overdue tasks \(mine\)/ })).toHaveAttribute('href', '/tasks?overdue=true')
-    expect(screen.getByRole('link', { name: /High-level tasks \(mine\)/ })).toHaveAttribute('href', '/tasks?level=high')
-    expect(screen.getByRole('link', { name: /Financial tasks \(mine\)/ })).toHaveAttribute('href', '/tasks?category=financial')
-    expect(screen.getByRole('link', { name: /Overdue tasks \(my team\)/ })).toHaveAttribute('href', '/tasks?tab=team&overdue=true')
-    expect(screen.getByRole('link', { name: /waiting for my decision/ })).toHaveAttribute('href', '/tasks?tab=decisions')
-    expect(screen.getByRole('link', { name: /assignee left/ })).toHaveAttribute('href', '/tasks?tab=team&gone=true')
+    expect(await screen.findByRole('link', { name: /Open tasks \(mine\)/ })).toHaveAttribute('href', '/today?tab=mine')
+    // My overdue tasks are the first group of the Mine tab itself: no second tile for them.
+    expect(screen.queryByRole('link', { name: /Overdue tasks \(mine\)/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /High-level tasks \(mine\)/ })).toHaveAttribute('href', '/today?tab=mine&level=high')
+    expect(screen.getByRole('link', { name: /Financial tasks \(mine\)/ })).toHaveAttribute('href', '/today?tab=mine&category=financial')
+    expect(screen.getByRole('link', { name: /Overdue tasks \(my team\)/ })).toHaveAttribute('href', '/today?tab=team&overdue=true')
+    expect(screen.getByRole('link', { name: /waiting for my decision/ })).toHaveAttribute('href', '/today?tab=decisions')
+    expect(screen.getByRole('link', { name: /assignee left/ })).toHaveAttribute('href', '/today?tab=team&gone=true')
   })
 
   it('shows the Lessons section: today by outcome, and the outcome queue where the server sends it (PR-3)', async () => {
@@ -321,22 +322,20 @@ describe('the manager Dashboard', () => {
 
   it('is Arabic first: Arabic labels and digits, right to left', async () => {
     open(MANAGER, 'ar')
-    expect(await screen.findByRole('heading', { level: 1, name: 'لوحة المتابعة' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'اليوم' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('rtl')
     const waiting = await screen.findByRole('link', { name: /محادثات تنتظر ردّنا/ })
     expect(within(waiting).getByText('4')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /حالات تجاوزت موعدها/ })).toBeInTheDocument()
   })
 
-  it("the super admin's /dashboard is the Admin Portal's Dashboard: the same sections, above the inventory (PR-8)", async () => {
-    routes['/admin/overview'] = () => json({ error: { code: 'NOT_FOUND', message: 'not here' } }, 404)
+  it("the super admin has the same sections as a strip on the Today page, and /dashboard lands there (PR-8)", async () => {
     open(makeStaff({ id: 'staff_root', role: 'super_admin', permissions: ['chat.use', 'cases.view'] }))
-    // One Dashboard per person (Q7): the Admin Portal's, which asks for its inventory too.
     const waiting = await screen.findByRole('link', { name: /Chats waiting for our reply/ })
     expect(waiting).toHaveAttribute('href', '/chat?view=waiting')
-    await waitFor(() => expect(requested()).toContain('/admin/overview'))
-    const nav = screen.getByRole('navigation')
-    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    // The academy overview (the inventory) is its own page, one click away, and is not asked for here.
+    expect(screen.getByRole('link', { name: 'Academy overview' })).toHaveAttribute('href', '/admin/dashboard')
+    expect(requested()).not.toContain('/admin/overview')
   })
 
   for (const role of ['manager', 'super_admin'] as StaffRole[]) {

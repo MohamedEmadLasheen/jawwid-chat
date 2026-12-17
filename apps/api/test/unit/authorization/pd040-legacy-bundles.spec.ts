@@ -74,8 +74,14 @@ function rules(): Record<string, Rule> {
   const role = (a: Account, kind: string): OperationsDepartmentRole => (a.placement.kind === kind ? a.placement.position : null);
   const billing = (a: Account) => decideBillingAccess(a.actor, role(a, 'operations'), role(a, 'sales'));
   const pd012 = (a: Account) => decidePd012StaffAccess(a.actor, role(a, 'teachers'));
+  // Owner 2026-12-17: Operations and Sales read the list and the file (without pay), add a teacher and excuse.
+  const recordsRole = (a: Account) => (a.placement.kind === 'operations' || a.placement.kind === 'sales' ? a.placement.position : null);
   const file = (a: Account) =>
-    decideTeacherFileAccess(a.actor, { organizationId: a.actor.organizationId!, teachersDepartmentRole: role(a, 'teachers') });
+    decideTeacherFileAccess(a.actor, {
+      organizationId: a.actor.organizationId!,
+      teachersDepartmentRole: role(a, 'teachers'),
+      recordsDepartmentRole: recordsRole(a),
+    });
   const standing = (a: Account) => ({ operations: role(a, 'operations'), teachers: role(a, 'teachers'), sales: role(a, 'sales') });
   const acts = (a: Account) => [
     ...accountAdminActs(a.actor, standing(a), 'family'),
@@ -83,7 +89,7 @@ function rules(): Record<string, Rule> {
   ];
   const profile = (a: Account) => profilePermissionsFor(a.actor.staffRole);
   // PD-43: adding and offboarding teachers.
-  const onboarding = (a: Account) => decideTeacherOnboarding(a.actor, role(a, 'teachers'));
+  const onboarding = (a: Account) => decideTeacherOnboarding(a.actor, role(a, 'teachers'), recordsRole(a));
   const supervises: Rule = (a) => pd012(a).canSupervise;
   const writesSupervision: Rule = (a) => file(a).canWriteSupervision;
   const readsMoney: Rule = (a) => billing(a).scope !== null;
@@ -136,7 +142,8 @@ function rules(): Record<string, Rule> {
     'teacher_grants.record': (a) => recordsOnPage(a) || sales(a),
     'supervision.chats': supervises,
     'leave.allowance': (a) => pd012(a).canSetAllowance,
-    'teacher_files.view': (a) => file(a).canView,
+    'teacher_files.view': (a) => file(a).canView || file(a).recordsReader,
+    'teacher_attendance.excuse': (a) => a.actor.staffRole === StaffRole.SUPER_ADMIN || file(a).recordsReader,
     'teacher_files.edit': (a) => file(a).canEditPersonal,
     'teacher_files.supervise': writesSupervision,
     'teacher_files.evaluate': writesSupervision,

@@ -15,6 +15,7 @@ export const S = {
   tabCertificates: { en: 'Certificates', ar: 'الشهادات' },
   tabLeave: { en: 'Leave requests', ar: 'طلبات الإجازة' },
   tabDiscipline: { en: 'Discipline', ar: 'الانضباط' },
+  tabStatistics: { en: 'Statistics', ar: 'الإحصائيات' },
   tabSupervision: { en: 'Supervision', ar: 'الإشراف' },
   tabBoards: { en: 'Boards', ar: 'السبورات' },
   sections: { en: 'Teachers department', ar: 'قسم المعلمين' },

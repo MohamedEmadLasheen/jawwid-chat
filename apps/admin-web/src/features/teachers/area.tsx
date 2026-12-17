@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { holdsAny } from '@/core/permissions/capabilities'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { useLessonAccess } from './hooks'
 import type { Pair } from './copy'
@@ -58,15 +59,18 @@ export function TeachersAreaTabs({ base = TEACHERS_AREA_BASE }: { base?: string 
   // PD-26 amendment: Operations is offered the Supervision page and nothing else of the
   // Teachers area. Until the server answers, the tabs stay as they were.
   const pageOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.supervisionPage === true
-  const held = TEACHERS_TABS.filter((t) => !t.anyOf || holdsAny(staff, t.anyOf))
+  const held = TEACHERS_TABS.filter((t) => (t.key !== 'boards' || showUnfinishedAdminPages()) && (!t.anyOf || holdsAny(staff, t.anyOf)))
   const tabs = pageOnly ? held.filter((t) => t.key === 'supervision') : held
+  // Owner 2026-12-17: Operations and Sales (not the Teachers department) are offered the Teacher files tab and nothing else here.
+  const filesOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.teacherFiles === true
+  const shown = filesOnly ? held.filter((t) => t.key === 'files') : tabs
   return (
     <nav
       className="ts-tabs"
       aria-label={locale === 'ar' ? 'المعلمون' : 'Teachers'}
       ref={(el) => el?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })}
     >
-      {tabs.map((tab) => (
+      {shown.map((tab) => (
         <NavLink
           key={tab.key}
           to={teachersTabPath(tab, base)}

@@ -4,7 +4,7 @@ import { useSession } from '@/core/auth/SessionProvider'
 import { holdsAny } from '@/core/permissions/capabilities'
 import { ApiError } from '@/core/api/errors'
 import { Badge, type Tone } from '@/shared/components/Badge'
-import { PageHeader, type MastFigure } from '@/shared/components/PageHeader'
+import { MastFigures, PageHeader, type MastFigure } from '@/shared/components/PageHeader'
 import { RequestQueue } from '@/shared/components/RequestQueue'
 import { RowActions } from '@/shared/components/RowActions'
 import { QueryBoundary } from '@/shared/components/States'
@@ -32,7 +32,7 @@ const ACT_KEYS = ['moderation.act'] as const
  * resolve or an attachment means "not available to you", so the row is
  * dropped, the detail closed, and a calm notice shown.
  */
-export function ReportsPage() {
+export function ReportsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const tx = useCopy()
   const { locale, dateTime, number } = useI18n()
   const { staff } = useSession()
@@ -68,9 +68,10 @@ export function ReportsPage() {
     : []
 
   return (
-    <div className="page">
-      <div className="page__inner">
-      <PageHeader title={tx(MOD.title)} subtitle={tx(MOD.subtitle)} figures={figures} />
+    <div className={embedded ? 'mod-embedded' : 'page'}>
+      <div className={embedded ? undefined : 'page__inner'}>
+      {/* A tab of Attendance & complaints: the page's own header stays, so only the counts (also the filters) show here. */}
+      {embedded ? figures.length > 0 && <MastFigures figures={figures} /> : <PageHeader title={tx(MOD.title)} subtitle={tx(MOD.subtitle)} figures={figures} />}
       <RequestQueue
         label={tx(MOD.detailTitle)}
         detail={openId ? { id: openId, title: tx(MOD.detailTitle), body: <ReportDetailBody id={openId} canAct={canAct} onClose={() => setOpenId(null)} onGone={gone} />, onClose: () => setOpenId(null) } : null}

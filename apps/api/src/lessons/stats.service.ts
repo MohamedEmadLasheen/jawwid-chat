@@ -76,6 +76,8 @@ export class StatsService {
       // PD-26 amendment: the Teacher Supervision page -- the Teachers department, the
       // super admin, and an Operations supervisor (for the teachers of their families).
       supervisionPage: staff && (await this.lessons.teacherScope.pageBasis(actor)) !== null,
+      // Owner 2026-12-17: the Teacher files tab -- the Teachers department, the super admin, Operations and Sales (without pay).
+      teacherFiles: lessonManager || (staff && (await this.lessons.teacherScope.recordsClerk(actor))),
     };
   }
 

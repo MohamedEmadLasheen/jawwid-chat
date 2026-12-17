@@ -84,7 +84,7 @@ export function sourceLink(t: Pick<TaskSummary, 'source' | 'titleParams'>): stri
   const learner = typeof t.titleParams?.learnerId === 'string' ? t.titleParams.learnerId : null
   switch (t.source.type) {
     case 'case':
-      return `/cases?case=${encodeURIComponent(t.source.id)}`
+      return `/today?tab=cases&case=${encodeURIComponent(t.source.id)}`
     case 'leave_decision':
       return '/teachers/leave'
     case 'violation_decision':

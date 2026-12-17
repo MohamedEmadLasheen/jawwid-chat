@@ -77,14 +77,15 @@ function useDaysWords() {
  * A queue and an inspector, as Tasks is: grouped by where each case stands (past
  * its due day first), the open case beside the list with its one action at the foot.
  */
-export function CasesPage({ header }: { header?: React.ReactNode }) {
+export function CasesPage({ header, embedded = false }: { header?: React.ReactNode; embedded?: boolean }) {
   const tx = useCopy()
   const { number } = useI18n()
   const { staff } = useSession()
   // A case card in a department room links here as /cases?case=<id>; a
   // Dashboard tile (PD-44) as /cases?tab=<tab>.
   const [params] = useSearchParams()
-  const asked = params.get('tab')
+  // Inside the Today page its own tab is `tab`, so the list's Mine/Department choice is `view` there.
+  const asked = params.get(embedded ? 'view' : 'tab')
   const [tab, setTab] = useState<CaseTab>(TABS.includes(asked as CaseTab) ? (asked as CaseTab) : 'mine')
   const [closed, setClosed] = useState(false)
   const [openId, setOpenId] = useState<string | null>(params.get('case'))
@@ -101,10 +102,10 @@ export function CasesPage({ header }: { header?: React.ReactNode }) {
   const strip = header ?? (holdsAny(staff, CASES_ACCESS_KEYS) ? <TasksAreaTabs /> : undefined)
 
   return (
-    <div className="page cases">
-      <div className="page__inner">
+    <div className={embedded ? 'cases cases--embedded' : 'page cases'}>
+      <div className={embedded ? undefined : 'page__inner'}>
         {/* No figure strip: the groups below are the counts, past due first. */}
-        <PageHeader title={tx(C.title)} tabs={strip} />
+        {!embedded && <PageHeader title={tx(C.title)} tabs={strip} />}
         <div className={openId ? 'tq tq--open' : 'tq'}>
           <div className="sheet tq__sheet">
             <div className="sheet-bar cases__bar">

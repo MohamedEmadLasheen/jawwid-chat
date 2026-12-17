@@ -184,10 +184,10 @@ describe('1. POST /teachers', () => {
     expect(row!.n).toBe(0);
   });
 
-  it('nobody outside the Teachers department adds a teacher', async () => {
-    for (const who of [m.supervisors[0]!, m.operationsManager, m.salesManager]) {
-      const r = await add(who.subject, { email: email('e') });
-      expect([who.subject, r.status, r.code]).toEqual([who.subject, 403, 'COMM.TEACHER_ONBOARDING_DENIED']);
+  it('Operations and Sales add a teacher (owner 2026-12-17); a plain teacher does not', async () => {
+    for (const [i, who] of [m.supervisors[0]!, m.operationsManager, m.salesManager].entries()) {
+      const r = await add(who.subject, { email: email(`clerk-${i}`) });
+      expect([who.subject, r.status]).toEqual([who.subject, 201]);
     }
     expect((await add(m.teachers[0]!.subject, { email: email('f') })).status).toBe(403);
   });

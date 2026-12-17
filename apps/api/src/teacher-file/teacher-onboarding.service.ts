@@ -149,7 +149,7 @@ export class TeacherOnboardingService {
   }
 
   async giveSignIn(actorId: string, teacherId: string, body: Record<string, unknown>) {
-    const { actor, onboarding } = await this.files.onboardingGate(actorId);
+    const { actor, onboarding } = await this.files.onboardingGate(actorId, (o) => o.canManageSignIn);
     const notFound = new CommError(CommErrorCode.TEACHER_FILE_NOT_FOUND, 'teacher not found');
     if (!isUuid(teacherId)) throw notFound;
     const email = requireEmail(body.email);
@@ -201,7 +201,7 @@ export class TeacherOnboardingService {
    * session ends; the teacher signs in again with the new address.
    */
   async changeSignIn(actorId: string, teacherId: string, body: Record<string, unknown>) {
-    const { actor, onboarding } = await this.files.onboardingGate(actorId);
+    const { actor, onboarding } = await this.files.onboardingGate(actorId, (o) => o.canManageSignIn);
     const notFound = new CommError(CommErrorCode.TEACHER_FILE_NOT_FOUND, 'teacher not found');
     if (!isUuid(teacherId)) throw notFound;
     const email = requireEmail(body.email);
@@ -261,7 +261,7 @@ export class TeacherOnboardingService {
   }
 
   async reissue(actorId: string, teacherId: string, body: Record<string, unknown>) {
-    const { actor, onboarding } = await this.files.onboardingGate(actorId);
+    const { actor, onboarding } = await this.files.onboardingGate(actorId, (o) => o.canManageSignIn);
     const notFound = new CommError(CommErrorCode.TEACHER_FILE_NOT_FOUND, 'teacher not found');
     if (!isUuid(teacherId)) throw notFound;
     const teacher = await this.prisma.teacher.findFirst({

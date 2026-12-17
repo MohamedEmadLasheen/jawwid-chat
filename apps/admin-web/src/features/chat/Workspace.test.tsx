@@ -828,7 +828,7 @@ describe('reference cards in the thread', () => {
     stubApi([room], { '/conversations/c1/messages': { messages: [card], nextBefore: null } })
     renderChat('/chat/c1')
     const link = await screen.findByRole('link', { name: 'Open in Escalations' })
-    expect(link).toHaveAttribute('href', '/cases?case=case-7')
+    expect(link).toHaveAttribute('href', '/today?tab=cases&case=case-7')
     const row = link.closest('li') as HTMLElement
     expect(row).toHaveClass('cw-msg--card')
     expect(row).not.toHaveClass('bubble-row--system')

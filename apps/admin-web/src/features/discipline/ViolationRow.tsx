@@ -78,7 +78,7 @@ export function ViolationRow({ v, onDecide, extra }: { v: Violation; onDecide?: 
             {v.suggestedDecision && <span className="dc-muted">{tx(D.suggested, { d: tx(DECISION_LABEL[v.suggestedDecision]) })}</span>}
             {onDecide && (
               <button type="button" className="btn btn--sm" onClick={onDecide}>
-                {tx(D.decide)}
+                {tx(v.suggestedDecision === null ? D.excuse : D.decide)}
               </button>
             )}
           </div>

@@ -15,7 +15,7 @@ import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
-import { TasksPage } from '@/features/tasks/TasksPage'
+import { ToToday } from '@/features/today/redirects'
 
 /**
  * One route, `/admin/:section`, for every Admin Portal section. The four built
@@ -70,7 +70,7 @@ export function AdminSectionPage() {
     case 'calls':
       return <CallsPage />
     case 'tasks':
-      return <AdminTasks section={section} />
+      return <ToToday from="tasks" />
     case 'settings':
       return <Navigate to={FINANCE_SETTINGS_PATH} replace />
     default:
@@ -88,12 +88,6 @@ function AdminParents({ section }: { section: NonNullable<ReturnType<typeof find
 function AdminPayments({ section }: { section: NonNullable<ReturnType<typeof findAdminSection>> }) {
   const eyebrow = useEyebrow(section)
   return <PaymentsPage eyebrow={eyebrow} />
-}
-
-/** PD-47: the Tasks page, with the super admin's All and Decisions tabs. */
-function AdminTasks({ section }: { section: NonNullable<ReturnType<typeof findAdminSection>> }) {
-  const eyebrow = useEyebrow(section)
-  return <TasksPage eyebrow={eyebrow} />
 }
 
 function AdminInstalments({ section }: { section: NonNullable<ReturnType<typeof findAdminSection>> }) {

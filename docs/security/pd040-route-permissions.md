@@ -209,7 +209,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/dashboard/teachers` | teacher_supervision.view | teacher_profiles.review | `dashboard/dashboard.controller.ts#DashboardController.teachersSection` |
 | POST | `/api/v1/discipline/complaints/:id/uphold` | teacher_supervision.record | teacher_attendance.decide | `discipline/discipline.controller.ts#DisciplineController.uphold` |
 | GET | `/api/v1/discipline/violations` | teacher_supervision.view | teacher_attendance.view | `discipline/discipline.controller.ts#DisciplineController.list` |
-| POST | `/api/v1/discipline/violations/:id/decide` | teacher_supervision.record | teacher_attendance.decide | `discipline/discipline.controller.ts#DisciplineController.decide` |
+| POST | `/api/v1/discipline/violations/:id/decide` | teacher_supervision.record | teacher_attendance.decide | teacher_attendance.excuse | `discipline/discipline.controller.ts#DisciplineController.decide` |
 | GET | `/api/v1/evaluation-criteria` | teacher_files.view | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.criteria` |
 | POST | `/api/v1/evaluation-criteria` | teacher_files.edit | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.addCriterion` |
 | POST | `/api/v1/evaluation-criteria/:id` | teacher_files.edit | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.updateCriterion` |

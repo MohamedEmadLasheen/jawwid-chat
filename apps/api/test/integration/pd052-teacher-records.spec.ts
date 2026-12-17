@@ -121,7 +121,8 @@ describe('PD-52 PR-1: the keys', () => {
   it('1. the catalogue holds the five keys, held by exactly the accounts that hold the PD-26 page keys', async () => {
     const rows = await g.prisma.$queryRaw<Array<{ key: string }>>`
       SELECT key FROM chat.permission WHERE key LIKE 'teacher\_attendance.%' OR key LIKE 'teacher\_grants.%' ORDER BY key`;
-    expect(rows.map((r) => r.key)).toEqual(NEW_KEYS);
+    // Owner 2026-12-17 adds teacher_attendance.excuse (Operations and Sales excuse a lateness or an absence).
+    expect(rows.map((r) => r.key)).toEqual([...NEW_KEYS, 'teacher_attendance.excuse'].sort());
 
     for (const who of [s.ownerId, s.managerId, tsupId, superId]) {
       const keys = await keysOf(who);
@@ -174,14 +175,15 @@ describe('PD-52 PR-1: the keys', () => {
       grants: { view: true, record: true },
       leaveBalance: false,
       amounts: false,
-      opensFile: false,
+      // Owner 2026-12-17: Operations opens the teacher's file, without pay.
+      opensFile: true,
     });
     const teachers = await records.access(tsupId);
     expect(teachers).toMatchObject({ basis: 'teachers', attendance: { view: true, decide: true }, grants: { view: true }, leaveBalance: true, opensFile: true });
     expect((await records.access(superId)).amounts).toBe(true);
     expect(await records.access(looseId)).toMatchObject({ basis: null, attendance: { view: false }, grants: { view: false } });
     // PD-52 PR-5: Sales records, never decides.
-    expect(await records.access(salesId)).toMatchObject({ basis: 'sales', attendance: { view: true, record: true, decide: false }, grants: { view: true, record: true } });
+    expect(await records.access(salesId)).toMatchObject({ basis: 'sales', attendance: { view: true, record: true, decide: false, excuse: true }, grants: { view: true, record: true }, opensFile: true });
   });
 });
 
@@ -287,8 +289,8 @@ describe('PD-52 PR-2: testimonials, corrections and links', () => {
     expect((await records.testimonials(s.otherAdminId, {})).testimonials.map((t) => t.id)).toEqual([mine.id]);
     expect((await records.testimonials(s.ownerId, {})).testimonials).toEqual([]);
     expect((await records.testimonials(tsupId, {})).testimonials.map((t) => [t.id, t.familyId])).toEqual([[mine.id, familyY]]);
-    // A teacher outside the caller's scope is not found (PD-35).
-    expect(await code(records.testimonials(s.otherAdminId, { teacher: s.unrelatedTeacherId }))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
+    // Owner 2026-12-17: Operations sees every teacher; a teacher outside her families has none of her rows.
+    expect((await records.testimonials(s.otherAdminId, { teacher: s.unrelatedTeacherId })).testimonials).toEqual([]);
   });
 
   it('7. a void hides a record once; never a parent\'s own complaint or a resolved one; the table stays append-only', async () => {
@@ -352,8 +354,9 @@ describe('PD-52 PR-2: testimonials, corrections and links', () => {
     const whole = await records.summary(tsupId, s.teacherId);
     expect(whole).toMatchObject({ teacher: { id: s.teacherId }, openComplaints: 2, testimonials: 2, grants: 0, opensFile: true, ladder: { counted: 0, nextStep: 'warning' } });
     const ops = await records.summary(s.otherAdminId, s.teacherId);
-    expect(ops).toMatchObject({ openComplaints: 1, testimonials: 0, opensFile: false });
-    expect(await code(records.summary(s.otherAdminId, s.unrelatedTeacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
+    expect(ops).toMatchObject({ openComplaints: 1, testimonials: 0, opensFile: true });
+    // Owner 2026-12-17: every teacher is readable by Operations; with none of her rows, and no ladder.
+    expect(await records.summary(s.otherAdminId, s.unrelatedTeacherId)).toMatchObject({ openComplaints: 0, testimonials: 0, ladder: null });
 
     // PD-52 PR-4: the student picker -- the teacher's students, narrowed for Operations.
     expect((await records.students(tsupId, s.teacherId)).students.map((x) => x.id).sort()).toEqual([s.learnerId, learnerY].sort());
@@ -362,8 +365,9 @@ describe('PD-52 PR-2: testimonials, corrections and links', () => {
     // Review of #377: who may not ask, and which teachers are not found.
     expect(await code(records.students(looseId, s.teacherId))).toBe('COMM.TEACHER_FILE_DENIED:403');
     // PD-52 PR-5: Sales has a basis; owning no family here, the teacher is outside its rows.
-    expect(await code(records.students(salesId, s.teacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
-    expect(await code(records.students(s.ownerId, s.unrelatedTeacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
+    // Owner 2026-12-17: every teacher is found by Operations and Sales; owning/supervising none of her students, the picker is empty.
+    expect((await records.students(salesId, s.teacherId)).students).toEqual([]);
+    expect((await records.students(s.ownerId, s.unrelatedTeacherId)).students).toEqual([]);
     const elsewhere = randomUUID();
     const foreignTeacher = randomUUID();
     await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ($1::uuid, $2, 'Elsewhere academy')`, elsewhere, `pd52-${elsewhere.slice(0, 8)}`);

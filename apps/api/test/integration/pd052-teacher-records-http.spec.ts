@@ -64,7 +64,7 @@ async function call(token: string, method: string, path: string, body?: unknown)
 
 const NOTHING = {
   basis: null,
-  attendance: { view: false, record: false, decide: false },
+  attendance: { view: false, record: false, decide: false, excuse: false },
   grants: { view: false, record: false },
   leaveBalance: false,
   amounts: false,
@@ -159,7 +159,7 @@ describe('PD-52 over HTTP', () => {
       expect({ subject, status: r.status, json: r.json }).toEqual({ subject, status: 200, json: NOTHING });
     }
     const sales = await call(await login(m.salesManager.subject), 'GET', '/teacher-records/access');
-    expect(sales.json).toEqual({ ...NOTHING, basis: 'sales', attendance: { view: true, record: true, decide: false }, grants: { view: true, record: true } });
+    expect(sales.json).toEqual({ ...NOTHING, basis: 'sales', attendance: { view: true, record: true, decide: false, excuse: true }, grants: { view: true, record: true }, opensFile: true });
     const owner = await call(await login(m.superAdmin.subject), 'GET', '/teacher-records/access');
     expect(owner.json).toMatchObject({ basis: 'super_admin', attendance: { decide: true }, grants: { record: true } });
   });

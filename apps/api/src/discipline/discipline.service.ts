@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma, TeacherViolation } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
@@ -6,7 +6,8 @@ import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
-import { pageRowVisible, scopeCovers, type PageScope } from '../platform/teacher-scope';
+import { ALL_TEACHERS, pageRowVisible, scopeCovers, type PageScope } from '../platform/teacher-scope';
+import { PermissionService } from '../platform/permissions/permission.service';
 import { complaintAbout, familiesOfComplaints } from '../teacher-file/complaint-family';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { OutboxService } from '../communication/outbox/outbox.service';
@@ -71,6 +72,7 @@ const KIND_FILTERS = {
 @Injectable()
 export class DisciplineService {
   private readonly logger = new Logger(DisciplineService.name);
+  private readonly permissions: PermissionService;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -82,7 +84,10 @@ export class DisciplineService {
     private readonly config: AppConfigService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly trials: TrialService,
-  ) {}
+    @Optional() permissions?: PermissionService,
+  ) {
+    this.permissions = permissions ?? new PermissionService(prisma);
+  }
 
   // ------------------------------------------------------------------
   // Reading
@@ -105,17 +110,27 @@ export class DisciplineService {
     if (query.teacherId !== undefined && !isUuid(query.teacherId)) throw invalid('teacherId: a uuid');
     if (query.kind !== undefined && !(query.kind in KIND_FILTERS)) throw invalid(`kind: ${Object.keys(KIND_FILTERS).join(' | ')}`);
 
-    if (sales) {
-      if (query.kind !== undefined && query.kind !== 'late') return { violations: [] };
-      const { rows } = await this.listed(actor, sales.page, { ...query, state, kind: 'late' });
-      const about = await this.supervision.teacherScope.lessonsAbout(rows.map((r) => r.lessonId).filter((x): x is string => !!x));
-      const trials = rows.filter((r) => r.lessonId && about.get(r.lessonId)?.prospectId);
-      return { violations: (await this.dtos(trials)).map(forSales) };
-    }
+    // Owner 2026-12-17: Operations and Sales (the clerks) also see every teacher's open and excused
+    // lateness and absences -- what they may record and excuse -- and never a ladder step or a decision
+    // that is a deduction or a suspension (forClerk). Their own teachers' rows stay whole, as before.
+    const clerk = await this.supervision.teacherScope.recordsClerk(actor);
+    const everyone = clerk ? await this.clerkRows(actor, { ...query, state }) : [];
+    if (sales) return { violations: (await this.dtos(everyone)).map(forClerk) };
     // PD-35: the violations of the teachers in the caller's scope.
     const page = await this.supervision.teacherScope.pageRowsOf(actor);
     const { rows } = await this.listed(actor, page, { ...query, state });
-    return { violations: await this.dtos(rows) };
+    if (everyone.length === 0) return { violations: await this.dtos(rows) };
+    const own = new Set(rows.map((r) => r.id));
+    const more = everyone.filter((r) => !own.has(r.id));
+    const merged = [...(await this.dtos(rows)), ...(await this.dtos(more)).map(forClerk)];
+    return { violations: merged.sort((x, y) => (state === 'open' ? x.occurredAt.localeCompare(y.occurredAt) : y.occurredAt.localeCompare(x.occurredAt))) };
+  }
+
+  /** The clerks' rows: every teacher's, but only what is still open or was excused, never an upheld complaint. */
+  private async clerkRows(actor: Actor, query: { state: string; month?: string; teacherId?: string; kind?: string }): Promise<TeacherViolation[]> {
+    const all: PageScope = { teachers: ALL_TEACHERS, whole: ALL_TEACHERS, learnerIds: new Set(), familyIds: new Set() };
+    const { rows } = await this.listed(actor, all, query);
+    return rows.filter((r) => r.kind !== 'complaint' && (r.decision === null || r.decision === Decision.EXCUSED));
   }
 
   /**
@@ -130,9 +145,14 @@ export class DisciplineService {
     const actor = await this.supervisorOrNone(actorId);
     if (!actor) return [];
     const page = await this.supervision.teacherScope.pageRowsOf(actor);
+    const clerk = await this.supervision.teacherScope.recordsClerk(actor);
     const tile = async (key: string, kind: keyof typeof KIND_FILTERS) => {
       const { rows, candidates } = await this.listed(actor, page, { state: 'open', kind });
-      return dashboardTile(key, rows.length, rows[0]?.occurredAt ?? null, candidates >= LIST_LIMIT);
+      // Owner 2026-12-17: the tile equals the page's list, which also holds a clerk's open rows of every teacher.
+      const own = new Set(rows.map((r) => r.id));
+      const more = clerk ? (await this.clerkRows(actor, { state: 'open', kind })).filter((r) => !own.has(r.id)) : [];
+      const all = [...rows, ...more].sort((x, y) => x.occurredAt.getTime() - y.occurredAt.getTime());
+      return dashboardTile(key, all.length, all[0]?.occurredAt ?? null, candidates >= LIST_LIMIT);
     };
     return [await tile('absences.open', 'absences'), await tile('lateness.open', 'late')];
   }
@@ -207,12 +227,9 @@ export class DisciplineService {
     if (!isUuid(lessonId)) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'lesson not found');
     const lesson = await this.prisma.lesson.findFirst({ where: { id: lessonId, organizationId: actor.organizationId } });
     if (!lesson) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'lesson not found');
-    if (sales) {
-      // PD-52 PR-5: Sales, on a trial it reads -- a regular lesson is not found.
-      if (lesson.kind !== 'trial' || !lesson.prospectId || !pageRowVisible(sales.page, lesson.teacherId, { learnerId: null, prospectId: lesson.prospectId })) {
-        throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'lesson not found');
-      }
-    } else {
+    // Owner 2026-12-17: Operations and Sales record lateness on any teacher's held lesson (the database's
+    // guard, chat.is_teacher_records_clerk, says the same); everyone else keeps the page's scope.
+    if (!(await this.supervision.teacherScope.recordsClerk(actor))) {
       await this.supervision.requireTeacherInPageScope(actor, lesson.teacherId, CommErrorCode.DISCIPLINE_NOT_FOUND);
       // P2-4: an Operations supervisor records lateness on their own families' lessons only.
       if (!pageRowVisible(await this.supervision.teacherScope.pageRowsOf(actor), lesson.teacherId, { learnerId: lesson.learnerId })) {
@@ -255,7 +272,11 @@ export class DisciplineService {
       }),
     );
     const [dto] = await this.dtos([row]);
-    return { violation: sales ? forSales(dto!) : dto };
+    // Sales never reads the ladder; Operations does for its own families' lessons, and not for another's (clerk).
+    const own = !sales && (await this.supervision.teacherScope.recordsClerk(actor))
+      ? pageRowVisible(await this.supervision.teacherScope.pageRowsOf(actor), lesson.teacherId, { learnerId: lesson.learnerId, prospectId: lesson.prospectId })
+      : !sales;
+    return { violation: own ? dto : forClerk(dto!) };
   }
 
   // ------------------------------------------------------------------
@@ -269,8 +290,11 @@ export class DisciplineService {
    * violation by itself, and the family is told.
    */
   async recordAbsence(actorId: string, teacherId: string, body: Record<string, unknown>) {
-    const actor = await this.requireSupervisor(actorId);
-    const teacher = await this.requireTeacher(actor, teacherId);
+    const supervisor = await this.supervisorOrNone(actorId);
+    const actor = supervisor ?? (await this.clerkActor(actorId));
+    if (!actor) throw disciplineDenied();
+    // Owner 2026-12-17: Operations and Sales record an absence of any teacher of the organization.
+    const teacher = (await this.supervision.teacherScope.recordsClerk(actor)) ? await this.requireOrgTeacher(actor, teacherId) : await this.requireTeacher(actor, teacherId);
     const tz = await this.timeZone();
     const day = dateField(body, 'occurredOn');
     if (!day) throw invalid('occurredOn: required, YYYY-MM-DD');
@@ -302,7 +326,10 @@ export class DisciplineService {
         return created;
       }),
     );
-    return { violation: (await this.dtos([row]))[0] };
+    const [dto] = await this.dtos([row]);
+    // Owner 2026-12-17: a clerk reads no ladder step on a teacher outside their own rows.
+    const own = supervisor !== null && (!(await this.supervision.teacherScope.recordsClerk(actor)) || pageRowVisible(await this.supervision.teacherScope.pageRowsOf(actor), teacher.id, null));
+    return { violation: own ? dto : forClerk(dto!) };
   }
 
   /**
@@ -361,8 +388,32 @@ export class DisciplineService {
   // ------------------------------------------------------------------
 
   async decide(actorId: string, violationId: string, body: Record<string, unknown>) {
-    const actor = await this.requireSupervisor(actorId);
-    const violation = await this.load(actor, violationId);
+    const supervisor = await this.supervisorOrNone(actorId);
+    const actor = supervisor ?? (await this.clerkActor(actorId));
+    if (!actor) throw disciplineDenied();
+    const clerk = await this.supervision.teacherScope.recordsClerk(actor);
+    // The route admits the excuse key beside the decide keys; each decision needs its own (as entryKeyAllows does).
+    const keys = (await this.permissions.profileOf(actor)).permissions;
+    const mayDecide = keys.has('teacher_supervision.record') || keys.has('teacher_attendance.decide');
+    const mayExcuse = clerk && keys.has('teacher_attendance.excuse');
+    const excusing = body.decision === Decision.EXCUSED;
+    if (!mayDecide && !(excusing && mayExcuse)) throw disciplineDenied();
+    let violation: TeacherViolation | null = null;
+    let outsideOwnRows = false; // a clerk's excuse of a teacher outside their own rows: the answer carries no ladder
+    if (supervisor && mayDecide) {
+      try {
+        violation = await this.load(supervisor, violationId);
+      } catch (e) {
+        // Outside the page's scope, a clerk still excuses (below); anyone else is refused as before.
+        if (!(clerk && excusing && e instanceof CommError && e.code === CommErrorCode.DISCIPLINE_NOT_FOUND)) throw e;
+      }
+    }
+    if (!violation) {
+      // Owner 2026-12-17: Operations and Sales excuse a lateness or an absence of any teacher -- that decision, nothing else.
+      if (!(clerk && excusing && mayExcuse)) throw disciplineDenied();
+      violation = await this.loadForExcuse(actor, violationId);
+      outsideOwnRows = true;
+    }
     if (violation.decision !== null) throw stateError('this violation has already been decided');
     const decision = body.decision;
     if (typeof decision !== 'string' || !DECISIONS.has(decision)) {
@@ -555,7 +606,8 @@ export class DisciplineService {
     // lesson's own cancellation card.
     const notCancelled = permanent ? [] : await this.cancelLessons(actorId, violation.teacherId, colliding, cancelReason, cancelled);
     const fresh = await this.prisma.teacherViolation.findUniqueOrThrow({ where: { id: violation.id } });
-    return { violation: (await this.dtos([fresh]))[0], cancelledLessons: cancelled.length, notCancelled };
+    const [shown] = await this.dtos([fresh]);
+    return { violation: outsideOwnRows ? forClerk(shown!) : shown, cancelledLessons: cancelled.length, notCancelled };
   }
 
   /** Cancels each lesson (a trial as a trial); `cancelled` collects the ids that were. Returns those that were not. */
@@ -689,6 +741,29 @@ export class DisciplineService {
         suspension: s ? { id: s.id, kind: s.kind, startsOn: isoDate(s.startsOn), endsOn: s.endsOn ? isoDate(s.endsOn) : null } : null,
       };
     });
+  }
+
+  /** An open lateness or absence of any teacher of the organization, for a clerk's excuse. An upheld complaint is not one. */
+  private async loadForExcuse(actor: Actor, id: string): Promise<TeacherViolation> {
+    if (!isUuid(id)) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'violation not found');
+    const v = await this.prisma.teacherViolation.findFirst({ where: { id, organizationId: actor.organizationId, kind: { not: 'complaint' } } });
+    if (!v || (await this.standing([v])).length === 0) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'violation not found');
+    return v;
+  }
+
+  /** The teacher of the caller's organization, for a clerk: no scope to narrow it (the clerks' rule). */
+  private async requireOrgTeacher(actor: Actor, teacherId: string) {
+    if (!isUuid(teacherId)) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'teacher not found');
+    const t = await this.prisma.teacher.findFirst({ where: { id: teacherId, organizationId: actor.organizationId ?? '' } });
+    if (!t) throw new CommError(CommErrorCode.DISCIPLINE_NOT_FOUND, 'teacher not found');
+    return t;
+  }
+
+  /** The staff caller when they are Operations or Sales (a clerk of the teacher records); null for anyone else. */
+  private async clerkActor(actorId: string): Promise<Actor | null> {
+    const actor = await this.conversations.requireActor(actorId);
+    if (actor.kind !== ActorKind.STAFF) throw disciplineDenied();
+    return (await this.supervision.teacherScope.recordsClerk(actor)) ? actor : null;
   }
 
   private async load(actor: Actor, id: string): Promise<TeacherViolation> {
@@ -901,6 +976,11 @@ function disciplineDenied(): CommError {
  * PD-52 PR-5: a violation as Sales reads it -- what happened and who recorded
  * it, never the ladder: no step, suggestion or decision (plan §5.4).
  */
-function forSales<T extends Record<string, unknown>>(v: T): T {
-  return { ...v, step: null, suggestedDecision: null, decision: null, decisionNote: null, decidedBy: null, decidedAt: null, suspension: null };
+/**
+ * Owner 2026-12-17: a violation as Operations and Sales read it outside their own rows -- what happened, who
+ * recorded it and, when it was excused, that. Never the ladder (no step or suggestion), a deduction, a
+ * suspension or the sentence behind one. Only open and excused rows reach here (clerkRows).
+ */
+function forClerk<T extends Record<string, unknown>>(v: T): T {
+  return { ...v, step: null, suggestedDecision: null, suspension: null };
 }

@@ -150,21 +150,20 @@ describe('Admin Portal registry and navigation', () => {
     // PD-52: the teacher-records page (Grants & testimonials are its tabs now), under People.
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
     // Plus Team (the staff directory) under People. PD-74: plus Occasions under People.
-    expect(within(nav).getAllByRole('link')).toHaveLength(32)
-    // PD-57: plus the moderation queue (Reports) under More.
+    expect(within(nav).getAllByRole('link')).toHaveLength(28)
+    // Reports (the moderation queue) is a tab of Attendance & complaints, and Statistics a tab of Teachers: no entry of their own.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length
     expect(within(nav).getAllByText('In development')).toHaveLength(inDevelopment)
   })
 
-  it('gives the Dashboard its own destination, beside Tasks', async () => {
+  it('has no Dashboard or Tasks in the rail (they are tabs of Today); the academy overview keeps its address', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
     const nav = await screen.findByRole('navigation')
-    // Its URL still opens it, and the navigation still marks where you are.
+    // Its URL still opens the overview; the rail has one Today entry and no Dashboard or Tasks.
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    const group = within(nav).getByRole('group', { name: 'Dashboard' })
-    expect(within(group).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(group).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Tasks' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
   it('with the flag on, an unbuilt section is an explicit placeholder that requests no data', async () => {
@@ -225,7 +224,7 @@ describe('Dashboard', () => {
     )
   })
 
-  it("shows the manager Dashboard's sections above the inventory, each tile a link (PD-44 PR-8)", async () => {
+  it("shows the manager Dashboard's sections on the Today page, each tile a link, and the inventory stays on its own page (PD-44 PR-8)", async () => {
     vi.stubGlobal(
       'fetch',
       routeFetch({
@@ -234,12 +233,14 @@ describe('Dashboard', () => {
         '/dashboard/chats': { generatedAt: '2026-10-31T09:00:00.000Z', tiles: [{ key: 'chats.waiting', count: 5, oldestAt: null, capped: false }] },
       }),
     )
-    renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/admin/dashboard' })
+    const today = renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/today' })
     const chats = await screen.findByRole('region', { name: 'Chats' })
     expect(await within(chats).findByRole('link', { name: /Chats waiting for our reply/ })).toHaveAttribute('href', '/chat?view=waiting')
-    const attention = await screen.findByRole('region', { name: 'Conversations and stories' })
-    // The sections come first; the inventory stays below them.
-    expect(chats.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    today.unmount()
+    // The overview page no longer repeats them: it is the inventory alone.
+    renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/admin/dashboard' })
+    expect(await screen.findByRole('region', { name: 'Conversations and stories' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Chats' })).not.toBeInTheDocument()
     expect(screen.getByText('QA Academy')).toBeInTheDocument()
   })
 

@@ -155,6 +155,8 @@ const ENTRIES = {
   'teacher_attendance.view': { label: { en: 'View the Attendance & Complaints page', ar: 'عرض صفحة الحضور والتأخير والأعذار والشكاوى' }, risk: 'pii', introducedBy: 'PD-52' },
   'teacher_attendance.record': { label: { en: 'Record lateness, absences, excuses and complaints', ar: 'تسجيل التأخير والغياب والأعذار والشكاوى' }, risk: 'pii', introducedBy: 'PD-52' },
   'teacher_attendance.decide': { label: { en: 'Decide leave, the ladder and complaints', ar: 'البت في الإجازات والمخالفات والشكاوى' }, risk: 'pii', introducedBy: 'PD-52' },
+  // Owner 2026-12-17: Operations and Sales excuse a teacher's lateness or absence for any teacher -- the excuse and nothing else of the ladder.
+  'teacher_attendance.excuse': { label: { en: "Excuse a teacher's lateness or absence", ar: 'قبول عذر تأخير المعلم أو غيابه' }, risk: 'pii', introducedBy: 'PD-52' },
   'teacher_grants.view': { label: { en: 'View the Grants & Testimonials page', ar: 'عرض صفحة المنح والشهادات الطيبة' }, risk: 'pii', introducedBy: 'PD-52' },
   'teacher_grants.record': { label: { en: 'Record grants and testimonials', ar: 'تسجيل المنح والشهادات الطيبة' }, risk: 'pii', introducedBy: 'PD-52' },
   'supervision.chats': { label: { en: "Open teachers' supervision chats", ar: 'فتح محادثات الإشراف مع المعلمين' }, risk: 'pii', introducedBy: 'PD-12' },

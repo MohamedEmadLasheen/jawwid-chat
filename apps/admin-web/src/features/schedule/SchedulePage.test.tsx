@@ -658,21 +658,59 @@ describe('on a phone', () => {
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
   })
 
-  it('a week is a strip of seven days, one-line lesson rows, and empty days folded to a thin line', async () => {
+  it('a week is a grid: days are rows, half-hours are columns, a lesson is a box as wide as it is long', async () => {
     on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02' }))
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
-    const day = await screen.findByRole('region', { name: 'Monday 26 October' })
-    expect(screen.queryByRole('table', { name: 'Schedule' })).toBeNull()
-    const strip = screen.getByRole('group', { name: 'Days of the week' })
-    expect(within(strip).getAllByRole('button')).toHaveLength(7)
-    const row = within(day).getByRole('button', { name: /Child Alpha/ })
-    expect(row).toHaveClass('sc-pw__row')
-    // A day with nothing is one line, not a section with a list.
-    const empties = document.querySelectorAll('.sc-pw__empty')
-    expect(empties.length).toBeGreaterThan(0)
-    expect(empties[0]?.querySelector('ul')).toBeNull()
-    await userEvent.click(row)
+    const grid = await screen.findByRole('table', { name: 'Days of the week' })
+    // Seven day rows, the week's first day first (the academy's week start), under one header row.
+    const days = within(grid).getAllByRole('rowheader')
+    expect(days).toHaveLength(7)
+    expect(days[0]).toHaveTextContent('Monday 26 October')
+    expect(days[6]).toHaveTextContent('Sunday 1 November')
+    // Times run across the top in half-hour columns from the earliest hour.
+    const heads = within(grid).getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    expect(heads.slice(1, 5).map((t) => t.replace(/\s?(AM|PM)$/, ''))).toEqual(['12:00', '12:30', '1:00', '1:30'])
+    // Child Alpha: 1:00-2:00 PM local is one hour after the grid starts at noon (2 columns of 48px) and 2 columns long.
+    const alpha = within(grid).getByRole('button', { name: /Child Alpha/ })
+    expect(alpha).toHaveClass('sc-lesson', 'sc-c-sky', 'sc-pwg__lesson')
+    expect(alpha.style.insetInlineStart).toBe('96px')
+    expect(alpha.style.inlineSize).toBe('96px')
+    expect(alpha).toHaveTextContent('Child Alpha')
+    expect(alpha).toHaveTextContent('1:00')
+    // A half-hour trial is one column wide and keeps its shape.
+    const trial = within(grid).getByRole('button', { name: /Prospect P/ })
+    expect(trial.style.inlineSize).toBe('48px')
+    expect(trial).toHaveClass('sc-lesson--trial')
+    // The server's empty stretches are drawn as free time, and an empty day says so.
+    expect(grid.querySelectorAll('.sc-pwg__free').length).toBeGreaterThan(0)
+    expect(within(grid).getAllByText('No lessons').length).toBeGreaterThan(0)
+    await userEvent.click(alpha)
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
+  })
+
+  it('stacks lessons that overlap in lanes inside the day, and marks a clash', async () => {
+    const clash = { ...WINDOW.lessons[0]!, id: 'l-9', startsAt: '2026-10-26T10:30:00Z', endsAt: '2026-10-26T11:30:00Z', learner: { id: 'k-9', name: 'Child Beta' } }
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02', lessons: [...WINDOW.lessons, clash] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    const grid = await screen.findByRole('table', { name: 'Days of the week' })
+    const alpha = within(grid).getByRole('button', { name: /Child Alpha/ })
+    const beta = within(grid).getByRole('button', { name: /Child Beta/ })
+    expect(alpha.style.insetBlockStart).not.toBe(beta.style.insetBlockStart)
+    expect(alpha).toHaveClass('sc-lesson--clash')
+    expect(beta).toHaveClass('sc-lesson--clash')
+  })
+
+  it('in Arabic the grid is mirrored: the day column and the time axis follow the page direction', async () => {
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02' }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26', locale: 'ar' })
+    const grid = await screen.findByRole('table', { name: 'أيام الأسبوع' })
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(within(grid).getAllByRole('rowheader')).toHaveLength(7)
+    // Positions are logical (inset-inline-start), never left/right, so rtl needs no second layout.
+    const box = grid.querySelector<HTMLElement>('.sc-pwg__lesson')!
+    expect(box.style.insetInlineStart).toBe('96px')
+    expect(box.style.left).toBe('')
+    expect(box.style.right).toBe('')
   })
 
   // Every button the desktop has is on the phone too: these two were left out below 720px.

@@ -55,7 +55,7 @@ export interface TileSpec {
 }
 
 /** PD-47: each task tile opens the Tasks view it counts (the same list, the same filter). */
-const tasksView = (tab: 'mine' | 'team' | 'all', filter = '') => () => `/tasks${tab === 'mine' ? (filter ? `?${filter}` : '') : `?tab=${tab}${filter ? `&${filter}` : ''}`}`
+const tasksView = (tab: 'mine' | 'team' | 'all', filter = '') => () => `/today?tab=${tab}${filter ? `&${filter}` : ''}`
 const taskTiles = (tab: 'mine' | 'team' | 'all', whose: { en: string; ar: string }): Record<string, TileSpec> => ({
   [`tasks.${tab}_open`]: {
     label: { en: `Open tasks (${whose.en})`, ar: `مهام مفتوحة (${whose.ar})` },
@@ -91,21 +91,21 @@ export const TILES: Readonly<Record<string, TileSpec>> = {
     label: { en: 'Tasks waiting for my decision', ar: 'مهام تنتظر قراري' },
     icon: 'approvals',
     backlog: true,
-    href: () => '/tasks?tab=decisions',
+    href: () => '/today?tab=decisions',
   },
   'tasks.needs_reassignment': {
     label: { en: 'Tasks whose assignee left', ar: 'مهام غادر المسند إليه' },
     icon: 'users',
     backlog: true,
     // The same list, filtered to an assignee who left (tile == list).
-    href: (present) => (present.has('tasks.all_open') ? '/tasks?tab=all&gone=true' : '/tasks?tab=team&gone=true'),
+    href: (present) => (present.has('tasks.all_open') ? '/today?tab=all&gone=true' : '/today?tab=team&gone=true'),
   },
   'tasks.unmanaged': {
     label: { en: 'Tasks no manager can move', ar: 'مهام لا يستطيع أي مدير نقلها' },
     icon: 'alert',
     backlog: true,
     // Every task no live manager stands to (tile == list).
-    href: () => '/tasks?tab=all&unmanaged=true',
+    href: () => '/today?tab=all&unmanaged=true',
   },
   'chats.waiting': {
     label: { en: 'Chats waiting for our reply', ar: 'محادثات تنتظر ردّنا' },
@@ -118,13 +118,13 @@ export const TILES: Readonly<Record<string, TileSpec>> = {
     label: { en: 'Cases assigned to me', ar: 'حالات مسندة إليّ' },
     icon: 'tasks',
     backlog: true,
-    href: () => '/cases?tab=mine',
+    href: () => '/today?tab=cases&view=mine',
   },
   'cases.department_open': {
     label: { en: 'Open cases in the department', ar: 'حالات مفتوحة في القسم' },
     icon: 'tasks',
     backlog: true,
-    href: () => '/cases?tab=department',
+    href: () => '/today?tab=cases&view=department',
   },
   'cases.overdue': {
     label: { en: 'Cases past their due date', ar: 'حالات تجاوزت موعدها' },
@@ -132,7 +132,7 @@ export const TILES: Readonly<Record<string, TileSpec>> = {
     backlog: true,
     // Overdue counts the caller's own cases and their department's together:
     // the department list holds both for a manager, Mine for anyone else.
-    href: (present) => (present.has('cases.department_open') ? '/cases?tab=department' : '/cases?tab=mine'),
+    href: (present) => (present.has('cases.department_open') ? '/today?tab=cases&view=department' : '/today?tab=cases&view=mine'),
   },
   'lessons.today_upcoming': {
     label: { en: 'Lessons still to come today', ar: 'حصص قادمة اليوم' },

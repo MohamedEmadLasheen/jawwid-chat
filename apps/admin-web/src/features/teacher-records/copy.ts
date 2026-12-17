@@ -25,6 +25,7 @@ export const R = {
   },
   grants: { en: 'Grants', ar: 'المنح' },
   testimonials: { en: 'Testimonials', ar: 'الشهادات الطيبة' },
+  reports: { en: 'Reports', ar: 'البلاغات' },
   testimonialsHint: {
     en: 'A parent’s praise is shown as sent; a staff entry says how it reached the academy. The teacher does not see them.',
     ar: 'يُعرض ثناء ولي الأمر كما أرسله، وتذكر شهادة الفريق كيف وصلت. لا يراها المعلم.',
