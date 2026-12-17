@@ -782,6 +782,42 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     }
   });
 
+  it('a standing backup can ALWAYS open and read her main supervisor\'s family groups, with no cover; a non-backup and a retired link cannot', async () => {
+    const amira = m.backups[0];
+    expect(await g.prisma.supervisorCover.count({ where: { endedAt: null } })).toBe(0);
+    const group = m.families.flatMap((x) => x.groups).find((x) => x.supervisorId === sup(SALMA).id)!;
+    const read = (who: string) => http(who, 'GET', `/conversations/${group.conversationId}`);
+    const members = (who: string, action: 'add' | 'remove', actorId: string) => http(who, 'POST', `/conversations/${group.conversationId}/members`, {
+      action, actorId, actorKind: 'teacher', memberRole: 'teacher', reason: 'backup standing access',
+    });
+    const other = m.teachers.find((t) => !group.teacherIds.includes(t.id))!;
+
+    // The backup, no cover: the group screen opens, and add/remove members is reachable.
+    const opened = await read(amira.subject);
+    expect(opened.status).toBe(200);
+    expect(JSON.stringify(opened.json)).toContain(group.conversationId);
+    expect((await members(amira.subject, 'add', other.id)).status).toBe(201);
+    expect((await members(amira.subject, 'remove', other.id)).status).toBe(201);
+
+    // Not her backup: refused (Dalia backs up Mona and Reem, never Salma; Noura is another supervisor).
+    for (const who of [m.backups[1].subject, sup(NOURA).subject]) {
+      const r = await read(who);
+      expect({ who, ok: r.status === 200 }).toEqual({ who, ok: false });
+      expect([403, 404]).toContain(r.status);
+    }
+
+    // A retired link: refused for reading and for membership. Restored afterwards.
+    const link = await g.prisma.supervisorBackup.findFirstOrThrow({ where: { backupId: amira.id, primaryId: sup(SALMA).id, endedAt: null } });
+    await g.prisma.supervisorBackup.update({ where: { id: link.id }, data: { endedAt: new Date() } });
+    try {
+      const r = await read(amira.subject);
+      expect([403, 404]).toContain(r.status);
+      expect((await members(amira.subject, 'add', other.id)).status).toBe(403);
+    } finally {
+      await g.prisma.supervisorBackup.update({ where: { id: link.id }, data: { endedAt: null } });
+    }
+  });
+
   it('the group picker offers exactly the children each person acts for -- and nothing to anyone else', async () => {
     type Candidates = { families: Array<{ familyId: string; parents: Array<{ id: string }>; children: Array<{ id: string; supervisor: { id: string } }> }> };
     const childrenOf = async (subject: string) => {

@@ -304,7 +304,23 @@ export class ConversationService {
     if (conv.type === ConversationType.STAFF_GROUP && !(await this.authz.staffGroupsEnabled(actor.actorId))) {
       return { allowed: false as const, code: CommErrorCode.CONVERSATION_NOT_FOUND, reason: 'conversation not found' };
     }
-    return this.authz.canRead(actor, conv, membership, await this.staffInScope(actor, conv));
+    const inScope = (await this.staffInScope(actor, conv)) || (await this.standingBackupReadsFamilyGroup(actor, conv));
+    return this.authz.canRead(actor, conv, membership, inScope);
+  }
+
+  /**
+   * READ only, FAMILY GROUPS only: a standing backup (link not retired, same department, active staff) may open and
+   * read her main supervisor's family groups with no cover live. Deliberately not part of staffAccess(), so
+   * moderation, approvals, sending, announcements and stories are unchanged.
+   */
+  private async standingBackupReadsFamilyGroup(
+    actor: Actor,
+    conv: Pick<Conversation, 'id' | 'organizationId' | 'type'>,
+  ): Promise<boolean> {
+    if (conv.type !== ConversationType.FAMILY_GROUP) return false;
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.organizationId !== actor.organizationId) return false;
+    const supervisorId = await this.authz.responsibleSupervisor(conv.id);
+    return supervisorId !== null && (await isStandingBackup(this.prisma, actor.actorId, supervisorId));
   }
 
   async membershipOf(conversationId: string, actorId: string): Promise<ConversationMember | null> {
