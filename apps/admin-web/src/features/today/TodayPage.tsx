@@ -225,7 +225,7 @@ export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   }
   if (paymentsPath && pending.length > 0) {
     groups.push({
-      key: 'receipts', label: tx(T.receiptGroup), urgent: false, total: receipts.data?.counts.pending ?? pending.length, all: paymentsPath,
+      key: 'receipts', label: tx(T.receiptGroup), urgent: false, total: receipts.data?.counts?.pending ?? pending.length, all: paymentsPath,
       items: pending.slice(0, 3).map((r) => ({
         key: r.id, icon: 'payments' as const, title: r.family?.name ?? r.label, line: joined(instalmentLabel(r.label)),
         fact: wholeMoney(formatMoney(r.amountMinor, r.currency, locale)), to: paymentsPath, action: tx(T.review),
@@ -243,7 +243,7 @@ export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   const loadingQueue = (chatPath === '/chat' && chats.isLoading) || (instalmentsPath !== null && instalments.isLoading) || (tasksPath !== null && tasks.isLoading)
 
   const lessons = useMemo(() => [...(day.data?.lessons ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [day.data])
-  const teacherName = (id: string) => day.data?.teachers.find((t) => t.id === id)?.name ?? ''
+  const teacherName = (id: string) => day.data?.teachers?.find((t) => t.id === id)?.name ?? ''
   const nowIso = nowDate.toISOString()
   const nowIndex = lessons.findIndex((l) => l.endsAt > nowIso)
 
@@ -390,11 +390,11 @@ export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
                   {tx(T.all)}
                 </Link>
               </div>
-              {(inbox.data?.entries.length ?? 0) === 0 ? (
+              {(inbox.data?.entries?.length ?? 0) === 0 ? (
                 <p className="today__empty">{tx(T.noActivity)}</p>
               ) : (
                 <ul className="ruled today__lines">
-                  {inbox.data!.entries.slice(0, 6).map((e) => (
+                  {(inbox.data?.entries ?? []).slice(0, 6).map((e) => (
                     <li key={e.id} className="today__line">
                       <span className={e.read ? 'today__dot' : 'today__dot today__dot--new'} aria-hidden="true" />
                       <span className="today__line-text">
