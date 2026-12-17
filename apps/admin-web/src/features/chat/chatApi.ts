@@ -541,13 +541,7 @@ export const chatApi = {
   renameStaffGroup: (id: string, title: string) => api.patch<{ ok: boolean }>(`${conv(id)}/title`, { title }),
   /** Group admin or super admin; the server re-checks. */
   changeStaffGroupMember: (id: string, action: 'add' | 'remove', m: StaffGroupMember) =>
-    api.post<{ ok: boolean }>(`${conv(id)}/members`, {
-      action,
-      actorId: m.actorId,
-      actorKind: m.actorKind,
-      memberRole: m.actorKind === 'teacher' ? 'teacher' : 'admin',
-      reason: 'staff group',
-    }),
+    api.post<{ ok: boolean }>(`${conv(id)}/staff-group-members`, { action, actorId: m.actorId, actorKind: m.actorKind }),
   leaveStaffGroup: (id: string) => api.post<{ ok: boolean }>(`${conv(id)}/leave`),
   /** Step 1 of an attachment: the server checks membership, MIME and size, then signs. */
   authorizeAttachment: (

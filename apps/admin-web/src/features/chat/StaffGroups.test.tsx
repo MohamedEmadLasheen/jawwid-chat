@@ -66,7 +66,7 @@ beforeEach(() => {
     if (method === 'GET' && /\/conversations$/.test(url)) return json({ conversations: [{ ...GROUP, members: undefined }] })
     if (method === 'POST' && /\/conversations\/staff-group$/.test(url))
       return json({ ...GROUP, id: 'g-new', title: 'New one' }, 201)
-    if (/\/conversations\/g-1\/(title|members|leave)$/.test(url)) return json({ ok: true })
+    if (/\/conversations\/g-1\/(title|staff-group-members|leave)$/.test(url)) return json({ ok: true })
     return json({ error: { code: 'unrouted', message: `${method} ${url}` } }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -175,13 +175,12 @@ describe('managing a staff group', () => {
     expect(within(listOf(picker)).queryByText('Ops Omar')).not.toBeInTheDocument()
     await chooseOption(userEvent, picker, 'teacher:t-1')
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(calls(/g-1\/members$/, 'POST')).toHaveLength(1))
-    expect(body(calls(/g-1\/members$/, 'POST')[0]!)).toMatchObject({ action: 'add', actorId: 't-1', actorKind: 'teacher', memberRole: 'teacher' })
-    expect(body(calls(/g-1\/members$/, 'POST')[0]!).reason).toBeTruthy()
+    await waitFor(() => expect(calls(/g-1\/staff-group-members$/, 'POST')).toHaveLength(1))
+    expect(body(calls(/g-1\/staff-group-members$/, 'POST')[0]!)).toMatchObject({ action: 'add', actorId: 't-1', actorKind: 'teacher' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Ops Omar from the group' }))
-    await waitFor(() => expect(calls(/g-1\/members$/, 'POST')).toHaveLength(2))
-    expect(body(calls(/g-1\/members$/, 'POST')[1]!)).toMatchObject({ action: 'remove', actorId: 's-2', actorKind: 'staff', memberRole: 'admin' })
+    await waitFor(() => expect(calls(/g-1\/staff-group-members$/, 'POST')).toHaveLength(2))
+    expect(body(calls(/g-1\/staff-group-members$/, 'POST')[1]!)).toMatchObject({ action: 'remove', actorId: 's-2', actorKind: 'staff' })
   })
 
   it('the super admin manages a group they are not in', async () => {
