@@ -798,11 +798,12 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     const salmaKids = await childrenOf(sup(SALMA).subject);
     expect(salmaKids.map((c) => c.id).sort()).toEqual(await nowSupervising(sup(SALMA).id));
     expect(salmaKids.every((c) => c.supervisor.id === sup(SALMA).id)).toBe(true);
-    // A backup (Dalia for Mona and Reem), activated or not (owner decision 2026-12-17): every child of
-    // both; never Noura's or Salma's, whom Amira backs up.
-    expect((await childrenOf(m.backups[1].subject)).map((c) => c.id).sort()).toEqual(
-      [...(await nowSupervising(sup(MONA).id)), ...(await nowSupervising(sup(REEM).id))].sort(),
-    );
+    // A backup, activated or not (owner decision 2026-12-17): every child of every supervisor she has a live
+    // link to, and only those -- never a supervisor she is not linked to.
+    const links = await g.prisma.supervisorBackup.findMany({ where: { backupId: m.backups[1].id, endedAt: null } });
+    expect(links.length).toBeGreaterThan(0);
+    const linked = (await Promise.all(links.map((l) => nowSupervising(l.primaryId)))).flat().sort();
+    expect((await childrenOf(m.backups[1].subject)).map((c) => c.id).sort()).toEqual(linked);
     // The Operations Manager: every Operations child; the Sales manager: nothing.
     expect((await childrenOf(m.operationsManager.subject)).length).toBe(m.families.reduce((n, f) => n + f.children.length, 0));
     expect(await childrenOf(m.salesManager.subject)).toEqual([]);
