@@ -8,7 +8,7 @@
 --     to the existing expenses ledger (chat.expense), not to a second ledger.
 --   * The feature is behind chat.config 'feature.payroll_tabs' = {"staff": [...]}: only the people listed see the tabs. It is seeded
 --     with the super admin named "Jawwid Management" alone, so the owner tries it first.
--- Forward-only. Rollback: db/rollback/20261217100000_chat_payroll_tabs.down.sql (run it only after the API of this change is rolled back).
+-- Forward-only. Rollback: db/rollback/20261217300000_chat_payroll_tabs.down.sql (run it only after the API of this change is rolled back).
 
 insert into chat.config (key, value, scope, description)
 select 'feature.payroll_tabs',
