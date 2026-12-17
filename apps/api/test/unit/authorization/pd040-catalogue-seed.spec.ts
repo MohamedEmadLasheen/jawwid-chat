@@ -270,7 +270,7 @@ const LATER: readonly Later[] = [
   {
     // Owner 2026-12-17: Operations and Sales see every teacher, open a teacher's file without its pay, add a teacher,
     // and excuse a lateness or absence of any teacher.
-    migration: '20261217100000_chat_ops_sales_teacher_directory.sql',
+    migration: '20261217200000_chat_ops_sales_teacher_directory.sql',
     tag: 'opssales',
     permissions: ['teacher_attendance.excuse'],
     bundles: (['manager', 'supervisor'] as const).flatMap((tier) =>

@@ -1,69 +1,10 @@
--- =============================================================================
--- Operations and Sales: every teacher, a teacher's file (never its pay), adding a teacher,
--- and recording and excusing lateness and absences for any teacher.
--- Owner 2026-12-17. Rollback: db/rollback/20261217100000_chat_ops_sales_teacher_directory.down.sql.
+-- Rollback of 20261217200000_chat_ops_sales_teacher_directory.sql: the three guards return to their previous bodies, the
+-- clerk function, its key and its bundle rows go. Operations and Sales lose the teacher directory, the file, adding a
+-- teacher, and recording and excusing for teachers outside their own rows; nothing else depended on them.
+-- Roles an admin built with teacher_attendance.excuse lose the key (access_role_permission is cleared below).
 --
---   1. chat.is_teacher_records_clerk(staff, org): an active manager (role manager) or member (admin /
---      coverage) of an Operations or a Sales department of the organization -- the role re-checked, as every
---      department rule here does, so a stale row grants nothing. The super admin is not one.
---   2. The key teacher_attendance.excuse, and the bundles: teacher_files.view, teachers.create and
---      teacher_attendance.excuse for Operations and Sales (managers and supervisors). The API holds the file's
---      reads to `recordsReader` (no pay, no evaluations, no edit) -- teacher_files.view alone never opens them.
---   3. The guards: chat.guard_teacher_violation (a clerk records an absence and a lateness for any teacher and
---      excuses -- only excuses -- an open lateness or absence), chat.create_teacher and
---      chat.may_issue_teacher_first_login (a clerk adds a teacher and issues its first sign-in code in the same
---      transaction, as a Teachers member does; they never see the code).
---
--- Nothing else widens: not the ladder (a deduction or a suspension), not a complaint's resolution, not the
--- file's edit or payroll, not the moderation queue.
--- =============================================================================
+--   psql -v ON_ERROR_STOP=1 -1 "$DATABASE_URL" -f db/rollback/20261217200000_chat_ops_sales_teacher_directory.down.sql
 
-create function chat.is_teacher_records_clerk(p_staff uuid, p_org uuid)
-returns boolean
-language sql
-stable
-set search_path = chat, pg_temp
-as $$
-  select p_staff is not null and exists (
-    select 1
-      from chat.staff s
-     where s.id = p_staff and s.organization_id = p_org and s.is_active and s.left_at is null
-       and ((s.role = 'manager'
-             and exists (select 1 from chat.department d
-                          where d.manager_id = s.id and d.organization_id = p_org and d.kind in ('operations', 'sales')))
-         or (s.role in ('admin', 'coverage')
-             and exists (select 1 from chat.department_member m
-                           join chat.department d on d.id = m.department_id
-                          where m.staff_id = s.id and d.organization_id = p_org and d.kind in ('operations', 'sales')))));
-$$;
-
-comment on function chat.is_teacher_records_clerk(uuid, uuid) is
-  'Owner 2026-12-17: an active manager or member of an Operations or Sales department of the organization (role re-checked). They record lateness and absences for, excuse, and add teachers.';
-
-revoke all on function chat.is_teacher_records_clerk(uuid, uuid) from public;
-
-select set_config('chat.pd040_catalogue_change', 'on', true);
--- BEGIN GENERATED opssales catalogue rows -- by test/unit/authorization/pd040-catalogue-seed.spec.ts; do not edit
-insert into chat.permission (key, page, action, label_en, label_ar, risk, delegable, introduced_by) values
-  ('teacher_attendance.excuse', 'teacher_attendance', 'excuse', 'Excuse a teacher''s lateness or absence', 'قبول عذر تأخير المعلم أو غيابه', 'pii', false, 'PD-52');
-
-insert into chat.legacy_permission_bundle (tier, department_kind, permission_key) values
-  ('manager', 'operations', 'teacher_attendance.excuse'),
-  ('manager', 'operations', 'teacher_files.view'),
-  ('manager', 'operations', 'teachers.create'),
-  ('manager', 'sales', 'teacher_attendance.excuse'),
-  ('manager', 'sales', 'teacher_files.view'),
-  ('manager', 'sales', 'teachers.create'),
-  ('supervisor', 'operations', 'teacher_attendance.excuse'),
-  ('supervisor', 'operations', 'teacher_files.view'),
-  ('supervisor', 'operations', 'teachers.create'),
-  ('supervisor', 'sales', 'teacher_attendance.excuse'),
-  ('supervisor', 'sales', 'teacher_files.view'),
-  ('supervisor', 'sales', 'teachers.create');
--- END GENERATED opssales catalogue rows
-select set_config('chat.pd040_catalogue_change', 'off', true);
-
--- chat.may_issue_teacher_first_login: 20261028170000's body, with the clerk branch.
 create or replace function chat.may_issue_teacher_first_login(p_staff uuid, p_teacher uuid)
 returns boolean
 language sql
@@ -84,18 +25,10 @@ as $$
                                  where l.entity_id = t.id and l.actor_id = s.id
                                    and l.action = 'teacher.created'
                                    and l.xmin = (txid_current() % 4294967296)::text::xid))))
-            -- Owner 2026-12-17: Operations and Sales issue the first sign-in code of a teacher they add, in the same transaction.
-            or (chat.is_teacher_records_clerk(s.id, s.organization_id)
-                and exists (select 1 from chat.audit_log l
-                             where l.entity_id = t.id and l.actor_id = s.id
-                               and l.action = 'teacher.created'
-                               and l.xmin = (txid_current() % 4294967296)::text::xid)))
   );
 $$;
 
-revoke all on function chat.may_issue_teacher_first_login(uuid, uuid) from public;
 
--- chat.create_teacher: 20261207140100's body, with the clerk branch.
 CREATE OR REPLACE FUNCTION chat.create_teacher(p_id uuid, p_name text, p_email text, p_phone text, p_joined_on date, p_teaching_market text, p_reason text, p_actor_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -124,9 +57,7 @@ begin
      or not chat.staff_has_permission(v_actor.id, 'teachers.create')
      or not (v_actor.role = 'super_admin'
              or (v_actor.role = 'manager' and v_dept_role = 'manager')
-             or (v_actor.role in ('admin', 'coverage') and v_dept_role = 'member')
-             -- Owner 2026-12-17: Operations and Sales add a teacher too (chat.is_teacher_records_clerk re-checks the role).
-             or chat.is_teacher_records_clerk(v_actor.id, v_actor.organization_id)) then
+             or (v_actor.role in ('admin', 'coverage') and v_dept_role = 'member')) then
     raise exception 'only the Teachers department or the super admin adds a teacher' using errcode = 'insufficient_privilege';
   end if;
 
@@ -206,7 +137,7 @@ $$;
 
 revoke all on function chat.create_teacher(uuid, text, text, text, date, text, text, uuid) from public;
 
--- 20261031190000's violation guard, with the clerks' branches (owner 2026-12-17).
+-- 20261031180000's violation guard (void check and lock, review of #374): lateness on a trial.
 create or replace function chat.guard_teacher_violation()
 returns trigger
 language plpgsql
@@ -224,9 +155,7 @@ begin
       if not exists (select 1 from chat.teacher t where t.id = new.teacher_id and t.organization_id = new.organization_id) then
         raise exception 'a violation is its teacher''s, in their organization' using errcode = 'insufficient_privilege';
       end if;
-      -- Owner 2026-12-17: an absence (never an upheld complaint) is also recorded by Operations and Sales, for any teacher.
-      if not (chat.may_supervise_teacher(new.recorded_by, new.teacher_id, new.organization_id)
-              or (new.kind = 'absence' and chat.is_teacher_records_clerk(new.recorded_by, new.organization_id))) then
+      if not chat.may_supervise_teacher(new.recorded_by, new.teacher_id, new.organization_id) then
         raise exception 'an absence or an upheld complaint is recorded by the Teachers department or the teacher''s Operations supervisor'
           using errcode = 'insufficient_privilege';
       end if;
@@ -263,9 +192,7 @@ begin
         raise exception 'lateness is recorded on a lesson that was held' using errcode = 'check_violation';
       end if;
       -- PD-52: Sales records lateness on a trial it reads (chat.may_record_teacher_row).
-      -- Owner 2026-12-17: Operations and Sales record lateness on any teacher's held lesson (chat.is_teacher_records_clerk).
       if not (chat.may_supervise_learner_row(new.recorded_by, new.teacher_id, v_lesson.learner_id, new.organization_id)
-              or chat.is_teacher_records_clerk(new.recorded_by, new.organization_id)
               or (v_lesson.learner_id is null and v_lesson.prospect_id is not null
                   and chat.may_record_teacher_row(new.recorded_by, new.teacher_id, null, v_lesson.prospect_id, new.organization_id))) then
         raise exception 'lateness is recorded by the Teachers department or the Operations supervisor of the lesson''s child' using errcode = 'insufficient_privilege';
@@ -294,10 +221,7 @@ begin
     raise exception 'only the decision on a violation may be written' using errcode = 'check_violation';
   end if;
   if new.decision is not null then
-    -- Owner 2026-12-17: Operations and Sales excuse a lateness or an absence of any teacher -- that decision only.
-    if not (chat.may_supervise_teacher(new.decided_by, new.teacher_id, new.organization_id)
-            or (new.decision = 'excused' and new.kind <> 'complaint'
-                and chat.is_teacher_records_clerk(new.decided_by, new.organization_id))) then
+    if not chat.may_supervise_teacher(new.decided_by, new.teacher_id, new.organization_id) then
       raise exception 'a violation is decided by the teacher''s own Teachers department or Operations supervisor'
         using errcode = 'insufficient_privilege';
     end if;
@@ -315,3 +239,16 @@ begin
 end;
 $$;
 
+drop function chat.is_teacher_records_clerk(uuid, uuid);
+
+select set_config('chat.pd040_access_change', 'on', true);
+delete from chat.access_role_permission where permission_key = 'teacher_attendance.excuse';
+select set_config('chat.pd040_access_change', 'off', true);
+select set_config('chat.pd040_catalogue_change', 'on', true);
+delete from chat.legacy_permission_bundle
+ where department_kind in ('operations', 'sales') and tier in ('manager', 'supervisor')
+   and permission_key in ('teacher_attendance.excuse', 'teacher_files.view', 'teachers.create');
+delete from chat.permission where key = 'teacher_attendance.excuse';
+select set_config('chat.pd040_catalogue_change', 'off', true);
+
+delete from chat.schema_migrations where version = '20261217200000_chat_ops_sales_teacher_directory';
