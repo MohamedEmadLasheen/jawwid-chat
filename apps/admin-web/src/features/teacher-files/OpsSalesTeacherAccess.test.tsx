@@ -111,14 +111,19 @@ describe('navigation: who is offered the Teachers area, and where it opens', () 
     expect(teachersEntry('admin', ACCESS.none)).toBeUndefined()
   })
 
-  it('the البلاغات (moderation) entry stays moderation.view\'s: a department manager gets it only with the key', () => {
-    const has = (access: object) => destinationsFor('manager' as never, access).flatMap((d) => entriesOf(d)).some((e) => e.key === 'moderation')
-    expect(has({ ...ACCESS.ops })).toBe(false)
-    expect(has({ ...ACCESS.sales })).toBe(false)
-    expect(has({ ...ACCESS.ops, moderation: true })).toBe(true)
-    // A member (admin / coverage) is never offered it.
-    const member = destinationsFor('admin' as never, { ...ACCESS.ops, moderation: true }).flatMap((d) => entriesOf(d))
-    expect(member.some((e) => e.key === 'moderation')).toBe(false)
+  it('the البلاغات (Reports) tab of Attendance & complaints stays moderation.view\'s: Operations and Sales members never get it, and no queue is asked for', async () => {
+    for (const [staff, basis] of [[opsMember, 'operations'], [makeStaff({ id: 'sa-1', name: 'Sales One', role: 'admin' }), 'sales']] as const) {
+      on('GET', /\/lessons\/access$/, () => json(basis === 'sales' ? ACCESS.sales : ACCESS.ops))
+      on('GET', /\/teacher-records\/access$/, () =>
+        json({ basis, attendance: { view: true, record: true, decide: basis === 'operations', excuse: true }, grants: { view: true, record: true }, leaveBalance: false, amounts: false, opensFile: true }),
+      )
+      on('GET', /\/discipline\/violations/, () => json({ violations: [] }))
+      const { unmount } = renderWithProviders(<AppRoutes />, { staff, route: '/teacher-attendance?section=reports' })
+      expect(await screen.findByRole('button', { name: /^Lateness/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument()
+      expect(calls('GET', /\/moderation\/reports/)).toHaveLength(0)
+      unmount()
+    }
   })
 
   it('no teacher statistics entry is offered to Operations or Sales', () => {
