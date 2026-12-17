@@ -222,7 +222,9 @@ describe('a colleague backup, for the primary\'s cards', () => {
     const startsAt = new Date(Date.now() + 13 * DAY).toISOString();
     const booked = await http(backup.subject, 'POST', `/lessons/${makeupLesson}/makeup`, { startsAt });
     if (booked.status !== 201) throw new Error(`make-up refused: ${booked.status} ${JSON.stringify(booked.json)}`);
-    expect(ok((await http(backup.subject, 'POST', `/lessons/${lateLesson}/late-excuse`, { reason: 'travel' })).status)).toBe(true);
+    // The excuse after the start is gone for everyone (2026-12-17): refused, and nothing is written.
+    expect((await http(backup.subject, 'POST', `/lessons/${lateLesson}/late-excuse`, { reason: 'travel' })).status).toBe(409);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: lateLesson } })).outcome).toBeNull();
   });
 
   it('the colleague\'s own children stay closed to her, and the parent\'s view names no backup and carries no covering field', async () => {

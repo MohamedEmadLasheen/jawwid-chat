@@ -171,7 +171,7 @@ describe('1. the supervisor\'s excuse cards', () => {
     expect(await code(lessons.lateExcuse(s.parentId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(lessons.lateExcuse(s.teacherId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
     expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id } })).outcome).toBeNull();
-    expect(await cards()).toHaveLength(1); // only "lesson scheduled"
+    expect(await cards()).toHaveLength(0); // nothing is written (the "lesson scheduled" card is not counted by cards())
     const offered = (await lessons.ticketsFor(s.ownerId, groupId)).tickets.filter((t) => t.lessonId === id).map((t) => t.ticket);
     expect(offered).not.toContain('late_excuse');
   });

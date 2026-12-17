@@ -311,7 +311,7 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     expect(ok.json.outcome).toBe('student_apology');
   });
 
-  it('T2: no working hours are needed; the parent books the make-up the teacher owes them', async () => {
+  it('T2: no working hours are needed; supervision books the make-up the teacher owes, the parent cannot', async () => {
     expect((await http(null, 'GET', `/teachers/${fam.child.teacherId}/availability`)).status).toBe(401);
     // Working hours cannot be written any more (2026-12-12): the route is gone, whoever asks, and nothing needs them.
     expect((await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
@@ -321,12 +321,17 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     // Owner, 2026-12-12: the teacher has no apology to raise; the Teachers department raises it, and then a make-up is owed.
     expect((await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(403);
     expect((await http(tsup, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(201);
+    // Owner, 2026-12-17: booking the make-up is supervision's alone. The parent is not offered it and the server refuses the routes.
     const offered = await http(fam.parent, 'GET', `/conversations/${fam.groupId}/lesson-tickets`);
-    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(true);
-    const slots = await http(fam.parent, 'GET', `/lessons/${id}/makeup-slots`);
+    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(false);
+    for (const who of [fam.parent, fam.teacher]) {
+      expect((await http(who, 'GET', `/lessons/${id}/makeup-slots`)).status).toBe(403);
+      expect((await http(who, 'POST', `/lessons/${id}/makeup`, { startsAt: new Date(Date.now() + 9 * 24 * 60 * MIN).toISOString() })).status).toBe(403);
+    }
+    const slots = await http(tsup, 'GET', `/lessons/${id}/makeup-slots`);
     expect(slots.status).toBe(200);
     const pick = (slots.json.slots as string[])[3];
-    const booked = await http(fam.parent, 'POST', `/lessons/${id}/makeup`, { startsAt: pick });
+    const booked = await http(tsup, 'POST', `/lessons/${id}/makeup`, { startsAt: pick });
     expect(booked.status).toBe(201);
     expect(booked.json.kind).toBe('makeup');
     // The sibling's teacher cannot see, let alone book, someone else's make-up.
