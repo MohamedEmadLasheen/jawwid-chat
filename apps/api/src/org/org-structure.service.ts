@@ -8,6 +8,7 @@ import { AUDIT_SERVICE, REALTIME_REVOCATION } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import { NO_REALTIME_REVOCATION, type RealtimeRevocation } from '../platform/realtime-revocation';
 import { isConversationStaff, type Actor } from '../platform/types';
+import { standingPrincipalIds } from '../platform/standing-backup';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
@@ -291,6 +292,16 @@ export class OrgStructureService {
               FROM chat.learner_supervision ls
              WHERE ls.organization_id = ${org}::uuid
                AND ls.supervisor_id IN (SELECT chat.staff_principals(${actor.actorId}::uuid, ${now}::timestamptz))`;
+    // Owner decision 2026-12-17: a backup supervisor's families for family groups are her main supervisor's, always.
+    const standing = actor.staffRole === StaffRole.SUPER_ADMIN ? [] : await standingPrincipalIds(this.prisma, actor.actorId);
+    if (standing.length > 0) {
+      const have = new Set(rows.map((r) => r.learner_id));
+      const more = await this.prisma.$queryRaw<SupervisedRow[]>`
+        SELECT ls.learner_id::text AS learner_id, ls.supervisor_id::text AS supervisor_id
+          FROM chat.learner_supervision ls
+         WHERE ls.organization_id = ${org}::uuid AND ls.supervisor_id = ANY(${standing}::uuid[])`;
+      for (const r of more) if (!have.has(r.learner_id)) rows.push(r);
+    }
     if (rows.length === 0) return { families: [] };
 
     const supervisorOf = new Map(rows.map((r) => [r.learner_id, r.supervisor_id]));

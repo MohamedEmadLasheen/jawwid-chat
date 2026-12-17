@@ -22,7 +22,8 @@ import { actorRefKey } from '../../platform/identity.service';
 import type { ResolvedActors } from '../../platform/identity.service';
 import type { CoverageService } from '../../platform/coverage.service';
 import type { AuditService } from '../../platform/audit.service';
-import type { StaffAccessBasis } from '../../platform/staff-scope';
+import { StaffAccessBasis as Basis, type StaffAccessBasis } from '../../platform/staff-scope';
+import { isStandingBackup } from '../../platform/standing-backup';
 import { Actor, SYSTEM_ACTOR, isConversationStaff } from '../../platform/types';
 import { OutboxService } from '../outbox/outbox.service';
 import { dashboardTile, type DashboardTile } from '../../dashboard/dashboard-tile';
@@ -1087,6 +1088,16 @@ export class ConversationService {
     return this.authz.actsFor(actor, principalId, new Date());
   }
 
+  /**
+   * Family groups only: a standing backup (her link not retired, same department) acts for her main supervisor
+   * even with no cover live. Everything else about how a person acts for another stays chat.staff_acts_for().
+   */
+  private async actsForFamilyGroup(actor: Actor, supervisorId: string | null) {
+    const acts = await this.actsForOrNull(actor, supervisorId);
+    if (acts !== null || supervisorId === null || actor.kind !== ActorKind.STAFF) return acts;
+    return (await isStandingBackup(this.prisma, actor.actorId, supervisorId)) ? ('backup' as const) : null;
+  }
+
   /** Teachers of a family group's learners: the only teachers it may admit. */
   private async anchorTeacherIds(conversationId: string): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<Array<{ teacher_id: string }>>`
@@ -1164,7 +1175,7 @@ export class ConversationService {
     const supervisorId = supervision[0].supervisorId;
     const scoped = this.authz.canProvisionStudentGroupFor(
       actor,
-      provisioningTarget(learners[0], supervisorId, await this.actsForOrNull(actor, supervisorId)),
+      provisioningTarget(learners[0], supervisorId, await this.actsForFamilyGroup(actor, supervisorId)),
     );
     if (!scoped.allowed) throw provisioningRefusal(scoped);
 
@@ -1288,7 +1299,7 @@ export class ConversationService {
    * PD-42: children added to a family that already has its group (Add child, a
    * trial sibling's Assign, a child placed on the family's supervisor later)
    * join it, with the same authority as createFamilyGroup: the children's
-   * supervisor, their active backup or manager, the super admin.
+   * supervisor, their backup (standing: no cover needed) or manager, the super admin.
    *
    * The group is the family's live family group whose children are all
    * supervised by the new children's one supervisor (the earliest, if there
@@ -1341,7 +1352,7 @@ export class ConversationService {
 
     const scoped = this.authz.canProvisionStudentGroupFor(
       actor,
-      provisioningTarget(learners[0], supervisorId, await this.actsForOrNull(actor, supervisorId)),
+      provisioningTarget(learners[0], supervisorId, await this.actsForFamilyGroup(actor, supervisorId)),
     );
     if (!scoped.allowed) throw provisioningRefusal(scoped);
 
@@ -1600,6 +1611,23 @@ export class ConversationService {
   }
 
   /**
+   * The basis for changing a conversation's membership: the usual staff scope, and for a FAMILY GROUP also a
+   * standing backup of the group's responsible supervisor (BACKUP), cover or no cover.
+   */
+  private async membershipBasis(
+    actor: Actor,
+    conv: Pick<Conversation, 'id' | 'organizationId' | 'type'>,
+    now: Date,
+  ): Promise<StaffAccessBasis | null> {
+    const basis = await this.authz.staffAccess(actor, conv, now);
+    if (basis !== null || conv.type !== ConversationType.FAMILY_GROUP) return basis;
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.organizationId !== actor.organizationId) return null;
+    const supervisorId = await this.authz.responsibleSupervisor(conv.id);
+    if (supervisorId === null) return null;
+    return (await isStandingBackup(this.prisma, actor.actorId, supervisorId)) ? Basis.BACKUP : null;
+  }
+
+  /**
    * Membership mutations are staff-only. A teacher or a parent calling this is
    * rejected regardless of what the client sends.
    *
@@ -1642,7 +1670,7 @@ export class ConversationService {
     const scoped = this.authz.canManageMembershipIn(actor, {
       type: conv.type,
       organizationId: conv.organizationId,
-      actorBasis: await this.authz.staffAccess(actor, conv, now),
+      actorBasis: await this.membershipBasis(actor, conv, now),
       actorMemberRole: own && !ownIsSeat ? own.memberRole : null,
     });
     if (!scoped.allowed) {

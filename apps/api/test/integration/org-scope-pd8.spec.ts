@@ -39,6 +39,7 @@ import { buildObjectKey, conversationPrefix } from '@communication/attachments/o
 import { applyInfrastructure } from '../../src/infra/http/bootstrap';
 import { OrgStructureModule } from '../../src/org/org-structure.module';
 import { FAMILY_PLAN, seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
+import { supervisedFamilyIds } from '../../src/platform/supervisor-scope';
 import { buildGraph, seed as seedDefaultOrg, truncate } from './harness';
 
 process.env.JWT_ACCESS_SECRET ??= 'integration-access-secret-32-chars-min!';
@@ -732,6 +733,55 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     expect(await g.prisma.conversation.count({ where: { organizationId: orgId } })).toBe(before);
   });
 
+  it('a backup supervisor acts for her main supervisor\'s families with NO cover: create, add and remove members (owner decision 2026-12-17)', async () => {
+    const amira = m.backups[0];
+    expect(m.backupLinks.find((l) => l.backupId === amira.id && l.primaryId === sup(SALMA).id)!.active).toBe(false);
+    expect(await g.prisma.supervisorCover.count({ where: { endedAt: null } })).toBe(0);
+    const f = m.families.find((x) => x.children.some((c) => c.supervisorId === sup(SALMA).id))!;
+    const child = f.children.find((c) => c.supervisorId === sup(SALMA).id)!;
+
+    const created = await http(amira.subject, 'POST', '/conversations/family-group', {
+      learnerIds: [child.id], contactIds: [f.parent.id], teacherIds: [], title: 'Backup-created',
+    });
+    expect(created.status).toBe(201);
+    const id = created.json.id as string;
+    const live = async () => (await g.prisma.conversationMember.findMany({ where: { conversationId: id, leftAt: null } })).map((x) => x.actorId);
+    // The group's admin member stays the MAIN supervisor, never the backup.
+    expect(new Set(await live())).toEqual(new Set([sup(SALMA).id, f.parent.id]));
+
+    const member = (action: 'add' | 'remove') => http(amira.subject, 'POST', `/conversations/${id}/members`, {
+      action, actorId: child.teacherId, actorKind: 'teacher', memberRole: 'teacher', reason: 'backup standing access',
+    });
+    expect((await member('add')).status).toBe(201);
+    expect(await live()).toContain(child.teacherId);
+    expect((await member('remove')).status).toBe(201);
+    expect(await live()).not.toContain(child.teacherId);
+
+    // Announcements and stories stay the main supervisor's: the backup's own scope is empty.
+    expect(await supervisedFamilyIds(g.prisma as never, amira.id)).toEqual([]);
+    expect((await supervisedFamilyIds(g.prisma as never, sup(SALMA).id)).length).toBeGreaterThan(0);
+  });
+
+  it('a staff member who is NOT her backup still cannot: not for the group, not for its members', async () => {
+    const f = m.families.find((x) => x.children.some((c) => c.supervisorId === sup(SALMA).id))!;
+    const child = f.children.find((c) => c.supervisorId === sup(SALMA).id)!;
+    const dalia = m.backups[1]; // backs up Mona and Reem, never Salma
+    const before = await g.prisma.conversation.count({ where: { organizationId: orgId } });
+    for (const who of [dalia.subject, sup(NOURA).subject, m.salesManager.subject]) {
+      const r = await http(who, 'POST', '/conversations/family-group', { learnerIds: [child.id], contactIds: [f.parent.id] });
+      expect({ who, status: r.status }).toEqual({ who, status: 403 });
+    }
+    expect(await g.prisma.conversation.count({ where: { organizationId: orgId } })).toBe(before);
+    const group = f.groups.find((x) => x.supervisorId === sup(SALMA).id) ?? m.families.flatMap((x) => x.groups).find((x) => x.supervisorId === sup(SALMA).id)!;
+    const other = m.teachers.find((t) => !group.teacherIds.includes(t.id))!;
+    for (const who of [dalia.subject, sup(NOURA).subject]) {
+      const r = await http(who, 'POST', `/conversations/${group.conversationId}/members`, {
+        action: 'add', actorId: other.id, actorKind: 'teacher', memberRole: 'teacher', reason: 'should be refused',
+      });
+      expect({ who, status: r.status }).toEqual({ who, status: 403 });
+    }
+  });
+
   it('the group picker offers exactly the children each person acts for -- and nothing to anyone else', async () => {
     type Candidates = { families: Array<{ familyId: string; parents: Array<{ id: string }>; children: Array<{ id: string; supervisor: { id: string } }> }> };
     const childrenOf = async (subject: string) => {
@@ -748,8 +798,11 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     const salmaKids = await childrenOf(sup(SALMA).subject);
     expect(salmaKids.map((c) => c.id).sort()).toEqual(await nowSupervising(sup(SALMA).id));
     expect(salmaKids.every((c) => c.supervisor.id === sup(SALMA).id)).toBe(true);
-    // The active backup (Dalia for Mona): Mona's children; not Reem's, whom Dalia only backs up dormant.
-    expect((await childrenOf(m.backups[1].subject)).map((c) => c.id).sort()).toEqual(await nowSupervising(sup(MONA).id));
+    // A backup (Dalia for Mona and Reem), activated or not (owner decision 2026-12-17): every child of
+    // both; never Noura's or Salma's, whom Amira backs up.
+    expect((await childrenOf(m.backups[1].subject)).map((c) => c.id).sort()).toEqual(
+      [...(await nowSupervising(sup(MONA).id)), ...(await nowSupervising(sup(REEM).id))].sort(),
+    );
     // The Operations Manager: every Operations child; the Sales manager: nothing.
     expect((await childrenOf(m.operationsManager.subject)).length).toBe(m.families.reduce((n, f) => n + f.children.length, 0));
     expect(await childrenOf(m.salesManager.subject)).toEqual([]);
