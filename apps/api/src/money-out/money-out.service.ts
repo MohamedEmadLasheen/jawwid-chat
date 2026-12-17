@@ -29,6 +29,7 @@ import {
   type FinanceViewer,
 } from '../finance/finance-rules';
 import { mapLedgerError } from '../finance/finance.service';
+import { OTHER_EXPENSE_LINES } from '../payroll-tabs/payroll-tabs-rules';
 import { ADS_ACCOUNT_KEYS, ADS_PLATFORMS, RECEIPT_MAX_BYTES, RECEIPT_TYPES, isExpenseLine, monthBounds, parsePlatform, sniffReceipt } from './money-out-rules';
 
 const ROW_LIMIT = 500;
@@ -304,6 +305,42 @@ export class MoneyOutService {
     });
     await this.post(w.orgId);
     return this.one(w, id);
+  }
+
+  /**
+   * The payroll "other expenses" tab (PD-75): rent, maintenance, entertainment and the catch-all line, always under Operations, written
+   * to this same expenses ledger. The caller (PayrollTabsService) has already decided that this person may record; nothing here widens
+   * who may read or reverse expenses elsewhere.
+   */
+  async createOperationsExpense(by: { orgId: string; staffId: string }, body: Record<string, unknown>) {
+    const w: Who = { orgId: by.orgId, staffId: by.staffId, owner: false, viewer: { staffId: by.staffId, role: 'manager', departmentKeys: new Set(['operations']), managedKinds: new Set(['operations']) }, departments: ['operations'] };
+    const date = parseDay(body.date, 'date');
+    const accountKey = parseKey(body.account, 'account');
+    if (!OTHER_EXPENSE_LINES.includes(accountKey)) throw invalid('this tab records rent, maintenance, entertainment or other expenses');
+    const currency = parseCurrency(body.currency ?? 'EGP');
+    const amount = parseMinor(body.amount);
+    const note = optionalText(body.note, 'note', 200);
+    const acct = await this.accountOf(w.orgId, accountKey);
+    const deptId = await this.deptId(w.orgId, 'operations');
+    const id = await this.write(async (tx) => {
+      await this.assertOpen(tx, w.orgId, date);
+      const eid = await this.insertExpense(tx, w, { kind: 'expense', date, deptId, accountId: acct.id, currency, amount, note });
+      await this.audit.audit(tx, { actorId: w.staffId, action: 'money_out.expense_added', entity: 'expense', entityId: eid, after: { account: acct.key, date, currency, via: 'payroll_tabs' }, reason: 'expense recorded from the payroll other-expenses tab' });
+      return eid;
+    });
+    await this.post(w.orgId);
+    return this.one(w, id);
+  }
+
+  /** The Operations expenses of the "other expenses" tab for a month (YYYY-MM): the rows and the USD total of what stands. */
+  async listOperationsOther(orgId: string, month: string) {
+    const first = parseMonth(month);
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      ${ROW_SELECT} where v.organization_id = ${orgId}::uuid and v.dept_key = 'operations' and v.acct_key = any(${[...OTHER_EXPENSE_LINES]}::text[])
+         and v.expense_date >= ${first}::date and v.expense_date < (${first}::date + interval '1 month')
+       order by v.expense_date desc, v.created_at desc, v.id desc limit ${ROW_LIMIT}`;
+    const live = rows.filter((r) => r.kind !== 'reversal' && !r.reversed);
+    return { rows: rows.map(toRow), totalUsdMinor: live.reduce((a, r) => a + Number(r.amount_usd_minor), 0) };
   }
 
   async createAds(actorId: string, body: Record<string, unknown>) {

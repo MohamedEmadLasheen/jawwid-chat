@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-703 routes.
+711 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -520,6 +520,14 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/payments/:id/reconcile` | billing.verify | `billing/transactions.controller.ts#TransactionsController.reconcilePayment` |
 | POST | `/api/v1/payments/:id/refunds` | billing.verify | `billing/payments.controller.ts#PaymentsController.refund` |
 | POST | `/api/v1/payments/:id/void` | billing.record | `billing/payments.controller.ts#PaymentsController.voidPayment` |
+| GET | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.list` |
+| POST | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.create` |
+| GET | `/api/v1/payroll-tabs/access` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.access` |
+| GET | `/api/v1/payroll-tabs/other/expenses` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.listOther` |
+| POST | `/api/v1/payroll-tabs/other/expenses` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.createOther` |
+| DELETE | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.remove` |
+| PATCH | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.update` |
+| POST | `/api/v1/payroll-tabs/salaries/:id/approve` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.approve` |
 | GET | `/api/v1/presence` | chat.use | `communication/api/presence.controller.ts#PresenceController.read` |
 | GET | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.quickReplies` |
 | POST | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.createQuickReply` |
