@@ -145,6 +145,8 @@ describe('add, remove, rename, leave', () => {
 
 describe('posting and privacy', () => {
   it('every member posts, staff and teacher; an outsider does not', async () => {
+    // A teacher sees the feature only when listed too (the flag is per person, off for everyone else).
+    await setFlag([s.ownerId, s.otherAdminId, s.managerId, sa, s.teacherId]);
     const conv = await g.conversations.createStaffGroup(s.ownerId, {
       title: 'G',
       members: [{ actorId: s.otherAdminId, actorKind: 'staff' }, { actorId: s.teacherId, actorKind: 'teacher' }],
