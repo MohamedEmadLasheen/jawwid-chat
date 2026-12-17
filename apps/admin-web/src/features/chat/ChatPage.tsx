@@ -19,6 +19,8 @@ import { ConversationInfo } from './ConversationInfo'
 import { ThreadStart } from './ThreadStart'
 import { useWorkspaceKeys } from './useWorkspaceKeys'
 import { NewFamilyGroupDialog } from './NewFamilyGroupDialog'
+import { NewStaffGroupDialog } from './NewStaffGroupDialog'
+import { useStaffGroupsEnabled } from './StaffGroupParts'
 import { NewDirectChatDialog } from './NewDirectChatDialog'
 import { StarredDialog } from './StarredDialog'
 import { JoinGroupDialog } from './SeatParts'
@@ -80,6 +82,9 @@ export function ChatPage() {
   const { staff } = useSession()
   const [creatingGroup, setCreatingGroup] = useState(false)
   const [creatingDirect, setCreatingDirect] = useState(false)
+  const [creatingStaffGroup, setCreatingStaffGroup] = useState(false)
+  // Feature flag `staff_groups`: off (or unknown) means nothing of staff groups is drawn or listed.
+  const staffGroups = useStaffGroupsEnabled()
   const [showingStarred, setShowingStarred] = useState(false)
   const [joiningGroup, setJoiningGroup] = useState(false)
   // PD-33: a cover that already runs shows as a banner over the list -- who covers, never until when. Shift handover
@@ -107,7 +112,10 @@ export function ChatPage() {
     // fallback for that one case. Everything else arrives by realtime.
     refetchInterval: 60_000,
   })
-  const conversations = useMemo(() => list.data ?? [], [list.data])
+  const conversations = useMemo(
+    () => (list.data ?? []).filter((c) => staffGroups || c.type !== 'staff_group'),
+    [list.data, staffGroups],
+  )
   useChatRealtime(useMemo(() => conversations.map((c) => c.id), [conversations]))
 
   const details = useQuery({
@@ -211,6 +219,18 @@ export function ChatPage() {
                     <Icon name="users" size={18} />
                   </button>
                 )}
+                {staffGroups && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--icon btn--sm"
+                    onClick={() => setCreatingStaffGroup(true)}
+                    aria-label={copy.newStaffGroup}
+                    title={copy.newStaffGroup}
+                    data-testid="new-staff-group"
+                  >
+                    <Icon name="teams" size={18} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn--ghost btn--icon btn--sm"
@@ -283,6 +303,15 @@ export function ChatPage() {
           onClose={() => setJoiningGroup(false)}
           onJoined={(id) => {
             setJoiningGroup(false)
+            navigate(`/chat/${encodeURIComponent(id)}`)
+          }}
+        />
+      )}
+      {staffGroups && creatingStaffGroup && (
+        <NewStaffGroupDialog
+          onClose={() => setCreatingStaffGroup(false)}
+          onCreated={(id) => {
+            setCreatingStaffGroup(false)
             navigate(`/chat/${encodeURIComponent(id)}`)
           }}
         />
