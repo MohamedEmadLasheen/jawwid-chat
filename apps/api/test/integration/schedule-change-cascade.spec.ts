@@ -9,7 +9,6 @@
  *   - a lesson kept across an earlier change (same weekday and time) is still
  *     dropped by a later change: it points at an older, already ended slot
  *   - a paused lesson stays paused; past, held and reported lessons never change
- *   - the family group is told once, and only when the times really changed
  *
  * Synthetic fixtures only (QA gate G-16).
  */
@@ -26,7 +25,6 @@ const scheduling = new SchedulingService(g.prisma, g.authz, g.conversations, les
 
 const TZ = 'Africa/Cairo';
 let s: Scenario;
-let groupId: string;
 let tsupId: string;
 
 /** ISO weekday of the day `days` ahead in the teacher's zone. Only used 2..6 days ahead: safely in the future. */
@@ -52,10 +50,6 @@ async function upcoming(): Promise<Row[]> {
 const open = (rows: Row[]) => rows.filter((r) => r.outcome === null);
 const times = (rows: Row[]) => [...new Set(rows.map((r) => `${r.wd}@${r.local}`))].sort();
 
-async function cards() {
-  return g.prisma.message.findMany({ where: { conversationId: groupId, type: 'card' }, include: { card: true }, orderBy: { seq: 'asc' } });
-}
-
 beforeAll(async () => {
   await g.prisma.$connect();
 });
@@ -69,7 +63,6 @@ beforeEach(async () => {
   await g.prisma.$executeRawUnsafe(`delete from chat.config where key like 'lesson.%'`);
   s = await seed(g.prisma);
   g.coverage.onDutyId = s.ownerId;
-  groupId = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
   tsupId = randomUUID();
   await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'tsup_a', 'admin', true)`, tsupId);
   const [{ id: dept }] = await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(
@@ -147,7 +140,7 @@ describe('a change of weekly times follows everywhere', () => {
     const [a, b] = [await weekdayIn(2), await weekdayIn(3)];
     await set([slot(a, '18:00'), slot(b, '18:00')]);
     const next = (await upcoming()).find((r) => r.wd === b)!;
-    await g.prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'suspended' where id = $1::uuid`, next.id);
+    await g.prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'suspended', outcome_at = now(), outcome_by_kind = 'system' where id = $1::uuid`, next.id);
     await set([slot(a, '18:00')]);
     const row = (await upcoming()).find((r) => r.id === next.id)!;
     expect(row.outcome).toBe('suspended');
@@ -158,28 +151,25 @@ describe('a change of weekly times follows everywhere', () => {
     await set([slot(a, '18:00'), slot(b, '18:00')]);
     const slotB = await g.prisma.learnerScheduleSlot.findFirstOrThrow({ where: { learnerId: s.learnerId, weekday: b, validTo: null } });
     // A lesson of the dropped slot, yesterday: held; and one two days ago that nobody closed.
-    for (const [days, outcome] of [[1, 'held'], [2, null]] as const) {
+    for (const days of [1, 2]) {
       await g.prisma.$executeRawUnsafe(
-        `insert into chat.lesson (organization_id, learner_id, teacher_id, kind, starts_at, ends_at, created_by_kind, schedule_slot_id, outcome)
+        `insert into chat.lesson (organization_id, learner_id, teacher_id, kind, starts_at, ends_at, created_by_kind, schedule_slot_id)
          values (chat.default_organization_id(), $1::uuid, $2::uuid, 'regular', now() - make_interval(days => $3::int), now() - make_interval(days => $3::int) + interval '30 minutes',
-                 'system', $4::uuid, $5)`,
-        s.learnerId, s.teacherId, days, slotB.id, outcome,
+                 'system', $4::uuid)`,
+        s.learnerId, s.teacherId, days, slotB.id,
       );
     }
+    // The one of yesterday was held and reported by the teacher; the other nobody closed.
+    await g.prisma.$executeRawUnsafe(
+      `update chat.lesson set outcome = 'held', outcome_at = now(), outcome_by_kind = 'teacher', outcome_by = $2::uuid
+        where learner_id = $1::uuid and starts_at < now() and starts_at > now() - interval '36 hours'`,
+      s.learnerId, s.teacherId,
+    );
     const snap = () => g.prisma.$queryRawUnsafe<Array<{ id: string; outcome: string | null; revision: number }>>(
       `select id::text, outcome, revision from chat.lesson where learner_id = $1::uuid and starts_at < now() order by starts_at`, s.learnerId);
     const before = await snap();
     expect(before).toHaveLength(2);
     await set([slot(a, '18:00')]);
     expect(await snap()).toEqual(before);
-  });
-
-  it('tells the family group once, and not when the times are unchanged', async () => {
-    const [a, b] = [await weekdayIn(2), await weekdayIn(3)];
-    await set([slot(a, '18:00')]);
-    await set([slot(a, '18:00'), slot(b, '18:00')]);
-    await set([slot(a, '18:00'), slot(b, '18:00')]); // the same times again
-    const kinds = (await cards()).map((c) => c.card?.kind);
-    expect(kinds.filter((k) => k === 'schedule_change_decided')).toHaveLength(2);
   });
 });

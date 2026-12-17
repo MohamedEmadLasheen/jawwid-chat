@@ -371,24 +371,7 @@ export class SchedulingService {
     const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', 'manage_enrollment', true);
     const slots = slotsField(body.slots, true);
     const effectiveFrom = body.effectiveFrom === undefined ? null : dateOnlyField(body.effectiveFrom, 'effectiveFrom');
-    // The family group is told the new times are confirmed (the same card an approval posts),
-    // but only when the weekly times really changed.
-    const before = new Set((await this.currentSlots(learner.id)).map((c) => `${c.weekday}@${c.start}/${c.durationMinutes}`));
-    const changed = slots.length !== before.size || slots.some((x) => !before.has(`${x.weekday}@${hhmm(x.startMinute)}/${x.durationMinutes}`));
-    const lang = await this.lessons.languageOf({ learner: { familyId: learner.familyId } });
-    const announce = changed
-      ? async (tx: Tx) => {
-          await this.lessons.postCard(
-            tx,
-            this.subject(learner),
-            null,
-            CardKind.SCHEDULE_CHANGE_DECIDED,
-            { learnerName: learner.name, requestId: null, decision: 'approved', note: null, slots: slots.map((x) => ({ weekday: x.weekday, start: hhmm(x.startMinute) })) },
-            lang,
-          );
-        }
-      : null;
-    await this.applySchedule(actor, learner, slots, effectiveFrom, announce);
+    await this.applySchedule(actor, learner, slots, effectiveFrom, null);
     return this.schedule(actorId, learnerId);
   }
 
