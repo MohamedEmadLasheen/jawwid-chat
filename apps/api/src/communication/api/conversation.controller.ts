@@ -423,6 +423,7 @@ export class ConversationController {
   }
 
   @Requires('chat.use')
+  @RequiresLegal()
   @Patch(':id/title')
   async renameStaffGroup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { title?: unknown }) {
     await this.conversations.renameStaffGroup(id, actorId, body?.title);
@@ -431,6 +432,7 @@ export class ConversationController {
 
   /** A staff group's members: its admins and the super admin add and remove; the reason is recorded for them. */
   @Requires('chat.use')
+  @RequiresLegal()
   @Post(':id/staff-group-members')
   async setStaffGroupMember(
     @ActorId() actorId: string,
@@ -442,6 +444,7 @@ export class ConversationController {
   }
 
   @Requires('chat.use')
+  @RequiresLegal()
   @Post(':id/leave')
   async leaveStaffGroup(@ActorId() actorId: string, @Param('id') id: string) {
     await this.conversations.leaveStaffGroup(id, actorId);
