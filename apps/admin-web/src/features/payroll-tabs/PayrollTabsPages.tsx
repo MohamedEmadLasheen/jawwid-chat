@@ -13,7 +13,7 @@ import { PayrollTabs } from '@/features/teacher-files/PayrollTabs'
 import '@/features/staff-accounts/staff-accounts.css'
 import type { OtherRow, PayTab, SalaryRow, Tab } from './api'
 import { CURRENCIES, OTHER_LINES, P, TAB_LABEL, useCopy } from './copy'
-import { useApproveSalary, useCreateOther, useCreateSalary, useOtherExpenses, usePayrollTabsAccess, useRemoveSalary, useSalaries, useUpdateSalary } from './hooks'
+import { useApproveSalary, useCreateOther, useCreateSalary, useOtherExpenses, usePayrollTabsAccess, useRemoveSalary, useSalaries, useUnapproveSalary, useUpdateSalary } from './hooks'
 import './payroll-tabs.css'
 
 function Frame({ children }: { children: ReactNode }) {
@@ -179,7 +179,7 @@ function Confirm({ title, body, label, pendingLabel, pending, error, onConfirm, 
 
 // ---------------------------------------------------------------- one department tab
 
-function SalaryCard({ row, onEdit, onRemove, onApprove }: { row: SalaryRow; onEdit: () => void; onRemove: () => void; onApprove: () => void }) {
+function SalaryCard({ row, onEdit, onRemove, onApprove, onUnapprove }: { row: SalaryRow; onEdit: () => void; onRemove: () => void; onApprove: () => void; onUnapprove: () => void }) {
   const tx = useCopy()
   const name = row.payee.name
   return (
@@ -206,6 +206,11 @@ function SalaryCard({ row, onEdit, onRemove, onApprove }: { row: SalaryRow; onEd
             {tx(P.approve)}
           </button>
         )}
+        {row.canUnapprove && (
+          <button type="button" className="btn" aria-label={tx(P.unapproveFor, { name })} onClick={onUnapprove}>
+            {tx(P.unapprove)}
+          </button>
+        )}
         {row.canEdit && (
           <>
             <button type="button" className="btn" aria-label={tx(P.editFor, { name })} onClick={onEdit}>
@@ -217,7 +222,45 @@ function SalaryCard({ row, onEdit, onRemove, onApprove }: { row: SalaryRow; onEd
           </>
         )}
       </div>
+      {row.unapprovals.length > 0 && (
+        <ul className="pt-history" aria-label={tx(P.history)}>
+          {row.unapprovals.map((h, i) => (
+            <li key={i} className="pt-muted">
+              {tx(P.historyLine, { name: h.byName ?? '', reason: h.reason })} <bdi dir="ltr">{h.at.slice(0, 10)}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
+  )
+}
+
+export function UnapproveDialog({ row, onClose }: { row: SalaryRow; onClose: () => void }) {
+  const tx = useCopy()
+  const un = useUnapproveSalary()
+  const id = useId()
+  const [reason, setReason] = useState('')
+  return (
+    <Dialog
+      title={tx(P.unapproveTitle)}
+      onClose={onClose}
+      footer={
+        <>
+          <DialogCancelButton onClick={onClose} disabled={un.isPending} />
+          <button type="button" className="btn btn--danger" disabled={!reason.trim() || un.isPending} onClick={() => un.mutate({ id: row.id, reason: reason.trim() }, { onSuccess: onClose })}>
+            {un.isPending ? tx(P.saving) : tx(P.confirmUnapprove)}
+          </button>
+        </>
+      }
+    >
+      <p className="pt-warn">{tx(P.unapproveBody)}</p>
+      <div className="field">
+        <label className="field__label" htmlFor={id}>{tx(P.unapproveReason)}</label>
+        <input id={id} className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <span className="field__hint">{tx(P.unapproveReasonHint)}</span>
+      </div>
+      <ErrorLine error={un.error} />
+    </Dialog>
   )
 }
 
@@ -230,6 +273,7 @@ export function DepartmentTabPage({ tab }: { tab: PayTab }) {
   const [dialog, setDialog] = useState<'add' | SalaryRow | null>(null)
   const [removing, setRemoving] = useState<SalaryRow | null>(null)
   const [approving, setApproving] = useState<SalaryRow | null>(null)
+  const [unapproving, setUnapproving] = useState<SalaryRow | null>(null)
   const remove = useRemoveSalary()
   const approve = useApproveSalary()
   const data = q.data
@@ -268,7 +312,7 @@ export function DepartmentTabPage({ tab }: { tab: PayTab }) {
                 ) : (
                   <ul className="pt-list" aria-label={tx(TAB_LABEL[tab])}>
                     {data.rows.map((r) => (
-                      <SalaryCard key={r.id} row={r} onEdit={() => setDialog(r)} onRemove={() => setRemoving(r)} onApprove={() => setApproving(r)} />
+                      <SalaryCard key={r.id} row={r} onEdit={() => setDialog(r)} onRemove={() => setRemoving(r)} onApprove={() => setApproving(r)} onUnapprove={() => setUnapproving(r)} />
                     ))}
                   </ul>
                 )}
@@ -289,6 +333,7 @@ export function DepartmentTabPage({ tab }: { tab: PayTab }) {
               onConfirm={() => remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
             />
           )}
+          {unapproving && <UnapproveDialog row={unapproving} onClose={() => setUnapproving(null)} />}
           {approving && (
             <Confirm
               title={tx(P.approveTitle)} body={tx(P.approveBody)} label={tx(P.confirmApprove)} pendingLabel={tx(P.saving)}

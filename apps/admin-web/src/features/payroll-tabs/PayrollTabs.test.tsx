@@ -26,7 +26,7 @@ const salesManager = makeStaff({ id: 's-2', name: 'Sales Manager', role: 'manage
 
 const row = (over: Partial<SalaryRow> = {}): SalaryRow => ({
   id: 'e-1', tab: 'sales', payee: { staffId: 'p-1', name: 'Sales Person' }, currency: 'EGP', amountMinor: 1000000, rateUnitsPerUsd: 50, usdMinor: 20000,
-  note: null, status: 'entered', enteredByName: 'Sales Manager', approvedAt: null, canEdit: true, canApprove: false, ...over,
+  note: null, status: 'entered', enteredByName: 'Sales Manager', approvedAt: null, canEdit: true, canApprove: false, canUnapprove: false, unapprovals: [], ...over,
 })
 const list = (over: Partial<SalaryList> = {}): SalaryList => ({
   month: '2026-12', tab: 'sales', locked: false, canRecord: true, canApprove: false, rows: [row()], totals: { approvedUsdMinor: 0, pendingUsdMinor: 20000 },
@@ -191,6 +191,40 @@ describe('Payroll tabs: a department tab', () => {
     await userEvent.type(within(dialog).getByLabelText('Amount'), '12.345')
     expect(within(dialog).getByText('Type an amount above zero with at most two decimals.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+})
+
+describe('Payroll tabs: un-approve', () => {
+  const approved = (over: Partial<SalaryRow> = {}) => row({ status: 'approved', canEdit: false, canUnapprove: true, ...over })
+
+  it('the owner un-approves an approved row with a reason; the Save is disabled without one', async () => {
+    access = { enabled: true, tabs: [{ tab: 'sales', canRecord: true, canApprove: true }] }
+    salaries = list({ canApprove: true, rows: [approved()] })
+    on('POST', /\/payroll-tabs\/salaries\/e-1\/unapprove$/, () => json(row()))
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/payroll/sales' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Un-approve the salary of Sales Person' }))
+    const dialog = await screen.findByRole('dialog')
+    const go = within(dialog).getByRole('button', { name: 'Yes, un-approve it' })
+    expect(go).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText('Reason for un-approving'), 'wrong amount')
+    await userEvent.click(go)
+    await waitFor(() => expect(calls('POST', /\/payroll-tabs\/salaries\/e-1\/unapprove$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/payroll-tabs\/salaries\/e-1\/unapprove$/)[0])).toEqual({ reason: 'wrong amount' })
+  })
+
+  it('a manager never gets the button, even on an approved row', async () => {
+    salaries = list({ rows: [approved({ canUnapprove: false })] })
+    renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/payroll/sales' })
+    await screen.findByTestId('salary-e-1')
+    expect(screen.queryByRole('button', { name: /Un-approve/ })).not.toBeInTheDocument()
+  })
+
+  it('shows who un-approved, why and when', async () => {
+    salaries = list({ rows: [row({ unapprovals: [{ byName: 'Jawwid Management', at: '2026-12-10T09:00:00Z', reason: 'typo in the amount' }] })] })
+    renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/payroll/sales' })
+    const hist = await within(await screen.findByTestId('salary-e-1')).findByRole('list', { name: 'Un-approval history' })
+    expect(hist).toHaveTextContent('Jawwid Management: typo in the amount')
+    expect(hist).toHaveTextContent('2026-12-10')
   })
 })
 

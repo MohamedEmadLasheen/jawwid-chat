@@ -25,6 +25,10 @@ export interface SalaryRow {
   approvedAt: string | null
   canEdit: boolean
   canApprove: boolean
+  /** Owner only, an approved row in an open month. */
+  canUnapprove: boolean
+  /** Who took an approval back, when and why (oldest first). */
+  unapprovals: Array<{ byName: string | null; at: string; reason: string }>
 }
 
 export interface SalaryList {
@@ -84,6 +88,7 @@ export const payrollTabsApi = {
   create: (tab: PayTab, body: SalaryInput) => api.post<SalaryRow>(`/payroll-tabs/${tab}/salaries`, body),
   update: (id: string, body: { amount: string; currency: string; note?: string }) => api.patch<SalaryRow>(`/payroll-tabs/salaries/${id}`, body),
   remove: (id: string) => api.delete<{ id: string; removed: true }>(`/payroll-tabs/salaries/${id}`),
+  unapprove: (id: string, reason: string) => api.post<SalaryRow>(`/payroll-tabs/salaries/${id}/unapprove`, { reason }),
   approve: (id: string) => api.post<SalaryRow>(`/payroll-tabs/salaries/${id}/approve`, {}),
   other: (month: string) => api.get<OtherList>('/payroll-tabs/other/expenses', { month }),
   createOther: (body: { date: string; account: string; currency: string; amount: string; note?: string }) => api.post<OtherRow>('/payroll-tabs/other/expenses', body),

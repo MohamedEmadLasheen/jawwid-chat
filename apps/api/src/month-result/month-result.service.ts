@@ -85,10 +85,10 @@ export class MonthResultService {
       select d.key as dept_key, s.amount_usd_minor as usd
         from chat.month_salary s join chat.fin_department d on d.id = s.department_id
        where s.organization_id = ${w.orgId}::uuid and s.month = ${first}::date`;
-    // Payroll tabs: the approved salaries of the month, per finance department (marketing counts under Sales). Where a department has
+    // Payroll tabs: the approved salaries of the month, per finance department (Marketing is a line of its own). Where a department has
     // any, their sum IS its salaries figure and replaces the hand-typed total (never added to it, so nothing is counted twice).
     const approved = await this.prisma.$queryRaw<{ dept_key: string; usd: bigint }[]>`
-      select case e.tab when 'marketing' then 'sales' else e.tab end as dept_key, sum(e.amount_usd_minor)::bigint as usd
+      select e.tab as dept_key, sum(e.amount_usd_minor)::bigint as usd
         from chat.salary_entry e
        where e.organization_id = ${w.orgId}::uuid and e.month = ${first}::date and e.status = 'approved'
        group by 1`;

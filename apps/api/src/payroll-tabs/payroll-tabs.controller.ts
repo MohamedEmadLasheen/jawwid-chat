@@ -51,6 +51,13 @@ export class PayrollTabsController {
 
   @Requires('org.view')
   @RequiresLegal()
+  @Post('salaries/:id/unapprove')
+  unapprove(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.tabs.unapprove(actorId, id, obj(body));
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
   @Delete('salaries/:id')
   remove(@ActorId() actorId: string, @Param('id') id: string) {
     return this.tabs.remove(actorId, id);

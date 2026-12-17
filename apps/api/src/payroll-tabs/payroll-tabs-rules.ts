@@ -18,9 +18,9 @@ export type Tab = (typeof TABS)[number];
 export const TAB_DEPARTMENT_KIND: Readonly<Record<Tab, 'sales' | 'operations' | 'teachers' | null>> = {
   sales: 'sales', operations: 'operations', supervision: 'teachers', marketing: null, other: 'operations',
 };
-/** The finance department an approved salary of a tab counts under in نتيجة الشهر. Marketing is acquisition: it counts under Sales. */
+/** The finance department an approved salary of a tab counts under in نتيجة الشهر. Marketing is its own department line (the owner's decision): it is not counted under Sales. */
 export const TAB_FINANCE_DEPARTMENT: Readonly<Record<PayTab, string>> = {
-  sales: 'sales', operations: 'operations', supervision: 'supervision', marketing: 'sales',
+  sales: 'sales', operations: 'operations', supervision: 'supervision', marketing: 'marketing',
 };
 /** The money lines the "other expenses" tab may record (rent, maintenance, entertainment, and the catch-all line). */
 export const OTHER_EXPENSE_LINES: readonly string[] = ['office_rent', 'maintenance', 'entertainment', 'other_expenses'];
@@ -83,6 +83,9 @@ export function canRecordFor(viewer: TabViewer, tab: PayTab, payee: Payee): bool
   if (payee.isManager || payee.role === 'super_admin' || payee.role === 'manager') return false;
   return payee.inTabDepartment;
 }
+
+/** Only the owner un-approves an approved salary (with a reason; the service and the database both check). */
+export const canUnapproveSalary = (v: TabViewer, status: string) => isOwner(v) && status === 'approved';
 
 /** Only the owner approves, and never their own pay. */
 export function canApproveSalary(viewer: TabViewer, payeeStaffId: string | null): boolean {

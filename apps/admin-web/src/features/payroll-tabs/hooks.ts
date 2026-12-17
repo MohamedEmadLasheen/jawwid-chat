@@ -30,6 +30,7 @@ export const useCreateSalary = (tab: PayTab) => useInvalidating((v: SalaryInput)
 export const useUpdateSalary = () => useInvalidating((v: { id: string; amount: string; currency: string; note?: string }) => payrollTabsApi.update(v.id, { amount: v.amount, currency: v.currency, note: v.note }))
 export const useRemoveSalary = () => useInvalidating((id: string) => payrollTabsApi.remove(id))
 export const useApproveSalary = () => useInvalidating((id: string) => payrollTabsApi.approve(id))
+export const useUnapproveSalary = () => useInvalidating((v: { id: string; reason: string }) => payrollTabsApi.unapprove(v.id, v.reason))
 export const useCreateOther = () => useInvalidating((v: Parameters<typeof payrollTabsApi.createOther>[0]) => payrollTabsApi.createOther(v))
 
 /** Where a person with department tabs but no teacher-pay right lands from /payroll: their first tab (null: none, or not known yet). */

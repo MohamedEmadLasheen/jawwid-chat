@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-711 routes.
+712 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -528,6 +528,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | DELETE | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.remove` |
 | PATCH | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.update` |
 | POST | `/api/v1/payroll-tabs/salaries/:id/approve` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.approve` |
+| POST | `/api/v1/payroll-tabs/salaries/:id/unapprove` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.unapprove` |
 | GET | `/api/v1/presence` | chat.use | `communication/api/presence.controller.ts#PresenceController.read` |
 | GET | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.quickReplies` |
 | POST | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.createQuickReply` |

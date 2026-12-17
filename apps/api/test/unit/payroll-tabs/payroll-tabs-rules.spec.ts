@@ -1,5 +1,5 @@
 import {
-  TABS, canApproveSalary, canEditSalary, canRecordFor, canSeeTab, rateDayFor, tabsFor, type Payee, type TabViewer,
+  TABS, canApproveSalary, canEditSalary, canRecordFor, canSeeTab, canUnapproveSalary, rateDayFor, TAB_FINANCE_DEPARTMENT, tabsFor, type Payee, type TabViewer,
 } from '../../../src/payroll-tabs/payroll-tabs-rules';
 
 const owner: TabViewer = { staffId: 'owner', role: 'super_admin', managedKinds: new Set() };
@@ -63,6 +63,18 @@ describe('approval and editing', () => {
     expect(canEditSalary(salesMgr, 'sales', 'entered', 'owner')).toBe(false);
     expect(canEditSalary(opsMgr, 'sales', 'entered', 'om')).toBe(false);
     expect(canEditSalary(owner, 'marketing', 'entered', 'sm')).toBe(true);
+  });
+});
+
+describe('un-approve and the finance department of each tab', () => {
+  it('only the owner, and only an approved row', () => {
+    expect(canUnapproveSalary(owner, 'approved')).toBe(true);
+    expect(canUnapproveSalary(owner, 'entered')).toBe(false);
+    for (const v of [salesMgr, opsMgr, teachersMgr, admin]) expect(canUnapproveSalary(v, 'approved')).toBe(false);
+  });
+  it('marketing is its own department line, never Sales', () => {
+    expect(TAB_FINANCE_DEPARTMENT.marketing).toBe('marketing');
+    expect(TAB_FINANCE_DEPARTMENT).toEqual({ sales: 'sales', operations: 'operations', supervision: 'supervision', marketing: 'marketing' });
   });
 });
 

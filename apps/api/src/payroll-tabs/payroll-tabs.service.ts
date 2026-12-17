@@ -7,11 +7,11 @@ import type { AuditService } from '../platform/audit.service';
 import type { IdentityService } from '../platform/identity.service';
 import { ActorKind } from '../communication/contracts/vocab';
 import { ACADEMY_ZONE, localDay } from '../occasions/occasion-rules';
-import { closed, forbidden, invalid, optionalText, parseCurrency, parseMinor, parseMonth, parseUuid, toUsdMinor } from '../finance/finance-rules';
+import { closed, forbidden, invalid, optionalText, parseCurrency, parseMinor, parseMonth, parseText, parseUuid, toUsdMinor } from '../finance/finance-rules';
 import { mapLedgerError } from '../finance/finance.service';
 import { MoneyOutService } from '../money-out/money-out.service';
 import {
-  TAB_DEPARTMENT_KIND, canApproveSalary, canEditSalary, canRecordFor, canRecordOnTab, canSeeTab, isOwner, isPayTab, parsePayTab, parseTab, rateDayFor, tabsFor,
+  TAB_DEPARTMENT_KIND, canApproveSalary, canEditSalary, canUnapproveSalary, canRecordFor, canRecordOnTab, canSeeTab, isOwner, isPayTab, parsePayTab, parseTab, rateDayFor, tabsFor,
   type PayTab, type Tab, type TabViewer,
 } from './payroll-tabs-rules';
 
@@ -22,6 +22,8 @@ interface EntryRow {
   rate_units_per_usd: string; amount_usd_minor: bigint; note: string | null; status: 'entered' | 'approved'; entered_by: string; entered_by_name: string | null;
   approved_at: Date | null;
 }
+
+interface HistoryRow { entry_id: string; by_name: string | null; at: Date; reason: string }
 
 interface PersonRow { id: string; name: string; is_manager: boolean; role: string }
 
@@ -111,7 +113,7 @@ export class PayrollTabsService {
     return l !== undefined;
   }
 
-  private toRow(w: Who, r: EntryRow, locked: boolean) {
+  private toRow(w: Who, r: EntryRow, locked: boolean, history: HistoryRow[] = []) {
     const tab = r.tab;
     const editable = !locked && canEditSalary(w.viewer, tab, r.status, r.entered_by);
     return {
@@ -128,6 +130,8 @@ export class PayrollTabsService {
       approvedAt: r.approved_at,
       canEdit: editable,
       canApprove: !locked && r.status === 'entered' && canApproveSalary(w.viewer, r.payee_staff_id),
+      canUnapprove: !locked && canUnapproveSalary(w.viewer, r.status),
+      unapprovals: history.filter((h) => h.entry_id === r.id).map((h) => ({ byName: h.by_name, at: h.at, reason: h.reason })),
     };
   }
 
@@ -146,6 +150,10 @@ export class PayrollTabsService {
     const rows = await this.prisma.$queryRaw<EntryRow[]>`
       ${PayrollTabsService.SELECT} where e.organization_id = ${w.orgId}::uuid and e.tab = ${tab} and e.month = ${first}::date order by ps.name nulls last, e.payee_name, e.entered_at`;
     const locked = await this.isLocked(w.orgId, first);
+    const history = rows.length === 0 ? [] : await this.prisma.$queryRaw<HistoryRow[]>`
+      select h.entry_id::text as entry_id, s.name as by_name, h.at, h.reason
+        from chat.salary_entry_history h left join chat.staff s on s.id = h.by_staff_id
+       where h.entry_id = any(${rows.map((r) => r.id)}::uuid[]) order by h.at`;
     // PD-75: every read of a person's pay by someone who is not the owner is logged (who and when).
     if (!isOwner(w.viewer)) await this.logViews(w, rows, tab);
     const approved = rows.filter((r) => r.status === 'approved').reduce((a, r) => a + Number(r.amount_usd_minor), 0);
@@ -155,7 +163,7 @@ export class PayrollTabsService {
       month, tab, locked,
       canRecord: canRecordOnTab(w.viewer, tab),
       canApprove: isOwner(w.viewer),
-      rows: rows.map((r) => this.toRow(w, r, locked)),
+      rows: rows.map((r) => this.toRow(w, r, locked, history)),
       totals: { approvedUsdMinor: approved, pendingUsdMinor: pending },
       people: people.map((p) => ({ id: p.id, name: p.name, isManager: p.is_manager })),
       allowsTypedName: tab === 'marketing' && isOwner(w.viewer),
@@ -243,7 +251,10 @@ export class PayrollTabsService {
       ${PayrollTabsService.SELECT} where e.id = ${id}::uuid and e.organization_id = ${w.orgId}::uuid`;
     if (!r || !canSeeTab(w.viewer, r.tab)) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such salary', 404);
     const [m] = await this.prisma.$queryRaw<{ month: string }[]>`select to_char(month, 'YYYY-MM-DD') as month from chat.salary_entry where id = ${id}::uuid`;
-    return this.toRow(w, r, m ? await this.isLocked(w.orgId, m.month) : false);
+    const history = await this.prisma.$queryRaw<HistoryRow[]>`
+      select h.entry_id::text as entry_id, s.name as by_name, h.at, h.reason
+        from chat.salary_entry_history h left join chat.staff s on s.id = h.by_staff_id where h.entry_id = ${id}::uuid order by h.at`;
+    return this.toRow(w, r, m ? await this.isLocked(w.orgId, m.month) : false, history);
   }
 
   private async load(w: Who, id: string) {
@@ -315,10 +326,34 @@ export class PayrollTabsService {
     return this.one(w, id);
   }
 
+  /** The owner takes an approval back: a reason is required, the row returns to entered, who/when/why is kept. A locked month refuses it. */
+  async unapprove(actorId: string, id: string, body: Record<string, unknown>) {
+    const w = await this.reader(actorId);
+    const cur = await this.load(w, id);
+    if (!canUnapproveSalary(w.viewer, cur.status)) {
+      if (!isOwner(w.viewer)) throw forbidden('only the owner takes an approval back');
+      throw closed('only an approved salary can be un-approved');
+    }
+    const reason = parseText(body.reason, 'reason', 200);
+    await this.assertMonthOpen(w.orgId, cur.month);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`insert into chat.salary_entry_history (organization_id, entry_id, action, by_staff_id, reason) values (${w.orgId}::uuid, ${id}::uuid, 'unapproved', ${w.staffId}::uuid, ${reason})`;
+        await tx.$executeRaw`update chat.salary_entry set status = 'entered', approved_by = null, approved_at = null where id = ${id}::uuid`;
+        await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_tabs.salary_unapproved', entity: 'salary_entry', entityId: id, after: { tab: cur.tab }, reason });
+      });
+    } catch (e) {
+      throw this.mapError(e);
+    }
+    return this.one(w, id);
+  }
+
   private mapError(e: unknown): unknown {
     const text = e instanceof Error ? e.message : '';
     if (/approved salary is read-only/.test(text)) return closed('an approved salary is read-only');
     if (/nobody approves their own pay/.test(text)) return forbidden('nobody approves their own pay');
+    if (/only the finance owner un-approves/.test(text)) return forbidden('only the owner takes an approval back');
+    if (/only an approved salary is un-approved/.test(text)) return closed('only an approved salary can be un-approved');
     if (/salary is approved by the finance owner/.test(text)) return forbidden('only the owner approves a salary');
     if (/23505|already exists|duplicate key|salary_entry_one_per_staff/.test(text)) return closed('that person already has a salary on this tab for this month: change that one');
     return mapLedgerError(e);

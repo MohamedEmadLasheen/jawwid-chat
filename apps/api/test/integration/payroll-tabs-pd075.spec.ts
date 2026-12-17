@@ -5,7 +5,8 @@
  *   B. recording: a manager for their own staff only; a manager's own row only by the owner; EGP default, original + rate + USD kept
  *   C. approval: entered -> approved by the owner -> read-only (service and database); nobody approves their own pay
  *   D. the month lock freezes every row (service and database)
- *   E. approved totals reach نتيجة الشهر per department (marketing under Sales); entered rows do not; the typed total stays where nothing is approved
+ *   E. approved totals reach نتيجة الشهر per department (Marketing is its own line, not Sales); entered rows do not; the typed total stays where nothing is approved
+ *   G. un-approve: owner only, reason required, back to entered, history kept, refused in a locked month, can be fixed and approved again
  *   F. other expenses: the Operations manager's entries are in the phase-4 expenses ledger, under Operations, on the allowed lines only
  *
  * Synthetic people only.
@@ -61,7 +62,7 @@ const add = (who: string, tab: string, over: Record<string, unknown> = {}) =>
 const dept = (r: Awaited<ReturnType<typeof result.result>>, key: string) => r.departments.find((d) => d.key === key)!;
 
 async function clean() {
-  await prisma.$executeRawUnsafe(`truncate chat.salary_entry, chat.month_salary, chat.expense_posting, chat.expense_draft, chat.expense, chat.expense_recurring, chat.fin_view_log cascade`);
+  await prisma.$executeRawUnsafe(`truncate chat.salary_entry_history, chat.salary_entry, chat.month_salary, chat.expense_posting, chat.expense_draft, chat.expense, chat.expense_recurring, chat.fin_view_log cascade`);
   await truncate(prisma);
   await prisma.$executeRawUnsafe(`update chat.fin_setting set books_start_date = null`);
 }
@@ -231,14 +232,15 @@ describe('E. approved totals reach نتيجة الشهر', () => {
 
   it('approved salaries become the department salaries figure; entered ones do not', async () => {
     const a = await add(salesMgr, 'sales');                              // 10000 EGP = 200 USD
-    const b = await add(ownerId, 'marketing', { staffId: undefined, payeeName: 'Designer', amount: '5000' }); // 100 USD, counts under Sales
+    const b = await add(ownerId, 'marketing', { staffId: undefined, payeeName: 'Designer', amount: '5000' }); // 100 USD, its own Marketing line
     const c = await add(opsMgr, 'operations', { staffId: opsStaff, amount: '2500' });  // 50 USD
     await add(teachersMgr, 'supervision', { staffId: supStaff });       // never approved
     let r = await result.result(ownerId, MONTH);
     expect([dept(r, 'sales').salariesUsd, dept(r, 'operations').salariesUsd, dept(r, 'supervision').salariesUsd]).toEqual([0, 0, 0]);
     await tabs.approve(ownerId, a.id); await tabs.approve(ownerId, b.id); await tabs.approve(ownerId, c.id);
     r = await result.result(ownerId, MONTH);
-    expect(dept(r, 'sales')).toMatchObject({ salariesUsd: 30000, salariesFromApproved: true, outUsd: 30000, resultUsd: -30000 });
+    expect(dept(r, 'sales')).toMatchObject({ salariesUsd: 20000, salariesFromApproved: true, outUsd: 20000, resultUsd: -20000 });
+    expect(dept(r, 'marketing')).toMatchObject({ nameAr: 'التسويق', salariesUsd: 10000, salariesFromApproved: true, outUsd: 10000, resultUsd: -10000 });
     expect(dept(r, 'operations')).toMatchObject({ salariesUsd: 5000, salariesFromApproved: true });
     expect(dept(r, 'supervision')).toMatchObject({ salariesUsd: 0, salariesFromApproved: false });
     expect(r.total).toMatchObject({ salariesUsd: 35000 });
@@ -280,5 +282,76 @@ describe('F. other expenses go to the phase-4 expenses ledger', () => {
     await finance.setBooksStart(ownerId, { date: START });
     await result.closeMonth(ownerId, { month: MONTH, confirmed: true, confirmedAgain: true });
     expect(await codeOf(tabs.createOther(opsMgr, { date: TODAY, account: 'maintenance', amount: '10' }))).toBe(CommErrorCode.FINANCE_CLOSED);
+  });
+});
+
+describe('G. un-approve', () => {
+  const unapprove = (who: string, id: string, reason: unknown = 'wrong amount') => tabs.unapprove(who, id, { reason });
+  const approvedRow = async () => {
+    const r = await add(salesMgr, 'sales');
+    await tabs.approve(ownerId, r.id);
+    return r.id;
+  };
+
+  it('only the owner, only an approved row, and a reason is required', async () => {
+    const id = await approvedRow();
+    expect(await codeOf(unapprove(salesMgr, id))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
+    expect(await codeOf(unapprove(opsMgr, id))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+    expect(await codeOf(unapprove(ownerId, id, ''))).toBe(CommErrorCode.FINANCE_INVALID);
+    expect(await codeOf(unapprove(ownerId, id, undefined))).toBe(CommErrorCode.FINANCE_INVALID);
+    const entered = await add(salesMgr, 'sales', { staffId: (await member('sales', 'sales_two')) });
+    expect(await codeOf(unapprove(ownerId, entered.id))).toBe(CommErrorCode.FINANCE_CLOSED);
+  });
+
+  it('the row goes back to entered, who/when/why is kept, and it can be fixed and approved again', async () => {
+    const id = await approvedRow();
+    const r = await unapprove(ownerId, id, 'typo in the amount');
+    expect(r).toMatchObject({ status: 'entered', canEdit: false, canApprove: true, canUnapprove: false });
+    expect(r.unapprovals).toHaveLength(1);
+    expect(r.unapprovals[0]).toMatchObject({ byName: 'owner_pay', reason: 'typo in the amount' });
+    // the manager who entered it can fix it again, then the owner approves it
+    expect((await tabs.update(salesMgr, id, { amount: '12000' })).amountMinor).toBe(1200000);
+    const again = await tabs.approve(ownerId, id);
+    expect(again).toMatchObject({ status: 'approved', canUnapprove: true });
+    expect(again.unapprovals).toHaveLength(1);
+    // while entered it no longer counts in the month result
+    const [h] = await prisma.$queryRawUnsafe<{ n: string }[]>(`select count(*)::text n from chat.audit_log where action = 'payroll_tabs.salary_unapproved'`);
+    expect(h!.n).toBe('1');
+  });
+
+  it('an un-approved row stops counting in نتيجة الشهر', async () => {
+    await finance.setBooksStart(ownerId, { date: START });
+    const id = await approvedRow();
+    expect(dept(await result.result(ownerId, MONTH), 'sales').salariesUsd).toBe(20000);
+    await unapprove(ownerId, id);
+    expect(dept(await result.result(ownerId, MONTH), 'sales')).toMatchObject({ salariesUsd: 0, salariesFromApproved: false });
+  });
+
+  it('refused in a locked month, in the service and in the database', async () => {
+    await finance.setBooksStart(ownerId, { date: START });
+    const id = await approvedRow();
+    await result.closeMonth(ownerId, { month: MONTH, confirmed: true, confirmedAgain: true });
+    expect(await codeOf(unapprove(ownerId, id))).toBe(CommErrorCode.FINANCE_CLOSED);
+    expect((await tabs.list(ownerId, 'sales', MONTH)).rows[0]!.canUnapprove).toBe(false);
+    expect(await rawError(prisma.$executeRawUnsafe(
+      `insert into chat.salary_entry_history (entry_id, action, by_staff_id, reason) values ($1::uuid, 'unapproved', $2::uuid, 'x')`, id, ownerId))).toMatch(/is locked/);
+  });
+
+  it('the database refuses an un-approval without its history row, by a non-owner, and any change of the history', async () => {
+    const id = await approvedRow();
+    expect(await rawError(prisma.$executeRawUnsafe(`update chat.salary_entry set status = 'entered', approved_by = null, approved_at = null where id = $1::uuid`, id))).toMatch(/approved salary is read-only/);
+    expect(await rawError(prisma.$executeRawUnsafe(
+      `insert into chat.salary_entry_history (entry_id, action, by_staff_id, reason) values ($1::uuid, 'unapproved', $2::uuid, 'x')`, id, salesMgr))).toMatch(/only the finance owner un-approves/);
+    await unapprove(ownerId, id);
+    expect(await rawError(prisma.$executeRawUnsafe(`update chat.salary_entry_history set reason = 'edited'`))).toMatch(/never changed or deleted/);
+    expect(await rawError(prisma.$executeRawUnsafe(`delete from chat.salary_entry_history`))).toMatch(/never changed or deleted/);
+  });
+
+  it('a un-approval cannot be used to change the amount on the way back', async () => {
+    const id = await approvedRow();
+    expect(await rawError(prisma.$transaction([
+      prisma.$executeRawUnsafe(`insert into chat.salary_entry_history (entry_id, action, by_staff_id, reason) values ($1::uuid, 'unapproved', $2::uuid, 'x')`, id, ownerId),
+      prisma.$executeRawUnsafe(`update chat.salary_entry set status = 'entered', approved_by = null, approved_at = null, amount_minor = 1 where id = $1::uuid`, id),
+    ]))).toMatch(/approved salary is read-only/);
   });
 });

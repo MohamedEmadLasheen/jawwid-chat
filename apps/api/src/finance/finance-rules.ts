@@ -16,7 +16,7 @@ export const FIXED_PER_USD: Readonly<Record<Exclude<Currency, 'EGP'>, number>> =
 export const REPORTING_CURRENCY: Currency = 'USD';
 export const ACCOUNTS_BOOKS_ZONE = 'Africa/Cairo';
 
-export const FINANCE_DEPARTMENT_KEYS = ['sales', 'operations', 'teaching', 'supervision', 'quality', 'general'] as const;
+export const FINANCE_DEPARTMENT_KEYS = ['sales', 'operations', 'teaching', 'supervision', 'quality', 'general', 'marketing'] as const;
 /** Lines the service itself posts to; never typed as the line of a posting. */
 export const SYSTEM_CASH_KEY = 'cash_bank';
 export const SYSTEM_FX_KEY = 'fx_differences';

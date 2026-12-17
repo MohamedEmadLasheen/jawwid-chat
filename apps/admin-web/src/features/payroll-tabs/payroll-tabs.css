@@ -17,6 +17,7 @@
 .pt-row__who { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
 .pt-row__amt { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
 .pt-row__act { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pt-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .pt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .pt-check { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
 .pt-link { background: none; border: 0; color: var(--link, inherit); text-decoration: underline; padding-inline: 0; }

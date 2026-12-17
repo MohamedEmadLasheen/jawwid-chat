@@ -13,7 +13,7 @@ export type AdsPlatform = (typeof ADS_PLATFORMS)[number]['key'];
 
 /** Pay and advances belong to the payroll phase; these keys are never an "expense" here. */
 export const PAY_LINE_KEYS: ReadonlySet<string> = new Set([
-  'teacher_salaries', 'supervision_salaries', 'sales_salaries', 'operations_salaries', 'quality_salaries', 'general_salaries',
+  'teacher_salaries', 'supervision_salaries', 'sales_salaries', 'operations_salaries', 'quality_salaries', 'general_salaries', 'marketing_salaries',
   'sales_commission', 'supervisors_bonus', 'grants_kpi', 'advances',
 ]);
 /** The system posts these itself (money in, FX, the cash side). */
