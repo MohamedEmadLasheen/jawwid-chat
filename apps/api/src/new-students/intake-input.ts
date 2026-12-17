@@ -4,6 +4,7 @@ import { DEFAULT_PHONE_REGION, toE164 } from '../parent-profile/parent-phone-dir
 import { PAYMENT_METHODS, type ScheduleSlot } from './new-students.service';
 import { normaliseEmailForKey } from './contact-key';
 import { parseLocation, type LocationValue } from '../geo/location';
+import { parseOccasionDates } from '../occasions/occasion-dates';
 
 /**
  * PD-42: what a supervisor types to enter a family by hand, validated. Jawwid
@@ -34,6 +35,8 @@ export interface IntakeChild {
   age: number | null;
   /** YYYY-MM-DD */
   birthDate: string | null;
+  /** Owner 2026-12-17: the day the child joined Jawwid, optional (chat.person_occasion; none = no anniversary greeting). YYYY-MM-DD */
+  joinedOn: string | null;
   schedule: ScheduleSlot[];
   durationMinutes: number;
   carriedOver: CarriedOverInput | null;
@@ -49,6 +52,9 @@ export interface IntakeParent {
   phoneE164: string | null;
   /** PD-45: where the family lives -- optional at intake (owner Q2). */
   location: LocationValue | null;
+  /** Owner 2026-12-17: the parent's birthday and joining day, both optional. YYYY-MM-DD */
+  birthDate: string | null;
+  joinedOn: string | null;
 }
 
 export interface IntakeInput {
@@ -95,7 +101,7 @@ export function parseIntake(raw: unknown): IntakeInput {
   if (currency !== null && !/^[A-Z]{3}$/.test(currency)) throw invalid('payment.currency: a three-letter currency code');
   return {
     intakeId: uuid(body.intakeId, 'intakeId'),
-    parent: { name, email, phone, phoneE164, location: parseLocation(parentRaw.location, 'parent.location') },
+    parent: { name, email, phone, phoneE164, location: parseLocation(parentRaw.location, 'parent.location'), ...parentDates(parentRaw) },
     children: children(body.children),
     payment: { method: method as 'bank_transfer' | 'invoice' | null, currency },
     onBehalfOf: body.onBehalfOf === undefined || body.onBehalfOf === null ? null : uuid(body.onBehalfOf, 'onBehalfOf'),
@@ -195,9 +201,19 @@ function child(raw: unknown, i: number): IntakeChild {
     course: text(c.course, at('course'), 120, false),
     age,
     birthDate,
+    joinedOn: parseOccasionDates({ joinedOn: c.joinedOn ?? null }).joinedOn ?? null,
     schedule,
     durationMinutes,
     carriedOver: c.carriedOver === undefined || c.carriedOver === null ? null : parseCarriedOver(c.carriedOver, at('carriedOver')),
+  };
+}
+
+/** The parent's optional birthday and joining day (an invalid day is OCCASION_INVALID 400). */
+function parentDates(p: Record<string, unknown>): { birthDate: string | null; joinedOn: string | null } {
+  const d = parseOccasionDates({ birthDate: p.birthDate ?? null, joinedOn: p.joinedOn ?? null });
+  return {
+    birthDate: d.birth ? `${String(d.birth.year).padStart(4, '0')}-${String(d.birth.month).padStart(2, '0')}-${String(d.birth.day).padStart(2, '0')}` : null,
+    joinedOn: d.joinedOn ?? null,
   };
 }
 

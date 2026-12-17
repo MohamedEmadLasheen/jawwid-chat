@@ -13,6 +13,8 @@ import { RecordPanel, RecordTabs, useRecordTab, type RecordTab } from '@/feature
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import { Menu, type MenuItem } from '@/shared/components/Menu'
+import { OccasionDatesDialog, useCanEditOccasionDates } from '@/features/occasions/OccasionDatesDialog'
+import { D as OD } from '@/features/occasions/copy'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { RecordHead, fill, useWalk, type Callout, type Highlight } from '@/features/profiles/RecordHead'
 import { longDay } from '@/features/profiles/RecordParts'
@@ -125,6 +127,8 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
   const photo = usePhotoDraft(profile, refKey)
   const [changingManager, setChangingManager] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [editingDates, setEditingDates] = useState(false)
+  const canDates = useCanEditOccasionDates()
   // Whether the server lets this viewer read the action log; until it answers, whoever stands in a relation is assumed to.
   const [logReadable, setLogReadable] = useState<boolean | null>(null)
 
@@ -168,6 +172,8 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
       ? [{ key: 'photo-remove', label: tx(T.photoRemove), icon: 'trash' as const, danger: true, onSelect: photo.remove }]
       : []),
   ]
+  // Owner 2026-12-17: birth and joining dates (super admin and managers; the server decides again).
+  if (canDates) more.push({ key: 'dates', label: tx(OD.editButton), icon: 'calendar' as const, onSelect: () => setEditingDates(true) })
   const manager = profile.reportingManager
   // Someone else's file leads back to the list it was opened from, where the viewer has one.
   const back = own ? undefined : viewer.team || viewer.organizationOverview ? { to: '/accounts/staff?view=team', label: tx(T.teamTitle) } : { to: '/profile', label: tx(T.myProfile) }
@@ -313,6 +319,7 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
       )}
 
       {changingManager && <ReportingLineDialog profile={profile} refKey={refKey} onClose={() => setChangingManager(false)} />}
+      {editingDates && <OccasionDatesDialog kind="staff" id={profile.staffId} name={profile.displayName ?? ''} onClose={() => setEditingDates(false)} />}
     </>
   )
 }

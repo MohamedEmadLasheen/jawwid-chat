@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -169,6 +169,28 @@ describe('PD-40: the Staff accounts page', () => {
       roleIds: ['r-1'],
       reason: 'a new designer',
     })
+  })
+
+  it('sends the optional date of birth and joining date with the new account, and a future day is refused on the form', async () => {
+    on('POST', CREATE, () => created({ code: '482913', expiresAt: '2026-10-31T09:00:00Z', emailed: true }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/accounts/staff' })
+    await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
+    const dialog = screen.getByRole('dialog', { name: 'New staff account' })
+    await userEvent.type(within(dialog).getByLabelText('Full name'), 'New Person')
+    await userEvent.type(within(dialog).getByLabelText('Sign-in e-mail'), 'new.person@example.test')
+    fireEvent.change(within(dialog).getByLabelText('Date of birth'), { target: { value: '2999-01-01' } })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText('Choose a day that is not in the future.')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Reason')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Date of birth'), { target: { value: '1990-02-28' } })
+    fireEvent.change(within(dialog).getByLabelText('Joining date'), { target: { value: '2024-09-01' } })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await within(dialog).findByLabelText('Tier')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await userEvent.type(await within(dialog).findByLabelText('Reason'), 'a new person')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create account' }))
+    await screen.findByRole('dialog', { name: 'First sign-in code' })
+    expect(bodyOf(calls('POST', CREATE)[0])).toMatchObject({ birthDate: '1990-02-28', joinedOn: '2024-09-01' })
   })
 
   it('a manager adds a supervisor of their own department, as a supervisor or a substitute: placed at once', async () => {

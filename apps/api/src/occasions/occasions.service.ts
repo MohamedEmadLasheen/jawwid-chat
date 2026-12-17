@@ -8,6 +8,7 @@ import type { AuditService } from '../platform/audit.service';
 import type { IdentityService } from '../platform/identity.service';
 import type { Actor } from '../platform/types';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
+import { parseBirthDate } from './occasion-dates';
 import {
   ACADEMY_ZONE,
   localDay,
@@ -135,6 +136,12 @@ export class OccasionsService {
     const [current] = await this.query(org, { kind, id, limit: 1, offset: 0 });
     if (!current) throw this.notFound();
 
+    // Owner 2026-12-17: the person forms send one `birthDate` (YYYY-MM-DD, null clears); it is the same as month + day + year.
+    if ('birthDate' in body) {
+      const d = parseBirthDate(body.birthDate, localDay(new Date(), ACADEMY_ZONE));
+      const { birthDate: _drop, ...rest } = body;
+      body = { ...rest, birthMonth: d?.month ?? null, birthDay: d?.day ?? null, birthYear: d?.year ?? null };
+    }
     const touchesBirth = ['birthMonth', 'birthDay', 'birthYear'].some((k) => k in body);
     if (touchesBirth && kind === 'learner' && current.enrol_birth) {
       throw new CommError(CommErrorCode.OCCASION_BIRTH_IN_ENROLMENT, "this student's birth date is in the student's details; edit it there", 409);

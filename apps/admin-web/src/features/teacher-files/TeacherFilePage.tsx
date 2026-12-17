@@ -17,6 +17,8 @@ import { Refusal, isTeacherFileRefusal } from './Refusal'
 import { useReissueFirstLogin, useTeacherFile, useTeacherHistory } from './hooks'
 import { FirstLoginCodeDialog, GiveSignInDialog } from './AddTeacherDialog'
 import { AddEntryDialog, EditPersonalDialog, type EntryIntent } from './TeacherFileDialogs'
+import { OccasionDatesDialog, useCanEditOccasionDates } from '@/features/occasions/OccasionDatesDialog'
+import { D as OD } from '@/features/occasions/copy'
 import { ComplaintItem, UpholdDialog } from './Complaint'
 import { SupervisionTimeline } from './SupervisionTimeline'
 import { EvaluationsSection } from './Evaluations'
@@ -133,6 +135,8 @@ function TeacherRecordReadOnly({ data, basePath }: { data: TeacherFile; basePath
 function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string }) {
   const tx = useCopy()
   const [editing, setEditing] = useState(false)
+  const [editingDates, setEditingDates] = useState(false)
+  const canDates = useCanEditOccasionDates()
   const [intent, setIntent] = useState<EntryIntent | null>(null)
   const [params, setParams] = useSearchParams()
   const followup = useFollowupAccess()
@@ -184,6 +188,8 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
         ...(data.onboarding?.canOffboard && data.teacher.isActive ? [{ key: 'offboard', label: tx(T.offboard), icon: 'userMinus' as const, danger: true, onSelect: () => press('offboard') }] : []),
       ]
     : []
+  // Owner 2026-12-17: birth and joining dates (super admin and managers; the server decides again).
+  if (canDates) more.push({ key: 'dates', label: tx(OD.editButton), icon: 'calendar' as const, onSelect: () => setEditingDates(true) })
   const openComplaints = data.supervision.complaints.filter((c) => (c.status ?? (c.resolution ? 'resolved' : 'open')) === 'open').length
   const tabOptions = tabs.map((t) => ({
     value: t,
@@ -247,6 +253,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
         )}
         <FileSections tab={tab} file={data} links={links} onEdit={() => setEditing(true)} onAdd={setIntent} onTab={setTab} />
         {editing && <EditPersonalDialog file={data} onClose={() => setEditing(false)} />}
+        {editingDates && <OccasionDatesDialog kind="teacher" id={data.teacher.id} name={data.teacher.name} onClose={() => setEditingDates(false)} />}
         {intent && <AddEntryDialog teacherId={data.teacher.id} intent={intent} onClose={() => setIntent(null)} />}
       </div>
     </div>

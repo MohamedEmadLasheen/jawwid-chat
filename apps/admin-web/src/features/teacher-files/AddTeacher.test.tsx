@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -95,6 +95,22 @@ describe('Add teacher', () => {
     expect(within(shown).getByText(/was not e-mailed/)).toBeInTheDocument()
     await user.click(within(shown).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByText('482913')).not.toBeInTheDocument())
+  })
+
+  it('sends the optional date of birth and joining date with the new teacher', async () => {
+    listWith({ canAdd: true, selfId: 'm-1' })
+    on('POST', /\/teachers$/, () => json(ADDED, 201))
+    const user = userEvent.setup()
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/teachers/files' })
+    await user.click(await screen.findByRole('button', { name: 'Add teacher' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add teacher' })
+    await user.type(within(dialog).getByLabelText('Full name'), 'New Teacher')
+    await user.type(within(dialog).getByLabelText('Sign-in e-mail'), 'new.teacher@example.test')
+    fireEvent.change(within(dialog).getByLabelText('Date of birth'), { target: { value: '1991-07-09' } })
+    fireEvent.change(within(dialog).getByLabelText('Joining date'), { target: { value: '2025-09-01' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(calls('POST', /\/teachers$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/teachers$/)[0]!)).toMatchObject({ birthDate: '1991-07-09', joinedOn: '2025-09-01' })
   })
 
   it('a teacher supervisor adds a teacher the same way: no supervisor to choose', async () => {

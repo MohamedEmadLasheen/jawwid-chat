@@ -13,6 +13,7 @@ import { TrialService } from '../lessons/trial.service';
 import { FIRST_LOGIN_MAILER, firstLoginMail, type MailSender } from '../account-recovery/recovery-delivery';
 import { NotificationService } from '../communication/notifications/notification.service';
 import { TeacherFileService } from './teacher-file.service';
+import { parseOccasionDates, writeOccasionDates } from '../occasions/occasion-dates';
 
 /**
  * PD-43 (plan merged as #180, PR-1 #184): adding a teacher.
@@ -86,6 +87,9 @@ export class TeacherOnboardingService {
     const email = requireEmail(body.email);
     const phone = optionalPhone(body.phone);
     const joinedOn = optionalDate('joinedOn', body.joinedOn);
+    // Owner 2026-12-17: the optional birthday goes to the occasions table; the joining day is also what the anniversary counts from.
+    const occasion = parseOccasionDates({ birthDate: body.birthDate });
+    if (joinedOn) occasion.joinedOn = joinedOn;
     const teachingMarket = optionalText('teachingMarket', body.teachingMarket, 80);
     const note = optionalText('note', body.note, 500);
     if (body.confirmSimilarName !== undefined && typeof body.confirmSimilarName !== 'boolean') {
@@ -106,6 +110,7 @@ export class TeacherOnboardingService {
                                      ${actor.actorId}::uuid)::text AS id`;
         await this.supervision.ensureInTx(tx, id, org, actor.actorId);
         const teacher = await tx.teacher.findUniqueOrThrow({ where: { id }, select: { name: true, accountId: true } });
+        await writeOccasionDates(tx, { organizationId: org, kind: 'teacher', id, actorId: actor.actorId, dates: occasion, reason: 'dates entered when the teacher was added' });
         // TEACHER-002: chat.create_teacher answers the same request again (a
         // double click, a retry) with the teacher it already made. That request
         // already issued its first sign-in code; a second one would supersede

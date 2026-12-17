@@ -60,6 +60,9 @@ export interface CreatedStaffAccount {
 }
 
 export interface NewStaffAccount {
+  /** Owner 2026-12-17: optional, YYYY-MM-DD. */
+  birthDate?: string
+  joinedOn?: string
   name: string
   email: string
   tier: CreatableTier

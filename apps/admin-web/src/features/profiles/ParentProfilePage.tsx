@@ -34,6 +34,8 @@ import { RecordHead, fill, useWalk, type Callout, type Highlight } from './Recor
 import './record.css'
 import { RecordPanel, RecordTabs, useRecordTab, type RecordTab } from './RecordTabs'
 import { IntakeDialog } from '@/features/intake/IntakeDialog'
+import { OccasionDatesDialog, useCanEditOccasionDates } from '@/features/occasions/OccasionDatesDialog'
+import { D as OD } from '@/features/occasions/copy'
 import { I } from '@/features/intake/copy'
 import { useFamilyHistory, useFamilyOwnership, useIntakeOptions } from '@/features/intake/hooks'
 import type { FamilyOwnership } from '@/features/intake/api'
@@ -62,6 +64,7 @@ const ACCESS_TONE: Record<AccessState, Tone> = { open: 'ok', grace: 'warn', lock
 type Dialogs =
   | { kind: 'contact' }
   | { kind: 'note' }
+  | { kind: 'dates' }
   | { kind: 'billing' }
   | { kind: 'new' }
   | { kind: 'pay'; instalment: TimelineInstalment }
@@ -152,6 +155,7 @@ function ParentFile({ profile, back }: { profile: ParentProfile; back: { to: str
   const billing = billingQuery.data
   const [dialog, setDialog] = useState<Dialogs | null>(null)
   const close = () => setDialog(null)
+  const canDates = useCanEditOccasionDates()
 
   // Chat and Call open the viewer's own direct chat with this parent, when there is one.
   const mayChat = !!staff && !isSuperAdmin(staff.role) && canOpenArea(staff.role, 'chat')
@@ -219,6 +223,7 @@ function ParentFile({ profile, back }: { profile: ParentProfile; back: { to: str
     ...(call ? [{ key: 'call', label: tx(P.call), icon: 'phone' as const, onSelect: call }] : []),
     ...(canEdit ? [{ key: 'contact', label: tx(P.editContact), icon: 'pencil' as const, onSelect: () => setDialog({ kind: 'contact' }) }] : []),
     ...(canEdit ? [{ key: 'note', label: tx(P.editNote), icon: 'lockNote' as const, onSelect: () => setDialog({ kind: 'note' }) }] : []),
+    ...(canDates ? [{ key: 'dates', label: tx(OD.editButton), icon: 'calendar' as const, onSelect: () => setDialog({ kind: 'dates' }) }] : []),
     ...(mayAddChild ? [{ key: 'child', label: tx(I.addChild), icon: 'plus' as const, onSelect: () => setAdding(true) }] : []),
     ...(canEdit ? [{ key: 'photo', label: tx(profile.avatarUrl ? P.photoReplace : P.photoChoose), icon: 'imageSquare' as const, onSelect: photo.pick }] : []),
     ...(canEdit && profile.avatarUrl ? [{ key: 'photo-remove', label: tx(P.photoRemove), icon: 'trash' as const, danger: true, onSelect: photo.remove }] : []),
@@ -331,6 +336,7 @@ function ParentFile({ profile, back }: { profile: ParentProfile; back: { to: str
       )}
       {dialog?.kind === 'contact' && <EditContactDialog profile={profile} onClose={close} />}
       {dialog?.kind === 'note' && <EditNoteDialog profile={profile} onClose={close} />}
+      {dialog?.kind === 'dates' && <OccasionDatesDialog kind="contact" id={profile.id} name={profile.name} onClose={close} />}
       {billing && dialog?.kind === 'billing' && <EditBillingDialog billing={billing} onClose={close} />}
       {billing && dialog?.kind === 'new' && <NewInstalmentsDialog billing={billing} children={profile.children} onClose={close} />}
       {billing && dialog?.kind === 'pay' && <RecordPaymentDialog billing={billing} instalment={dialog.instalment} onClose={close} />}
