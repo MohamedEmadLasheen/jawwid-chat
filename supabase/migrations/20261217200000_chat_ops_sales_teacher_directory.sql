@@ -83,7 +83,7 @@ as $$
                      or exists (select 1 from chat.audit_log l
                                  where l.entity_id = t.id and l.actor_id = s.id
                                    and l.action = 'teacher.created'
-                                   and l.xmin = (txid_current() % 4294967296)::text::xid))))
+                                   and l.xmin = (txid_current() % 4294967296)::text::xid)))
             -- Owner 2026-12-17: Operations and Sales issue the first sign-in code of a teacher they add, in the same transaction.
             or (chat.is_teacher_records_clerk(s.id, s.organization_id)
                 and exists (select 1 from chat.audit_log l
