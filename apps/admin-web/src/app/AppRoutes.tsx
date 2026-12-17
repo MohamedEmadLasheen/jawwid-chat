@@ -6,8 +6,6 @@ import { AppShell } from './AppShell'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { LegalGuard } from '@/features/legal/LegalGuard'
 import { ChatPage } from '@/features/chat/ChatPage'
-import { TasksPage } from '@/features/tasks/TasksPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { OccasionsPage } from '@/features/occasions/OccasionsPage'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
@@ -18,13 +16,13 @@ import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
 import { adminSectionPath, FINANCE_SETTINGS_PATH } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
-import { TodayPage } from '@/features/today/TodayPage'
+import { TodayPage } from '@/features/today/TodayHub'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherStatsPage } from '@/features/teachers/TeacherStatsPage'
 import { NeedsActionPage } from '@/features/teachers/NeedsActionPage'
 import { StudentsPage } from '@/features/teachers/StudentsPage'
-import { CasesPage } from '@/features/cases/CasesPage'
+import { ToToday } from '@/features/today/redirects'
 import { TrialsPage } from '@/features/trials/TrialsPage'
 import { NewStudentsPage } from '@/features/trials/NewStudentsPage'
 import { SalesPipelinePage } from '@/features/sales-pipeline/SalesPipelinePage'
@@ -32,13 +30,13 @@ import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
 import { CertificatesPage } from '@/features/certificates/CertificatesPage'
-import { ReportsPage, MODERATION_VIEW_KEYS } from '@/features/moderation/ReportsPage'
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
 import { TeacherAttendancePage } from '@/features/teacher-records/TeacherAttendancePage'
 import { TeacherBoardsPage } from '@/features/teacher-boards/TeacherBoardsPage'
 import { BoardViewerPage } from '@/features/teacher-boards/BoardViewerPage'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { RouteErrorBoundary } from './ErrorBoundary'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
@@ -95,6 +93,17 @@ function CredentialReviewMoved() {
   return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teachers' : '/teachers/files'} search="show=review" />
 }
 
+/** The old /moderation (البلاغات): now the Reports tab of Attendance & complaints (the super admin's own copy under /admin). */
+function ReportsMoved() {
+  const { staff } = useSession()
+  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/teacher-attendance' : '/teacher-attendance'} section="reports" />
+}
+
+/** The teachers' boards are unfinished: with VITE_SHOW_UNFINISHED_ADMIN_PAGES off, their addresses go to /teachers. */
+function HiddenUnlessUnfinished({ children }: { children: ReactElement }) {
+  return showUnfinishedAdminPages() ? children : <Navigate to="/teachers" replace />
+}
+
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
   const { staff } = useSession()
   if (!staff) return null
@@ -130,7 +139,7 @@ function homeFor(staff: Pick<Staff, 'role' | 'permissions'>): string {
   // The legacy department roles (finance, technical, academic) have no
   // conversations: they land on their Tasks (PD-47). Operators land in their
   // conversations: the chat workspace on the real API.
-  return isDepartment(role) ? '/tasks' : '/chat'
+  return isDepartment(role) ? '/today?tab=mine' : '/chat'
 }
 
 export function AppRoutes() {
@@ -169,16 +178,16 @@ export function AppRoutes() {
         {/* Lesson audio's admin page is gone (2026-12): its old address lands on the Academy calendar. */}
         <Route path="/lesson-audio" element={<Navigate to="/schedule" replace />} />
         {/* PD-57: the moderation queue; the server decides each request (GET /moderation/reports*). */}
-        <Route path="/moderation" element={<Area area="moderation"><RequirePermission any={MODERATION_VIEW_KEYS}><ReportsPage /></RequirePermission></Area>} />
+        <Route path="/moderation" element={<ReportsMoved />} />
         <Route path="/teachers/certificates" element={<Navigate to="/certificates?category=student" replace />} />
         {/* PD-26's page: since PD-52 only where its old links land (the two teacher-records pages). */}
         <Route path="/teachers/supervision" element={<Area area="teachers"><TeacherSupervisionPage basePath="/teachers" /></Area>} />
-        {/* PD-35 B5: escalation cases. They live on the Tasks page's Escalations tab (/cases); the old Teachers tab's link still lands there. */}
-        <Route path="/teachers/cases" element={<Navigate to="/cases" replace />} />
+        {/* PD-35 B5: escalation cases. They live on the Today page's Escalations tab (/cases redirects there); the old Teachers tab's link still lands there. */}
+        <Route path="/teachers/cases" element={<Navigate to="/today?tab=cases" replace />} />
         {/* PD-39: the teachers' boards, read only; the server decides each teacher. */}
-        <Route path="/teachers/boards" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><TeacherBoardsPage basePath="/teachers" /></RequirePermission></Area>} />
-        <Route path="/teachers/boards/:boardId" element={<Area area="teachers"><RequirePermission any={BOARD_KEYS}><BoardViewerPage basePath="/teachers" /></RequirePermission></Area>} />
-        <Route path="/cases" element={<Area area="cases"><CasesPage /></Area>} />
+        <Route path="/teachers/boards" element={<HiddenUnlessUnfinished><Area area="teachers"><RequirePermission any={BOARD_KEYS}><TeacherBoardsPage basePath="/teachers" /></RequirePermission></Area></HiddenUnlessUnfinished>} />
+        <Route path="/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><Area area="teachers"><RequirePermission any={BOARD_KEYS}><BoardViewerPage basePath="/teachers" /></RequirePermission></Area></HiddenUnlessUnfinished>} />
+        <Route path="/cases" element={<ToToday from="cases" />} />
         {/* PD-52: Attendance & Complaints, a page of its own (Operations, the Teachers department, and later Sales). */}
         <Route path="/teacher-attendance" element={<Area area="teacher-attendance"><TeacherAttendancePage basePath="/teachers" /></Area>} />
         {/* Grants & testimonials are tabs of Attendance & Complaints now; the old address lands on the tab. */}
@@ -209,8 +218,8 @@ export function AppRoutes() {
         <Route path="/students" element={<Area area="students"><StudentDirectoryPage /></Area>} />
         <Route path="/students/packages" element={<Area area="students"><LessonPackagesPage /></Area>} />
         <Route path="/students/:learnerId" element={<StudentProfilePage />} />
-        <Route path="/tasks" element={<Area area="tasks"><TasksPage /></Area>} />
-        <Route path="/dashboard" element={<Area area="dashboard"><DashboardPage /></Area>} />
+        <Route path="/tasks" element={<ToToday from="tasks" />} />
+        <Route path="/dashboard" element={<ToToday from="dashboard" />} />
         {/*
           Stories: one studio, two homes. Operators (admin, coverage, manager)
           publish under /stories; the super admin under /admin/stories. The
@@ -299,8 +308,8 @@ export function AppRoutes() {
           path="/admin/teachers/supervision"
           element={<SuperAdminOnly><TeacherSupervisionPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
         />
-        <Route path="/admin/teachers/boards" element={<SuperAdminOnly><TeacherBoardsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>} />
-        <Route path="/admin/teachers/boards/:boardId" element={<SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/boards" element={<HiddenUnlessUnfinished><SuperAdminOnly><TeacherBoardsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
+        <Route path="/admin/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
         <Route
           path="/admin/teachers/:teacherId"
           element={<SuperAdminOnly><TeacherFilePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}

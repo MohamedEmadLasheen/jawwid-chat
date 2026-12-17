@@ -75,8 +75,8 @@ export interface Destination {
  */
 export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label: Bilingual }[] = [
   { key: 'conversations', icon: 'conversations', label: { en: 'Conversations', ar: 'المحادثات' } },
-  // PD-44: a manager's Dashboard is one click from anywhere, beside the chats it counts.
-  { key: 'dashboard', icon: 'dashboard', label: { en: 'Dashboard', ar: 'لوحة المتابعة' } },
+  // No rail item since Today absorbed the Dashboard, Tasks and Escalations: the shell's own Today link (the logo and its first row) is the way in.
+  { key: 'dashboard', icon: 'home', label: { en: 'Today', ar: 'اليوم' } },
   { key: 'people', icon: 'people', label: { en: 'People & Organization', ar: 'الأشخاص والهيكل التنظيمي' } },
   { key: 'sales', icon: 'sales', label: { en: 'Sales', ar: 'المبيعات' } },
   // The lessons' place: the calendars, and the follow-up of lessons that
@@ -126,8 +126,8 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
 /** Operator areas. `settings` has no page, so it has no place (as before). */
 export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   chat: 'conversations',
-  // Reports (البلاغات) sit in People, beside Attendance & complaints; the address stays /moderation.
-  moderation: 'people',
+  // Reports (البلاغات) are a tab of Attendance & complaints, not a rail entry; /moderation redirects there.
+  moderation: null,
   dashboard: 'dashboard',
   tasks: 'dashboard',
   organization: 'people',
@@ -290,8 +290,6 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
-  // PD-57: the moderation queue.
-  { area: 'moderation', destination: 'people' },
   // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
   { area: 'occasions', destination: 'communication' },
   // Phase 3: Money in, on the server's word (GET /money-in/access).
@@ -382,17 +380,6 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
       inDevelopment: false,
     })
   }
-  // Teacher statistics: the operators' Teachers area already lists it (`/teachers`); the super admin's rail links the same page,
-  // under Teachers. It replaces the duplicate "Reports & analytics" section (`/admin/reports` redirects here).
-  out.get('people')?.[0]?.entries.push({
-    key: 'teacher-stats',
-    path: '/teachers',
-    icon: 'reports',
-    label: { text: { en: 'Statistics', ar: 'الإحصائيات' } },
-    inDevelopment: false,
-    exact: true,
-    ownAddressOnly: true,
-  })
   organizePeople(out)
   // A destination with one group needs no heading.
   for (const groups of out.values()) {
@@ -409,7 +396,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
   { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-stats', 'teacher-attendance', 'moderation'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization'] },
 ]
@@ -486,6 +473,8 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
  */
 export function destinationsFor(role: StaffRole, opts: DepartmentAccess = {}): Destination[] {
   const byKey = isSuperAdmin(role) ? adminDestinations(opts) : operatorDestinations(role, opts)
+  // The Dashboard and Tasks are tabs of the Today page, which the shell links to itself: no rail item of their own.
+  byKey.delete('dashboard')
   const all = [...byKey.values()].flatMap((gs) => gs.flatMap((g) => g.entries))
   for (const e of all) if (all.some((o) => o.path.startsWith(`${e.path}/`))) e.exact = true
   return DESTINATIONS.filter((d) => byKey.has(d.key)).map((d) => ({ ...d, groups: byKey.get(d.key)! }))
@@ -504,8 +493,8 @@ export function soleEntry(destination: Destination): NavEntry | null {
   return entries.length === 1 ? entries[0]! : null
 }
 
-/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. */
-const PAGE_OF: Readonly<Record<string, string>> = { '/cases': '/tasks' }
+/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. None now: Escalations are a tab of /today. */
+const PAGE_OF: Readonly<Record<string, string>> = {}
 
 /**
  * The entry the current page belongs to: the entry whose path it sits under most

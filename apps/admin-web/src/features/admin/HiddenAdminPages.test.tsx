@@ -102,11 +102,10 @@ describe('hidden unfinished admin pages (flag off)', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/teachers'))
   })
 
-  it('lists Statistics under People > Teachers for the super admin, current on /teachers only', () => {
+  it('lists no Statistics or Reports item under People > Teachers: they are tabs (of Teachers and of Attendance & complaints)', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     const teachers = people.groups.find((g) => g.key === 'teachers')!
-    expect(teachers.entries.map((e) => e.path)).toEqual(['/admin/teachers', '/teachers', '/admin/teacher-attendance', '/moderation'])
-    expect(teachers.entries[1]!.label).toEqual({ text: { en: 'Statistics', ar: 'الإحصائيات' } })
+    expect(teachers.entries.map((e) => e.path)).toEqual(['/admin/teachers', '/admin/teacher-attendance'])
   })
 
   it('keeps Finance settings for the super admin only', async () => {
