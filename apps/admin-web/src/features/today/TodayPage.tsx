@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
+import { canOpenArea } from '@/core/permissions/capabilities'
 import { ACADEMY_ZONE, clock12In } from '@/core/time/academyTime'
 import { useDestinations } from '@/app/useDestinations'
 import { entriesOf } from '@/app/navigation'
@@ -90,7 +91,18 @@ function fillN(template: string, n: number | string): string {
   return template.replace('{n}', String(n))
 }
 
-export function TodayPage() {
+/** The date line under the page's title: Gregorian, then Hijri. */
+export function useTodaySubtitle(): string {
+  const { locale } = useI18n()
+  const tag = LOCALE_TAG[locale]
+  const now = new Date()
+  const gregorian = new Intl.DateTimeFormat(tag, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ACADEMY_ZONE }).format(now)
+  const hijri = new Intl.DateTimeFormat(`${tag.replace(/-u-.*/, '')}-u-ca-islamic-umalqura-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: ACADEMY_ZONE }).format(now)
+  return locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`
+}
+
+/** "بانتظاري": what needs this person now. The first tab of the Today page. */
+export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   const { locale } = useI18n()
   const tx = useText()
   const { staff } = useSession()
@@ -98,7 +110,8 @@ export function TodayPage() {
   const paths = useMemo(() => destinations.flatMap(entriesOf).map((e) => e.path), [destinations])
   const pathTo = (suffix: string) => paths.find((p) => p === suffix || p.endsWith(suffix)) ?? null
   const chatPath = pathTo('/chat')
-  const tasksPath = pathTo('/tasks')
+  // Tasks are a tab of this page now: the link is the page's own, for whoever may open Tasks.
+  const tasksPath = staff && canOpenArea(staff.role, 'tasks') ? '/today?tab=mine&overdue=true' : null
   const instalmentsPath = pathTo('/instalments')
   const paymentsPath = pathTo('/payments')
   const calendarPath = pathTo('/schedule')
@@ -212,7 +225,7 @@ export function TodayPage() {
   }
   if (paymentsPath && pending.length > 0) {
     groups.push({
-      key: 'receipts', label: tx(T.receiptGroup), urgent: false, total: receipts.data?.counts.pending ?? pending.length, all: paymentsPath,
+      key: 'receipts', label: tx(T.receiptGroup), urgent: false, total: receipts.data?.counts?.pending ?? pending.length, all: paymentsPath,
       items: pending.slice(0, 3).map((r) => ({
         key: r.id, icon: 'payments' as const, title: r.family?.name ?? r.label, line: joined(instalmentLabel(r.label)),
         fact: wholeMoney(formatMoney(r.amountMinor, r.currency, locale)), to: paymentsPath, action: tx(T.review),
@@ -230,7 +243,7 @@ export function TodayPage() {
   const loadingQueue = (chatPath === '/chat' && chats.isLoading) || (instalmentsPath !== null && instalments.isLoading) || (tasksPath !== null && tasks.isLoading)
 
   const lessons = useMemo(() => [...(day.data?.lessons ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [day.data])
-  const teacherName = (id: string) => day.data?.teachers.find((t) => t.id === id)?.name ?? ''
+  const teacherName = (id: string) => day.data?.teachers?.find((t) => t.id === id)?.name ?? ''
   const nowIso = nowDate.toISOString()
   const nowIndex = lessons.findIndex((l) => l.endsAt > nowIso)
 
@@ -247,12 +260,9 @@ export function TodayPage() {
   const weekdayFmt = new Intl.DateTimeFormat(tag, { weekday: 'short', timeZone: 'UTC' })
 
   return (
-    <div className="page today">
-      <div className="page__inner">
-        <PageHeader
-          title={tx(T.title)}
-          subtitle={locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`}
-        />
+    <div className={embedded ? 'today today--embedded' : 'page today'}>
+      <div className={embedded ? undefined : 'page__inner'}>
+        {!embedded && <PageHeader title={tx(T.title)} subtitle={locale === 'ar' ? `${gregorian}، ${hijri}` : `${gregorian}, ${hijri}`} />}
 
         <div className="split split--wide-aside">
           <section className="today__queue" aria-labelledby="today-next">
@@ -380,11 +390,11 @@ export function TodayPage() {
                   {tx(T.all)}
                 </Link>
               </div>
-              {(inbox.data?.entries.length ?? 0) === 0 ? (
+              {(inbox.data?.entries?.length ?? 0) === 0 ? (
                 <p className="today__empty">{tx(T.noActivity)}</p>
               ) : (
                 <ul className="ruled today__lines">
-                  {inbox.data!.entries.slice(0, 6).map((e) => (
+                  {(inbox.data?.entries ?? []).slice(0, 6).map((e) => (
                     <li key={e.id} className="today__line">
                       <span className={e.read ? 'today__dot' : 'today__dot today__dot--new'} aria-hidden="true" />
                       <span className="today__line-text">

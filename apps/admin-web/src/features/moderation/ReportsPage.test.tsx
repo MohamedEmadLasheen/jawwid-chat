@@ -274,12 +274,13 @@ describe.each([['en'], ['ar']] as const)('The moderation queue (%s)', (locale) =
 })
 
 describe('Who sees the moderation queue', () => {
-  it('lists it for a manager or the super admin holding moderation.view, and for nobody else', () => {
+  it('has no menu item (it is a tab of Attendance & complaints, for moderation.view); only a manager or the super admin is offered that page for it', () => {
     const paths = (role: Parameters<typeof destinationsFor>[0], moderation: boolean) =>
-      destinationsFor(role, { moderation }).flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(paths('manager', true)).toContain('/moderation')
-    expect(paths('manager', false)).not.toContain('/moderation')
-    expect(paths('super_admin', true)).toContain('/moderation')
+      destinationsFor(role, { moderation, teacherAttendance: moderation }).flatMap((d) => entriesOf(d).map((e) => e.path))
+    for (const role of ['manager', 'super_admin'] as const) expect(paths(role, true), role).not.toContain('/moderation')
+    expect(paths('manager', true)).toContain('/teacher-attendance')
+    expect(paths('manager', false)).not.toContain('/teacher-attendance')
+    expect(paths('super_admin', true)).toContain('/admin/teacher-attendance')
     for (const role of ['admin', 'coverage', 'finance', 'technical', 'academic', 'specialist'] as const) {
       expect(paths(role, true), role).not.toContain('/moderation')
       expect(visibleAreas(role), role).not.toContain('moderation')
