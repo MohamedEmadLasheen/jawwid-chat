@@ -195,6 +195,11 @@ export interface DepartmentAccess {
    * Operations supervisor (the teachers of their families).
    */
   supervisionPage?: boolean
+  /**
+   * Owner 2026-12-17: GET /lessons/access -- the Teachers area's Teacher files tab, for the Teachers department and, without
+   * pay, for Operations and Sales.
+   */
+  teacherFiles?: boolean
   /** PD-41: GET /certificates/access -- the account holds a certificates key. */
   certificates?: boolean
   /** PD-52: GET /teacher-records/access -- attendance.view, the Attendance & Complaints page. */
@@ -224,7 +229,7 @@ export interface DepartmentAccess {
 const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => boolean>> = {
   // The Teachers department's area. Operations, offered its Supervision page here
   // until PD-52, has the two teacher-records pages instead.
-  teachers: (a) => a.lessonManager === true,
+  teachers: (a) => a.lessonManager === true || a.teacherFiles === true,
   trials: (a) => a.lessonManager === true || a.sales === true || a.operations === true,
   // PD-59: the Sales pipeline is Sales' and the super admin's -- exactly what GET /lessons/access calls `sales`.
   'sales-pipeline': (a) => a.sales === true,

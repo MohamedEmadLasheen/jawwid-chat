@@ -8,9 +8,9 @@ import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
-import { TeacherScopeService, pageRowVisible, scopeCovers, type PageScope, type TeacherScope } from '../platform/teacher-scope';
+import { ALL_TEACHERS, TeacherScopeService, pageRowVisible, scopeCovers, type PageScope, type TeacherScope } from '../platform/teacher-scope';
 import { complaintAbout, familiesOfComplaints, familyOfConversation } from './complaint-family';
-import type { TeacherFileAccess, TeacherFilePageAccess, TeachersDepartmentRole } from '../platform/teacher-file-policy';
+import type { RecordsDepartmentRole, TeacherFileAccess, TeacherFilePageAccess, TeachersDepartmentRole } from '../platform/teacher-file-policy';
 import { NO_TEACHER_FILE_ACCESS, OPERATIONS_ENTRY_KINDS, teacherFilePageAccess } from '../platform/teacher-file-policy';
 import { NO_PD012_ACCESS, decidePd012StaffAccess } from '../platform/pd012-policy';
 import { PermissionService } from '../platform/permissions/permission.service';
@@ -103,7 +103,7 @@ export class TeacherFileService {
 
   /** Every teacher of the organization, with what the list needs and nothing personal. */
   async list(actorId: string) {
-    const { actor, access } = await this.gate(actorId, (a) => a.canView);
+    const { actor, access } = await this.gate(actorId, readsFile);
     const org = actor.organizationId as string;
 
     // PD-35: the teachers in the caller's scope (every one, with the switch off).
@@ -122,7 +122,9 @@ export class TeacherFileService {
     const studentCount = new Map(students.map((r) => [r.teacherId, r._count._all]));
     const open = await this.openComplaintCounts(ids);
     const away = await this.awayToday(ids);
-    const setup = await this.setupOf(ids);
+    // Owner 2026-12-17: Operations and Sales see no pay set-up (rate, payout account), so no set-up count either.
+    const noPay = !access.canView;
+    const setup = noPay ? new Map<string, { missing: number }>() : await this.setupOf(ids);
 
     return {
       access: publicAccess(access),
@@ -146,7 +148,9 @@ export class TeacherFileService {
   }
 
   async detail(actorId: string, teacherId: string) {
-    const { actor, access } = await this.gate(actorId, (a) => a.canView);
+    const { actor, access } = await this.gate(actorId, readsFile);
+    // Operations and Sales read the file without its pay: no bonus or deduction history, no pay set-up, no reward entries.
+    const noPay = !access.canView;
     const teacher = await this.requireTeacher(actor, teacherId);
 
     const [file, learners, entries, daysOff, deductions, upheld] = await Promise.all([
@@ -197,7 +201,7 @@ export class TeacherFileService {
       // PD-43 PR-1b: which of Offboard / Reactivate the page offers (decideTeacherOnboarding; the routes re-check).
       onboarding: await this.offboardingOffer(actor),
       // PD-43: what is set up for this teacher, read from the real rows. Done / not done: never an amount.
-      setup: (await this.setupOf([teacher.id])).get(teacher.id) ?? null,
+      setup: noPay ? null : ((await this.setupOf([teacher.id])).get(teacher.id) ?? null),
       teacher: {
         id: teacher.id,
         name: teacher.name,
@@ -224,15 +228,15 @@ export class TeacherFileService {
         };
       }),
       employment: { teachingMarket: file?.teachingMarket ?? null, studentCount: learners.length },
-      supervision: shapeTimeline(entries, daysOff, person, upheldByComplaint(upheld), await this.parentFeedbackOf(entries)),
+      supervision: shapeTimeline(noPay ? entries.filter((e) => e.kind !== 'bonus') : entries, daysOff, person, upheldByComplaint(upheld), await this.parentFeedbackOf(entries)),
       // PD-18: what was recorded, for everyone who reads the file. The AMOUNTS are
       // payroll's and come only from GET /teacher-files/:id/finance (super admin).
       history: {
-        bonuses: entries
+        bonuses: (noPay ? [] : entries)
           .filter((e) => e.kind === 'bonus')
           // A bonus always has a staff author; only an app complaint has none.
           .map((e) => ({ id: e.id, reason: e.body, createdAt: e.createdAt, author: e.createdBy ? person(e.createdBy) : { ...DELETED_AUTHOR } })),
-        deductions: deductions.map((v) => ({
+        deductions: (noPay ? [] : deductions).map((v) => ({
           id: v.id,
           step: v.decision as 'deduction_1' | 'deduction_2',
           violation: v.kind,
@@ -576,6 +580,7 @@ export class TeacherFileService {
     const access = this.authz.teacherFileAccess(actor, {
       organizationId: actor.organizationId,
       teachersDepartmentRole: await this.teachersDepartmentRole(actor),
+      recordsDepartmentRole: await this.recordsDepartmentRole(actor),
     });
     if (!needs(access)) {
       throw new CommError(
@@ -596,7 +601,7 @@ export class TeacherFileService {
     refusal = 'only the Teachers department or the super admin adds a teacher',
   ) {
     const actor = await this.conversations.requireActor(actorId);
-    const onboarding = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor));
+    const onboarding = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor), await this.recordsDepartmentRole(actor));
     if (!needs(onboarding)) throw new CommError(CommErrorCode.TEACHER_ONBOARDING_DENIED, refusal);
     return { actor, onboarding };
   }
@@ -645,13 +650,13 @@ export class TeacherFileService {
 
   /** What GET /teacher-files/:id tells the page about offboarding and reactivating. */
   private async offboardingOffer(actor: Actor) {
-    const o = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor));
+    const o = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor), await this.recordsDepartmentRole(actor));
     return { canOffboard: o.canOffboard, canReactivate: o.canReactivate };
   }
 
   /** What GET /teacher-files tells the page about adding a teacher. */
   private async onboardingOffer(actor: Actor) {
-    const o = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor));
+    const o = decideTeacherOnboarding(actor, await this.teachersDepartmentRole(actor), await this.recordsDepartmentRole(actor));
     return {
       canAdd: o.canCreate,
       selfId: actor.actorId,
@@ -671,14 +676,34 @@ export class TeacherFileService {
     const teachersRole = await this.teachersDepartmentRole(actor);
     return {
       basis: ((await this.teacherScope.pageBasis(actor)) ?? ((await this.teacherScope.salesBasis(actor)) ? 'sales' : null)) as RecordsBasis | null,
+      clerk: await this.teacherScope.recordsClerk(actor),
       pd012: decidePd012StaffAccess(actor, teachersRole),
-      file: this.authz.teacherFileAccess(actor, { organizationId: actor.organizationId, teachersDepartmentRole: teachersRole }),
+      file: this.authz.teacherFileAccess(actor, {
+        organizationId: actor.organizationId,
+        teachersDepartmentRole: teachersRole,
+        recordsDepartmentRole: await this.recordsDepartmentRole(actor),
+      }),
     };
   }
 
   /** PD-52: the caller's PD-40 keys (chat.staff_access_profile), for the pages' per-write checks. */
   async keysOf(actor: Actor): Promise<ReadonlySet<string>> {
     return (await this.permissions.profileOf(actor)).permissions;
+  }
+
+  /**
+   * Owner 2026-12-17: is this actor a manager or a member of an Operations or a Sales department of their
+   * organization? The role is re-checked by decideTeacherFileAccess / decideTeacherOnboarding, as for the Teachers
+   * department. A manager of one and member of the other is a manager.
+   */
+  async recordsDepartmentRole(actor: Actor): Promise<RecordsDepartmentRole> {
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId) return null;
+    const depts = await this.prisma.department.findMany({
+      where: { organizationId: actor.organizationId, kind: { in: ['operations', 'sales'] } },
+      include: { members: { where: { staffId: actor.actorId }, select: { staffId: true } } },
+    });
+    if (depts.some((d) => d.managerId === actor.actorId)) return 'manager';
+    return depts.some((d) => d.members.length > 0) ? 'member' : null;
   }
 
   private async teachersDepartmentRole(actor: Actor): Promise<TeachersDepartmentRole> {
@@ -711,7 +736,7 @@ export class TeacherFileService {
       return { ...gate, basis: gate.basis as RecordsBasis | null, page: await this.teacherScope.pageRowsOf(actor) };
     }
     if (await this.teacherScope.salesBasis(actor)) {
-      const access: TeacherFilePageAccess = { canView: false, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, onPage: true };
+      const access: TeacherFilePageAccess = { canView: false, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, recordsReader: false, onPage: true };
       if (!needs(access)) throw new CommError(CommErrorCode.TEACHER_FILE_DENIED, 'this change to a Teacher File is not yours to make');
       return { actor, access, basis: 'sales' as RecordsBasis | null, page: await this.teacherScope.salesRowsOf(actor) };
     }
@@ -747,7 +772,8 @@ export class TeacherFileService {
   async directory(actorId: string) {
     const { actor, access, basis, page } = await this.recordsGate(actorId, (a) => a.onPage);
     const org = actor.organizationId as string;
-    const scope = page.teachers;
+    // Owner 2026-12-17: Operations and Sales pick any teacher of the organization (clerkPage); their rows stay their own.
+    const scope = (await this.teacherScope.recordsClerk(actor)) ? ALL_TEACHERS : page.teachers;
     const teachers = await this.prisma.teacher.findMany({
       where: { organizationId: org, ...(scope.all ? {} : { id: { in: [...scope.teacherIds] } }) },
       select: { id: true, name: true, isActive: true, leftAt: true },
@@ -784,9 +810,11 @@ export class TeacherFileService {
   async heldLessons(actorId: string, teacherId: string, kind: unknown) {
     const { actor, basis, page } = await this.recordsGate(actorId, (a) => a.onPage);
     if (kind !== 'trial' && kind !== 'regular') throw invalid('kind', 'must be trial or regular');
-    // PD-52 PR-5: Sales records lateness on trials only.
-    if (basis === 'sales' && kind !== 'trial') return { lessons: [] };
-    const teacher = await this.requireTeacherIn(actor, teacherId, page.teachers);
+    // Owner 2026-12-17: Operations and Sales record lateness on any teacher's held lesson, trial or regular (the clerks' rule).
+    const clerk = await this.teacherScope.recordsClerk(actor);
+    // PD-52 PR-5: otherwise Sales would record on trials only.
+    if (!clerk && basis === 'sales' && kind !== 'trial') return { lessons: [] };
+    const teacher = await this.requireTeacherIn(actor, teacherId, clerk ? ALL_TEACHERS : page.teachers);
     const now = Date.now();
     const held = await this.prisma.lesson.findMany({
       where: {
@@ -801,7 +829,7 @@ export class TeacherFileService {
     });
     // P2-4: an Operations supervisor sees their own families' lessons only (a trial is nobody's family yet).
     // PD-52 PR-5: Sales, the trials it reads.
-    const rows = held.filter((l) => pageRowVisible(page, teacher.id, { learnerId: l.learnerId, prospectId: l.prospectId }));
+    const rows = clerk ? held : held.filter((l) => pageRowVisible(page, teacher.id, { learnerId: l.learnerId, prospectId: l.prospectId }));
     return {
       lessons: rows.map((l) => ({
         id: l.id,
@@ -912,7 +940,7 @@ export class TeacherFileService {
    * e-mail, a phone flag or a code id; this answer holds names only.
    */
   async history(actorId: string, teacherId: string) {
-    const { actor } = await this.gate(actorId, (a) => a.canView);
+    const { actor } = await this.gate(actorId, readsFile);
     const teacher = await this.requireTeacher(actor, teacherId);
     const rows = await this.prisma.auditLog.findMany({
       where: {
@@ -1067,9 +1095,13 @@ export class TeacherFileService {
   }
 }
 
+/** The list and the file: the Teachers department and the super admin in full; Operations and Sales without pay. */
+const readsFile = (a: TeacherFileAccess) => a.canView || a.recordsReader;
+
 /** The access flags a client may see. `canViewFinance` offers PD-18's payroll sections, which re-check it. */
 function publicAccess(a: TeacherFileAccess) {
-  return { canEditPersonal: a.canEditPersonal, canWriteSupervision: a.canWriteSupervision, canViewFinance: a.canViewFinance };
+  // payHidden: Operations and Sales read the file without its pay -- the page leaves every pay part out.
+  return { canEditPersonal: a.canEditPersonal, canWriteSupervision: a.canWriteSupervision, canViewFinance: a.canViewFinance, payHidden: !a.canView && a.recordsReader };
 }
 
 /**

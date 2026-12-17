@@ -71,7 +71,63 @@ export function TeacherFilePage({ basePath, eyebrow }: { basePath: string; eyebr
       </div>
     )
   }
-  return <TeacherRecord data={data} basePath={basePath} />
+  // Operations and Sales: the file without its pay, statistics or evaluations (the server leaves those out too).
+  return data.access.payHidden ? <TeacherRecordReadOnly data={data} basePath={basePath} /> : <TeacherRecord data={data} basePath={basePath} />
+}
+
+const READ_ONLY_TABS: readonly FileTab[] = ['overview', 'students', 'records']
+
+/**
+ * Owner 2026-12-17: Operations and Sales open a teacher's file to read it. Who the teacher is, their students, their
+ * complaints, their lesson reports and their login's history -- never pay, the month's statistics or the evaluations,
+ * and nothing to change. The server refuses those reads to them as well; this page simply does not ask.
+ */
+function TeacherRecordReadOnly({ data, basePath }: { data: TeacherFile; basePath: string }) {
+  const tx = useCopy()
+  const [params, setParams] = useSearchParams()
+  const [month] = useState(currentMonth)
+  const asked = params.get('tab') as FileTab | null
+  const tab: FileTab = asked && READ_ONLY_TABS.includes(asked) ? asked : 'overview'
+  const setTab = (next: FileTab) => {
+    const p = new URLSearchParams(params)
+    if (next === 'overview') p.delete('tab')
+    else p.set('tab', next)
+    setParams(p, { replace: true })
+  }
+  const label: Partial<Record<FileTab, string>> = { overview: tx(T.tabOverview), students: tx(T.tabStudents), records: tx(T.tabRecords) }
+  const none = () => undefined
+  return (
+    <div className="page tf-record">
+      <div className="page__inner">
+        <header className="page-header tf-head">
+          <RecordIdentity file={data} back={{ to: basePath, label: tx(T.back) }} />
+          <div className="mast__tabs">
+            <FilterChips<FileTab>
+              variant="tabs"
+              label={tx(T.fileSections)}
+              value={tab}
+              onChange={setTab}
+              options={READ_ONLY_TABS.map((t) => ({ value: t, label: label[t] ?? t }))}
+            />
+          </div>
+        </header>
+        <p className="tf-muted">{tx(T.readOnlyNote)}</p>
+        {tab === 'overview' && (
+          <div className="tf-file">
+            <Personal file={data} onEdit={none} />
+          </div>
+        )}
+        {tab === 'students' && <Students file={data} />}
+        {tab === 'records' && (
+          <>
+            <Complaints file={data} onAdd={none} />
+            <LessonReports teacherId={data.teacher.id} month={month} />
+            <LifecycleHistory teacherId={data.teacher.id} />
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string }) {

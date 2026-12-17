@@ -467,7 +467,8 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
     const groups = out.get(dest) ?? [{ key: dest, label: null, entries: [] }]
     groups[0]!.entries.push({
       key: area,
-      path: AREA_PATH[area],
+      // Operations and Sales open the Teachers area at its one tab for them, the Teacher files (owner 2026-12-17).
+      path: area === 'teachers' && access.lessonManager !== true ? '/teachers/files' : AREA_PATH[area],
       icon: AREA_ICON[area],
       label: { message: `nav.${area}` },
       inDevelopment: false,

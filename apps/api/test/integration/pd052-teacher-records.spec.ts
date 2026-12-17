@@ -174,14 +174,15 @@ describe('PD-52 PR-1: the keys', () => {
       grants: { view: true, record: true },
       leaveBalance: false,
       amounts: false,
-      opensFile: false,
+      // Owner 2026-12-17: Operations opens the teacher's file, without pay.
+      opensFile: true,
     });
     const teachers = await records.access(tsupId);
     expect(teachers).toMatchObject({ basis: 'teachers', attendance: { view: true, decide: true }, grants: { view: true }, leaveBalance: true, opensFile: true });
     expect((await records.access(superId)).amounts).toBe(true);
     expect(await records.access(looseId)).toMatchObject({ basis: null, attendance: { view: false }, grants: { view: false } });
     // PD-52 PR-5: Sales records, never decides.
-    expect(await records.access(salesId)).toMatchObject({ basis: 'sales', attendance: { view: true, record: true, decide: false }, grants: { view: true, record: true } });
+    expect(await records.access(salesId)).toMatchObject({ basis: 'sales', attendance: { view: true, record: true, decide: false, excuse: true }, grants: { view: true, record: true }, opensFile: true });
   });
 });
 
@@ -352,7 +353,7 @@ describe('PD-52 PR-2: testimonials, corrections and links', () => {
     const whole = await records.summary(tsupId, s.teacherId);
     expect(whole).toMatchObject({ teacher: { id: s.teacherId }, openComplaints: 2, testimonials: 2, grants: 0, opensFile: true, ladder: { counted: 0, nextStep: 'warning' } });
     const ops = await records.summary(s.otherAdminId, s.teacherId);
-    expect(ops).toMatchObject({ openComplaints: 1, testimonials: 0, opensFile: false });
+    expect(ops).toMatchObject({ openComplaints: 1, testimonials: 0, opensFile: true });
     expect(await code(records.summary(s.otherAdminId, s.unrelatedTeacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
 
     // PD-52 PR-4: the student picker -- the teacher's students, narrowed for Operations.

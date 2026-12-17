@@ -14,7 +14,7 @@ import {
   type StaffProfileAccess,
   type StaffProfileTarget,
 } from './staff-profile-policy';
-import { decideTeacherFileAccess, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
+import { decideTeacherFileAccess, type RecordsDepartmentRole, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
 import { accountAdminActs, type AccountAdminAct, type AccountAdminStanding } from './account-admin-policy';
 import {
   ActorKind,
@@ -1696,7 +1696,7 @@ export class AuthorizationService {
    */
   teacherFileAccess(
     actor: Actor,
-    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole },
+    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole; recordsDepartmentRole?: RecordsDepartmentRole },
   ): TeacherFileAccess {
     return decideTeacherFileAccess(actor, target);
   }

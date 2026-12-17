@@ -299,7 +299,8 @@ export class TeacherRecordsService {
     const attendance = access.attendance.view;
     const grants = access.grants.view;
     // PD-52 PR-5: leave and the ladder are supervision matters -- never Sales'.
-    const supervises = attendance && access.basis !== 'sales';
+    // Owner 2026-12-17: for a teacher a clerk reaches only through the pickers, leave and the ladder stay out (a teacher-level row).
+    const supervises = attendance && access.basis !== 'sales' && pageRowVisible(page, teacher.id, null);
 
     const [away, ladder, openComplaints, grantCount, testimonialCount] = await Promise.all([
       supervises ? this.files.awayToday([teacher.id]).then((m) => m.get(teacher.id) ?? null) : null,

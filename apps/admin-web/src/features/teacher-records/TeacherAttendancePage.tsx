@@ -16,7 +16,8 @@ import './teacher-records.css'
 
 export type AttendanceSection = 'summary' | 'leave' | 'lateness' | 'excuses' | 'complaints' | 'grants' | 'testimonials'
 export const ATTENDANCE_SECTIONS: readonly AttendanceSection[] = ['leave', 'lateness', 'excuses', 'complaints']
-const SALES_SECTIONS: readonly AttendanceSection[] = ['lateness', 'complaints']
+// Owner 2026-12-17: Sales also excuses and records absences, for any teacher (no leave: that is the Teachers department's).
+const SALES_SECTIONS: readonly AttendanceSection[] = ['lateness', 'excuses', 'complaints']
 type ComplaintsView = 'complaints' | 'suggestions'
 
 /**
@@ -36,7 +37,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
   const access = useTeacherRecordsAccess()
   const [params, setParams] = useSearchParams()
   const sales = access.data?.basis === 'sales'
-  // PD-52 PR-5: Sales has no leave and no excuses (teacher-level and regular-lesson records).
+  // PD-52 PR-5: Sales has no leave (a teacher-level record); since 2026-12-17 it records lateness and absences for every teacher.
   const base = access.data?.attendance.view ? (sales ? SALES_SECTIONS : ATTENDANCE_SECTIONS) : []
   // Grants and testimonials (they were a page of their own) follow the attendance tabs, on the grants key.
   const grantTabs: readonly AttendanceSection[] = access.data?.grants.view ? ['grants', 'testimonials'] : []
@@ -78,7 +79,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
       </div>
     )
   }
-  const rights = { canRecord: a.attendance.record, canDecide: a.attendance.decide }
+  const rights = { canRecord: a.attendance.record, canDecide: a.attendance.decide, canExcuse: a.attendance.excuse === true }
 
   return (
     <div className="page">
@@ -124,7 +125,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
           {section === 'testimonials' && <TestimonialsSection canRecord={a.grants.record} teacher={teacher || undefined} requireAbout={sales} />}
           {section === 'summary' && <MonthSummaryPanel basePath={basePath} opensFile={a.opensFile} />}
           {section === 'leave' && <LeaveSection basePath={basePath} teacherId={teacher || undefined} />}
-          {section === 'lateness' && <LatenessSection {...rights} trialsOnly={sales} />}
+          {section === 'lateness' && <LatenessSection {...rights} />}
           {section === 'excuses' && <ExcusesSection {...rights} />}
           {section === 'complaints' && (
             <>
