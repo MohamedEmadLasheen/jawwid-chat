@@ -365,8 +365,9 @@ describe('PD-52 PR-2: testimonials, corrections and links', () => {
     // Review of #377: who may not ask, and which teachers are not found.
     expect(await code(records.students(looseId, s.teacherId))).toBe('COMM.TEACHER_FILE_DENIED:403');
     // PD-52 PR-5: Sales has a basis; owning no family here, the teacher is outside its rows.
-    expect(await code(records.students(salesId, s.teacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
-    expect(await code(records.students(s.ownerId, s.unrelatedTeacherId))).toBe('COMM.TEACHER_FILE_NOT_FOUND:404');
+    // Owner 2026-12-17: every teacher is found by Operations and Sales; owning/supervising none of her students, the picker is empty.
+    expect((await records.students(salesId, s.teacherId)).students).toEqual([]);
+    expect((await records.students(s.ownerId, s.unrelatedTeacherId)).students).toEqual([]);
     const elsewhere = randomUUID();
     const foreignTeacher = randomUUID();
     await g.prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ($1::uuid, $2, 'Elsewhere academy')`, elsewhere, `pd52-${elsewhere.slice(0, 8)}`);

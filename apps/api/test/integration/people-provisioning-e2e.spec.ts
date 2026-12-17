@@ -349,7 +349,7 @@ describe('C. teachers', () => {
     expect(mine.status).toBe(201);
     for (const who of [opsSup, salesMember, ops, sales]) {
       const r = await as(who, 'POST', '/teachers', { id: randomUUID(), name: 'x', email: email(`clerk-${who.label}`), supervisorId: null });
-      expect({ who: who.label, status: r.status }).toEqual({ who: who.label, status: 201 });
+      expect({ who: who.label, status: r.status, why: r.status === 201 ? null : (r.json as { error?: { message?: string } })?.error?.message }).toEqual({ who: who.label, status: 201, why: null });
     }
   });
 });

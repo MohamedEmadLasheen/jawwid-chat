@@ -399,6 +399,7 @@ export class DisciplineService {
     const excusing = body.decision === Decision.EXCUSED;
     if (!mayDecide && !(excusing && mayExcuse)) throw disciplineDenied();
     let violation: TeacherViolation | null = null;
+    let outsideOwnRows = false; // a clerk's excuse of a teacher outside their own rows: the answer carries no ladder
     if (supervisor && mayDecide) {
       try {
         violation = await this.load(supervisor, violationId);
@@ -411,6 +412,7 @@ export class DisciplineService {
       // Owner 2026-12-17: Operations and Sales excuse a lateness or an absence of any teacher -- that decision, nothing else.
       if (!(clerk && excusing && mayExcuse)) throw disciplineDenied();
       violation = await this.loadForExcuse(actor, violationId);
+      outsideOwnRows = true;
     }
     if (violation.decision !== null) throw stateError('this violation has already been decided');
     const decision = body.decision;
@@ -604,7 +606,8 @@ export class DisciplineService {
     // lesson's own cancellation card.
     const notCancelled = permanent ? [] : await this.cancelLessons(actorId, violation.teacherId, colliding, cancelReason, cancelled);
     const fresh = await this.prisma.teacherViolation.findUniqueOrThrow({ where: { id: violation.id } });
-    return { violation: (await this.dtos([fresh]))[0], cancelledLessons: cancelled.length, notCancelled };
+    const [shown] = await this.dtos([fresh]);
+    return { violation: outsideOwnRows ? forClerk(shown!) : shown, cancelledLessons: cancelled.length, notCancelled };
   }
 
   /** Cancels each lesson (a trial as a trial); `cancelled` collects the ids that were. Returns those that were not. */

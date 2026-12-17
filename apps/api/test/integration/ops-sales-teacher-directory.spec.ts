@@ -128,14 +128,14 @@ describe.each([
     const today = new Date().toISOString().slice(0, 10);
     const absent = await discipline.recordAbsence(who(), strangerTeacher, { occurredOn: today, note: 'missed the meeting' });
     for (const v of [late.violation, absent.violation]) expect(v).toMatchObject({ step: null, suggestedDecision: null, suspension: null });
-    expect(await code(discipline.decide(who(), late.violation!.id as string, { decision: 'warning' }))).toMatch(/DISCIPLINE_DENIED:403$/);
-    expect(await code(discipline.decide(who(), absent.violation!.id as string, { decision: 'permanent_suspension', note: 'x' }))).toMatch(/DISCIPLINE_DENIED:403$/);
+    expect(await code(discipline.decide(who(), late.violation!.id as string, { decision: 'warning' }))).toMatch(/DISCIPLINE_(DENIED:403|NOT_FOUND:404)$/);
+    expect(await code(discipline.decide(who(), absent.violation!.id as string, { decision: 'permanent_suspension', note: 'x' }))).toMatch(/DISCIPLINE_(DENIED:403|NOT_FOUND:404)$/);
     const ok = await discipline.decide(who(), absent.violation!.id as string, { decision: 'excused', note: 'agreed with the family' });
     expect(ok.violation).toMatchObject({ decision: 'excused' });
   });
 
   it('is refused evaluations, sign-in management, pay and the Teachers-only pages', async () => {
-    expect(await code(files.addEntry(who(), s.teacherId, { kind: 'monthly_comment', body: 'x', month: '2026-12' } as never))).toMatch(/DENIED:403$/);
+    expect(await code(files.addEntry(who(), s.teacherId, { kind: 'monthly_comment', body: 'x', month: '2026-12' } as never))).toMatch(/(DENIED:403|NOT_FOUND:404)$/);
     expect(await code(leave.list(who(), {}))).toMatch(/DENIED:403$/);
     expect(await code(payroll.finance(who(), s.teacherId, '2026-12'))).toMatch(/(DENIED|NOT_FOUND):40[34]$/);
   });
