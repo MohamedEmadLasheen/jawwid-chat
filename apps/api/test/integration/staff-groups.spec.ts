@@ -205,4 +205,26 @@ describe('the flag off hides everything', () => {
     await setFlag([]);
     for (const id of [s.ownerId, sa, s.managerId]) expect((await g.conversations.staffGroupsAccess(id)).enabled).toBe(false);
   });
+
+  it('message search never returns staff group messages to someone without the feature, even a member', async () => {
+    const conv = await g.conversations.createStaffGroup(s.ownerId, {
+      title: 'G',
+      members: [{ actorId: s.otherAdminId, actorKind: 'staff' }, { actorId: s.teacherId, actorKind: 'teacher' }],
+    });
+    await setFlag([s.ownerId, s.otherAdminId, s.teacherId]);
+    await g.messages.send({ conversationId: conv.id, senderId: s.ownerId, body: 'zebrafish budget note', clientMessageId: randomUUID() });
+    // with the feature: found, in this chat and across chats
+    expect((await g.messages.search({ actorId: s.otherAdminId, conversationId: conv.id, q: 'zebrafish' })).hits).toHaveLength(1);
+    expect((await g.messages.searchAll({ actorId: s.otherAdminId, q: 'zebrafish' })).hits).toHaveLength(1);
+    expect((await g.messages.searchAll({ actorId: s.teacherId, q: 'zebrafish' })).hits).toHaveLength(1);
+    // the flag goes off for the members: nothing, in every search
+    await setFlag([s.ownerId]);
+    for (const id of [s.otherAdminId, s.teacherId]) {
+      expect((await g.messages.searchAll({ actorId: id, q: 'zebrafish' })).hits).toEqual([]);
+      expect(await code(g.messages.search({ actorId: id, conversationId: conv.id, q: 'zebrafish' }))).toBe(CommErrorCode.CONVERSATION_NOT_FOUND);
+      expect((await g.messages.starred(id)).items).toEqual([]);
+    }
+    // someone who is not a member never finds it either, flag or not
+    expect((await g.messages.searchAll({ actorId: s.managerId, q: 'zebrafish' })).hits).toEqual([]);
+  });
 });
