@@ -335,25 +335,25 @@ describe('a lesson that owes a make-up', () => {
     expect(task).toMatchObject({ assignee: { kind: 'staff', id: tmgr }, titleParams: { lessonId: lesson, learnerName: expect.any(String) } });
     const row = await g.prisma.lesson.findUniqueOrThrow({ where: { id: lesson } });
     expect(new Date(task.dueAt as string).getTime()).toBe(row.endsAt.getTime() + 7 * 24 * HOUR);
-    await book(s.teacherId, lesson);
+    await book(s.ownerId, lesson);
     expect(await tasks.get(tmgr, id)).toMatchObject({ state: 'completed', outcome: 'done' });
-    expect((await completion(id))?.actor).toMatchObject({ kind: 'teacher', id: s.teacherId });
+    expect((await completion(id))?.actor).toMatchObject({ kind: 'staff', id: s.ownerId });
   });
 
-  it('a family that books it completes it as the system: nobody the task log names', async () => {
+  it('a make-up the supervisor books completes it, naming the supervisor (a family and a teacher no longer book, 2026-12-17)', async () => {
     const lesson = await owedLesson();
     await tasks.sweep();
     const id = (await taskFor(`makeup_owed:${lesson}`)) as string;
-    await book(s.parentId, lesson);
+    await book(s.ownerId, lesson);
     expect(await stateOf(id)).toMatchObject({ state: 'completed' });
-    expect((await completion(id))?.actor ?? null).toBeNull();
+    expect((await completion(id))?.actor).toMatchObject({ kind: 'staff', id: s.ownerId });
   });
 
   it('a booked make-up that dies owes a FRESH task, keyed on it; the first stays done', async () => {
     const lesson = await owedLesson();
     await tasks.sweep();
     const first = (await taskFor(`makeup_owed:${lesson}`)) as string;
-    const booked = await book(s.teacherId, lesson);
+    const booked = await book(s.ownerId, lesson);
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, booked.id, { reason: 'ill again' });
     await tasks.sweep();
     expect(await stateOf(first)).toMatchObject({ state: 'completed' });
@@ -381,7 +381,7 @@ describe('a lesson that owes a make-up', () => {
     // A family's own apology owes a make-up, but is never escalated: no task.
     await owedLesson('student');
     const madeUp = await owedLesson('teacher');
-    await book(s.teacherId, madeUp);
+    await book(s.ownerId, madeUp);
     await tasks.sweep();
     const owed = (await lessons.owedMakeups(
       (await g.prisma.learner.findUniqueOrThrow({ where: { id: s.learnerId } })).organizationId,
@@ -416,13 +416,13 @@ describe('a lesson that owes a make-up', () => {
   it('a make-up of a missed make-up completes the missed one\'s task', async () => {
     const lesson = await owedLesson();
     await tasks.sweep();
-    const first = await book(s.teacherId, lesson);
+    const first = await book(s.ownerId, lesson);
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, first.id, { reason: 'ill again' });
     await tasks.sweep();
     const second = (await taskFor(`makeup_owed:${first.id}`)) as string;
     expect(await stateOf(second)).toMatchObject({ state: 'open', source_state: 'pending' });
     // The family books a make-up OF the missed make-up (makeup_for = it).
-    await book(s.parentId, first.id);
+    await book(s.ownerId, first.id);
     expect(await stateOf(second)).toMatchObject({ state: 'completed' });
     await tasks.sweep();
     expect(await stateOf(second)).toMatchObject({ state: 'completed' });
@@ -434,7 +434,7 @@ describe('a lesson that owes a make-up', () => {
     const id = (await taskFor(`makeup_owed:${lesson}`)) as string;
     let bookedId = '';
     await refusingTaskChanges(async () => {
-      bookedId = (await book(s.teacherId, lesson)).id;
+      bookedId = (await book(s.ownerId, lesson)).id;
     });
     expect(await g.prisma.lesson.findUnique({ where: { id: bookedId } })).not.toBeNull();
     expect(await stateOf(id)).toMatchObject({ state: 'open' });

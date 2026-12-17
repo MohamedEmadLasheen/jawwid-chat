@@ -195,7 +195,7 @@ describe('a colleague backup, for the primary\'s cards', () => {
     expect(start.json.backup.id).toBe(backup.id);
     coverId = start.json.id;
     const mine = await cards(primary.subject, groupId);
-    for (const kind of ['apology', 'teacher_apology', 'late_excuse', 'book_makeup']) expect(mine.some((c) => c.startsWith(`${kind}|`))).toBe(true);
+    for (const kind of ['apology', 'teacher_apology', 'book_makeup']) expect(mine.some((c) => c.startsWith(`${kind}|`))).toBe(true);
     expect(await cards(backup.subject, groupId)).toEqual(mine);
   });
 

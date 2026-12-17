@@ -139,7 +139,7 @@ describe('1. the supervisor\'s excuse cards', () => {
       (await lessons.ticketsFor(actor, groupId)).tickets.filter((t) => t.lessonId === id).map((t) => t.ticket).sort();
 
     expect(await kinds(s.ownerId, future)).toEqual(['apology', 'teacher_apology']);
-    expect(await kinds(s.ownerId, started)).toEqual(['late_excuse']);
+    expect(await kinds(s.ownerId, started)).toEqual([]); // no excuse after the start (2026-12-17)
     expect(await kinds(s.teacherId, future)).toEqual([]);
     expect(await kinds(s.teacherId, started)).toEqual(['absence', 'report']);
     expect(await kinds(s.parentId, future)).toEqual([]);
@@ -160,36 +160,29 @@ describe('1. the supervisor\'s excuse cards', () => {
     expect(await code(lessons.apology(s.parentId, await lesson(5 * HOUR), { reason: 'x', category: 'illness' }))).toBe(CommErrorCode.LESSON_DENIED);
   });
 
-  it('an excuse after the start is excused at once, and its reason stays with staff', async () => {
+  it('an excuse after the start is refused for everyone, writes nothing, and is no longer offered (2026-12-17)', async () => {
     const id = await lesson(-HOUR);
-    expect(await code(lessons.lateExcuse(s.ownerId, id, {}))).toBe(CommErrorCode.VALIDATION);
-    const dto = await lessons.lateExcuse(s.ownerId, id, { reason: 'family emergency at the hospital' });
-    expect(dto.outcome).toBe('student_apology');
-    expect(dto.apologyTiming).toBe('after_start');
-    expect(dto.outcomeNote).toBe('family emergency at the hospital');
-
-    const [card] = await cards();
-    expect(card.card?.payload).toMatchObject({ timing: 'after_start' });
-    expect(JSON.stringify(card.card?.payload)).not.toContain('hospital');
-    expect(card.body).not.toContain('hospital');
-
-    const family = await lessons.get(s.parentId, id);
-    expect(family.outcomeNote).toBeNull();
-    expect(family.ruling).toBeNull();
-    const ruling = await g.prisma.lessonRuling.findFirstOrThrow({ where: { lessonId: id } });
-    expect(ruling).toMatchObject({ openedByKind: 'staff', decision: 'excused', decidedBy: s.ownerId });
+    for (const actor of [s.ownerId, s.parentId, s.teacherId]) {
+      const refused = await code(lessons.lateExcuse(actor, id, { reason: 'family emergency at the hospital' }));
+      expect([CommErrorCode.LESSON_STATE, CommErrorCode.LESSON_DENIED]).toContain(refused);
+    }
+    // The supervisor is told why (a state answer, not a denial); a parent and a teacher are denied.
+    expect(await code(lessons.lateExcuse(s.ownerId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(lessons.lateExcuse(s.parentId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await code(lessons.lateExcuse(s.teacherId, id, { reason: 'x' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id } })).outcome).toBeNull();
+    expect(await cards()).toHaveLength(1); // only "lesson scheduled"
+    const offered = (await lessons.ticketsFor(s.ownerId, groupId)).tickets.filter((t) => t.lessonId === id).map((t) => t.ticket);
+    expect(offered).not.toContain('late_excuse');
   });
 
-  it('after the teacher recorded an absence, the supervisor\'s excuse turns it into an excuse -- never both', async () => {
+  it('after the teacher recorded an absence it stays an absence: the supervisor cannot excuse it after the start (2026-12-17)', async () => {
     const id = await lesson(-HOUR);
     await lessons.absence(s.teacherId, id, {});
-    await lessons.lateExcuse(s.ownerId, id, { reason: 'power cut' });
+    expect(await code(lessons.lateExcuse(s.ownerId, id, { reason: 'power cut' }))).toBe(CommErrorCode.LESSON_STATE);
     const month = await stats.teacher(tsupId, s.teacherId, await monthOf(id));
-    expect(month.summary.studentNoShow).toBe(0);
-    expect(month.summary.studentExcuses).toEqual({ total: 1, beforeStart: 0, afterStart: 1 });
-    expect(month.summary.totalScheduled).toBe(1);
-    // A second excuse is refused.
-    expect(await code(lessons.lateExcuse(s.ownerId, id, { reason: 'again' }))).toBe(CommErrorCode.LESSON_STATE);
+    expect(month.summary.studentNoShow).toBe(1);
+    expect(month.summary.studentExcuses).toEqual({ total: 0, beforeStart: 0, afterStart: 0 });
   });
 
   it('a family cannot file a late apology; the supervisor records the excuse', async () => {
@@ -197,7 +190,7 @@ describe('1. the supervisor\'s excuse cards', () => {
     // 2026-12-12: a family no longer files a late apology; the supervisor records the excuse.
     expect(await code(lessons.lateApology(s.parentId, id, { reason: 'car broke down' }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await g.prisma.lessonRuling.count({ where: { lessonId: id } })).toBe(0);
-    await lessons.lateExcuse(s.ownerId, id, { reason: 'confirmed by phone' });
+    expect(await code(lessons.lateExcuse(s.ownerId, id, { reason: 'confirmed by phone' }))).toBe(CommErrorCode.LESSON_STATE);
   });
 
   it('a teacher\'s excuse recorded by the supervisor: reason required, never on the card', async () => {
@@ -384,19 +377,22 @@ describe('5. corrections', () => {
     expect(events.map((e) => (e.payload as { correction: boolean }).correction)).toEqual([false, true]);
   });
 
-  it('the Operations manager corrects held to an excuse after the start: the report and its card are withdrawn', async () => {
+  it('the Operations manager corrects held to an excuse: only the excuse before the lesson exists; the report and its card are withdrawn', async () => {
     const id = await lesson(-HOUR);
     await lessons.report(s.teacherId, id, REPORT);
-    expect(await code(records.correct(s.managerId, id, { outcome: 'student_apology', reason: 'excused' }))).toBe(CommErrorCode.VALIDATION);
-    const dto = await records.correct(s.managerId, id, { outcome: 'student_apology', apologyTiming: 'after_start', reason: 'parent called before' });
-    expect(dto.apologyTiming).toBe('after_start');
+    // 2026-12-17: an after-start excuse is refused; a body that names no timing means the one that is left.
+    expect(await code(records.correct(s.managerId, id, { outcome: 'student_apology', apologyTiming: 'after_start', reason: 'parent called before' }))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(records.correct(s.managerId, id, { outcome: 'student_apology', apologyTiming: 'sometime', reason: 'x' }))).toBe(CommErrorCode.VALIDATION);
+    const dto = await records.correct(s.managerId, id, { outcome: 'student_apology', reason: 'parent called before' });
+    expect(dto.apologyTiming).toBe('before_start');
     const all = await cards();
     expect(all[0].deletedForAll).toBe(true);
     expect(all[1].card?.kind).toBe('lesson_corrected');
     expect(JSON.stringify(all[1].card?.payload)).not.toContain('parent called');
     const month = await stats.teacher(tsupId, s.teacherId, await monthOf(id));
     expect(month.summary.conducted).toBe(0);
-    expect(month.summary.studentExcuses.afterStart).toBe(1);
+    expect(month.summary.studentExcuses.afterStart).toBe(0);
+    expect(month.summary.studentExcuses.beforeStart).toBe(1);
     expect(month.reports.reports).toBe(0);
   });
 
@@ -447,13 +443,16 @@ describe('5. corrections', () => {
 });
 
 describe('6. make-ups after any apology', () => {
-  it('after a student\'s excuse the teacher and the supervisor see "Reschedule a make-up"; the agreed time is booked once and linked', async () => {
+  it('after a student\'s excuse only the supervisor sees "Reschedule a make-up" (2026-12-17); the agreed time is booked once and linked', async () => {
     const missed = await lesson(3 * HOUR);
     await lessons.apology(s.ownerId, missed, {});
-    for (const actor of [s.teacherId, s.ownerId, s.parentId]) {
-      expect((await lessons.ticketsFor(actor, groupId)).tickets.some((t) => t.ticket === 'book_makeup' && t.lessonId === missed)).toBe(true);
+    expect((await lessons.ticketsFor(s.ownerId, groupId)).tickets.some((t) => t.ticket === 'book_makeup' && t.lessonId === missed)).toBe(true);
+    for (const actor of [s.teacherId, s.parentId]) {
+      expect((await lessons.ticketsFor(actor, groupId)).tickets.some((t) => t.ticket === 'book_makeup')).toBe(false);
+      expect(await code(scheduling.bookMakeup(actor, missed, { startsAt: at(26 * HOUR) }))).toBe(CommErrorCode.LESSON_DENIED);
+      expect(await code(scheduling.makeupSlots(actor, missed))).toBe(CommErrorCode.LESSON_DENIED);
     }
-    const booked = await scheduling.bookMakeup(s.teacherId, missed, { startsAt: at(26 * HOUR) });
+    const booked = await scheduling.bookMakeup(s.ownerId, missed, { startsAt: at(26 * HOUR) });
     expect(booked).toMatchObject({ kind: 'makeup', makeupFor: missed });
     const card = (await cards()).at(-1);
     expect(card?.card?.kind).toBe('lesson_makeup_booked');
@@ -490,25 +489,23 @@ describe('7. the month in numbers', () => {
   it('every lesson is in exactly one line', async () => {
     const held = await lesson(-6 * HOUR);
     const noShow = await lesson(-5 * HOUR);
-    const lateExcused = await lesson(-4 * HOUR);
     const pendingReport = await lesson(-3 * HOUR);
     const before = await lesson(4 * HOUR);
     const teacherEx = await lesson(5 * HOUR);
     const upcoming = await lesson(6 * HOUR);
     await lessons.report(s.teacherId, held, REPORT);
     await lessons.absence(s.teacherId, noShow, {});
-    await lessons.lateExcuse(s.ownerId, lateExcused, { reason: 'r' });
     await asked(lessons, s.ownerId).apology(s.parentId, before, { reason: 'travel' });
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, teacherEx, { reason: 'ill' });
 
     // -6 h .. +6 h: on a month's first or last hours these straddle two months.
-    const summary = await summaryOver([held, noShow, lateExcused, pendingReport, before, teacherEx, upcoming]);
+    const summary = await summaryOver([held, noShow, pendingReport, before, teacherEx, upcoming]);
     expect(summary).toMatchObject({
-      totalScheduled: 7,
+      totalScheduled: 6,
       conducted: 1,
       studentAttended: 1,
       studentNoShow: 1,
-      studentExcuses: { total: 2, beforeStart: 1, afterStart: 1 },
+      studentExcuses: { total: 1, beforeStart: 1, afterStart: 0 },
       teacherExcuses: 1,
       pending: { total: 2, upcoming: 1, awaitingReport: 1 },
     });

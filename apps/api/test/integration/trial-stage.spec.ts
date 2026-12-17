@@ -1,9 +1,10 @@
 /**
  * The trial lesson stage, end to end (owner brief, 2026-12-12).
  *
- *   A. the time rule: a teacher's time is flexible. A start is closed for a trial ONLY when the teacher has
- *      another lesson overlapping it (or it is in the past). No availability window, work pattern, day off,
- *      weekday, booking lead, horizon or gap between lessons closes anything.
+ *   A. the time rule: a teacher's time is flexible. A start is closed for a trial ONLY when it is in the past.
+ *      A lesson the teacher already has at that time marks the start `free: false` and the booking answers with the
+ *      note "المعلم عنده حصة في نفس الوقت" -- it is saved (owner, 2026-12-17). No availability window, work pattern,
+ *      day off, weekday, booking lead, horizon or gap between lessons closes anything.
  *   B. the journey, every entry point, with real rows: book -> the teacher's group card -> the trial happens
  *      -> the teacher's report -> Sales' decision -> New Students -> Operations assigns the family.
  *   C. the failure paths: a teacher who cancels, a family that does not show, a trial booked twice.
@@ -234,24 +235,19 @@ describe('A. the time rule: only another lesson of the teacher closes a time', (
     expect(closedStarts(long.days[0]!)).toEqual(oracleClosed(long.days[0]!.times, taken, 90));
     expect(closedStarts(long.days[0]!).length).toBeGreaterThan(closedStarts(short.days[0]!).length);
     expect(long.days[1]!.times.every((t) => t.free)).toBe(true);
-    // A trial of 60 minutes at 09:30 overlaps; at 09:00 it ends exactly at 10:00 and fits.
-    expect(await code(book(salesId, MON, '09:30', { durationMinutes: 60 }))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
-    expect((await book(salesId, MON, '09:00', { durationMinutes: 60 })).durationMinutes).toBe(60);
+    // A trial of 60 minutes at 09:30 overlaps the lesson: saved, with the note. At 09:00 it ends exactly at 10:00: no note.
+    expect(await book(salesId, MON, '09:30', { durationMinutes: 60 })).toMatchObject({
+      durationMinutes: 60, teacherBusy: true, teacherBusyNote: 'المعلم عنده حصة في نفس الوقت',
+    });
+    expect(await book(salesId, MON, '08:00', { durationMinutes: 60 }, 'b')).toMatchObject({ durationMinutes: 60, teacherBusy: false, teacherBusyNote: null });
   });
 
-  it('an overlapping time is refused with the lesson that closes it; any other minute is accepted (not tied to the grid)', async () => {
+  it('a time over the teacher\'s lesson is saved with the note; any other minute is accepted too (not tied to the grid)', async () => {
     await lesson(MON, '10:00', 30);
-    let refusal: CommError | null = null;
-    try {
-      await book(salesId, MON, '10:10');
-    } catch (e) {
-      refusal = e as CommError;
-    }
-    expect(refusal?.code).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
-    expect(refusal?.status).toBe(409);
-    expect(refusal?.detail).toMatchObject({ startsAt: cairo(MON, '10:00').toISOString(), endsAt: cairo(MON, '10:30').toISOString(), kind: 'regular' });
-    // Off the 15-minute grid, but free: accepted.
-    expect((await book(salesId, MON, '11:07')).startsAt).toBe(cairo(MON, '11:07').toISOString());
+    const over = await book(salesId, MON, '10:10');
+    expect(over).toMatchObject({ startsAt: cairo(MON, '10:10').toISOString(), teacherBusy: true, teacherBusyNote: 'المعلم عنده حصة في نفس الوقت' });
+    // Off the 15-minute grid, and free: no note.
+    expect(await book(salesId, MON, '11:07')).toMatchObject({ startsAt: cairo(MON, '11:07').toISOString(), teacherBusy: false, teacherBusyNote: null });
     // A trial after it, touching it, is fine too.
     await book(salesId, MON, '11:37', {}, 'b');
   });
@@ -271,21 +267,23 @@ describe('A. the time rule: only another lesson of the teacher closes a time', (
     expect((await day('2020-01-06')).times).toEqual([]);
   });
 
-  it('two bookings of the same time at once: exactly one wins, the other is refused (the database has the last word)', async () => {
+  it('two bookings of the same time at once: both are saved (a trial never blocks a trial), the second says so', async () => {
     const both = await Promise.allSettled([book(salesId, MON, '12:00', {}, 'a'), book(tsupId, MON, '12:00', {}, 'b')]);
-    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    const lost = both.find((r) => r.status === 'rejected') as PromiseRejectedResult;
-    expect((lost.reason as CommError).code).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
+    expect(await g.prisma.lesson.count({ where: { kind: 'trial' } })).toBe(2);
+    expect(await book(salesId, MON, '12:10', {}, 'c')).toMatchObject({ teacherBusy: true });
   });
 
-  it('moving a trial uses the same rule: onto a free time (any day, any hour) yes, onto a lesson no', async () => {
+  it('moving a trial uses the same rule: onto a free time yes, onto a lesson yes with the note, into the past no', async () => {
     await lesson(MON, '10:00', 30);
     const t = await book(salesId, TUE, '09:00');
-    expect(await code(trials.reschedule(salesId, t.id, { startsAt: cairo(MON, '10:15').toISOString() }))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
-    // The failed move changed nothing.
-    expect((await trials.get(salesId, t.id)).startsAt).toBe(cairo(TUE, '09:00').toISOString());
-    const moved = await trials.reschedule(salesId, t.id, { startsAt: cairo(SUN, '02:15').toISOString() });
-    expect(moved.startsAt).toBe(cairo(SUN, '02:15').toISOString());
+    const onto = await trials.reschedule(salesId, t.id, { startsAt: cairo(MON, '10:15').toISOString() });
+    expect(onto).toMatchObject({ startsAt: cairo(MON, '10:15').toISOString(), teacherBusy: true, teacherBusyNote: 'المعلم عنده حصة في نفس الوقت' });
+    // A move into the past is refused and changes nothing.
+    expect(await code(trials.reschedule(salesId, onto.id, { startsAt: cairo('2020-01-06', '10:00').toISOString() }))).toBe(CommErrorCode.LESSON_STATE);
+    expect((await trials.get(salesId, onto.id)).startsAt).toBe(cairo(MON, '10:15').toISOString());
+    const moved = await trials.reschedule(salesId, onto.id, { startsAt: cairo(SUN, '02:15').toISOString() });
+    expect(moved).toMatchObject({ startsAt: cairo(SUN, '02:15').toISOString(), teacherBusy: false });
     expect(closedStarts(await day(TUE))).toEqual([]);
   });
 
@@ -420,7 +418,7 @@ describe('C. the failure paths', () => {
     expect(((await cardsOf()).pop()!.body ?? '').split('\n')[0]).toBe('⚠️ لم يحضر الطالب الحصة التجريبية.');
   });
 
-  it('a trial booked twice: the same prospect while one is waiting, the same time for another family, both refused clearly', async () => {
+  it('a trial booked twice: the same prospect while one is waiting is refused; the same time for another family is saved with the note', async () => {
     const lead = await trials.createProspect(salesId, { displayName: 'lead_twice' });
     const first = await trials.book(salesId, { prospectId: lead.id, teacherId: s.teacherId, startsAt: cairo(MON, '09:00').toISOString() });
     let again: CommError | null = null;
@@ -431,8 +429,8 @@ describe('C. the failure paths', () => {
     }
     expect(again?.code).toBe(CommErrorCode.LESSON_STATE);
     expect(again?.detail).toMatchObject({ trialId: first.id });
-    expect(await code(book(salesId, MON, '09:15', {}, 'someone_else'))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
-    expect(await g.prisma.lesson.count({ where: { kind: 'trial' } })).toBe(1);
+    expect(await book(salesId, MON, '09:15', {}, 'someone_else')).toMatchObject({ teacherBusy: true });
+    expect(await g.prisma.lesson.count({ where: { kind: 'trial' } })).toBe(2);
     // After the first is cancelled, the same prospect can be booked again.
     await trials.cancel(salesId, first.id, { reason: 'x' });
     await trials.book(salesId, { prospectId: lead.id, teacherId: s.teacherId, startsAt: cairo(MON, '14:00').toISOString() });

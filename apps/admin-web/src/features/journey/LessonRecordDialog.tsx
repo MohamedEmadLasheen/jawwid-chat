@@ -264,14 +264,13 @@ function CorrectForm({ l, onBack, onDone }: { l: LessonRecord; onBack: () => voi
   const id = useId()
   const s = useSubmit(onDone)
   const [to, setTo] = useState('')
-  const [timing, setTiming] = useState('')
   const [reason, setReason] = useState('')
   const [report, setReport] = useState<ReportInput>(reportOf(l.report))
   const [touched, setTouched] = useState(false)
   // A held lesson stands on a report: its previous one comes back, or one is written here.
   const needsReport = to === 'held' && !l.report
   const options = CORRECTABLE_OUTCOMES.filter((o) => o !== l.outcome)
-  const invalid = !to || !reason.trim() || (to === 'student_apology' && !timing) || (needsReport && !reportComplete(report))
+  const invalid = !to || !reason.trim() || (needsReport && !reportComplete(report))
   return (
     <Dialog
       title={`${tx(J.correct)} — ${l.learner.name}`}
@@ -287,7 +286,8 @@ function CorrectForm({ l, onBack, onDone }: { l: LessonRecord; onBack: () => voi
               journeyApi.correct(l.id, {
                 outcome: to,
                 reason: reason.trim(),
-                ...(to === 'student_apology' ? { apologyTiming: timing } : {}),
+                // Owner, 2026-12-17: the only excuse is the one before the lesson.
+                ...(to === 'student_apology' ? { apologyTiming: 'before_start' as const } : {}),
                 ...(needsReport ? { report: reportBody(report) } : {}),
               }),
             )
@@ -307,16 +307,6 @@ function CorrectForm({ l, onBack, onDone }: { l: LessonRecord; onBack: () => voi
         {touched && !to && <span className="field__error">{tx(J.required)}</span>}
         {to === 'voided' && <span className="field__hint">{tx(J.leaveUnsentHint)}</span>}
       </div>
-      {to === 'student_apology' && (
-        <div className="field">
-          <label className="field__label" htmlFor={`${id}-t`}>{tx(J.timing)}</label>
-          <SearchableSelect id={`${id}-t`} className="select" value={timing} onValueChange={(v) => setTiming(v)} aria-invalid={touched && !timing}>
-            <option value="">{tx(J.choose)}</option>
-            <option value="before_start">{tx(TIMING_LABELS.before_start)}</option>
-            <option value="after_start">{tx(TIMING_LABELS.after_start)}</option>
-          </SearchableSelect>
-        </div>
-      )}
       {needsReport && <ReportForm value={report} onChange={setReport} touched={touched} />}
       <ReasonField value={reason} onChange={setReason} touched={touched} />
       <ServerError error={s.error} />

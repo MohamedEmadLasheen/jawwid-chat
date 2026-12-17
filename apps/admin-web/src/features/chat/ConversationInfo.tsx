@@ -33,6 +33,41 @@ import { LabelChip } from './LabelsDialog'
 import { RemoveStaffMember, StaffGroupManage, useStaffGroupsEnabled } from './StaffGroupParts'
 import { GroupPhotoControl } from './GroupPhotoControl'
 
+/** Owner, 2026-12-17: whoever manages a family group (its supervisor, backup, manager, the super admin) renames it. */
+function FamilyGroupRename({ c }: { c: ChatConversation }) {
+  const { locale } = useI18n()
+  const copy = chatCopyFor(locale)
+  const qc = useQueryClient()
+  const id = useId()
+  const [name, setName] = useState(c.title ?? '')
+  const rename = useMutation({
+    mutationFn: () => chatApi.renameStaffGroup(c.id, name.trim()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: chatKeys.conversation(c.id) })
+      void qc.invalidateQueries({ queryKey: chatKeys.list })
+    },
+  })
+  return (
+    <section className="dp-section" data-testid="family-group-rename">
+      <div className="field">
+        <label className="field__label" htmlFor={id}>{copy.sgName}</label>
+        <div className="sg-row">
+          <input id={id} className="input" value={name} dir="auto" maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={rename.isPending || !name.trim() || name.trim() === (c.title ?? '')}
+            onClick={() => rename.mutate()}
+          >
+            {copy.sgRename}
+          </button>
+        </div>
+        {rename.error ? <span className="field__error" role="alert">{rename.error instanceof ApiError ? rename.error.message : String(rename.error)}</span> : null}
+      </div>
+    </section>
+  )
+}
+
 /**
  * Contact info / group info: who is in the conversation, and this viewer's
  * own settings for it. Membership changes are staff-only and server-checked;
@@ -84,6 +119,7 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
 
       {tab === 'conversation' && <>
       {group && c.viewerMayChangePhoto && <GroupPhotoControl c={c} copy={copy} />}
+      {c.type === 'family_group' && c.viewerMayRename && <FamilyGroupRename c={c} />}
       <section className="dp-section">
         <div className="cw-info__members-head">
           <h3 className="dp-section__title">{copy.members}</h3>

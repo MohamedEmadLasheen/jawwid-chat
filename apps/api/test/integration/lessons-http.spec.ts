@@ -343,25 +343,31 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
       ((await http(who, 'GET', `/conversations/${fam.groupId}/lesson-tickets`)).json.tickets as Array<{ ticket: string; lessonId: string }>)
         .filter((t) => t.lessonId === id).map((t) => t.ticket).sort();
 
-    // A student's excuse before the start, recorded by the supervisor; the teacher records the agreed make-up.
+    // A student's excuse before the start, recorded by the supervisor, who also records the agreed make-up (2026-12-17).
     const ahead = await schedule(6 * 60 * MIN);
     expect(await ticketsOf(sup, ahead)).toEqual(['apology', 'teacher_apology']);
     const excused = await http(sup, 'POST', `/lessons/${ahead}/apology`, {});
     expect(excused.status).toBe(201);
     expect(excused.json.apologyTiming).toBe('before_start');
-    expect(await ticketsOf(fam.teacher, ahead)).toContain('book_makeup');
-    expect((await http(fam.teacher, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(201);
+    expect(await ticketsOf(fam.teacher, ahead)).not.toContain('book_makeup');
+    expect(await ticketsOf(sup, ahead)).toContain('book_makeup');
+    // A teacher and a parent are refused the make-up, even by calling the route directly.
+    expect((await http(fam.teacher, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(403);
+    expect((await http(fam.parent, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(403);
+    expect((await http(fam.parent, 'GET', `/lessons/${ahead}/makeup-slots`)).status).toBe(403);
+    expect((await http(sup, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(201);
 
-    // After the start: excused at once by the supervisor, never by the parent through this card.
+    // After the start there is no excuse (2026-12-17): refused for the supervisor (409) and the parent (403), recorded as an absence instead.
     const started = await schedule(-90 * MIN);
     expect((await http(fam.parent, 'POST', `/lessons/${started}/late-excuse`, { reason: 'x' })).status).toBe(403);
-    expect((await http(sup, 'POST', `/lessons/${started}/late-excuse`, { reason: 'sick' })).json.apologyTiming).toBe('after_start');
+    expect((await http(sup, 'POST', `/lessons/${started}/late-excuse`, { reason: 'sick' })).status).toBe(409);
+    expect((await http(fam.teacher, 'POST', `/lessons/${started}/absence`, {})).status).toBe(201);
 
     // Corrections: Operations yes, the teacher no; the history is staff's.
-    expect((await http(fam.teacher, 'POST', `/lessons/${started}/correction`, { outcome: 'student_no_show', reason: 'x' })).status).toBe(403);
-    const corrected = await http(ops, 'POST', `/lessons/${started}/correction`, { outcome: 'student_no_show', reason: 'the excuse was for another day' });
+    expect((await http(fam.teacher, 'POST', `/lessons/${started}/correction`, { outcome: 'student_apology', reason: 'x' })).status).toBe(403);
+    const corrected = await http(ops, 'POST', `/lessons/${started}/correction`, { outcome: 'student_apology', reason: 'the family called before' });
     expect(corrected.status).toBe(201);
-    expect(corrected.json.outcome).toBe('student_no_show');
+    expect(corrected.json.outcome).toBe('student_apology');
     expect((await http(fam.parent, 'GET', `/lessons/${started}/history`)).status).toBe(403);
     expect(((await http(sup, 'GET', `/lessons/${started}/history`)).json.corrections as unknown[])).toHaveLength(1);
 

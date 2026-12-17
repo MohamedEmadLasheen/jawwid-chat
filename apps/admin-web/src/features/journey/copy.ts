@@ -30,12 +30,6 @@ export const J = {
     en: 'The group is told the student has an excuse and will not attend. The family sees the reason you pick; a note is optional, and only staff and the teacher read it.',
     ar: 'سيُبلَّغ أعضاء المجموعة بأن لدى الطالب عذرًا ولن يحضر الحصة. ترى الأسرة السبب الذي تختاره؛ والملاحظة اختيارية ولا يطّلع عليها إلا فريق الإدارة والمعلم.',
   },
-  excuseAfter: { en: 'Excuse after the lesson started', ar: 'عذر بعد بداية الحصة' },
-  excuseAfterHint: {
-    en: 'The lesson is recorded as excused at once. The family sees the reason you pick; only staff and the teacher read the note.',
-    ar: 'تُسجَّل الحصة معذورة فورًا. ترى الأسرة السبب الذي تختاره، ولا يطّلع على الملاحظة إلا فريق الإدارة والمعلم.',
-  },
-  notAvailable: { en: 'Not available for this lesson now', ar: 'غير متاح لهذه الحصة الآن' },
   reason: { en: 'Reason', ar: 'السبب' },
   reasonInternal: { en: 'Reason (staff only)', ar: 'السبب (للإدارة فقط)' },
   // An excuse's reason (lesson.outcome_note): the server gives it to staff AND the
@@ -77,7 +71,6 @@ export const J = {
     en: 'The previous outcome, the new one, your reason and the time are kept. The statistics follow automatically.',
     ar: 'تُحفظ النتيجة السابقة والجديدة وسببك والوقت. تتحدّث الإحصائيات تلقائيًا.',
   },
-  timing: { en: 'When was the student excused?', ar: 'متى قُدِّم عذر الطالب؟' },
   editReport: { en: 'Edit report', ar: 'تعديل التقرير' },
   // PD-35: the teacher corrects (or files) the report; a supervisor asks, with a reason.
   requestCorrection: { en: 'Request correction', ar: 'طلب تصحيح' },

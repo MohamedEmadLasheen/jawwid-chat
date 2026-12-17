@@ -123,7 +123,8 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   // has no apology and no late apology to raise; supervision records a late one as an excuse (`late_excuse`).
   apology: ['manager', 'supervisor'],
   teacher_apology: ['manager', 'supervisor'],
-  late_excuse: ['manager', 'supervisor'],
+  // Owner, 2026-12-17: no excuse after the start for anyone (the route answers with a refusal).
+  late_excuse: [],
   correct_outcome: ['manager', 'supervisor'],
   edit_report: ['teacher', 'manager', 'supervisor'],
   delete_report: ['manager', 'supervisor'],
@@ -138,7 +139,9 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   // PD-11 T2: a family books the make-up it is owed itself, instantly; a
   // regular-time change it may only ask for. PD-15: the teacher and the
   // child's supervisor record the make-up time the family and teacher agreed.
-  book_makeup: ['family', 'manager', 'supervisor', 'teacher'],
+  // Owner, 2026-12-17: excuses and make-up booking are supervision's only -- a parent and a teacher are refused here even
+  // while an older app build still shows the button. `supervisor` includes the child's active backup; `manager` stays.
+  book_makeup: ['manager', 'supervisor'],
   // PD-31: a teacher may ask for new weekly times too; the Teachers department
   // still decides. Moving ONE lesson is instant for everyone who takes part in
   // it -- the family within its limits (SchedulingService), never a violation.

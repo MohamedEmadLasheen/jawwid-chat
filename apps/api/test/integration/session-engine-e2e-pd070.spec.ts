@@ -244,12 +244,15 @@ describe('flow 1: a session on the clock, an apology requested and approved, the
     expect(await owesMakeup(ahead)).toBe(true);
 
     // The make-up lands in the teacher's real free time, in the teacher's zone, for the same length, and replaces the lesson.
-    const slots = await http(k.parent, 'GET', `/lessons/${ahead}/makeup-slots`);
+    // 2026-12-17: the make-up is the supervisor's to book; a parent is refused on the route itself.
+    expect((await http(k.parent, 'GET', `/lessons/${ahead}/makeup-slots`)).status).toBe(403);
+    expect((await http(k.parent, 'POST', `/lessons/${ahead}/makeup`, { startsAt: new Date(Date.now() + 4 * 24 * 3_600_000).toISOString() })).status).toBe(403);
+    const slots = await http(sup, 'GET', `/lessons/${ahead}/makeup-slots`);
     expect(slots.status).toBe(200);
     expect(slots.json.timezone).toBe(ZONE.A);
     expect(slots.json.slots.length).toBeGreaterThan(0);
     const pick = slots.json.slots[Math.min(5, slots.json.slots.length - 1)] as string;
-    const booked = await http(k.parent, 'POST', `/lessons/${ahead}/makeup`, { startsAt: pick });
+    const booked = await http(sup, 'POST', `/lessons/${ahead}/makeup`, { startsAt: pick });
     expect(booked.status).toBe(201);
     const made = await g.prisma.lesson.findFirstOrThrow({ where: { makeupFor: ahead } });
     expect(made).toMatchObject({ kind: 'makeup', teacherId: k.teacherId, learnerId: k.id });
@@ -259,7 +262,7 @@ describe('flow 1: a session on the clock, an apology requested and approved, the
     // Nobody else of that teacher is in the same instant.
     const clash = await g.prisma.lesson.count({ where: { teacherId: k.teacherId, id: { not: made.id }, startsAt: { lt: made.endsAt }, endsAt: { gt: made.startsAt }, OR: [{ outcome: null }, { outcome: { in: ['held', 'student_no_show', 'teacher_no_show'] } }] } });
     expect(clash).toBe(0);
-    expect((await http(k.parent, 'POST', `/lessons/${ahead}/makeup`, { startsAt: slots.json.slots[8] })).status).toBe(409); // once
+    expect((await http(sup, 'POST', `/lessons/${ahead}/makeup`, { startsAt: slots.json.slots[8] })).status).toBe(409); // once
   });
 });
 
@@ -303,12 +306,12 @@ describe('flow 3: a session the teacher cancels', () => {
     expect(await counts(id)).toBe(false);
     expect(await balanceOf(k.id)).toBe(before);
     expect(await owesMakeup(id)).toBe(true);
-    const slots = await http(k.parent, 'GET', `/lessons/${id}/makeup-slots`);
+    const slots = await http(sup, 'GET', `/lessons/${id}/makeup-slots`);
     expect(slots.status).toBe(200);
     expect(slots.json.timezone).toBe(ZONE.B);
     expect(slots.json.durationMinutes).toBe(60);
     const pick = slots.json.slots[2] as string;
-    expect((await http(k.parent, 'POST', `/lessons/${id}/makeup`, { startsAt: pick })).status).toBe(201);
+    expect((await http(sup, 'POST', `/lessons/${id}/makeup`, { startsAt: pick })).status).toBe(201);
     const made = await g.prisma.lesson.findFirstOrThrow({ where: { makeupFor: id } });
     expect(made.teacherId).toBe(k.teacherId);
     expect(made.startsAt.toISOString()).toBe(new Date(pick).toISOString());

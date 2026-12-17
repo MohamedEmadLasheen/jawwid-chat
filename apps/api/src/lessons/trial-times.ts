@@ -1,16 +1,12 @@
 import { Prisma } from '@prisma/client';
-import { CommError, CommErrorCode } from '../platform/errors';
 import { stateError } from './lesson.service';
 
 /**
- * THE TRIAL TIME RULE (owner, 2026-12-12): a teacher's time is flexible. A start
- * time is closed for a trial in exactly two cases:
- *
- *   1. the teacher already has another lesson overlapping [start, start + length)
- *      -- the same predicate as the database's exclusion constraint
- *      lesson_teacher_is_never_double_booked (an open, held or missed lesson of
- *      any kind; a cancelled, excused or moved one frees its time), and
- *   2. the start is not in the future (a trial cannot be booked into the past).
+ * THE TRIAL TIME RULE (owner, 2026-12-12; amended 2026-12-17): a teacher's time is flexible. A start
+ * time is closed for a trial in exactly one case: the start is not in the future (a trial cannot be
+ * booked into the past). A lesson the teacher already has at that time (an open, held or missed one of
+ * any kind) does NOT close it any more: the picker marks the time `free: false` and the answer carries
+ * the note "المعلم عنده حصة في نفس الوقت" (TEACHER_BUSY_NOTE), and the booking is saved.
  *
  * Nothing else closes a time: not a weekly availability window, a work pattern /
  * shift, a day off, the day of the week, the booking lead, the make-up horizon,
@@ -19,7 +15,7 @@ import { stateError } from './lesson.service';
  * REPORTS them (`usualHours`, `dayOff`) so the person booking can see them.
  *
  * This is the only place that decides a trial's time, for the picker
- * (`trialDays`), for booking and for moving a trial (`assertTrialTimeFree`).
+ * (`trialDays`), for booking and for moving a trial (`checkTrialTime`).
  */
 
 /** The lessons that hold a teacher's time -- the exclusion constraint's own `where`. */
@@ -122,27 +118,38 @@ export async function trialDays(
 }
 
 /**
- * Refuse a trial time that is in the past or overlaps a lesson of the teacher,
- * saying which lesson. The database's constraint still has the last word
- * (a race between two bookings), and LessonService.write maps it to the same code.
+ * Owner, 2026-12-17: the note shown -- never a refusal -- when the teacher has another lesson at the chosen time of a
+ * make-up or a trial. The Arabic is the owner's exact wording.
  */
-export async function assertTrialTimeFree(db: Db, teacherId: string, startsAt: Date, duration: number): Promise<void> {
+export const TEACHER_BUSY_NOTE = { ar: 'المعلم عنده حصة في نفس الوقت', en: 'The teacher has a lesson at the same time' } as const;
+
+/** What a saved make-up or trial says about the teacher's other lesson: nothing, or the note. Spread into the answer. */
+export function teacherBusyFields(busy: boolean): { teacherBusy: boolean; teacherBusyNote: string | null } {
+  return { teacherBusy: busy, teacherBusyNote: busy ? TEACHER_BUSY_NOTE.ar : null };
+}
+
+/**
+ * Whether the teacher has another lesson (any kind, open, held or missed) overlapping [startsAt, endsAt), apart from
+ * `exceptLessonId`. It only informs: a make-up or a trial is saved either way.
+ */
+export async function teacherHasLessonAt(db: Db, teacherId: string, startsAt: Date, endsAt: Date, exceptLessonId: string | null = null): Promise<boolean> {
+  const rows = await db.$queryRaw<Array<{ busy: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1 FROM chat.lesson l
+       WHERE l.teacher_id = ${teacherId}::uuid AND ${HOLDS}
+         AND (${exceptLessonId}::uuid IS NULL OR l.id <> ${exceptLessonId}::uuid)
+         AND tstzrange(l.starts_at, l.ends_at) && tstzrange(${startsAt}::timestamptz, ${endsAt}::timestamptz)
+    ) AS busy`;
+  return rows[0]?.busy === true;
+}
+
+/**
+ * A trial's time must be in the future; that is all it must be. Another lesson of the teacher at that time does NOT
+ * refuse it (owner, 2026-12-17): the answer says whether there is one, and the booking goes through.
+ */
+export async function checkTrialTime(db: Db, teacherId: string, startsAt: Date, duration: number): Promise<{ busy: boolean }> {
   if (startsAt.getTime() <= Date.now()) throw stateError('that time has already passed; choose a time in the future');
-  const endsAt = new Date(startsAt.getTime() + duration * 60_000);
-  const clash = await db.$queryRaw<Array<{ starts_at: Date; ends_at: Date; kind: string }>>`
-    SELECT l.starts_at, l.ends_at, l.kind FROM chat.lesson l
-     WHERE l.teacher_id = ${teacherId}::uuid AND ${HOLDS}
-       AND tstzrange(l.starts_at, l.ends_at) && tstzrange(${startsAt}::timestamptz, ${endsAt}::timestamptz)
-     ORDER BY l.starts_at LIMIT 1`;
-  if (clash.length > 0) {
-    const c = clash[0]!;
-    throw new CommError(
-      CommErrorCode.LESSON_TEACHER_BUSY,
-      'the teacher already has a lesson at that time; choose a time that does not overlap it',
-      409,
-      { startsAt: c.starts_at.toISOString(), endsAt: c.ends_at.toISOString(), kind: c.kind },
-    );
-  }
+  return { busy: await teacherHasLessonAt(db, teacherId, startsAt, new Date(startsAt.getTime() + duration * 60_000)) };
 }
 
 function shiftDay(day: string, n: number): string {

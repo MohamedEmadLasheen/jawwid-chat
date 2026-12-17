@@ -6,14 +6,14 @@ import '@/shared/components/slot-picker.css'
 import './trial-time-picker.css'
 
 /**
- * The trial desk's time picker. A teacher's time is flexible: a start is closed only when the teacher already has a
- * lesson overlapping it. So:
+ * The trial desk's time picker. A teacher's time is flexible and a teacher's lesson never closes it (owner, 2026-12-17):
+ * a start that overlaps one is marked, can still be chosen, and says "المعلم عنده حصة في نفس الوقت". So:
  *   - every day is a button and every day can be chosen -- a day with no lessons is fully open, and any day further
  *     out can be reached with the date box;
- *   - the day's times are all shown; a closed one is greyed and says WHY (it overlaps the lesson at 10:00-10:30);
+ *   - the day's times are all shown; one with a lesson of the teacher's is greyed and says which (10:00-10:30), but is not closed;
  *   - the teacher's lessons of the day are listed, so the person booking sees what closes a time;
  *   - any exact minute can be typed (the grid is only a convenience), and is checked against the same lessons.
- * The server re-checks on save; the database's no-double-booking rule has the last word.
+ * The server only refuses a time that has passed.
  */
 
 type Pair = { en: string; ar: string }
@@ -38,9 +38,9 @@ export const PICKER_COPY = {
   bookedItem: { en: '{from}–{to} ({kind})', ar: '{from}–{to} ({kind})' },
   kindTrial: { en: 'trial', ar: 'حصة تجريبية' },
   kindLesson: { en: 'lesson', ar: 'حصة' },
-  closedWhy: { en: 'Closed: overlaps the lesson at {from}–{to}', ar: 'مغلق: يتداخل مع حصة {from}–{to}' },
+  closedWhy: { en: 'The teacher has a lesson at {from}–{to}', ar: 'المعلم عنده حصة {from}–{to}' },
+  busyNote: { en: 'The teacher has a lesson at the same time', ar: 'المعلم عنده حصة في نفس الوقت' },
   exact: { en: 'Or type the exact start time', ar: 'أو اكتب وقت البدء بالدقيقة' },
-  exactClosed: { en: 'That time overlaps the lesson at {from}–{to}. Choose a time that does not.', ar: 'هذا الوقت يتداخل مع حصة {from}–{to}. اختر وقتًا لا يتداخل.' },
   exactPast: { en: 'That time has already passed.', ar: 'هذا الوقت فات.' },
   usualHours: { en: 'Usual hours on record: {hours}. They do not limit booking.', ar: 'ساعات العمل المسجّلة: {hours}. لا تقيّد الحجز.' },
   dayOff: { en: 'Marked as a day off. It does not limit booking.', ar: 'مسجّل كيوم إجازة. لا يقيّد الحجز.' },
@@ -166,8 +166,6 @@ export function TrialTimePicker({
                     type="button"
                     role="radio"
                     aria-checked={t.startsAt === value}
-                    aria-disabled={!t.free}
-                    disabled={!t.free}
                     className={`sp-chip sp-time${t.free ? '' : ' ttp-closed'}`}
                     data-slot={t.startsAt}
                     title={t.free ? undefined : closedTitle(day, t.startsAt, duration, tx, clock)}
@@ -198,13 +196,10 @@ export function TrialTimePicker({
         />
         {exactIso && (() => {
           if (new Date(exactIso).getTime() <= Date.now()) return <p className="field__error" role="alert">{tx(PICKER_COPY.exactPast)}</p>
-          const hit = closedBy(exactIso, duration)
-          return hit ? (
-            <p className="field__error" role="alert">
-              {tx(PICKER_COPY.exactClosed).replace('{from}', clock(hit.startsAt)).replace('{to}', clock(hit.endsAt))}
-            </p>
-          ) : null
+          return null
         })()}
+        {/* Never a refusal: the booking is saved, the person is only told. */}
+        {value && closedBy(value, duration) && <p className="ts-muted ttp-note" role="status" data-testid="teacher-busy-note">{tx(PICKER_COPY.busyNote)}</p>}
       </div>
       <p className="sp-zone">{locale === 'ar' ? `الأوقات ${zoneLabel(zone, locale)}` : `Times shown in ${zoneLabel(zone, locale)}`}</p>
     </div>

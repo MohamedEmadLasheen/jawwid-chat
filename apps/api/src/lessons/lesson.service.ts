@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, Lesson, LessonCorrection, LessonReport, LessonRuling, Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
+import { teacherBusyFields, teacherHasLessonAt } from './trial-times';
 import { AuthorizationService, type LessonAct, type LessonStanding } from '../platform/authorization.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE, SUBSCRIPTION_LOCK } from '../platform/tokens';
@@ -234,6 +235,8 @@ export class LessonService {
     await this.assertMayBook(learner.id, { makeup: makeupFor !== null && makeupFor !== undefined });
     const lang = await this.languageOf({ learner: { familyId: learner.familyId } });
 
+    // A make-up booked by hand over another lesson of the teacher is saved with a note, never refused (owner, 2026-12-17).
+    let busy = false;
     const lesson = await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         if (key !== null) {
@@ -261,6 +264,7 @@ export class LessonService {
           createdBy: actor.actorId,
           createKey: key,
         }, LESSON_INCLUDE).then(learnerLesson);
+        if (makeupFor) busy = await teacherHasLessonAt(tx, created.teacherId, created.startsAt, created.endsAt, created.id);
         // CHATSCHED-001: the family hears of a lesson added outside the weekly
         // times, like any other lesson change.
         await this.postCard(tx, created, actor, CardKind.LESSON_SCHEDULED, this.cardBase(created), lang, {
@@ -277,7 +281,8 @@ export class LessonService {
         return created;
       }),
     );
-    return this.toDto(lesson, 'manager', new Date(), await this.escalationMs());
+    const dto = this.toDto(lesson, 'manager', new Date(), await this.escalationMs());
+    return makeupFor ? { ...dto, ...teacherBusyFields(busy) } : dto;
   }
 
   // ------------------------------------------------------------------
@@ -999,12 +1004,8 @@ export class LessonService {
     if (!started) {
       return this.closeAsStudentApology(actorId, lesson.id, request.reasonNote, category, category ? null : request.reasonNote, request.id, note);
     }
-    // After the start the family's request is an excuse after the start: the same path as a supervisor's own.
-    return this.lateExcuse(
-      actorId, lesson.id,
-      { reason: request.reasonNote ?? note ?? 'approved from the family\'s request', ...(request.reasonCode ? { reasonCategory: request.reasonCode } : {}) },
-      async (tx) => this.settleRequests(tx, lesson.id, actor.actorId, request.id, note),
-    );
+    // After the start there is no excuse (owner, 2026-12-17): the request is rejected, not approved.
+    throw stateError('the lesson has started: an excuse after the start is not accepted; reject this request');
   }
 
   /**
@@ -1067,81 +1068,15 @@ export class LessonService {
   }
 
   /**
-   * PD-15: the child's supervisor (or the Teachers department) excuses the
-   * learner AFTER the start. Unlike a family's late apology, which waits for a
-   * ruling, the supervisor's card is the decision: the lesson becomes a student
-   * apology timed `after_start` at once, and a ruling decided `excused` records
-   * it (the authority chat.guard_lesson needs). The reason is internal: it is
-   * kept on the ruling and the audit log, never on the card. If the family
-   * already filed a late apology, that ruling is the one decided.
+   * Owner, 2026-12-17: there is no excuse after the start any more -- only the excuse before the lesson (`apology`).
+   * The route stays so an old app build gets a clear answer instead of a 404: a supervisor is told why, anyone else is
+   * refused as they are for every apology. Nothing is written.
    */
-  async lateExcuse(actorId: string, lessonId: string, body: Record<string, unknown>, alsoIn?: (tx: Tx) => Promise<void>) {
-    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const pickedCode = reasonCodeField(body);
-    const picked = await this.reasons.pickOptional('absence', 'student', pickedCode, { field: 'reasonCategory', text: reason });
+  async lateExcuse(actorId: string, lessonId: string, _body: Record<string, unknown>, _alsoIn?: (tx: Tx) => Promise<void>) {
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.load(actor, lessonId);
-    this.requireAct(actor, standing, 'late_excuse');
-    const now = new Date();
-    if (now < lesson.startsAt) throw stateError('the lesson has not started: record an excuse before the start instead');
-    if (now.getTime() > lesson.startsAt.getTime() + LATE_APOLOGY_HOURS * 3_600_000) {
-      throw stateError(`an excuse after the start is accepted for ${LATE_APOLOGY_HOURS} hours; correct the lesson instead`);
-    }
-    if (lesson.outcome !== null && lesson.outcome !== LessonOutcome.STUDENT_NO_SHOW) {
-      throw stateError(
-        lesson.outcome === LessonOutcome.STUDENT_APOLOGY
-          ? 'this lesson is already excused'
-          : 'this lesson already has another outcome; correct it instead',
-      );
-    }
-    const existing = lesson.rulings.find((r) => r.kind === RulingKind.LATE_APOLOGY) ?? null;
-    if (existing?.decision) throw stateError('a decision on an excuse for this lesson was already recorded; correct the lesson instead');
-    // PD-50: the supervisor's category, else the one the family's late apology gave.
-    const category = picked ?? (await this.reasons.find('absence', 'student', existing?.excuseCategory));
-
-    const lang = await this.languageOf(lesson);
-    await this.write(() =>
-      this.prisma.$transaction(async (tx) => {
-        const ruling = existing ?? await tx.lessonRuling.create({
-          data: {
-            organizationId: lesson.organizationId,
-            lessonId: lesson.id,
-            kind: RulingKind.LATE_APOLOGY,
-            openedByKind: ActorKind.STAFF,
-            openedBy: actor.actorId,
-            reason,
-          },
-        });
-        await tx.lessonRuling.update({
-          where: { id: ruling.id },
-          data: { decision: RulingDecision.EXCUSED, decidedBy: actor.actorId, decidedAt: now, decisionNote: reason },
-        });
-        const updated = await this.writer.update(tx, 'outcome', lesson.id, {
-          outcome: LessonOutcome.STUDENT_APOLOGY, outcomeNote: reason, outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: now,
-          excuseCategory: category?.code ?? null,
-        });
-        // PD-70: a family's request waiting on this lesson is answered by it (or, from a decision, the one being decided).
-        if (alsoIn) await alsoIn(tx);
-        else await this.settleRequests(tx, lesson.id, actor.actorId, null, null);
-        await this.emitClosed(tx, updated, lesson.outcome !== null);
-        const consumed = await this.countsNow(tx, updated.id);
-        await this.postCard(
-          tx, lesson, actor, CardKind.LESSON_APOLOGY,
-          { ...this.cardBase(lesson), timing: 'after_start', makeupOwed: !consumed, madeUp: !consumed, ...excuseOnCard(category, null) },
-          lang,
-        );
-        await this.audit.audit(tx, {
-          actorId: actor.actorId,
-          action: 'lesson.student_excused_after_start',
-          entity: 'lesson',
-          entityId: lesson.id,
-          before: { outcome: lesson.outcome },
-          after: { outcome: LessonOutcome.STUDENT_APOLOGY, apologyTiming: 'after_start', rulingId: ruling.id },
-          reason,
-        });
-      }),
-    );
-    return this.get(actorId, lessonId);
+    const { standing } = await this.load(actor, lessonId);
+    this.requireAct(actor, standing, 'apology');
+    throw stateError('an excuse after the start of the lesson is not accepted; only an excuse before the lesson');
   }
 
   /** Jawwid cancels a lesson. The reason is mandatory and the family is told. */
@@ -1870,11 +1805,7 @@ export function availableActs(lesson: Pick<Lesson, 'outcome' | 'startsAt'> & { r
   if (withinLate && absentOrOpen && !lesson.rulings.some((r) => r.kind === RulingKind.LATE_APOLOGY)) {
     acts.push('late_apology');
   }
-  // PD-15: a supervisor's excuse after the start -- also when the family's own
-  // late apology is still waiting, which it then decides.
-  if (withinLate && absentOrOpen && !lesson.rulings.some((r) => r.kind === RulingKind.LATE_APOLOGY && r.decision !== null)) {
-    acts.push('late_excuse');
-  }
+  // Owner, 2026-12-17: no excuse after the start (`late_excuse` is no longer offered to anyone).
   return acts;
 }
 
