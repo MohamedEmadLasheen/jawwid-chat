@@ -63,7 +63,7 @@ insert into chat.legacy_permission_bundle (tier, department_kind, permission_key
 -- END GENERATED opssales catalogue rows
 select set_config('chat.pd040_catalogue_change', 'off', true);
 
--- chat.may_issue_teacher_first_login: 20261028170000's body, with the clerk branch.
+-- chat.may_issue_teacher_first_login: 20261207140000's body, with the clerk branch.
 create or replace function chat.may_issue_teacher_first_login(p_staff uuid, p_teacher uuid)
 returns boolean
 language sql
@@ -79,7 +79,7 @@ as $$
        and (s.role = 'super_admin'
             or (s.role = 'manager' and chat.teachers_department_role(s.id) = 'manager')
             or (s.role in ('admin', 'coverage') and chat.teachers_department_role(s.id) = 'member'
-                and (chat.staff_teacher_scope(s.id, t.id) in ('self', 'backup')
+                and (chat.staff_teacher_scope(s.id, t.id) = 'team'
                      or exists (select 1 from chat.audit_log l
                                  where l.entity_id = t.id and l.actor_id = s.id
                                    and l.action = 'teacher.created'

@@ -281,8 +281,8 @@ describe('B. each manager adds a supervisor and a substitute for their own depar
     teachersSup = await addStaff(teachersMgr, { tier: 'admin', departmentId: dept.teachers }, 'teachers-supervisor');
     expect((await permsOf(salesMember)).permissions).toEqual(expect.arrayContaining(['new_students.manage', 'trials.manage', 'billing.record']));
     expect((await permsOf(teachersSup)).permissions).toEqual(expect.arrayContaining(['teachers.create', 'teacher_files.view']));
-    // A Sales member has no powers of another department.
-    expect((await permsOf(salesMember)).permissions).not.toContain('teachers.create');
+    // A Sales member has no powers of another department -- except, owner 2026-12-17, adding a teacher (no pay, no sign-in management).
+    expect((await permsOf(salesMember)).permissions).not.toContain('teachers.offboard');
   });
 
   it('a manager adds specialists too, and the staff list shows each manager only their own team', async () => {
@@ -344,12 +344,12 @@ describe('C. teachers', () => {
     expect((await as(teacher, 'GET', '/admin/staff-accounts')).status).toBe(403);
   });
 
-  it('a Teachers supervisor adds a teacher for themself; the Operations and Sales members cannot add teachers', async () => {
+  it('a Teachers supervisor adds a teacher for themself; the Operations and Sales members add one too (owner 2026-12-17)', async () => {
     const mine = await as(teachersSup, 'POST', '/teachers', { id: randomUUID(), name: 'QA Teacher Two', email: email('teacher-two'), supervisorId: 'self' });
     expect(mine.status).toBe(201);
     for (const who of [opsSup, salesMember, ops, sales]) {
-      const r = await as(who, 'POST', '/teachers', { id: randomUUID(), name: 'x', email: email('no-teacher'), supervisorId: null });
-      expect({ who: who.label, status: r.status }).toEqual({ who: who.label, status: 403 });
+      const r = await as(who, 'POST', '/teachers', { id: randomUUID(), name: 'x', email: email(`clerk-${who.label}`), supervisorId: null });
+      expect({ who: who.label, status: r.status }).toEqual({ who: who.label, status: 201 });
     }
   });
 });

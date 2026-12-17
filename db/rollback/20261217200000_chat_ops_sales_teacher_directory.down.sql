@@ -20,7 +20,7 @@ as $$
        and (s.role = 'super_admin'
             or (s.role = 'manager' and chat.teachers_department_role(s.id) = 'manager')
             or (s.role in ('admin', 'coverage') and chat.teachers_department_role(s.id) = 'member'
-                and (chat.staff_teacher_scope(s.id, t.id) in ('self', 'backup')
+                and (chat.staff_teacher_scope(s.id, t.id) = 'team'
                      or exists (select 1 from chat.audit_log l
                                  where l.entity_id = t.id and l.actor_id = s.id
                                    and l.action = 'teacher.created'

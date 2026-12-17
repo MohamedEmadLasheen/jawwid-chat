@@ -145,9 +145,14 @@ export class DisciplineService {
     const actor = await this.supervisorOrNone(actorId);
     if (!actor) return [];
     const page = await this.supervision.teacherScope.pageRowsOf(actor);
+    const clerk = await this.supervision.teacherScope.recordsClerk(actor);
     const tile = async (key: string, kind: keyof typeof KIND_FILTERS) => {
       const { rows, candidates } = await this.listed(actor, page, { state: 'open', kind });
-      return dashboardTile(key, rows.length, rows[0]?.occurredAt ?? null, candidates >= LIST_LIMIT);
+      // Owner 2026-12-17: the tile equals the page's list, which also holds a clerk's open rows of every teacher.
+      const own = new Set(rows.map((r) => r.id));
+      const more = clerk ? (await this.clerkRows(actor, { state: 'open', kind })).filter((r) => !own.has(r.id)) : [];
+      const all = [...rows, ...more].sort((x, y) => x.occurredAt.getTime() - y.occurredAt.getTime());
+      return dashboardTile(key, all.length, all[0]?.occurredAt ?? null, candidates >= LIST_LIMIT);
     };
     return [await tile('absences.open', 'absences'), await tile('lateness.open', 'late')];
   }
@@ -267,7 +272,11 @@ export class DisciplineService {
       }),
     );
     const [dto] = await this.dtos([row]);
-    return { violation: sales ? forClerk(dto!) : dto };
+    // Sales never reads the ladder; Operations does for its own families' lessons, and not for another's (clerk).
+    const own = !sales && (await this.supervision.teacherScope.recordsClerk(actor))
+      ? pageRowVisible(await this.supervision.teacherScope.pageRowsOf(actor), lesson.teacherId, { learnerId: lesson.learnerId, prospectId: lesson.prospectId })
+      : !sales;
+    return { violation: own ? dto : forClerk(dto!) };
   }
 
   // ------------------------------------------------------------------
@@ -317,7 +326,10 @@ export class DisciplineService {
         return created;
       }),
     );
-    return { violation: (await this.dtos([row]))[0] };
+    const [dto] = await this.dtos([row]);
+    // Owner 2026-12-17: a clerk reads no ladder step on a teacher outside their own rows.
+    const own = supervisor !== null && (!(await this.supervision.teacherScope.recordsClerk(actor)) || pageRowVisible(await this.supervision.teacherScope.pageRowsOf(actor), teacher.id, null));
+    return { violation: own ? dto : forClerk(dto!) };
   }
 
   /**

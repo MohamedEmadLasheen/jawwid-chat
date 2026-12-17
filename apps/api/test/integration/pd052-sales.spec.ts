@@ -263,9 +263,9 @@ describe('PD-52 PR-5: Sales', () => {
     const filed = await feedback.file(s.parentId, { learnerId: s.learnerId, category: 'complaint', body: 'Cut short.' });
     expect(await code(feedback.take(salesId, filed.id))).toMatch(/DENIED:403$/);
     expect(await code(leave.list(salesId, {}))).toMatch(/DENIED:403$/);
+    const { lessonId, prospectId } = await heldTrial();
     const regularHeld = await heldRegular();
     expect((await files.heldLessons(salesId, s.teacherId, 'regular')).lessons.map((l) => l.id)).toEqual([regularHeld]);
-    const { lessonId, prospectId } = await heldTrial();
     expect((await files.heldLessons(salesId, s.teacherId, 'trial')).lessons.map((l) => l.id)).toEqual([lessonId]);
     // The record dialogs' picker: its family's child and the trial; never family_y's.
     const picker = await records.students(salesId, s.teacherId);

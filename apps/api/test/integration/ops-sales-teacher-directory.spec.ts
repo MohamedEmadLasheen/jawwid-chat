@@ -64,7 +64,7 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 async function dept(kind: string, member: string, position: string) {
   const [{ id }] = await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(
-    `insert into chat.department (kind, display_name) values ($1, $1) returning id::text as id`,
+    `insert into chat.department (kind, display_name) values ($1, $1) on conflict (organization_id, kind) do update set display_name = chat.department.display_name returning id::text as id`,
     kind,
   );
   await g.prisma.$executeRawUnsafe(
@@ -144,7 +144,7 @@ describe.each([
 describe('the Teachers department is unchanged', () => {
   it('still opens the full file and decides on the ladder', async () => {
     const file = await files.detail(tsupId, s.teacherId);
-    expect(file.access).toMatchObject({ canEditPersonal: true });
+    expect(file.access).toMatchObject({ canWriteSupervision: true });
     expect(file.access.payHidden).toBeFalsy();
     const absent = await discipline.recordAbsence(tsupId, s.teacherId, { occurredOn: new Date().toISOString().slice(0, 10), note: 'x' });
     const decided = await discipline.decide(tsupId, absent.violation!.id as string, { decision: 'warning', note: 'first' });
