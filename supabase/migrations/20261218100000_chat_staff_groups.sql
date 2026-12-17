@@ -77,16 +77,16 @@ stable
 as $$
 declare
   v text;
-  c record;
-  s record;
+  v_conv record;
+  v_staff record;
 begin
-  select id, type, organization_id into c from chat.conversation where id = p_conversation;
-  if c.type = 'staff_group' then
-    select id, role, organization_id, (is_active and left_at is null) as live into s from chat.staff where id = p_staff;
-    if s.id is null or not s.live or s.organization_id <> c.organization_id then return null; end if;
-    if s.role = 'super_admin' then return 'super_admin'; end if;
+  select id, type, organization_id into v_conv from chat.conversation where id = p_conversation;
+  if v_conv.type = 'staff_group' then
+    select id, role, organization_id, (is_active and left_at is null) as live into v_staff from chat.staff where id = p_staff;
+    if v_staff.id is null or not v_staff.live or v_staff.organization_id <> v_conv.organization_id then return null; end if;
+    if v_staff.role = 'super_admin' then return 'super_admin'; end if;
     if exists (select 1 from chat.conversation_member m
-                where m.conversation_id = c.id and m.actor_id = p_staff and m.actor_kind = 'staff' and m.left_at is null) then
+                where m.conversation_id = v_conv.id and m.actor_id = p_staff and m.actor_kind = 'staff' and m.left_at is null) then
       return 'member';
     end if;
     return null;
