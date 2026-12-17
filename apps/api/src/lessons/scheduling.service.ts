@@ -371,7 +371,24 @@ export class SchedulingService {
     const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', 'manage_enrollment', true);
     const slots = slotsField(body.slots, true);
     const effectiveFrom = body.effectiveFrom === undefined ? null : dateOnlyField(body.effectiveFrom, 'effectiveFrom');
-    await this.applySchedule(actor, learner, slots, effectiveFrom, null);
+    // The family group is told the new times are confirmed (the same card an approval posts),
+    // but only when the weekly times really changed.
+    const before = new Set((await this.currentSlots(learner.id)).map((c) => `${c.weekday}@${c.start}/${c.durationMinutes}`));
+    const changed = slots.length !== before.size || slots.some((x) => !before.has(`${x.weekday}@${hhmm(x.startMinute)}/${x.durationMinutes}`));
+    const lang = await this.lessons.languageOf({ learner: { familyId: learner.familyId } });
+    const announce = changed
+      ? async (tx: Tx) => {
+          await this.lessons.postCard(
+            tx,
+            this.subject(learner),
+            null,
+            CardKind.SCHEDULE_CHANGE_DECIDED,
+            { learnerName: learner.name, requestId: null, decision: 'approved', note: null, slots: slots.map((x) => ({ weekday: x.weekday, start: hhmm(x.startMinute) })) },
+            lang,
+          );
+        }
+      : null;
+    await this.applySchedule(actor, learner, slots, effectiveFrom, announce);
     return this.schedule(actorId, learnerId);
   }
 
@@ -1351,7 +1368,14 @@ export class SchedulingService {
          SET valid_to = greatest(valid_from, ${from}::date)
        WHERE learner_id = ${learner.id}::uuid AND valid_to IS NULL
       RETURNING id::text AS id`;
-    const slotIds = [...ended.map((e) => e.id), ...endedSlotIds];
+    // EVERY slot this learner ever had, not only the ones ended just now: a lesson kept open
+    // across an earlier change (same weekday and time) still points at that older, already
+    // ended slot, and a cascade keyed on the current slots alone left it standing when its
+    // weekly time was dropped later (production, 2026-12-17: the old times stayed in the
+    // calendars). Past, held and reported lessons are filtered out below (outcome IS NULL).
+    const everySlot = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text AS id FROM chat.learner_schedule_slot WHERE learner_id = ${learner.id}::uuid`;
+    const slotIds = [...new Set([...ended.map((e) => e.id), ...everySlot.map((e) => e.id), ...endedSlotIds])];
     if (slotIds.length > 0) {
       // CHATSCHED-009: a lesson whose exact instant a new weekly time keeps (same
       // weekday, start and length on the new clock) is NOT closed and re-created:
