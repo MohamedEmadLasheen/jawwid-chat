@@ -110,10 +110,10 @@ function Lines({ f, cur, rate, onEdit, editLabel }: { f: TotalFigures; cur: Cur;
     [tx(R.tools), <Amount key="tools" cents={f.toolsUsd} cur={cur} rate={rate} />],
     [tx(R.other), <Amount key="other" cents={f.otherUsd} cur={cur} rate={rate} />],
     [
-      tx(R.salaries),
+      tx(f.salariesFromApproved ? R.salariesApproved : R.salaries),
       <span key="sal" className="mr-salary">
         <Amount cents={f.salariesUsd} cur={cur} rate={rate} />
-        {onEdit && (
+        {onEdit && !f.salariesFromApproved && (
           <button type="button" className="btn" aria-label={editLabel} onClick={onEdit}>
             {tx(R.edit)}
           </button>

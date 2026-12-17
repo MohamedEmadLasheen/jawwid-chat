@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { useFirstPayrollTabPath } from '@/features/payroll-tabs/hooks'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
@@ -22,6 +23,7 @@ import './teacher-files.css'
 export function TeacherPayPage({ eyebrow }: { eyebrow?: string }) {
   const tx = useCopy()
   const opens = useOpensTeacherFiles()
+  const firstTab = useFirstPayrollTabPath()
   const [params, setParams] = useSearchParams()
   const teacherId = params.get('teacher') ?? ''
   const list = useTeacherList(opens)
@@ -33,6 +35,8 @@ export function TeacherPayPage({ eyebrow }: { eyebrow?: string }) {
     else p.delete('teacher')
     setParams(p, { replace: true })
   }
+  // A department manager without the teacher-pay right lands on their own tab, not on a refusal.
+  if (!opens && firstTab) return <Navigate to={firstTab} replace />
   return (
     <div className="page">
       <div className="page__inner">
@@ -95,6 +99,8 @@ function PaySections({ file }: { file: TeacherFile }) {
 export function PayrollSettingsPage({ eyebrow }: { eyebrow?: string }) {
   const tx = useCopy()
   const opens = useOpensTeacherFiles()
+  const firstTab = useFirstPayrollTabPath()
+  if (!opens && firstTab) return <Navigate to={firstTab} replace />
   return (
     <div className="page">
       <div className="page__inner">

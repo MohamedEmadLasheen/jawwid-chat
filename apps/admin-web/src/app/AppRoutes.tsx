@@ -54,6 +54,9 @@ import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
 import { PayrollSettingsPage, TeacherPayPage } from '@/features/teacher-files/TeacherPayPage'
+import { TAB_ORDER } from '@/features/payroll-tabs/api'
+import { payrollTabPath } from '@/features/payroll-tabs/paths'
+import { tabPage } from '@/features/payroll-tabs/PayrollTabsPages'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { StaffAccountsPage } from '@/features/staff-accounts/StaffAccountsPage'
 import { RolesPage } from '@/features/staff-accounts/RolesPage'
@@ -249,6 +252,10 @@ export function AppRoutes() {
         {/* Teacher pay is finance, not login accounts: Finance > Payroll (المرتبات); the file's own flags and the server decide every figure. */}
         <Route path="/payroll" element={<Area area="payroll"><TeacherPayPage /></Area>} />
         <Route path="/payroll/settings" element={<Area area="payroll"><PayrollSettingsPage /></Area>} />
+        {/* Payroll department tabs (feature.payroll_tabs): each tab for the roles GET /payroll-tabs/access reports; the server decides every request. */}
+        {TAB_ORDER.map((tab) => (
+          <Route key={tab} path={payrollTabPath(tab)} element={<Area area="payroll">{tabPage(tab)}</Area>} />
+        ))}
         <Route path="/accounts/teacher-pay" element={<MovedTo to="/payroll" />} />
         {/* PD-21: a support session (acting as a parent or teacher); the token lives in memory only. */}
         <Route path="/support/:impersonationId" element={<Area area="accounts"><SupportSessionPage /></Area>} />

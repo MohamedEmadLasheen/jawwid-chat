@@ -8,6 +8,7 @@ import { useCertificateAccess } from '@/features/certificates/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
 import { useMoneyInAccess } from '@/features/money-in/hooks'
 import { useMoneyOutAccess } from '@/features/money-out/hooks'
+import { usePayrollTabsAccess } from '@/features/payroll-tabs/hooks'
 import { useMonthResultAccess } from '@/features/month-result/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
@@ -52,12 +53,15 @@ export function useDestinations(): Destination[] {
   // Phase 5: Month result -- shown only when GET /month-result/access says enabled.
   const monthResultAccess = useMonthResultAccess(staff !== null)
   const monthResult = monthResultAccess.data?.enabled === true
+  // Payroll tabs -- the department tabs of Payroll, shown only when GET /payroll-tabs/access says enabled.
+  const payrollTabsAccess = usePayrollTabsAccess(staff !== null)
+  const payrollTabs = payrollTabsAccess.data?.enabled === true
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs],
   )
 }
 

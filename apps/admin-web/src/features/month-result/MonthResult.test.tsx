@@ -122,6 +122,15 @@ describe('Month result: figures', () => {
     expect(String(calls('GET', /\/month-result\?/)[0]![0])).toMatch(/month=\d{4}-\d{2}/)
   })
 
+  it('a department whose salaries come from the approved Payroll entries says so and offers no hand edit', async () => {
+    on('GET', /\/month-result(\?|$)/, () => json(report({ departments: [dept({ ...SALES, salariesFromApproved: true }), OPS] })))
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/month-result' })
+    const sales = await screen.findByTestId('dept-sales')
+    expect(within(sales).getByText('Salaries (approved in Payroll)')).toBeInTheDocument()
+    expect(within(sales).queryByRole('button', { name: /Edit salaries/ })).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('dept-operations')).getByRole('button', { name: /Edit salaries/ })).toBeInTheDocument()
+  })
+
   it('marks a negative result with a minus sign and the word, not only colour', async () => {
     renderWithProviders(<AppRoutes />, { staff: admin, route: '/month-result' })
     const ops = await screen.findByTestId('dept-operations')
