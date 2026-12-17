@@ -30,6 +30,7 @@ import { ROLE_LABEL } from '@/features/profile/copy'
 import { FamilyTab, useFamily } from './FamilyContext'
 import { FilterChips } from '@/shared/components/FilterChips'
 import { LabelChip } from './LabelsDialog'
+import { RemoveStaffMember, StaffGroupManage, useStaffGroupsEnabled } from './StaffGroupParts'
 import { GroupPhotoControl } from './GroupPhotoControl'
 
 /**
@@ -48,6 +49,10 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
   const group = isGroup(c)
   const muted = isMuted(c)
   const members = c.members ?? []
+  const staffGroupOn = useStaffGroupsEnabled()
+  const staffGroup = c.type === 'staff_group' && staffGroupOn
+  const me = members.find((m) => m.actorId === staff?.id)
+  const staffGroupAdmin = staffGroup && (staff?.role === 'super_admin' || me?.isGroupAdmin === true)
   const lessonGroup = c.type === 'student_group' || c.type === 'family_group'
 
   // Two tabs: the family (money, children, the parent), which leads when this
@@ -124,11 +129,25 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
                   m.displayName
                 )}
               </span>
+              {staffGroup && m.isGroupAdmin && <span className="kind-chip kind-chip--staff">{copy.sgAdmin}</span>}
               <span className={`kind-chip kind-chip--${m.actorKind}`}>{copy.role[m.actorKind] ?? m.actorKind}</span>
+              {staffGroupAdmin && m.actorId !== staff?.id && (m.actorKind === 'staff' || m.actorKind === 'teacher') && (
+                <RemoveStaffMember conversationId={c.id} member={{ actorId: m.actorId, actorKind: m.actorKind }} name={m.displayName} />
+              )}
             </li>
           ))}
         </ul>
       </section>
+
+      {staffGroup && (
+        <StaffGroupManage
+          conversationId={c.id}
+          title={c.title ?? ''}
+          members={members}
+          isAdmin={staffGroupAdmin}
+          isMember={!!me}
+        />
+      )}
 
       <section className="dp-section">
         <h3 className="dp-section__title">{copy.notifications}</h3>
