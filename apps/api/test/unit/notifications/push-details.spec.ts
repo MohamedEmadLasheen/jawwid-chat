@@ -203,3 +203,31 @@ describe('PushDetailsService.compose (message path)', () => {
     expect(await new PushDetailsService(broken as never).compose(base, null)).toBeNull();
   });
 });
+
+describe('details default and opt-out (privacy policy 4.12.4)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { recipientAllowsDetails } = require('../../../src/communication/notifications/lock-screen-names');
+  const { DEFAULTS } = (() => {
+    // The academy default as shipped, read from the config source rather than restated here.
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../../src/platform/app-config.service.ts'), 'utf8') as string;
+    return { DEFAULTS: /'notification\.lock_screen_names_default':\s*(true|false)/.exec(src)?.[1] };
+  })();
+  const prisma = (showPreviews: boolean | null | undefined) => ({
+    notificationSettings: { findUnique: jest.fn().mockResolvedValue(showPreviews === undefined ? null : { showPreviews }) },
+  });
+  const config = (v: boolean) => ({ get: jest.fn().mockResolvedValue(v) });
+
+  it('the shipped academy default is ON', () => {
+    expect(DEFAULTS).toBe('true');
+  });
+  it('someone who never chose (no row, or a null choice) gets details by the academy default', async () => {
+    expect(await recipientAllowsDetails(prisma(undefined), config(true), 'a')).toBe(true);
+    expect(await recipientAllowsDetails(prisma(null), config(true), 'a')).toBe(true);
+  });
+  it('an account that turned details OFF on purpose keeps them off, whatever the default', async () => {
+    expect(await recipientAllowsDetails(prisma(false), config(true), 'a')).toBe(false);
+  });
+  it('an account that turned them ON keeps them on even if the academy default were turned off', async () => {
+    expect(await recipientAllowsDetails(prisma(true), config(false), 'a')).toBe(true);
+  });
+});

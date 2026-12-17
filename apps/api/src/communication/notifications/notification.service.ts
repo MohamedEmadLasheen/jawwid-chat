@@ -226,7 +226,7 @@ export class NotificationService {
       pushLocale,
       await this.inRecipientZone(n.recipientId, pushLocale, (n.variables ?? {}) as Record<string, unknown>),
     );
-    if (!callPush && n.channel !== 'in_app' && (await recipientAllowsDetails(this.prisma, n.recipientId))) {
+    if (!callPush && n.channel !== 'in_app' && (await recipientAllowsDetails(this.prisma, this.config, n.recipientId))) {
       const item = n.itemId
         ? await this.prisma.notificationItem.findFirst({ where: { id: n.itemId, recipientId: n.recipientId }, select: { refs: true } })
         : null;

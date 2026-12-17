@@ -21,15 +21,13 @@ export async function recipientShowsNames(
 /**
  * PUSH DETAILS (owner, 2026-12-17): does this recipient get the details of a push (who and what)?
  *
- * Yes unless THEY turned lock-screen names off themselves (`showPreviews = false`). The academy default
- * (`notification.lock_screen_names_default`) no longer holds details back: the owner asked every push to carry them, so a
- * person who never chose gets them, and one who chose "off" keeps the plain Arabic text. Calls are untouched: the call
- * card still follows `recipientShowsNames`. The privacy policy (4.12.4) must say so before this ships.
+ * The same switch as `recipientShowsNames`: the person's own choice when they made one (an explicit OFF is kept), else the
+ * academy default, which is now ON. Privacy policy 4.12.4.
  */
 export async function recipientAllowsDetails(
   prisma: Pick<PrismaService, 'notificationSettings'>,
+  config: Pick<AppConfigService, 'get'>,
   recipientId: string,
 ): Promise<boolean> {
-  const own = await prisma.notificationSettings.findUnique({ where: { actorId: recipientId }, select: { showPreviews: true } });
-  return own?.showPreviews !== false;
+  return recipientShowsNames(prisma, config, recipientId);
 }
