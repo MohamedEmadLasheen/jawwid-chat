@@ -442,19 +442,21 @@ describe('PD-30 over HTTP', () => {
     expect(locked).toHaveLength(1);
     expect(locked[0]!.payload).toMatchObject({ learnerId: child.id, reasons: ['balance'] });
     expect(await g.prisma.notification.count({ where: { eventType: 'subscription_locked', familyId: f.id } })).toBeGreaterThan(0);
-    // The lock screen (Privacy Policy 4.12.4, Child Safety 4.4): what the push
-    // provider is given -- the delivery row's template, rendered as the
-    // dispatcher renders it -- names neither the child nor the reason, for the
-    // parent and the supervisor alike (names are off by default). The Center
-    // entry is the one it always was, with the row's variables.
+    // The lock screen (Privacy Policy 4.12.4, Child Safety 4.4): what the push provider is given -- the delivery row's template,
+    // rendered as the dispatcher renders it. Details are ON by default (owner, 2026-12-17), so for the parent and the supervisor
+    // alike, none of whom turned them off, the push names the child; with details turned off the generic template names nobody.
+    // The Center entry is the one it always was, with the row's variables.
     const templates = new TemplateService(g.prisma);
     const lockedPushes = await g.prisma.notification.findMany({ where: { eventType: 'subscription_locked', familyId: f.id } });
     expect(lockedPushes.map((n) => n.recipientId)).toContain(parent.id);
+    const plain = await templates.render('inbox.generic', 'ar', {});
+    expect(plain).not.toBeNull();
+    expect(`${plain!.title} ${plain!.body}`).not.toContain(child.name);
     for (const n of lockedPushes) {
       const shown = await templates.render(n.templateKey, n.locale, n.variables as Record<string, unknown>);
       expect(shown).not.toBeNull();
-      expect(`${shown!.title} ${shown!.body}`).not.toContain(child.name);
-      expect(`${shown!.title} ${shown!.body}`).not.toMatch(/used up|overdue|انتهت|متأخر|\{/);
+      expect(`${shown!.title} ${shown!.body}`).toContain(child.name);
+      expect(`${shown!.title} ${shown!.body}`).not.toMatch(/\{/);
       const entry = await g.prisma.notificationItem.findUniqueOrThrow({ where: { dedupeKey: n.dedupeKey } });
       expect(entry).toMatchObject({ eventType: 'subscription_locked', templateKey: 'inbox.generic' });
       expect(entry.variables).toMatchObject({ learner: child.name, reason: expect.any(String) });
