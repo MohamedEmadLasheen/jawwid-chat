@@ -68,31 +68,28 @@ const expectTabs = (expected: Array<[string, string]>) =>
   })
 
 describe('Payroll tabs: which role sees which tab', () => {
-  it('the owner sees the five department tabs, then Teacher pay and Settings', async () => {
+  it('the owner sees one link to الحسابات (the departments are its payslips), then Teacher pay and Settings', async () => {
     access = accessOf('sales', 'operations', 'supervision', 'marketing', 'other')
     renderWithProviders(<AppRoutes />, { staff: owner, route: '/payroll/sales' })
-    await expectTabs([
-      ['Sales', '/payroll/sales'], ['Operations', '/payroll/operations'], ['Teachers supervision', '/payroll/supervision'],
-      ['Marketing salaries', '/payroll/marketing'], ['Other expenses', '/payroll/other'], ['Teacher pay', '/payroll'], ['Settings', '/payroll/settings'],
-    ])
+    await expectTabs([['Accounting', '/finance?tab=payroll'], ['Teacher pay', '/payroll'], ['Settings', '/payroll/settings']])
   })
 
   it('a Sales manager sees the Sales tab only: no Teacher pay, no Marketing, no other department', async () => {
     renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/payroll/sales' })
-    await expectTabs([['Sales', '/payroll/sales']])
+    await expectTabs([['Accounting', '/finance?tab=payroll']])
   })
 
   it('an Operations manager sees Operations and Other expenses', async () => {
     access = accessOf('operations', 'other')
     renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/payroll/operations' })
-    await expectTabs([['Operations', '/payroll/operations'], ['Other expenses', '/payroll/other']])
+    await expectTabs([['Accounting', '/finance?tab=payroll']])
   })
 
   it('a Teachers manager sees Teachers supervision, and Teacher pay as today', async () => {
     access = accessOf('supervision')
     on('GET', /\/lessons\/access$/, () => json({ lessonManager: true }))
     renderWithProviders(<AppRoutes />, { staff: salesManager, route: '/payroll/supervision' })
-    await expectTabs([['Teachers supervision', '/payroll/supervision'], ['Teacher pay', '/payroll'], ['Settings', '/payroll/settings']])
+    await expectTabs([['Accounting', '/finance?tab=payroll'], ['Teacher pay', '/payroll'], ['Settings', '/payroll/settings']])
   })
 
   it('a tab the server does not list says so and loads no salaries', async () => {

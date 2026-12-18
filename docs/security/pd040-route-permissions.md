@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-749 routes.
+751 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -551,6 +551,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | PUT | `/api/v1/payroll-engine/slips/:kind/:id/kpi` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setKpi` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/lines` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addLine` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/paid` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.markPaid` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/send` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.send` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/send/open` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.openSend` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |
 | GET | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.list` |
 | POST | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.create` |

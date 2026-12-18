@@ -237,6 +237,15 @@ export const ADMIN_CHAT_LABEL: Bilingual = { en: 'Chat', ar: 'الدردشة' }
 /** PD-29: the educational materials library, a destination of its own. */
 export const ADMIN_MATERIALS_LABEL: Bilingual = { en: 'Educational materials', ar: 'المواد التعليمية' }
 
+/**
+ * PD-82 part B: الحسابات, the one light finance page (payroll, expenses & ads, month result) at /finance. It replaces the separate Payroll,
+ * Expenses and Month-result entries wherever the payroll feature is on for this person (GET /payroll-tabs/access); Money in is a tab of
+ * Payments for whoever opens Payments, so parent payments are one place. "الحسابات" here is finance, never the login-accounts page (/accounts).
+ */
+export const ADMIN_FINANCE_HUB_LABEL: Bilingual = { en: 'Accounting', ar: 'الحسابات' }
+export const FINANCE_HUB_PATH = '/finance'
+export const hubOn = (access: DepartmentAccess): boolean => access.payrollTabs === true
+
 /** PD-38: the academy's calendar, first page of Scheduling. */
 export const ADMIN_SCHEDULE_LABEL: Bilingual = { en: 'Academy calendar', ar: 'تقويم الأكاديمية' }
 
@@ -336,14 +345,15 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   }
   for (const e of ADMIN_AREA_ENTRIES) {
     // Offered only when the server confirms it (Money in).
-    if (e.area === 'money-in' && access.moneyIn !== true) continue
-    if (e.area === 'expenses' && access.moneyOut !== true) continue
-    if (e.area === 'month-result' && access.monthResult !== true) continue
+    if (e.area === 'money-in' && (access.moneyIn !== true || (hubOn(access) && access.billingReader === true))) continue
+    if (e.area === 'expenses' && (access.moneyOut !== true || hubOn(access))) continue
+    if (e.area === 'month-result' && (access.monthResult !== true || hubOn(access))) continue
+    const hub = e.area === 'payroll' && hubOn(access)
     const entry: NavEntry = {
       key: e.area,
-      path: AREA_PATH[e.area],
+      path: hub ? FINANCE_HUB_PATH : AREA_PATH[e.area],
       icon: AREA_ICON[e.area],
-      label: e.label ? { text: e.label } : { message: `nav.${e.area}` },
+      label: hub ? { text: ADMIN_FINANCE_HUB_LABEL } : e.label ? { text: e.label } : { message: `nav.${e.area}` },
       inDevelopment: false,
     }
     // A destination with no registry section of its own (Sales, Scheduling) starts here.
@@ -439,7 +449,14 @@ function organizePeople(out: Map<DestinationKey, NavEntryGroup[]>): void {
 function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<DestinationKey, NavEntryGroup[]> {
   const out = new Map<DestinationKey, NavEntryGroup[]>()
   // navAreas, not visibleAreas: some areas wait for the server to confirm them.
-  for (const area of navAreas(role, access)) {
+  let areas = navAreas(role, access)
+  if (hubOn(access)) {
+    // الحسابات takes the place of Payroll, Expenses and Month result (and of Money in, which is a tab of Payments when Payments is open).
+    const any = areas.some((a) => a === 'payroll' || a === 'expenses' || a === 'month-result')
+    areas = areas.filter((a) => a !== 'expenses' && a !== 'month-result' && !(a === 'money-in' && access.billingReader === true))
+    if (any && !areas.includes('payroll')) areas = [...areas, 'payroll']
+  }
+  for (const area of areas) {
     // A Teachers-department account (the server confirms `lessonManager` only: neither `sales` nor
     // `operations`) keeps its Trial lessons page, but it is listed with the lessons: the Sales icon is
     // for Sales, Operations and the super admin.
@@ -449,9 +466,9 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
     groups[0]!.entries.push({
       key: area,
       // Operations and Sales open the Teachers area at its one tab for them, the Teacher files (owner 2026-12-17).
-      path: area === 'teachers' && access.lessonManager !== true ? '/teachers/files' : AREA_PATH[area],
+      path: area === 'payroll' && hubOn(access) ? FINANCE_HUB_PATH : area === 'teachers' && access.lessonManager !== true ? '/teachers/files' : AREA_PATH[area],
       icon: AREA_ICON[area],
-      label: { message: `nav.${area}` },
+      label: area === 'payroll' && hubOn(access) ? { text: ADMIN_FINANCE_HUB_LABEL } : { message: `nav.${area}` },
       inDevelopment: false,
     })
     out.set(dest, groups)

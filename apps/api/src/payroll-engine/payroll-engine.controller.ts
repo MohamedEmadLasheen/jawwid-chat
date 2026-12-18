@@ -5,6 +5,7 @@ import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
 import { PayrollEngineService } from './payroll-engine.service';
 import { PayrollAdvancesService } from './payroll-advances.service';
+import { PayrollSlipSendService } from './payroll-slip-send.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
 
@@ -18,6 +19,7 @@ export class PayrollEngineController {
   constructor(
     private readonly engine: PayrollEngineService,
     private readonly advances: PayrollAdvancesService,
+    private readonly sender: PayrollSlipSendService,
   ) {}
 
   @Requires('org.view')
@@ -126,6 +128,20 @@ export class PayrollEngineController {
   @Post('slips/:kind/:id/unapprove')
   unapprove(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.engine.unapprove(actorId, kind, id, obj(body));
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
+  @Post('slips/:kind/:id/send/open')
+  openSend(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.sender.open(actorId, kind, id, obj(body));
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
+  @Post('slips/:kind/:id/send')
+  send(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.sender.send(actorId, kind, id, obj(body));
   }
 
   @Requires('org.view')

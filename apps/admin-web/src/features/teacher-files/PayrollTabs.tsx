@@ -5,6 +5,8 @@ import { TAB_ORDER } from '@/features/payroll-tabs/api'
 import { TAB_LABEL } from '@/features/payroll-tabs/copy'
 import { usePayrollTabsAccess } from '@/features/payroll-tabs/hooks'
 import { payrollTabPath } from '@/features/payroll-tabs/paths'
+import { H } from '@/features/finance-hub/copy'
+import { hubPath } from '@/features/finance-hub/paths'
 import { useOpensTeacherFiles } from './hooks'
 import '@/features/staff-accounts/staff-accounts.css'
 
@@ -18,7 +20,11 @@ export function PayrollTabs() {
   const opens = useOpensTeacherFiles()
   const access = usePayrollTabsAccess()
   const mine = new Set((access.data?.enabled ? access.data.tabs : []).map((t) => t.tab))
-  const dept = TAB_ORDER.filter((t) => mine.has(t)).map((t) => ({ key: t as string, path: payrollTabPath(t), label: TAB_LABEL[t] }))
+  // الحسابات (PD-82): where the payroll feature is on, the department tabs are the payslips of its المرتبات tab; this strip leads there.
+  const hub = access.data?.enabled === true
+  const dept = hub
+    ? [{ key: 'hub', path: hubPath('payroll'), label: H.title }]
+    : TAB_ORDER.filter((t) => mine.has(t)).map((t) => ({ key: t as string, path: payrollTabPath(t), label: TAB_LABEL[t] }))
   const teacher = opens || dept.length === 0
   const tabs = [
     ...dept,
