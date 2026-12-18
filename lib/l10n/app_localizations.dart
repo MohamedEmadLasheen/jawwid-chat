@@ -3985,6 +3985,72 @@ abstract class L10n {
   /// **'No matching messages'**
   String get searchNoMatches;
 
+  /// Search filter: no type filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchFilterAll;
+
+  /// Search filter and media tab: photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get searchFilterMedia;
+
+  /// Search filter and media tab: documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchFilterFiles;
+
+  /// Search filter and media tab: voice notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice messages'**
+  String get searchFilterVoice;
+
+  /// Search filter and media tab: messages containing a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get searchFilterLinks;
+
+  /// Tooltip of the calendar button in chat search.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to date'**
+  String get searchPickDate;
+
+  /// Shown when the chosen date is after the last message.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages from that date on'**
+  String get searchNoMessagesFromDate;
+
+  /// Tooltip to remove the chosen date.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get searchClearDate;
+
+  /// Tab of shared photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get mediaMediaTab;
+
+  /// Tab of shared links.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get mediaLinksTab;
+
+  /// Tooltip: open the message in the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in chat'**
+  String get mediaOpenInChat;
+
   /// No description provided for @searchTooShort.
   ///
   /// In en, this message translates to:

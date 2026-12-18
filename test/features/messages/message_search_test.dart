@@ -203,7 +203,7 @@ class _BackendSearch implements MessageSearchRepository {
   bool get isAvailable => true;
 
   @override
-  Future<MessageSearchPage> searchIn(String conversationId, String query, {String? before}) async {
+  Future<MessageSearchPage> searchIn(String conversationId, String query, {String? before, SearchKind? kind, DateTime? day}) async {
     searched.add(before == null ? query : '$query before $before');
     final cutoff = before == null ? null : int.parse(before);
     final all = backend
@@ -218,7 +218,10 @@ class _BackendSearch implements MessageSearchRepository {
   }
 
   @override
-  Future<List<MessageSearchHit>> searchAll(String query) async => [
+  Future<String?> firstMessageIdFrom(String conversationId, DateTime day) async => null;
+
+  @override
+  Future<List<MessageSearchHit>> searchAll(String query, {SearchKind? kind, DateTime? day}) async => [
         ...(() {
           searched.add('all $query');
           return const <MessageSearchHit>[];

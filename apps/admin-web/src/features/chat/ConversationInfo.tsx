@@ -23,7 +23,8 @@ import { journeyKeys } from '@/features/journey/api'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { MediaDialog } from './MediaDialog'
 import { parentPath } from '@/features/profiles/api'
 import { useMayOpenParentProfiles } from '@/features/profiles/hooks'
 import { ROLE_LABEL } from '@/features/profile/copy'
@@ -80,6 +81,8 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
   const mayOpenParents = useMayOpenParentProfiles()
   const prefs = useConversationPreferences()
   const [adding, setAdding] = useState(false)
+  const [mediaOpen, setMediaOpen] = useState(false)
+  const navigate = useNavigate()
   const name = conversationName(c, staff?.id, copy)
   const group = isGroup(c)
   const muted = isMuted(c)
@@ -118,6 +121,22 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {tab === 'family' && !family.pending && <FamilyTab parent={family.parent} billing={family.billing} />}
 
       {tab === 'conversation' && <>
+      <section className="dp-section">
+        <button type="button" className="btn btn--sm" onClick={() => setMediaOpen(true)}>
+          <Icon name="image" size={14} />
+          {copy.mediaOpen}
+        </button>
+      </section>
+      {mediaOpen && (
+        <MediaDialog
+          conversationId={c.id}
+          onClose={() => setMediaOpen(false)}
+          onShow={(id) => {
+            setMediaOpen(false)
+            navigate(`/chat/${encodeURIComponent(c.id)}?m=${encodeURIComponent(id)}`)
+          }}
+        />
+      )}
       {group && c.viewerMayChangePhoto && <GroupPhotoControl c={c} copy={copy} />}
       {c.type === 'family_group' && c.viewerMayRename && <FamilyGroupRename c={c} />}
       <section className="dp-section">

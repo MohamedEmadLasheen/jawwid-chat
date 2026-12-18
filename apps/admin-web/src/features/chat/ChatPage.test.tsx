@@ -2004,3 +2004,95 @@ describe('A card far up the thread (owner report 2026-10-29)', () => {
     expect(gets).toContain('?before=6&limit=1')
   })
 })
+
+describe('Search filters, date jump and the media screen', () => {
+  const json = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+  function stub(extra: (path: string, query: Record<string, string>) => Response | null) {
+    const calls: Array<{ path: string; query: Record<string, string> }> = []
+    const c1 = [msg('m1', 1, { body: 'hello there' }), msg('m2', 2, { body: 'the trip is on Thursday' })]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(String(input), 'http://localhost')
+        const path = url.pathname.replace(/^\/api\/v1/, '')
+        const query = Object.fromEntries(url.searchParams)
+        calls.push({ path, query })
+        if (path === '/me') return json(ADMIN)
+        if (path === '/conversations') return json({ conversations: [conv('c1', { title: 'Kid group' }), conv('c2', { title: 'Second group' })] })
+        if (path === '/conversations/c1') return json(conv('c1', { title: 'Kid group' }))
+        if (path.endsWith('/messages/pins')) return json({ pins: [] })
+        if (path.endsWith('/messages/read')) return json({ ok: true })
+        if (path === '/conversations/c1/messages') return json({ messages: c1.slice().reverse(), nextBefore: null })
+        const mine = extra(path, query)
+        if (mine) return mine
+        return json({ error: { code: 'NOT_FOUND', message: 'nope' } }, 404)
+      }),
+    )
+    return calls
+  }
+  beforeEach(() => fakeSocket.reset())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('a type chip searches that kind without any text, and the date button jumps to the first message of the day', async () => {
+    const photo = msg('p1', 3, { type: 'image', body: null, attachments: [{ id: 'a1', kind: 'image', mimeType: 'image/jpeg', url: 'https://x/p.jpg' }] })
+    const calls = stub((path, q) => {
+      if (path === '/conversations/c1/messages/search') return json({ hits: q.kind === 'media' ? [photo] : [], nextBefore: null })
+      if (path === '/conversations/c1/messages/first-from') return json({ message: { id: 'm1', seq: '1', createdAt: '2026-10-14T08:00:00.000Z' } })
+      return null
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('the trip is on Thursday')
+    fireEvent.click(screen.getByRole('button', { name: 'Chat options' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Search in chat' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Photos & videos' }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/conversations/c1/messages/search')?.query).toEqual({ kind: 'media' }))
+
+    fireEvent.change(screen.getByLabelText('Jump to date', { selector: 'input' }), { target: { value: '2026-10-14' } })
+    await waitFor(() => expect(calls.some((c) => c.path === '/conversations/c1/messages/first-from')).toBe(true))
+    const jump = calls.find((c) => c.path === '/conversations/c1/messages/first-from')!
+    // The start of that LOCAL day, as an instant.
+    expect(new Date(jump.query.since!).getTime()).toBe(new Date(2026, 9, 14).getTime())
+  })
+
+  it('the list filters search across chats by kind and by day, with no text', async () => {
+    const t1 = msg('t1', 1, { conversationId: 'c2', type: 'file', body: null, attachments: [{ id: 'f1', kind: 'file', mimeType: 'application/pdf', url: 'https://x/f.pdf', originalName: 'sheet.pdf' }] })
+    const calls = stub((path) => (path === '/me/search' ? json({ hits: [{ conversationId: 'c2', message: t1 }] }) : null))
+    renderChat('/chat')
+    await screen.findByText('Kid group')
+    fireEvent.click(screen.getByRole('button', { name: 'Filter search results' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
+    const section = await screen.findByRole('region', { name: 'Messages' })
+    expect(await within(section).findByText('File')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/me/search')?.query).toEqual({ kind: 'files' })
+    // The chat rows step aside: only matching messages are listed.
+    expect(screen.queryByText('Second group', { selector: '.cw-row__title *' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('On day'), { target: { value: '2026-10-14' } })
+    await waitFor(() => expect(calls.some((c) => c.path === '/me/search' && c.query.until)).toBe(true))
+    const withDay = calls.filter((c) => c.path === '/me/search').at(-1)!
+    expect(new Date(withDay.query.since!).getTime()).toBe(new Date(2026, 9, 14).getTime())
+    expect(new Date(withDay.query.until!).getTime()).toBe(new Date(2026, 9, 15).getTime())
+  })
+
+  it('the media screen opens from the chat info, lists a kind grouped by month, and shows a message in the chat', async () => {
+    const f = (id: string, createdAt: string, name: string) =>
+      msg(id, 5, { type: 'file', body: null, createdAt, attachments: [{ id: `a-${id}`, kind: 'file', mimeType: 'application/pdf', url: `https://x/${name}`, originalName: name, byteSize: 2048 }] })
+    const calls = stub((path, q) =>
+      path === '/conversations/c1/messages/search'
+        ? json({ hits: q.kind === 'files' ? [f('f1', '2026-12-03T10:00:00.000Z', 'worksheet.pdf'), f('f2', '2026-10-09T10:00:00.000Z', 'older.pdf')] : [], nextBefore: null })
+        : null,
+    )
+    renderChat('/chat/c1')
+    await screen.findByText('the trip is on Thursday')
+    fireEvent.click(screen.getByRole('button', { name: 'Group info' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Media, files and links' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Media, files and links' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Files' }))
+    expect(await within(dialog).findByText('worksheet.pdf')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('media-month-2026-12')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('media-month-2026-10')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/conversations/c1/messages/search').map((c) => c.query.kind)).toEqual(expect.arrayContaining(['media', 'files']))
+  })
+})

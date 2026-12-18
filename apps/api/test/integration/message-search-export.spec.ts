@@ -16,7 +16,7 @@ import { LocalFsBlobStore } from '@communication/attachments/blob-store';
 import { ConversationExportService } from '@communication/export/conversation-export.service';
 import { CommErrorCode } from '@platform/errors';
 import { PrismaAuditService } from '@platform/audit.service';
-import { buildGraph, seed, truncate, Scenario } from './harness';
+import { buildGraph, legacyHeldMessage, seed, truncate, Scenario } from './harness';
 
 jest.setTimeout(60_000);
 
@@ -170,6 +170,102 @@ describe('B · search across chats', () => {
     await expect(g.messages.searchAll({ actorId: s.parentId, q: 'z e' })).rejects.toEqual(code(CommErrorCode.VALIDATION));
     // Inside one chat two letters are still fine.
     expect((await g.messages.search({ actorId: s.parentId, conversationId: directId, q: 'ze' })).hits).toHaveLength(1);
+  });
+});
+
+/** Re-type a sent message, as the attachment path does (the type, not the bytes, is what the filter reads). */
+async function asType(id: string, type: 'image' | 'video' | 'voice' | 'file') {
+  await g.prisma.message.update({ where: { id }, data: { type } });
+}
+
+describe('D · filters, date jump and held/deleted messages (chat search filters)', () => {
+  it('filters one chat by photos/videos, files, voice notes and links, with or without text', async () => {
+    const photo = await say('photo of the board');
+    await asType(photo.id, 'image');
+    const clip = await say('clip of the lesson');
+    await asType(clip.id, 'video');
+    const doc = await say('worksheet');
+    await asType(doc.id, 'file');
+    const note = await say('voice note');
+    await asType(note.id, 'voice');
+    const link = await say('see https://example.com/lesson for the lesson');
+    const www = await say('also www.example.org');
+    await say('plain text about the lesson');
+
+    const ids = async (kind: string, q?: string) =>
+      (await g.messages.search({ actorId: s.parentId, conversationId: groupId, kind, q })).hits.map((m) => m.id).sort();
+    expect(await ids('media')).toEqual([photo.id, clip.id].sort());
+    expect(await ids('files')).toEqual([doc.id]);
+    expect(await ids('voice')).toEqual([note.id]);
+    expect(await ids('links')).toEqual([link.id, www.id].sort());
+    // Text narrows inside the filter (caption), and the kind narrows the text.
+    expect(await ids('media', 'lesson')).toEqual([clip.id]);
+    expect(await ids('links', 'lesson')).toEqual([link.id]);
+    // Without a kind the text is still required.
+    await expect(g.messages.search({ actorId: s.parentId, conversationId: groupId, q: '' })).rejects.toEqual(code(CommErrorCode.VALIDATION));
+    await expect(g.messages.search({ actorId: s.parentId, conversationId: groupId, kind: 'gifs' })).rejects.toEqual(code(CommErrorCode.VALIDATION));
+  });
+
+  it('never returns held, deleted, hidden-for-me, internal (to a family) or other chats\' messages under a filter', async () => {
+    const ok = await say('good photo');
+    await asType(ok.id, 'image');
+    const gone = await say('deleted photo');
+    await asType(gone.id, 'image');
+    await g.messages.deleteForEveryone(gone.id, s.ownerId, 'test');
+    const mine = await say('hidden photo');
+    await asType(mine.id, 'image');
+    await g.messages.deleteForMe(mine.id, s.parentId);
+    const note = await say('internal photo', s.ownerId, { visibility: 'internal' });
+    await asType(note.id, 'image');
+    const held = await legacyHeldMessage(g, { conversationId: groupId, senderId: s.ownerId, body: 'held photo' });
+    await asType(held.id, 'image');
+    const elsewhere = await say('photo in another chat', s.ownerId, {}, directId);
+    await asType(elsewhere.id, 'image');
+
+    const inChat = await g.messages.search({ actorId: s.parentId, conversationId: groupId, kind: 'media' });
+    expect(inChat.hits.map((m) => m.id)).toEqual([ok.id]);
+    // Staff: the internal note shows, the held and deleted ones still do not.
+    const staff = await g.messages.search({ actorId: s.ownerId, conversationId: groupId, kind: 'media' });
+    expect(staff.hits.map((m) => m.id).sort()).toEqual([ok.id, mine.id, note.id].sort());
+    const across = await g.messages.searchAll({ actorId: s.parentId, q: '', kind: 'media' });
+    expect(across.hits.map((h) => h.message.id).sort()).toEqual([ok.id, elsewhere.id].sort());
+    // The outsider cannot read the chat at all.
+    await expect(g.messages.search({ actorId: s.unrelatedTeacherId, conversationId: groupId, kind: 'media' })).rejects.toBeTruthy();
+    // Held text is not found by plain text search either.
+    expect((await g.messages.search({ actorId: s.ownerId, conversationId: groupId, q: 'held photo' })).hits).toEqual([]);
+  });
+
+  it('matches Arabic text through harakat and alef / yaa / taa-marbuta variants, in a chat and across chats', async () => {
+    const c = (...cps: number[]) => String.fromCharCode(...cps);
+    // "ألحصة الأولى" typed with hamza, taa marbuta and alef maqsura; searched bare.
+    const stored = await say(c(0x623, 0x644, 0x62d, 0x635, 0x629, 0x20, 0x645, 0x64e, 0x62d, 0x645, 0x651, 0x64e, 0x62f, 0x20, 0x645, 0x648, 0x633, 0x649));
+    for (const term of [c(0x627, 0x644, 0x62d, 0x635, 0x647), c(0x645, 0x62d, 0x645, 0x62f), c(0x645, 0x648, 0x633, 0x64a)]) {
+      const one = await g.messages.search({ actorId: s.parentId, conversationId: groupId, q: term });
+      expect(one.hits.map((m) => m.id)).toEqual([stored.id]);
+      const all = await g.messages.searchAll({ actorId: s.parentId, q: term });
+      expect(all.hits.map((h) => h.message.id)).toEqual([stored.id]);
+    }
+  });
+
+  it('filters across chats by kind and by day, and jumps to the first message of a day', async () => {
+    const a = await say('link one https://a.example');
+    const b = await say('link two https://b.example', s.ownerId, {}, directId);
+    const across = await g.messages.searchAll({ actorId: s.parentId, q: undefined, kind: 'links' });
+    expect(across.hits.map((h) => h.message.id).sort()).toEqual([a.id, b.id].sort());
+    // A day range: nothing before the messages existed, everything from their day on.
+    const after = new Date(Date.now() + 60_000).toISOString();
+    const before = new Date(Date.now() - 86_400_000).toISOString();
+    expect((await g.messages.searchAll({ actorId: s.parentId, q: 'link', until: before })).hits).toEqual([]);
+    expect((await g.messages.searchAll({ actorId: s.parentId, q: 'link', since: before })).hits).toHaveLength(2);
+    expect((await g.messages.searchAll({ actorId: s.parentId, q: 'link', since: after })).hits).toEqual([]);
+    await expect(g.messages.searchAll({ actorId: s.parentId, q: 'link', since: 'yesterday-ish' })).rejects.toEqual(code(CommErrorCode.VALIDATION));
+
+    // First message on/after a day: the oldest visible one; none when the day is in the future.
+    const first = await g.messages.firstFrom({ actorId: s.parentId, conversationId: groupId, since: before });
+    expect(first?.id).toBe(a.id);
+    expect(await g.messages.firstFrom({ actorId: s.parentId, conversationId: groupId, since: after })).toBeNull();
+    await expect(g.messages.firstFrom({ actorId: s.unrelatedTeacherId, conversationId: groupId, since: before })).rejects.toBeTruthy();
+    await expect(g.messages.firstFrom({ actorId: s.parentId, conversationId: groupId, since: undefined })).rejects.toEqual(code(CommErrorCode.VALIDATION));
   });
 });
 
