@@ -27,6 +27,7 @@ import 'package:jawwid_chat/features/messages/application/chat_activity.dart';
 import 'package:jawwid_chat/features/messages/application/chat_typing_channel.dart';
 import 'package:jawwid_chat/features/messages/application/messages_controller.dart';
 import 'package:jawwid_chat/features/messages/data/typing_repository.dart';
+import 'package:jawwid_chat/features/messages/presentation/chat_activity_bubble.dart';
 import 'package:jawwid_chat/features/messages/presentation/chat_screen.dart';
 import 'package:jawwid_chat/features/messages/presentation/chat_status_line.dart';
 import 'package:jawwid_chat/features/messages/presentation/message_actions.dart';
@@ -508,6 +509,29 @@ void main() {
     });
   });
 
+  group('typing / recording bubble', () {
+    testWidgets('typing: three animated dots, the name only in a group', (tester) async {
+      const typing = ChatActivitySummary(ChatActivity.typing, ['Omar']);
+      await tester.pumpWidget(_app(const Scaffold(body: ChatActivityBubble(summary: typing, showName: true))));
+      expect(find.byKey(const ValueKey('chat-activity-dots')), findsOneWidget);
+      expect(find.text('Omar'), findsOneWidget);
+      expect(find.byIcon(Icons.mic), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300)); // it animates without settling or throwing
+      await tester.pumpWidget(_app(const Scaffold(body: ChatActivityBubble(summary: typing, showName: false))));
+      expect(find.text('Omar'), findsNothing);
+      expect(find.byKey(const ValueKey('chat-activity-dots')), findsOneWidget);
+    });
+
+    testWidgets('recording: a mic and "Recording…", never the dots', (tester) async {
+      const recording = ChatActivitySummary(ChatActivity.recording, ['Omar', 'Noura', 'Dina']);
+      await tester.pumpWidget(_app(const Scaffold(body: ChatActivityBubble(summary: recording, showName: true))));
+      expect(find.byIcon(Icons.mic), findsOneWidget);
+      expect(find.text('Recording…'), findsOneWidget);
+      expect(find.text('Omar +2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-activity-dots')), findsNothing);
+    });
+  });
+
   group('chat list row', () {
     testWidgets('says typing / recording instead of the last message', (tester) async {
       final conversation = Conversation(
@@ -571,14 +595,19 @@ void main() {
       socket.serverSends('typing.started', {'conversationId': conversation.id, 'actorId': 'staff-1', 'displayName': 'Dina'});
       await deliver();
       expect(text(), 'typing…');
+      expect(find.byKey(const ValueKey('chat-activity-dots')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-activity-name')), findsNothing, reason: 'a chat of two shows no name');
 
       socket.serverSends('typing.started', {'conversationId': conversation.id, 'actorId': 'staff-1', 'displayName': 'Dina', 'activity': 'recording'});
       await deliver();
       expect(text(), 'recording audio…');
+      expect(find.byKey(const ValueKey('chat-activity-recording')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-activity-dots')), findsNothing);
 
       socket.serverSends('typing.stopped', {'conversationId': conversation.id, 'actorId': 'staff-1'});
       await deliver();
       expect(text(), 'online');
+      expect(find.byKey(const ValueKey('chat-activity-bubble')), findsNothing);
 
       socket.serverSends('presence.changed', {'actorId': 'staff-1', 'state': 'offline', 'lastSeenAt': DateTime.now().toUtc().toIso8601String()});
       await deliver();

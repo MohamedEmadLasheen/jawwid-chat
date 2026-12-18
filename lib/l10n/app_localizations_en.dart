@@ -5830,6 +5830,12 @@ class L10nEn extends L10n {
   String get lessonLinkSaveFailed => 'The link could not be saved';
 
   @override
+  String get chatRecordingBubble => 'Recording…';
+
+  @override
+  String get chatTypingBubbleLabel => 'typing…';
+
+  @override
   String get chatTypingDirect => 'typing…';
 
   @override
