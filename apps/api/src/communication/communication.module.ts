@@ -24,6 +24,8 @@ import {
 
 import { ConversationService } from './conversations/conversation.service';
 import { MessageService } from './messages/message.service';
+import { ShieldService } from '../contact-shield/shield.service';
+import { ShieldController } from '../contact-shield/shield.controller';
 import { ApprovalService } from './approvals/approval.service';
 import { CallService } from './calls/call.service';
 import { LiveKitTokenIssuer } from './calls/media-token';
@@ -87,6 +89,7 @@ import { SeatController } from './seats/seat.controller';
     ConversationController,
     MentionController,
     MessageController,
+    ShieldController,
     ApprovalController,
     CallController,
     LiveKitWebhookController,
@@ -119,6 +122,7 @@ import { SeatController } from './seats/seat.controller';
     TeacherProfileService,
     MentionService,
     MessageService,
+    ShieldService,
     ApprovalService,
     CallService,
     MediaPresenceService,
@@ -178,6 +182,7 @@ import { SeatController } from './seats/seat.controller';
     ConversationSeatService,
     OutboxService,
     MessageService,
+    ShieldService,
     ApprovalService,
     CallService,
     StoryService,

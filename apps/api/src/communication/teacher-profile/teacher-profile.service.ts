@@ -1,3 +1,4 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma.service';
 import { AuthorizationService } from '../../platform/authorization.service';
@@ -92,6 +93,8 @@ export class TeacherProfileService {
     // LD-12 / MG-3: parents read the profile and the name. Absent, the real
     // filter with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(new AppConfigService(prisma)),
+    // PD-79. Optional like the filter.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -130,6 +133,8 @@ export class TeacherProfileService {
       content.qualifications,
       content.experience,
     );
+    // PD-79: no contact details in a professional profile.
+    await this.shield?.assertProfileTextClean(actor, [content.bio, content.specialization, content.qualifications, content.experience]);
 
     const profile = await this.prisma.$transaction(async (tx) => {
       const before = await tx.teacherProfessionalProfile.findUnique({
@@ -179,6 +184,7 @@ export class TeacherProfileService {
     const actor = await this.requireTeacher(actorId);
     const name = this.validateName(rawName);
     await this.contentFilter.assertAllowed(actor.kind, name);
+    await this.shield?.assertProfileTextClean(actor, [name]);
 
     const teacher = await this.prisma.$transaction(async (tx) => {
       const before = await tx.teacher.findUnique({ where: { id: actor.actorId } });

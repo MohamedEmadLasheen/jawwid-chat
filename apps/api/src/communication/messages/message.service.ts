@@ -54,6 +54,8 @@ import { buildReceiptView, isCountableReader, isDirectTeacherParent } from './re
 import { withOwedMakeups } from './owed-makeup';
 import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
+import { NOT_SHIELDED, ShieldService } from '../../contact-shield/shield.service';
+import { SHIELD_TEXT } from '../../contact-shield/contact-shield.config';
 import { BLOCK_HIDEABLE_MESSAGE_TYPES, blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
 
 export interface AttachmentInput {
@@ -159,6 +161,8 @@ export class MessageService {
     // LD-12 / MG-3. Optional for the same reason; absent, the filter is the
     // real one with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(config),
+    // PD-79. Optional like the two above: absent, nothing is held or logged.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   /**
@@ -360,12 +364,30 @@ export class MessageService {
     let plannedMentions = await planMentions(members);
     let mentionsLimited = false;
 
+    // PD-79: the contact shield. Decided here, before anything is stored or sent anywhere; a held message is written as
+    // PENDING and goes no further than its sender and management. Off (the default) is exactly the line below.
+    const shieldAssessment = this.shield
+      ? await this.shield.assess({
+          actor,
+          conv,
+          members,
+          body: input.body,
+          visibility,
+          mentions: plannedMentions.map((m) => ({ start: m.start, length: m.length })),
+          now,
+          surface: 'message',
+        })
+      : NOT_SHIELDED;
+    const held = shieldAssessment.hold;
+
     // PD-14 (2026-10-20): every message is published when it is sent. Nothing
     // is held for approval; a group admin moderates afterwards (edit, delete).
-    const moderation = Moderation.PUBLISHED;
+    // (PD-79: except what the contact shield holds, in enforce mode.)
+    const moderation = held ? Moderation.PENDING : Moderation.PUBLISHED;
     const stickyMinutes = await this.config.get('handoff.grace_minutes');
     const activeHandler = await this.conversations.responsibleSupervisor(conv);
 
+    const heldBox: { info: { holdId: string; assignee: string | null; recipients: string[] } | null } = { info: null };
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         // RT-014: the membership this send is decided on is held until it
@@ -432,11 +454,14 @@ export class MessageService {
 
         // Recipients: live members other than the author, as locked above.
         // Internal notes never reach a contact or a teacher.
-        const recipients = liveNow.filter(
-          (m) =>
-            m.actorId !== actor.actorId &&
-            (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
-        );
+        // A held message has no recipient yet: no receipt, so no unread, and no one to notify.
+        const recipients = held
+          ? []
+          : liveNow.filter(
+              (m) =>
+                m.actorId !== actor.actorId &&
+                (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
+            );
 
         // PD-61: a substitute writes under the covered supervisor's name, for what parents can read. The
         // live row decides, under this transaction's snapshot -- never the client. author_id stays the real
@@ -507,11 +532,8 @@ export class MessageService {
         });
 
         // Advance the conversation and the customer/staff clocks.
-        const patch: Prisma.ConversationUpdateInput = {
-          lastSeq: seq,
-          lastActivityAt: now,
-        };
-        if (visibility === Visibility.CUSTOMER) {
+        const patch: Prisma.ConversationUpdateInput = held ? { lastSeq: seq } : { lastSeq: seq, lastActivityAt: now };
+        if (visibility === Visibility.CUSTOMER && !held) {
           if (actor.kind === ActorKind.CONTACT) {
             patch.lastCustomerMessageAt = now;
             // A customer message reopens a resolved conversation.
@@ -537,32 +559,42 @@ export class MessageService {
         }
         // PD-36: counted and written under the conversation lock held above,
         // so the rate limits are exact on every replica.
-        if (this.mentions) {
+        if (this.mentions && !held) {
           const recorded = await this.mentions.record(tx, plannedMentions, message, conv, actor, now);
           mentionsLimited = recorded.limited;
           (message as MessageWithRelations).mentions = recorded.rows;
         }
-        await this.outbox.enqueue(tx, CommEvent.MESSAGE_CREATED, {
-          conversationId: conv.id,
-          messageId: message.id,
-          seq: seq.toString(),
-          authorKind: message.authorType,
-          authorId: message.authorId,
-          ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
-          type: message.type,
-          visibility: message.visibility,
-          moderation: message.moderation,
-          createdAt: message.createdAt.toISOString(),
-        });
+        // A held message is never fanned out: no event, so no websocket, push, preview or unread for anyone.
+        if (!held) {
+          await this.outbox.enqueue(tx, CommEvent.MESSAGE_CREATED, {
+            conversationId: conv.id,
+            messageId: message.id,
+            seq: seq.toString(),
+            authorKind: message.authorType,
+            authorId: message.authorId,
+            ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
+            type: message.type,
+            visibility: message.visibility,
+            moderation: message.moderation,
+            createdAt: message.createdAt.toISOString(),
+          });
 
-        await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UPDATED, {
-          conversationId: updated.id,
-          familyId: updated.familyId,
-          state: conversationState(updated),
-          needsReply: needsReply(updated),
-          lastActivityAt: updated.lastActivityAt.toISOString(),
-          handlerId: activeHandler,
-        });
+          await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UPDATED, {
+            conversationId: updated.id,
+            familyId: updated.familyId,
+            state: conversationState(updated),
+            needsReply: needsReply(updated),
+            lastActivityAt: updated.lastActivityAt.toISOString(),
+            handlerId: activeHandler,
+          });
+        }
+        if (held && this.shield) {
+          heldBox.info = await this.shield.hold(tx, { organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: shieldAssessment });
+          (message as { shieldHoldId?: string | null }).shieldHoldId = heldBox.info.holdId;
+        } else if (shieldAssessment.log && this.shield) {
+          // monitor (and staff, and intent only): detected, logged, delivered as ever.
+          await this.shield.recordDetection(tx, { organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: shieldAssessment });
+        }
 
         await this.audit.event(tx, {
           familyId: conv.familyId,
@@ -602,6 +634,11 @@ export class MessageService {
         actor.kind !== ActorKind.CONTACT,
         actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined,
       );
+      if (heldBox.info && this.shield) {
+        await this.shield.afterHold({ organizationId: conv.organizationId, conversationId: conv.id, messageId: created.id, holdId: heldBox.info.holdId, actor, assessment: shieldAssessment, recipients: heldBox.info.recipients, now });
+        // The sender is told it waits, in fixed words; what was found is never said.
+        return { ...dto, shield: { state: 'held' as const, notice: SHIELD_TEXT.heldNotice } };
+      }
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
       // Concurrent duplicate submission of the same client_message_id.
@@ -738,10 +775,11 @@ export class MessageService {
       const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
+    const shielded = this.shield ? await this.shield.decorate(messages, rows, actor) : messages;
     const nextBefore =
       !ascending && rows.length === limit ? (rows[rows.length - 1].seq?.toString() ?? null) : null;
 
-    return { messages, nextBefore };
+    return { messages: shielded, nextBefore };
   }
 
   /**
@@ -777,6 +815,8 @@ export class MessageService {
       ? [
           { moderation: Moderation.PUBLISHED },
           { moderation: Moderation.PENDING },
+          // PD-79: what management rejected stays in the thread for them (the sender sees it as their own).
+          { moderation: Moderation.REJECTED, shieldHoldId: { not: null } },
           { authorId: actor.actorId },
         ]
       : [{ moderation: Moderation.PUBLISHED }, { authorId: actor.actorId }];
@@ -1521,10 +1561,11 @@ export class MessageService {
     const authors = await this.authorsFor(rows);
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
-    return rows.map((m) => {
+    const dtos = rows.map((m) => {
       const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
+    return this.shield ? this.shield.decorate(dtos, rows, actor) : dtos;
   }
 
   // -------------------------------------------------------------------
@@ -2123,6 +2164,16 @@ export class MessageService {
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
     // LD-12 / MG-3: the new wording is checked as a send's would be.
     await this.contentFilter.assertAllowed(actor.kind, body);
+    // PD-79: an edit is checked as a send is. A held edit cannot wait beside a delivered original, so in enforce mode it is
+    // refused (the original stays); in monitor it is logged and goes through.
+    if (this.shield && message.body !== body) {
+      const members = await this.prisma.conversationMember.findMany({ where: { conversationId: conv.id, leftAt: null }, select: { actorKind: true } });
+      const a = await this.shield.assess({ actor, conv, members, body, visibility: message.visibility, now, surface: 'edit' });
+      if (a.log) {
+        await this.prisma.$transaction((tx) => this.shield!.recordDetection(tx, { organizationId: conv.organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: a, surface: 'edit' }));
+      }
+      if (a.hold) throw new CommError(CommErrorCode.SHIELD_EDIT_REFUSED, SHIELD_TEXT.editRefused, 400);
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.conversations.assertActorLive(tx, actor); // RT-032

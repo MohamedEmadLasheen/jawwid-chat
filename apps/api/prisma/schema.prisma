@@ -314,6 +314,8 @@ model Message {
   visibility String
   moderation String  @default("published")
   origin     String  @default("user")
+  /// PD-79: the contact-shield hold this message is part of (SQL owns chat.shield_hold).
+  shieldHoldId String? @map("shield_hold_id") @db.Uuid
 
   seq BigInt?
 

@@ -38,6 +38,20 @@ export interface AttachmentDto {
   thumbnailUrl: string | null;
 }
 
+/**
+ * PD-79: a message held by the contact shield, as its sender and management see it. Never present for anyone else, and
+ * never says what was detected (`spans` are offsets into the body, for management only).
+ */
+export interface ShieldViewDto {
+  state: 'held' | 'rejected' | 'rejected_warned';
+  /** The fixed Arabic text to show under the message. */
+  notice: string;
+  /** Management only. */
+  holdId?: string;
+  /** Management only, on the held message itself: the body ranges to highlight. */
+  spans?: Array<{ kind: string; start: number; end: number }>;
+}
+
 export interface MessageDto {
   id: string;
   conversationId: string | null;
@@ -126,6 +140,8 @@ export interface MessageDto {
   sentBySupport: boolean;
   /** The VIEWER's private bookmark. Set on the message page and the starred list. */
   starred?: boolean;
+  /** PD-79: this message is held or was rejected by the contact shield. Sender and management only. */
+  shield?: ShieldViewDto;
   /** Pinned for everyone in this conversation (at most three). */
   pinned?: boolean;
   /**
@@ -315,6 +331,12 @@ export interface ConversationDto {
    * client built before PD-14 hides its "needs approval" notice.
    */
   viewerRequiresApproval?: boolean;
+
+  /**
+   * PD-79: the academy's lesson link, pinned at the top of every family / lesson chat for all its members (a staff
+   * override per chat wins). Computed, so chats that existed before it have it too. Null or absent: nothing to pin.
+   */
+  lessonLink?: { url: string; label: string; overridden: boolean } | null;
 
   /**
    * PD-14: the author kinds ('teacher' | 'contact' | 'staff') whose messages
@@ -562,6 +584,8 @@ export function toConversationDto(
     supervisor?: { id: string; name: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
+    /** PD-79: the pinned lesson link (computed by the caller). */
+    lessonLink?: { url: string; label: string; overridden: boolean } | null;
   },
 ): ConversationDto {
   return {
@@ -598,6 +622,7 @@ export function toConversationDto(
       : undefined,
     unreadCount: extra?.unreadCount,
     viewerRequiresApproval: extra?.viewerRequiresApproval,
+    ...(extra?.lessonLink !== undefined ? { lessonLink: extra.lessonLink } : {}),
     ...(extra?.viewerModerates ? { viewerModerates: extra.viewerModerates } : {}),
     viewerState: extra?.viewerState,
     lastMessage: extra?.lastMessage,

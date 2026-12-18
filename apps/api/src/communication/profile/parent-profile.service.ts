@@ -1,3 +1,4 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
@@ -54,6 +55,8 @@ export class ParentProfileService {
     // LD-12 / MG-3: a name and an About are read by others. Absent, the real
     // filter with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(new AppConfigService(prisma)),
+    // PD-79. Optional like the filter.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   // ---------------------------------------------------------------- read
@@ -123,6 +126,8 @@ export class ParentProfileService {
     const about = input.about === undefined ? undefined : this.normaliseAbout(input.about);
     if (name === undefined && about === undefined) return this.me(actorId);
     await this.contentFilter.assertAllowed(ActorKind.CONTACT, name, about);
+    // PD-79: no contact details in a name or an About.
+    await this.shield?.assertTextCleanFor(actorId, [name, about]);
 
     await this.prisma.$transaction(async (tx) => {
       if (name !== undefined && name !== contact.name) {
@@ -162,6 +167,8 @@ export class ParentProfileService {
     const about = input.about === undefined ? undefined : this.normaliseAbout(input.about);
     if (name === undefined && about === undefined) return this.me(actorId);
     await this.contentFilter.assertAllowed(ActorKind.CONTACT, name, about);
+    // PD-79: no contact details in a name or an About.
+    await this.shield?.assertTextCleanFor(actorId, [name, about]);
 
     await this.prisma.$transaction(async (tx) => {
       if (name !== undefined && name !== learner.name) {

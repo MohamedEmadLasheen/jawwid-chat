@@ -31,6 +31,7 @@ import { DepartmentRoomService } from './org/department-room.service';
 import { WhiteboardService } from './whiteboards/whiteboard.service';
 import { SalesLeadRetentionService } from './sales-pipeline/lead-retention.service';
 import { ReportEscalationService } from './moderation/report-escalation.service';
+import { ShieldService } from './contact-shield/shield.service';
 import { TeacherDeletionRequestService } from './account-deletion/teacher-deletion-request.service';
 import { PrismaService } from './platform/prisma.service';
 import { JsonLogger } from './infra/observability/json-logger';
@@ -310,6 +311,7 @@ async function bootstrap(): Promise<void> {
   const whiteboards = app.get(WhiteboardService);
   const leadRetention = app.get(SalesLeadRetentionService);
   const reportEscalation = app.get(ReportEscalationService);
+  const shield = app.get(ShieldService);
   const deletionRequests = app.get(TeacherDeletionRequestService);
   const prisma = app.get(PrismaService);
 
@@ -367,6 +369,7 @@ async function bootstrap(): Promise<void> {
   let nextSeatSweep = 0;
   let nextCaseDueSweep = 0;
   let nextReportEscalationSweep = 0;
+  let nextShieldRedaction = 0;
   let nextDeletionRequestSweep = 0;
   let nextTaskSweep = 0;
   let nextLessonAnnounceSweep = 0;
@@ -699,6 +702,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextReportEscalationSweep = Date.now() + REPORT_ESCALATION_SWEEP_MS;
+      }
+    }
+
+    // PD-79: a rejected held message has its detected spans blanked after 90 days (once an hour is plenty).
+    if (Date.now() >= nextShieldRedaction) {
+      draining = true;
+      try {
+        await shield.redactRejected();
+      } catch (e) {
+        report(log, 'contact shield redaction', 'shield.redact', e);
+      } finally {
+        draining = false;
+        nextShieldRedaction = Date.now() + 3_600_000;
       }
     }
 

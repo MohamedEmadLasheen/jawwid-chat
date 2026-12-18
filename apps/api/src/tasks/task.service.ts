@@ -98,6 +98,8 @@ export const SOURCE_TYPES = [
   // PD-57 ENG-04: the report's own 24 h SLA, one per report (20261106150000's triggers);
   // completed when the report is resolved.
   'content_report',
+  // PD-79: a message the contact shield held, decided in its conversation by any management; closed by the first decision.
+  'contact_shield_hold',
 ] as const;
 const FINANCIAL: ReadonlySet<SourceType> = new Set(['instalment', 'package_low', 'renewal_request', 'receipt_review', 'checkout_failed']);
 export type SourceType = (typeof SOURCE_TYPES)[number];
@@ -113,6 +115,8 @@ const NOT_REASSIGNABLE: ReadonlySet<SourceType> = new Set([
   'trial_attendance', 'certificate_accept', 'certificate_design', 'certificate_resubmit', 'certificate_review', 'certificate_send',
   // PD-57 ENG-04: a report's task follows the report (child_safety: the Super Admin only, D-4).
   'content_report',
+  // PD-79: whoever decides first closes it; the task follows the hold.
+  'contact_shield_hold',
 ]);
 /** The reference time and zone every effective level of one response is computed at. */
 interface Clock {
@@ -1180,6 +1184,10 @@ export class TaskService {
                WHEN 'content_report' THEN (SELECT jsonb_build_object('reportId', r.id, 'reason', r.reason, 'priority', r.priority,
                                                                      'dueAt', r.due_at)
                                              FROM chat.content_report r WHERE r.id = t.source_id)
+               -- PD-79: ids and the sender's kind only; never the message or what was found.
+               WHEN 'contact_shield_hold' THEN (SELECT jsonb_build_object('conversationId', h.conversation_id, 'messageId', h.message_id,
+                                                                          'holdId', h.id, 'senderKind', h.sender_kind)
+                                                  FROM chat.shield_hold h WHERE h.id = t.source_id)
              END AS title_params,
              -e.rank AS k1,
              CASE WHEN t.category = 'financial' THEN 0 ELSE 1 END AS k2,

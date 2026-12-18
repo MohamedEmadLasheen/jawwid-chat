@@ -729,6 +729,13 @@ export enum CommErrorCode {
    * rephrased. Off when chat.config `moderation.content_filter.enabled` = false.
    */
   CONTENT_NOT_ALLOWED = 'COMM.CONTENT_NOT_ALLOWED',
+  // --- PD-79: contact shield ---
+  /** Not management of this organization. 403. */
+  SHIELD_FORBIDDEN = 'COMM.SHIELD_FORBIDDEN',
+  /** Someone decided this held message first; it is closed for everyone. 409. */
+  SHIELD_DECIDED = 'COMM.SHIELD_DECIDED',
+  /** An edit that would carry contact details is refused (the original stays). 400. */
+  SHIELD_EDIT_REFUSED = 'COMM.SHIELD_EDIT_REFUSED',
   // --- PD-57 WP-2: Block (closure plan 2026-11-06 §5, roadmap §6.2) ---
   /**
    * The caller may not block, or nobody may block this person. `detail.reason`:
