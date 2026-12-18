@@ -19,7 +19,7 @@ import { buildGraph, seed, seedSuperAdmin, truncate, Scenario } from './harness'
 jest.setTimeout(120_000);
 
 const g = buildGraph();
-const shield = new ShieldService(g.prisma, g.outbox, g.audit, g.identity, g.pipeline);
+const shield = new ShieldService(g.prisma, g.outbox, g.audit, g.identity, { get: () => g.pipeline } as never);
 const messages = new MessageService(
   g.prisma, g.authz, g.conversations, g.outbox, g.config, g.attachments, g.audit, g.identity, undefined, g.contentFilter, shield,
 );

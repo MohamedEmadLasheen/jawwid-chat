@@ -43,30 +43,48 @@ export function foldArabic(s: string): string {
     .replace(/ؤ/g, 'و');
 }
 
+const isStripped = (cp: number): boolean =>
+  (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x2064) ||
+  (cp >= 0x2066 && cp <= 0x2069) || cp === 0xfeff || cp === 0xad || cp === 0x180e || (cp >= 0xfe00 && cp <= 0xfe0f) || cp === 0x20e3;
+const isArabicMark = (cp: number): boolean =>
+  (cp >= 0x64b && cp <= 0x65f) || cp === 0x670 || cp === 0x640 || (cp >= 0x6d6 && cp <= 0x6ed);
+
 export function normalize(input: string): Normalized {
   const out: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
+  const push = (piece: string, start: number, end: number) => {
+    for (let k = 0; k < piece.length; k += 1) {
+      out.push(piece[k]);
+      starts.push(start);
+      ends.push(end);
+    }
+  };
   let i = 0;
   while (i < input.length) {
-    const cp = input.codePointAt(i)!;
-    const ch = String.fromCodePoint(cp);
     const start = i;
-    i += ch.length;
-    if (STRIPPED.test(ch) || ARABIC_MARKS.test(ch)) continue;
-    let piece: string;
-    const d = digitOf(cp);
-    if (d !== null) piece = d;
-    else if (cp === 0x1f51f) piece = '10'; // keycap ten
-    else piece = ch.normalize('NFKC');
-    piece = foldArabic(piece.toLowerCase());
-    for (const unit of piece) {
-      for (let k = 0; k < unit.length; k += 1) {
-        out.push(unit[k]);
-        starts.push(start);
-        ends.push(i);
-      }
+    const cp = input.codePointAt(i)!;
+    i += cp > 0xffff ? 2 : 1;
+    // The common case, quickly: ASCII.
+    if (cp < 0x80) {
+      const c = input[start];
+      out.push(c >= 'A' && c <= 'Z' ? c.toLowerCase() : c);
+      starts.push(start);
+      ends.push(i);
+      continue;
     }
+    if (isStripped(cp) || isArabicMark(cp)) continue;
+    const d = digitOf(cp);
+    if (d !== null) {
+      push(d, start, i);
+      continue;
+    }
+    // Arabic letters (U+0621-U+064A) and the Arabic block in general never change under NFKC (presentation forms are elsewhere).
+    let piece: string;
+    if (cp === 0x1f51f) piece = '10'; // keycap ten
+    else if (cp >= 0x600 && cp <= 0x6ff) piece = String.fromCodePoint(cp);
+    else piece = String.fromCodePoint(cp).normalize('NFKC');
+    push(foldArabic(piece.toLowerCase()), start, i);
   }
   return { text: out.join(''), starts, ends };
 }

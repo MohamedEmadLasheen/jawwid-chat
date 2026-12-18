@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { createHmac } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -93,8 +94,18 @@ export class ShieldService {
     private readonly outbox: OutboxService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
-    @Optional() private readonly pipeline?: NotificationPipeline,
+    // The pipeline is looked up when first needed, not injected: its module graph reaches back to the services that
+    // inject this one, and a constructor dependency would make the provider graph circular.
+    private readonly moduleRef: ModuleRef,
   ) {}
+
+  private get pipeline(): NotificationPipeline | undefined {
+    try {
+      return this.moduleRef.get(NotificationPipeline, { strict: false });
+    } catch {
+      return undefined;
+    }
+  }
 
   // ------------------------------------------------------------------------------------------------------------------
   // Settings
@@ -433,10 +444,11 @@ export class ShieldService {
   // ------------------------------------------------------------------------------------------------------------------
 
   async afterHold(a: { organizationId: string; conversationId: string; messageId: string; holdId: string; actor: Actor; assessment: ShieldAssessment; recipients: string[]; now: Date }): Promise<void> {
-    if (!this.pipeline) return;
+    const pipeline = this.pipeline;
+    if (!pipeline) return;
     try {
       const emitStaff = (recipientId: string, ruleKey: string, dedupe: string) =>
-        this.pipeline!.emit({
+        pipeline.emit({
           dedupeKey: `${ruleKey}:${dedupe}:${recipientId}`,
           ruleKey,
           eventType: ruleKey,
@@ -451,7 +463,7 @@ export class ShieldService {
         });
       if (a.assessment.reason === 'detected') {
         for (const id of a.recipients) await emitStaff(id, a.assessment.ordinal >= 2 ? 'shield_repeat_staff' : 'shield_hold_staff', a.holdId);
-        if (a.assessment.ordinal === REPEATS.warnAt) await this.warnSender(a);
+        if (a.assessment.ordinal === REPEATS.warnAt) await this.warnSender(pipeline, a);
       }
     } catch (e) {
       // Never the message, never what was found.
@@ -459,8 +471,8 @@ export class ShieldService {
     }
   }
 
-  private async warnSender(a: { actor: Actor; conversationId: string; holdId: string; now: Date }): Promise<void> {
-    await this.pipeline!.emit({
+  private async warnSender(pipeline: NotificationPipeline, a: { actor: Actor; conversationId: string; holdId: string; now: Date }): Promise<void> {
+    await pipeline.emit({
       dedupeKey: `shield_warning:${a.holdId}:${a.actor.actorId}`,
       ruleKey: 'shield_warning',
       eventType: 'shield_warning',
@@ -562,10 +574,11 @@ export class ShieldService {
       return { status, hold, conversationId } as const;
     });
 
-    if (outcome.status !== 'released' && this.pipeline) {
+    const pipeline = this.pipeline;
+    if (outcome.status !== 'released' && pipeline) {
       try {
         const rule = outcome.status === 'rejected_warned' ? 'shield_rejected_warned' : 'shield_rejected';
-        await this.pipeline.emit({
+        await pipeline.emit({
           dedupeKey: `${rule}:${outcome.hold.id}:${outcome.hold.sender_id}`,
           ruleKey: rule,
           eventType: rule,

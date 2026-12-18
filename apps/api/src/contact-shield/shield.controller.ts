@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, UseFilters } from '@
 import { CurrentActor } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
+import { RequiresLegal } from '../legal/requires-legal.decorator';
 import type { Actor } from '../platform/types';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
@@ -15,6 +16,7 @@ export class ShieldController {
 
   /** First decision wins; a second one is a 409 COMM.SHIELD_DECIDED. */
   @Requires('chat.use')
+  @RequiresLegal()
   @HttpCode(200)
   @Post('conversations/:conversationId/messages/:messageId/shield-decision')
   decide(
@@ -27,6 +29,7 @@ export class ShieldController {
   }
 
   @Requires('chat.use')
+  @RequiresLegal()
   @Put('conversations/:conversationId/lesson-link')
   setLessonLink(@CurrentActor() actor: Actor, @Param('conversationId') conversationId: string, @Body() body: { url?: unknown }) {
     return this.shield.setLessonLinkOverride(actor, conversationId, body?.url);
@@ -42,6 +45,7 @@ export class ShieldController {
   }
 
   @Requires('chat.use')
+  @RequiresLegal()
   @Put('org-settings/contact-shield')
   save(@CurrentActor() actor: Actor, @Body() body: { mode?: unknown; allowlist?: unknown; lessonLink?: unknown }) {
     return this.shield.saveSettings(actor, body ?? {});
