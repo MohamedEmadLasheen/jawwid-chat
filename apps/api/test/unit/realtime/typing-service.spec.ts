@@ -6,21 +6,26 @@
  *     the indicator alive on clients that drop what they have not heard of;
  *   - stop-then-start toggling cannot announce more than once per 3 s.
  */
-import { TypingService } from '@communication/realtime/typing.service';
+import { parseActivity, TypingService } from '@communication/realtime/typing.service';
 
 /** Just enough Redis: SET with EX/NX, EXPIRE, DEL -- on a clock the test moves. */
 class FakeRedis {
   now = 0;
   private store = new Map<string, number>(); // key -> expiry (ms)
+  private values = new Map<string, string>();
   private live(key: string) {
     const exp = this.store.get(key);
     if (exp !== undefined && exp <= this.now) this.store.delete(key);
     return this.store.has(key);
   }
-  async set(key: string, _v: string, ex: 'EX', seconds: number, nx?: 'NX') {
+  async set(key: string, v: string, ex: 'EX', seconds: number, nx?: 'NX') {
     if (nx === 'NX' && this.live(key)) return null;
     this.store.set(key, this.now + seconds * 1000);
+    this.values.set(key, v);
     return 'OK';
+  }
+  async get(key: string) {
+    return this.live(key) ? (this.values.get(key) ?? null) : null;
   }
   async expire(key: string, seconds: number) {
     if (!this.live(key)) return 0;
@@ -70,5 +75,30 @@ describe('PD-37 TypingService', () => {
     await typing.start('c', 'u');
     expect(await typing.stop('c', 'u')).toBe(true);
     expect(await typing.stop('c', 'u')).toBe(false);
+  });
+
+  it('chat basics: a change of activity announces at once, inside the floor and the re-announce interval', async () => {
+    const { redis, typing } = service();
+    expect(await typing.start('c', 'u', 'typing')).toBe(true);
+    redis.now = 500;
+    expect(await typing.start('c', 'u', 'typing')).toBe(false);
+    expect(await typing.start('c', 'u', 'recording')).toBe(true); // typing -> recording
+    redis.now = 600;
+    expect(await typing.start('c', 'u', 'recording')).toBe(false); // same activity: debounced again
+    expect(await typing.start('c', 'u', 'typing')).toBe(true); // and back
+  });
+
+  it('chat basics: a stop says which activity ended; none when nothing was announced', async () => {
+    const { typing } = service();
+    expect(await typing.stopped('c', 'u')).toBeNull();
+    await typing.start('c', 'u', 'recording');
+    expect(await typing.stopped('c', 'u')).toBe('recording');
+    await typing.start('c', 'v');
+    expect(await typing.stopped('c', 'v')).toBe('typing'); // the default is plain typing
+  });
+
+  it('parseActivity: anything but "recording" is typing (old clients send nothing)', () => {
+    expect(parseActivity('recording')).toBe('recording');
+    for (const raw of [undefined, null, 'typing', 'x', 1]) expect(parseActivity(raw)).toBe('typing');
   });
 });

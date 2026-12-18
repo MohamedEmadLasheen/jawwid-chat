@@ -1,6 +1,6 @@
 import type { PrismaService } from '../../platform/prisma.service';
 import { messageStatus, MessageStatus } from '../contracts/dto';
-import { isCountableReader, isDirectTeacherParent } from './receipt-view';
+import { isCountableReader, standingStaffByConversation } from './receipt-view';
 
 /**
  * At most this many messages are re-announced per cursor move. A first read
@@ -24,9 +24,10 @@ export interface StatusItem {
  * without depending on MessageService (whose graph reaches the realtime
  * publisher: the provider cycle PD-34 hit).
  *
- * Same rule as the message page (`messageStatus`): countable readers only, a
- * deleted-for-all message is never announced, and a PD-7 direct
- * teacher<->parent conversation announces nothing at all.
+ * Same rule as the message page (`messageStatus`): countable readers plus
+ * staff who read without a seat, the staff side counting once for a non-staff
+ * author; a deleted-for-all message is never announced. (PD-7's silence in a
+ * direct teacher<->parent chat is lifted: owner, 2026-12-18.)
  */
 export async function statusUpdatesByAuthor(
   prisma: PrismaService,
@@ -47,8 +48,9 @@ export async function statusUpdatesByAuthor(
       },
     },
   });
-  if (!conv || isDirectTeacherParent(conv.type, conv.members)) return out;
+  if (!conv) return out;
   const countable = new Set(conv.members.filter(isCountableReader).map((m) => m.actorId));
+  const staff = new Set(conv.members.filter((m) => isCountableReader(m) && m.actorKind === 'staff').map((m) => m.actorId));
 
   const rows = await prisma.message.findMany({
     where: {
@@ -62,9 +64,28 @@ export async function statusUpdatesByAuthor(
     take: STATUS_ANNOUNCE_LIMIT,
   });
 
+  // Staff who read without a seat (a left member keeps a row but is not "standing").
+  const everMembers = await prisma.conversationMember.findMany({
+    where: { conversationId },
+    select: { conversationId: true, actorId: true },
+  });
+  const standing =
+    (
+      await standingStaffByConversation(
+        prisma,
+        new Map([[conversationId, new Set(rows.flatMap((m) => m.receipts.map((r) => r.actorId)))]]),
+        everMembers,
+      )
+    ).get(conversationId) ?? new Set<string>();
+
   for (const m of rows) {
     const authorId = m.authorId!;
-    const status = messageStatus(m, { viewerId: authorId, countableIn: () => countable });
+    const status = messageStatus(m, {
+      viewerId: authorId,
+      countableIn: () => countable,
+      staffIn: () => staff,
+      standingStaffIn: () => standing,
+    });
     if (!status || m.seq === null) continue;
     const items = out.get(authorId) ?? [];
     items.push({ messageId: m.id, seq: m.seq.toString(), status });

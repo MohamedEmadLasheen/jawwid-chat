@@ -17,6 +17,7 @@ import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/relative_time.dart';
 import '../../../shared/utils/search_fold.dart';
 import '../../../shared/utils/text_direction.dart';
+import '../../messages/application/chat_activity.dart';
 import '../../messages/application/drafts_controller.dart';
 import '../../messages/application/search_providers.dart';
 import '../../messages/data/message_search_repository.dart';
@@ -326,13 +327,16 @@ class _Feed extends ConsumerWidget {
               separatorBuilder: (context, index) => const _RowSeparator(),
               itemBuilder: (context, index) {
                 final conversation = conversations[index];
-                return ConversationTile(
-                  conversation: conversation,
-                  now: now,
-                  draft: drafts[conversation.id]?.text,
-                  onTap: () => onOpen(conversation.id),
-                  onLongPress: () =>
-                      _showActions(context, ref, conversation),
+                // Only THIS row rebuilds when someone starts or stops typing / recording in this chat.
+                return Consumer(
+                  builder: (context, ref, _) => ConversationTile(
+                    conversation: conversation,
+                    now: now,
+                    draft: drafts[conversation.id]?.text,
+                    activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
+                    onTap: () => onOpen(conversation.id),
+                    onLongPress: () => _showActions(context, ref, conversation),
+                  ),
                 );
               },
             ),

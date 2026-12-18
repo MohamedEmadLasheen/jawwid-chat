@@ -5,6 +5,7 @@ import { AppConfigService } from '../platform/app-config.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { pageRowVisible, type PageScope } from '../platform/teacher-scope';
 import { TeacherFileService } from './teacher-file.service';
+import { lengthMarker } from '../lessons/length-marker';
 
 /**
  * RQA-F1: a teacher's lesson reports, month by month, on the Teacher File --
@@ -44,6 +45,8 @@ interface Row {
   kind: string;
   starts_at: Date;
   ends_at: Date;
+  weight: number;
+  original_minutes: number | null;
   day: string;
   status: ReportStatus;
   learner_id: string | null;
@@ -117,15 +120,16 @@ export class TeacherLessonReportsService {
     const [counts] = await this.prisma.$queryRaw<Array<{ month: string; on_time: number; late: number; pending: number; missing: number }>>`
       ${classified}
       SELECT (SELECT month FROM w) AS month,
-             count(*) FILTER (WHERE status = 'on_time')::int AS on_time,
-             count(*) FILTER (WHERE status = 'late')::int AS late,
-             count(*) FILTER (WHERE status = 'pending')::int AS pending,
-             count(*) FILTER (WHERE status = 'missing')::int AS missing
+             -- PD-79: a merged lesson is two lessons, so its one report counts twice.
+             coalesce(sum(weight) FILTER (WHERE status = 'on_time'), 0)::int AS on_time,
+             coalesce(sum(weight) FILTER (WHERE status = 'late'), 0)::int AS late,
+             coalesce(sum(weight) FILTER (WHERE status = 'pending'), 0)::int AS pending,
+             coalesce(sum(weight) FILTER (WHERE status = 'missing'), 0)::int AS missing
         FROM c`;
 
     const rows = await this.prisma.$queryRaw<Row[]>`
       ${classified}
-      SELECT c.id::text AS id, c.kind, c.starts_at, c.ends_at,
+      SELECT c.id::text AS id, c.kind, c.starts_at, c.ends_at, c.weight::int AS weight, c.original_minutes,
              to_char(c.starts_at AT TIME ZONE ${zone}, 'YYYY-MM-DD') AS day,
              c.status, c.learner_id::text AS learner_id, ln.name AS learner_name, ln.family_id::text AS family_id,
              c.prospect_id::text AS prospect_id, p.display_name AS prospect_name,
@@ -170,12 +174,19 @@ export class TeacherLessonReportsService {
     const delayMinutes = r.submitted_at
       ? Math.max(0, Math.round((r.submitted_at.getTime() - r.ends_at.getTime()) / 60_000))
       : null;
+    const marker = lengthMarker(
+      { weight: r.weight, originalMinutes: r.original_minutes, startsAt: r.starts_at, endsAt: r.ends_at },
+      { n: r.lesson_number, m: r.lesson_total },
+    );
     const base = {
       id: r.id,
       kind: r.kind,
       startsAt: r.starts_at.toISOString(),
       endsAt: r.ends_at.toISOString(),
       day: r.day,
+      weight: r.weight,
+      // PD-79: the label every view of a merged or extended lesson's report carries.
+      ...(marker ? { lengthMarker: marker } : {}),
       status: r.status,
     };
     if (!pageRowVisible(scope, teacherId, { learnerId: r.learner_id, prospectId: r.prospect_id })) {
@@ -195,6 +206,9 @@ export class TeacherLessonReportsService {
       endsAt: r.ends_at.toISOString(),
       /** The lesson's day in the academy's zone: the Schedule's day view opens on it. */
       day: r.day,
+      weight: r.weight,
+      // PD-79: the label every view of a merged or extended lesson's report carries.
+      ...(marker ? { lengthMarker: marker } : {}),
       status: r.status,
       anotherFamily: false as const,
       learner: r.learner_id ? { id: r.learner_id, name: r.learner_name, familyId: r.family_id } : null,
@@ -217,6 +231,7 @@ export class TeacherLessonReportsService {
             enteredBy: r.entered_by ? { kind: r.entered_by_kind, id: r.entered_by, name: r.entered_by_name } : null,
             delayMinutes,
             graceHours,
+            ...(marker ? { lengthMarker: marker } : {}),
           }
         : null,
     };

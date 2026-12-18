@@ -38,8 +38,53 @@ export interface PanelLesson {
   reason: ReasonWords | null
   decision: { decision: 'counted' | 'not_counted'; note: string | null; decidedAt: string; reason: ReasonWords | null } | null
   apologyPosition: { ordinal: number; allowance: number | null } | null
-  acts: { count: boolean; notCount: boolean; rewrite: boolean }
+  /** PD-79: package lessons this lesson is (2 once merged with the next one) and its minutes; the label a report of it carries. */
+  weight?: number
+  minutes?: number
+  originalMinutes?: number | null
+  lengthMarker?: LengthMarker | null
+  lengthChange?: {
+    kind: 'merge' | 'extend'
+    scope: 'this' | 'rest' | null
+    batchId: string
+    changedAt: string
+    /** The lesson a merge removed from the schedule. */
+    mergedLesson: { id: string; startsAt: string } | null
+  } | null
+  acts: { count: boolean; notCount: boolean; rewrite: boolean; changeLength?: boolean; undoLength?: boolean }
 }
+
+/** PD-79: "حصة مدموجة: الحصة 5 و6 من 20" / "مدة الحصة: 60 دقيقة بدل 30" -- the server writes the words. */
+export interface LengthMarker {
+  kind: 'merged' | 'extended'
+  weight: number
+  minutes: number
+  originalMinutes: number | null
+  numberFrom: number | null
+  numberTo: number | null
+  total: number | null
+  labelAr: string
+  labelEn: string
+}
+
+export interface LengthOptions {
+  lessonId: string
+  startsAt: string
+  endsAt: string
+  minutes: number
+  weight: number
+  limits: { minMinutes: number; maxMinutes: number }
+  active: { kind: 'merge' | 'extend' } | null
+  merge: {
+    available: boolean
+    refusal?: string
+    next?: { id: string; startsAt: string; endsAt: string; minutes: number }
+    newMinutes?: number
+  }
+  extend: { available: boolean; refusal?: string; remainingInPackage?: number | null }
+}
+
+export type LengthBody = { mode: 'merge'; reason?: string } | { mode: 'extend'; minutes: number; scope: 'this' | 'rest'; reason?: string }
 
 export interface PanelPackage {
   lessonsIncluded: number | null
@@ -115,11 +160,16 @@ export const lessonPanelApi = {
     api.post<{ id: string }>(`/learners/${encodeURIComponent(learnerId)}/suspensions`, { kind: 'temporary', ...body }),
   movePause: (pauseId: string, returnOn: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/extend`, { returnOn }),
   endPause: (pauseId: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/end`),
+  /** PD-79: what "تغيير مدة الحصة" may do on this lesson now. */
+  lengthOptions: (lessonId: string) => api.get<LengthOptions>(`/lessons/${encodeURIComponent(lessonId)}/length`),
+  changeLength: (lessonId: string, body: LengthBody) => api.post<unknown>(`/lessons/${encodeURIComponent(lessonId)}/length`, body),
+  undoLength: (lessonId: string) => api.post<unknown>(`/lessons/${encodeURIComponent(lessonId)}/length/undo`, {}),
   decide: (lessonId: string, body: { action: CountingAction; reasonCode: string; note?: string }) =>
     api.post<unknown>(`/lessons/${lessonId}/counting`, body),
 }
 
 export const lessonPanelKeys = {
+  lengthOptions: (lessonId: string) => ['lessonPanel', 'length', lessonId] as const,
   panel: (conversationId: string) => ['lessonPanel', 'panel', conversationId] as const,
   overview: ['lessonPanel', 'overview'] as const,
   absenceReasons: (side: string, all: boolean) => ['lessonPanel', 'reasons', 'absence', side, all] as const,

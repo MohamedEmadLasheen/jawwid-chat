@@ -256,6 +256,16 @@ class _QuickReportFormState extends ConsumerState<QuickReportForm> {
                   ].join(' · '),
                   style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
+              // PD-79: a merged or extended lesson says so at the top of its report form.
+              if ((l10n.localeName.startsWith('ar') ? widget.ticket?.lengthLabelAr : widget.ticket?.lengthLabelEn) case final label?)
+                Padding(
+                  padding: const EdgeInsets.only(top: Spacing.spacing2),
+                  child: Text(
+                    label,
+                    key: const ValueKey('report-length-label'),
+                    style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
+                  ),
+                ),
               if (_loading)
                 const Padding(padding: EdgeInsets.all(Spacing.spacing5), child: Center(child: CircularProgressIndicator()))
               else ...[

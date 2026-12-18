@@ -603,17 +603,21 @@ export const chatApi = {
       },
       input.clientMessageId,
     ),
+  /** The staff browser has the messages up to this seq: the author's ticks go to two grey. */
+  markDelivered: (id: string, upToSeq: string) =>
+    api.post<{ ok: boolean }>(`${conv(id)}/messages/delivered`, { upToSeq }),
   markRead: (id: string, upToSeq: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/read`, { upToSeq }),
   /** PD-37: Message info -- the author or staff only; the server decides. */
   messageInfo: (id: string, messageId: string) =>
     api.get<MessageInfo>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/info`),
   /** PD-37: up to 100 people; anyone this viewer may not see is simply absent. */
-  presence: (people: { staff: readonly string[]; teachers: readonly string[] }) =>
+  presence: (people: { staff: readonly string[]; teachers: readonly string[]; contacts?: readonly string[] }) =>
     api
       .get<{ presence: PresenceEntry[] }>('/presence', {
         ...(people.staff.length ? { staff: people.staff.join(',') } : {}),
         ...(people.teachers.length ? { teachers: people.teachers.join(',') } : {}),
+        ...(people.contacts?.length ? { contacts: people.contacts.join(',') } : {}),
       })
       .then((r) => r.presence),
   presenceSettings: () => api.get<{ hideLastSeen: boolean }>('/me/presence'),

@@ -251,6 +251,7 @@
 }
 .cw .thread-head__sub { display: flex; align-items: center; gap: 0 4px; font-size: var(--fs-sm); color: var(--ink-muted); }
 .cw .thread-head__sub--typing { color: var(--teal); font-style: normal; }
+.cw .cw-row__activity { color: var(--teal); }
 /* Online is a ring, never a filled dot: nothing is wrong. */
 .cw .thread-head__sub--online::before {
   content: '';
@@ -1203,3 +1204,16 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-media__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
 .cw-media__file, .cw-media__link { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .cw-media__size { color: var(--ink-muted); font-size: var(--fs-xs); }
+
+/* Jump to the latest message: pinned to the thread's bottom corner, taking no room of its own. */
+.cw .cw-tobottom { position: sticky; inset-block-end: 14px; block-size: 0; z-index: 3; }
+.cw .cw-tobottom__btn {
+  position: absolute; inset-block-end: 0; inset-inline-end: 18px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-inline-size: 40px; block-size: 40px; padding-inline: 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface, #fff); color: var(--ink);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); cursor: pointer;
+}
+.cw .cw-tobottom__count { min-inline-size: 18px; padding: 0 5px; border-radius: 9px; background: var(--teal-solid); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
+.cw .cw-quote--tap { cursor: pointer; }
+.cw .cw-quote--tap:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }

@@ -88,17 +88,72 @@ describe('PD-37 messageStatus: the WhatsApp group rule', () => {
     expect(messageStatus(message(receipts), groupView())).toBe('read');
   });
 
-  it('is null for anyone but the author, for a deleted message and for PD-7 direct teacher<->parent', () => {
+  it('is null for anyone but the author, and for a deleted message', () => {
     const receipts = [receipt('teacher', 'read'), receipt('supervisor', 'read')];
     expect(messageStatus(message(receipts), groupView('teacher'))).toBeNull();
     expect(messageStatus(message(receipts, { deletedForAll: true }), groupView())).toBeNull();
     expect(messageStatus(message(receipts), undefined)).toBeNull();
 
+  });
+
+  it('PD-7 no longer hides ticks: a direct teacher<->parent chat counts like any other (owner, 2026-12-18)', () => {
     const direct = buildReceiptView(AUTHOR, new Map([[CONV, 'direct']]), [
       member(AUTHOR, { actorKind: 'contact', memberRole: 'parent' }),
       member('teacher', { actorKind: 'teacher', memberRole: 'teacher' }),
     ]);
-    expect(messageStatus(message([receipt('teacher', 'read')]), direct)).toBeNull();
+    expect(messageStatus(message([receipt('teacher', 'sent')]), direct)).toBe('sent');
+    expect(messageStatus(message([receipt('teacher', 'delivered')]), direct)).toBe('delivered');
+    expect(messageStatus(message([receipt('teacher', 'read')]), direct)).toBe('read');
+  });
+});
+
+describe('chat basics: staff with standing and the staff side counting once', () => {
+  /** A supervision chat: the teacher writes; the super admin reads by standing (no seat). */
+  const supervision = (standing: string[] = [], seated: MemberRow[] = []) =>
+    buildReceiptView('teacher', new Map([[CONV, 'teacher_supervision']]), [
+      member('teacher', { actorKind: 'teacher', memberRole: 'teacher' }),
+      ...seated,
+    ], new Map([[CONV, new Set(standing)]]));
+  const fromTeacher = (receipts: MessageReceipt[]) => ({ ...message(receipts, { authorId: 'teacher' }), authorType: 'teacher' });
+
+  it('a teacher message nobody has read stays sent; a standing reader moves it to delivered, then read', () => {
+    expect(messageStatus(fromTeacher([]), supervision(['boss']))).toBe('sent');
+    expect(messageStatus(fromTeacher([receipt('boss', 'delivered')]), supervision(['boss']))).toBe('delivered');
+    expect(messageStatus(fromTeacher([receipt('boss', 'read')]), supervision(['boss']))).toBe('read');
+  });
+
+  it('a receipt of someone who is neither seated nor a known standing staff reader is ignored', () => {
+    expect(messageStatus(fromTeacher([receipt('stranger', 'read')]), supervision(['boss']))).toBe('sent');
+  });
+
+  it('the staff side is ONE reader: the first staff member to read turns it read, the others do not block', () => {
+    const view = supervision(['boss'], [member('sup1'), member('sup2')]);
+    const rows = [receipt('sup1', 'sent'), receipt('sup2', 'sent'), receipt('boss', 'read')];
+    expect(messageStatus(fromTeacher(rows), view)).toBe('read');
+    expect(messageStatus(fromTeacher([receipt('sup1', 'sent'), receipt('sup2', 'delivered')]), view)).toBe('delivered');
+    expect(messageStatus(fromTeacher([receipt('sup1', 'sent'), receipt('sup2', 'sent')]), view)).toBe('sent');
+  });
+
+  it('non-staff readers each still count beside the one staff reader', () => {
+    const view = supervision(['boss'], [member('other-teacher', { actorKind: 'teacher', memberRole: 'teacher' })]);
+    expect(messageStatus(fromTeacher([receipt('boss', 'read'), receipt('other-teacher', 'delivered')]), view)).toBe('delivered');
+    expect(messageStatus(fromTeacher([receipt('boss', 'read'), receipt('other-teacher', 'read')]), view)).toBe('read');
+  });
+
+  it('a staff author: only non-staff recipients count when there are some; otherwise every reader (WhatsApp group rule)', () => {
+    const staffView = (viewer: string, seated: MemberRow[], standing: string[] = []) =>
+      buildReceiptView(viewer, new Map([[CONV, 'student_group']]), seated, new Map([[CONV, new Set(standing)]]));
+    const mine = (receipts: MessageReceipt[]) => ({ ...message(receipts, { authorId: 'boss' }), authorType: 'staff' });
+    const withTeacher = staffView('boss', [
+      member('teacher', { actorKind: 'teacher', memberRole: 'teacher' }),
+      member('sup1'),
+    ]);
+    // the other supervisor not having read does not block the teacher's read
+    expect(messageStatus(mine([receipt('teacher', 'read'), receipt('sup1', 'sent')]), withTeacher)).toBe('read');
+    // with no non-staff recipients, the staff readers count
+    const staffOnly = staffView('boss', [member('sup1'), member('sup2')]);
+    expect(messageStatus(mine([receipt('sup1', 'read'), receipt('sup2', 'delivered')]), staffOnly)).toBe('delivered');
+    expect(messageStatus(mine([receipt('sup1', 'read'), receipt('sup2', 'read')]), staffOnly)).toBe('read');
   });
 });
 

@@ -638,9 +638,8 @@ class _StatusLine extends StatelessWidget {
             child: Icon(
               icon,
               size: 14,
-              color: message.deliveryState == DeliveryState.read
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+              // WhatsApp's blue for "read", whatever the brand colour is: grey ticks never turn brand-coloured.
+              color: message.deliveryState == DeliveryState.read ? kReadTickColor : theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

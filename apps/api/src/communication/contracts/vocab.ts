@@ -348,6 +348,8 @@ export const CardKind = {
   LESSON_CORRECTED: 'lesson_corrected',
   /** PD-63: a supervisor decided the lesson counts / does not count, and says why. */
   LESSON_COUNT_CHANGED: 'lesson_count_changed',
+  /** PD-79: a supervisor merged the lesson with the next one, extended it, or undid either. */
+  LESSON_LENGTH_CHANGED: 'lesson_length_changed',
   LESSON_ABSENCE: 'lesson_absence',
   LESSON_APOLOGY: 'lesson_apology',
   LESSON_TEACHER_APOLOGY: 'lesson_teacher_apology',

@@ -17,6 +17,8 @@ import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced
 import { SearchKindChips, todayLocal } from './SearchKindChips'
 import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
+import { useTypingByConversation, type Typer } from './useTyping'
+import { liveCopyFor, typingLine } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
@@ -55,6 +57,7 @@ export function ConversationList({
   const { locale, number } = useI18n()
   const copy = chatCopyFor(locale)
   const { staff } = useSession()
+  const typingIn = useTypingByConversation(staff?.id)
   const [search, setSearch] = useState('')
   // Message filters for the search across chats: a type and/or one day.
   const [kind, setKind] = useState<SearchKind | undefined>()
@@ -300,6 +303,7 @@ export function ConversationList({
                     selfId={staff?.id}
                     locale={locale}
                     onLabel={() => setLabelling(c.id)}
+                    typers={typingIn.get(c.id)}
                   />
                 ))}
               </ul>
@@ -417,6 +421,7 @@ function ConversationRow({
   selfId,
   locale,
   onLabel,
+  typers,
 }: {
   c: ChatConversation
   selected: boolean
@@ -425,8 +430,11 @@ function ConversationRow({
   locale: 'ar' | 'en'
   /** Opens this chat's labels (the viewer's own). */
   onLabel: () => void
+  /** Who is typing or recording here right now (any role). */
+  typers?: readonly Typer[]
 }) {
   const copy = chatCopyFor(locale)
+  const activityLine = typers && typers.length > 0 ? typingLine(typers, liveCopyFor(locale)) : null
   const { dateTime, number } = useI18n()
   const prefs = useConversationPreferences()
   const name = conversationName(c, selfId, copy)
@@ -482,12 +490,18 @@ function ConversationRow({
           <span className="conv-row__bottom">
             <span className="conv-row__sub">
               {/* Why it is here, in words: who said what last. "You" or the writer leads in the pane's direction; what was said follows in its own. */}
-              {said.who && (
-                <span className="cw-row__who">
-                  <bdi>{said.who}</bdi>:
-                </span>
+              {activityLine ? (
+                <bdi className="cw-line cw-row__activity" aria-live="polite">{activityLine}</bdi>
+              ) : (
+                <>
+                  {said.who && (
+                    <span className="cw-row__who">
+                      <bdi>{said.who}</bdi>:
+                    </span>
+                  )}
+                  <bdi className="cw-line">{preview}</bdi>
+                </>
               )}
-              <bdi className="cw-line">{preview}</bdi>
             </span>
             {/* Marks are quiet glyphs: what this viewer set on the chat, never its state. */}
             <span className="cw-row__marks">

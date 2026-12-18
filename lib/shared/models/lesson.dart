@@ -44,9 +44,15 @@ class LessonTicket {
     this.learnerName = '',
     this.suggestedLessonNumber,
     this.suggestedLessonTotal,
+    this.lengthLabelAr,
+    this.lengthLabelEn,
   });
 
   final LessonTicketKind kind;
+
+  /// PD-79: the label a merged or extended lesson's report carries, in both languages, as the server wrote it. Null for a normal lesson.
+  final String? lengthLabelAr;
+  final String? lengthLabelEn;
 
   /// PD-15, a report ticket only: the lesson number the form starts from.
   final int? suggestedLessonNumber;
@@ -364,13 +370,17 @@ enum LessonNowStatus {
   upcoming,
   held,
   missed,
-  cancelled;
+  cancelled,
+
+  /// PD-79: a supervisor merged it into the lesson before it.
+  merged;
 
   static LessonNowStatus? parse(Object? raw) => switch (raw) {
         'upcoming' => upcoming,
         'held' => held,
         'missed' => missed,
         'cancelled' => cancelled,
+        'merged' => merged,
         _ => null,
       };
 }

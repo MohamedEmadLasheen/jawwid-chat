@@ -90,6 +90,7 @@ export type LessonAct =
   | 'book_makeup'
   | 'request_schedule_change'
   | 'move_lesson'
+  | 'change_length'
   | 'decide_schedule_change'
   | 'resolve_makeup'
   | 'read_schedule'
@@ -149,6 +150,9 @@ const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   // lesson. The Teachers department and the child's supervisor move a lesson; the Teachers department decides schedules.
   request_schedule_change: [],
   move_lesson: ['manager', 'supervisor'],
+  // PD-79: merge a lesson with the next one, or extend it -- the child's supervisor, their active backup, the managers above them.
+  // A parent and a teacher never; the server refuses them (standing 'family' / 'teacher').
+  change_length: ['manager', 'supervisor'],
   decide_schedule_change: ['manager'],
   resolve_makeup: ['manager'],
   read_schedule: ['manager', 'supervisor', 'teacher', 'family'],

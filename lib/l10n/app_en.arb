@@ -83,6 +83,8 @@
   "voicePermissionDeniedTitle": "Microphone access is off",
   "voicePermissionDeniedBody": "Allow microphone access in your device settings to record a voice message.",
   "voiceUnsupported": "This device cannot record voice messages.",
+  "voiceHoldToRecord": "Hold the microphone to record a voice message",
+  "voiceSlideToCancel": "Slide to cancel",
   "voiceTooShort": "Hold longer to record a voice message.",
   "voiceRecordingFailed": "The recording could not be completed. Please try again.",
   "messageStateSending": "Sending",
@@ -501,6 +503,23 @@
   "attachmentUploading": "Sending…",
   "@attachmentUploading": {
     "description": "Shown while an attachment is uploading."
+  },
+  "unreadDividerLabel": "{count, plural, =1{1 new message} other{{count} new messages}}",
+  "@unreadDividerLabel": {
+    "description": "The bar above the first unread message when a chat is opened.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "replyOriginalDeleted": "This message was deleted",
+  "@replyOriginalDeleted": {
+    "description": "A reply's quoted original no longer exists."
+  },
+  "scrollToLatest": "Jump to the latest message",
+  "@scrollToLatest": {
+    "description": "Tooltip of the round button that returns to the newest message."
   },
   "replyOriginalUnavailable": "Original message",
   "@replyOriginalUnavailable": {
@@ -3438,6 +3457,10 @@
   "@cardNowCancelled": {
     "description": "CHATSCHED-002: footer of an old lesson card whose lesson was later cancelled (no reason given)."
   },
+  "cardNowMerged": "Merged into the previous lesson",
+  "@cardNowMerged": {
+    "description": "PD-79: footer of an old lesson card whose lesson a supervisor merged into the one before it."
+  },
   "cardNowMissed": "This lesson did not take place",
   "@cardNowMissed": {
     "description": "CHATSCHED-002: footer of an old lesson card whose lesson was missed (no one is named)."
@@ -3685,5 +3708,22 @@
   "staffGroupMembersHeading": "{count, plural, =1{1 member} other{{count} members}}",
   "@staffGroupMembersHeading": {"placeholders": {"count": {"type": "int"}}},
   "staffGroupRemoveConfirm": "Remove {name} from this group?",
-  "@staffGroupRemoveConfirm": {"placeholders": {"name": {"type": "String"}}}
+  "@staffGroupRemoveConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "chatTypingDirect": "typing…",
+  "chatRecordingDirect": "recording audio…",
+  "chatRecordingOne": "{name} is recording audio…",
+  "@chatRecordingOne": {"placeholders": {"name": {"type": "String"}}},
+  "chatRecordingMany": "{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}",
+  "@chatRecordingMany": {"placeholders": {"count": {"type": "int"}}},
+  "presenceOnline": "online",
+  "presenceLastSeenToday": "last seen today at {time}",
+  "@presenceLastSeenToday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenYesterday": "last seen yesterday at {time}",
+  "@presenceLastSeenYesterday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenOn": "last seen {date}",
+  "@presenceLastSeenOn": {"placeholders": {"date": {"type": "String"}}},
+  "editMessageAction": "Edit",
+  "editingMessageBanner": "Editing message",
+  "editingMessageCancel": "Cancel editing",
+  "editMessageFailed": "Could not save the edit. The 15 minutes may have passed."
 }
