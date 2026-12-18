@@ -184,6 +184,7 @@ export const SOURCE_LABEL: Record<SourceType | 'manual', Pair> = {
   learner_needs_teacher: { en: 'Student needs a new teacher', ar: 'طالب يحتاج إلى معلم جديد' },
   erased_teacher_payroll: { en: 'Payroll of a deleted teacher', ar: 'رواتب معلم محذوف' },
   group_admin_absent: { en: 'Group without an admin', ar: 'مجموعة بلا مشرف' },
+  contact_shield_hold: { en: 'Held message', ar: 'رسالة محجوزة' },
 }
 
 /** A system task's title, from its source now (`titleParams`). */
@@ -244,6 +245,7 @@ export const SOURCE_TITLE: Record<SourceType, Pair> = {
     en: 'Add an admin to the group: {group} (the teacher and parents cannot write until then)',
     ar: 'أضف مشرفًا إلى المجموعة: {group} (لا يستطيع المعلم وأولياء الأمور الكتابة حتى ذلك الحين)',
   },
+  contact_shield_hold: { en: 'A held message needs your decision', ar: 'رسالة محجوزة تحتاج قرارك' },
 }
 
 export const EVENT_LABEL: Record<TaskEvent['kind'], Pair> = {

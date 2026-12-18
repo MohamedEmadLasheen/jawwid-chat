@@ -74,6 +74,9 @@ abstract final class Wire {
 /// Mirrors `apps/api/src/platform/errors.ts`. Everything else falls through to the generic
 /// mapping by HTTP status.
 abstract final class WireErrors {
+  /// 409 (PD-80): a staff member already decided this held message. Reload the thread.
+  static const shieldDecided = 'COMM.SHIELD_DECIDED';
+
   /// DEPRECATED by PD-7 (2026-10-14): the PD-6 refusal of an unauthorized pairing. The
   /// server no longer sends it (every pairing is now refused with BR-1, below). Kept, and
   /// kept terminal, for servers still at PD-6.

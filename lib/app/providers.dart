@@ -65,6 +65,12 @@ final messageRepositoryProvider = Provider<MessageRepository>((ref) {
   throw UnimplementedError('messageRepositoryProvider must be overridden');
 });
 
+/// PD-80 Contact Shield staff actions. A build that does not override it offers none: the
+/// default refuses, and nothing reads it until a staff member taps a button.
+final shieldRepositoryProvider = Provider<ShieldRepository>((ref) {
+  throw UnimplementedError('shieldRepositoryProvider must be overridden');
+});
+
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
   throw UnimplementedError('groupRepositoryProvider must be overridden');
 });

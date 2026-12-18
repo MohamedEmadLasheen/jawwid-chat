@@ -23,6 +23,7 @@ import '../core/data/http/http_password_change_repository.dart';
 import '../core/data/http/http_password_reset_repository.dart';
 import '../core/data/http/http_profile_repository.dart';
 import '../core/data/http/http_sales_payments_repository.dart';
+import '../core/data/http/http_shield_repository.dart';
 import '../core/data/http/http_story_repository.dart';
 import '../core/data/http/http_supervision_repository.dart';
 import '../core/data/http/http_task_repository.dart';
@@ -232,6 +233,7 @@ List<Override> _httpOverrides() {
     messageRepositoryProvider.overrideWithValue(
       HttpMessageRepository(client: client, viewerActorId: session.actorId),
     ),
+    shieldRepositoryProvider.overrideWithValue(HttpShieldRepository(client: client)),
     groupRepositoryProvider.overrideWithValue(
       HttpGroupRepository(client: client),
     ),
@@ -451,6 +453,7 @@ List<Override> _fakeOverrides(UserRole developmentRole) {
     conversationRepositoryProvider
         .overrideWithValue(FakeConversationRepository(backend)),
     messageRepositoryProvider.overrideWithValue(FakeMessageRepository(backend)),
+    shieldRepositoryProvider.overrideWithValue(FakeShieldRepository()),
     groupRepositoryProvider.overrideWithValue(FakeGroupRepository(backend)),
     callRepositoryProvider.overrideWithValue(calls),
     // In memory; a Join starts its call through the fixture call repository.

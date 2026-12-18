@@ -147,6 +147,58 @@ class Reaction {
       Reaction(emoji: emoji, count: count ?? this.count, mine: mine ?? this.mine);
 }
 
+/// Contact Shield (PD-80): what the server says about a message it held or refused. Sent to the
+/// sender and to staff only; absent everywhere else, and an absent field is today's behaviour.
+enum ShieldState {
+  held,
+  rejected,
+  rejectedWarned;
+
+  static ShieldState? parse(Object? raw) => switch (raw) {
+        'held' => ShieldState.held,
+        'rejected' => ShieldState.rejected,
+        'rejected_warned' => ShieldState.rejectedWarned,
+        _ => null,
+      };
+}
+
+/// A detected range in the body (UTF-16 offsets). Staff only. [kind] is the server's word for it.
+class ShieldSpan {
+  const ShieldSpan({required this.kind, required this.start, required this.end});
+
+  final String kind;
+  final int start;
+  final int end;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShieldSpan && other.kind == kind && other.start == start && other.end == end;
+
+  @override
+  int get hashCode => Object.hash(kind, start, end);
+}
+
+class MessageShield {
+  const MessageShield({
+    required this.state,
+    this.notice = '',
+    this.holdId,
+    this.spans = const [],
+  });
+
+  final ShieldState state;
+
+  /// The server's fixed Arabic line. Shown as sent; never says what was detected.
+  final String notice;
+
+  /// Present for staff: this is the hold they may decide.
+  final String? holdId;
+  final List<ShieldSpan> spans;
+
+  bool get isHeld => state == ShieldState.held;
+  bool get isRefused => state == ShieldState.rejected || state == ShieldState.rejectedWarned;
+}
+
 /// A single message.
 ///
 /// [clientMessageId] is generated once when the user composes and is **reused across every
@@ -187,6 +239,7 @@ class Message {
     this.mentions = const [],
     this.mentionsMe = false,
     this.isHiddenByBlock = false,
+    this.shield,
   });
 
   /// Server id. Null until the server has accepted the message.
@@ -283,6 +336,9 @@ class Message {
   /// `system` or `card` message (D-6).
   final bool isHiddenByBlock;
 
+  /// PD-80 Contact Shield: set only when the server held or refused this message (sender and staff).
+  final MessageShield? shield;
+
   bool get isSystem => kind == MessageKind.system;
   bool get isPending => deliveryState.isInFlight;
   bool get canRetry => deliveryState == DeliveryState.failed;
@@ -328,6 +384,7 @@ class Message {
         mentions: mentions,
         mentionsMe: mentionsMe,
         isHiddenByBlock: isHiddenByBlock,
+        shield: shield,
       );
 
   Message copyWith({
@@ -378,6 +435,7 @@ class Message {
       mentions: mentions,
       mentionsMe: mentionsMe,
       isHiddenByBlock: isHiddenByBlock,
+      shield: shield,
     );
   }
 }

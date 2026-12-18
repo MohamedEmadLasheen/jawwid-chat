@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
     "geo:backfill": "node dist/cli/geo-backfill.js",
+    "shield:scan": "node dist/cli/shield-scan.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push --skip-generate",
     "test": "jest --runInBand",

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-727 routes.
+732 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -143,6 +143,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/certificates/types/:id` | certificates.types | `certificates/certificates.controller.ts#CertificatesController.updateType` |
 | GET | `/api/v1/conversations` | chat.use | `communication/api/conversation.controller.ts#ConversationController.list` |
 | GET | `/api/v1/conversations/:conversationId/export` | chat.export | `communication/api/export.controller.ts#ExportController.export` |
+| PUT | `/api/v1/conversations/:conversationId/lesson-link` | chat.use | `contact-shield/shield.controller.ts#ShieldController.setLessonLink` |
 | GET | `/api/v1/conversations/:conversationId/messages` | chat.use | `communication/api/message.controller.ts#MessageController.list` |
 | POST | `/api/v1/conversations/:conversationId/messages` | chat.use | `communication/api/message.controller.ts#MessageController.send` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId` | chat.use | `communication/api/message.controller.ts#MessageController.deleteForEveryone` |
@@ -154,6 +155,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/pin` | chat.use | `communication/api/message.controller.ts#MessageController.pin` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.unreact` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.react` |
+| POST | `/api/v1/conversations/:conversationId/messages/:messageId/shield-decision` | chat.use | `contact-shield/shield.controller.ts#ShieldController.decide` |
+| GET | `/api/v1/conversations/:conversationId/messages/:messageId/shield-view` | chat.use | `contact-shield/shield.controller.ts#ShieldController.view` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.unstar` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.star` |
 | POST | `/api/v1/conversations/:conversationId/messages/attachments/authorize` | chat.use | `communication/api/message.controller.ts#MessageController.authorizeUpload` |
@@ -479,6 +482,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.getSettings` |
 | PATCH | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.setSwitch` |
 | PUT | `/api/v1/occasions/templates/:key/:locale` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.saveTemplate` |
+| GET | `/api/v1/org-settings/contact-shield` | chat.use | `contact-shield/shield.controller.ts#ShieldController.settings` |
+| PUT | `/api/v1/org-settings/contact-shield` | chat.use | `contact-shield/shield.controller.ts#ShieldController.save` |
 | POST | `/api/v1/org/backups` | org.manage | `org/org-structure.controller.ts#OrgStructureController.createBackup` |
 | POST | `/api/v1/org/backups/:id/activate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.activateBackup` |
 | POST | `/api/v1/org/backups/:id/deactivate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.deactivateBackup` |

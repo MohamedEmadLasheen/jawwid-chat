@@ -1,3 +1,4 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { StaffToolsService } from '../staff-tools/staff-tools.service';
 import { groupAvatarUrl, signAvatar } from '../profile/avatar-urls';
 import { AvatarService } from '../profile/avatar.service';
@@ -44,6 +45,8 @@ export class ConversationController {
     // A group's own photo. Optional like `tools`, so the shared positional constructions do not shift: without it a group shows
     // its one child's photo only, and the photo routes are unavailable.
     @Optional() private readonly avatars?: AvatarService,
+    // PD-80: the pinned lesson link. Optional like the rest.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   /**
@@ -100,6 +103,13 @@ export class ConversationController {
       );
     }
 
+    // PD-80: the pinned lesson link of each lesson chat (one settings read, one query for the overrides).
+    const lessonLinks = new Map<string, { url: string; label: string; overridden: boolean } | null>();
+    if (this.shield) {
+      const found = await this.shield.lessonLinksFor(rows.map((c) => ({ id: c.id, organizationId: c.organizationId, type: c.type, hasTeacher: (members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorKind === 'teacher') })));
+      for (const [id, link] of found) lessonLinks.set(id, link);
+    }
+
     // Search narrows the caller's own list -- it never widens it. A row matches
     // on its title, its child's name, or a member's display name.
     const needle = typeof q === 'string' ? q.trim().toLocaleLowerCase().slice(0, 100) : '';
@@ -116,6 +126,7 @@ export class ConversationController {
           // PD-14: nothing is held for approval. Still sent, as false, for
           // clients built before it.
           viewerRequiresApproval: false,
+          ...(lessonLinks.has(c.id) ? { lessonLink: lessonLinks.get(c.id) } : {}),
           viewerState: withMention(viewerState(states.get(c.id), c.id, actor.actorId, seats?.get(c.id)), mentions.get(c.id)),
           lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId, actor.kind === ActorKind.STAFF) : null,
           learnerAvatarUrl: c.learner
@@ -279,6 +290,7 @@ export class ConversationController {
     const dto = toConversationDto(conversation, members.map((m) => (away.has(m.actorId) ? { ...m, away: away.get(m.actorId) } : m)), {
       unreadCount: await this.messages.unreadCount(id, actorId),
       viewerRequiresApproval: false, // PD-14
+      ...(this.shield ? { lessonLink: await this.shield.lessonLinkFor(conversation, members.some((m) => m.actorKind === 'teacher')) } : {}),
       viewerModerates: this.authz.moderatableAuthorKinds(actor, await this.conversations.staffAccess(actor, conversation)),
       viewerState: withMention(
         viewerState(states.get(conversation.id), conversation.id, actor.actorId, seats?.get(conversation.id)),

@@ -5776,6 +5776,60 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get shieldHeldFallback =>
+      'Your message is being reviewed before it is delivered';
+
+  @override
+  String get shieldRefusedFallback => 'This message was not delivered';
+
+  @override
+  String get shieldStaffHeldLabel => 'Held message: awaiting your decision';
+
+  @override
+  String get shieldActionSend => 'Send';
+
+  @override
+  String get shieldActionReject => 'Reject';
+
+  @override
+  String get shieldActionRejectWarn => 'Reject with warning';
+
+  @override
+  String get shieldStatusReleased => 'Sent';
+
+  @override
+  String get shieldStatusRejected => 'Rejected';
+
+  @override
+  String get shieldStatusRejectedWarned => 'Rejected with a warning';
+
+  @override
+  String get shieldDecideFailed =>
+      'The decision could not be saved. Try again.';
+
+  @override
+  String get shieldAlreadyDecided =>
+      'A colleague already decided this message.';
+
+  @override
+  String get lessonLinkCopied => 'Link copied';
+
+  @override
+  String get lessonLinkOpenFailed => 'The link could not be opened';
+
+  @override
+  String get lessonLinkOverrideAction => 'Change lesson link';
+
+  @override
+  String get lessonLinkOverrideHint => 'Lesson link';
+
+  @override
+  String get lessonLinkOverrideReset => 'Use the academy link';
+
+  @override
+  String get lessonLinkSaveFailed => 'The link could not be saved';
+
+  @override
   String get chatTypingDirect => 'typing…';
 
   @override

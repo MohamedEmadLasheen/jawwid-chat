@@ -118,7 +118,16 @@ export interface ChatLastMessage {
   createdAt: string
 }
 
+/** PD-80: the lesson link pinned in a family or lesson chat; `overridden` = this chat has its own. */
+export interface LessonLink {
+  url: string
+  label: string
+  overridden: boolean
+}
+
 export interface ChatConversation {
+  /** PD-80: the pinned lesson link, for every member; null / absent when the academy has none. */
+  lessonLink?: LessonLink | null
   id: string
   type: 'direct' | 'student_group' | 'class_group' | 'family_group' | string
   familyId: string | null
@@ -284,6 +293,16 @@ export interface ChatMessage {
    * a direct teacher<->parent chat. Who read it is Message info.
    */
   status?: 'sent' | 'delivered' | 'read' | null
+  /** PD-80: the contact shield's state on this message (the sender and staff only; absent otherwise). */
+  shield?: ShieldInfo
+}
+
+/** PD-80: what the contact shield says about a message. `spans` are offsets into `body` and reach staff only. */
+export interface ShieldInfo {
+  state: 'held' | 'rejected' | 'rejected_warned'
+  notice: string
+  holdId?: string
+  spans?: Array<{ kind: string; start: number; end: number }>
 }
 
 /** PD-37: one person in Message info. */
@@ -494,6 +513,17 @@ export const chatApi = {
   updateQuickReply: (replyId: string, input: { shortcut?: string; body?: string }) =>
     api.patch<QuickReply>(`/quick-replies/${encodeURIComponent(replyId)}`, input),
   deleteQuickReply: (replyId: string) => api.delete<{ ok: boolean }>(`/quick-replies/${encodeURIComponent(replyId)}`),
+  /** PD-80: a staff decision on a held message; 409 COMM.SHIELD_DECIDED when someone decided first. */
+  shieldDecision: (id: string, messageId: string, decision: 'release' | 'reject' | 'reject_warn') =>
+    api.post<{ status: 'released' | 'rejected' | 'rejected_warned' }>(
+      `${conv(id)}/messages/${encodeURIComponent(messageId)}/shield-decision`,
+      { decision },
+    ),
+  /** PD-80: a held message and the 10 before it, read-only, for a deciding manager who is not in the chat. */
+  shieldView: (id: string, messageId: string) =>
+    api.get<{ holdId: string; messages: ChatMessage[] }>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/shield-view`),
+  /** PD-80: this chat's own lesson link; null returns to the academy's. */
+  setLessonLink: (id: string, url: string | null) => api.put<unknown>(`${conv(id)}/lesson-link`, { url }),
   star: (id: string, messageId: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/star`),
   unstar: (id: string, messageId: string) =>
@@ -640,6 +670,7 @@ export const chatKeys = {
   list: ['chat', 'conversations'] as const,
   conversation: (id: string) => ['chat', 'conversation', id] as const,
   messages: (id: string) => ['chat', 'messages', id] as const,
+  shieldView: (id: string, messageId: string) => ['chat', 'shield-view', id, messageId] as const,
   pins: (id: string) => ['chat', 'pins', id] as const,
   starred: ['chat', 'starred'] as const,
   labels: ['chat', 'labels'] as const,

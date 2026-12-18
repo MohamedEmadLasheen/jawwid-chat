@@ -1,3 +1,4 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { displayedAsPrimary } from './display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from './responsible-supervisor';
@@ -73,6 +74,8 @@ export class ConversationService {
     @Optional()
     @Inject(REALTIME_REVOCATION)
     private readonly revocation: RealtimeRevocation = NO_REALTIME_REVOCATION,
+    // PD-80: a group's name is read by others. Optional like the rest.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   async requireActor(actorId: string): Promise<Actor> {
@@ -2011,6 +2014,7 @@ export class ConversationService {
     const decision = await this.renameDecision(actor, conv);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason, decision.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403);
     if (title === conv.title) return;
+    await this.shield?.assertProfileTextClean(actor, [title]);
     await this.prisma.$transaction(async (tx) => {
       await this.assertActorLive(tx, actor);
       await tx.conversation.update({ where: { id: conv.id }, data: { title } });

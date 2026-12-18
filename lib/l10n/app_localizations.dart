@@ -9895,6 +9895,108 @@ abstract class L10n {
   /// **'Remove {name} from this group?'**
   String staffGroupRemoveConfirm(String name);
 
+  /// No description provided for @shieldHeldFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message is being reviewed before it is delivered'**
+  String get shieldHeldFallback;
+
+  /// No description provided for @shieldRefusedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was not delivered'**
+  String get shieldRefusedFallback;
+
+  /// No description provided for @shieldStaffHeldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Held message: awaiting your decision'**
+  String get shieldStaffHeldLabel;
+
+  /// No description provided for @shieldActionSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get shieldActionSend;
+
+  /// No description provided for @shieldActionReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get shieldActionReject;
+
+  /// No description provided for @shieldActionRejectWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject with warning'**
+  String get shieldActionRejectWarn;
+
+  /// No description provided for @shieldStatusReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get shieldStatusReleased;
+
+  /// No description provided for @shieldStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get shieldStatusRejected;
+
+  /// No description provided for @shieldStatusRejectedWarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected with a warning'**
+  String get shieldStatusRejectedWarned;
+
+  /// No description provided for @shieldDecideFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision could not be saved. Try again.'**
+  String get shieldDecideFailed;
+
+  /// No description provided for @shieldAlreadyDecided.
+  ///
+  /// In en, this message translates to:
+  /// **'A colleague already decided this message.'**
+  String get shieldAlreadyDecided;
+
+  /// No description provided for @lessonLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get lessonLinkCopied;
+
+  /// No description provided for @lessonLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be opened'**
+  String get lessonLinkOpenFailed;
+
+  /// No description provided for @lessonLinkOverrideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change lesson link'**
+  String get lessonLinkOverrideAction;
+
+  /// No description provided for @lessonLinkOverrideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson link'**
+  String get lessonLinkOverrideHint;
+
+  /// No description provided for @lessonLinkOverrideReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the academy link'**
+  String get lessonLinkOverrideReset;
+
+  /// No description provided for @lessonLinkSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be saved'**
+  String get lessonLinkSaveFailed;
+
   /// No description provided for @chatTypingDirect.
   ///
   /// In en, this message translates to:

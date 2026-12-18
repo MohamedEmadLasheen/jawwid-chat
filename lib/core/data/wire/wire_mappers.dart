@@ -362,6 +362,7 @@ abstract final class WireMappers {
       packageClosure: packageClosure(json['packageClosure']),
       mayChangePhoto: json['viewerMayChangePhoto'] == true,
       hasOwnPhoto: json['hasOwnPhoto'] == true,
+      lessonLink: lessonLink(json['lessonLink']),
     );
   }
 
@@ -556,6 +557,43 @@ abstract final class WireMappers {
       isDeleted: json['deletedAt'] != null || json['deletedForAll'] == true,
       // PD-57: only a literal true hides; an absent field (an older server) never does.
       isHiddenByBlock: json['hiddenByBlock'] == true,
+      shield: shield(json['shield']),
+    );
+  }
+
+  /// PD-80: `MessageDto.shield`. Anything unreadable is null, which is today's behaviour.
+  static MessageShield? shield(Object? raw) {
+    if (raw is! Map) return null;
+    final state = ShieldState.parse(raw['state']);
+    if (state == null) return null;
+    final notice = raw['notice'];
+    final holdId = raw['holdId'];
+    final spans = <ShieldSpan>[];
+    for (final s in (raw['spans'] is List ? raw['spans'] as List : const [])) {
+      if (s is! Map) continue;
+      final start = (s['start'] as num?)?.toInt();
+      final end = (s['end'] as num?)?.toInt();
+      if (start == null || end == null || start < 0 || end <= start) continue;
+      spans.add(ShieldSpan(kind: (s['kind'] as String?) ?? '', start: start, end: end));
+    }
+    return MessageShield(
+      state: state,
+      notice: notice is String ? notice.trim() : '',
+      holdId: holdId is String && holdId.isNotEmpty ? holdId : null,
+      spans: spans,
+    );
+  }
+
+  /// PD-80: `ConversationDto.lessonLink`. Null, absent or without a url reads as no link.
+  static LessonLink? lessonLink(Object? raw) {
+    if (raw is! Map) return null;
+    final url = raw['url'];
+    if (url is! String || url.trim().isEmpty) return null;
+    final label = raw['label'];
+    return LessonLink(
+      url: url.trim(),
+      label: label is String && label.trim().isNotEmpty ? label.trim() : url.trim(),
+      overridden: raw['overridden'] == true,
     );
   }
 

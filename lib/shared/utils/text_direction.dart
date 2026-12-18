@@ -79,6 +79,8 @@ class ContentText extends StatelessWidget {
     this.textAlign,
     this.highlight,
     this.chips = const [],
+    this.marks = const [],
+    this.strike = false,
   });
 
   final String data;
@@ -93,6 +95,12 @@ class ContentText extends StatelessWidget {
   /// server matches -- see `search_fold.dart`).
   final String? highlight;
 
+  /// PD-80: ranges (UTF-16 offsets, end exclusive) to mark as detected contact details. Staff only.
+  final List<(int, int)> marks;
+
+  /// PD-80: draw the whole text struck through (a message the Shield refused).
+  final bool strike;
+
   final TextStyle? style;
   final int? maxLines;
   final TextOverflow? overflow;
@@ -105,7 +113,9 @@ class ContentText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final direction = TextDirectionOf.forContent(data);
-    final ranges = highlight == null ? const <(int, int)>[] : searchMatchRanges(data, highlight!);
+    final ranges = highlight != null
+        ? searchMatchRanges(data, highlight!)
+        : _cleanMarks(marks, data.length);
     final align = textAlign ??
         (direction == null
             ? null
@@ -173,7 +183,9 @@ class ContentText extends StatelessWidget {
 
     return Text(
       data,
-      style: style,
+      style: strike
+          ? (style ?? const TextStyle()).copyWith(decoration: TextDecoration.lineThrough)
+          : style,
       maxLines: maxLines,
       overflow: overflow,
       textDirection: direction,
@@ -188,4 +200,21 @@ class ContentText extends StatelessWidget {
                   : TextAlign.end)),
     );
   }
+}
+
+/// Sorted, in-range, non-overlapping copies of [marks]; anything unusable is dropped.
+List<(int, int)> _cleanMarks(List<(int, int)> marks, int length) {
+  if (marks.isEmpty) return const [];
+  final sorted = [
+    for (final m in marks)
+      if (m.$1 >= 0 && m.$2 > m.$1 && m.$2 <= length) m,
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  final out = <(int, int)>[];
+  var last = 0;
+  for (final m in sorted) {
+    if (m.$1 < last) continue;
+    out.add(m);
+    last = m.$2;
+  }
+  return out;
 }

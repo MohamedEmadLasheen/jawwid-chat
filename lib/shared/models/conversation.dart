@@ -146,6 +146,23 @@ class LockedChild {
   final DateTime? overdueDueDate;
 }
 
+/// PD-80: the lesson link pinned at the top of a family/lesson chat. [overridden] is true when
+/// staff set a link for this chat alone.
+class LessonLink {
+  const LessonLink({required this.url, required this.label, this.overridden = false});
+
+  final String url;
+  final String label;
+  final bool overridden;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LessonLink && other.url == url && other.label == label && other.overridden == overridden;
+
+  @override
+  int get hashCode => Object.hash(url, label, overridden);
+}
+
 class Conversation {
   const Conversation({
     required this.id,
@@ -179,6 +196,7 @@ class Conversation {
     this.packageClosure,
     this.mayChangePhoto = false,
     this.hasOwnPhoto = false,
+    this.lessonLink,
   });
 
   final String id;
@@ -276,6 +294,9 @@ class Conversation {
   /// PD-71: the group has a photo of its OWN (so "Remove" means something), as opposed to showing its one child's photo.
   final bool hasOwnPhoto;
 
+  /// PD-80: the pinned lesson link; null when the server sends none (an older server, or no link).
+  final LessonLink? lessonLink;
+
   bool get hasUnread => unreadCount > 0;
 
   /// The name to show: the server's title, except for a supervision conversation, which
@@ -294,6 +315,7 @@ class Conversation {
     String? themeKey,
     String? wallpaperUrl,
     bool? isMentioned,
+    LessonLink? Function()? lessonLink,
   }) {
     return Conversation(
       id: id,
@@ -325,6 +347,9 @@ class Conversation {
       counterpartVerified: counterpartVerified,
       paymentLock: paymentLock,
       packageClosure: packageClosure,
+      mayChangePhoto: mayChangePhoto,
+      hasOwnPhoto: hasOwnPhoto,
+      lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
     );
   }
 }
