@@ -3396,7 +3396,7 @@
   },
   "cardNowMerged": "Merged into the previous lesson",
   "@cardNowMerged": {
-    "description": "PD-78: footer of an old lesson card whose lesson a supervisor merged into the one before it."
+    "description": "PD-79: footer of an old lesson card whose lesson a supervisor merged into the one before it."
   },
   "cardNowMissed": "This lesson did not take place",
   "@cardNowMissed": {

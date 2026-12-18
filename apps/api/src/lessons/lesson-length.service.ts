@@ -27,7 +27,7 @@ const PACKAGE_KINDS: string[] = [LessonKind.REGULAR, LessonKind.MAKEUP];
 const minutesOf = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
 
 /**
- * PD-78: "تغيير مدة الحصة" -- a supervisor changes how long ONE lesson is, before or after it, even after its report.
+ * PD-79: "تغيير مدة الحصة" -- a supervisor changes how long ONE lesson is, before or after it, even after its report.
  *
  *   merge   the student's next open lesson is removed from the schedule (outcome `rescheduled`: not an absence, not an excuse,
  *           counted for nobody) and this lesson becomes the length of both and weighs 2 (chat.lesson.weight): the package loses

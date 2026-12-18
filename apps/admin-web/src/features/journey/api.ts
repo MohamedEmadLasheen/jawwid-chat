@@ -120,18 +120,17 @@ export const journeyApi = {
   /** A student excused before the start (the supervisor gives no reason). */
   excuseBefore: (lessonId: string, reason: string | null = null, reasonCategory: string | null = null) =>
     api.post<LessonRecord>(`/lessons/${lessonId}/apology`, { ...(reason ? { reason } : {}), ...(reasonCategory ? { reasonCategory } : {}) }),
-  /** A student excused after the start: excused at once; the reason is internal. */
-  excuseAfter: (lessonId: string, reason: string, reasonCategory: string | null = null) =>
-    api.post<LessonRecord>(`/lessons/${lessonId}/late-excuse`, { reason, ...(reasonCategory ? { reasonCategory } : {}) }),
   teacherExcuse: (lessonId: string, reason: string, reasonCategory: string | null = null) =>
     api.post<LessonRecord>(`/lessons/${lessonId}/teacher-apology`, { reason, ...(reasonCategory ? { reasonCategory } : {}) }),
   makeupSlots: (lessonId: string) =>
     api.get<{ lessonId: string; durationMinutes: number; timezone: string | null; slots: string[] }>(`/lessons/${lessonId}/makeup-slots`),
-  bookMakeup: (lessonId: string, startsAt: string) => api.post<LessonRecord>(`/lessons/${lessonId}/makeup`, { startsAt }),
+  /** `teacherBusyNote` is the non-blocking note when the teacher has another lesson at that time (the make-up is saved anyway). */
+  bookMakeup: (lessonId: string, startsAt: string) =>
+    api.post<LessonRecord & { teacherBusy?: boolean; teacherBusyNote?: string | null }>(`/lessons/${lessonId}/makeup`, { startsAt }),
 
   lesson: (lessonId: string) => api.get<LessonRecord>(`/lessons/${lessonId}`),
   history: (lessonId: string) => api.get<LessonHistory>(`/lessons/${lessonId}/history`),
-  correct: (lessonId: string, body: { outcome: string; reason: string; apologyTiming?: string; report?: ReportInput }) =>
+  correct: (lessonId: string, body: { outcome: string; reason: string; apologyTiming?: 'before_start'; report?: ReportInput }) =>
     api.post<LessonRecord>(`/lessons/${lessonId}/correction`, body),
   editReport: (lessonId: string, report: ReportInput) => api.post<LessonRecord>(`/lessons/${lessonId}/report/edit`, report),
   deleteReport: (lessonId: string, body: { reason: string; resend: boolean; report?: ReportInput }) =>

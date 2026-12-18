@@ -66,7 +66,7 @@ export const P = {
   retry: { en: 'Try again', ar: 'أعد المحاولة' },
   loadFailed: { en: 'The lessons could not be loaded.', ar: 'تعذّر تحميل الحصص.' },
 
-  // PD-78: change a lesson's length.
+  // PD-79: change a lesson's length.
   lengthButton: { en: 'Change lesson length', ar: 'تغيير مدة الحصة' },
   lengthUndo: { en: 'Undo the length change', ar: 'التراجع عن تغيير المدة' },
   lengthUndoConfirm: { en: 'Undo', ar: 'تراجع' },

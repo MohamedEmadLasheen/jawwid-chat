@@ -11,6 +11,8 @@ import { I, describeIntakeError, useCopy } from './copy'
 import { useAddChildren, useEnterFamily } from './hooks'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import '@/features/trials/trials.css'
+import { OccasionDatesFields, NO_DATES, datesBody, datesErrors, type OccasionDatesValue } from '@/features/occasions/OccasionDatesFields'
+import { D as OD } from '@/features/occasions/copy'
 
 interface ChildDraft {
   name: string
@@ -18,6 +20,7 @@ interface ChildDraft {
   course: string
   age: string
   birthDate: string
+  joinedOn: string
   schedule: Array<{ weekday: string; time: string }>
   duration: string
   total: string
@@ -26,7 +29,7 @@ interface ChildDraft {
 }
 
 const emptyChild = (): ChildDraft => ({
-  name: '', teacherId: '', course: '', age: '', birthDate: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '',
+  name: '', teacherId: '', course: '', age: '', birthDate: '', joinedOn: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '',
 })
 
 /** A new id per intake: a retry of the same form is the same intake (the server writes it once). */
@@ -54,6 +57,7 @@ function toChild(c: ChildDraft): IntakeChildInput {
     course: c.course.trim() || null,
     age: int(c.age),
     birthDate: c.birthDate || null,
+    joinedOn: c.joinedOn || null,
     schedule: c.schedule.filter((s) => s.weekday && s.time).map((s) => ({ weekday: Number(s.weekday), time: s.time })),
     durationMinutes: int(c.duration) ?? 30,
     carriedOver: pkg ? { total: pkg.total, completed: pkg.completed, planMonths: int(c.planMonths) } : null,
@@ -100,6 +104,8 @@ export function IntakeDialog({
   const [name, setName] = useState(prefill?.name ?? '')
   const [phone, setPhone] = useState(prefill?.phone ?? '')
   const [email, setEmail] = useState(prefill?.email ?? '')
+  // Owner 2026-12-17: the parent's optional birth and joining dates.
+  const [parentDates, setParentDates] = useState<OccasionDatesValue>(NO_DATES)
   const [country, setCountry] = useState(prefill?.country ?? '')
   const [onBehalfOf, setOnBehalfOf] = useState('')
   const [children, setChildren] = useState<ChildDraft[]>([emptyChild()])
@@ -123,8 +129,10 @@ export function IntakeDialog({
   if (isNew && !name.trim()) problems.push('name')
   if (isNew && !phone.trim() && !email.trim()) problems.push('channel')
   if (needsOnBehalf && !onBehalfOf) problems.push('onBehalf')
+  if (isNew && Object.keys(datesErrors(parentDates, tx)).length > 0) problems.push('parentDates')
   children.forEach((c, i) => {
     if (!c.name.trim()) problems.push(`c${i}.name`)
+    if (datesErrors({ birthDate: c.birthDate, joinedOn: c.joinedOn }, tx).joinedOn) problems.push(`c${i}.joined`)
     if (c.schedule.some((s) => s.weekday && s.time) && !c.teacherId) problems.push(`c${i}.times`)
     if ((c.total.trim() !== '') !== (c.completed.trim() !== '')) problems.push(`c${i}.package`)
   })
@@ -148,7 +156,7 @@ export function IntakeDialog({
       enter.mutate(
         {
           intakeId,
-          parent: { name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, country: country || null },
+          parent: { name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, country: country || null, ...datesBody(parentDates) },
           children: list,
           onBehalfOf: needsOnBehalf ? onBehalfOf : null,
           confirmOver: over && confirmOver,
@@ -288,6 +296,7 @@ export function IntakeDialog({
               {field('email', tx(I.email), (id) => (
                 <input id={id} className="input" type="email" inputMode="email" dir="ltr" value={email} aria-invalid={bad('channel')} onChange={(e) => setEmail(e.target.value)} />
               ), { required: true, error: bad('channel') ? tx(I.oneChannel) : undefined })}
+              <OccasionDatesFields value={parentDates} onChange={setParentDates} errors={bad('parentDates') ? datesErrors(parentDates, tx) : undefined} idPrefix="parent" />
               {needsOnBehalf && field('onBehalf', tx(I.onBehalf), (id) => (
                 <SearchableSelect id={id} className="input" value={onBehalfOf} aria-invalid={bad('onBehalf')} onValueChange={(v) => setOnBehalfOf(v)}>
                   <option value="">{tx(I.choose)}</option>
@@ -324,6 +333,7 @@ export function IntakeDialog({
                     {field(`c${i}.course`, tx(I.course), (id) => <input id={id} className="input" dir="auto" value={c.course} onChange={(e) => setChild(i, { course: e.target.value })} />)}
                     {field(`c${i}.age`, tx(I.age), (id) => <input id={id} className="input" type="number" inputMode="numeric" dir="ltr" value={c.age} onChange={(e) => setChild(i, { age: e.target.value })} />)}
                     {field(`c${i}.birth`, tx(I.birthDate), (id) => <input id={id} className="input" type="date" dir="ltr" value={c.birthDate} onChange={(e) => setChild(i, { birthDate: e.target.value })} />)}
+                    {field(`c${i}.joined`, tx(OD.joinedOn), (id) => <input id={id} className="input" type="date" dir="ltr" value={c.joinedOn} aria-invalid={bad(`c${i}.joined`)} onChange={(e) => setChild(i, { joinedOn: e.target.value })} />, { error: bad(`c${i}.joined`) ? tx(OD.futureError) : undefined })}
                   </div>
                   <div className="field">
                     <span className="field__label">{tx(I.times)}</span>

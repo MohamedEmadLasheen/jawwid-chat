@@ -93,3 +93,16 @@ describe('card bodies', () => {
     expect(renderPd012CardBody('something_new', {}, 'en')).toBe('Update');
   });
 });
+
+describe('a teacher absence card names the lesson', () => {
+  const base = { violationKind: 'teacher_no_show', learnerName: 'learner_l', lessonDay: '2027-03-10' };
+  it('shows "الحصة 3 من 10" when the child has a subscription', () => {
+    expect(renderPd012CardBody('discipline_warning', { ...base, lessonNumber: 3, lessonTotal: 10, step: 1 }, 'ar')).toContain(
+      'غياب عن الحصة (learner_l) — الحصة 3 من 10 — 2027-03-10',
+    );
+    expect(renderPd012CardBody('discipline_warning', { ...base, lessonNumber: 3, lessonTotal: 10, step: 1 }, 'en')).toContain('Lesson 3 of 10');
+  });
+  it('is unchanged when there is no lesson number', () => {
+    expect(renderPd012CardBody('discipline_warning', { ...base, step: 1 }, 'ar')).not.toContain('الحصة 3');
+  });
+});

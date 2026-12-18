@@ -1050,6 +1050,8 @@ button.sc-heat--off { cursor: pointer; }
 .sc-pwg__lesson .sc-lesson__marks { display: inline-flex; }
 .sc-pwg__lesson .sc-lesson__line { gap: 2px; }
 .sc-pwg__lesson .sc-lesson__time { font-size: 12px; }
+.sc-pwg__lesson .sc-lesson__teacher { display: flex; min-inline-size: 0; font-size: 11px; line-height: 1.3; white-space: nowrap; opacity: 0.85; }
+.sc-pwg__lesson .sc-lesson__teacher bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .sc-pwg__lesson.sc-lesson--half { flex-direction: column; }
 /* A one-column box has no room for marks beside the time: they sit in its corner and the name leaves them room. */
 @container (max-width: 62px) {

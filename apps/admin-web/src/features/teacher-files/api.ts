@@ -183,6 +183,8 @@ export interface NewTeacher {
   email: string
   phone?: string
   joinedOn?: string
+  /** Owner 2026-12-17: optional, YYYY-MM-DD. */
+  birthDate?: string
   /** PD-43 §3.4: add even though an active teacher has the same name (after COMM.TEACHER_SIMILAR_NAME). */
   confirmSimilarName?: boolean
 }

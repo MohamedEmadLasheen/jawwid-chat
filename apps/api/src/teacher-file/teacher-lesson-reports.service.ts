@@ -120,7 +120,7 @@ export class TeacherLessonReportsService {
     const [counts] = await this.prisma.$queryRaw<Array<{ month: string; on_time: number; late: number; pending: number; missing: number }>>`
       ${classified}
       SELECT (SELECT month FROM w) AS month,
-             -- PD-78: a merged lesson is two lessons, so its one report counts twice.
+             -- PD-79: a merged lesson is two lessons, so its one report counts twice.
              coalesce(sum(weight) FILTER (WHERE status = 'on_time'), 0)::int AS on_time,
              coalesce(sum(weight) FILTER (WHERE status = 'late'), 0)::int AS late,
              coalesce(sum(weight) FILTER (WHERE status = 'pending'), 0)::int AS pending,
@@ -185,7 +185,7 @@ export class TeacherLessonReportsService {
       endsAt: r.ends_at.toISOString(),
       day: r.day,
       weight: r.weight,
-      // PD-78: the label every view of a merged or extended lesson's report carries.
+      // PD-79: the label every view of a merged or extended lesson's report carries.
       ...(marker ? { lengthMarker: marker } : {}),
       status: r.status,
     };
@@ -207,7 +207,7 @@ export class TeacherLessonReportsService {
       /** The lesson's day in the academy's zone: the Schedule's day view opens on it. */
       day: r.day,
       weight: r.weight,
-      // PD-78: the label every view of a merged or extended lesson's report carries.
+      // PD-79: the label every view of a merged or extended lesson's report carries.
       ...(marker ? { lengthMarker: marker } : {}),
       status: r.status,
       anotherFamily: false as const,

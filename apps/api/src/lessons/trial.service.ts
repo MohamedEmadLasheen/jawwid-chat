@@ -12,7 +12,7 @@ import { ConversationService, isUuid } from '../communication/conversations/conv
 import { LessonService, cancelReminders, dateField, invalid, stateError, textField } from './lesson.service';
 import { SchedulingService } from './scheduling.service';
 import { TrialGroupService } from './trial-group.service';
-import { academyToday, assertTrialTimeFree, trialDays } from './trial-times';
+import { academyToday, checkTrialTime, teacherBusyFields, trialDays } from './trial-times';
 import { NewStudentsService } from '../new-students/new-students.service';
 import { bookingLocationOf, parseBookingLocation, recordBookingLocation } from '../new-students/booking-location';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
@@ -212,9 +212,10 @@ export class TrialService {
         });
       }
     }
+    let busy = false;
     const trial = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await assertTrialTimeFree(tx, teacher.id, startsAt, duration);
+        busy = (await checkTrialTime(tx, teacher.id, startsAt, duration)).busy;
         const prospect = existing ?? (await this.recordParty(tx, actor, students as BookingStudent[]));
         await recordBookingLocation(tx, { prospectId: prospect.id, organizationId: prospect.organizationId, location, by: actor.actorId });
         const created = await this.lessons.writer.create(tx, 'trial', {
@@ -237,7 +238,7 @@ export class TrialService {
         return created;
       }),
     );
-    return this.dto(trial);
+    return { ...this.dto(trial), ...teacherBusyFields(busy) };
   }
 
   /**
@@ -400,11 +401,12 @@ export class TrialService {
     }
     const previousWhen = await this.groups.when(trial.startsAt, 'ar');
 
+    let busy = false;
     const moved = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
         await this.lessons.writer.update(tx, 'trial', trial.id, { outcome: LessonOutcome.RESCHEDULED, outcomeNote: 'trial moved', outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: new Date() });
         await cancelReminders(tx, trial.id);
-        await assertTrialTimeFree(tx, teacher.id, startsAt, duration);
+        busy = (await checkTrialTime(tx, teacher.id, startsAt, duration)).busy;
         const created = await this.lessons.writer.create(tx, 'trial', {
           organizationId: trial.organizationId,
           kind: LessonKind.TRIAL,
@@ -432,7 +434,7 @@ export class TrialService {
         return created;
       }),
     );
-    return this.dto(moved, standing);
+    return { ...this.dto(moved, standing), ...teacherBusyFields(busy) };
   }
 
   /** Jawwid cancels a trial before it happens (or one nobody held). Reason required. A teacher never cancels or apologises for one. */

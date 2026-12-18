@@ -31,7 +31,7 @@ describe('what an old time card says now', () => {
     expect(lessonNowText(now(SHOWN, 'missed'), SHOWN, 'ar')).toBe('لم تُعقد هذه الحصة')
   })
 
-  it('PD-78: a merged-away lesson says it merged, not that it was cancelled', () => {
+  it('PD-79: a merged-away lesson says it merged, not that it was cancelled', () => {
     expect(lessonNowText(now(SHOWN, 'merged'), SHOWN, 'ar')).toBe('اندمجت مع الحصة السابقة')
     expect(lessonNowText(now(SHOWN, 'merged'), SHOWN, 'en')).toBe('Merged into the previous lesson')
   })

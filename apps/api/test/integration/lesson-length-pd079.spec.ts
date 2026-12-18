@@ -1,5 +1,5 @@
 /**
- * PD-78 -- "تغيير مدة الحصة": merge a lesson with the student's next one, or extend its minutes; undo; permissions.
+ * PD-79 -- "تغيير مدة الحصة": merge a lesson with the student's next one, or extend its minutes; undo; permissions.
  *
  * One held lesson A (30 min, report written, 1st of a package of 8) and three upcoming lessons B, C, D of the same student.
  *   merge A+B   A weighs 2: balance 7 -> 6, the paid minutes and the statistics follow, B leaves the schedule (no absence, no
@@ -96,7 +96,7 @@ beforeAll(async () => {
 
   orgId = randomUUID();
   await g.prisma.$executeRawUnsafe(
-    `insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, '${SLUG}${orgId.slice(0, 8)}', 'PD-78 QA academy')`,
+    `insert into chat.organization (id, slug, display_name) values ('${orgId}'::uuid, '${SLUG}${orgId.slice(0, 8)}', 'PD-79 QA academy')`,
   );
   await g.prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`);

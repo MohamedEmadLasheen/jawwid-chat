@@ -149,8 +149,8 @@ describe('Admin Portal registry and navigation', () => {
     // PD-41: plus Certificates under People; PD-48: Lesson audio under More;
     // PD-52: the teacher-records page (Grants & testimonials are its tabs now), under People.
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
-    // Plus Team (the staff directory) under People. PD-74: plus Occasions under People.
-    expect(within(nav).getAllByRole('link')).toHaveLength(28)
+    // Plus Team (the staff directory) under People. PD-74: Occasions had an entry under People; it is gone (owner 2026-12-17).
+    expect(within(nav).getAllByRole('link')).toHaveLength(27)
     // Reports (the moderation queue) is a tab of Attendance & complaints, and Statistics a tab of Teachers: no entry of their own.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length
     expect(within(nav).getAllByText('In development')).toHaveLength(inDevelopment)

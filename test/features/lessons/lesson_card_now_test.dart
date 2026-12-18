@@ -84,7 +84,7 @@ void main() {
     expect(find.text(l10n.cardNowCancelled), findsOneWidget);
   });
 
-  testWidgets('PD-78: a lesson merged into the one before it says so, not "cancelled"', (tester) async {
+  testWidgets('PD-79: a lesson merged into the one before it says so, not "cancelled"', (tester) async {
     final l10n = await L10n.delegate.load(const Locale('ar'));
     await tester.pumpWidget(app(moved(), _Now({'l2': now(shown, LessonNowStatus.merged)}), locale: const Locale('ar')));
     await tester.pumpAndSettle();

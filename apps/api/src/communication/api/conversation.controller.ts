@@ -294,6 +294,9 @@ export class ConversationController {
         : this.avatars && conversation.type !== 'direct'
           ? { viewerMayChangePhoto: false }
           : {}),
+      ...(conversation.type === 'family_group' && actor.kind === 'staff'
+        ? { viewerMayRename: await this.conversations.mayRenameFamilyGroup(actor, conversation) }
+        : {}),
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
       speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
@@ -425,8 +428,8 @@ export class ConversationController {
   @Requires('chat.use')
   @RequiresLegal()
   @Patch(':id/title')
-  async renameStaffGroup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { title?: unknown }) {
-    await this.conversations.renameStaffGroup(id, actorId, body?.title);
+  async renameGroup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { title?: unknown }) {
+    await this.conversations.renameGroup(id, actorId, body?.title);
     return { ok: true };
   }
 

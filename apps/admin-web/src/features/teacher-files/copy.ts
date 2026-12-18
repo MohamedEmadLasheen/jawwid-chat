@@ -283,7 +283,6 @@ export const T = {
     ar: 'يدخل المعلم بهذا العنوان، ويُرسل إليه رمز الدخول الأول.',
   },
   phoneOptional: { en: 'Phone (optional)', ar: 'الهاتف (اختياري)' },
-  joinedOnOptional: { en: 'Joining date (optional)', ar: 'تاريخ الانضمام (اختياري)' },
   me: { en: 'Me', ar: 'أنا' },
   add: { en: 'Add', ar: 'إضافة' },
   adding: { en: 'Adding…', ar: 'جارٍ الإضافة…' },

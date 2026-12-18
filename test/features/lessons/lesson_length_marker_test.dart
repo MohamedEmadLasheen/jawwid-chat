@@ -11,7 +11,7 @@ import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/lesson.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
 
-/// PD-78: a merged or extended lesson says so at the top of its report card, in the reader's language; a normal lesson
+/// PD-79: a merged or extended lesson says so at the top of its report card, in the reader's language; a normal lesson
 /// shows nothing extra. The server writes the words (both languages) into the card's payload.
 void main() {
   Widget app(MessageCard card, {Locale locale = const Locale('ar')}) {

@@ -1,5 +1,5 @@
 /**
- * PD-78: the small label a lesson report carries when its lesson was merged with the next one or its length was changed.
+ * PD-79: the small label a lesson report carries when its lesson was merged with the next one or its length was changed.
  * Pure: the same words on the report form, the saved report, the supervisor's view and the parent's view.
  *
  *   merged    "حصة مدموجة: الحصة 5 و6 من 20"   (weight 2: the lesson is two package lessons)

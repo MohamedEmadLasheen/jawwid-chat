@@ -59,7 +59,7 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
       );
     }
     case CardKind.LESSON_LENGTH_CHANGED: {
-      // PD-78: what a supervisor did to the lesson's length. No reason text: the family reads what changed, not why.
+      // PD-79: what a supervisor did to the lesson's length. No reason text: the family reads what changed, not why.
       const action = String(p.action ?? '');
       const minutes = Number(p.minutes ?? 0);
       const previous = Number(p.previousMinutes ?? 0);
@@ -306,7 +306,7 @@ function reportBody(p: Record<string, unknown>, ar: boolean, title: string | nul
   const performance = typeof p.rating === 'number' ? performanceLabel(p.rating, ar) : null;
   return [
     title,
-    // PD-78: a merged or extended lesson says so at the top of its report.
+    // PD-79: a merged or extended lesson says so at the top of its report.
     markerLine(p, ar),
     // PD-30: "2 of 24" when the report kept its subscription's lessons.
     line(

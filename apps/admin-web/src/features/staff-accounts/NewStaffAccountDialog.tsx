@@ -12,6 +12,8 @@ import { RISK, SA, TIER, describeError, pageLabel, useCopy } from './copy'
 import { useAccessRoles, useCreateStaffAccount, usePermissionCatalogue } from './hooks'
 import { StaffCodeSheet } from './StaffCodeSheet'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { OccasionDatesFields, NO_DATES, datesBody, datesErrors, type OccasionDatesValue } from '@/features/occasions/OccasionDatesFields'
+import { useText } from '@/features/admin/copy'
 
 const CREATABLE: CreatableTier[] = ['specialist', 'admin', 'coverage', 'manager']
 /** A department manager adds specialists and supervisors of their own department, never a manager (owner 2026-12-02). */
@@ -46,6 +48,9 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [form, setForm] = useState({ name: '', email: '' })
+  // Owner 2026-12-17: optional birth and joining dates, on every kind of person.
+  const [dates, setDates] = useState<OccasionDatesValue>(NO_DATES)
+  const txText = useText()
   const [tier, setTier] = useState<CreatableTier>('specialist')
   const [position, setPosition] = useState<'supervisor' | 'backup_supervisor'>('supervisor')
   const positionId = useId()
@@ -81,6 +86,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
     if (step === 1) {
       setTouched(true)
       if (identityMissing) return
+      if (Object.keys(datesErrors(dates, txText)).length > 0) return
       setStep(2)
     } else if (step === 2 && !placementBlocked) {
       setStep(3)
@@ -98,6 +104,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
         ...(supervisorTier && effectiveDepartment ? { position } : {}),
         roleIds: chosen,
         reason: reason.trim(),
+        ...datesBody(dates),
       },
       { onSuccess: setCreated },
     )
@@ -140,6 +147,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
             error={touched && !form.email.trim() ? tx(SA.required) : null}
           />
           <p className="field__hint">{tx(SA.signInHint)}</p>
+          <OccasionDatesFields value={dates} onChange={setDates} errors={touched ? datesErrors(dates, txText) : undefined} idPrefix="staff" />
         </>
       )}
 

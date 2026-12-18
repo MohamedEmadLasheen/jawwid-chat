@@ -146,6 +146,8 @@ export interface ChatConversation {
   avatarUrl?: string | null
   /** PD-71, detail route, groups: this viewer may set or remove the group's own photo (the API decides again on every write). */
   viewerMayChangePhoto?: boolean
+  /** A family group, for staff: this viewer manages it and may rename it (the server decides again on save). */
+  viewerMayRename?: boolean
   /** PD-71: with `viewerMayChangePhoto`, the group has a photo of its OWN (so Remove means something). */
   hasOwnPhoto?: boolean
   /** The viewer's OWN private labels on this chat (staff only). */

@@ -322,8 +322,11 @@ describe('the Parent Profile', () => {
     expect(screen.queryByRole('button', { name: 'Edit contact information' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit the note' })).not.toBeInTheDocument()
     expect(screen.queryByText('Choose a photo')).not.toBeInTheDocument()
-    // The photo and the edits also live in the file's menu: with none of them offered, there is no menu.
-    expect(screen.queryByRole('button', { name: 'More actions: Parent Alpha' })).not.toBeInTheDocument()
+    // The photo and the edits also live in the file's menu: with none of them offered, only the managers' birth and
+    // joining dates are left in it (owner 2026-12-17).
+    await userEvent.click(screen.getByRole('button', { name: 'More actions: Parent Alpha' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Birth and joining dates'])
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('tab', { name: 'Money' }))
     expect(await screen.findByRole('button', { name: 'Add instalments' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Record payment' }).length).toBeGreaterThan(0)

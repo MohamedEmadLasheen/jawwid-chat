@@ -21,7 +21,7 @@ function whenOf(iso: string, locale: string): string {
 const MERGE_REFUSAL = { no_next_lesson: P.lengthMergeNone, next_outside_package: P.lengthMergeOutside, next_has_request: P.lengthMergeRequest } as const
 
 /**
- * PD-78: "تغيير مدة الحصة" -- a supervisor merges the lesson with the student's next one, or extends its minutes. Two options,
+ * PD-79: "تغيير مدة الحصة" -- a supervisor merges the lesson with the student's next one, or extends its minutes. Two options,
  * each with ONE line saying exactly what happens. The server decides what is allowed (who, which lessons, the package, the
  * teacher's free time); this dialog only shows its answer and sends the choice. Payment is not touched here.
  */
@@ -138,7 +138,7 @@ export function LengthDialog({
   )
 }
 
-/** PD-78: undo the change in force on a lesson (restore the removed lesson / the original length), after one confirmation. */
+/** PD-79: undo the change in force on a lesson (restore the removed lesson / the original length), after one confirmation. */
 export function UndoLengthDialog({
   conversationId, learnerName, lesson, onClose,
 }: { conversationId: string; learnerName: string; lesson: PanelLesson; onClose: () => void }) {

@@ -1,5 +1,5 @@
 /**
- * PD-78: the label a lesson report carries when its lesson was merged or extended, the card texts, and who may change a length.
+ * PD-79: the label a lesson report carries when its lesson was merged or extended, the card texts, and who may change a length.
  * Pure: no database.
  */
 import { AuthorizationService } from '@platform/authorization.service';

@@ -98,8 +98,12 @@ describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, onTheDay.id, { reason: 'medical appointment' });
     const makeup = await lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: onTheDay.id });
     expect(new Date(makeup.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN);
-    expect((await refusal(lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN))))).code).toBe('COMM.LESSON_TEACHER_BUSY');
-    expect(await lessonsOf(s.learnerId)).toHaveLength(2);
+    expect(makeup).toMatchObject({ teacherBusy: false, teacherBusyNote: null });
+    // Owner, 2026-12-17: only two REGULAR lessons clash. A regular lesson over the make-up is saved too (a one-off at the
+    // make-up's time: the teacher has another lesson then, which a make-up never refuses and never is refused by).
+    const over = await lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN)));
+    expect(new Date(over.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN);
+    expect(await lessonsOf(s.learnerId)).toHaveLength(3);
   });
 });
 

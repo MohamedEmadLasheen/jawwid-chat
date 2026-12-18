@@ -90,11 +90,15 @@ describe('who may do what (PD-15)', () => {
   const teacher = { kind: 'teacher', actorId: 't', organizationId: 'o', isActive: true } as never;
   const parent = { kind: 'contact', actorId: 'c', organizationId: 'o', isActive: true, familyId: 'f', canMessage: true } as never;
   it.each([
-    ['late_excuse', staff, 'supervisor', true], ['late_excuse', parent, 'family', false], ['late_excuse', teacher, 'teacher', false],
+    // 2026-12-17: no excuse after the start for anyone.
+    ['late_excuse', staff, 'supervisor', false], ['late_excuse', staff, 'manager', false], ['late_excuse', parent, 'family', false], ['late_excuse', teacher, 'teacher', false],
+    // 2026-12-17: excuses and make-up booking are supervision's only (a backup supervisor is `supervisor` standing).
+    ['book_makeup', parent, 'family', false], ['book_makeup', staff, 'supervisor', true], ['book_makeup', staff, 'manager', true],
+    ['apology', parent, 'family', false], ['apology', teacher, 'teacher', false], ['teacher_apology', teacher, 'teacher', false], ['teacher_apology', parent, 'family', false], ['teacher_apology', staff, 'supervisor', true],
     ['correct_outcome', staff, 'supervisor', true], ['correct_outcome', staff, 'manager', true], ['correct_outcome', teacher, 'teacher', false],
     ['edit_report', teacher, 'teacher', true], ['edit_report', parent, 'family', false],
     ['delete_report', teacher, 'teacher', false], ['delete_report', staff, 'supervisor', true],
-    ['book_makeup', teacher, 'teacher', true], ['apology', staff, 'supervisor', true], ['report', staff, 'supervisor', false],
+    ['book_makeup', teacher, 'teacher', false], ['apology', staff, 'supervisor', true], ['report', staff, 'supervisor', false],
   ] as const)('%s by %s standing %s -> %s', (act, actor, standing, allowed) => {
     expect(authz.canRecordLessonAct(actor, standing, act).allowed).toBe(allowed);
   });
@@ -102,12 +106,14 @@ describe('who may do what (PD-15)', () => {
 
 describe('availableActs', () => {
   const now = new Date('2026-10-21T10:00:00Z');
-  it('offers the supervisor\'s late excuse after the start, also over a waiting family late apology', () => {
+  it('never offers an excuse after the start (owner, 2026-12-17), whatever the state of the lesson', () => {
     const lesson = { outcome: null, startsAt: new Date('2026-10-21T09:00:00Z') };
-    expect(availableActs({ ...lesson, rulings: [] }, now)).toContain('late_excuse');
-    expect(availableActs({ ...lesson, rulings: [{ kind: 'late_apology', decision: null }] }, now)).toContain('late_excuse');
-    expect(availableActs({ ...lesson, rulings: [{ kind: 'late_apology', decision: 'excused' }] }, now)).not.toContain('late_excuse');
-    expect(availableActs({ outcome: 'held', startsAt: lesson.startsAt, rulings: [] }, now)).not.toContain('late_excuse');
+    expect(availableActs({ ...lesson, rulings: [] }, now)).not.toContain('late_excuse');
+    expect(availableActs({ ...lesson, rulings: [{ kind: 'late_apology', decision: null }] }, now)).not.toContain('late_excuse');
+    expect(availableActs({ outcome: 'student_no_show', startsAt: lesson.startsAt, rulings: [] }, now)).not.toContain('late_excuse');
+  });
+  it('still offers the excuse before the start', () => {
+    expect(availableActs({ outcome: null, startsAt: new Date('2026-10-21T11:00:00Z'), rulings: [] }, now)).toContain('apology');
   });
 });
 

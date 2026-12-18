@@ -1,4 +1,4 @@
--- PD-78 Change a lesson's length: merge it with the next one, or extend it.
+-- PD-79 Change a lesson's length: merge it with the next one, or extend it.
 --
 --   * chat.lesson.weight (1 or 2): how many package lessons the lesson is. A merged lesson is 2. It is the ONE multiplier:
 --     the balance (chat.learner_lessons_used), the statistics (chat.teacher_lesson_stats) and the report count
@@ -46,7 +46,7 @@ create table chat.lesson_length_change (
 );
 
 comment on table chat.lesson_length_change is
-  'PD-78: a supervisor''s merge or extension of one lesson. Honoured by chat.guard_lesson only in the transaction that wrote it (or undid it).';
+  'PD-79: a supervisor''s merge or extension of one lesson. Honoured by chat.guard_lesson only in the transaction that wrote it (or undid it).';
 
 create unique index lesson_length_change_one_live on chat.lesson_length_change (lesson_id) where undone_at is null;
 create unique index lesson_length_change_one_merge_live on chat.lesson_length_change (merged_lesson_id) where undone_at is null and merged_lesson_id is not null;
@@ -115,7 +115,7 @@ revoke all on chat.lesson_length_change from public, anon, authenticated, chat_a
 revoke all on function chat.guard_lesson_length_change() from public;
 
 -- ---------------------------------------------------------------------------
--- The lesson guard: as 20261026110000, plus the length-change authority (see the PD-78 blocks).
+-- The lesson guard: as 20261026110000, plus the length-change authority (see the PD-79 blocks).
 -- ---------------------------------------------------------------------------
 create or replace function chat.guard_lesson()
 returns trigger
@@ -232,7 +232,7 @@ begin
     raise exception 'a lesson''s identity never changes' using errcode = 'check_violation';
   end if;
 
-  -- PD-78: a supervisor's length change (chat.lesson_length_change, written in THIS transaction) is the one lawful reason to
+  -- PD-79: a supervisor's length change (chat.lesson_length_change, written in THIS transaction) is the one lawful reason to
   -- change a lesson's end, its weight or its original length -- even after it was closed -- and to put a merged-away lesson back.
   select exists (
     select 1 from chat.lesson_length_change c
@@ -255,7 +255,7 @@ begin
     raise exception 'a closed lesson cannot be moved' using errcode = 'check_violation';
   end if;
 
-  -- PD-78: undoing a merge puts the lesson it removed back on the schedule (rescheduled -> open), nothing else.
+  -- PD-79: undoing a merge puts the lesson it removed back on the schedule (rescheduled -> open), nothing else.
   if v_unmerge and old.outcome = 'rescheduled' and new.outcome is null then
     new.outcome_note := null;
     new.outcome_by_kind := null;
@@ -369,7 +369,7 @@ begin
        and (x.outcome is null
             or x.outcome not in ('suspended', 'rescheduled')
             or (x.outcome = 'rescheduled' and exists (select 1 from chat.lesson y where y.moved_from = x.id))
-            -- PD-78: merged into the lesson before it: not created again.
+            -- PD-79: merged into the lesson before it: not created again.
             or (x.outcome = 'rescheduled' and exists (
                   select 1 from chat.lesson_length_change c where c.merged_lesson_id = x.id and c.undone_at is null)))) then
     return null;
@@ -464,7 +464,7 @@ create table chat.lesson_length_rule (
   constraint lesson_length_rule_end_is_whole check ((ended_at is null) = (ended_reason is null))
 );
 comment on table chat.lesson_length_rule is
-  'PD-78: the length the package''s still-to-come lessons get ("all remaining lessons"); used up, undone or replaced by a newer rule.';
+  'PD-79: the length the package''s still-to-come lessons get ("all remaining lessons"); used up, undone or replaced by a newer rule.';
 create unique index lesson_length_rule_one_live on chat.lesson_length_rule (learner_id) where ended_at is null;
 create unique index lesson_length_rule_batch_idx on chat.lesson_length_rule (batch_id);
 alter table chat.lesson_length_rule enable row level security;
@@ -583,7 +583,7 @@ as $$
     ('work_task_event', 'actor_id'), ('work_task_event', 'from_assignee'), ('work_task_event', 'to_assignee'),
     ('work_task_package_episode', 'subscription_id'),
     ('money_in_posting', 'ref_id'),
-    -- PD-78: a batch groups the rows of one length change; it names no account or person.
+    -- PD-79: a batch groups the rows of one length change; it names no account or person.
     ('lesson_length_change', 'batch_id'), ('lesson_length_rule', 'batch_id')
   ) v (child, col)
 $$;

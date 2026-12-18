@@ -247,8 +247,10 @@ describe('an admin\'s own profile', () => {
     await screen.findByRole('heading', { name: 'Personal profile' })
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Choose a photo')).not.toBeInTheDocument()
-    // The photo lives in the file's menu: with nothing offered, there is no menu.
-    expect(screen.queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
+    // The photo lives in the file's menu: with nothing offered, only the birth and joining dates (managers) are left.
+    await userEvent.click(screen.getByRole('button', { name: /More actions/ }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Birth and joining dates'])
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
     expect(calls('GET', /\/staff-profiles\/organization/)).toHaveLength(0)
   })
@@ -425,8 +427,10 @@ describe('a manager', () => {
     expect(screen.getByRole('tablist', { name: 'Staff profile' })).toBeInTheDocument()
     expect(screen.getByText('Changes to Admin A’s profile are recorded with your name.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Choose a photo')).not.toBeInTheDocument()
-    // The photo and the reporting line live in the file's menu: with neither offered, there is no menu.
-    expect(screen.queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
+    // The photo and the reporting line live in the file's menu: with neither offered, only the birth and joining dates are left.
+    await userEvent.click(screen.getByRole('button', { name: /More actions/ }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Birth and joining dates'])
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('button', { name: 'Change reporting manager' })).not.toBeInTheDocument()
     // The audit records are on the Activity tab.
     await openTab('Activity')

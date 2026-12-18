@@ -8,7 +8,7 @@ import { LessonPanel } from './LessonPanel'
 import type { LengthOptions, PanelChild, PanelLesson, PanelResponse } from './api'
 
 /**
- * PD-78: "تغيير مدة الحصة" in the supervisor's lesson panel. The server decides who may, which lessons, and what each option does;
+ * PD-79: "تغيير مدة الحصة" in the supervisor's lesson panel. The server decides who may, which lessons, and what each option does;
  * these tests check that the screen shows its answer, the two options each carry their one line, the right body is sent, the
  * marker shows on a merged / extended lesson, and the undo is offered only where the server says so.
  */

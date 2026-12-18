@@ -12,6 +12,7 @@ import { ActorKind } from '../communication/contracts/vocab';
 import { LessonService } from '../lessons/lesson.service';
 import { SchedulingService } from '../lessons/scheduling.service';
 import { recordSignInEmail, seedFromEnrolment } from '../parent-profile/parent-record.service';
+import { occasionDatesOf, writeOccasionDates } from '../occasions/occasion-dates';
 import { contactKeyHash } from './contact-key';
 import { courseNamed, minuteOf } from './enrolment.service';
 import {
@@ -177,6 +178,11 @@ export class FamilyIntakeService {
         await tx.$executeRaw`SELECT chat.transfer_ownership(${familyId}::uuid, ${owner.onBehalfOf}::uuid,
           'entered by their manager on their behalf (PD-42)', ${s.actor.actorId}::uuid)`;
       }
+      // Owner 2026-12-17: the parent's optional birthday and joining day.
+      await writeOccasionDates(tx, {
+        organizationId: s.org, kind: 'contact', id: contact.id, actorId: s.actor.actorId, reason: 'entered by hand (PD-42)',
+        dates: occasionDatesOf(input.parent),
+      });
       const learners = await this.createChildren(tx, s, familyId, owner.supervisorId, input.children);
       await tx.studentEnrolment.create({
         data: {
@@ -923,6 +929,13 @@ export class FamilyIntakeService {
             ...(child.age !== null && !child.birthDate ? { statedAge: child.age, statedAgeOn: todayUtc() } : {}),
             updatedBy: s.actor.actorId,
           },
+        });
+      }
+      // Owner 2026-12-17: the child's optional joining day (the birth date above lives in the enrolment).
+      if (child.joinedOn) {
+        await writeOccasionDates(tx, {
+          organizationId: s.org, kind: 'learner', id, actorId: s.actor.actorId, reason: 'entered by hand (PD-42)',
+          dates: { joinedOn: child.joinedOn },
         });
       }
       out.push({ id, child });

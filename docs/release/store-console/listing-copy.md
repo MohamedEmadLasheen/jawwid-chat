@@ -118,7 +118,7 @@ Payments
 
 Privacy and safety
 • Lock the app with Face ID, fingerprint or the device passcode.
-• Names stay hidden in lock-screen notifications unless you turn them on.
+• Notifications show names and details by default; you can turn them off in Settings.
 • Report a message or a person, and block a person.
 • Delete your account from Settings at any time.
 
@@ -144,7 +144,7 @@ Support: {{SUPPORT_URL}}
 | Materials and activities | `lib/features/materials/` |
 | Card on Stripe's page, bank transfer with receipt, invoices | `lib/core/data/http/http_billing_repository.dart:31-93`; `lib/features/billing/presentation/my_payments_screen.dart:323-330`. **Card appears only if live Stripe keys are configured** (launch item LR-34). If the owner launches without them, delete "by card on Stripe's secure page" from both languages. |
 | App lock | `ios/Runner/Info.plist:65-69`; `android/app/src/main/AndroidManifest.xml:14-17` |
-| Names hidden on the lock screen by default | `docs/legal/data-inventory-and-retention-matrix.md` §2 (APNs row: `notification.lock_screen_names_default: false`) |
+| Notification details shown by default, can be turned off | `docs/legal/data-inventory-and-retention-matrix.md` §2 (APNs row: `notification.lock_screen_names_default: true`) |
 | Report and block | PD-57: `lib/core/data/http/http_moderation_repository.dart:21`; `lib/core/data/http/http_block_repository.dart:23` |
 | Delete account in Settings | `lib/features/settings/presentation/settings_screen.dart:277-285`. **Teachers:** a teacher with students, lessons or payroll open records a deletion request instead, and the account is deleted within 30 days at the latest (`deleteAccountRequestIntro`, `lib/l10n/app_en.arb:3494`; published Account deletion 1.5) |
 | Arabic and English | `ios/Runner/Info.plist:9-13`; `lib/l10n/` |

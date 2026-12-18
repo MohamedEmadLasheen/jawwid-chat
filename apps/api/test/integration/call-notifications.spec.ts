@@ -33,6 +33,7 @@ import type {
   PushResult,
 } from "@communication/notifications/push.provider";
 import { CommErrorCode } from "@platform/errors";
+import { optEveryoneOutOfDetails } from "../support/details-opt-out";
 import {
   Scenario,
   buildGraph,
@@ -123,6 +124,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncate(g.prisma);
   s = await seed(g.prisma);
+  // Details are ON by default (owner, 2026-12-17); this spec asserts the plain call push, i.e. the opt-out's.
+  await optEveryoneOutOfDetails(g.prisma);
   g.coverage.onDutyId = s.ownerId;
   push.reset();
 });

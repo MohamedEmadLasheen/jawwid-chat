@@ -144,7 +144,7 @@ export class LessonPanelService {
     const countingReasons = await this.reasons.findMany('counting', 'supervisor', [...new Set([...decisionOf.values()].map((d) => d.reasonCode))]);
     const studentReasons = await this.reasons.findMany('absence', 'student', rows.map((r) => r.excuseCategory));
     const teacherReasons = await this.reasons.findMany('absence', 'teacher', rows.map((r) => r.excuseCategory));
-    // PD-78: the length change in force on each lesson (a merge names the lesson it removed from the list).
+    // PD-79: the length change in force on each lesson (a merge names the lesson it removed from the list).
     const liveChanges = ids.length === 0 ? [] : await this.prisma.lessonLengthChange.findMany({
       where: { lessonId: { in: ids }, undoneAt: null },
       include: { mergedLesson: { select: { id: true, startsAt: true, endsAt: true } } },
@@ -167,7 +167,7 @@ export class LessonPanelService {
         kind: r.kind,
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
-        // PD-78: package lessons this lesson is (2 when merged), its minutes, and the label a report of it carries.
+        // PD-79: package lessons this lesson is (2 when merged), its minutes, and the label a report of it carries.
         weight: r.weight,
         minutes: Math.round((r.endsAt.getTime() - r.startsAt.getTime()) / 60_000),
         originalMinutes: r.originalMinutes,
@@ -203,7 +203,7 @@ export class LessonPanelService {
           count: canAct && countable && !raw.counts,
           notCount: canAct && countable && raw.counts,
           rewrite: canAct && (r.outcome === 'held' || (r.outcome === null && r.endsAt.getTime() < now)),
-          // PD-78: "تغيير مدة الحصة" (merge / extend) and its undo. The server decides again, by the person's standing.
+          // PD-79: "تغيير مدة الحصة" (merge / extend) and its undo. The server decides again, by the person's standing.
           changeLength: canAct && (r.kind === 'regular' || r.kind === 'makeup') && (r.outcome === null || r.outcome === 'held' || r.outcome === 'student_no_show') && !changeOf.has(r.id),
           undoLength: canAct && changeOf.has(r.id),
         },

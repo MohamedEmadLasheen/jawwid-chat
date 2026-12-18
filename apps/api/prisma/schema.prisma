@@ -1492,9 +1492,9 @@ model Lesson {
   /// PD-31: the lesson that replaced this one, when it was moved.
   movedToLesson        Lesson?        @relation("LessonMove")
   remindersScheduledAt DateTime?      @map("reminders_scheduled_at") @db.Timestamptz
-  /// PD-78: how many package lessons this lesson is (2 once merged with the next). Written only with a lesson_length_change.
+  /// PD-79: how many package lessons this lesson is (2 once merged with the next). Written only with a lesson_length_change.
   weight               Int            @default(1) @db.SmallInt
-  /// PD-78: the length in minutes before an extension; null when never extended.
+  /// PD-79: the length in minutes before an extension; null when never extended.
   originalMinutes      Int?           @map("original_minutes")
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -1604,7 +1604,7 @@ model LessonCountDecision {
   @@schema("chat")
 }
 
-/// PD-78: a supervisor's merge or extension of one lesson. SQL owns the DDL and the guard; undone once.
+/// PD-79: a supervisor's merge or extension of one lesson. SQL owns the DDL and the guard; undone once.
 model LessonLengthChange {
   id                 String    @id @default(uuid()) @db.Uuid
   organizationId     String    @map("organization_id") @db.Uuid
@@ -1632,7 +1632,7 @@ model LessonLengthChange {
   @@schema("chat")
 }
 
-/// PD-78: "all remaining lessons" of a package keep their new length for the lessons the weekly job creates later.
+/// PD-79: "all remaining lessons" of a package keep their new length for the lessons the weekly job creates later.
 model LessonLengthRule {
   id             String    @id @default(uuid()) @db.Uuid
   organizationId String    @map("organization_id") @db.Uuid

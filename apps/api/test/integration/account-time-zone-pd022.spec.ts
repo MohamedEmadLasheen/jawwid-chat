@@ -215,19 +215,19 @@ describe('PD-22 reminders and quiet hours in the recipient\'s zone', () => {
     const startsAt = new Date('2026-12-10T15:00:00Z');
     await g.prisma.actorTimeZone.update({ where: { actorId: parent.id }, data: { timeZone: 'Asia/Riyadh' } });
     await g.prisma.actorTimeZone.update({ where: { actorId: teacher.id }, data: { timeZone: 'Africa/Cairo' } });
-    expect(await deliverReminder(parent.id, startsAt, 'en')).toEqual(['A lesson starts in 30 minutes, at 18:00.']);
-    expect(await deliverReminder(teacher.id, startsAt, 'en')).toEqual(['A lesson starts in 30 minutes, at 17:00.']);
+    expect(await deliverReminder(parent.id, startsAt, 'en')).toEqual(['تبدأ الحصة بعد ٣٠ دقيقة، الساعة 6:00 م.']);
+    expect(await deliverReminder(teacher.id, startsAt, 'en')).toEqual(['تبدأ الحصة بعد ٣٠ دقيقة، الساعة 5:00 م.']);
 
     // The parent flew to London since: the next reminder is in London time.
     await g.prisma.actorTimeZone.update({ where: { actorId: parent.id }, data: { timeZone: 'Europe/London' } });
-    expect(await deliverReminder(parent.id, startsAt, 'en')).toEqual(['A lesson starts in 30 minutes, at 15:00.']);
+    expect(await deliverReminder(parent.id, startsAt, 'en')).toEqual(['تبدأ الحصة بعد ٣٠ دقيقة، الساعة 3:00 م.']);
   });
 
   it('someone whose phone never reported a zone is told the academy\'s time, named', async () => {
     const other = m.families[1]!.parent.id;
     await g.prisma.deviceToken.create({ data: { organizationId: orgId, actorId: other, token: `pd22-other-${orgId}`, platform: 'ios' } });
     const body = await deliverReminder(other, new Date('2026-12-10T15:00:00Z'), 'en');
-    expect(body).toEqual(['A lesson starts in 30 minutes, at 17:00 (Cairo time).']);
+    expect(body).toEqual(['تبدأ الحصة بعد ٣٠ دقيقة، الساعة 5:00 م (بتوقيت القاهرة).']);
   });
 
   it('quiet hours are the recipient\'s own night', async () => {

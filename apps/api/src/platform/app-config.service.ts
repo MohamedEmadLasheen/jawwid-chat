@@ -105,8 +105,8 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
   'notification.message_coalesce_seconds': 60,
   /** PD-34: someone reading the chat right now gets the push this late, and not at all if they read it. */
   'notification.message_reading_grace_seconds': 20,
-  /** PD-34 (proposed; privacy-safe default): names (a child's, an amount) on the lock screen, for someone who has not chosen. */
-  'notification.lock_screen_names_default': false,
+  /** Details (a sender's or caller's name, a message's text, a child's name, a time) in notifications, for someone who has not chosen. ON since 2026-12-17 (owner); anyone may turn it off in Settings and an explicit off is kept. Privacy policy 4.12.4. */
+  'notification.lock_screen_names_default': true,
   /** PD-34: delivery rows are kept this long; Center entries this long. */
   'notification.delivery_retention_days': 90,
   'notification.item_retention_days': 365,

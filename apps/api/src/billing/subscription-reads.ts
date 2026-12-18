@@ -173,7 +173,7 @@ export function forParent(s: StaffChildSubscription): ChildSubscription {
 }
 
 /**
- * PD-78: the place of the package lesson a lesson STARTS AT -- how many package lessons were used before it (their weights),
+ * PD-79: the place of the package lesson a lesson STARTS AT -- how many package lessons were used before it (their weights),
  * and the package's size. { n: 5, m: 20 } for a lesson that is the 5th of 20. Null when the child has no package.
  */
 export async function positionAt(

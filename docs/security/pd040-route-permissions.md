@@ -189,7 +189,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/supervision-tickets` | chat.use | `supervision/supervision.controller.ts#SupervisionController.tickets` |
 | POST | `/api/v1/conversations/:id/teacher` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.transferGroup` |
 | GET | `/api/v1/conversations/:id/teacher-preview` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.groupPreview` |
-| PATCH | `/api/v1/conversations/:id/title` | chat.use | `communication/api/conversation.controller.ts#ConversationController.renameStaffGroup` |
+| PATCH | `/api/v1/conversations/:id/title` | chat.use | `communication/api/conversation.controller.ts#ConversationController.renameGroup` |
 | GET | `/api/v1/conversations/:id/trial-tickets` | chat.use | `lessons/trial.controller.ts#TrialTicketsController.tickets` |
 | POST | `/api/v1/conversations/direct` | chat.use | `communication/api/conversation.controller.ts#ConversationController.direct` |
 | GET | `/api/v1/conversations/direct-candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.directCandidates` |

@@ -38,7 +38,7 @@ export interface PanelLesson {
   reason: ReasonWords | null
   decision: { decision: 'counted' | 'not_counted'; note: string | null; decidedAt: string; reason: ReasonWords | null } | null
   apologyPosition: { ordinal: number; allowance: number | null } | null
-  /** PD-78: package lessons this lesson is (2 once merged with the next one) and its minutes; the label a report of it carries. */
+  /** PD-79: package lessons this lesson is (2 once merged with the next one) and its minutes; the label a report of it carries. */
   weight?: number
   minutes?: number
   originalMinutes?: number | null
@@ -54,7 +54,7 @@ export interface PanelLesson {
   acts: { count: boolean; notCount: boolean; rewrite: boolean; changeLength?: boolean; undoLength?: boolean }
 }
 
-/** PD-78: "حصة مدموجة: الحصة 5 و6 من 20" / "مدة الحصة: 60 دقيقة بدل 30" -- the server writes the words. */
+/** PD-79: "حصة مدموجة: الحصة 5 و6 من 20" / "مدة الحصة: 60 دقيقة بدل 30" -- the server writes the words. */
 export interface LengthMarker {
   kind: 'merged' | 'extended'
   weight: number
@@ -160,7 +160,7 @@ export const lessonPanelApi = {
     api.post<{ id: string }>(`/learners/${encodeURIComponent(learnerId)}/suspensions`, { kind: 'temporary', ...body }),
   movePause: (pauseId: string, returnOn: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/extend`, { returnOn }),
   endPause: (pauseId: string) => api.post<unknown>(`/suspensions/${encodeURIComponent(pauseId)}/end`),
-  /** PD-78: what "تغيير مدة الحصة" may do on this lesson now. */
+  /** PD-79: what "تغيير مدة الحصة" may do on this lesson now. */
   lengthOptions: (lessonId: string) => api.get<LengthOptions>(`/lessons/${encodeURIComponent(lessonId)}/length`),
   changeLength: (lessonId: string, body: LengthBody) => api.post<unknown>(`/lessons/${encodeURIComponent(lessonId)}/length`, body),
   undoLength: (lessonId: string) => api.post<unknown>(`/lessons/${encodeURIComponent(lessonId)}/length/undo`, {}),

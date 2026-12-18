@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -124,6 +124,29 @@ describe('Add family (PD-42)', () => {
       confirmOver: false,
     })
     expect(body.intakeId).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('sends the optional dates of the parent and of each child, and leaves them out when empty', async () => {
+    on('GET', /\/family-intake\/options$/, () => json(OPTIONS))
+    on('POST', /\/family-intake$/, () =>
+      json({ enrolmentId: 'e-1', familyId: 'f-1', contactId: 'p-1', learnerIds: ['k-1'], supervision: 'placed', schedules: [], replay: false }),
+    )
+    const dialog = await openForm()
+    await userEvent.type(within(dialog).getByLabelText(/Parent's full name/), 'Parent Alpha')
+    await userEvent.type(within(dialog).getByLabelText(/Phone number/), '010 0123 4567')
+    const [parentBirth, childBirth] = within(dialog).getAllByLabelText('Date of birth')
+    const [parentJoined, childJoined] = within(dialog).getAllByLabelText(/^Joining date$/)
+    fireEvent.change(parentBirth!, { target: { value: '1985-03-04' } })
+    fireEvent.change(parentJoined!, { target: { value: '2025-01-02' } })
+    await userEvent.type(within(dialog).getByLabelText(/Child's name/), 'Child One')
+    fireEvent.change(childBirth!, { target: { value: '2015-05-06' } })
+    fireEvent.change(childJoined!, { target: { value: '2025-01-03' } })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Review' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await screen.findByText('The family was entered.')
+    const body = bodyOf(calls('POST', /\/family-intake$/)[0])
+    expect(body.parent).toMatchObject({ birthDate: '1985-03-04', joinedOn: '2025-01-02' })
+    expect(body.children[0]).toMatchObject({ birthDate: '2015-05-06', joinedOn: '2025-01-03' })
   })
 
   it('the current package: remaining is computed as it is typed, and confirmed on the review', async () => {

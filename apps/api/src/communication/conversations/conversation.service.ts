@@ -1317,26 +1317,36 @@ export class ConversationService {
   }
 
   /**
-   * PD-42: children added to a family that already has its group (Add child, a
+   * PD-42: children added to a family that already has its groups (Add child, a
    * trial sibling's Assign, a child placed on the family's supervisor later)
-   * join it, with the same authority as createFamilyGroup: the children's
-   * supervisor, their backup (standing: no cover needed) or manager, the super admin.
+   * are seated by TEACHER (owner, 2026-12-17): every teacher has their own group
+   * with the family -- the parent, that teacher and the supervisor -- and a
+   * teacher never sees another teacher's child.
    *
-   * The group is the family's live family group whose children are all
-   * supervised by the new children's one supervisor (the earliest, if there
-   * were ever two). Each new child is anchored, then their active teachers who
-   * are not seated yet join (the member guard admits a teacher only of an
-   * anchored child); one system line `group.learner_added`, the audit row
-   * `family_group.learners_added`, and MEMBERSHIP_CHANGED for the teachers
-   * seated. Children already in it are skipped, so a second call adds nothing.
+   *   - a new child whose teacher already has a group with the family (that
+   *     teacher is the only teacher seated in it, and the group's children are
+   *     all supervised by the new children's one supervisor) is anchored in it;
+   *   - a new child whose teacher has none gets a NEW group, named by the
+   *     usual convention ("Teacher — Child"), with the family's messaging
+   *     parents, that teacher and the supervisor (createFamilyGroup, so the
+   *     same authority and database guards); children of one teacher share it;
+   *   - a child with no active teacher is anchored in the family's first group,
+   *     as before (nobody is seated for them).
    *
-   * Returns the group joined, or null when there is none to join (no group
-   * yet, or a child without a supervisor, or children of two supervisors).
+   * Authority is createFamilyGroup's: the children's supervisor, their backup
+   * (standing: no cover needed) or manager, the super admin. Each group joined
+   * gets one system line `group.learner_added` and the audit row
+   * `family_group.learners_added`. Children already in a live group of the
+   * family are skipped, so a second call adds nothing.
+   *
+   * Returns the first group touched (`conversationId`) and all of them
+   * (`conversationIds`), or null when there is nothing to join: the family has
+   * no group yet, or a child has no supervisor, or children of two supervisors.
    */
   async addLearnersToFamilyGroup(
     actorId: string,
     input: { familyId: string; learnerIds: readonly string[] },
-  ): Promise<{ conversationId: string; added: string[] } | null> {
+  ): Promise<{ conversationId: string; conversationIds: string[]; added: string[] } | null> {
     const actor = await this.requireActor(actorId);
     const gate = this.authz.canProvisionStudentGroup(actor);
     if (!gate.allowed) throw new CommError(gate.code, gate.reason);
@@ -1357,8 +1367,12 @@ export class ConversationService {
     if (supervision.length !== learners.length || supervisors.size !== 1) return null;
     const supervisorId = supervision[0].supervisorId;
 
-    const groups = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT c.id::text AS id
+    // The family's live groups of this supervisor, each with the teachers seated in it.
+    const groups = await this.prisma.$queryRaw<Array<{ id: string; teacher_ids: string[] }>>`
+      SELECT c.id::text AS id,
+             ARRAY(SELECT m.actor_id::text FROM chat.conversation_member m
+                    WHERE m.conversation_id = c.id AND m.actor_kind = 'teacher' AND m.left_at IS NULL
+                    ORDER BY m.actor_id) AS teacher_ids
         FROM chat.conversation c
        WHERE c.family_id = ${input.familyId}::uuid AND c.type = 'family_group' AND c.archived_at IS NULL
          AND EXISTS (SELECT 1 FROM chat.conversation_learner cl WHERE cl.conversation_id = c.id)
@@ -1366,10 +1380,8 @@ export class ConversationService {
                            FROM chat.conversation_learner cl
                            LEFT JOIN chat.learner_supervision ls ON ls.learner_id = cl.learner_id
                           WHERE cl.conversation_id = c.id AND ls.supervisor_id IS DISTINCT FROM ${supervisorId}::uuid)
-       ORDER BY c.created_at, c.id
-       LIMIT 1`;
-    const conversationId = groups[0]?.id;
-    if (!conversationId) return null;
+       ORDER BY c.created_at, c.id`;
+    if (groups.length === 0) return null;
 
     const scoped = this.authz.canProvisionStudentGroupFor(
       actor,
@@ -1377,54 +1389,83 @@ export class ConversationService {
     );
     if (!scoped.allowed) throw provisioningRefusal(scoped);
 
-    const anchored = new Set(
-      (await this.prisma.conversationLearner.findMany({ where: { conversationId, learnerId: { in: ids } }, select: { learnerId: true } }))
-        .map((r) => r.learnerId),
+    const groupIds = groups.map((g) => g.id);
+    const already = new Map(
+      (await this.prisma.conversationLearner.findMany({
+        where: { conversationId: { in: groupIds }, learnerId: { in: ids } },
+        select: { learnerId: true, conversationId: true },
+      })).map((r) => [r.learnerId, r.conversationId]),
     );
     const joining = learners
-      .filter((l) => !anchored.has(l.id))
+      .filter((l) => !already.has(l.id))
       .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-    if (joining.length === 0) return { conversationId, added: [] };
-    const seated = new Set(
-      (await this.prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { actorId: true } }))
-        .map((m) => m.actorId),
-    );
-    const teacherIds = [...new Set(joining.map((l) => l.teacherId).filter((t): t is string => !!t && !seated.has(t)))];
-    const teachers = teacherIds.length
-      ? await this.prisma.teacher.findMany({ where: { id: { in: teacherIds }, isActive: true, leftAt: null }, select: { id: true } })
-      : [];
-    const addedBy = actor.kind === ActorKind.STAFF ? actor.actorId : null;
+    if (joining.length === 0) {
+      return { conversationId: already.get(ids[0]) ?? groups[0].id, conversationIds: [...new Set(already.values())], added: [] };
+    }
 
-    await this.prisma.$transaction(async (tx) => {
-      await this.assertActorLive(tx, actor);
-      await tx.conversationLearner.createMany({
-        data: joining.map((l) => ({ conversationId, learnerId: l.id, organizationId: l.organizationId, addedBy })),
-      });
-      if (teachers.length > 0) {
-        await tx.conversationMember.createMany({
-          data: teachers.map((t) => ({
-            conversationId, actorId: t.id, actorKind: ActorKind.TEACHER, memberRole: MemberRole.TEACHER, addedBy,
-          })),
-        });
+    const teacherIds = [...new Set(joining.map((l) => l.teacherId).filter((t): t is string => !!t))];
+    const active = new Set(
+      (teacherIds.length
+        ? await this.prisma.teacher.findMany({ where: { id: { in: teacherIds }, isActive: true, leftAt: null }, select: { id: true } })
+        : []
+      ).map((t) => t.id),
+    );
+    // Which group each child goes to: their teacher's own, else a new one (key 'new:<teacher>'), else the first group.
+    const plan = new Map<string, typeof joining>();
+    for (const l of joining) {
+      let key: string;
+      if (!l.teacherId || !active.has(l.teacherId)) key = groups[0].id;
+      else {
+        const own = groups.find((g) => g.teacher_ids.length === 1 && g.teacher_ids[0] === l.teacherId);
+        key = own ? own.id : `new:${l.teacherId}`;
       }
-      await this.systemMessage(tx, conversationId, 'group.learner_added', { learner: joining.map((l) => l.name).join(', ') });
-      await this.audit.audit(tx, {
-        actorId: addedBy,
-        action: 'family_group.learners_added',
-        entity: 'conversation',
-        entityId: conversationId,
-        after: { learnerIds: joining.map((l) => l.id), supervisorId, teacherIds: teachers.map((t) => t.id) },
-        reason: 'children added to the family (PD-42)',
-      });
-      if (teachers.length > 0) {
-        await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
-          conversationId, added: teachers.map((t) => t.id), removed: [],
+      plan.set(key, [...(plan.get(key) ?? []), l]);
+    }
+
+    // The parents are the ones already in the family's groups (still messaging), else every messaging parent.
+    let contactIds: string[] | null = null;
+    const touched: string[] = [];
+    const addedBy = actor.kind === ActorKind.STAFF ? actor.actorId : null;
+    for (const [key, kids] of plan) {
+      if (key.startsWith('new:')) {
+        if (!contactIds) {
+          const seated = await this.prisma.conversationMember.findMany({
+            where: { conversationId: { in: groupIds }, actorKind: ActorKind.CONTACT, leftAt: null },
+            select: { actorId: true },
+          });
+          const live = await this.prisma.contact.findMany({
+            where: {
+              familyId: input.familyId, isActive: true, canMessage: true,
+              ...(seated.length ? { id: { in: [...new Set(seated.map((m) => m.actorId))] } } : {}),
+            },
+            select: { id: true },
+          });
+          contactIds = live.map((c) => c.id);
+        }
+        const created = await this.createFamilyGroup(actorId, {
+          learnerIds: kids.map((l) => l.id), contactIds, teacherIds: [key.slice(4)],
         });
+        touched.push(created.id);
+        continue;
       }
-    });
-    // A teacher who has just joined the group has the supervisor's private chat from that moment.
-    await this.ensureDirects(supervisorId, teachers.map((t) => t.id));
-    return { conversationId, added: joining.map((l) => l.id) };
+      await this.prisma.$transaction(async (tx) => {
+        await this.assertActorLive(tx, actor);
+        await tx.conversationLearner.createMany({
+          data: kids.map((l) => ({ conversationId: key, learnerId: l.id, organizationId: l.organizationId, addedBy })),
+        });
+        await this.systemMessage(tx, key, 'group.learner_added', { learner: kids.map((l) => l.name).join(', ') });
+        await this.audit.audit(tx, {
+          actorId: addedBy,
+          action: 'family_group.learners_added',
+          entity: 'conversation',
+          entityId: key,
+          after: { learnerIds: kids.map((l) => l.id), supervisorId, teacherIds: [] },
+          reason: 'children added to the family (PD-42)',
+        });
+      });
+      touched.push(key);
+    }
+    return { conversationId: touched[0], conversationIds: touched, added: joining.map((l) => l.id) };
   }
 
   /**
@@ -1917,6 +1958,57 @@ export class ConversationService {
       throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
     }
     return conv;
+  }
+
+  /**
+   * Owner, 2026-12-17: whoever manages a family group renames it -- the children's supervisor, their backup or
+   * manager, the super admin (canManageMembershipIn, the same decision as adding a member). A staff group keeps its
+   * own rule (renameStaffGroup); any other kind of conversation is not renamed here.
+   */
+  async renameGroup(conversationId: string, actorId: string, rawTitle: unknown): Promise<void> {
+    if (!UUID.test(conversationId)) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    if (conv.type === ConversationType.STAFF_GROUP) return this.renameStaffGroup(conversationId, actorId, rawTitle);
+    const actor = await this.requireActor(actorId);
+    if (conv.type !== ConversationType.FAMILY_GROUP) {
+      throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    }
+    const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+    if (title.length === 0 || title.length > 120) throw new CommError(CommErrorCode.VALIDATION, 'title: 1 to 120 characters', 400);
+    if (conv.archivedAt) throw new CommError(CommErrorCode.CONVERSATION_ARCHIVED, 'conversation is archived', 409);
+    const decision = await this.renameDecision(actor, conv);
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason, decision.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403);
+    if (title === conv.title) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.assertActorLive(tx, actor);
+      await tx.conversation.update({ where: { id: conv.id }, data: { title } });
+      await this.audit.audit(tx, {
+        actorId: actor.kind === ActorKind.STAFF ? actor.actorId : null,
+        action: 'family_group.renamed',
+        entity: 'conversation',
+        entityId: conv.id,
+        before: { title: conv.title },
+        after: { title },
+        reason: 'family group renamed',
+      });
+    });
+  }
+
+  private async renameDecision(actor: Actor, conv: Conversation) {
+    const own = await this.membershipOf(conv.id, actor.actorId);
+    return this.authz.canManageMembershipIn(actor, {
+      type: conv.type,
+      organizationId: conv.organizationId,
+      actorBasis: await this.membershipBasis(actor, conv, new Date()),
+      actorMemberRole: own && own.leftAt === null ? own.memberRole : null,
+    });
+  }
+
+  /** Whether this staff actor may rename this family group (advisory, for the Admin Web's control; the PATCH decides again). */
+  async mayRenameFamilyGroup(actor: Actor, conv: Conversation): Promise<boolean> {
+    if (conv.type !== ConversationType.FAMILY_GROUP || conv.archivedAt || actor.kind !== ActorKind.STAFF) return false;
+    return (await this.renameDecision(actor, conv)).allowed;
   }
 
   /** The group's admins and the super admin may rename the group. */

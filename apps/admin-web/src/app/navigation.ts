@@ -138,8 +138,6 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   accounts: 'people',
   'teacher-attendance': 'people',
   'teacher-grants': 'people',
-  // Birthdays and joining days: private, so the super admin and managers only (the server answers 403 otherwise).
-  occasions: 'communication',
   'money-in': 'finance',
   expenses: 'finance',
   'month-result': 'finance',
@@ -193,7 +191,6 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   moderation: '/moderation',
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
-  occasions: '/occasions',
   'money-in': '/money-in',
   expenses: '/expenses',
   'month-result': '/month-result',
@@ -228,7 +225,6 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   moderation: 'moderation',
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
-  occasions: 'grants',
   'money-in': 'payments',
   expenses: 'payments',
   'month-result': 'payments',
@@ -290,8 +286,6 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
-  // Occasions: birthdays and joining days, the super admin's and managers' (the manager's rail lists it by its area).
-  { area: 'occasions', destination: 'communication' },
   // Phase 3: Money in, on the server's word (GET /money-in/access).
   { area: 'money-in', destination: 'finance' },
   // Phase 4: Expenses, on the server's word (GET /money-out/access).

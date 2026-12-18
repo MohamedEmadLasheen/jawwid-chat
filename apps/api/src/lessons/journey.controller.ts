@@ -48,21 +48,21 @@ export class JourneyController {
     return this.counting.decide(actorId, id, body ?? {});
   }
 
-  /** PD-78: what "تغيير مدة الحصة" may do on this lesson now (supervision only; the service refuses everyone else). */
+  /** PD-79: what "تغيير مدة الحصة" may do on this lesson now (supervision only; the service refuses everyone else). */
   @Requires('lessons.manage')
   @Get('lessons/:id/length')
   lengthOptions(@ActorId() actorId: string, @Param('id') id: string) {
     return this.length.options(actorId, id);
   }
 
-  /** PD-78: merge with the student's next lesson, or extend the minutes (this lesson or all remaining in the package). */
+  /** PD-79: merge with the student's next lesson, or extend the minutes (this lesson or all remaining in the package). */
   @Requires('lessons.manage')
   @Post('lessons/:id/length')
   changeLength(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.length.change(actorId, id, body ?? {});
   }
 
-  /** PD-78: restore the removed lesson / the original length. */
+  /** PD-79: restore the removed lesson / the original length. */
   @Requires('lessons.manage')
   @Post('lessons/:id/length/undo')
   undoLength(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

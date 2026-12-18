@@ -167,38 +167,52 @@ describe('2b. a teacher\'s day off', () => {
   });
 });
 
-describe('3. the make-up a family books', () => {
-  it('is offered only after the teacher cancelled, only in real free time, and booked instantly once', async () => {
+describe('3. the make-up the supervisor books (a family and a teacher no longer do, 2026-12-17)', () => {
+  it('is offered only after the lesson is owed, to the supervisor only; booked once; a teacher\'s other lesson at that time is a note, not a refusal', async () => {
     await openAllWeek();
     const id = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(48 * HOUR), endsAt: at(48.5 * HOUR) })).id;
     // Nothing is owed yet.
-    expect(await code(scheduling.makeupSlots(s.parentId, id))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(scheduling.makeupSlots(s.ownerId, id))).toBe(CommErrorCode.LESSON_STATE);
 
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
-    const tickets = await lessons.ticketsFor(s.parentId, groupId);
+    const tickets = await lessons.ticketsFor(s.ownerId, groupId);
     expect(tickets.tickets.filter((t) => t.ticket === 'book_makeup').map((t) => t.lessonId)).toEqual([id]);
+    // A parent and a teacher get no make-up card, and the server refuses them whatever the app shows.
+    for (const who of [s.parentId, s.teacherId]) {
+      expect((await lessons.ticketsFor(who, groupId)).tickets.some((t) => t.ticket === 'book_makeup')).toBe(false);
+      expect(await code(scheduling.makeupSlots(who, id))).toBe(CommErrorCode.LESSON_DENIED);
+      expect(await code(scheduling.bookMakeup(who, id, { startsAt: at(60 * HOUR) }))).toBe(CommErrorCode.LESSON_DENIED);
+    }
+    expect(await g.prisma.lesson.count({ where: { makeupFor: id } })).toBe(0);
 
-    const offered = await scheduling.makeupSlots(s.parentId, id);
+    const offered = await scheduling.makeupSlots(s.ownerId, id);
     expect(offered.durationMinutes).toBe(30);
     expect(offered.slots.length).toBeGreaterThan(100);
-    // A time the teacher is busy is not offered: the sibling's lesson.
+    // The suggestions list only free times: the sibling's lesson is not among them...
     const busyAt = new Date(offered.slots[10]);
     await addLesson(g, lessons, tsupId, { learnerId: siblingId, startsAt: busyAt.toISOString(), endsAt: new Date(busyAt.getTime() + 30 * 60_000).toISOString() });
-    const after = await scheduling.makeupSlots(s.parentId, id);
+    const after = await scheduling.makeupSlots(s.ownerId, id);
     expect(after.slots).not.toContain(busyAt.toISOString());
-    expect(await code(scheduling.bookMakeup(s.parentId, id, { startsAt: busyAt.toISOString() }))).toBe(CommErrorCode.LESSON_STATE);
-
-    const booked = await scheduling.bookMakeup(s.parentId, id, { startsAt: after.slots[20] });
-    expect(booked.kind).toBe('makeup');
-    expect(booked.makeupFor).toBe(id);
-    const made = await g.prisma.lesson.findUniqueOrThrow({ where: { id: booked.id } });
-    expect(made.createdByKind).toBe('contact');
+    // ... yet the make-up may be saved there (the regular student is often on leave): the answer carries the note.
+    const over = await scheduling.bookMakeup(s.ownerId, id, { startsAt: busyAt.toISOString() });
+    expect(over).toMatchObject({ kind: 'makeup', makeupFor: id, teacherBusy: true, teacherBusyNote: 'المعلم عنده حصة في نفس الوقت' });
+    // A second live make-up of the same lesson is the database's other rule.
+    expect(await code(scheduling.bookMakeup(s.ownerId, id, { startsAt: after.slots[20] }))).toBe(CommErrorCode.LESSON_STATE);
+    const made = await g.prisma.lesson.findUniqueOrThrow({ where: { id: over.id } });
+    expect(made.createdByKind).toBe('staff');
     // PD-46 / CHATSCHED-001: the family first heard of the lesson itself, when it was added.
-    expect((await cards()).map((c) => c.card?.kind)).toEqual(['lesson_scheduled', 'lesson_teacher_apology', 'lesson_makeup_booked']); // 2026-12-12: the supervisor raises it directly
+    expect((await cards()).map((c) => c.card?.kind)).toEqual(expect.arrayContaining(['lesson_scheduled', 'lesson_teacher_apology', 'lesson_makeup_booked']));
 
     // Once replaced, nothing more is owed.
-    expect(await code(scheduling.bookMakeup(s.parentId, id, { startsAt: after.slots[30] }))).toBe(CommErrorCode.LESSON_STATE);
-    expect((await lessons.ticketsFor(s.parentId, groupId)).tickets.some((t) => t.ticket === 'book_makeup')).toBe(false);
+    expect((await lessons.ticketsFor(s.ownerId, groupId)).tickets.some((t) => t.ticket === 'book_makeup')).toBe(false);
+  });
+
+  it('a make-up in a free time carries no note', async () => {
+    await openAllWeek();
+    const id = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(48 * HOUR), endsAt: at(48.5 * HOUR) })).id;
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
+    const offered = await scheduling.makeupSlots(s.ownerId, id);
+    expect(await scheduling.bookMakeup(s.ownerId, id, { startsAt: offered.slots[20] })).toMatchObject({ teacherBusy: false, teacherBusyNote: null });
   });
 
   it('a day off closes nothing: a make-up is offered and recorded on it; a student apology owes a make-up too (PD-15); the database refuses a make-up nobody owed', async () => {
@@ -209,25 +223,25 @@ describe('3. the make-up a family books', () => {
       `select to_char((now() at time zone '${TZ}')::date + 3, 'YYYY-MM-DD') as d`,
     );
     await scheduling.addDayOff(tsupId, s.teacherId, { date: d, reason: 'leave' });
-    const offered = await scheduling.makeupSlots(s.parentId, id);
+    const offered = await scheduling.makeupSlots(s.ownerId, id);
     const onDayOff = await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
       `select count(*) as n from unnest($1::timestamptz[]) t where (t at time zone '${TZ}')::date = $2::date`,
       offered.slots, d,
     );
     // A day off closes nothing (owner, 2026-12-12): its times are offered like any other day's.
     expect(Number(onDayOff[0].n)).toBeGreaterThan(0);
-    // PD-15: the teacher records the time agreed with the family -- on the day off too.
+    // PD-15: the supervisor records the time agreed with the family -- on the day off too.
     const [{ t }] = await g.prisma.$queryRawUnsafe<Array<{ t: Date }>>(
       `select (($1::date + time '10:00') at time zone '${TZ}') as t`, d,
     );
-    const booked = await scheduling.bookMakeup(s.teacherId, id, { startsAt: t.toISOString() });
-    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: booked.id } })).createdByKind).toBe('teacher');
+    const booked = await scheduling.bookMakeup(s.ownerId, id, { startsAt: t.toISOString() });
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: booked.id } })).createdByKind).toBe('staff');
 
     // A family's own apology owes a make-up too, and its "+" offers it. (Not at
     // +72 h: that is the day off above, where no lesson is added -- TEACHER-API-002.)
     const apologised = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(120 * HOUR), endsAt: at(120.5 * HOUR) })).id;
     await asked(lessons, s.ownerId).apology(s.parentId, apologised, { reason: 'travel' });
-    expect((await lessons.ticketsFor(s.parentId, groupId)).tickets.some((x) => x.ticket === 'book_makeup' && x.lessonId === apologised)).toBe(true);
+    expect((await lessons.ticketsFor(s.ownerId, groupId)).tickets.some((x) => x.ticket === 'book_makeup' && x.lessonId === apologised)).toBe(true);
 
     // A lesson that owes nothing (still open) cannot be "replaced" by a family.
     const open = (await addLesson(g, lessons, tsupId, { learnerId: s.learnerId, startsAt: at(96 * HOUR), endsAt: at(96.5 * HOUR) })).id;
@@ -258,7 +272,7 @@ describe('4. the make-up follow-up', () => {
     const ruling = await g.prisma.lessonRuling.findFirstOrThrow({ where: { lessonId: id, kind: 'makeup_followup' } });
     expect(ruling.decision).toBe('family_credit');
     expect((await now0.needsAction(tsupId)).makeupsOverdue).toEqual([]);
-    expect(await code(sched0.makeupSlots(s.parentId, id))).toBe(CommErrorCode.LESSON_STATE);
+    expect(await code(sched0.makeupSlots(s.ownerId, id))).toBe(CommErrorCode.LESSON_STATE);
     const core = await g.prisma.outboxEvent.findMany({ where: { type: 'lesson.makeup_resolved' } });
     expect(core.map((e) => e.payload)).toEqual([expect.objectContaining({ lessonId: id, action: 'family_credit', durationMinutes: 30 })]);
     expect((await cards()).map((c) => c.card?.kind)).toContain('lesson_makeup_resolved');

@@ -50,7 +50,7 @@ class LessonTicket {
 
   final LessonTicketKind kind;
 
-  /// PD-78: the label a merged or extended lesson's report carries, in both languages, as the server wrote it. Null for a normal lesson.
+  /// PD-79: the label a merged or extended lesson's report carries, in both languages, as the server wrote it. Null for a normal lesson.
   final String? lengthLabelAr;
   final String? lengthLabelEn;
 
@@ -372,7 +372,7 @@ enum LessonNowStatus {
   missed,
   cancelled,
 
-  /// PD-78: a supervisor merged it into the lesson before it.
+  /// PD-79: a supervisor merged it into the lesson before it.
   merged;
 
   static LessonNowStatus? parse(Object? raw) => switch (raw) {

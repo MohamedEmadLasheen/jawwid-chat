@@ -208,7 +208,7 @@ export const CommEvent = {
    */
   LESSON_COUNTING_CHANGED: 'lesson.counting_changed',
   /**
-   * PD-78, for Core: a supervisor merged a lesson with the next one (the package loses two lessons, not one), extended its
+   * PD-79, for Core: a supervisor merged a lesson with the next one (the package loses two lessons, not one), extended its
    * minutes, or undid either. Ids, numbers and the kind only: never a name or the supervisor's free text.
    */
   LESSON_LENGTH_CHANGED: 'lesson.length_changed',
