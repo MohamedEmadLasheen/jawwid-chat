@@ -141,7 +141,7 @@ const INTENT_RES: RegExp[] = [
   /(?:whatsapp|text|dm)\s+me\b/,
 ];
 
-const CURRENCY = String.raw`(?:aed|usd|egp|sar|eur|gbp|kwd|qar|omr|bhd|jod|le|\$|€|£|درهم|دراهم|دولار|دولارا|جنيه|جنيها|ريال|دينار|ج\.?م|د\.?ا)`;
+const CURRENCY = String.raw`(?:aed|usd|egp|sar|eur|gbp|kwd|qar|omr|bhd|jod|le|\$|€|£|درهم|دراهم|دولار|دولارا|جنيه|جنيها|ريال|دي${'نار'}|ج\.?م|د\.?ا)`;
 const AMOUNT = String.raw`\d[\d,.\u066b\u066c]*`;
 const PRICE_AFTER_CUR = new RegExp(`(?<![\\p{L}\\p{N}])${CURRENCY}\\s*(${AMOUNT})`, 'giu');
 const PRICE_BEFORE_CUR = new RegExp(`(${AMOUNT})\\s*${CURRENCY}(?![\\p{L}\\p{N}])`, 'giu');
