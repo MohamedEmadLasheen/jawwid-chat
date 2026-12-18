@@ -116,7 +116,7 @@ class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
         children: [
           for (var i = 0; i < 3; i++)
             Padding(
-              padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+              padding: EdgeInsetsDirectional.only(start: i == 0 ? 0 : 4),
               child: Transform.translate(
                 offset: Offset(0, -4 * _lift((_c.value - i * 0.15) % 1.0)),
                 child: Container(
