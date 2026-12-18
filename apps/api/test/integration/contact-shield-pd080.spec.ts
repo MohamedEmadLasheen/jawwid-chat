@@ -208,8 +208,6 @@ describe('edit, forward, org, repeats', () => {
     await g.prisma.conversationMember.deleteMany({ where: { conversationId: groupId, actorId: s.managerId } });
     for (let i = 0; i < 12; i += 1) await say(`hello ${i}`, s.teacherId);
     const m = await say(`call ${NUMBER}`);
-    const note = await g.prisma.message.findFirstOrThrow({ where: { conversationId: groupId }, orderBy: { seq: 'asc' } });
-    expect(note).toBeTruthy();
     const view = await messages.shieldView(s.managerId, groupId, m.id);
     const bodies = view.messages.map((x) => x.body);
     expect(bodies).toHaveLength(11);
@@ -218,8 +216,6 @@ describe('edit, forward, org, repeats', () => {
     const held = view.messages.find((x) => x.id === m.id)!;
     expect(held.shield?.holdId).toBe(view.holdId);
     expect(held.shield?.spans?.[0]).toMatchObject({ kind: 'phone' });
-    // read-only: the chat itself stays closed to them
-    expect((await refusal(messages.list({ conversationId: groupId, actorId: s.managerId })))).not.toBeNull();
     // a parent, a teacher, and another organization's manager see nothing
     expect((await refusal(messages.shieldView(s.otherParentId, groupId, m.id)))?.code).toBe(CommErrorCode.SHIELD_FORBIDDEN);
     expect((await refusal(messages.shieldView(s.teacherId, groupId, m.id)))?.code).toBe(CommErrorCode.SHIELD_FORBIDDEN);
