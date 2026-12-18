@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -308,13 +308,29 @@ export function ChatThread({
   // above the first message after it, for this visit. Fixed once, from the
   // unread count the server gave with the conversation; never moved by reading.
   const [firstNewId, setFirstNewId] = useState<string | null | undefined>(undefined)
+  const [newCount, setNewCount] = useState(0)
+  // The newest seq the reader has seen: what the jump-to-bottom button counts from.
+  const [seenSeq, setSeenSeq] = useState<number | null>(null)
+  const [away, setAway] = useState(false)
   const unreadAtOpen = details.data?.unreadCount
   useEffect(() => {
-    if (firstNewId !== undefined || !details.data || !latest.data) return
-    const n = unreadAtOpen ?? 0
+    if (firstNewId !== undefined || !latest.data) return
+    // The conversation's own read failed: open at the newest message, as before.
+    if (details.isError) {
+      setFirstNewId(null)
+      return
+    }
+    if (!details.data) return
+    const n = Math.min(unreadAtOpen ?? 0, messages.length)
     const first = n > 0 ? messages[messages.length - n] : undefined
-    setFirstNewId(first && first.authorId !== staff?.id ? first.id : null)
-  }, [firstNewId, details.data, latest.data, messages, unreadAtOpen, staff?.id])
+    const unread = first && first.authorId !== staff?.id ? first : undefined
+    setNewCount(unread ? n : 0)
+    if (unread) {
+      const before = messages[messages.length - n - 1]
+      setSeenSeq(before?.seq != null ? Number(before.seq) : 0)
+    }
+    setFirstNewId(unread ? unread.id : null)
+  }, [firstNewId, details.data, details.isError, latest.data, messages, unreadAtOpen, staff?.id])
 
   // A pending send disappears once the server's copy (same clientMessageId) is
   // in the thread: one message, never an echo plus a copy.
@@ -323,6 +339,9 @@ export function ChatThread({
     [messages],
   )
   const shownPending = pending.filter((p) => !delivered.has(p.clientMessageId))
+
+  // Messages from others newer than what the reader has seen (the button's count).
+  const unseen = away && seenSeq !== null ? messages.filter((m) => m.seq != null && Number(m.seq) > seenSeq && m.authorId !== staff?.id).length : 0
 
   const cursor = olderCursor === undefined ? latest.data?.nextBefore ?? null : olderCursor
 
@@ -343,7 +362,7 @@ export function ChatThread({
    * is loaded (bounded), then scroll to it once it renders. The history stays
    * contiguous, so "Load older" carries on from where this stopped.
    */
-  async function reveal(messageId: string) {
+  async function reveal(messageId: string): Promise<boolean> {
     // Only the latest request acts: an older one still paging (a fast second
     // step, a new search) stops without touching the history.
     const run = ++revealRun.current
@@ -353,7 +372,7 @@ export function ChatThread({
       const fetched: ChatMessage[] = []
       for (let i = 0; next && i < 40 && !fetched.some((m) => m.id === messageId); i += 1) {
         const page = await chatApi.messages(conversationId, next)
-        if (run !== revealRun.current) return
+        if (run !== revealRun.current) return false
         fetched.push(...page.messages)
         next = page.nextBefore
       }
@@ -362,9 +381,15 @@ export function ChatThread({
         setOlderCursor(next)
       }
       // Not within reach: leave no target behind to jump to later.
-      if (!fetched.some((m) => m.id === messageId)) return
+      if (!fetched.some((m) => m.id === messageId)) return false
     }
     setTarget(messageId)
+    return true
+  }
+  // Quotes whose original is gone for good (a jump that found nothing in the whole history).
+  const [goneQuotes, setGoneQuotes] = useState<Set<string>>(new Set())
+  async function jumpToQuoted(id: string) {
+    if (!(await reveal(id))) setGoneQuotes((all) => new Set(all).add(id))
   }
   useEffect(() => {
     if (!target) return
@@ -391,7 +416,7 @@ export function ChatThread({
   const reported = useRef<string | null>(null)
   const reportRead = useRef<() => void>(() => undefined)
   reportRead.current = () => {
-    if (!newestSeq || reported.current === newestSeq) return
+    if (!newestSeq || reported.current === newestSeq || firstNewId === undefined) return
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     if (!atBottom.current) return
     reported.current = newestSeq
@@ -407,7 +432,7 @@ export function ChatThread({
     report()
     document.addEventListener('visibilitychange', report)
     return () => document.removeEventListener('visibilitychange', report)
-  }, [conversationId, newestSeq, queryClient])
+  }, [conversationId, newestSeq, queryClient, firstNewId])
 
   // PD-36: opening the chat is seeing its mention -- the list's "Mentioned"
   // badge goes. An open summons stays until it is answered.
@@ -425,14 +450,25 @@ export function ChatThread({
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   const lastCount = useRef(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroller.current
+    // Not before we know where the reader left off: opening at the first unread
+    // message (below) or at the bottom is decided once, not fought over.
+    if (firstNewId === undefined && messages.length > 0) return
     const count = messages.length + shownPending.length
     if (el && count !== lastCount.current && (atBottom.current || lastCount.current === 0)) {
-      el.scrollTop = el.scrollHeight
+      const divider = lastCount.current === 0 && firstNewId ? el.querySelector<HTMLElement>('[data-new-divider]') : null
+      if (divider) {
+        // Opened with unread messages: the "new messages" bar is the top of the view.
+        atBottom.current = false
+        setAway(true)
+        el.scrollTop = Math.max(0, divider.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8)
+      } else {
+        el.scrollTop = el.scrollHeight
+      }
     }
     lastCount.current = count
-  }, [messages.length, shownPending.length])
+  }, [messages.length, shownPending.length, firstNewId])
   // What renders late (a font, a photo, a card's live note) grows the thread
   // after it opened: a reader still at the bottom stays there.
   const hasThread = latest.data !== undefined
@@ -743,8 +779,15 @@ export function ChatThread({
         ref={scroller}
         onScroll={(e) => {
           const el = e.currentTarget
+          const wasAtBottom = atBottom.current
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-          if (atBottom.current) reportRead.current()
+          // Leaving the bottom: what is newest now is the last thing seen.
+          if (wasAtBottom && !atBottom.current && newestSeq) setSeenSeq(Number(newestSeq))
+          setAway(!atBottom.current)
+          if (atBottom.current) {
+            if (newestSeq) setSeenSeq(Number(newestSeq))
+            reportRead.current()
+          }
         }}
       >
         {cursor && (
@@ -777,8 +820,8 @@ export function ChatThread({
                     </li>
                   )}
                   {m.id === firstNewId && (
-                    <li className="athread__new" role="separator" aria-label={copy.newDivider}>
-                      <span>{copy.newDivider}</span>
+                    <li className="athread__new" role="separator" data-new-divider aria-label={copy.newDivider(newCount)}>
+                      <span>{copy.newDivider(newCount)}</span>
                     </li>
                   )}
                   <MessageItem
@@ -790,6 +833,8 @@ export function ChatThread({
                     canModerate={staff?.role === 'manager'}
                     moderated={m.authorId !== staff?.id && moderates.has(m.authorKind)}
                     quoted={m.replyToMessageId ? byId.get(m.replyToMessageId) ?? null : undefined}
+                    quotedGone={!!m.replyToMessageId && goneQuotes.has(m.replyToMessageId)}
+                    onJumpToQuoted={m.replyToMessageId ? () => void jumpToQuoted(m.replyToMessageId!) : undefined}
                     onReply={() =>
                       setReply({ messageId: m.id, author: m.authorId === staff?.id ? copy.you : authorName(m, copy), preview: bodyPreview(m, copy) })
                     }
@@ -861,6 +906,28 @@ export function ChatThread({
               </li>
             ))}
           </ol>
+        )}
+        {away && (
+          <div className="cw-tobottom">
+            <button
+              type="button"
+              className="cw-tobottom__btn"
+              aria-label={unseen > 0 ? copy.toBottomUnread(unseen) : copy.toBottom}
+              onClick={() => {
+                const el = scroller.current
+                if (!el) return
+                atBottom.current = true
+                el.scrollTo?.({ top: el.scrollHeight, behavior: 'smooth' })
+                if (!el.scrollTo) el.scrollTop = el.scrollHeight
+                setAway(false)
+                if (newestSeq) setSeenSeq(Number(newestSeq))
+                reportRead.current()
+              }}
+            >
+              <Icon name="chevronDown" size={18} />
+              {unseen > 0 && <span className="cw-tobottom__count">{unseen}</span>}
+            </button>
+          </div>
         )}
       </div>
 
@@ -1057,6 +1124,8 @@ function MessageItem({
   canModerate,
   moderated,
   quoted,
+  quotedGone,
+  onJumpToQuoted,
   onReply,
   onReact,
   onStar,
@@ -1083,6 +1152,9 @@ function MessageItem({
   moderated: boolean
   /** The message this one replies to: the message, null when it is not loaded, undefined when it is no reply. */
   quoted: ChatMessage | null | undefined
+  /** The original is deleted, or could not be found in the whole history. */
+  quotedGone?: boolean
+  onJumpToQuoted?: () => void
   onReply: () => void
   onReact: (emoji: string) => void
   onStar: () => void
@@ -1267,11 +1339,28 @@ function MessageItem({
             </span>
           )}
           {quoted !== undefined && live && (
-            <div className="cw-quote cw-quote--inline">
-              <span className="cw-quote__author" dir="auto">
-                {quoted ? (quoted.authorId === selfId ? copy.you : authorName(quoted, copy)) : copy.quotedMissing}
-              </span>
-              {quoted && <span className="cw-quote__text" dir="auto">{bodyPreview(quoted, copy)}</span>}
+            <div
+              className={`cw-quote cw-quote--inline${onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? ' cw-quote--tap' : ''}`}
+              role={onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? 'button' : undefined}
+              tabIndex={onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? 0 : undefined}
+              onClick={quoted?.deletedForAll || quotedGone ? undefined : onJumpToQuoted}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !quoted?.deletedForAll && !quotedGone) {
+                  e.preventDefault()
+                  onJumpToQuoted?.()
+                }
+              }}
+            >
+              {quoted?.deletedForAll || quotedGone ? (
+                <span className="cw-quote__text" dir="auto">{copy.quotedDeleted}</span>
+              ) : (
+                <>
+                  <span className="cw-quote__author" dir="auto">
+                    {quoted ? (quoted.authorId === selfId ? copy.you : authorName(quoted, copy)) : copy.quotedMissing}
+                  </span>
+                  {quoted && <span className="cw-quote__text" dir="auto">{bodyPreview(quoted, copy)}</span>}
+                </>
+              )}
             </div>
           )}
           {m.deletedForAll ? (

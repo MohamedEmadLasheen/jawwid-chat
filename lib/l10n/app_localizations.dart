@@ -1705,6 +1705,24 @@ abstract class L10n {
   /// **'Sending…'**
   String get attachmentUploading;
 
+  /// The bar above the first unread message when a chat is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new message} other{{count} new messages}}'**
+  String unreadDividerLabel(int count);
+
+  /// A reply's quoted original no longer exists.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get replyOriginalDeleted;
+
+  /// Tooltip of the round button that returns to the newest message.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to the latest message'**
+  String get scrollToLatest;
+
   /// Stands in for a quoted message that has not been loaded yet.
   ///
   /// In en, this message translates to:

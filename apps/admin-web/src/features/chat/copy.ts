@@ -337,7 +337,10 @@ export const chatCopy = {
     queueOrder: 'الأطول انتظارًا أولًا',
     // On an internal note in the thread, beside the lock.
     staffOnlyShort: 'للفريق فقط',
-    newDivider: 'جديد',
+    newDivider: (n: number) => `رسائل جديدة (${n})`,
+    quotedDeleted: 'الرسالة دي اتمسحت',
+    toBottom: 'الانتقال لآخر رسالة',
+    toBottomUnread: (n: number) => `الانتقال لآخر رسالة، ${n} جديدة`,
     // The thread header's one urgent fact about the family.
     lateTag: (amount: string) => `${amount} متأخرة`,
     dueTag: (amount: string) => `المستحق ${amount}`,
@@ -734,7 +737,10 @@ export const chatCopy = {
     queueOpen: 'Open',
     queueOrder: 'Longest wait first',
     staffOnlyShort: 'Staff only',
-    newDivider: 'New',
+    newDivider: (n: number) => `New messages (${n})`,
+    quotedDeleted: 'This message was deleted',
+    toBottom: 'Jump to the latest message',
+    toBottomUnread: (n: number) => `Jump to the latest message, ${n} new`,
     lateTag: (amount: string) => `${amount} late`,
     dueTag: (amount: string) => `${amount} due`,
     panelTabs: 'Conversation details',
