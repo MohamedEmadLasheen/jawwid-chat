@@ -1,7 +1,7 @@
 import type { Bilingual } from '@/features/admin/copy'
 import type { ShieldMode } from './api'
 
-/** PD-79: the settings card's words. Arabic first. */
+/** PD-80: the settings card's words. Arabic first. */
 export const CS = {
   title: { en: 'Contact data protection', ar: 'حماية بيانات التواصل' },
   help: {

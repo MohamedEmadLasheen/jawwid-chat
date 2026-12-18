@@ -96,6 +96,9 @@ abstract final class ChatEventNames {
 
   /// PD-46: a lesson changed. A signal like every other: the client re-reads.
   static const lessonChanged = 'lesson.changed';
+
+  /// Chat basics: someone's presence changed (`{ actorId, state: online|offline, lastSeenAt }`).
+  static const presenceChanged = 'presence.changed';
 }
 
 /// Decode a frame. Null when it is not a chat event, or when it names no
@@ -157,6 +160,16 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
   );
 }
 
+/// What the other person is doing in a chat (wire `activity`; absent means [typing]).
+enum ChatActivity {
+  typing,
+  recording;
+
+  static ChatActivity parse(Object? raw) => raw == 'recording' ? ChatActivity.recording : ChatActivity.typing;
+
+  String get wire => name;
+}
+
 /// PD-37: "someone is typing" -- ephemeral, never stored. The server sends it
 /// only to seated members, and only from a seated member; this client draws it
 /// and lets it lapse.
@@ -166,7 +179,11 @@ class TypingSignal {
     required this.actorId,
     required this.displayName,
     required this.typing,
+    this.activity = ChatActivity.typing,
   });
+
+  /// What the person is doing: typing text, or recording a voice note.
+  final ChatActivity activity;
 
   final String conversationId;
   final String actorId;
@@ -194,5 +211,29 @@ TypingSignal? decodeTypingSignal(String event, Object? payload) {
     actorId: actorId,
     displayName: name is String ? name : '',
     typing: typing,
+    activity: ChatActivity.parse(payload['activity']),
+  );
+}
+
+/// `presence.changed`: [actorId] came online, or went offline at [lastSeenAt] (null when the server hides it).
+class PresenceSignal {
+  const PresenceSignal({required this.actorId, required this.online, this.lastSeenAt});
+
+  final String actorId;
+  final bool online;
+  final DateTime? lastSeenAt;
+}
+
+/// Decode a `presence.changed` frame; null for anything else or anything incomplete.
+PresenceSignal? decodePresenceSignal(String event, Object? payload) {
+  if (event != ChatEventNames.presenceChanged || payload is! Map) return null;
+  final actorId = payload['actorId'];
+  if (actorId is! String || actorId.isEmpty) return null;
+  final state = payload['state'];
+  final seen = payload['lastSeenAt'];
+  return PresenceSignal(
+    actorId: actorId,
+    online: state == 'online',
+    lastSeenAt: seen is String ? DateTime.tryParse(seen)?.toLocal() : null,
   );
 }

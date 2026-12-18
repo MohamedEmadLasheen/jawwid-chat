@@ -1,6 +1,6 @@
 import { api } from '@/core/api/client'
 
-/** PD-79: the organization's contact-shield settings (super admin only; the server enforces it). */
+/** PD-80: the organization's contact-shield settings (super admin only; the server enforces it). */
 export type ShieldMode = 'off' | 'monitor' | 'enforce'
 export const SHIELD_MODES: readonly ShieldMode[] = ['off', 'monitor', 'enforce']
 

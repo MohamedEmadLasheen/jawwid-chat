@@ -62,6 +62,8 @@ import '../features/messages/data/pending_message_store.dart';
 import '../features/messages/data/receipt_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
+import '../features/presence/application/presence.dart';
+import '../features/presence/data/presence_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
 import '../features/rewards/data/rewards_repository.dart';
 import '../features/sales_payments/data/sales_payments_repository.dart';
@@ -380,6 +382,13 @@ List<Override> _httpOverrides() {
     // PD-37: typing, decoded from the session's one socket (listen only).
     chatTypingChannelProvider.overrideWith((ref) {
       final channel = ChatTypingChannel(ref.watch(realtimeSocketProvider));
+      ref.onDispose(channel.dispose);
+      return channel;
+    }),
+    // Chat basics: presence (heartbeat + presence.changed) on the same socket, and the GET /presence read.
+    presenceRepositoryProvider.overrideWithValue(HttpPresenceRepository(client: client)),
+    presenceChannelProvider.overrideWith((ref) {
+      final channel = PresenceChannel(ref.watch(realtimeSocketProvider));
       ref.onDispose(channel.dispose);
       return channel;
     }),

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-722 routes.
+726 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -156,6 +156,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.unreact` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.react` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/shield-decision` | chat.use | `contact-shield/shield.controller.ts#ShieldController.decide` |
+| GET | `/api/v1/conversations/:conversationId/messages/:messageId/shield-view` | chat.use | `contact-shield/shield.controller.ts#ShieldController.view` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.unstar` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.star` |
 | POST | `/api/v1/conversations/:conversationId/messages/attachments/authorize` | chat.use | `communication/api/message.controller.ts#MessageController.authorizeUpload` |
@@ -318,6 +319,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/:id/late-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.lateApology` |
 | POST | `/api/v1/lessons/:id/late-excuse` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lateExcuse` |
 | POST | `/api/v1/lessons/:id/lateness` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.lateness` |
+| GET | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lengthOptions` |
+| POST | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.changeLength` |
+| POST | `/api/v1/lessons/:id/length/undo` | lessons.manage | `lessons/journey.controller.ts#JourneyController.undoLength` |
 | POST | `/api/v1/lessons/:id/makeup` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.bookMakeup` |
 | POST | `/api/v1/lessons/:id/makeup-resolution` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.resolveMakeup` |
 | GET | `/api/v1/lessons/:id/makeup-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.makeupSlots` |

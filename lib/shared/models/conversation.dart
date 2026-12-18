@@ -146,7 +146,7 @@ class LockedChild {
   final DateTime? overdueDueDate;
 }
 
-/// PD-79: the lesson link pinned at the top of a family/lesson chat. [overridden] is true when
+/// PD-80: the lesson link pinned at the top of a family/lesson chat. [overridden] is true when
 /// staff set a link for this chat alone.
 class LessonLink {
   const LessonLink({required this.url, required this.label, this.overridden = false});
@@ -294,7 +294,7 @@ class Conversation {
   /// PD-71: the group has a photo of its OWN (so "Remove" means something), as opposed to showing its one child's photo.
   final bool hasOwnPhoto;
 
-  /// PD-79: the pinned lesson link; null when the server sends none (an older server, or no link).
+  /// PD-80: the pinned lesson link; null when the server sends none (an older server, or no link).
   final LessonLink? lessonLink;
 
   bool get hasUnread => unreadCount > 0;

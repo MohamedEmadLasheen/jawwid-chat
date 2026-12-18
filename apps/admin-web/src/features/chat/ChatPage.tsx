@@ -11,6 +11,7 @@ import { Splitter, useResizableWidth } from '@/shared/components/Splitter'
 import { ErrorState, LoadingState } from '@/shared/components/States'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { chatApi, chatKeys, type PersonHit } from './chatApi'
+import { ShieldReview } from './ShieldReview'
 import { chatCopyFor } from './copy'
 import { useChatRealtime } from './useChatRealtime'
 import { ConversationList } from './ConversationList'
@@ -250,7 +251,10 @@ export function ChatPage() {
       {resizable && <Splitter {...listWidth} label={copy.title} controls="chat-list" />}
 
       <section className="workspace__thread" aria-label={copy.title}>
-        {conversationId ? (
+        {conversationId && focusMessageId && details.isPending ? null : conversationId && focusMessageId && details.isError ? (
+          // PD-80: a deciding manager outside the chat opens a held message from the task: a read-only review.
+          <ShieldReview conversationId={conversationId} messageId={focusMessageId} />
+        ) : conversationId ? (
           <ChatThread
             key={conversationId}
             conversationId={conversationId}

@@ -251,6 +251,7 @@
 }
 .cw .thread-head__sub { display: flex; align-items: center; gap: 0 4px; font-size: var(--fs-sm); color: var(--ink-muted); }
 .cw .thread-head__sub--typing { color: var(--teal); font-style: normal; }
+.cw .cw-row__activity { color: var(--teal); }
 /* Online is a ring, never a filled dot: nothing is wrong. */
 .cw .thread-head__sub--online::before {
   content: '';
@@ -1182,7 +1183,7 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-sup-tab--on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
 .cw-row__sup { display: block; font-size: var(--fs-xs, 0.75rem); color: var(--ink-2, #5a6b6b); padding-block-start: 1px; }
 
-/* PD-79 contact shield: a held message, its marked ranges, and the pinned lesson link. Semantic tokens only (dark theme follows). */
+/* PD-80 contact shield: a held message, its marked ranges, and the pinned lesson link. Semantic tokens only (dark theme follows). */
 .cw-shield { display: grid; gap: 8px; margin-block-start: 8px; padding: 8px 10px; min-inline-size: 0;
   border: 1px solid var(--warn); border-inline-start-width: 4px; border-radius: 8px; background: var(--warn-soft); color: var(--ink); }
 .cw-shield__label, .cw-shield__status, .cw-shield__note { margin: 0; font-size: var(--fs-sm); font-weight: 600; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
@@ -1202,3 +1203,13 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-lessonlink-dialog { display: grid; gap: 12px; min-inline-size: 0; }
 .cw-lessonlink-dialog__current { margin: 0; overflow-wrap: anywhere; }
 .cw-lessonlink-dialog__url { overflow-wrap: anywhere; }
+
+/* PD-80: the read-only review of a held message from the task (a manager who is not in the chat). */
+.cw-shield-review { display: grid; gap: 12px; padding: 16px; min-inline-size: 0; align-content: start; overflow-y: auto; }
+.cw-shield-review__title { margin: 0; font-size: var(--fs-md); }
+.cw-shield-review__hint { margin: 0; color: var(--ink-muted); font-size: var(--fs-sm); }
+.cw-shield-review__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cw-shield-review__item { padding-block: 8px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-inline-size: 0; }
+.cw-shield-review__item[data-held='true'] { border-color: var(--warn); }
+.cw-shield-review__author { font-size: var(--fs-sm); font-weight: 600; }
+.cw-shield-review__body { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }

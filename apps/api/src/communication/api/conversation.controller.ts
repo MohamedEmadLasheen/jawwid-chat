@@ -45,7 +45,7 @@ export class ConversationController {
     // A group's own photo. Optional like `tools`, so the shared positional constructions do not shift: without it a group shows
     // its one child's photo only, and the photo routes are unavailable.
     @Optional() private readonly avatars?: AvatarService,
-    // PD-79: the pinned lesson link. Optional like the rest.
+    // PD-80: the pinned lesson link. Optional like the rest.
     @Optional() private readonly shield?: ShieldService,
   ) {}
 
@@ -103,7 +103,7 @@ export class ConversationController {
       );
     }
 
-    // PD-79: the pinned lesson link of each lesson chat (one settings read, one query for the overrides).
+    // PD-80: the pinned lesson link of each lesson chat (one settings read, one query for the overrides).
     const lessonLinks = new Map<string, { url: string; label: string; overridden: boolean } | null>();
     if (this.shield) {
       const found = await this.shield.lessonLinksFor(rows.map((c) => ({ id: c.id, organizationId: c.organizationId, type: c.type, hasTeacher: (members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorKind === 'teacher') })));

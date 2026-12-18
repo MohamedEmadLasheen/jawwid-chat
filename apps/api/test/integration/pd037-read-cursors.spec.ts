@@ -48,10 +48,9 @@ beforeEach(async () => {
   s = await seed(g.prisma);
   g.coverage.onDutyId = s.ownerId;
   groupId = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
-  await setAnnounce(true);
 });
 
-/** The deploy switch (realtime.receipts_announce): ON once the PD-37 worker runs everywhere. */
+/** The retired deploy switch (realtime.receipts_announce): the code no longer reads it, whatever it says. */
 async function setAnnounce(on: boolean) {
   await g.prisma.$executeRawUnsafe(
     `insert into chat.config (key, value, scope) values ('realtime.receipts_announce', '${on}'::jsonb, 'realtime')
@@ -141,7 +140,7 @@ describe('PD-37: cursors move forward only', () => {
 });
 
 describe('PD-37: receipts.advanced', () => {
-  it('one row per forward move of a seated reader, none for a repeat, none without a seat', async () => {
+  it('one row per forward move of a reader, none for a repeat; a standing reader (no seat) announces too', async () => {
     const [m1, m2, m3] = await threeFromParent();
     await g.messages.markReadUpTo(groupId, s.teacherId, m2.seq);
     await g.messages.markReadUpTo(groupId, s.teacherId, m2.seq); // repeat
@@ -151,37 +150,33 @@ describe('PD-37: receipts.advanced', () => {
 
     expect(await advancedRows()).toEqual([
       { conversationId: groupId, actorId: s.teacherId, kind: 'read', fromSeq: '0', toSeq: m2.seq },
+      { conversationId: groupId, actorId: s.managerId, kind: 'read', fromSeq: '0', toSeq: m3.seq },
       { conversationId: groupId, actorId: s.ownerId, kind: 'delivered', fromSeq: '0', toSeq: m3.seq },
     ]);
   });
 });
 
-describe('PD-37: nothing a worker from before PD-37 could broadcast', () => {
-  /**
-   * A worker from before PD-37 has no case for receipts.advanced; its DEFAULT
-   * branch hands any event with a conversationId to the whole room -- the
-   * reader's cursor, to silent members, observers and PD-8 readers alike. So
-   * until the switch is on, the row must never be written at all.
-   */
-  it('with the deploy switch OFF (the default), no receipts.advanced row is ever written', async () => {
-    await setAnnounce(false);
-    const [, , m3] = await threeFromParent();
-    await g.messages.markReadUpTo(groupId, s.teacherId, m3.seq);
-    await g.messages.markDeliveredUpTo(groupId, s.ownerId, m3.seq);
-    expect(await advancedRows()).toEqual([]);
-    // The cursors and receipts still moved; only the live push waits.
-    expect((await cursorOf(s.teacherId))!.lastReadSeq).toBe(BigInt(m3.seq));
+describe('chat basics: always announced, and staff with standing leave receipts', () => {
+  it('announces whatever the retired realtime.receipts_announce setting says (off, absent or on)', async () => {
+    for (const mode of ['off', 'absent', 'on'] as const) {
+      await truncate(g.prisma);
+      s = await seed(g.prisma);
+      g.coverage.onDutyId = s.ownerId;
+      groupId = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
+      if (mode === 'absent') {
+        await g.prisma.$executeRawUnsafe(`delete from chat.config where key = 'realtime.receipts_announce'`);
+        g.config.invalidate();
+      } else {
+        await setAnnounce(mode === 'on');
+      }
+      const [, , m3] = await threeFromParent();
+      await g.messages.markReadUpTo(groupId, s.teacherId, m3.seq);
+      expect((await advancedRows()).map((r) => r.actorId)).toEqual([s.teacherId]);
+    }
   });
 
-  it('the compiled default is OFF', async () => {
-    await g.prisma.$executeRawUnsafe(`delete from chat.config where key = 'realtime.receipts_announce'`);
-    g.config.invalidate();
-    expect(await g.config.get('realtime.receipts_announce')).toBe(false);
-  });
-
-  it('PD-7: a direct teacher<->parent conversation never announces, switch on or not', async () => {
+  it('PD-7 is lifted: a direct teacher<->parent conversation announces the read', async () => {
     const directId = await legacyTeacherParentDirect(g.prisma, s.teacherId, s.parentId, s.familyId);
-    // A PD-6-era message in it, written the way that era did (triggers off).
     await g.prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
       const m = await tx.message.create({
@@ -191,13 +186,44 @@ describe('PD-37: nothing a worker from before PD-37 could broadcast', () => {
       await tx.conversation.update({ where: { id: directId }, data: { lastSeq: 1n } });
     });
     await g.messages.markReadUpTo(directId, s.teacherId, '1');
-    // The read itself happened (history stays readable under PD-7)...
     const cursor = await g.prisma.conversationParticipantState.findUnique({
       where: { conversationId_actorId: { conversationId: directId, actorId: s.teacherId } },
     });
     expect(cursor!.lastReadSeq).toBe(1n);
-    // ...and announced nothing to the other side.
-    expect((await advancedRows()).filter((r) => r.conversationId === directId)).toEqual([]);
+    expect((await advancedRows()).filter((r) => r.conversationId === directId)).toEqual([
+      { conversationId: directId, actorId: s.teacherId, kind: 'read', fromSeq: '0', toSeq: '1' },
+    ]);
+  });
+
+  it('a standing reader (manager, no seat) gets receipt rows -- delivered then read -- and the author sees the ticks move', async () => {
+    const [m1, , m3] = await threeFromParent();
+    expect(await g.prisma.messageReceipt.count({ where: { actorId: s.managerId } })).toBe(0);
+
+    await g.messages.markDeliveredUpTo(groupId, s.managerId, m3.seq);
+    const delivered = await g.prisma.messageReceipt.findFirstOrThrow({ where: { messageId: m1.id, actorId: s.managerId } });
+    expect(delivered.state).toBe('delivered');
+    expect(delivered.deliveredAt).not.toBeNull();
+    expect(delivered.readAt).toBeNull();
+
+    await g.messages.markReadUpTo(groupId, s.managerId, m3.seq);
+    const read = await g.prisma.messageReceipt.findFirstOrThrow({ where: { messageId: m1.id, actorId: s.managerId } });
+    expect(read.state).toBe('read');
+    expect(read.readAt).not.toBeNull();
+    // Idempotent: a second read makes no duplicate rows.
+    await g.messages.markReadUpTo(groupId, s.managerId, m3.seq);
+    expect(await g.prisma.messageReceipt.count({ where: { messageId: m1.id, actorId: s.managerId } })).toBe(1);
+  });
+
+  it("standing rows never raise a badge: a manager's delivered-only receipts are not 'unread'", async () => {
+    const [, , m3] = await threeFromParent();
+    await g.messages.markDeliveredUpTo(groupId, s.managerId, m3.seq);
+    expect(await g.messages.unreadCount(groupId, s.managerId)).toBe(0);
+  });
+
+  it('a stranger with no standing and no seat leaves no receipt and announces nothing', async () => {
+    const [, , m3] = await threeFromParent();
+    await expect(g.messages.markReadUpTo(groupId, s.newTeacherId, m3.seq)).rejects.toBeDefined();
+    expect(await advancedRows()).toEqual([]);
   });
 });
 

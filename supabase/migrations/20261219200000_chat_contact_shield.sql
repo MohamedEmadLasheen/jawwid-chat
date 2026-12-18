@@ -1,5 +1,5 @@
 -- =============================================================================
--- PD-79 · contact shield phase 1
+-- PD-80 · contact shield phase 1
 --   1. chat.org_setting       per-organization settings (contact_shield mode, allowlist, lesson_link).
 --   2. chat.shield_hold       one row per held message: what kind of thing was found (kinds and offsets,
 --                             NEVER the value), the earlier fragments hidden with it, the decision.
@@ -8,7 +8,7 @@
 --   4. chat.message.shield_hold_id, chat.conversation.lesson_link_override.
 --   5. chat.forbid_message_rewrite: a held message takes its seq when released; a rejected one is redacted.
 --   6. The PD-47 task `contact_shield_hold` (raised and settled by the API through chat.work_task_raise / _settle).
--- Idempotent. Rollback: db/rollback/20261218400000_chat_contact_shield.down.sql.
+-- Idempotent. Rollback: db/rollback/20261219200000_chat_contact_shield.down.sql.
 -- =============================================================================
 
 create table if not exists chat.org_setting (
@@ -19,7 +19,7 @@ create table if not exists chat.org_setting (
   updated_at      timestamptz not null default now(),
   primary key (organization_id, key)
 );
-comment on table chat.org_setting is 'PD-79: per-organization settings. Read and written by the API only.';
+comment on table chat.org_setting is 'PD-80: per-organization settings. Read and written by the API only.';
 
 create table if not exists chat.shield_hold (
   id                   uuid primary key default gen_random_uuid(),
@@ -68,9 +68,9 @@ revoke all on chat.org_setting, chat.shield_hold, chat.shield_detection from pub
 
 alter table chat.message add column if not exists shield_hold_id uuid references chat.shield_hold (id) on delete set null;
 create index if not exists message_shield_hold_idx on chat.message (shield_hold_id) where shield_hold_id is not null;
-comment on column chat.message.shield_hold_id is 'PD-79: the hold this message is part of (the held message itself, or an earlier fragment hidden with it).';
+comment on column chat.message.shield_hold_id is 'PD-80: the hold this message is part of (the held message itself, or an earlier fragment hidden with it).';
 alter table chat.conversation add column if not exists lesson_link_override text;
-comment on column chat.conversation.lesson_link_override is 'PD-79: staff override of the organization lesson link for this chat; null = the organization link.';
+comment on column chat.conversation.lesson_link_override is 'PD-80: staff override of the organization lesson link for this chat; null = the organization link.';
 
 create or replace function chat.forbid_message_rewrite()
 returns trigger
@@ -80,7 +80,7 @@ begin
   if new.body is distinct from old.body
      and old.deleted_for_all = false and new.deleted_for_all = false then
     if not (
-      -- PD-79: the shield redacts what a REJECTED held message detected, after 90 days; nothing else rewrites a body.
+      -- PD-80: the shield redacts what a REJECTED held message detected, after 90 days; nothing else rewrites a body.
       (old.moderation = 'rejected' and new.moderation = 'rejected' and old.shield_hold_id is not null
        and new.shield_hold_id = old.shield_hold_id)
       or
@@ -109,7 +109,7 @@ begin
      or new.author_type is distinct from old.author_type
      or new.conversation_id is distinct from old.conversation_id
      or (new.seq is distinct from old.seq
-         -- PD-79: a held message is given its place in the sequence when it is released, not before.
+         -- PD-80: a held message is given its place in the sequence when it is released, not before.
          and not (old.moderation = 'pending' and new.moderation = 'published' and old.shield_hold_id is not null))
      or new.display_author_id is distinct from old.display_author_id then
     raise exception 'chat.message identity columns are immutable'

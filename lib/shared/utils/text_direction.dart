@@ -95,10 +95,10 @@ class ContentText extends StatelessWidget {
   /// server matches -- see `search_fold.dart`).
   final String? highlight;
 
-  /// PD-79: ranges (UTF-16 offsets, end exclusive) to mark as detected contact details. Staff only.
+  /// PD-80: ranges (UTF-16 offsets, end exclusive) to mark as detected contact details. Staff only.
   final List<(int, int)> marks;
 
-  /// PD-79: draw the whole text struck through (a message the Shield refused).
+  /// PD-80: draw the whole text struck through (a message the Shield refused).
   final bool strike;
 
   final TextStyle? style;

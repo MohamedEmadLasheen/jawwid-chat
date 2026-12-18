@@ -5,7 +5,7 @@ import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chatCopy } from './copy'
 import type { ChatConversation, ChatMessage } from './chatApi'
 
-/** PD-79 in the staff thread: the held message, its decision, the pinned lesson link and the per-chat override. */
+/** PD-80 in the staff thread: the held message, its decision, the pinned lesson link and the per-chat override. */
 const socket = {
   connected: true,
   on() {},
@@ -63,7 +63,7 @@ function renderChat() {
   )
 }
 
-describe('PD-79 staff thread', () => {
+describe('PD-80 staff thread', () => {
   it('draws the held message with its marked range and decides it', async () => {
     const calls = setup()
     renderChat()
@@ -94,5 +94,33 @@ describe('PD-79 staff thread', () => {
       const put = calls.find((x) => x.method === 'PUT' && x.path === '/conversations/c1/lesson-link')
       expect(put?.body).toEqual({ url: null })
     })
+  })
+})
+
+/** A deciding manager who is not in the chat: the thread is refused, the review opens (read-only, last messages, buttons). */
+describe('PD-80 review from the task, outside the chat', () => {
+  it('shows the held message marked, the messages before it, and the decisions', async () => {
+    const calls: string[] = []
+    const earlier = { id: 'm0', conversationId: 'c1', seq: '0', authorKind: 'staff', authorId: 's', authorDisplayName: 'Teacher T', type: 'text', body: 'مرحبا', visibility: 'customer', moderation: 'published', clientMessageId: null, deletedForAll: false, createdAt: '2026-10-14T07:00:00.000Z', attachments: [] }
+    const held = { ...earlier, id: 'm1', seq: '1', authorKind: 'contact', authorDisplayName: 'Parent P', body: 'اتصل بي 0000 الان', moderation: 'pending', shield: { state: 'held', notice: 'n', holdId: 'h1', spans: [{ kind: 'phone', start: 8, end: 12 }] } }
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const path = new URL(String(input), 'http://localhost').pathname.replace(/^\/api\/v1/, '')
+      calls.push(path)
+      if (path === '/me') return json(ADMIN)
+      if (path === '/conversations/c1') return json({ code: 'COMM.FORBIDDEN', message: 'no' }, 403)
+      if (path === '/conversations/c1/messages/m1/shield-view') return json({ holdId: 'h1', messages: [earlier, held] })
+      return json({ conversations: [], items: [], messages: [], pins: [] })
+    }))
+    renderWithProviders(
+      <Routes>
+        <Route path="/chat/:conversationId" element={<ChatPage />} />
+      </Routes>,
+      { route: '/chat/c1?m=m1', staff: ADMIN, locale: 'ar' },
+    )
+    const review = await screen.findByTestId('shield-review')
+    expect(await within(review).findByText('مرحبا')).toBeTruthy()
+    expect(within(review).getAllByTestId('shield-span')).toHaveLength(1)
+    expect(within(review).getByRole('button', { name: 'إرسال' })).toBeTruthy()
+    expect(calls).toContain('/conversations/c1/messages/m1/shield-view')
   })
 })

@@ -1,7 +1,7 @@
 import '../../network/api_client.dart';
 import '../repositories.dart';
 
-/// `ShieldRepository` over the PD-79 contract (docs/product/pd-registry/PD-79.md).
+/// `ShieldRepository` over the PD-80 contract (docs/product/pd-registry/PD-80.md).
 class HttpShieldRepository implements ShieldRepository {
   HttpShieldRepository({required ApiClient client}) : _client = client;
 

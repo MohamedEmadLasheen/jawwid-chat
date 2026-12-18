@@ -141,6 +141,19 @@ class _VoiceRepository implements MessageRepository {
     if (deleteFailure != null) throw deleteFailure!;
   }
 
+  final edits = <(String, String)>[];
+  AppError? editFailure;
+
+  @override
+  Future<void> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String body,
+  }) async {
+    edits.add((messageId, body));
+    if (editFailure != null) throw editFailure!;
+  }
+
   @override
   Future<void> deleteForEveryone({
     required String conversationId,

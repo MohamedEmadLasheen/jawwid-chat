@@ -200,6 +200,13 @@ class L10nAr extends L10n {
   String get voiceUnsupported => 'لا يمكن لهذا الجهاز تسجيل رسائل صوتية.';
 
   @override
+  String get voiceHoldToRecord =>
+      'اضغطي مطوّلًا على الميكروفون لتسجيل رسالة صوتية';
+
+  @override
+  String get voiceSlideToCancel => 'اسحبي للإلغاء';
+
+  @override
   String get voiceTooShort => 'استمرّي بالضغط مدة أطول لتسجيل رسالة صوتية.';
 
   @override
@@ -5321,6 +5328,9 @@ class L10nAr extends L10n {
   String get cardNowCancelled => 'أُلغيت هذه الحصة';
 
   @override
+  String get cardNowMerged => 'اندمجت مع الحصة السابقة';
+
+  @override
   String get cardNowMissed => 'لم تُعقد هذه الحصة';
 
   @override
@@ -5861,4 +5871,60 @@ class L10nAr extends L10n {
 
   @override
   String get lessonLinkSaveFailed => 'تعذر حفظ الرابط';
+
+  @override
+  String get chatTypingDirect => 'يكتب الآن…';
+
+  @override
+  String get chatRecordingDirect => 'يسجّل رسالة صوتية…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name: يسجّل رسالة صوتية…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخص يسجّلون رسائل صوتية…',
+      many: '$count شخصًا يسجّلون رسائل صوتية…',
+      few: '$count أشخاص يسجّلون رسائل صوتية…',
+      two: 'شخصان يسجّلان رسالة صوتية…',
+      one: 'شخص واحد يسجّل رسالة صوتية…',
+      zero: 'لا أحد يسجّل رسالة صوتية…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presenceOnline => 'متصل الآن';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'آخر ظهور اليوم الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'آخر ظهور أمس الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'آخر ظهور $date';
+  }
+
+  @override
+  String get editMessageAction => 'تعديل';
+
+  @override
+  String get editingMessageBanner => 'تعديل الرسالة';
+
+  @override
+  String get editingMessageCancel => 'إلغاء التعديل';
+
+  @override
+  String get editMessageFailed => 'تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة.';
 }

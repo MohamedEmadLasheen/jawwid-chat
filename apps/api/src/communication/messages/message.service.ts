@@ -50,7 +50,7 @@ import {
 } from '../contracts/vocab';
 import { currentImpersonationId } from '../../platform/request-context';
 import { MentionService } from '../mentions/mention.service';
-import { buildReceiptView, isCountableReader, isDirectTeacherParent } from './receipt-view';
+import { buildReceiptView, isCountableReader, standingStaffByConversation } from './receipt-view';
 import { withOwedMakeups } from './owed-makeup';
 import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
@@ -144,6 +144,9 @@ export function membershipMoved(
 const tooLong = () =>
   new CommError(CommErrorCode.MESSAGE_TOO_LONG, `a message may be at most ${MESSAGE_MAX_CHARACTERS} characters`, 400);
 
+/** Chat basics: how many of the newest messages a standing reader's first receipt rows cover. */
+const STANDING_RECEIPT_WINDOW = 500n;
+
 @Injectable()
 export class MessageService {
   constructor(
@@ -161,7 +164,7 @@ export class MessageService {
     // LD-12 / MG-3. Optional for the same reason; absent, the filter is the
     // real one with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(config),
-    // PD-79. Optional like the two above: absent, nothing is held or logged.
+    // PD-80. Optional like the two above: absent, nothing is held or logged.
     @Optional() private readonly shield?: ShieldService,
   ) {}
 
@@ -200,27 +203,32 @@ export class MessageService {
    */
   private async receiptViewFor(
     viewerId: string,
-    rows: ReadonlyArray<Pick<Message, 'authorId' | 'conversationId'>>,
+    rows: ReadonlyArray<Pick<Message, 'authorId' | 'conversationId'> & { receipts?: Array<{ actorId: string }> }>,
   ): Promise<ReceiptView> {
-    const convIds = [
-      ...new Set(rows.filter((m) => m.authorId === viewerId && m.conversationId).map((m) => m.conversationId!)),
-    ];
+    const mine = rows.filter((m) => m.authorId === viewerId && m.conversationId);
+    const convIds = [...new Set(mine.map((m) => m.conversationId!))];
     if (convIds.length === 0) return buildReceiptView(viewerId, new Map(), []);
     const convs = await this.prisma.conversation.findMany({
       where: { id: { in: convIds } },
       select: {
         id: true,
         type: true,
-        members: {
-          where: { leftAt: null },
-          select: { conversationId: true, actorId: true, actorKind: true, leftAt: true, isSilent: true, memberRole: true },
-        },
+        // Every member row, left ones too: a member who left is not "standing".
+        members: { select: { conversationId: true, actorId: true, actorKind: true, leftAt: true, isSilent: true, memberRole: true } },
       },
     });
+    const receiptActors = new Map<string, Set<string>>();
+    for (const m of mine) {
+      const set = receiptActors.get(m.conversationId!) ?? new Set<string>();
+      for (const r of m.receipts ?? []) set.add(r.actorId);
+      receiptActors.set(m.conversationId!, set);
+    }
+    const members = convs.flatMap((c) => c.members);
     return buildReceiptView(
       viewerId,
       new Map(convs.map((c) => [c.id, c.type])),
-      convs.flatMap((c) => c.members),
+      members,
+      await standingStaffByConversation(this.prisma, receiptActors, members),
     );
   }
 
@@ -364,7 +372,7 @@ export class MessageService {
     let plannedMentions = await planMentions(members);
     let mentionsLimited = false;
 
-    // PD-79: the contact shield. Decided here, before anything is stored or sent anywhere; a held message is written as
+    // PD-80: the contact shield. Decided here, before anything is stored or sent anywhere; a held message is written as
     // PENDING and goes no further than its sender and management. Off (the default) is exactly the line below.
     const shieldAssessment = this.shield
       ? await this.shield.assess({
@@ -382,7 +390,7 @@ export class MessageService {
 
     // PD-14 (2026-10-20): every message is published when it is sent. Nothing
     // is held for approval; a group admin moderates afterwards (edit, delete).
-    // (PD-79: except what the contact shield holds, in enforce mode.)
+    // (PD-80: except what the contact shield holds, in enforce mode.)
     const moderation = held ? Moderation.PENDING : Moderation.PUBLISHED;
     const stickyMinutes = await this.config.get('handoff.grace_minutes');
     const activeHandler = await this.conversations.responsibleSupervisor(conv);
@@ -815,7 +823,7 @@ export class MessageService {
       ? [
           { moderation: Moderation.PUBLISHED },
           { moderation: Moderation.PENDING },
-          // PD-79: what management rejected stays in the thread for them (the sender sees it as their own).
+          // PD-80: what management rejected stays in the thread for them (the sender sees it as their own).
           { moderation: Moderation.REJECTED, shieldHoldId: { not: null } },
           { authorId: actor.actorId },
         ]
@@ -944,17 +952,17 @@ export class MessageService {
     }
     if (requested < 0n) throw new CommError(CommErrorCode.VALIDATION, 'upToSeq must not be negative', 400);
     const target = requested < conv.lastSeq ? requested : conv.lastSeq;
-    // Who the authors are told about, and whether at all:
-    //  - a countable (seated) reader only;
-    //  - never in a direct teacher<->parent conversation (PD-7: no signals);
-    //  - only once the switch says the worker knows the event (see
-    //    realtime.receipts_announce) -- an older worker would fan it out to
-    //    the whole room through its default branch.
-    const announces =
-      membership !== null &&
-      isCountableReader(membership) &&
-      (await this.config.get('realtime.receipts_announce')) === true &&
-      !(await this.conversations.isDirectTeacherParent(conv.id));
+    // Who the authors are told about: a seated countable reader, or staff who
+    // may write here by standing (no seat: their receipt rows are made below).
+    // Always announced -- the old realtime.receipts_announce switch is gone --
+    // and in a direct teacher<->parent chat too (PD-7's silence is lifted).
+    const seatedReader = membership !== null && isCountableReader(membership);
+    const standingReader =
+      !seatedReader &&
+      membership === null &&
+      actor.kind === ActorKind.STAFF &&
+      (await this.conversations.mayWriteHere(actor, conv, membership));
+    const announces = seatedReader || standingReader;
 
     await this.prisma.$transaction(async (tx) => {
       // The row is the lock: two devices of one person serialize here.
@@ -969,6 +977,22 @@ export class MessageService {
          WHERE conversation_id = ${conv.id}::uuid AND actor_id = ${actor.actorId}::uuid
            FOR UPDATE`;
       const from = kind === 'read' ? before.read : before.delivered;
+
+      // A standing reader has no receipt rows yet: write them for the latest
+      // messages others sent (bounded, idempotent), in the state reached, so
+      // the author's ticks can move. Never for an unapproved or retracted one.
+      let created = 0;
+      if (standingReader) {
+        created = await tx.$executeRaw`
+          INSERT INTO chat.message_receipt (message_id, actor_id, state, sent_at, delivered_at, read_at)
+          SELECT m.id, ${actor.actorId}::uuid, ${kind}, now(), now(), ${kind === 'read' ? Prisma.sql`now()` : Prisma.sql`NULL::timestamptz`}
+            FROM chat.message m
+           WHERE m.conversation_id = ${conv.id}::uuid
+             AND m.seq <= ${target} AND m.seq > ${target - STANDING_RECEIPT_WINDOW}
+             AND m.author_id IS NOT NULL AND m.author_id <> ${actor.actorId}::uuid
+             AND m.deleted_for_all = false AND m.moderation = 'published'
+          ON CONFLICT (message_id, actor_id) DO NOTHING`;
+      }
 
       if (kind === 'read') {
         await tx.$executeRaw`
@@ -1010,12 +1034,14 @@ export class MessageService {
         });
       }
 
-      if (announces && target > from) {
+      // A standing reader's first rows can cover messages BEHIND an older cursor: announce that window.
+      const announceFrom = created > 0 && target - STANDING_RECEIPT_WINDOW < from ? (target - STANDING_RECEIPT_WINDOW > 0n ? target - STANDING_RECEIPT_WINDOW : 0n) : from;
+      if (announces && (target > from || created > 0)) {
         await this.outbox.enqueue(tx, CommEvent.RECEIPTS_ADVANCED, {
           conversationId: conv.id,
           actorId: actor.actorId,
           kind,
-          fromSeq: from.toString(),
+          fromSeq: announceFrom.toString(),
           toSeq: target.toString(),
         });
       }
@@ -1057,28 +1083,36 @@ export class MessageService {
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id, leftAt: null },
     });
-    // PD-7: no signals between a teacher and a parent, so the parties to a
-    // direct teacher<->parent conversation see no read state. Staff, who
-    // supervise it, still may.
-    if (actor.kind !== ActorKind.STAFF && isDirectTeacherParent(conv.type, members)) {
-      throw new CommError(
-        CommErrorCode.BR1_TEACHER_PARENT_DIRECT,
-        'BR-1: a teacher and a parent communicate only inside the Student Group, never directly',
-      );
-    }
     const countable = members.filter((m) => isCountableReader(m) && m.actorId !== message.authorId);
-    const receipts = await this.prisma.messageReceipt.findMany({
-      where: { messageId, actorId: { in: countable.map((m) => m.actorId) } },
+    // Chat basics: staff who read without a seat and left a receipt row are readers too.
+    const seatedAll = await this.prisma.conversationMember.findMany({
+      where: { conversationId: conv.id },
+      select: { conversationId: true, actorId: true },
     });
-    const byActor = new Map(receipts.map((r) => [r.actorId, r]));
+    const allReceipts = await this.prisma.messageReceipt.findMany({ where: { messageId } });
+    const standing = await standingStaffByConversation(
+      this.prisma,
+      new Map([[conv.id, new Set(allReceipts.map((r) => r.actorId))]]),
+      seatedAll,
+    );
+    const standingIds = [...(standing.get(conv.id) ?? [])].filter((id) => id !== message.authorId);
+    // The roster names the seated readers. Staff who read only by standing (oversight) are listed to staff,
+    // never to the author who is not staff -- a family or teacher is not told who watched; they still move the ticks.
+    const readers: Array<{ actorId: string; actorKind: string }> = [
+      ...countable.map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
+      ...(actor.kind === ActorKind.STAFF ? standingIds.map((actorId) => ({ actorId, actorKind: ActorKind.STAFF as string })) : []),
+    ];
+    const receipts = allReceipts.filter((r) => countable.some((x) => x.actorId === r.actorId) || standingIds.includes(r.actorId));
+    const listedIds = new Set(readers.map((x) => x.actorId));
+    const byActor = new Map(receipts.filter((r) => listedIds.has(r.actorId)).map((r) => [r.actorId, r]));
     const people = await this.identity.resolveActors(
-      countable.filter((m) => byActor.has(m.actorId)).map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
+      readers.filter((m) => byActor.has(m.actorId)),
     );
 
     const readBy: MessageInfoEntryDto[] = [];
     const deliveredTo: MessageInfoEntryDto[] = [];
     const pending: MessageInfoEntryDto[] = [];
-    for (const m of countable) {
+    for (const m of readers) {
       // A member who joined after the message was sent has no receipt for it:
       // it was never addressed to them, so they are not "pending" either.
       const r = byActor.get(m.actorId);
@@ -1102,7 +1136,12 @@ export class MessageService {
     // The aggregate over the same readers, whoever is asking.
     const status = messageStatus(
       { ...message, receipts },
-      { viewerId: message.authorId ?? '', countableIn: () => new Set(countable.map((m) => m.actorId)) },
+      {
+        viewerId: message.authorId ?? '',
+        countableIn: () => new Set(countable.map((m) => m.actorId)),
+        staffIn: () => new Set(countable.filter((m) => m.actorKind === ActorKind.STAFF).map((m) => m.actorId)),
+        standingStaffIn: () => new Set(standingIds),
+      },
     ) ?? ReceiptState.SENT;
     return { messageId, status, readBy, deliveredTo, pending };
   }
@@ -1140,6 +1179,8 @@ export class MessageService {
       ...notHiddenByBlock(await blockedBy(this.prisma, actorId)),
       deletedForAll: false,
       hiddenFor: { none: { actorId } },
+      // A standing reader's receipt rows (staff who read without a seat) feed the author's ticks, never a badge.
+      conversation: { members: { some: { actorId, leftAt: null } } },
       receipts: {
         some: {
           actorId,
@@ -1553,6 +1594,26 @@ export class MessageService {
   }
 
   /** Message rows to DTOs for one viewer in one conversation: signed media, names, photos. */
+  /**
+   * PD-80: what a deciding manager sees from the task, member of the conversation or not. Read-only: the held message
+   * (and any fragments hidden with it) marked with what was detected, plus the last 10 messages a family could see.
+   * Nothing else of the chat is opened: no internal notes, no list, no write. Org-scoped like the decision itself.
+   */
+  async shieldView(actorId: string, conversationId: string, messageId: string): Promise<{ holdId: string; messages: MessageDto[] }> {
+    if (!this.shield) throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
+    const actor = await this.conversations.requireActor(actorId);
+    const { holdId, partIds } = await this.shield.holdPartsFor(actor, conversationId, messageId);
+    const parts = await this.prisma.message.findMany({ where: { id: { in: partIds }, conversationId }, include: MESSAGE_INCLUDE });
+    const context = await this.prisma.message.findMany({
+      where: { conversationId, id: { notIn: partIds }, visibility: Visibility.CUSTOMER, moderation: Moderation.PUBLISHED, deletedForAll: false },
+      orderBy: { seq: 'desc' },
+      take: 10,
+      include: MESSAGE_INCLUDE,
+    });
+    const rows = [...context, ...parts].sort((a, b) => ((a.seq ?? BigInt(0)) < (b.seq ?? BigInt(0)) ? -1 : (a.seq ?? BigInt(0)) > (b.seq ?? BigInt(0)) ? 1 : 0));
+    return { holdId, messages: await this.dtosFor(rows, conversationId, actor) };
+  }
+
   private async dtosFor(page: MessageWithRelations[], conversationId: string, actor: Actor): Promise<MessageDto[]> {
     const rows = await withOwedMakeups(this.prisma, page);
     const hidden = await this.hiddenByBlock(actor.actorId, rows);
@@ -2164,7 +2225,7 @@ export class MessageService {
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
     // LD-12 / MG-3: the new wording is checked as a send's would be.
     await this.contentFilter.assertAllowed(actor.kind, body);
-    // PD-79: an edit is checked as a send is. A held edit cannot wait beside a delivered original, so in enforce mode it is
+    // PD-80: an edit is checked as a send is. A held edit cannot wait beside a delivered original, so in enforce mode it is
     // refused (the original stays); in monitor it is logged and goes through.
     if (this.shield && message.body !== body) {
       const members = await this.prisma.conversationMember.findMany({ where: { conversationId: conv.id, leftAt: null }, select: { actorKind: true } });

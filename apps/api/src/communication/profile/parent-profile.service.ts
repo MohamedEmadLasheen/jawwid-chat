@@ -55,7 +55,7 @@ export class ParentProfileService {
     // LD-12 / MG-3: a name and an About are read by others. Absent, the real
     // filter with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(new AppConfigService(prisma)),
-    // PD-79. Optional like the filter.
+    // PD-80. Optional like the filter.
     @Optional() private readonly shield?: ShieldService,
   ) {}
 
@@ -126,7 +126,7 @@ export class ParentProfileService {
     const about = input.about === undefined ? undefined : this.normaliseAbout(input.about);
     if (name === undefined && about === undefined) return this.me(actorId);
     await this.contentFilter.assertAllowed(ActorKind.CONTACT, name, about);
-    // PD-79: no contact details in a name or an About.
+    // PD-80: no contact details in a name or an About.
     await this.shield?.assertTextCleanFor(actorId, [name, about]);
 
     await this.prisma.$transaction(async (tx) => {
@@ -167,7 +167,7 @@ export class ParentProfileService {
     const about = input.about === undefined ? undefined : this.normaliseAbout(input.about);
     if (name === undefined && about === undefined) return this.me(actorId);
     await this.contentFilter.assertAllowed(ActorKind.CONTACT, name, about);
-    // PD-79: no contact details in a name or an About.
+    // PD-80: no contact details in a name or an About.
     await this.shield?.assertTextCleanFor(actorId, [name, about]);
 
     await this.prisma.$transaction(async (tx) => {

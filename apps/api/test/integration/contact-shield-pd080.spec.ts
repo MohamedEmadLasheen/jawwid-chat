@@ -1,5 +1,5 @@
 /**
- * PD-79 -- contact shield phase 1, end to end on the real SQL.
+ * PD-80 -- contact shield phase 1, end to end on the real SQL.
  *
  *   flag off = no change; monitor = deliver and log; enforce = hold.
  *   A held message reaches no recipient through the list, unread, search or the outbox; its sender and management see it.
@@ -201,6 +201,35 @@ describe('edit, forward, org, repeats', () => {
     const e = await refusal(messages.edit(m.id, s.parentId, `call ${NUMBER}`, groupId));
     expect(e?.code).toBe(CommErrorCode.SHIELD_EDIT_REFUSED);
     expect((await g.prisma.message.findUniqueOrThrow({ where: { id: m.id } })).body).toBe('hello');
+  });
+
+  it('a deciding manager who is NOT in the chat sees the held message marked, with the 10 messages before it, and nothing else', async () => {
+    await mode('enforce');
+    await g.prisma.conversationMember.deleteMany({ where: { conversationId: groupId, actorId: s.managerId } });
+    for (let i = 0; i < 12; i += 1) await say(`hello ${i}`, s.teacherId);
+    const m = await say(`call ${NUMBER}`);
+    const note = await g.prisma.message.findFirstOrThrow({ where: { conversationId: groupId }, orderBy: { seq: 'asc' } });
+    expect(note).toBeTruthy();
+    const view = await messages.shieldView(s.managerId, groupId, m.id);
+    const bodies = view.messages.map((x) => x.body);
+    expect(bodies).toHaveLength(11);
+    expect(bodies[10]).toBe(`call ${NUMBER}`);
+    expect(bodies[0]).toBe('hello 2');
+    const held = view.messages.find((x) => x.id === m.id)!;
+    expect(held.shield?.holdId).toBe(view.holdId);
+    expect(held.shield?.spans?.[0]).toMatchObject({ kind: 'phone' });
+    // read-only: the chat itself stays closed to them
+    expect((await refusal(messages.list({ conversationId: groupId, actorId: s.managerId })))).not.toBeNull();
+    // a parent, a teacher, and another organization's manager see nothing
+    expect((await refusal(messages.shieldView(s.otherParentId, groupId, m.id)))?.code).toBe(CommErrorCode.SHIELD_FORBIDDEN);
+    expect((await refusal(messages.shieldView(s.teacherId, groupId, m.id)))?.code).toBe(CommErrorCode.SHIELD_FORBIDDEN);
+    const owner = await g.conversations.requireActor(s.ownerId);
+    const foreign = { ...owner, organizationId: randomUUID() };
+    expect((await refusal(shield.holdPartsFor(foreign, groupId, m.id)))).not.toBeNull();
+    // after a decision the view reports the outcome rather than offering the buttons
+    await shield.decide(await g.conversations.requireActor(s.managerId), groupId, m.id, 'reject');
+    const after = await messages.shieldView(s.managerId, groupId, m.id);
+    expect(after.messages.find((x) => x.id === m.id)?.shield?.state).toBe('rejected');
   });
 
   it('management of another organization cannot decide', async () => {

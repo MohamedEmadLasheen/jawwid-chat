@@ -17,7 +17,7 @@ import '../../../shared/utils/text_direction.dart';
 import '../application/messages_controller.dart';
 import 'chat_screen_route.dart';
 
-/// PD-79: the line under a sender's own held or refused message. The wording is the server's
+/// PD-80: the line under a sender's own held or refused message. The wording is the server's
 /// (`shield.notice`); the localized fallback is used only when it is empty.
 class ShieldNoticeLine extends StatelessWidget {
   const ShieldNoticeLine({super.key, required this.shield, required this.stamp});
@@ -61,7 +61,7 @@ class ShieldNoticeLine extends StatelessWidget {
   }
 }
 
-/// PD-79: under a held message, for staff: "Send / Reject / Reject with warning".
+/// PD-80: under a held message, for staff: "Send / Reject / Reject with warning".
 ///
 /// Disabled while a request is in flight. On `409 COMM.SHIELD_DECIDED` somebody else decided
 /// first: the thread is reloaded and shows the real state. After a decision the result is shown
@@ -176,7 +176,7 @@ class _ShieldDecisionBarState extends ConsumerState<ShieldDecisionBar> {
   }
 }
 
-/// PD-79: the lesson link pinned at the top of a family/lesson chat. Tap opens it, long-press
+/// PD-80: the lesson link pinned at the top of a family/lesson chat. Tap opens it, long-press
 /// copies it. Nothing when the conversation has no link.
 class LessonLinkBar extends ConsumerWidget {
   const LessonLinkBar({super.key, required this.link});
@@ -243,7 +243,7 @@ class LessonLinkBar extends ConsumerWidget {
   }
 }
 
-/// PD-79, staff only: set this chat's own lesson link, or clear it back to the organization's.
+/// PD-80, staff only: set this chat's own lesson link, or clear it back to the organization's.
 Future<void> editLessonLink(BuildContext context, WidgetRef ref, Conversation conversation) async {
   final l10n = L10n.of(context);
   final controller = TextEditingController(text: conversation.lessonLink?.overridden == true ? conversation.lessonLink!.url : '');

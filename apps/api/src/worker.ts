@@ -705,7 +705,7 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    // PD-79: a rejected held message has its detected spans blanked after 90 days (once an hour is plenty).
+    // PD-80: a rejected held message has its detected spans blanked after 90 days (once an hour is plenty).
     if (Date.now() >= nextShieldRedaction) {
       draining = true;
       try {

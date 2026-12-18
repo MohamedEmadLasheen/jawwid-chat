@@ -2,7 +2,7 @@ import { detect } from './detector/detector';
 import { SEEDED_ALLOWLIST } from './contact-shield.config';
 
 /**
- * PD-79: the read-only measurement behind "does the shield annoy anyone?". Runs the detector over existing messages and
+ * PD-80: the read-only measurement behind "does the shield annoy anyone?". Runs the detector over existing messages and
  * COUNTS: per sender kind, per kind of finding, how many messages it would hold. It never keeps, prints or returns a body,
  * a value or an id -- only numbers.
  */

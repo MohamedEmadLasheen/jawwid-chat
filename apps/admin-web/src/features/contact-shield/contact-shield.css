@@ -1,4 +1,4 @@
-/* PD-79 settings card: mobile first (390px), logical properties only (RTL), semantic tokens (dark theme). */
+/* PD-80 settings card: mobile first (390px), logical properties only (RTL), semantic tokens (dark theme). */
 .cs-card { display: grid; gap: var(--space-4); padding: var(--space-4); min-inline-size: 0; }
 .cs-card h2, .cs-card h3 { margin: 0; }
 .cs-help { margin: 0; color: var(--ink-muted); font-size: var(--fs-sm); }

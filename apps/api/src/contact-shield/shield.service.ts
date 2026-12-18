@@ -488,16 +488,31 @@ export class ShieldService {
   // The staff decision
   // ------------------------------------------------------------------------------------------------------------------
 
+  /** Fail closed: management of this organization, nobody else. The same rule decides who may SEE a held message. Returns the organization. */
+  assertDecider(staff: Actor): string {
+    if (staff.kind !== ActorKind.STAFF || !staff.organizationId || !MANAGEMENT_ROLES.has(staff.staffRole ?? '') || !staff.isActive) {
+      throw new CommError(CommErrorCode.SHIELD_FORBIDDEN, 'only management decides a held message');
+    }
+    return staff.organizationId;
+  }
+
+  /** The held message and its hidden fragments, for a decider. Org-scoped; a hold of another organization is a 404. */
+  async holdPartsFor(staff: Actor, conversationId: string, messageId: string): Promise<{ holdId: string; partIds: string[] }> {
+    const org = this.assertDecider(staff);
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; message_id: string; fragment_message_ids: string[] }>>`
+      SELECT id::text AS id, message_id::text AS message_id, fragment_message_ids::text[] AS fragment_message_ids
+        FROM chat.shield_hold
+       WHERE message_id = ${messageId}::uuid AND conversation_id = ${conversationId}::uuid AND organization_id = ${org}::uuid`;
+    if (rows.length === 0) throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
+    return { holdId: rows[0].id, partIds: [...rows[0].fragment_message_ids, rows[0].message_id] };
+  }
+
   async decide(staff: Actor, conversationId: string, messageId: string, decision: unknown): Promise<{ status: 'released' | 'rejected' | 'rejected_warned' }> {
     if (decision !== 'release' && decision !== 'reject' && decision !== 'reject_warn') {
       throw new CommError(CommErrorCode.VALIDATION, 'decision is release, reject or reject_warn', 400);
     }
     const notFound = () => new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
-    // Fail closed: management of this organization, nobody else.
-    if (staff.kind !== ActorKind.STAFF || !staff.organizationId || !MANAGEMENT_ROLES.has(staff.staffRole ?? '') || !staff.isActive) {
-      throw new CommError(CommErrorCode.SHIELD_FORBIDDEN, 'only management decides a held message');
-    }
-    const org = staff.organizationId;
+    const org = this.assertDecider(staff);
     const now = new Date();
     const outcome = await this.prisma.$transaction(async (tx) => {
       // The conversation row first (the send path's order), then the hold: two decisions at once are ordered here.

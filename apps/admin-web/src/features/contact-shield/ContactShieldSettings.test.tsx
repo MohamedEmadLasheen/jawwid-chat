@@ -19,7 +19,7 @@ afterEach(() => {
   tokenStore.clear()
 })
 
-describe('PD-79 settings card', () => {
+describe('PD-80 settings card', () => {
   it('shows the three modes with a line each and saves the whole thing', async () => {
     const put = vi.spyOn(contactShieldApi, 'put').mockImplementation(async (v) => v)
     renderWithProviders(<ContactShieldCard data={data} />, { staff: admin, locale: 'ar' })

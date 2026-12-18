@@ -158,7 +158,7 @@ describe('AMB-9: a group left without a live admin', () => {
   })
 })
 
-describe('PD-79: a held message', () => {
+describe('PD-80: a held message', () => {
   it('has its Arabic title and opens the message in the staff chat', () => {
     expect(SOURCE_TITLE.contact_shield_hold.ar).toBe('رسالة محجوزة تحتاج قرارك')
     expect(SOURCE_LABEL.contact_shield_hold.ar).toBeTruthy()

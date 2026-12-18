@@ -147,7 +147,7 @@ class Reaction {
       Reaction(emoji: emoji, count: count ?? this.count, mine: mine ?? this.mine);
 }
 
-/// Contact Shield (PD-79): what the server says about a message it held or refused. Sent to the
+/// Contact Shield (PD-80): what the server says about a message it held or refused. Sent to the
 /// sender and to staff only; absent everywhere else, and an absent field is today's behaviour.
 enum ShieldState {
   held,
@@ -336,7 +336,7 @@ class Message {
   /// `system` or `card` message (D-6).
   final bool isHiddenByBlock;
 
-  /// PD-79 Contact Shield: set only when the server held or refused this message (sender and staff).
+  /// PD-80 Contact Shield: set only when the server held or refused this message (sender and staff).
   final MessageShield? shield;
 
   bool get isSystem => kind == MessageKind.system;
@@ -398,6 +398,8 @@ class Message {
     bool? isDeleted,
     bool? isStarred,
     bool? isPinned,
+    String? body,
+    DateTime? editedAt,
   }) {
     return Message(
       id: id ?? this.id,
@@ -410,7 +412,7 @@ class Message {
         authorVerified: authorVerified,
       authorRole: authorRole,
       kind: kind,
-      body: body,
+      body: body ?? this.body,
       attachments: attachments,
       replyTo: replyTo,
       replyToMessageId: replyToMessageId,
@@ -428,7 +430,7 @@ class Message {
       isForwarded: isForwarded,
       isSentBySupport: isSentBySupport,
       sentByName: sentByName,
-      editedAt: editedAt,
+      editedAt: editedAt ?? this.editedAt,
       isInternal: isInternal,
       mentions: mentions,
       mentionsMe: mentionsMe,

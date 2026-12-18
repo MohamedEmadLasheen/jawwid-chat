@@ -201,6 +201,14 @@ class FakeMessageRepository implements MessageRepository {
       backend.deleteForEveryone(conversationId, messageId);
 
   @override
+  Future<void> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String body,
+  }) async =>
+      backend.editMessage(conversationId, messageId, body);
+
+  @override
   Future<void> setTyping(String conversationId, {required bool isTyping}) async {}
 }
 

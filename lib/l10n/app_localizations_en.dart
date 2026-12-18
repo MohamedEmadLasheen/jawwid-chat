@@ -196,6 +196,13 @@ class L10nEn extends L10n {
   String get voiceUnsupported => 'This device cannot record voice messages.';
 
   @override
+  String get voiceHoldToRecord =>
+      'Hold the microphone to record a voice message';
+
+  @override
+  String get voiceSlideToCancel => 'Slide to cancel';
+
+  @override
   String get voiceTooShort => 'Hold longer to record a voice message.';
 
   @override
@@ -5217,6 +5224,9 @@ class L10nEn extends L10n {
   String get cardNowCancelled => 'This lesson was cancelled';
 
   @override
+  String get cardNowMerged => 'Merged into the previous lesson';
+
+  @override
   String get cardNowMissed => 'This lesson did not take place';
 
   @override
@@ -5768,4 +5778,57 @@ class L10nEn extends L10n {
 
   @override
   String get lessonLinkSaveFailed => 'The link could not be saved';
+
+  @override
+  String get chatTypingDirect => 'typing…';
+
+  @override
+  String get chatRecordingDirect => 'recording audio…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name is recording audio…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people are recording audio…',
+      one: '1 person is recording audio…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presenceOnline => 'online';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'last seen today at $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'last seen yesterday at $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'last seen $date';
+  }
+
+  @override
+  String get editMessageAction => 'Edit';
+
+  @override
+  String get editingMessageBanner => 'Editing message';
+
+  @override
+  String get editingMessageCancel => 'Cancel editing';
+
+  @override
+  String get editMessageFailed =>
+      'Could not save the edit. The 15 minutes may have passed.';
 }

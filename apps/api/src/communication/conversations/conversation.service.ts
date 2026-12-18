@@ -74,7 +74,7 @@ export class ConversationService {
     @Optional()
     @Inject(REALTIME_REVOCATION)
     private readonly revocation: RealtimeRevocation = NO_REALTIME_REVOCATION,
-    // PD-79: a group's name is read by others. Optional like the rest.
+    // PD-80: a group's name is read by others. Optional like the rest.
     @Optional() private readonly shield?: ShieldService,
   ) {}
 
@@ -296,6 +296,37 @@ export class ConversationService {
        WHERE c.id = ${conversationId}::uuid
        GROUP BY c.type`;
     return rows[0]?.hit === true;
+  }
+
+  /**
+   * Chat basics: may this actor WRITE here -- the test for sending a "typing"
+   * or "recording" signal and for leaving a standing reader's receipt. A
+   * seated member who is not silent or an observer, or staff who may write by
+   * standing (the super admin, a manager, a backup); never in an archived
+   * conversation, and never someone who may not even read it. A lightweight
+   * mirror of what canSend decides for the SHAPE of the conversation: the
+   * server still decides every actual send.
+   */
+  async mayWriteHere(
+    actor: Actor,
+    conv: Conversation,
+    membership: Pick<ConversationMember, 'actorId' | 'actorKind' | 'memberRole' | 'isSilent' | 'leftAt'> | null,
+  ): Promise<boolean> {
+    if (!(await this.canReadResolved(actor, conv, membership)).allowed) return false;
+    if (conv.archivedAt) return false;
+    const seated = membership !== null && membership.leftAt === null;
+    if (seated && (membership.isSilent || membership.memberRole === 'observer')) return false;
+    // BR-1: a legacy direct teacher<->parent chat accepts nothing new, so nobody "is typing" into it.
+    // (Its ticks are no longer hidden: that is the owner's override of PD-7, for receipts only.)
+    if (conv.type === 'direct' && (await this.isDirectTeacherParent(conv.id))) return false;
+    if (actor.kind !== 'staff') return seated;
+    const kinds = (
+      await this.prisma.conversationMember.findMany({
+        where: { conversationId: conv.id, leftAt: null },
+        select: { actorKind: true },
+      })
+    ).map((m) => m.actorKind);
+    return this.authz.staffMayWrite(actor, conv, seated, new Date(), kinds);
   }
 
   /** canRead with the staff-scope fact resolved: the one read check every path uses. */

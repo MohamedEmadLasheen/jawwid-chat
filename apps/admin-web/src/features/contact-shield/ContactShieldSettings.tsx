@@ -22,7 +22,7 @@ const isLink = (v: string) => {
   }
 }
 
-/** PD-79: the super admin's page for the contact shield. */
+/** PD-80: the super admin's page for the contact shield. */
 export function ContactShieldSettingsPage() {
   const tx = useText()
   useDocumentTitle(tx(CS.title))

@@ -120,7 +120,7 @@ class MessageBubble extends StatelessWidget {
 
     // A message awaiting approval is muted, never the outgoing colour (§2.6): its sender must
     // not read it as published.
-    // PD-79: a message the Shield holds is drawn as the sender's normal bubble (no "pending
+    // PD-80: a message the Shield holds is drawn as the sender's normal bubble (no "pending
     // approval" look); its own line says it is being reviewed. Staff see the held one stressed.
     final shield = message.shield;
     // Only staff are sent a holdId, so its presence is the staff view (the server decides who may).
@@ -683,9 +683,8 @@ class _StatusLine extends StatelessWidget {
             child: Icon(
               icon,
               size: 14,
-              color: message.deliveryState == DeliveryState.read
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+              // WhatsApp's blue for "read", whatever the brand colour is: grey ticks never turn brand-coloured.
+              color: message.deliveryState == DeliveryState.read ? kReadTickColor : theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

@@ -168,7 +168,7 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   certificate_returned: { version: 1, category: 'task', inbox: 'inbox.generic' },
   certificate_uploaded: { version: 1, category: 'task', inbox: 'inbox.generic' },
   certificate_suggestion_decided: { version: 1, category: 'task', inbox: 'inbox.generic' },
-  // PD-79: the contact shield. Fixed texts; none says what was detected.
+  // PD-80: the contact shield. Fixed texts; none says what was detected.
   shield_hold_staff: { version: 1, category: 'task', inbox: 'inbox.shield_hold_staff', action: 'open_conversation' },
   shield_repeat_staff: { version: 1, category: 'task', inbox: 'inbox.shield_repeat_staff', action: 'open_conversation' },
   shield_warning: { version: 1, category: 'system', inbox: 'inbox.shield_warning' },

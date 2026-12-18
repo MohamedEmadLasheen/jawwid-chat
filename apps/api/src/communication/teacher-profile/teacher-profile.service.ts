@@ -93,7 +93,7 @@ export class TeacherProfileService {
     // LD-12 / MG-3: parents read the profile and the name. Absent, the real
     // filter with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(new AppConfigService(prisma)),
-    // PD-79. Optional like the filter.
+    // PD-80. Optional like the filter.
     @Optional() private readonly shield?: ShieldService,
   ) {}
 
@@ -133,7 +133,7 @@ export class TeacherProfileService {
       content.qualifications,
       content.experience,
     );
-    // PD-79: no contact details in a professional profile.
+    // PD-80: no contact details in a professional profile.
     await this.shield?.assertProfileTextClean(actor, [content.bio, content.specialization, content.qualifications, content.experience]);
 
     const profile = await this.prisma.$transaction(async (tx) => {

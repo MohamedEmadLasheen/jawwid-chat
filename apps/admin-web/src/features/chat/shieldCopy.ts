@@ -1,4 +1,4 @@
-/** PD-79: the contact shield's words in the staff chat. Arabic first; one fixed text per state, never what was detected. */
+/** PD-80: the contact shield's words in the staff chat. Arabic first; one fixed text per state, never what was detected. */
 export type ShieldCopy = typeof shieldCopy.ar
 
 export const shieldCopy = {
@@ -15,6 +15,11 @@ export const shieldCopy = {
     rejectedWarned: 'تم الرفض مع تحذير',
     alreadyDecided: 'سبق أن قرّر شخص آخر في هذه الرسالة. هذه حالتها الآن.',
     failed: 'تعذّر تنفيذ القرار. حاول مرة أخرى.',
+    reviewTitle: 'مراجعة رسالة محجوزة',
+    reviewReadOnly: 'عرض للقراءة فقط: آخر الرسائل في المحادثة قبل الرسالة المحجوزة.',
+    reviewLoading: 'جارٍ التحميل…',
+    reviewFailed: 'تعذّر عرض الرسالة. ربما قرّر شخص آخر فيها أو لم تعد متاحة.',
+    reviewHeld: 'الرسالة المحجوزة',
     lessonLink: 'رابط الحصة',
     lessonLinkOwn: 'رابط خاص بهذه المحادثة',
     openLink: 'فتح الرابط',
@@ -45,6 +50,11 @@ export const shieldCopy = {
     rejectedWarned: 'Rejected with a warning',
     alreadyDecided: 'Someone else already decided on this message. This is its state now.',
     failed: 'The decision could not be saved. Try again.',
+    reviewTitle: 'Review a held message',
+    reviewReadOnly: 'Read-only view: the last messages in the conversation before the held one.',
+    reviewLoading: 'Loading…',
+    reviewFailed: 'The message could not be shown. Someone may have decided on it, or it is no longer available.',
+    reviewHeld: 'The held message',
     lessonLink: 'Lesson link',
     lessonLinkOwn: 'This chat’s own link',
     openLink: 'Open the link',

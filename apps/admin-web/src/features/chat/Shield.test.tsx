@@ -26,7 +26,7 @@ afterEach(() => {
 const conflict = () =>
   new ApiError({ status: 409, code: 'COMM.SHIELD_DECIDED', messageEn: 'decided', messageAr: 'تم' })
 
-describe('PD-79 held message', () => {
+describe('PD-80 held message', () => {
   it('marks the detected range with a marker, not colour alone', () => {
     const m = heldMsg()
     renderWithProviders(<ShieldText body={m.body!} spans={m.shield!.spans!} />, { staff, locale: 'ar' })
@@ -78,7 +78,7 @@ describe('PD-79 held message', () => {
   })
 })
 
-describe('PD-79 lesson link', () => {
+describe('PD-80 lesson link', () => {
   const link: LessonLink = { url: 'https://example.test/lesson', label: 'x', overridden: false }
 
   it('pins the link with open and copy', async () => {

@@ -21,7 +21,7 @@ import 'package:jawwid_chat/shared/models/conversation.dart';
 import 'package:jawwid_chat/shared/models/message.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
 
-/// PD-79 Contact Shield, app side: wire mapping, the sender's held / refused line, the staff
+/// PD-80 Contact Shield, app side: wire mapping, the sender's held / refused line, the staff
 /// decision buttons (incl. the 409), and the pinned lesson link. Every new field is optional:
 /// without it the app behaves as before.
 void main() {

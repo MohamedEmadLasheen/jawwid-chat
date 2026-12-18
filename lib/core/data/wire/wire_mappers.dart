@@ -561,7 +561,7 @@ abstract final class WireMappers {
     );
   }
 
-  /// PD-79: `MessageDto.shield`. Anything unreadable is null, which is today's behaviour.
+  /// PD-80: `MessageDto.shield`. Anything unreadable is null, which is today's behaviour.
   static MessageShield? shield(Object? raw) {
     if (raw is! Map) return null;
     final state = ShieldState.parse(raw['state']);
@@ -584,7 +584,7 @@ abstract final class WireMappers {
     );
   }
 
-  /// PD-79: `ConversationDto.lessonLink`. Null, absent or without a url reads as no link.
+  /// PD-80: `ConversationDto.lessonLink`. Null, absent or without a url reads as no link.
   static LessonLink? lessonLink(Object? raw) {
     if (raw is! Map) return null;
     final url = raw['url'];

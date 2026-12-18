@@ -7,7 +7,7 @@ import { Icon } from '@/shared/components/Icon'
 import { chatApi, chatKeys, type ChatMessage, type LessonLink, type ShieldInfo } from './chatApi'
 import { isLessonUrl, shieldCopyFor } from './shieldCopy'
 
-/** PD-79: the message text with the detected ranges marked (underline + marker, not colour alone). */
+/** PD-80: the message text with the detected ranges marked (underline + marker, not colour alone). */
 export function ShieldText({ body, spans }: { body: string; spans: NonNullable<ShieldInfo['spans']> }) {
   const copy = shieldCopyFor(useI18n().locale)
   const ranges = spans
@@ -41,7 +41,7 @@ export function ShieldText({ body, spans }: { body: string; spans: NonNullable<S
 
 type Outcome = 'released' | 'rejected' | 'rejected_warned'
 
-/** PD-79: the held-for-review label with the three decisions, or the decided state in one line. */
+/** PD-80: the held-for-review label with the three decisions, or the decided state in one line. */
 export function ShieldPanel({ message }: { message: ChatMessage }) {
   const { locale } = useI18n()
   const copy = shieldCopyFor(locale)
@@ -115,7 +115,7 @@ export function ShieldPanel({ message }: { message: ChatMessage }) {
   )
 }
 
-/** PD-79: the lesson link pinned over the thread; the link opens, the button copies. */
+/** PD-80: the lesson link pinned over the thread; the link opens, the button copies. */
 export function LessonLinkBar({ link }: { link: LessonLink }) {
   const copy = shieldCopyFor(useI18n().locale)
   const [copied, setCopied] = useState(false)
@@ -147,7 +147,7 @@ export function LessonLinkBar({ link }: { link: LessonLink }) {
   )
 }
 
-/** PD-79: set this chat's own lesson link (the server decides who may). */
+/** PD-80: set this chat's own lesson link (the server decides who may). */
 export function LessonLinkDialog({
   conversationId,
   current,
@@ -232,7 +232,7 @@ export function LessonLinkDialog({
   )
 }
 
-/** PD-79: back to the academy's link (no dialog: one tap). */
+/** PD-80: back to the academy's link (no dialog: one tap). */
 export async function resetLessonLink(conversationId: string, queryClient: ReturnType<typeof useQueryClient>) {
   await chatApi.setLessonLink(conversationId, null)
   await queryClient.invalidateQueries({ queryKey: chatKeys.conversation(conversationId) })

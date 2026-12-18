@@ -729,7 +729,7 @@ export enum CommErrorCode {
    * rephrased. Off when chat.config `moderation.content_filter.enabled` = false.
    */
   CONTENT_NOT_ALLOWED = 'COMM.CONTENT_NOT_ALLOWED',
-  // --- PD-79: contact shield ---
+  // --- PD-80: contact shield ---
   /** Not management of this organization. 403. */
   SHIELD_FORBIDDEN = 'COMM.SHIELD_FORBIDDEN',
   /** Someone decided this held message first; it is closed for everyone. 409. */

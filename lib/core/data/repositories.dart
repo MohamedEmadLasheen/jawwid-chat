@@ -808,6 +808,14 @@ abstract interface class MessageRepository {
   });
 
   Future<void> setTyping(String conversationId, {required bool isTyping});
+
+  /// Change the text of the caller's OWN text message (`PATCH /conversations/:id/messages/:messageId { body }`).
+  /// The server allows the author only, text only, within 15 minutes; a refusal is presented, never pre-empted.
+  Future<void> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String body,
+  });
 }
 
 /// The signed-in teacher's own professional profile.
@@ -893,7 +901,7 @@ abstract interface class StoryRepository {
   Future<StoryCtaTap> tapCta(String storyId);
 }
 
-/// What a staff member decides about a held message (PD-79 Contact Shield).
+/// What a staff member decides about a held message (PD-80 Contact Shield).
 enum ShieldDecision {
   release('release'),
   reject('reject'),

@@ -2,7 +2,7 @@ import { cliPrismaClient } from './cli-prisma';
 import { emptyReport, scanInto } from '../contact-shield/scan';
 
 /**
- * `npm run shield:scan` (build first: `npm run build`) -- PD-79. READ ONLY: one read-only transaction, SELECTs only.
+ * `npm run shield:scan` (build first: `npm run build`) -- PD-80. READ ONLY: one read-only transaction, SELECTs only.
  * Prints counts per kind of finding and per sender kind. No message text, no value, no id is ever printed.
  *
  *   DATABASE_URL=...   the database (a server-side role)

@@ -141,7 +141,7 @@ export function sourceLink(t: Pick<TaskSummary, 'source' | 'titleParams'>): stri
       // The source is the spell; its group comes with the title.
       return typeof t.titleParams?.conversationId === 'string' ? `/chat/${encodeURIComponent(t.titleParams.conversationId)}` : null
     case 'contact_shield_hold': {
-      // PD-79: the held message itself, opened in the staff chat (?m= scrolls to it and highlights it).
+      // PD-80: the held message itself, opened in the staff chat (?m= scrolls to it and highlights it).
       const { conversationId: cid, messageId: mid } = t.titleParams ?? {}
       if (typeof cid !== 'string' || !cid) return null
       return typeof mid === 'string' && mid

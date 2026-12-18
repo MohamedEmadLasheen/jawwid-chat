@@ -316,6 +316,15 @@ class HttpMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<void> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String body,
+  }) async {
+    await _client.patch<Object?>('${_base(conversationId)}/$messageId', data: {'body': body});
+  }
+
+  @override
   Future<void> setTyping(String conversationId, {required bool isTyping}) async {
     // Typing is a realtime-gateway concern, not a REST route, and the gateway is not
     // reachable yet. Silently doing nothing is correct here: a missing typing indicator is
