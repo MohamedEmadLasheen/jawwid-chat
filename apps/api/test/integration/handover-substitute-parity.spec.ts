@@ -220,8 +220,10 @@ describe('the three moments, for every supervisor action', () => {
     const teacherApology = await http(sub.subject, 'POST', `/lessons/${teacherApologyLesson}/teacher-apology`, { reason: 'illness' });
     expect(teacherApology.status).toBeLessThan(300);
     expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: teacherApologyLesson } })).outcome).toBe('teacher_apology');
+    // The excuse after the start is gone for everyone (2026-12-17): the substitute is told the lesson is not open to it, and nothing is written.
     const late = await http(sub.subject, 'POST', `/lessons/${lateLesson}/late-excuse`, { reason: 'travel' });
-    expect(late.status).toBeLessThan(300);
+    expect(late.status).toBe(409);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: lateLesson } })).outcome).toBeNull();
 
     // The student directory carries the primary's child, and the calendar answers.
     expect(JSON.stringify((await http(sub.subject, 'GET', '/learners')).json)).toContain(child.id);

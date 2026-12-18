@@ -367,6 +367,8 @@ export interface ConversationDto {
    * teacher in it). The API enforces the rule on every write; this only tells the screens whether to show the control.
    */
   viewerMayChangePhoto?: boolean;
+  /** A family group only, for staff: this viewer manages the group and may rename it. */
+  viewerMayRename?: boolean;
   /** Only with `viewerMayChangePhoto`: the group has a photo of its OWN (so Remove means something), as opposed to showing its child's. */
   hasOwnPhoto?: boolean;
   /**
@@ -555,6 +557,7 @@ export function toConversationDto(
     speakAs?: { supervisorId: string; supervisorName: string } | null;
     viewerMayWrite?: boolean;
     viewerMayChangePhoto?: boolean;
+    viewerMayRename?: boolean;
     hasOwnPhoto?: boolean;
     supervisor?: { id: string; name: string } | null;
     /** PD-36: non-members asked in (detail route). */
@@ -604,6 +607,7 @@ export function toConversationDto(
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
     ...(extra?.viewerMayChangePhoto !== undefined ? { viewerMayChangePhoto: extra.viewerMayChangePhoto } : {}),
+    ...(extra?.viewerMayRename !== undefined ? { viewerMayRename: extra.viewerMayRename } : {}),
     ...(extra?.hasOwnPhoto !== undefined ? { hasOwnPhoto: extra.hasOwnPhoto } : {}),
     ...(extra?.supervisor !== undefined ? { supervisor: extra.supervisor } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),

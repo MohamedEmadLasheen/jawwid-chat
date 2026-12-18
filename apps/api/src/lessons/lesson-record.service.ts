@@ -35,7 +35,6 @@ const CORRECTABLE_TO: ReadonlySet<string> = new Set([
 ]);
 /** Outcomes nothing corrects: replaced, paused, or already removed from the record. */
 const NOT_CORRECTABLE: ReadonlySet<string> = new Set([LessonOutcome.RESCHEDULED, LessonOutcome.SUSPENDED, LessonOutcome.VOIDED]);
-const TIMINGS: ReadonlySet<string> = new Set(['before_start', 'after_start']);
 const MAX_REASON = 1000;
 
 /**
@@ -78,10 +77,11 @@ export class LessonRecordService {
     const reason = textField(body, 'reason', MAX_REASON, true) as string;
     let apologyTiming: string | null = null;
     if (to === LessonOutcome.STUDENT_APOLOGY) {
-      if (typeof body.apologyTiming !== 'string' || !TIMINGS.has(body.apologyTiming)) {
-        throw invalid('apologyTiming: before_start or after_start, for a student apology');
-      }
-      apologyTiming = body.apologyTiming;
+      // Owner, 2026-12-17: only the excuse before the lesson exists; an after-start one is refused, and a body that names
+      // no timing (the current Admin Web) means the one that is left.
+      if (body.apologyTiming === 'after_start') throw stateError('an excuse after the start of the lesson is not accepted; only an excuse before the lesson');
+      if (body.apologyTiming !== undefined && body.apologyTiming !== 'before_start') throw invalid('apologyTiming: before_start, for a student apology');
+      apologyTiming = 'before_start';
     }
 
     const actor = await this.conversations.requireActor(actorId);

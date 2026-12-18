@@ -520,9 +520,9 @@ function TrialDetail({
 /**
  * Booking: the students are typed here (one or more -- siblings or a small
  * group share one trial and one outcome), then the teacher and one of the
- * times the server says are free for that teacher and length (GET
- * /trials/slots). The server checks again, and the database's
- * no-double-booking rule has the last word.
+ * times offered for that teacher and length (GET /trials/slots). A time with a
+ * lesson of the teacher's is marked with a note, never closed; the server only
+ * refuses a time that has passed.
  */
 export function BookTrialDialog({ onClose, editing }: { onClose: () => void; editing?: TrialDto }) {
   const { locale } = useI18n()
@@ -544,11 +544,8 @@ export function BookTrialDialog({ onClose, editing }: { onClose: () => void; edi
   const slots = useTrialSlots(teacherId, duration, fromDay)
   const book = useTrialOp((f: () => Promise<unknown>) => f())
 
-  // A time is closed only by another lesson of the teacher (the server says which); the chosen one must still be free.
-  const offered = slots.data?.slots ?? []
-  // Any exact minute may be typed: it counts as chosen unless the picker's data shows a lesson over it.
-  const typedFree = slot !== '' && !offered.includes(slot) && !(slots.data?.days ?? []).some((d) => d.times.some((t) => t.startsAt === slot))
-  const chosenSlot = slot && (offered.includes(slot) || typedFree) ? slot : ''
+  // A lesson of the teacher's never closes a time (owner, 2026-12-17): any chosen time, or any exact minute typed, counts.
+  const chosenSlot = slot
   // What still stops the booking, in the order the form asks for it. The Book
   // button stays clickable and says this, rather than greying out silently.
   const unnamed = editing ? [] : students.map((x, i) => (x.name.trim() === '' ? i : -1)).filter((i) => i >= 0)

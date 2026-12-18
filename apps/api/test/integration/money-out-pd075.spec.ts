@@ -392,7 +392,8 @@ describe('F. who', () => {
       'money_out.expense_added', 'money_out.ads_added', 'money_out.expense_reversed', 'money_out.viewed', 'money_out.recurring_added', 'money_out.draft_confirmed', 'money_out.recurring_stopped',
     ]));
     expect(rows.find((r) => r.action === 'money_out.viewed')!.actor_id).toBe(salesManagerId);
-    const text = JSON.stringify(rows);
+    // Ids are random hex, so a short digit run can appear in one by chance; the amounts are looked for outside them.
+    const text = JSON.stringify(rows).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '');
     for (const amount of ['4321', '8765', '6543', '6544']) expect(text).not.toContain(amount);
   });
 

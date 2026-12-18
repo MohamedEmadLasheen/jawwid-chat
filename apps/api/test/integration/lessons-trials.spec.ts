@@ -146,10 +146,9 @@ describe('2. booking', () => {
     expect(t).toMatchObject({ teacher: { id: s.teacherId }, prospect: { displayName: 'prospect_q' }, durationMinutes: 30, attendance: 'upcoming', outcome: 'upcoming' });
     expect((await trials.slots(salesId, s.teacherId, '30')).slots).not.toContain(at);
 
-    // The trial holds the teacher's time against a student's lesson too.
-    expect(await code(lessons.schedule(tsupId, {
-      learnerId: s.learnerId, startsAt: at, endsAt: new Date(new Date(at).getTime() + 30 * MIN).toISOString(),
-    }))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
+    // Since 2026-12-17 a trial does not hold the teacher's time against anything: the same time takes another trial.
+    const sameTime = (await trials.createProspect(salesId, { displayName: 'prospect_same_time' })).id;
+    expect(await trials.book(tsupId, { prospectId: sameTime, teacherId: s.teacherId, startsAt: at })).toMatchObject({ teacherBusy: true });
 
     // The Teachers department may book; a teacher may not; an unknown prospect is unknown.
     expect(await code(trials.book(s.teacherId, { prospectId, teacherId: s.teacherId, startsAt: slots[9] }))).toBe(CommErrorCode.LESSON_DENIED);

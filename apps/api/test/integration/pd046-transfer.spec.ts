@@ -98,10 +98,10 @@ describe('a change of teacher, and back', () => {
     expect(weekly.length).toBeGreaterThanOrEqual(4);
     const [apologised, staffMoved, teacherMoved] = weekly;
 
-    // An apology by the teacher, with its make-up booked by the family.
+    // An apology by the teacher, with its make-up booked by the supervisor (a family no longer books one, 2026-12-17).
     await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised.id, { reason: 'medical appointment' });
-    const makeupOffer = await scheduling.makeupSlots(s.parentId, apologised.id);
-    await scheduling.bookMakeup(s.parentId, apologised.id, { startsAt: makeupOffer.slots[3] });
+    const makeupOffer = await scheduling.makeupSlots(s.ownerId, apologised.id);
+    await scheduling.bookMakeup(s.ownerId, apologised.id, { startsAt: makeupOffer.slots[3] });
     // Moved twice, by staff (a teacher no longer moves a lesson, 2026-12-12).
     const staffOffer = await scheduling.moveSlots(tsupId, staffMoved.id);
     await scheduling.moveLesson(tsupId, staffMoved.id, { startsAt: staffOffer.slots.find((x) => !weekly.some((w) => w.startsAt.toISOString() === x)) });

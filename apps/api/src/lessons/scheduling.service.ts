@@ -40,6 +40,7 @@ import {
   type Tx,
 } from './lesson.service';
 import { LessonWriter } from './lesson-writer';
+import { teacherBusyFields, teacherHasLessonAt } from './trial-times';
 
 export type WeeklySlot = { weekday: number; startMinute: number; durationMinutes: number };
 
@@ -597,6 +598,8 @@ export class SchedulingService {
       await this.assertAgreedTime(lesson.teacherId, startsAt);
     }
     const lang = await this.lessons.languageOf(lesson);
+    // Owner, 2026-12-17: the teacher's other lesson at that time never refuses a make-up; the answer carries a note.
+    let busy = false;
     const makeup = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
         const created = await this.lessons.writer.create(tx, 'created', {
@@ -617,14 +620,15 @@ export class SchedulingService {
           { idempotencyKey: cardKey(created, 'created') },
         );
         await this.lessons.announceOwedCard(tx, lesson.id);
+        busy = await teacherHasLessonAt(tx, lesson.teacherId, created.startsAt, created.endsAt, created.id);
         await this.audit.audit(tx, {
           actorId: actor.actorId, action: 'lesson.makeup_booked', entity: 'lesson', entityId: created.id,
-          after: { makeupFor: lesson.id, startsAt: startsAt.toISOString() }, reason: 'make-up booked',
+          after: { makeupFor: lesson.id, startsAt: startsAt.toISOString(), ...(busy ? { teacherHadLessonAtThatTime: true } : {}) }, reason: 'make-up booked',
         });
         return created;
       }),
     );
-    return this.lessons.get(actorId, makeup.id);
+    return { ...(await this.lessons.get(actorId, makeup.id)), ...teacherBusyFields(busy) };
   }
 
   /**

@@ -311,7 +311,7 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     expect(ok.json.outcome).toBe('student_apology');
   });
 
-  it('T2: no working hours are needed; the parent books the make-up the teacher owes them', async () => {
+  it('T2: no working hours are needed; supervision books the make-up the teacher owes, the parent cannot', async () => {
     expect((await http(null, 'GET', `/teachers/${fam.child.teacherId}/availability`)).status).toBe(401);
     // Working hours cannot be written any more (2026-12-12): the route is gone, whoever asks, and nothing needs them.
     expect((await http(tsup, 'POST', `/teachers/${fam.child.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] })).status).toBe(404);
@@ -321,12 +321,17 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
     // Owner, 2026-12-12: the teacher has no apology to raise; the Teachers department raises it, and then a make-up is owed.
     expect((await http(fam.teacher, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(403);
     expect((await http(tsup, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'ill' })).status).toBe(201);
+    // Owner, 2026-12-17: booking the make-up is supervision's alone. The parent is not offered it and the server refuses the routes.
     const offered = await http(fam.parent, 'GET', `/conversations/${fam.groupId}/lesson-tickets`);
-    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(true);
-    const slots = await http(fam.parent, 'GET', `/lessons/${id}/makeup-slots`);
+    expect((offered.json.tickets as Array<{ ticket: string; lessonId: string }>).some((t) => t.ticket === 'book_makeup' && t.lessonId === id)).toBe(false);
+    for (const who of [fam.parent, fam.teacher]) {
+      expect((await http(who, 'GET', `/lessons/${id}/makeup-slots`)).status).toBe(403);
+      expect((await http(who, 'POST', `/lessons/${id}/makeup`, { startsAt: new Date(Date.now() + 9 * 24 * 60 * MIN).toISOString() })).status).toBe(403);
+    }
+    const slots = await http(tsup, 'GET', `/lessons/${id}/makeup-slots`);
     expect(slots.status).toBe(200);
     const pick = (slots.json.slots as string[])[3];
-    const booked = await http(fam.parent, 'POST', `/lessons/${id}/makeup`, { startsAt: pick });
+    const booked = await http(tsup, 'POST', `/lessons/${id}/makeup`, { startsAt: pick });
     expect(booked.status).toBe(201);
     expect(booked.json.kind).toBe('makeup');
     // The sibling's teacher cannot see, let alone book, someone else's make-up.
@@ -343,25 +348,31 @@ describe('lesson tickets over HTTP, in a PD-8 family group', () => {
       ((await http(who, 'GET', `/conversations/${fam.groupId}/lesson-tickets`)).json.tickets as Array<{ ticket: string; lessonId: string }>)
         .filter((t) => t.lessonId === id).map((t) => t.ticket).sort();
 
-    // A student's excuse before the start, recorded by the supervisor; the teacher records the agreed make-up.
+    // A student's excuse before the start, recorded by the supervisor, who also records the agreed make-up (2026-12-17).
     const ahead = await schedule(6 * 60 * MIN);
     expect(await ticketsOf(sup, ahead)).toEqual(['apology', 'teacher_apology']);
     const excused = await http(sup, 'POST', `/lessons/${ahead}/apology`, {});
     expect(excused.status).toBe(201);
     expect(excused.json.apologyTiming).toBe('before_start');
-    expect(await ticketsOf(fam.teacher, ahead)).toContain('book_makeup');
-    expect((await http(fam.teacher, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(201);
+    expect(await ticketsOf(fam.teacher, ahead)).not.toContain('book_makeup');
+    expect(await ticketsOf(sup, ahead)).toContain('book_makeup');
+    // A teacher and a parent are refused the make-up, even by calling the route directly.
+    expect((await http(fam.teacher, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(403);
+    expect((await http(fam.parent, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(403);
+    expect((await http(fam.parent, 'GET', `/lessons/${ahead}/makeup-slots`)).status).toBe(403);
+    expect((await http(sup, 'POST', `/lessons/${ahead}/makeup`, { startsAt: at(2 * 24 * 60 * MIN + 7 * MIN) })).status).toBe(201);
 
-    // After the start: excused at once by the supervisor, never by the parent through this card.
+    // After the start there is no excuse (2026-12-17): refused for the supervisor (409) and the parent (403), recorded as an absence instead.
     const started = await schedule(-90 * MIN);
     expect((await http(fam.parent, 'POST', `/lessons/${started}/late-excuse`, { reason: 'x' })).status).toBe(403);
-    expect((await http(sup, 'POST', `/lessons/${started}/late-excuse`, { reason: 'sick' })).json.apologyTiming).toBe('after_start');
+    expect((await http(sup, 'POST', `/lessons/${started}/late-excuse`, { reason: 'sick' })).status).toBe(409);
+    expect((await http(fam.teacher, 'POST', `/lessons/${started}/absence`, {})).status).toBe(201);
 
     // Corrections: Operations yes, the teacher no; the history is staff's.
-    expect((await http(fam.teacher, 'POST', `/lessons/${started}/correction`, { outcome: 'student_no_show', reason: 'x' })).status).toBe(403);
-    const corrected = await http(ops, 'POST', `/lessons/${started}/correction`, { outcome: 'student_no_show', reason: 'the excuse was for another day' });
+    expect((await http(fam.teacher, 'POST', `/lessons/${started}/correction`, { outcome: 'student_apology', reason: 'x' })).status).toBe(403);
+    const corrected = await http(ops, 'POST', `/lessons/${started}/correction`, { outcome: 'student_apology', reason: 'the family called before' });
     expect(corrected.status).toBe(201);
-    expect(corrected.json.outcome).toBe('student_no_show');
+    expect(corrected.json.outcome).toBe('student_apology');
     expect((await http(fam.parent, 'GET', `/lessons/${started}/history`)).status).toBe(403);
     expect(((await http(sup, 'GET', `/lessons/${started}/history`)).json.corrections as unknown[])).toHaveLength(1);
 
