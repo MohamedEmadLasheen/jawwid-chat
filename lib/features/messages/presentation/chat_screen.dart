@@ -67,6 +67,7 @@ import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
 import 'schedule_send_sheet.dart';
 import 'scheduled_messages_sheet.dart';
+import 'search_filter_bar.dart';
 import 'swipe_to_reply.dart';
 import 'teacher_away_banner.dart';
 
@@ -210,6 +211,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   final _searchText = TextEditingController();
   Timer? _searchDebounce;
   String _searchedFor = '';
+  SearchKind? _searchKind;
   List<Message> _hits = const [];
   bool _hitsMore = false;
   String? _hitsNextBefore;
@@ -819,7 +821,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   Future<void> _runSearch(String query) async {
     if (!mounted) return;
-    if (!isSearchable(query)) {
+    // A type filter needs no text: it lists every message of that kind.
+    if (_searchKind == null && !isSearchable(query)) {
       setState(() {
         _searchedFor = query;
         _hits = const [];
@@ -831,7 +834,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     setState(() => _searchLoading = true);
     MessageSearchPage? page;
     await _guard(() async {
-      page = await ref.read(messageSearchRepositoryProvider).searchIn(widget.conversationId, query);
+      page = await ref
+          .read(messageSearchRepositoryProvider)
+          .searchIn(widget.conversationId, query, kind: _searchKind);
     });
     if (!mounted) return;
     setState(() => _searchLoading = false);
@@ -859,7 +864,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       await _guard(() async {
         page = await ref
             .read(messageSearchRepositoryProvider)
-            .searchIn(widget.conversationId, query, before: _hitsNextBefore);
+            .searchIn(widget.conversationId, query, before: _hitsNextBefore, kind: _searchKind);
       });
       if (!mounted) return;
       setState(() => _searchLoading = false);
@@ -883,6 +888,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _searchText.clear();
     setState(() {
       _searching = false;
+      _searchKind = null;
       _searchedFor = '';
       _hits = const [];
       _hitsMore = false;
@@ -978,11 +984,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return true;
   }
 
+  /// "Jump to date": pick a day and scroll to the first message from then on.
+  Future<void> _jumpToDate() async {
+    final day = await pickSearchDay(context);
+    if (day == null || !mounted) return;
+    String? id;
+    await _guard(() async {
+      id = await ref.read(messageSearchRepositoryProvider).firstMessageIdFrom(widget.conversationId, day);
+    });
+    if (!mounted) return;
+    final target = id;
+    if (target == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).searchNoMessagesFromDate)));
+      return;
+    }
+    await _revealMessage(target);
+  }
+
   PreferredSizeWidget _searchBar(L10n l10n) {
     final typed = _searchText.text.trim();
-    final status = typed.isEmpty
+    final status = typed.isEmpty && _searchKind == null
         ? ''
-        : !isSearchable(typed)
+        : _searchKind == null && !isSearchable(typed)
             ? l10n.searchTooShort
             : _searchLoading && _hits.isEmpty
                 ? '…'
@@ -996,6 +1019,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         onPressed: _closeSearch,
       ),
       titleSpacing: 0,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: SearchFilterBar(
+          kind: _searchKind,
+          onKind: (kind) {
+            setState(() {
+              _searchKind = kind;
+              _hits = const [];
+              _hitIndex = 0;
+            });
+            unawaited(_runSearch(_searchText.text.trim()));
+          },
+          onPickDate: _jumpToDate,
+        ),
+      ),
       title: TextField(
         controller: _searchText,
         autofocus: true,

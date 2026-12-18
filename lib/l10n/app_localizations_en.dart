@@ -2319,6 +2319,39 @@ class L10nEn extends L10n {
   String get searchNoMatches => 'No matching messages';
 
   @override
+  String get searchFilterAll => 'All';
+
+  @override
+  String get searchFilterMedia => 'Photos & videos';
+
+  @override
+  String get searchFilterFiles => 'Files';
+
+  @override
+  String get searchFilterVoice => 'Voice messages';
+
+  @override
+  String get searchFilterLinks => 'Links';
+
+  @override
+  String get searchPickDate => 'Jump to date';
+
+  @override
+  String get searchNoMessagesFromDate => 'No messages from that date on';
+
+  @override
+  String get searchClearDate => 'Clear date';
+
+  @override
+  String get mediaMediaTab => 'Photos & videos';
+
+  @override
+  String get mediaLinksTab => 'Links';
+
+  @override
+  String get mediaOpenInChat => 'Show in chat';
+
+  @override
   String get searchTooShort => 'Type at least 2 characters';
 
   @override
