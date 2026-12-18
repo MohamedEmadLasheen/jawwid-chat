@@ -1248,3 +1248,14 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw .cw-tobottom__count { min-inline-size: 18px; padding: 0 5px; border-radius: 9px; background: var(--teal-solid); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
 .cw .cw-quote--tap { cursor: pointer; }
 .cw .cw-quote--tap:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* Live presence at the foot of the thread: three bouncing dots, or a mic while someone records. */
+.cw .cw-live__bubble { gap: 2px; min-inline-size: 0; padding-block: 8px; }
+.cw .cw-live__name { font-size: var(--fs-xs); font-weight: 600; color: var(--teal); }
+.cw .cw-live__dots { display: inline-flex; align-items: center; gap: 4px; block-size: 18px; }
+.cw .cw-live__dots i { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--ink-muted); animation: cw-live-bounce 1.2s infinite ease-in-out; }
+.cw .cw-live__dots i:nth-child(2) { animation-delay: 0.15s; }
+.cw .cw-live__dots i:nth-child(3) { animation-delay: 0.3s; }
+.cw .cw-live__recording { display: inline-flex; align-items: center; gap: 6px; color: var(--teal); font-size: var(--fs-sm); }
+@keyframes cw-live-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cw .cw-live__dots i { animation: none; } }

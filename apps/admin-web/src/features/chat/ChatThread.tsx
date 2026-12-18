@@ -23,8 +23,9 @@ import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
 import { ForwardDialog } from './ForwardDialog'
 import { MessageInfoDialog, Ticks } from './receipts'
 import { useTypers } from './useTyping'
+import { TypingBubble } from './TypingBubble'
 import { usePresence } from './usePresence'
-import { liveCopyFor, typingLine } from './liveCopy'
+import { liveCopyFor } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ExportDialog } from './ExportDialog'
 import { ThemeDialog } from './ThemeDialog'
@@ -612,7 +613,6 @@ export function ChatThread({
   // it to a reader without a seat), else, in a 1:1 with a colleague or a
   // teacher, their online / last seen as the server lets this viewer see it.
   const live = liveCopyFor(locale)
-  const typingNow = typingLine(typers, live)
   const peer = !group ? (conv?.members ?? []).find((x) => x.actorId !== staff?.id) : undefined
   const peerState = peer ? presence.get(peer.actorId) : undefined
   const peerPresence = peerState
@@ -658,33 +658,27 @@ export function ChatThread({
               <span className="thread-head__name" dir="auto">
                 {name} {isTrialGroup(conv) && <TrialBadge />}
               </span>
-              {typingNow ? (
-                <span className="thread-head__sub thread-head__sub--typing" dir="auto" aria-live="polite">
-                  {typingNow}
-                </span>
-              ) : (
-                <span className={peerState?.online ? 'thread-head__sub thread-head__sub--online' : 'thread-head__sub'}>
-                  {peerPresence ?? (
-                    <>
-                      <span className="thread-head__kind">
-                        {copy.kind[conv.type] ?? conv.type}
-                        {memberCount > 0 && copy.listSeparator.trimEnd()}
-                      </span>
-                      {memberCount > 0 && copy.membersCount(memberCount)}
-                    </>
-                  )}
-                  {favorite && (
-                    <span className="cw-row__mark cw-row__mark--favorite" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
-                      <Icon name="heart" size={14} />
+              <span className={peerState?.online ? 'thread-head__sub thread-head__sub--online' : 'thread-head__sub'}>
+                {peerPresence ?? (
+                  <>
+                    <span className="thread-head__kind">
+                      {copy.kind[conv.type] ?? conv.type}
+                      {memberCount > 0 && copy.listSeparator.trimEnd()}
                     </span>
-                  )}
-                  {muted && (
-                    <span className="cw-row__mark" title={copy.mutedMark} aria-label={copy.mutedMark}>
-                      <Icon name="bellOff" size={14} />
-                    </span>
-                  )}
-                </span>
-              )}
+                    {memberCount > 0 && copy.membersCount(memberCount)}
+                  </>
+                )}
+                {favorite && (
+                  <span className="cw-row__mark cw-row__mark--favorite" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
+                    <Icon name="heart" size={14} />
+                  </span>
+                )}
+                {muted && (
+                  <span className="cw-row__mark" title={copy.mutedMark} aria-label={copy.mutedMark}>
+                    <Icon name="bellOff" size={14} />
+                  </span>
+                )}
+              </span>
               {conv.cover && (
                 <span className="thread-head__cover" dir="auto">
                   {copy.coverLine(conv.cover)}
@@ -905,6 +899,7 @@ export function ChatThread({
                 )}
               </li>
             ))}
+            <TypingBubble typers={typers} showName={group} />
           </ol>
         )}
         {away && (
