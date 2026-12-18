@@ -25,6 +25,7 @@ import { ParentRecordModule } from './parent-profile/parent-record.module';
 import { SearchModule } from './search/search.module';
 import { CoreBoundaryModule } from './core-boundary/core-boundary.module';
 import { ScheduledCallModule } from './scheduled-calls/scheduled-call.module';
+import { ScheduledMessageModule } from './scheduled-messages/scheduled-message.module';
 import { AccountAdminModule } from './account-admin/account-admin.module';
 import { AccountDeletionModule } from './account-deletion/account-deletion.module';
 import { StaffAccountsModule } from './staff-accounts/staff-accounts.module';
@@ -91,6 +92,7 @@ import { ModerationModule } from './moderation/moderation.module';
     SearchModule,
     CoreBoundaryModule,
     ScheduledCallModule,
+    ScheduledMessageModule,
     AccountAdminModule,
     // PD-56: a parent or teacher deletes their own account (store compliance).
     AccountDeletionModule,

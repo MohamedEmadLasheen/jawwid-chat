@@ -13,6 +13,7 @@ import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
 import { LifecycleService } from './lessons/lifecycle.service';
 import { ScheduledCallService } from './scheduled-calls/scheduled-call.service';
+import { ScheduledMessageService } from './scheduled-messages/scheduled-message.service';
 import { NotificationService } from './communication/notifications/notification.service';
 import { NotificationPipeline } from './communication/notifications/notification-pipeline.service';
 import { readBuildInfo } from './infra/build-info';
@@ -228,6 +229,8 @@ const DEPARTMENT_ROOM_SWEEP_MS = 5 * 60_000;
 const WHITEBOARD_SWEEP_MS = 60 * 60_000;
 /** A scheduled call rings within this of its start time. */
 const SCHEDULED_CALL_RING_MS = 15_000;
+/** PD-81: a scheduled message is sent within this of its time. */
+const SCHEDULED_MESSAGE_SWEEP_MS = 15_000;
 
 /**
  * PD-59: the Sales lead retention purge (12 months after the last meaningful activity). OFF unless
@@ -301,6 +304,7 @@ async function bootstrap(): Promise<void> {
   const familyAccess = app.get(FamilyAccessService);
   const mentions = app.get(MentionService);
   const scheduledCalls = app.get(ScheduledCallService);
+  const scheduledMessages = app.get(ScheduledMessageService);
   const subscriptions = app.get(SubscriptionEffects);
   const seats = app.get(ConversationSeatService);
   const cases = app.get(SupervisionCaseService);
@@ -374,6 +378,7 @@ async function bootstrap(): Promise<void> {
   let nextRoomSweep = 0;
   let nextWhiteboardSweep = 0;
   let nextScheduledCallRing = 0;
+  let nextScheduledMessageSweep = 0;
   let nextLeadRetention = 0;
 
   // PD-30: the subscription sweep's own loop (see SUBSCRIPTION_SWEEP_MS).
@@ -802,6 +807,17 @@ async function bootstrap(): Promise<void> {
         report(log, 'scheduled call ring', 'scheduledCalls.ringDue', e);
       } finally {
         nextScheduledCallRing = Date.now() + SCHEDULED_CALL_RING_MS;
+      }
+    }
+
+    // PD-81: a scheduled message is sent at its time, through the ordinary send path, as its author.
+    if (Date.now() >= nextScheduledMessageSweep) {
+      try {
+        await scheduledMessages.sendDue();
+      } catch (e) {
+        report(log, 'scheduled message send', 'scheduledMessages.sendDue', e);
+      } finally {
+        nextScheduledMessageSweep = Date.now() + SCHEDULED_MESSAGE_SWEEP_MS;
       }
     }
 

@@ -10,6 +10,7 @@ import { matchQuickReplies, QuickRepliesDialog, useQuickReplies } from './QuickR
 import { chatApi, chatKeys, type MentionCandidates, type SendMention } from './chatApi'
 import { activeMentionQuery, insertMention, spansFor, type PickedMention } from './mentions'
 import { useTypingSignal } from './useTyping'
+import { ScheduleMenu } from './ScheduledSend'
 import { MESSAGE_COUNTER_FROM, MESSAGE_MAX_CHARACTERS, messageLength, messageTooLong } from './messageLength'
 
 export interface ComposerSend {
@@ -589,6 +590,26 @@ export function ChatComposer({
         >
           <Icon name={editing ? 'check' : 'send'} size={18} />
         </button>
+        {/* PD-81: "Send later" -- staff and teachers only; the server refuses everyone else. */}
+        {!editing && (
+          <ScheduleMenu
+            conversationId={conversationId}
+            draft={() => ({
+              body: body.trim(),
+              files,
+              visibility,
+              mentions: spansFor(body.trim(), picked),
+              ...(asSupervisor && speakAsName && !isInternal ? { speakAs: 'supervisor' as const } : {}),
+            })}
+            onScheduled={() => {
+              typing.stop()
+              setAsSupervisor(false)
+              setBody('')
+              setFiles([])
+              setPicked([])
+            }}
+          />
+        )}
       </div>
 
       {tooLong && (

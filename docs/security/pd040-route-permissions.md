@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-722 routes.
+727 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -562,6 +562,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/scheduled-calls/:id` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.get` |
 | POST | `/api/v1/scheduled-calls/:id/cancel` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.cancel` |
 | POST | `/api/v1/scheduled-calls/:id/join` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.join` |
+| GET | `/api/v1/scheduled-messages` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.list` |
+| POST | `/api/v1/scheduled-messages` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.create` |
+| DELETE | `/api/v1/scheduled-messages/:id` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.cancel` |
+| PATCH | `/api/v1/scheduled-messages/:id` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.edit` |
+| POST | `/api/v1/scheduled-messages/:id/send-now` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.sendNow` |
 | GET | `/api/v1/search` | self-service | `search/search.controller.ts#SearchController.find` |
 | GET | `/api/v1/seats/candidates` | chat.use | `teacher-supervisors/teacher-supervisor.controller.ts#TeacherSupervisorController.candidates` |
 | GET | `/api/v1/staff-profiles/:staffId` | self-service | `staff-profile/staff-profile.controller.ts#StaffProfileController.profile` |

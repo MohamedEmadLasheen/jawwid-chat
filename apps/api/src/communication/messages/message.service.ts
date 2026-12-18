@@ -1394,6 +1394,19 @@ export class MessageService {
     );
   }
 
+  /**
+   * PD-79: would a send by this actor, here, be allowed right now? The same decision `send` takes before it writes
+   * (tenant, then membership, BR-1, archived, silence). ADVISORY: "send later" asks it to refuse early; the send at
+   * its time decides again from scratch.
+   */
+  async mayPostNow(actorId: string, conversationId: string, visibility: string = Visibility.CUSTOMER) {
+    const actor = await this.conversations.requireActor(actorId);
+    const conv = await this.conversations.requireConversation(conversationId);
+    const tenant = this.authz.canActInOrganization(actor, conv.organizationId);
+    if (!tenant.allowed) return tenant;
+    return this.mayWrite(actor, conv, visibility);
+  }
+
   /** A private bookmark on a message the actor can read. Idempotent. */
   async star(messageId: string, actorId: string): Promise<void> {
     const { actor, message } = await this.loadForActor(messageId, actorId);
