@@ -251,6 +251,7 @@
 }
 .cw .thread-head__sub { display: flex; align-items: center; gap: 0 4px; font-size: var(--fs-sm); color: var(--ink-muted); }
 .cw .thread-head__sub--typing { color: var(--teal); font-style: normal; }
+.cw .cw-row__activity { color: var(--teal); }
 /* Online is a ring, never a filled dot: nothing is wrong. */
 .cw .thread-head__sub--online::before {
   content: '';

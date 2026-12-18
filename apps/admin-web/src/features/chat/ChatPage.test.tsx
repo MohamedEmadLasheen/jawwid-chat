@@ -132,7 +132,7 @@ function stubApi(state: {
         const found = state.info?.[decodeURIComponent(info[1]!)]
         return found ? json(found) : json({ error: { code: 'COMM.NOT_MESSAGE_AUTHOR', message: 'no' } }, 403)
       }
-      const m = path.match(/^\/conversations\/([^/]+)(\/messages(\/read)?)?$/)
+      const m = path.match(/^\/conversations\/([^/]+)(\/messages(\/read|\/delivered)?)?$/)
       if (m) {
         const id = decodeURIComponent(m[1]!)
         if (!m[2]) return json(state.conversations.find((c) => c.id === id) ?? {}, 200)
@@ -1865,13 +1865,21 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     await screen.findByText('body m1')
 
     act(() => fakeSocket.serverEmits('message.created', { conversationId: 'c1', messageId: 'm2', seq: '2' }))
-    expect(fakeSocket.emitted).toContainEqual({ event: 'message.delivered', payload: { conversationId: 'c1', upToSeq: '2' } })
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/conversations/c1/messages/delivered', body: { upToSeq: '2' } }))
 
     const reads = () => calls.filter((c) => c.method === 'GET' && c.path === '/conversations/c1/messages').length
     await waitFor(() => expect(reads()).toBeGreaterThan(1))
     const before = reads()
     act(() => fakeSocket.serverEmits('message.status', { conversationId: 'c1', items: [] }))
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
+  it('a message arriving in a chat that is NOT open is still acknowledged as delivered', async () => {
+    const calls = stubApi({ conversations: [conv('c1'), conv('c2')], messages: { c1: [msg('m1', 1)], c2: [msg('x1', 1, { conversationId: 'c2' })] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('message.created', { conversationId: 'c2', messageId: 'x2', seq: '5' }))
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/conversations/c2/messages/delivered', body: { upToSeq: '5' } }))
   })
 
   it('Message info lists who read it, who has it, and that nobody is still pending', async () => {
@@ -1908,9 +1916,27 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(screen.queryByText(/is typing/)).not.toBeInTheDocument()
 
     act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
-    expect(await screen.findByText('Teacher Omar is typing…')).toBeInTheDocument()
+    expect((await screen.findAllByText('Teacher Omar is typing…')).length).toBeGreaterThan(0) // header and list row
     act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
     await waitFor(() => expect(screen.queryByText('Teacher Omar is typing…')).not.toBeInTheDocument())
+  })
+
+  it('recording a voice note shows in the header and in the list row', async () => {
+    stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda', activity: 'recording' }))
+    expect((await screen.findAllByText('Parent Huda is recording audio…')).length).toBeGreaterThanOrEqual(2) // header + list row
+    act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda' }))
+    await waitFor(() => expect(screen.queryByText('Parent Huda is recording audio…')).not.toBeInTheDocument())
+  })
+
+  it('typing shows in the list row of a chat that is not open', async () => {
+    stubApi({ conversations: [conv('c1'), conv('c2')], messages: { c1: [msg('m1', 1)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c2', actorId: 't9', displayName: 'Teacher Sara' }))
+    expect(await screen.findByText('Teacher Sara is typing…')).toBeInTheDocument()
   })
 
   it('typing a message says so (throttled); an internal note never does -- the family would hear it', async () => {
@@ -1919,7 +1945,7 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     const box = await screen.findByPlaceholderText('Write a message… (Ctrl+Enter to send)')
     const starts = () => fakeSocket.emitted.filter((e) => e.event === 'typing.start')
     fireEvent.change(box, { target: { value: 'hel' } })
-    expect(starts()).toEqual([{ event: 'typing.start', payload: { conversationId: 'c1' } }])
+    expect(starts()).toEqual([{ event: 'typing.start', payload: { conversationId: 'c1', activity: 'typing' } }])
     fireEvent.change(box, { target: { value: 'hello' } }) // inside the ping interval: no second start
     expect(starts()).toHaveLength(1)
 
@@ -1951,6 +1977,33 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(fetches.length).toBeGreaterThan(0)
     expect(fetches.every((u) => !u.includes(ADMIN.id))).toBe(true)
     expect(calls.some((c) => c.path === '/presence')).toBe(true)
+  })
+})
+
+describe('Chat basics: presence of a parent in a direct chat', () => {
+  beforeEach(() => fakeSocket.reset())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks for parents under contacts= and shows their last seen', async () => {
+    const direct = conv('d2', {
+      type: 'direct',
+      title: null,
+      familyId: null,
+      learnerId: null,
+      members: [
+        { actorId: ADMIN.id, actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'Me' },
+        { actorId: 'p1', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'Parent One' },
+      ],
+    })
+    stubApi({
+      conversations: [direct],
+      messages: { d2: [msg('m1', 1, { conversationId: 'd2' })] },
+      presence: [{ actorId: 'p1', online: false, lastSeenAt: '2026-10-14T08:05:00.000Z' }],
+    })
+    renderChat('/chat/d2')
+    expect(await screen.findByText(/^Last seen /)).toBeInTheDocument()
+    const urls = (vi.mocked(fetch).mock.calls as Array<[string]>).map(([u]) => String(u)).filter((u) => u.includes('/presence'))
+    expect(urls.some((u) => u.includes('contacts=p1'))).toBe(true)
   })
 })
 
