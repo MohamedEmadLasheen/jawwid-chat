@@ -308,7 +308,42 @@ export const S = {
   },
   colorFor: { en: 'Color for {name}', ar: 'لون {name}' },
   colorRefused: { en: 'Colors are set by the Operations Manager.', ar: 'يحدد مدير العمليات الألوان.' },
+
+  // The day board (owner, 2026-12-19).
+  boardLabel: { en: 'Day board: teachers by time', ar: 'لوحة اليوم: المعلمون حسب الوقت' },
+  boardTools: { en: 'Board tools', ar: 'أدوات اللوحة' },
+  boardCorner: { en: 'Teacher', ar: 'المعلم' },
+  boardCount: { en: 'Lessons', ar: 'الحصص' },
+  boardCountAt: { en: 'Lessons at {time}: {n}', ar: 'الحصص عند {time}: {n}' },
+  boardCountNone: { en: 'No lessons at {time}', ar: 'لا حصص عند {time}' },
+  boardCountTitle: { en: 'Lessons at {time}', ar: 'الحصص عند {time}' },
+  hideEmpty: { en: 'Hide teachers with no lessons', ar: 'إخفاء المعلمين بلا حصص' },
+  hideEmptyShort: { en: 'Hide empty', ar: 'إخفاء الفارغ' },
+  zoom: { en: 'Zoom', ar: 'التكبير' },
+  zoomCompact: { en: 'Compact', ar: 'مضغوط' },
+  zoomDetailed: { en: 'Detailed', ar: 'مفصّل' },
+  zoneLabel: { en: 'Time zone', ar: 'المنطقة الزمنية' },
+  zoneDisplayOnly: { en: 'Display only: lessons do not move', ar: 'للعرض فقط: الحصص لا تتغير' },
+  whoFree: { en: 'Who is free', ar: 'من المتاح' },
+  whoFreeTitle: { en: 'Who is free at a time', ar: 'من المتاح في وقت معين' },
+  whoFreeHint: { en: 'Teachers free for the whole lesson, by the board\'s clock ({zone}).', ar: 'المعلمون المتاحون طوال الحصة، بتوقيت اللوحة ({zone}).' },
+  whoFreeNext: { en: 'The server answers for the next {day}: {date}.', ar: 'يجيب الخادم عن {day} القادم: {date}.' },
+  whoFreeNone: { en: 'Nobody is free then.', ar: 'لا أحد متاح في هذا الوقت.' },
+  whoFreeGo: { en: 'Show who is free', ar: 'أظهر المتاحين' },
+  whoFreeShow: { en: 'Show on board', ar: 'إظهار في اللوحة' },
+  nowAt: { en: 'Now, {time}', ar: 'الآن، {time}' },
+  atCairo: { en: 'Cairo time', ar: 'بتوقيت القاهرة' },
+  inZone: { en: 'In {zone}', ar: 'بتوقيت {zone}' },
+  dayStrip: { en: 'Days of the week', ar: 'أيام الأسبوع' },
 } satisfies Record<string, Pair>
+
+/** The board's groups of teachers, by working-hours category. */
+export const GROUP_LABEL: Record<Category, Pair> = {
+  full_shift: { en: 'Full-time', ar: 'دوام كامل' },
+  part_shift: { en: 'Part-time', ar: 'دوام جزئي' },
+  hourly: { en: 'Hourly', ar: 'بالساعة' },
+  unset: { en: 'No working hours set', ar: 'بلا ساعات عمل' },
+}
 
 export const VIEW_LABEL: Record<View, Pair> = {
   day: { en: 'Day', ar: 'يوم' },
