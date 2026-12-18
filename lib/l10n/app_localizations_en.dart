@@ -196,6 +196,13 @@ class L10nEn extends L10n {
   String get voiceUnsupported => 'This device cannot record voice messages.';
 
   @override
+  String get voiceHoldToRecord =>
+      'Hold the microphone to record a voice message';
+
+  @override
+  String get voiceSlideToCancel => 'Slide to cancel';
+
+  @override
   String get voiceTooShort => 'Hold longer to record a voice message.';
 
   @override

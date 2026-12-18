@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../design/tokens.dart';
@@ -13,6 +15,7 @@ import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/mention_repository.dart';
 import '../domain/mentions.dart';
+import 'voice_hold_button.dart';
 import 'voice_recorder_bar.dart';
 
 /// The message composer.
@@ -29,6 +32,9 @@ class MessageComposer extends StatefulWidget {
     this.onCancelReply,
     this.onAttach,
     this.onStartRecording,
+    this.onReleaseRecording,
+    this.onLockRecording,
+    this.onRecordingActivity,
     this.voice,
     this.conversationId = '',
     this.onStopRecording,
@@ -81,6 +87,14 @@ class MessageComposer extends StatefulWidget {
   final VoidCallback? onCancelReply;
   final VoidCallback? onAttach;
   final VoidCallback? onStartRecording;
+
+  /// Finger lifted on a hold-recording: send it.
+  final VoidCallback? onReleaseRecording;
+  final VoidCallback? onLockRecording;
+
+  /// True while a recording is being captured, false otherwise — for the
+  /// "recording audio…" indicator the other side sees.
+  final ValueChanged<bool>? onRecordingActivity;
 
   /// Recording state, when the screen has wired voice notes up. Null leaves the
   /// composer exactly as it was.
@@ -164,6 +178,27 @@ class _MessageComposerState extends State<MessageComposer> {
       _restore(widget.initialDraft);
     }
     if (widget.contentRefusal != oldWidget.contentRefusal) _applyRefusal(widget.contentRefusal);
+    _syncRecordingActivity(oldWidget);
+  }
+
+  // --- voice-note recorder wiring (hold hint, recording activity) ---
+
+  bool _holdHint = false;
+  Timer? _holdHintTimer;
+
+  void _showHoldHint() {
+    _holdHintTimer?.cancel();
+    setState(() => _holdHint = true);
+    _holdHintTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _holdHint = false);
+    });
+  }
+
+  /// Tells the screen when capture starts or stops, for "recording audio…".
+  void _syncRecordingActivity(MessageComposer old) {
+    final was = old.voice?.isRecording ?? false;
+    final now = widget.voice?.isRecording ?? false;
+    if (was != now) widget.onRecordingActivity?.call(now);
   }
 
   /// Puts a saved draft back, caret at the end, its mentions picked again.
@@ -186,6 +221,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _holdHintTimer?.cancel();
     _controller.removeListener(_onChanged);
     _controller.dispose();
     _focus.dispose();
@@ -280,6 +316,12 @@ class _MessageComposerState extends State<MessageComposer> {
         children: [
           if (widget.requiresApproval)
             _Notice(text: l10n.groupApprovalNotice, icon: Icons.verified_outlined),
+          if (_holdHint)
+            _Notice(
+              key: const ValueKey('voice-hold-hint'),
+              text: l10n.voiceHoldToRecord,
+              icon: Icons.mic_none,
+            ),
           if (failure != null)
             VoiceFailureNotice(
               failure: failure,
@@ -305,7 +347,7 @@ class _MessageComposerState extends State<MessageComposer> {
           // While a recording is live or under review it owns the input row.
           // Leaving the text field visible alongside it is how a user ends up
           // sending the wrong one.
-          if (voice != null && voice.isActive)
+          if (voice != null && voice.isActive && !voice.isHolding)
             VoiceRecorderBar(
               conversationId: widget.conversationId,
               state: voice,
@@ -328,7 +370,7 @@ class _MessageComposerState extends State<MessageComposer> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (widget.onAttach != null)
+                if (widget.onAttach != null && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     onPressed: widget.onAttach,
                     // A plus, not a paperclip. §7 asks for `[ + ]` and it is the
@@ -339,7 +381,10 @@ class _MessageComposerState extends State<MessageComposer> {
                     tooltip: l10n.composerAttach,
                   ),
                 Expanded(
-                  child: TextField(
+                  key: const ValueKey('composer-input'),
+                  child: (widget.voice?.isHolding ?? false)
+                      ? HoldRecordingStrip(state: widget.voice!)
+                      : TextField(
                     controller: _controller,
                     focusNode: _focus,
                     minLines: 1,
@@ -375,10 +420,14 @@ class _MessageComposerState extends State<MessageComposer> {
                     tooltip: l10n.composerSend,
                   )
                 else if (widget.onStartRecording != null)
-                  IconButton(
-                    onPressed: widget.onStartRecording,
-                    icon: const Icon(Icons.mic),
-                    tooltip: l10n.composerRecord,
+                  HoldToRecordButton(
+                    key: const ValueKey('composer-mic'),
+                    voice: widget.voice ?? const VoiceComposerState(),
+                    onStart: widget.onStartRecording!,
+                    onRelease: widget.onReleaseRecording ?? () {},
+                    onCancel: widget.onCancelRecording ?? () {},
+                    onLock: widget.onLockRecording ?? () {},
+                    onTap: _showHoldHint,
                   ),
               ],
             ),

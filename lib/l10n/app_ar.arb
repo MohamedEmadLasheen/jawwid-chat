@@ -82,6 +82,8 @@
   "voicePermissionDeniedTitle": "الوصول إلى الميكروفون معطّل",
   "voicePermissionDeniedBody": "اسمحي بالوصول إلى الميكروفون من إعدادات جهازك لتسجيل رسالة صوتية.",
   "voiceUnsupported": "لا يمكن لهذا الجهاز تسجيل رسائل صوتية.",
+  "voiceHoldToRecord": "اضغطي مطوّلًا على الميكروفون لتسجيل رسالة صوتية",
+  "voiceSlideToCancel": "اسحبي للإلغاء",
   "voiceTooShort": "استمرّي بالضغط مدة أطول لتسجيل رسالة صوتية.",
   "voiceRecordingFailed": "تعذّر إكمال التسجيل. يُرجى المحاولة مرة أخرى.",
   "messageStateSending": "جارٍ الإرسال",
