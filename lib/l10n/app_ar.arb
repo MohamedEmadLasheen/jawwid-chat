@@ -2187,5 +2187,22 @@
   "staffGroupLeaveConfirm": "هل تريد مغادرة هذا الجروب؟ لن يظهر لك بعد ذلك في محادثاتك.",
   "staffGroupActionFailed": "لم تتم العملية. حاول مرة أخرى.",
   "staffGroupMembersHeading": "{count, plural, zero{لا أعضاء} one{عضو واحد} two{عضوان} few{{count} أعضاء} many{{count} عضوًا} other{{count} عضو}}",
-  "staffGroupRemoveConfirm": "هل تريد إزالة {name} من هذا الجروب؟"
+  "staffGroupRemoveConfirm": "هل تريد إزالة {name} من هذا الجروب؟",
+  "shieldHeldFallback": "رسالتك قيد المراجعة قبل وصولها",
+  "shieldRefusedFallback": "لم يتم إرسال هذه الرسالة",
+  "shieldStaffHeldLabel": "رسالة محجوبة بانتظار قرارك",
+  "shieldActionSend": "إرسال",
+  "shieldActionReject": "رفض",
+  "shieldActionRejectWarn": "رفض مع تحذير",
+  "shieldStatusReleased": "تم الإرسال",
+  "shieldStatusRejected": "تم الرفض",
+  "shieldStatusRejectedWarned": "تم الرفض مع تحذير",
+  "shieldDecideFailed": "تعذر حفظ القرار، حاول مرة أخرى",
+  "shieldAlreadyDecided": "سبقك زميل بالقرار في هذه الرسالة",
+  "lessonLinkCopied": "تم نسخ الرابط",
+  "lessonLinkOpenFailed": "تعذر فتح الرابط",
+  "lessonLinkOverrideAction": "تغيير رابط الحصة",
+  "lessonLinkOverrideHint": "رابط الحصة",
+  "lessonLinkOverrideReset": "استخدام رابط الأكاديمية",
+  "lessonLinkSaveFailed": "تعذر حفظ الرابط"
 }

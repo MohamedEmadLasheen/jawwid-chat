@@ -5810,4 +5810,55 @@ class L10nAr extends L10n {
   String staffGroupRemoveConfirm(String name) {
     return 'هل تريد إزالة $name من هذا الجروب؟';
   }
+
+  @override
+  String get shieldHeldFallback => 'رسالتك قيد المراجعة قبل وصولها';
+
+  @override
+  String get shieldRefusedFallback => 'لم يتم إرسال هذه الرسالة';
+
+  @override
+  String get shieldStaffHeldLabel => 'رسالة محجوبة بانتظار قرارك';
+
+  @override
+  String get shieldActionSend => 'إرسال';
+
+  @override
+  String get shieldActionReject => 'رفض';
+
+  @override
+  String get shieldActionRejectWarn => 'رفض مع تحذير';
+
+  @override
+  String get shieldStatusReleased => 'تم الإرسال';
+
+  @override
+  String get shieldStatusRejected => 'تم الرفض';
+
+  @override
+  String get shieldStatusRejectedWarned => 'تم الرفض مع تحذير';
+
+  @override
+  String get shieldDecideFailed => 'تعذر حفظ القرار، حاول مرة أخرى';
+
+  @override
+  String get shieldAlreadyDecided => 'سبقك زميل بالقرار في هذه الرسالة';
+
+  @override
+  String get lessonLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get lessonLinkOpenFailed => 'تعذر فتح الرابط';
+
+  @override
+  String get lessonLinkOverrideAction => 'تغيير رابط الحصة';
+
+  @override
+  String get lessonLinkOverrideHint => 'رابط الحصة';
+
+  @override
+  String get lessonLinkOverrideReset => 'استخدام رابط الأكاديمية';
+
+  @override
+  String get lessonLinkSaveFailed => 'تعذر حفظ الرابط';
 }

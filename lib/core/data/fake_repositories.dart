@@ -14,6 +14,7 @@ import '../storage/secure_token_store.dart';
 import 'fake_backend.dart';
 import 'http/attachment_uploader.dart' show UploadCancel;
 import 'repositories.dart';
+import 'wire/wire_vocab.dart';
 
 /// Repository implementations backed by [FakeBackend].
 ///
@@ -635,5 +636,43 @@ class FakeBlockRepository implements BlockRepository {
     _blocks.removeWhere((b) => b.id == blockId);
     if (_blocks.length == before) throw const AppError(AppErrorKind.notFound, code: 'COMMON.NOT_FOUND');
     unblocked.add(blockId);
+  }
+}
+
+/// The fixture build's Contact Shield staff actions: records what was sent, and can answer a
+/// decision with the 409 a second staff member would get ([alreadyDecided]).
+class FakeShieldRepository implements ShieldRepository {
+  FakeShieldRepository({this.alreadyDecided = false, this.gate});
+
+  /// Answer every decision with `409 COMM.SHIELD_DECIDED`.
+  bool alreadyDecided;
+
+  /// Held until completed, so a test can look at the in-flight state.
+  Future<void>? gate;
+
+  final decisions = <({String conversationId, String messageId, ShieldDecision decision})>[];
+  final lessonLinks = <({String conversationId, String? url})>[];
+
+  @override
+  Future<ShieldOutcome> decide({
+    required String conversationId,
+    required String messageId,
+    required ShieldDecision decision,
+  }) async {
+    decisions.add((conversationId: conversationId, messageId: messageId, decision: decision));
+    await gate;
+    if (alreadyDecided) {
+      throw const AppError(AppErrorKind.unknown, code: WireErrors.shieldDecided);
+    }
+    return switch (decision) {
+      ShieldDecision.release => ShieldOutcome.released,
+      ShieldDecision.reject => ShieldOutcome.rejected,
+      ShieldDecision.rejectWarn => ShieldOutcome.rejectedWarned,
+    };
+  }
+
+  @override
+  Future<void> setLessonLink({required String conversationId, required String? url}) async {
+    lessonLinks.add((conversationId: conversationId, url: url));
   }
 }
