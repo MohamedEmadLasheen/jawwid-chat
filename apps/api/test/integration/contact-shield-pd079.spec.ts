@@ -113,7 +113,7 @@ describe('enforce: a held message', () => {
       await g.prisma.$queryRaw`select * from chat.audit_log`,
       await g.prisma.$queryRaw`select * from chat.shield_detection`,
       await g.prisma.$queryRaw`select kinds, findings from chat.shield_hold`,
-    ]);
+    ], (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
     expect(trace).not.toContain(NUMBER);
   });
 

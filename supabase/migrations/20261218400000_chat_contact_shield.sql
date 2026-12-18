@@ -24,8 +24,8 @@ comment on table chat.org_setting is 'PD-79: per-organization settings. Read and
 create table if not exists chat.shield_hold (
   id                   uuid primary key default gen_random_uuid(),
   organization_id      uuid not null references chat.organization (id),
-  conversation_id      uuid not null references chat.conversation (id),
-  message_id           uuid not null unique references chat.message (id),
+  conversation_id      uuid not null references chat.conversation (id) on delete cascade,
+  message_id           uuid not null unique references chat.message (id) on delete cascade,
   sender_id            uuid not null,
   sender_kind          text not null check (sender_kind in ('teacher', 'contact')),
   reason               text not null default 'detected' check (reason in ('detected', 'repeat_hold')),
@@ -33,7 +33,7 @@ create table if not exists chat.shield_hold (
   findings             jsonb not null default '[]'::jsonb,
   fragment_message_ids uuid[] not null default '{}',
   status               text not null default 'open' check (status in ('open', 'released', 'rejected', 'rejected_warned')),
-  decided_by           uuid references chat.staff (id),
+  decided_by           uuid references chat.staff (id) on delete set null,
   decided_at           timestamptz,
   redacted_at          timestamptz,
   created_at           timestamptz not null default now(),
@@ -46,7 +46,7 @@ create index if not exists shield_hold_redact_idx on chat.shield_hold (decided_a
 create table if not exists chat.shield_detection (
   id              uuid primary key default gen_random_uuid(),
   organization_id uuid not null references chat.organization (id),
-  conversation_id uuid references chat.conversation (id),
+  conversation_id uuid references chat.conversation (id) on delete set null,
   message_id      uuid references chat.message (id) on delete set null,
   sender_id       uuid not null,
   sender_kind     text not null,
@@ -66,7 +66,7 @@ alter table chat.shield_hold enable row level security;
 alter table chat.shield_detection enable row level security;
 revoke all on chat.org_setting, chat.shield_hold, chat.shield_detection from public, anon, authenticated, chat_app;
 
-alter table chat.message add column if not exists shield_hold_id uuid references chat.shield_hold (id);
+alter table chat.message add column if not exists shield_hold_id uuid references chat.shield_hold (id) on delete set null;
 create index if not exists message_shield_hold_idx on chat.message (shield_hold_id) where shield_hold_id is not null;
 comment on column chat.message.shield_hold_id is 'PD-79: the hold this message is part of (the held message itself, or an earlier fragment hidden with it).';
 alter table chat.conversation add column if not exists lesson_link_override text;
@@ -117,6 +117,57 @@ begin
   end if;
   return new;
 end;
+$$;
+
+-- PD-73: an erased account takes its holds and detections with it; org_setting.updated_by is a name on a setting, never followed.
+create or replace function chat._purge_polymorphic_personal()
+returns table (child regclass, col name)
+language sql immutable set search_path = pg_catalog, pg_temp
+as $$
+  select ('chat.' || t)::regclass, c::name from (values
+    ('actor_time_zone', 'actor_id'), ('call_participant', 'actor_id'), ('call_ring_report', 'actor_id'),
+    ('conversation_member', 'actor_id'), ('conversation_participant_state', 'actor_id'),
+    ('device_token', 'actor_id'), ('message_hidden_for', 'actor_id'), ('message_reaction', 'actor_id'),
+    ('message_receipt', 'actor_id'), ('message_star', 'actor_id'), ('notification', 'recipient_id'),
+    ('notification_item', 'recipient_id'), ('notification_preference', 'actor_id'),
+    ('notification_settings', 'actor_id'), ('quiet_hours', 'actor_id'), ('story_cta_click', 'actor_id'),
+    ('story_recipient', 'actor_id'), ('story_view', 'actor_id'), ('actor_block', 'blocked_id'),
+    ('actor_block', 'blocker_id'), ('content_report', 'reporter_id'), ('message', 'author_id'),
+    ('message_mention', 'target_actor_id'),
+    ('shield_hold', 'sender_id'), ('shield_detection', 'sender_id')
+  ) v (t, c)
+$$;
+
+create or replace function chat._purge_polymorphic_ignored()
+returns table (child text, col text)
+language sql immutable set search_path = pg_catalog, pg_temp
+as $$
+  select * from (values
+    ('appreciation_certificate', 'request_key'), ('audit_log', 'actor_id'), ('audit_log', 'entity_id'),
+    ('audit_log', 'impersonation_id'), ('call', 'initiator_id'), ('config', 'updated_by'),
+    ('content_report', 'subject_id'), ('conversation_seat', 'source_id'), ('event_log', 'actor_id'),
+    ('family_instalment', 'plan_id'),
+    ('learner_access', 'overdue_instalment_id'), ('learner_access_event', 'overdue_instalment_id'),
+    ('learner_reward_event', 'client_event_id'), ('learner_subscription', 'payment_id'),
+    ('learner_subscription', 'plan_ref'), ('learner_subscription', 'request_id'),
+    ('legal_document_version', 'created_by'), ('lesson', 'created_by'), ('lesson', 'outcome_by'),
+    ('lesson_report', 'entered_by'), ('lesson_report_revision', 'by_id'), ('lesson_ruling', 'opened_by'),
+    ('material_open', 'opened_by'), ('memorization_mark', 'by_id'), ('message', 'deleted_by'),
+    ('message_approval', 'requested_by'), ('message_mention', 'mentioned_by'),
+    ('message_mention', 'resolved_by'), ('message_pin', 'pinned_by'), ('message_revision', 'edited_by'),
+    ('notification_item', 'owner_id'), ('package_event', 'subscription_id'),
+    ('principal_revocation', 'account_id'), ('principal_revocation', 'principal_id'),
+    ('principal_revocation', 'requested_by'), ('push_attempt', 'call_id'), ('quick_reply', 'created_by'),
+    ('quick_reply', 'updated_by'), ('report_correction_request', 'resolved_by'),
+    ('schedule_change_request', 'requested_by'), ('scheduled_call', 'cancelled_by'),
+    ('scheduled_call', 'created_by'), ('story_audience', 'ref_id'), ('supervision_case', 'subject_id'),
+    ('supervisor_cover_line', 'message_id'), ('teacher_leave_request', 'ended_by'),
+    ('apology_request', 'requested_by'), ('whiteboard_access_log', 'viewer_id'),
+    ('whiteboard_asset', 'claim_token'), ('work_task', 'closed_by'), ('work_task', 'source_id'),
+    ('work_task_event', 'actor_id'), ('work_task_event', 'from_assignee'), ('work_task_event', 'to_assignee'),
+    ('work_task_package_episode', 'subscription_id'),
+    ('money_in_posting', 'ref_id'), ('org_setting', 'updated_by')
+  ) v (child, col)
 $$;
 
 -- Defaults: the shield is off until the owner turns it on; the organization's seeded allowlist.
