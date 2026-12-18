@@ -10,7 +10,7 @@ import { NO_REALTIME_REVOCATION, type RealtimeRevocation } from '../platform/rea
 import type { Actor } from '../platform/types';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { NotificationService } from '../communication/notifications/notification.service';
-import { ActorKind, StaffRole } from '../communication/contracts/vocab';
+import { ActorKind, StaffRole, isSupervisorRole } from '../communication/contracts/vocab';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
 type Tx = Prisma.TransactionClient;
@@ -169,7 +169,7 @@ export class SupervisorCoverService {
     });
     const views = await this.views(away ? [away, ...covering] : covering, actor);
     return {
-      canHandOver: isPrimary && actor.staffRole === StaffRole.ADMIN,
+      canHandOver: isPrimary && isSupervisorRole(actor.staffRole),
       away: away ? views[0]! : null,
       covering: away ? views.slice(1) : views,
     };

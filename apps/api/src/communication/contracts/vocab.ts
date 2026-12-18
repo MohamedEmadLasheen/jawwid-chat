@@ -40,6 +40,15 @@ export const StaffRole = {
 export type StaffRole = (typeof StaffRole)[keyof typeof StaffRole];
 
 /**
+ * PD-83: the staff roles that ARE a supervisor of the Operations / Teachers / Sales departments: the main supervisor
+ * (`admin`) and her backup, the substitute (`coverage`). A backup has exactly the rights of the main supervisor, so
+ * every supervisor-only check asks THIS, never `StaffRole.ADMIN` alone (test/unit/authorization/backup-supervisor-parity.spec.ts
+ * fails on a check that names admin without the backup).
+ */
+export const SUPERVISOR_STAFF_ROLES: ReadonlySet<string> = new Set([StaffRole.ADMIN, StaffRole.COVERAGE]);
+export const isSupervisorRole = (role: string | null | undefined): boolean => SUPERVISOR_STAFF_ROLES.has(role ?? '');
+
+/**
  * Staff roles that may take part in family communication at all.
  * finance / technical / academic staff complete tasks; they never message
  * families.

@@ -261,15 +261,11 @@ describe('message approval (pre-PD-14 backlog)', () => {
     expect((await g.prisma.messageApproval.findUnique({ where: { id: approval!.id } }))!.decision).toBe('pending');
   });
 
-  it("the supervisor's ACTIVE backup may decide; the same link dormant may not (PD-8)", async () => {
+  it("the supervisor's backup may decide while the link stands -- activated or never activated (PD-83)", async () => {
     const { msg } = await groupWithPendingTeacherMessage();
     const approval = await g.prisma.messageApproval.findUnique({ where: { messageId: msg.id } });
     const link = await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     await g.prisma.supervisorBackup.update({ where: { id: link }, data: { activatedAt: null } });
-    await expect(g.approvals.approve(approval!.id, s.otherAdminId)).rejects.toMatchObject({
-      code: CommErrorCode.STAFF_OUT_OF_SCOPE,
-    });
-    await g.prisma.supervisorBackup.update({ where: { id: link }, data: { activatedAt: new Date(Date.now() - 1000) } });
     await g.approvals.approve(approval!.id, s.otherAdminId);
     expect((await g.prisma.messageApproval.findUnique({ where: { id: approval!.id } }))!.decision).toBe('approved');
   });

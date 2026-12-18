@@ -12,7 +12,7 @@ import '../application/call_controller.dart';
 /// The wire role keys a parent is told about (the server's `Actor.staffRole`, or "teacher"). Anything else is not
 /// named: an unknown role shows no label rather than an internal key.
 String? callRoleLabel(L10n l10n, String? role) => switch (role) {
-  'admin' => l10n.callRoleSupervisor,
+  'admin' || 'coverage' => l10n.callRoleSupervisor,
   'manager' => l10n.callRoleManager,
   'teacher' => l10n.callRoleTeacher,
   _ => null,

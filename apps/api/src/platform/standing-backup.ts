@@ -1,16 +1,16 @@
 import type { PrismaService } from './prisma.service';
 
 /**
- * Standing backup (owner decision 2026-12-17).
+ * Standing backup (owner decisions 2026-12-17 and 2026-12-19, PD-83).
  *
  * A backup supervisor's link to her main supervisor (chat.supervisor_backup) lets her act for the main
- * supervisor's families in FAMILY GROUPS at any time -- create a group, pick its parents and teachers, add or
- * remove members -- not only while a cover is live. This is deliberately narrower than chat.staff_acts_for():
- * announcements, stories, conversation reading and everything else keep requiring an activated link.
+ * supervisor's families at any time, for EVERYTHING the main supervisor does -- family groups, announcements, stories,
+ * reading and replying, adding children and renewals -- not only while a cover is live. Since PD-83 this is exactly
+ * chat.staff_acts_for(): chat.backup_is_active() answers the same "standing" question in the database.
  *
  * "Standing" means: the link is not retired (ended_at is null) and both people still sit in the same department
- * with the backup an active staff member -- the same two re-checks chat.backup_is_active() makes. The activation
- * window (activated_at / active_until / deactivated_at) is ignored on purpose.
+ * with the backup an active staff member. The activation window (activated_at / active_until / deactivated_at) no
+ * longer gates access; it is the cover's event record.
  *
  * Read from the database on the server; no client-supplied value enters.
  */
@@ -30,4 +30,13 @@ export async function standingPrincipalIds(prisma: PrismaService, backupId: stri
       JOIN chat.staff bs ON bs.id = b.backup_id AND bs.is_active AND bs.left_at IS NULL
      WHERE b.backup_id = ${backupId}::uuid AND b.ended_at IS NULL`;
   return rows.map((r) => r.id);
+}
+
+/**
+ * PD-83: the staff members whose caseload `staffId` works: herself and, for a backup supervisor, every main supervisor
+ * she stands in for. THE answer to "whose families are mine", for every supervisor-scoped list (announcements, stories,
+ * feedback, "my" instalments). A main supervisor's list is [herself].
+ */
+export async function caseloadPrincipalIds(prisma: PrismaService, staffId: string): Promise<string[]> {
+  return [...new Set([staffId, ...(await standingPrincipalIds(prisma, staffId))])];
 }
