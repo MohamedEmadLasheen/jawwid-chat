@@ -51,7 +51,7 @@ export interface ShieldAssessment {
   reason: 'detected' | 'repeat_hold' | null;
   result: DetectResult;
   /** Detections of this sender in the window, this one included, when it is a holding one. */
-  ordinal: number;
+  nthDetection: number;
   /** Write a detection row. */
   log: boolean;
   surface: 'message' | 'edit';
@@ -63,7 +63,7 @@ export const NOT_SHIELDED: ShieldAssessment = {
   hold: false,
   reason: null,
   result: NO_RESULT,
-  ordinal: 0,
+  nthDetection: 0,
   log: false,
   surface: 'message',
 };
@@ -273,11 +273,11 @@ export class ShieldService {
     }
 
     let repeatHold = false;
-    let ordinal = 0;
+    let nthDetection = 0;
     if (checked && s.mode === ShieldMode.ENFORCE) {
       const prior = await this.priorHolds(a.conv.organizationId, a.actor.actorId, a.now);
       const detected = result.verdict === 'hold';
-      ordinal = detected ? prior.length + 1 : 0;
+      nthDetection = detected ? prior.length + 1 : 0;
       // The 3rd detection holds ALL of the sender's messages for 7 days (and each further one extends it).
       const last = prior[prior.length - 1];
       repeatHold = !detected && prior.length >= REPEATS.holdAllAt && last !== undefined && a.now.getTime() - last.getTime() < REPEATS.holdDays * DAY;
@@ -289,7 +289,7 @@ export class ShieldService {
       hold,
       reason: hold ? (detectedHold ? 'detected' : 'repeat_hold') : null,
       result,
-      ordinal,
+      nthDetection,
       log: result.findings.length > 0,
       surface: a.surface,
     };
@@ -403,7 +403,7 @@ export class ShieldService {
     let assignee: string | null = null;
     let recipients: string[] = [];
     if (a.assessment.reason === 'detected') {
-      const owner = await this.alertRecipients(tx, a.organizationId, a.actor.kind, a.assessment.ordinal >= REPEATS.holdAllAt);
+      const owner = await this.alertRecipients(tx, a.organizationId, a.actor.kind, a.assessment.nthDetection >= REPEATS.holdAllAt);
       assignee = owner.assignee;
       recipients = owner.recipients;
       if (assignee) {
@@ -462,8 +462,8 @@ export class ShieldService {
           scheduledAt: a.now,
         });
       if (a.assessment.reason === 'detected') {
-        for (const id of a.recipients) await emitStaff(id, a.assessment.ordinal >= 2 ? 'shield_repeat_staff' : 'shield_hold_staff', a.holdId);
-        if (a.assessment.ordinal === REPEATS.warnAt) await this.warnSender(pipeline, a);
+        for (const id of a.recipients) await emitStaff(id, a.assessment.nthDetection >= REPEATS.warnAt ? 'shield_repeat_staff' : 'shield_hold_staff', a.holdId);
+        if (a.assessment.nthDetection === REPEATS.warnAt) await this.warnSender(pipeline, a);
       }
     } catch (e) {
       // Never the message, never what was found.
@@ -643,7 +643,7 @@ export class ShieldService {
       if (typeof t !== 'string' || t.length === 0) continue;
       const result = detect({ body: t, senderKind: actor.kind, allowlist: this.allowlistOf(s) });
       if (result.verdict !== 'hold') continue;
-      const assessment: ShieldAssessment = { mode: s.mode, hold: false, reason: null, result, ordinal: 0, log: true, surface: 'message' };
+      const assessment: ShieldAssessment = { mode: s.mode, hold: false, reason: null, result, nthDetection: 0, log: true, surface: 'message' };
       await this.prisma.$transaction((tx) =>
         this.recordDetection(tx, { organizationId: actor.organizationId!, conversationId: null, messageId: null, actor, assessment, surface: 'profile' }),
       );
