@@ -25,6 +25,10 @@ import { CommunicationModule } from '@communication/communication.module';
 import { CommErrorFilter } from '@communication/api/http-exception.filter';
 import { REDIS_CLIENT } from '@communication/realtime/redis.provider';
 import { OutboxWorker } from '@communication/outbox/outbox.worker';
+import { RealtimeGateway } from '@communication/realtime/realtime.gateway';
+import { PRESENCE_OFFLINE_GRACE_MS } from '@communication/realtime/presence.service';
+import { SupervisionModule } from '../../src/supervision/supervision.module';
+import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
 import { CommEvent } from '@communication/contracts/events';
 import { applyInfrastructure } from '../../src/infra/http/bootstrap';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
@@ -56,6 +60,8 @@ const SLUG = 'cbe2e-';
 const g = buildGraph();
 let app: INestApplication;
 let worker: OutboxWorker;
+let gateway: RealtimeGateway;
+let supervisionConversationId: string;
 let origin: string;
 let base: string;
 let m: SeedManifest;
@@ -193,7 +199,7 @@ beforeAll(async () => {
 
   process.env.REDIS_URL = REDIS_URL;
   const moduleRef = await Test.createTestingModule({
-    imports: [PlatformModule, AuthModule, CommunicationModule],
+    imports: [PlatformModule, AuthModule, CommunicationModule, SupervisionModule],
   }).compile();
   app = moduleRef.createNestApplication({ logger: false, rawBody: true });
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/live', 'health/ready'] });
@@ -201,6 +207,13 @@ beforeAll(async () => {
   applyInfrastructure(app);
   await app.listen(0, '127.0.0.1');
   worker = app.get(OutboxWorker, { strict: false });
+  gateway = app.get(RealtimeGateway, { strict: false });
+  // The owner's real case: the teacher's TEACHER_SUPERVISION conversation (teacher + the Teachers department seated;
+  // the super admin is NOT seated and writes by standing). Not the seed's private teacher<->supervisor direct, which
+  // only its two members may write in.
+  supervisionConversationId = (
+    await app.get(SupervisionConversationService, { strict: false }).ensureOwn(m.teachers[0]!.id)
+  ).conversationId;
   origin = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
   base = `${origin}/api/v1`;
 });
@@ -222,12 +235,12 @@ afterAll(async () => {
   else process.env.REDIS_URL = inheritedRedisUrl;
 });
 
-/** The owner's case: a teacher and their Teachers-department supervisor's thread; the super admin is NOT seated. */
-const supervision = () => {
-  const d = m.teacherDirects[0]!;
-  const teacher = m.teachers.find((t) => t.id === d.teacherId)!;
-  return { conversationId: d.conversationId, teacher, supervisorId: d.supervisorId, admin: m.superAdmin };
-};
+/** The owner's case: a teacher's supervision conversation; the super admin is NOT seated (standing only). */
+const supervision = () => ({
+  conversationId: supervisionConversationId,
+  teacher: m.teachers[0]!,
+  admin: m.superAdmin,
+});
 
 describe('chat basics e2e: ticks', () => {
   it('teacher -> super admin: sent, then delivered, then read reach the teacher live', async () => {
@@ -317,6 +330,8 @@ describe('chat basics e2e: typing and recording', () => {
   });
 
   it('the same over the socket frames the apps use (typing.start with activity, typing.stop)', async () => {
+    // The previous test left this pair's 3 s broadcast floor in Redis: wait it out.
+    await sleep(3_200);
     const { conversationId, teacher, admin } = supervision();
     const t = await listener(teacher.subject, conversationId);
     const a = await listener(admin.subject, conversationId);
@@ -333,6 +348,8 @@ describe('chat basics e2e: typing and recording', () => {
 
 describe('chat basics e2e: edit your own message', () => {
   async function editFlow(author: string, authorId: string, viewer: string, conversationId: string) {
+    // Someone with no part in the conversation at all must be refused (a supervisor may moderate, so is no test of that).
+    const outsider = m.teachers[m.teachers.length - 1]!;
     const v = await listener(viewer, conversationId);
     const msg = await send(author, conversationId, 'before edit');
     const r = await api<{ body: string; editedAt: string | null }>(author, 'PATCH', `/conversations/${conversationId}/messages/${msg.id}`, { body: 'after edit' });
@@ -345,8 +362,8 @@ describe('chat basics e2e: edit your own message', () => {
     const got = list.json.messages.find((x) => x.id === msg.id)!;
     expect(got.body).toBe('after edit');
     expect(got.editedAt).toEqual(expect.any(String));
-    // not someone else's message
-    const other = await api(viewer, 'PATCH', `/conversations/${conversationId}/messages/${msg.id}`, { body: 'hijack' });
+    // not someone else's message: a stranger is refused
+    const other = await api(outsider.subject, 'PATCH', `/conversations/${conversationId}/messages/${msg.id}`, { body: 'hijack' });
     expect(other.status).toBeGreaterThanOrEqual(400);
     return msg;
   }
@@ -392,27 +409,31 @@ describe('chat basics e2e: online / last seen', () => {
     const t = await listener(teacher.subject, conversationId);
     const a = await listener(admin.subject, conversationId);
 
-    // the teacher asks about the super admin as staff; the super admin asks about the teacher
-    await t.waitFor(CommEvent.PRESENCE_CHANGED, (p) => p.actorId === admin.id && p.state === 'online').catch(() => undefined);
+    // The teacher asks about the super admin (as staff, as the app does for a message author); the super admin about the teacher.
     const seenByTeacher = (await presenceOf(teacher.subject, `staff=${admin.id}`)).find((p) => p.actorId === admin.id);
     expect(seenByTeacher).toMatchObject({ online: true });
     const seenByAdmin = (await presenceOf(admin.subject, `teachers=${teacher.id}`)).find((p) => p.actorId === teacher.id);
     expect(seenByAdmin).toMatchObject({ online: true });
 
-    // the other side drops: presence.changed offline, with a last seen for those allowed it
+    // The other side drops. "Offline" is announced once the grace has passed (the sweep runs every 5 s in production):
+    // run the sweep as of just after the grace.
     a.socket.close();
+    await sleep(400);
+    await gateway.sweepPresence(Date.now() + PRESENCE_OFFLINE_GRACE_MS + 1_000);
     const gone = await t.waitFor(CommEvent.PRESENCE_CHANGED, (p) => p.actorId === admin.id && p.state === 'offline');
-    expect(typeof gone.lastSeenAt === 'string' || gone.lastSeenAt === null).toBe(true);
+    expect(typeof gone.lastSeenAt).toBe('string');
     const after = (await presenceOf(teacher.subject, `staff=${admin.id}`)).find((p) => p.actorId === admin.id);
     expect(after?.online).toBe(false);
+    expect(after?.lastSeenAt).toEqual(expect.any(String));
 
     t.socket.close();
     const a2 = await listener(admin.subject, conversationId);
-    await sleep(300);
+    await sleep(400);
+    await gateway.sweepPresence(Date.now() + PRESENCE_OFFLINE_GRACE_MS + 1_000);
+    await a2.waitFor(CommEvent.PRESENCE_CHANGED, (p) => p.actorId === teacher.id && p.state === 'offline');
     const teacherGone = (await presenceOf(admin.subject, `teachers=${teacher.id}`)).find((p) => p.actorId === teacher.id);
     expect(teacherGone?.online).toBe(false);
     expect(teacherGone?.lastSeenAt).toEqual(expect.any(String));
-    expect(a2.has(CommEvent.PRESENCE_CHANGED, (p) => p.actorId === teacher.id && p.state === 'offline')).toBe(true);
   });
 
   it('a parent sees the staff peer in their direct chat as online', async () => {

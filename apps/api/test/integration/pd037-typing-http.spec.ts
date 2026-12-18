@@ -186,6 +186,8 @@ describe('PD-37: typing over real HTTP', () => {
   });
 
   it('chat basics: "recording" is announced as such, and switching activity announces at once', async () => {
+    // The previous test's start set this parent's 3 s broadcast floor in Redis: wait it out, or the first ping is swallowed.
+    await sleep(3_200);
     const { family, group, teacher } = groupFixture();
     const inbox = await listener(await login(teacher.subject), group.conversationId);
     const parent = await login(family.parent.subject);

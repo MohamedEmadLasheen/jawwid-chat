@@ -1056,12 +1056,15 @@ export class MessageService {
       seatedAll,
     );
     const standingIds = [...(standing.get(conv.id) ?? [])].filter((id) => id !== message.authorId);
+    // The roster names the seated readers. Staff who read only by standing (oversight) are listed to staff,
+    // never to the author who is not staff -- a family or teacher is not told who watched; they still move the ticks.
     const readers: Array<{ actorId: string; actorKind: string }> = [
       ...countable.map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
-      ...standingIds.map((actorId) => ({ actorId, actorKind: ActorKind.STAFF as string })),
+      ...(actor.kind === ActorKind.STAFF ? standingIds.map((actorId) => ({ actorId, actorKind: ActorKind.STAFF as string })) : []),
     ];
-    const receipts = allReceipts.filter((r) => readers.some((x) => x.actorId === r.actorId));
-    const byActor = new Map(receipts.map((r) => [r.actorId, r]));
+    const receipts = allReceipts.filter((r) => countable.some((x) => x.actorId === r.actorId) || standingIds.includes(r.actorId));
+    const listedIds = new Set(readers.map((x) => x.actorId));
+    const byActor = new Map(receipts.filter((r) => listedIds.has(r.actorId)).map((r) => [r.actorId, r]));
     const people = await this.identity.resolveActors(
       readers.filter((m) => byActor.has(m.actorId)),
     );
