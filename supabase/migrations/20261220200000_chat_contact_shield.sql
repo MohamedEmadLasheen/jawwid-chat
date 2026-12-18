@@ -8,7 +8,7 @@
 --   4. chat.message.shield_hold_id, chat.conversation.lesson_link_override.
 --   5. chat.forbid_message_rewrite: a held message takes its seq when released; a rejected one is redacted.
 --   6. The PD-47 task `contact_shield_hold` (raised and settled by the API through chat.work_task_raise / _settle).
--- Idempotent. Rollback: db/rollback/20261219200000_chat_contact_shield.down.sql.
+-- Idempotent. Rollback: db/rollback/20261220200000_chat_contact_shield.down.sql.
 -- =============================================================================
 
 create table if not exists chat.org_setting (
@@ -119,7 +119,7 @@ begin
 end;
 $$;
 
--- PD-73: an erased account takes its holds and detections with it; org_setting.updated_by is a name on a setting, never followed.
+-- PD-73: this is the full list (it must include PD-81's scheduled_message, whose migration sorts just before this one): an erased account takes its holds and detections with it; org_setting.updated_by is a name on a setting, never followed.
 create or replace function chat._purge_polymorphic_personal()
 returns table (child regclass, col name)
 language sql immutable set search_path = pg_catalog, pg_temp
@@ -134,6 +134,7 @@ as $$
     ('story_recipient', 'actor_id'), ('story_view', 'actor_id'), ('actor_block', 'blocked_id'),
     ('actor_block', 'blocker_id'), ('content_report', 'reporter_id'), ('message', 'author_id'),
     ('message_mention', 'target_actor_id'),
+    ('scheduled_message', 'author_id'),
     ('shield_hold', 'sender_id'), ('shield_detection', 'sender_id')
   ) v (t, c)
 $$;
