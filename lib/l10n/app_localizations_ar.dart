@@ -959,6 +959,27 @@ class L10nAr extends L10n {
   String get attachmentUploading => 'جارٍ الإرسال…';
 
   @override
+  String unreadDividerLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'رسائل جديدة ($count)',
+      many: 'رسائل جديدة ($count)',
+      few: 'رسائل جديدة ($count)',
+      two: 'رسائل جديدة ($count)',
+      one: 'رسائل جديدة ($count)',
+      zero: 'رسائل جديدة ($count)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get replyOriginalDeleted => 'الرسالة دي اتمسحت';
+
+  @override
+  String get scrollToLatest => 'الانتقال لآخر رسالة';
+
+  @override
   String get replyOriginalUnavailable => 'الرسالة الأصلية';
 
   @override
