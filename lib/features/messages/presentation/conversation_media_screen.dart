@@ -249,7 +249,15 @@ class _KindTabState extends ConsumerState<_KindTab> with AutomaticKeepAliveClien
                         children: [
                           _Thumbnail(attachment: attachment),
                           if (attachment.kind == MessageKind.video)
-                            const Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 36)),
+                            Center(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: JawwidTokens.of(context).colorTextPrimary.withValues(alpha: 0.6),
+                                ),
+                                child: Icon(Icons.play_arrow, color: JawwidTokens.of(context).colorTextInverse, size: 28),
+                              ),
+                            ),
                         ],
                       ),
                     ),

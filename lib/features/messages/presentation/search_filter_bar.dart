@@ -59,7 +59,7 @@ class SearchFilterBar extends StatelessWidget {
                   showCheckmark: false,
                   selectedColor: tokens.colorBrandPrimary,
                   labelStyle: TextStyle(
-                    color: kind == k ? Colors.white : tokens.colorTextPrimary,
+                    color: kind == k ? tokens.colorTextInverse : tokens.colorTextPrimary,
                     fontWeight: kind == k ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
