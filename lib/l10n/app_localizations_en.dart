@@ -934,6 +934,23 @@ class L10nEn extends L10n {
   String get attachmentUploading => 'Sending…';
 
   @override
+  String unreadDividerLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get replyOriginalDeleted => 'This message was deleted';
+
+  @override
+  String get scrollToLatest => 'Jump to the latest message';
+
+  @override
   String get replyOriginalUnavailable => 'Original message';
 
   @override

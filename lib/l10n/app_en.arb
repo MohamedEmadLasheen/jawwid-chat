@@ -502,6 +502,23 @@
   "@attachmentUploading": {
     "description": "Shown while an attachment is uploading."
   },
+  "unreadDividerLabel": "{count, plural, =1{1 new message} other{{count} new messages}}",
+  "@unreadDividerLabel": {
+    "description": "The bar above the first unread message when a chat is opened.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "replyOriginalDeleted": "This message was deleted",
+  "@replyOriginalDeleted": {
+    "description": "A reply's quoted original no longer exists."
+  },
+  "scrollToLatest": "Jump to the latest message",
+  "@scrollToLatest": {
+    "description": "Tooltip of the round button that returns to the newest message."
+  },
   "replyOriginalUnavailable": "Original message",
   "@replyOriginalUnavailable": {
     "description": "Stands in for a quoted message that has not been loaded yet."

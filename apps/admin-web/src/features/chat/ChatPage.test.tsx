@@ -576,6 +576,58 @@ describe('Chat workspace: message, chat and group actions', () => {
     expect(screen.queryByText('Replying to Parent One')).not.toBeInTheDocument()
   })
 
+  it('unread: a "New messages (N)" bar sits above the first unread message, and the chat is not marked read until the bottom is reached', async () => {
+    const calls = stubActions({
+      conversations: [conv('c1', { unreadCount: 2 })],
+      messages: { c1: [msg('m1', 1), msg('m2', 2), msg('m3', 3)] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m3')
+    const bar = await screen.findByRole('separator', { name: 'New messages (2)' })
+    // Directly above the first unread one (m2), not above the read one.
+    expect(bar.nextElementSibling).toHaveTextContent('body m2')
+    expect(calls.some((c) => c.path.endsWith('/messages/read'))).toBe(false)
+  })
+
+  it('a chat with nothing unread has no bar', async () => {
+    stubActions({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1), msg('m2', 2)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m2')
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  })
+
+  it('a reply whose original was deleted says so, and tapping a live quote highlights the original', async () => {
+    stubActions({
+      conversations: [conv('c1')],
+      messages: {
+        c1: [
+          msg('m1', 1),
+          msg('m2', 2, { deletedForAll: true, body: null }),
+          msg('m3', 3, { replyToMessageId: 'm1', body: 'to the first' }),
+          msg('m4', 4, { replyToMessageId: 'm2', body: 'to the deleted' }),
+        ],
+      },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('to the deleted')
+    expect(screen.getByText('This message was deleted', { selector: '.cw-quote__text' })).toBeInTheDocument()
+
+    const quote = screen.getAllByRole('button').find((b) => b.classList.contains('cw-quote'))!
+    fireEvent.click(quote)
+    await waitFor(() => expect(document.querySelector('[data-msg-id="m1"]')?.classList.contains('cw-msg--flash')).toBe(true))
+  })
+
+  it('a quote whose original is nowhere in the history becomes "This message was deleted" when tapped', async () => {
+    stubActions({
+      conversations: [conv('c1')],
+      messages: { c1: [msg('m5', 5, { replyToMessageId: 'ghost', body: 'orphan reply' })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('orphan reply')
+    fireEvent.click(screen.getByText('An earlier message'))
+    expect(await screen.findByText('This message was deleted', { selector: '.cw-quote__text' })).toBeInTheDocument()
+  })
+
   it('reacts from the menu, and tapping your own reaction takes it back', async () => {
     const calls = stubActions({
       conversations: [conv('c1')],

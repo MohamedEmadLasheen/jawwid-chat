@@ -952,6 +952,17 @@ class L10nAr extends L10n {
   String get attachmentUploading => 'جارٍ الإرسال…';
 
   @override
+  String unreadDividerLabel(int count) {
+    return 'رسائل جديدة ($count)';
+  }
+
+  @override
+  String get replyOriginalDeleted => 'الرسالة دي اتمسحت';
+
+  @override
+  String get scrollToLatest => 'الانتقال لآخر رسالة';
+
+  @override
   String get replyOriginalUnavailable => 'الرسالة الأصلية';
 
   @override
