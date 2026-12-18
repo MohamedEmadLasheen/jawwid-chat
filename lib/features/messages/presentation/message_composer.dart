@@ -45,7 +45,13 @@ class MessageComposer extends StatefulWidget {
     this.onDraft,
     this.contentRefusal,
     this.onContentRefusalShown,
+    this.onScheduleSend,
   });
+
+  /// PD-79 "Send later": a long-press on Send. Given the text and its picked mentions, the screen
+  /// asks for a date and time and schedules it; true = scheduled (the field is cleared). Null for
+  /// everyone but staff and teachers: no long-press, nothing offered (the server refuses a parent anyway).
+  final Future<bool> Function(String body, List<MessageMention> mentions)? onScheduleSend;
 
   /// LD-12 / MG-3: a text the server's content filter refused. Its words go back in the
   /// field -- unless the person has typed something else since -- with a notice that stays
@@ -261,6 +267,18 @@ class _MessageComposerState extends State<MessageComposer> {
     _focus.requestFocus();
   }
 
+  /// PD-79: hold Send to send later. The text stays in the field unless it was scheduled.
+  Future<void> _scheduleSend() async {
+    final schedule = widget.onScheduleSend;
+    final body = _controller.text.trim();
+    if (schedule == null || body.isEmpty) return;
+    final done = await schedule(body, spansFor(body, _picked));
+    if (!done || !mounted) return;
+    _picked.clear();
+    _controller.clear();
+    _focus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -369,11 +387,27 @@ class _MessageComposerState extends State<MessageComposer> {
                 // Voice note when there is nothing to send, send button once there is —
                 // familiar, and it keeps the row to one trailing control.
                 if (_canSend)
-                  IconButton.filled(
-                    onPressed: _send,
-                    icon: const Icon(Icons.send),
-                    tooltip: l10n.composerSend,
-                  )
+                  widget.onScheduleSend == null
+                      ? IconButton.filled(
+                          onPressed: _send,
+                          icon: const Icon(Icons.send),
+                          tooltip: l10n.composerSend,
+                        )
+                      // PD-79: a long-press opens "Send later". No tooltip here: its own long-press
+                      // popup would open over the sheet.
+                      : Semantics(
+                          label: l10n.composerSend,
+                          button: true,
+                          onLongPressHint: l10n.scheduleSendLater,
+                          child: GestureDetector(
+                            key: const ValueKey('composer-send-later'),
+                            onLongPress: _scheduleSend,
+                            child: IconButton.filled(
+                              onPressed: _send,
+                              icon: const Icon(Icons.send),
+                            ),
+                          ),
+                        )
                 else if (widget.onStartRecording != null)
                   IconButton(
                     onPressed: widget.onStartRecording,

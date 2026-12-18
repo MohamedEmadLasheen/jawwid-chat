@@ -91,6 +91,8 @@ const BY_RULE: Readonly<Record<string, CatalogEntry>> = {
   report_answered: { version: 1, category: 'system', inbox: 'inbox.report_answered', action: 'open_my_reports' },
   // PD-56 O-3: a teacher's deletion request still open at day 21 and day 28 of
   // its 30. To staff; fixed texts that name no teacher; opens the task.
+  // PD-79: the author's own scheduled message was not sent. System category (no opt-out of the reason it matters), opens the chat.
+  scheduled_message_failed: { version: 1, category: 'system', inbox: 'inbox.scheduled_message_failed', action: 'open_conversation' },
   teacher_deletion_day21: { version: 1, category: 'task', inbox: 'inbox.teacher_deletion_day21', action: 'open_task' },
   teacher_deletion_day28: { version: 1, category: 'task', inbox: 'inbox.teacher_deletion_day28', action: 'open_task' },
 };

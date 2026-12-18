@@ -1,0 +1,3 @@
+/* PD-79: the arrow beside Send ("Send later", "Scheduled messages"). Quiet, like the other composer buttons. */
+.cw-send-more { flex: none; margin-inline-start: -4px; }
+.cw-send-more .btn { inline-size: 28px; block-size: 36px; padding: 0; }

@@ -10,7 +10,10 @@ import '../../../shared/utils/text_direction.dart';
 
 /// What the user decided about a chosen attachment.
 class AttachmentDraft {
-  const AttachmentDraft({required this.attachment, this.caption = ''});
+  const AttachmentDraft({required this.attachment, this.caption = '', this.sendLater = false});
+
+  /// PD-79: Send was held down -- the screen asks for a date and time instead of sending now.
+  final bool sendLater;
 
   final PendingAttachment attachment;
 
@@ -29,20 +32,22 @@ class AttachmentDraft {
 Future<AttachmentDraft?> showAttachmentPreview(
   BuildContext context, {
   required PendingAttachment attachment,
+  bool canSendLater = false,
 }) {
   return showModalBottomSheet<AttachmentDraft>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _AttachmentPreview(attachment: attachment),
+    builder: (_) => _AttachmentPreview(attachment: attachment, canSendLater: canSendLater),
   );
 }
 
 class _AttachmentPreview extends StatefulWidget {
-  const _AttachmentPreview({required this.attachment});
+  const _AttachmentPreview({required this.attachment, this.canSendLater = false});
 
   final PendingAttachment attachment;
+  final bool canSendLater;
 
   @override
   State<_AttachmentPreview> createState() => _AttachmentPreviewState();
@@ -121,15 +126,33 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
                     ),
                   ),
                   const SizedBox(width: Spacing.spacing3),
-                  IconButton.filled(
-                    onPressed: () => Navigator.of(context).pop(
-                      AttachmentDraft(
-                        attachment: widget.attachment,
-                        caption: _caption.text.trim(),
+                  Semantics(
+                    label: l10n.composerSend,
+                    button: true,
+                    onLongPressHint: widget.canSendLater ? l10n.scheduleSendLater : null,
+                    child: GestureDetector(
+                      key: const ValueKey('attachment-send-later'),
+                      // PD-79: hold Send to send later (staff and teachers only).
+                      onLongPress: widget.canSendLater
+                          ? () => Navigator.of(context).pop(
+                                AttachmentDraft(
+                                  attachment: widget.attachment,
+                                  caption: _caption.text.trim(),
+                                  sendLater: true,
+                                ),
+                              )
+                          : null,
+                      child: IconButton.filled(
+                        onPressed: () => Navigator.of(context).pop(
+                          AttachmentDraft(
+                            attachment: widget.attachment,
+                            caption: _caption.text.trim(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.send),
+                        tooltip: widget.canSendLater ? null : l10n.composerSend,
                       ),
                     ),
-                    icon: const Icon(Icons.send),
-                    tooltip: l10n.composerSend,
                   ),
                 ],
               ),

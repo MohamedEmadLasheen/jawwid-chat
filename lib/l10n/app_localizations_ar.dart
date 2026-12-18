@@ -5810,4 +5810,77 @@ class L10nAr extends L10n {
   String staffGroupRemoveConfirm(String name) {
     return 'هل تريد إزالة $name من هذا الجروب؟';
   }
+
+  @override
+  String get scheduleSendLater => 'إرسال لاحقًا';
+
+  @override
+  String get scheduleSendLaterHint => 'اضغط مطولًا على إرسال للإرسال لاحقًا';
+
+  @override
+  String get scheduleTimeZoneNote => 'بتوقيت القاهرة';
+
+  @override
+  String get scheduleRespectQuiet => 'احترام ساعات الهدوء (الانتظار حتى تنتهي)';
+
+  @override
+  String get scheduleConfirm => 'جدولة';
+
+  @override
+  String get scheduleDone => 'تمت الجدولة';
+
+  @override
+  String get scheduledListTitle => 'رسائل مجدولة';
+
+  @override
+  String get scheduledListEmpty => 'لا توجد رسائل مجدولة في هذه المحادثة.';
+
+  @override
+  String get scheduledSendNow => 'إرسال الآن';
+
+  @override
+  String get scheduledSentNow => 'تم الإرسال';
+
+  @override
+  String get scheduledEdit => 'تعديل';
+
+  @override
+  String get scheduledEditTitle => 'تعديل رسالة مجدولة';
+
+  @override
+  String get scheduledMessageLabel => 'الرسالة';
+
+  @override
+  String get scheduledCancel => 'إلغاء الرسالة';
+
+  @override
+  String get scheduledDismiss => 'إخفاء';
+
+  @override
+  String get scheduledWaitsQuiet => 'تنتظر انتهاء ساعات الهدوء';
+
+  @override
+  String get scheduledFailed =>
+      'لم تُرسَل: المحادثة أو صلاحيتك فيها لم تعد تسمح بالإرسال.';
+
+  @override
+  String get scheduledMissed => 'لم تُرسَل: فات وقتها أثناء توقف الخدمة.';
+
+  @override
+  String scheduledAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مرفقًا',
+      few: '$count مرفقات',
+      two: 'مرفقان',
+      one: 'مرفق واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scheduledWhen(String when) {
+    return '$when · بتوقيت القاهرة';
+  }
 }

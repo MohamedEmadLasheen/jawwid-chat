@@ -59,6 +59,7 @@ import '../features/messages/data/message_marks_repository.dart';
 import '../features/messages/data/message_search_repository.dart';
 import '../features/messages/data/pending_message_store.dart';
 import '../features/messages/data/receipt_repository.dart';
+import '../features/messages/data/scheduled_message_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
@@ -272,6 +273,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-36: the @ list and "seen".
     mentionRepositoryProvider.overrideWithValue(HttpMentionRepository(client: client)),
+    // PD-79: "Send later" (staff and teachers; the server refuses everyone else).
+    scheduledMessageRepositoryProvider.overrideWithValue(HttpScheduledMessageRepository(client: client)),
     trialRepositoryProvider.overrideWithValue(
       HttpTrialRepository(client: client),
     ),

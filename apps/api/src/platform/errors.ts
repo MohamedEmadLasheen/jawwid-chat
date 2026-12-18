@@ -503,6 +503,14 @@ export enum CommErrorCode {
   SCHEDULED_CALL_DENIED = 'COMM.SCHEDULED_CALL_DENIED',
   /** PD-13: cancelled, not yet open (more than 10 minutes early), or over (2 hours after its start). 409. */
   SCHEDULED_CALL_NOT_JOINABLE = 'COMM.SCHEDULED_CALL_NOT_JOINABLE',
+  /** PD-79: only staff and teachers schedule a message (403); a parent or student is refused. */
+  SCHEDULED_MESSAGE_DENIED = 'COMM.SCHEDULED_MESSAGE_DENIED',
+  /** PD-79: no such scheduled message of this author (404, indistinguishable from another person's). */
+  SCHEDULED_MESSAGE_NOT_FOUND = 'COMM.SCHEDULED_MESSAGE_NOT_FOUND',
+  /** PD-79: it was already sent, cancelled or failed, or is being sent right now (409). */
+  SCHEDULED_MESSAGE_NOT_PENDING = 'COMM.SCHEDULED_MESSAGE_NOT_PENDING',
+  /** PD-79: the worker was down so long the message would arrive far too late; it was not sent. */
+  SCHEDULED_MESSAGE_MISSED = 'COMM.SCHEDULED_MESSAGE_MISSED',
 
   // Teacher professional profile. The review states are a vocabulary of their
   // own: a client that cannot tell "you may not review" from "this is not ready

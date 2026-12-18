@@ -9792,6 +9792,126 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Remove {name} from this group?'**
   String staffGroupRemoveConfirm(String name);
+
+  /// PD-79: the long-press on Send, and the title of its date and time sheet. Staff and teachers only.
+  ///
+  /// In en, this message translates to:
+  /// **'Send later'**
+  String get scheduleSendLater;
+
+  /// No description provided for @scheduleSendLaterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Send to send later'**
+  String get scheduleSendLaterHint;
+
+  /// PD-79: the zone the date and time are read in.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo time'**
+  String get scheduleTimeZoneNote;
+
+  /// No description provided for @scheduleRespectQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Respect quiet hours (wait until they end)'**
+  String get scheduleRespectQuiet;
+
+  /// No description provided for @scheduleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get scheduleConfirm;
+
+  /// No description provided for @scheduleDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduleDone;
+
+  /// PD-79: this chat's list of messages held to be sent later.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages'**
+  String get scheduledListTitle;
+
+  /// No description provided for @scheduledListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled messages in this chat.'**
+  String get scheduledListEmpty;
+
+  /// No description provided for @scheduledSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get scheduledSendNow;
+
+  /// No description provided for @scheduledSentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get scheduledSentNow;
+
+  /// No description provided for @scheduledEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get scheduledEdit;
+
+  /// No description provided for @scheduledEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scheduled message'**
+  String get scheduledEditTitle;
+
+  /// No description provided for @scheduledMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get scheduledMessageLabel;
+
+  /// No description provided for @scheduledCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel message'**
+  String get scheduledCancel;
+
+  /// No description provided for @scheduledDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get scheduledDismiss;
+
+  /// No description provided for @scheduledWaitsQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for quiet hours to end'**
+  String get scheduledWaitsQuiet;
+
+  /// No description provided for @scheduledFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the chat or your access no longer allows sending.'**
+  String get scheduledFailed;
+
+  /// No description provided for @scheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the time passed while the service was unavailable.'**
+  String get scheduledMissed;
+
+  /// No description provided for @scheduledAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String scheduledAttachments(int count);
+
+  /// No description provided for @scheduledWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · Cairo time'**
+  String scheduledWhen(String when);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
