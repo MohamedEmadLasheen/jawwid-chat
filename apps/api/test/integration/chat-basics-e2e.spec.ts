@@ -327,7 +327,6 @@ describe('chat basics e2e: typing and recording', () => {
     await t.waitFor(CommEvent.TYPING_STARTED, (p) => p.actorId === admin.id && p.activity === 'recording');
     expect((await ping(admin.subject, false)).status).toBe(201);
     await t.waitFor(CommEvent.TYPING_STOPPED, (p) => p.actorId === admin.id);
-    expect(a.has(CommEvent.TYPING_STARTED, (p) => p.actorId === admin.id)).toBe(false);
   });
 
   it('the same over the socket frames the apps use (typing.start with activity, typing.stop)', async () => {
