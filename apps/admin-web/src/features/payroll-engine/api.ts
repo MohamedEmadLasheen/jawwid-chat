@@ -45,7 +45,8 @@ export interface AdvanceInput {
 
 export type PayeeKind = 'teacher' | 'staff'
 export type TimeKind = 'full' | 'part'
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance'
+export type AwardKey = 'sales_commission' | 'renewal_3m' | 'renewal_6m' | 'cross_sell'
+export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKey
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net'
 
 export interface SlipLine {
@@ -68,7 +69,7 @@ export interface SlipView {
   deductionsMinor: number
   netMinor: number
   blockers: Blocker[]
-  warnings: Array<{ code: 'unpriced_deductions' | 'lessons_without_report'; count: number }>
+  warnings: Array<{ code: 'unpriced_deductions' | 'lessons_without_report' | 'rate_not_set'; count: number }>
   kpiHit: boolean
   usd: { rateUnitsPerUsd: number; netUsdMinor: number } | null
   approvedAt: string | null
@@ -98,6 +99,18 @@ export interface NameRequestList {
   canInput: boolean
   learners: Array<{ id: string; name: string; requested: boolean }>
 }
+/** PD-83: the four owner-set bonus rates, USD in minor units; null = not set yet. */
+export interface AwardRates {
+  salesCommissionUsdMinor: number | null
+  renewal3mUsdMinor: number | null
+  renewal6mUsdMinor: number | null
+  crossSellUsdMinor: number | null
+}
+export interface CrossSellList {
+  canInput: boolean
+  subscriptions: Array<{ subscriptionId: string; learnerName: string; planMonths: number | null; marked: boolean; awarded: boolean }>
+}
+
 export interface UploadedPng {
   objectKey: string
   mimeType: 'image/png'
@@ -113,12 +126,18 @@ export const payrollEngineKeys = {
   dept: (dept: PayDept, month: string) => ['payroll-engine', 'dept', dept, month] as const,
   slip: (kind: string, id: string, month: string) => ['payroll-engine', 'slip', kind, id, month] as const,
   nameRequests: (teacherId: string, month: string) => ['payroll-engine', 'name-requests', teacherId, month] as const,
+  rates: ['payroll-engine', 'rates'] as const,
+  crossSell: (staffId: string, month: string) => ['payroll-engine', 'cross-sell', staffId, month] as const,
 }
 
 const slipPath = (kind: string, id: string) => `/payroll-engine/slips/${kind}/${encodeURIComponent(id)}`
 
 export const payrollEngineApi = {
   access: () => api.get<PayrollEngineAccess>('/payroll-engine/access'),
+  rates: () => api.get<{ rates: AwardRates }>('/payroll-engine/settings'),
+  setRates: (body: AwardRates) => api.put<{ rates: AwardRates }>('/payroll-engine/settings', body),
+  crossSell: (staffId: string, month: string) => api.get<CrossSellList>('/payroll-engine/cross-sell', { staffId, month }),
+  setCrossSell: (body: { subscriptionId: string; marked: boolean }) => api.put<{ ok: true }>('/payroll-engine/cross-sell', body),
   advances: (kind: string, id: string) => api.get<AdvanceList>('/payroll-engine/advances', { kind, id }),
   addAdvance: (body: AdvanceInput) => api.post<AdvanceList>('/payroll-engine/advances', body),
   removeAdvance: (id: string) => api.delete<AdvanceList>(`/payroll-engine/advances/${encodeURIComponent(id)}`),

@@ -4,6 +4,7 @@ import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
 import { PayrollEngineService } from './payroll-engine.service';
+import { PayrollAwardsService } from './payroll-awards.service';
 import { PayrollAdvancesService } from './payroll-advances.service';
 import { PayrollSlipSendService } from './payroll-slip-send.service';
 
@@ -20,6 +21,7 @@ export class PayrollEngineController {
     private readonly engine: PayrollEngineService,
     private readonly advances: PayrollAdvancesService,
     private readonly sender: PayrollSlipSendService,
+    private readonly awards: PayrollAwardsService,
   ) {}
 
   @Requires('org.view')
@@ -80,6 +82,20 @@ export class PayrollEngineController {
   @Put('name-requests')
   setNameRequest(@ActorId() actorId: string, @Body() body: unknown) {
     return this.advances.setNameRequest(actorId, obj(body));
+  }
+
+  // PD-83 cross-sale marker (before the `slips/:kind/:id` routes)
+  @Requires('org.view')
+  @Get('cross-sell')
+  listCrossSell(@ActorId() actorId: string, @Query('staffId') staffId: string, @Query('month') month: string) {
+    return this.awards.list(actorId, staffId, month);
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
+  @Put('cross-sell')
+  setCrossSell(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.awards.set(actorId, obj(body));
   }
 
   @Requires('org.view')

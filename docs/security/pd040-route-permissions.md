@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-751 routes.
+753 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -539,6 +539,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listAdvances` |
 | POST | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addAdvance` |
 | DELETE | `/api/v1/payroll-engine/advances/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeAdvance` |
+| GET | `/api/v1/payroll-engine/cross-sell` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listCrossSell` |
+| PUT | `/api/v1/payroll-engine/cross-sell` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setCrossSell` |
 | GET | `/api/v1/payroll-engine/departments/:dept` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.list` |
 | DELETE | `/api/v1/payroll-engine/lines/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeLine` |
 | GET | `/api/v1/payroll-engine/name-requests` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listNameRequests` |

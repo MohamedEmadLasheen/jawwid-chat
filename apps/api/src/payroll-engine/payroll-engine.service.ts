@@ -10,8 +10,8 @@ import { closed, forbidden, invalid, parseCurrency, parseMinor, parseMonth, pars
 import { mapLedgerError } from '../finance/finance.service';
 import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.service';
 import {
-  type AdvanceState, type Base, type Conversion, type InputLine, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type Slip, type SlipLine, type TimeKind,
-  DEFAULT_RATES, buildSlip, canApprove, canInputFor, canSeeDept, deptsFor, isOwner, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor,
+  type AdvanceState, type AwardCounts, type AwardKind, type Base, type Conversion, type InputLine, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type Slip, type SlipLine, type TimeKind,
+  AWARD_DEPT, DEFAULT_RATES, awardOf, buildSlip, canApprove, canInputFor, canSeeDept, deptsFor, isOwner, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor,
   ratesFromConfig, ratesToConfig,
 } from './payroll-rules';
 
@@ -28,6 +28,9 @@ export interface PayeeCtx {
   currency: string | null;
   baseMinor: number | null;
 }
+
+/** One paid subscription that earns a person a bonus this month (PD-83). */
+export interface AwardEvent { subscriptionId: string; kind: AwardKind; staffId: string }
 
 export interface SlipView {
   key: string;
@@ -331,8 +334,8 @@ export class PayrollEngineService {
   }
 
   /** The draft slips of these payees for the month: a handful of queries for all of them, never one per payee. */
-  private async compute(w: Who, first: string, payees: PayeeCtx[], kpi: { payee_id: string; kpi_hit: boolean }[]): Promise<Map<string, { currency: string; slip: Slip }>> {
-    const out = new Map<string, { currency: string; slip: Slip }>();
+  private async compute(w: Who, first: string, payees: PayeeCtx[], kpi: { payee_id: string; kpi_hit: boolean }[]): Promise<Map<string, { currency: string; slip: Slip; events: AwardEvent[] }>> {
+    const out = new Map<string, { currency: string; slip: Slip; events: AwardEvent[] }>();
     if (payees.length === 0) return out;
     const month = first.slice(0, 7);
     const rates = await this.rates();
@@ -347,6 +350,8 @@ export class PayrollEngineService {
     const lines = rowIds.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; payee_id: string; kind: 'bonus' | 'deduction'; amount_minor: bigint; reason: string }[]>`
       select id::text, payee_id::text, kind, amount_minor, reason from chat.payroll_line where payee_id = any(${rowIds}::uuid[]) and month = ${first}::date order by created_at, id`;
     const advances = rowIds.length === 0 ? [] : await this.advanceStates(rowIds);
+    const awardStaff = payees.filter((p) => p.staffId !== null && (p.dept === 'sales' || p.dept === 'operations')).map((p) => p.staffId!);
+    const awardEvents = awardStaff.length === 0 ? [] : await this.awardEvents(first, awardStaff);
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);
@@ -378,6 +383,9 @@ export class PayrollEngineService {
         id: a.id, amountMinor: toNum(a.amount), reason: a.reason, source: a.decision ? 'discipline' as const : 'file' as const,
         meta: { decision: a.decision, violationKind: a.violation_kind },
       }));
+      const events = awardEvents.filter((e) => e.staffId === p.staffId && AWARD_DEPT[e.kind] === p.dept);
+      const awards: AwardCounts = {};
+      for (const e of events) awards[e.kind] = (awards[e.kind] ?? 0) + 1;
       const slip = buildSlip({
         month, currency, timeKind: p.timeKind, base, lessons: paid, lessonsWithoutReport: mine.filter((r) => !r.has_report).length,
         kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: conv.get(currency)!,
@@ -385,8 +393,40 @@ export class PayrollEngineService {
         deductions: [...fromFile('deduction'), ...manualOf('deduction')],
         advances: advances.filter((a) => a.payeeRowId === p.rowId),
         unpricedDeductions: unpriced.find((u) => u.teacher_id === p.id)?.n ?? 0,
+        awards,
       });
-      out.set(p.id, { currency, slip });
+      out.set(p.id, { currency, slip, events });
+    }
+    return out;
+  }
+
+  /**
+   * PD-83: the paid subscriptions of the month that earn these staff members a bonus, none already paid on an approved slip.
+   * A subscription is "paid" when it came from a payment request or an instalment plan and is not voided (a refund voids it, so it drops
+   * out of a draft; an approved slip is frozen and is not clawed back). "New" = the child has no earlier paid or carried-over subscription.
+   * Sales earns on the family's Sales owner (chat.family_sales_owner); Operations on the child's supervisor (chat.learner_supervision).
+   * The month is the academy month the subscription was created in, so a subscription belongs to exactly one month.
+   */
+  async awardEvents(first: string, staffIds: string[]): Promise<AwardEvent[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string; plan_months: number | null; prior_paid: boolean; cross_sell: boolean; sales_owner: string | null; supervisor: string | null }[]>`
+      select s.id::text, s.plan_months,
+             exists (select 1 from chat.learner_subscription p
+                      where p.learner_id = s.learner_id and p.voided_at is null and p.source in ('payment_request', 'instalment_plan', 'backfill')
+                        and (p.created_at, p.id) < (s.created_at, s.id)) as prior_paid,
+             exists (select 1 from chat.payroll_cross_sell x where x.subscription_id = s.id) as cross_sell,
+             (select o.staff_id::text from chat.family_sales_owner o where o.family_id = s.family_id) as sales_owner,
+             (select v.supervisor_id::text from chat.learner_supervision v where v.learner_id = s.learner_id) as supervisor
+        from chat.learner_subscription s
+       where s.voided_at is null and s.source in ('payment_request', 'instalment_plan') and chat.academy_month(s.created_at) = ${first}::date
+       order by s.created_at, s.id`;
+    const awarded = await this.prisma.$queryRaw<{ subscription_id: string; kind: string }[]>`
+      select subscription_id::text, kind from chat.payroll_award where subscription_id = any(${rows.map((r) => r.id)}::uuid[])`;
+    const out: AwardEvent[] = [];
+    for (const r of rows) {
+      const kind = awardOf({ id: r.id, planMonths: r.plan_months, priorPaid: r.prior_paid, crossSell: r.cross_sell });
+      if (kind === null || awarded.some((a) => a.subscription_id === r.id && a.kind === kind)) continue;
+      const staffId = AWARD_DEPT[kind] === 'sales' ? r.sales_owner : r.supervisor;
+      if (staffId !== null && staffIds.includes(staffId)) out.push({ subscriptionId: r.id, kind, staffId });
     }
     return out;
   }
@@ -512,6 +552,12 @@ export class PayrollEngineService {
           returning id::text`;
         for (const l of d.slip.lines.filter((x) => x.key === 'advance')) {
           await tx.$executeRaw`insert into chat.payroll_advance_deduction (advance_id, slip_id, amount_minor) values (${String(l.detail.advanceId)}::uuid, ${s.id}::uuid, ${l.amountMinor})`;
+        }
+        // PD-83: each subscription that paid a bonus on this slip is recorded, so it can never pay twice (a unique key backs this).
+        for (const l of d.slip.lines.filter((x) => x.detail.rateSet === true && x.amountMinor > 0)) {
+          for (const e of d.events.filter((x) => x.kind === l.key)) {
+            await tx.$executeRaw`insert into chat.payroll_award (subscription_id, kind, slip_id, staff_id, amount_minor) values (${e.subscriptionId}::uuid, ${e.kind}, ${s.id}::uuid, ${e.staffId}::uuid, ${Number(l.detail.perMinor)})`;
+          }
         }
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_approved', entity: 'payroll_slip', entityId: s.id, after: { dept: p.dept, month: body.month, payee: p.name }, reason: 'payslip approved' });
       });

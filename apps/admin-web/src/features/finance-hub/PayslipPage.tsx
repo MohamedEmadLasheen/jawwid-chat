@@ -11,7 +11,7 @@ import { Money } from '@/features/payments/Money'
 import { chatApi } from '@/features/chat/chatApi'
 import { payrollEngineApi, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
 import {
-  useAddLine, useApproveSlip, useMarkPaid, useNameRequests, useRemoveLine, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
+  useAddLine, useApproveSlip, useCrossSell, useMarkPaid, useNameRequests, useRemoveLine, useSetCrossSell, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
 } from '@/features/payroll-engine/hooks'
 import { P, S, monthLabel, useCopy } from './copy'
 import { useDateText, useMoneyText } from './format'
@@ -76,6 +76,38 @@ function NameRequestsDialog({ slip, onClose }: { slip: SlipView; onClose: () => 
                   onChange={(e) => set.mutate({ teacherId: slip.payee.id, learnerId: l.id, requested: e.target.checked })}
                 />
                 <span>{l.name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </QueryBoundary>
+      <ErrorLine error={set.error} />
+    </Dialog>
+  )
+}
+
+/** PD-83: the month's renewals of an Operations supervisor; ticking one makes it a cross-sale of another course. */
+function CrossSellDialog({ slip, onClose }: { slip: SlipView; onClose: () => void }) {
+  const tx = useCopy()
+  const list = useCrossSell(slip.payee.id, slip.month)
+  const set = useSetCrossSell()
+  return (
+    <Dialog title={tx(S.crossSellTitle)} onClose={onClose} footer={<DialogCancelButton onClick={onClose} />}>
+      <p className="fh-hint">{tx(S.crossSellHint)}</p>
+      <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
+        {list.data && list.data.subscriptions.length === 0 && <p>{tx(S.crossSellEmpty)}</p>}
+        <ul className="fh-checks">
+          {list.data?.subscriptions.map((x) => (
+            <li key={x.subscriptionId}>
+              <label className="fh-check">
+                <input
+                  type="checkbox" checked={x.marked} disabled={!list.data!.canInput || x.awarded || set.isPending}
+                  onChange={(e) => set.mutate({ subscriptionId: x.subscriptionId, marked: e.target.checked })}
+                />
+                <span>
+                  {tx(S.crossSellRow, { name: x.learnerName, months: x.planMonths ?? '—' })}
+                  {x.awarded && <span className="fh-hint fh-block">{tx(S.crossSellPaid)}</span>}
+                </span>
               </label>
             </li>
           ))}
@@ -172,7 +204,7 @@ export function PayslipPage() {
   const dept = (params.get('dept') as PayDept | null) ?? undefined
   const q = useSlip(kind, id, month)
   const slip = q.data?.slip
-  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup'>(null)
+  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup' | 'crosssell'>(null)
   const kpi = useSetKpi()
   const approve = useApproveSlip()
   const paid = useMarkPaid()
@@ -181,7 +213,7 @@ export function PayslipPage() {
   const sender = useSendSlip(kind, slip ?? ({} as SlipView), rows, money)
   const back = { to: hubPath('payroll', { ...(dept ? { dept } : {}), month }), label: tx(S.back) }
   const blockerText = (b: SlipView['blockers'][number]) => tx({ no_base: S.noBase, no_rate: S.noRate, time_kind_missing: S.timeMissing, negative_net: S.negativeNet }[b])
-  const warnText = (w: SlipView['warnings'][number]) => tx(w.code === 'lessons_without_report' ? S.noReport : S.unpriced, { n: w.count })
+  const warnText = (w: SlipView['warnings'][number]) => tx(w.code === 'lessons_without_report' ? S.noReport : w.code === 'rate_not_set' ? S.rateNotSet : S.unpriced, { n: w.count })
   return (
     <div className="page fh-page">
       <div className="page__inner fh-slip">
@@ -243,6 +275,7 @@ export function PayslipPage() {
                     <button type="button" className="btn" onClick={() => setDialog('bonus')}>{tx(S.addBonus)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('deduction')}>{tx(S.addDeduction)}</button>
                     {kind === 'teacher' && <button type="button" className="btn" onClick={() => setDialog('names')}>{tx(S.nameRequests)}</button>}
+                    {kind === 'staff' && slip.payee.dept === 'operations' && <button type="button" className="btn" onClick={() => setDialog('crosssell')}>{tx(S.crossSellOpen)}</button>}
                     <button type="button" className="btn" onClick={() => setDialog('setup')}>{tx(P.setupTitle)}</button>
                   </div>
                   <ErrorLine error={kpi.error ?? removeLine.error} />
@@ -289,6 +322,7 @@ export function PayslipPage() {
 
               {dialog === 'bonus' || dialog === 'deduction' ? <LineDialog kind={kind} slip={slip} line={dialog} onClose={() => setDialog(null)} /> : null}
               {dialog === 'names' && <NameRequestsDialog slip={slip} onClose={() => setDialog(null)} />}
+              {dialog === 'crosssell' && <CrossSellDialog slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'unapprove' && <UnapproveDialog kind={kind} slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'setup' && (
                 <PayeeDialog dept={slip.payee.dept} kind={kind} person={{ id: slip.payee.id, name: slip.payee.name }} current={{ timeKind: slip.payee.timeKind }} onClose={() => setDialog(null)} />

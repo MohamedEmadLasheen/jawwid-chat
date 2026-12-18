@@ -11,7 +11,8 @@ import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import type { PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
 import { useDeptSlips, useSetPayee } from '@/features/payroll-engine/hooks'
-import { H, P, useCopy } from './copy'
+import { H, P, R, useCopy } from './copy'
+import { RatesDialog } from './RatesDialog'
 import { payslipPath } from './paths'
 import { TEACHER_PAY_PATH, PAYROLL_SETTINGS_PATH } from '@/features/teacher-followup/paths'
 import './finance-hub.css'
@@ -127,6 +128,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
   }
   const list = useDeptSlips(dept, month)
   const [adding, setAdding] = useState(false)
+  const [rates, setRates] = useState(false)
   const monthId = useId()
   const data = list.data
   const canAdd = dept !== 'teaching' && (data?.candidates.length ?? 0) > 0
@@ -178,6 +180,12 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
           </>
         )}
       </QueryBoundary>
+      {access.isOwner && (
+        <nav className="fh-links" aria-label={tx(R.open)}>
+          <button type="button" className="btn" onClick={() => setRates(true)}>{tx(R.open)}</button>
+        </nav>
+      )}
+      {rates && <RatesDialog onClose={() => setRates(false)} />}
       {depts.includes('teaching') && (
         <nav className="fh-links" aria-label={tx(H.teacherTerms)}>
           <Link className="btn" to={TEACHER_PAY_PATH}>{tx(H.teacherTerms)}</Link>
