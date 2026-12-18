@@ -105,6 +105,24 @@ async function openTab(name: string) {
   await userEvent.click(within(tabs).getByRole('button', { name: new RegExp(`^${name}`) }))
 }
 
+describe('PD-82 the advances tab', () => {
+  it('is in the file only where the payroll engine says this person sees the teachers\' payroll', async () => {
+    on('GET', /\/payroll-engine\/access$/, () => json({ enabled: true, isOwner: false, departments: [{ dept: 'teaching', canInput: true, canApprove: false }] }))
+    on('GET', /\/payroll-engine\/advances\?/, () => json({ payee: { kind: 'teacher', id: 't-1', name: 'Teacher One', dept: 'teaching' }, currency: 'EGP', canInput: true, advances: [], remainingMinor: 0 }))
+    const { unmount } = renderWithProviders(<AppRoutes />, { staff: teachersManager, route: '/teachers/files/t-1' })
+    await screen.findByRole('button', { name: /^Advances/ })
+    await openTab('Advances')
+    expect(await screen.findByRole('region', { name: 'Advances' })).toBeInTheDocument()
+    unmount()
+    on('GET', /\/payroll-engine\/access$/, () => json({ enabled: false, isOwner: false, departments: [] }))
+    renderWithProviders(<AppRoutes />, { staff: teachersManager, route: '/teachers/files/t-1' })
+    await screen.findByRole('heading', { level: 1, name: /^Teacher One/ })
+    const tabs = await screen.findByRole('group', { name: /^(Parts of the file|أقسام الملف)$/ })
+    await waitFor(() => expect(calls('GET', /\/payroll-engine\/access$/)).toHaveLength(2))
+    expect(within(tabs).queryByRole('button', { name: /^Advances/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('the Teachers area', () => {
   // Navigation to the area is gated by T5's GET /lessons/access (TeacherStatsPage.test);
   // here: the Teacher files are one of its tabs.
