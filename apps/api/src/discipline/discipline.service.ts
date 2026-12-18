@@ -18,6 +18,7 @@ import { CardPoster } from '../supervision/card-poster';
 import { SupervisionConversationService } from '../supervision/supervision-conversation.service';
 import { renderPd012CardBody, type CardLanguage } from '../supervision/pd012-cards';
 import { LessonService } from '../lessons/lesson.service';
+import { lessonPosition } from '../billing/subscription-reads';
 import { TrialService } from '../lessons/trial.service';
 import { daysBetween, isoDate, todayIn } from '../leave/leave.service';
 import { DECISIONS, Decision, decisionForStep, isSuspension, needsReason, stepsOf } from './ladder';
@@ -659,9 +660,12 @@ export class DisciplineService {
   /** What a card says about the violation: what, whose lesson, which day (in the academy's calendar). */
   private async cardContext(v: TeacherViolation) {
     const lesson = v.lessonId
-      ? await this.prisma.lesson.findUnique({ where: { id: v.lessonId }, select: { learner: { select: { name: true } } } })
+      ? await this.prisma.lesson.findUnique({ where: { id: v.lessonId }, select: { learnerId: true, learner: { select: { name: true } } } })
       : null;
+    // "Lesson 3 of 10": the lesson's place in the child's subscription, as the other lesson cards show it. Absent without one.
+    const position = lesson?.learnerId ? await lessonPosition(this.prisma, lesson.learnerId) : null;
     return {
+      ...(position ? { lessonNumber: position.n, lessonTotal: position.m } : {}),
       violationKind: v.kind,
       lateMinutes: v.lateMinutes,
       learnerName: lesson?.learner?.name ?? null,

@@ -18,6 +18,7 @@ import { accessRoleConflict } from './access-role-conflict';
 import { AccountDeletionService } from '../account-deletion/account-deletion.service';
 import { previewOf, reportOf, type HeldPage, type AccessPreview, type SourceRow } from './access-report';
 import { denyRefusal } from './deny-errors';
+import { parseOccasionDates, writeOccasionDates } from '../occasions/occasion-dates';
 
 export interface DenyDto {
   id: string;
@@ -322,6 +323,8 @@ export class StaffAccountsService {
     const departmentId = body.departmentId === undefined || body.departmentId === null ? null : uuid('departmentId', body.departmentId);
     const roleIds = roleList(body.roleIds);
     const reason = text('reason', body.reason, 500);
+    // Owner 2026-12-17: the person's optional birthday and joining day.
+    const dates = parseOccasionDates(body);
     const position = body.position === undefined || body.position === null ? 'supervisor' : body.position;
     if (position !== 'supervisor' && position !== 'backup_supervisor') throw invalid('position: supervisor or backup_supervisor');
 
@@ -344,6 +347,7 @@ export class StaffAccountsService {
           await tx.$queryRaw`SELECT chat.grant_access_role(${staffId}::uuid, ${roleId}::uuid, ${reason}::text, ${actor.actorId}::uuid)`;
         }
         const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { accountId: true } });
+        await writeOccasionDates(tx, { organizationId: org, kind: 'staff', id: staffId, actorId: actor.actorId, dates, reason: 'dates entered when the account was created' });
         const issued = await this.resets.issueInTx(tx, {
           accountId: staff.accountId as string,
           organizationId: org,

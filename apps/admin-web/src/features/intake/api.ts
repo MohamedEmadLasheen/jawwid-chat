@@ -32,6 +32,8 @@ export interface IntakeChildInput {
   course?: string | null
   age?: number | null
   birthDate?: string | null
+  /** Owner 2026-12-17: the day the child joined Jawwid (optional). */
+  joinedOn?: string | null
   schedule?: Array<{ weekday: number; time: string }>
   durationMinutes?: number
   carriedOver?: CarriedOverInput | null
@@ -39,7 +41,7 @@ export interface IntakeChildInput {
 
 export interface IntakeInput {
   intakeId: string
-  parent: { name: string; phone?: string | null; email?: string | null; country?: string | null }
+  parent: { name: string; phone?: string | null; email?: string | null; country?: string | null; birthDate?: string; joinedOn?: string }
   children: IntakeChildInput[]
   onBehalfOf?: string | null
   confirmOver?: boolean

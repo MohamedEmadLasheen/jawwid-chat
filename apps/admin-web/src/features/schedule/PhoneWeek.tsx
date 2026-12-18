@@ -11,7 +11,7 @@ import { daysOf, isoWeekday, minuteOfDay } from './viewState'
 const SLOT_MIN = 30
 const SLOT_PX = DAY_HOUR_PX / 2
 /** The height of one lane of lessons inside a day's row. */
-const LANE_PX = 48
+const LANE_PX = 64
 /** The sticky day column. */
 const HEAD_PX = 64
 
@@ -104,7 +104,8 @@ export function PhoneWeek({ data, findings, today, onLesson }: { data: CalendarW
                   if (b <= a) return null
                   const clash = findings.clashing.has(l.id)
                   const uncovered = findings.uncovered.has(l.id)
-                  const teacher = data.teachers.length > 1 ? teacherOf.get(l.teacherId) : undefined
+                  // The teacher's name is on the box (owner, 2026-12-17), so it is always in the spoken label too.
+                  const teacher = teacherOf.get(l.teacherId)
                   const label = [lessonLabel(l, tx, locale, false, { clash, uncovered }), teacher].filter(Boolean).join(', ')
                   const box: CSSProperties = {
                     insetInlineStart: `${px(a)}px`,
@@ -135,6 +136,12 @@ export function PhoneWeek({ data, findings, today, onLesson }: { data: CalendarW
                         <span className="sc-lesson__time">{clockShort(l.startsAt)}</span>
                         {backLabel(l, tx, locale) && <span className="sc-lesson__back" aria-hidden="true">{backLabel(l, tx, locale)}</span>}
                       </span>
+                      {teacher && (
+                        <span className="sc-lesson__teacher" data-testid="pwg-teacher">
+                          <bdi className="sc-lesson__full">{teacher}</bdi>
+                          <bdi className="sc-lesson__short" aria-hidden="true">{shortName(teacher)}</bdi>
+                        </span>
+                      )}
                     </button>
                   )
                 })}

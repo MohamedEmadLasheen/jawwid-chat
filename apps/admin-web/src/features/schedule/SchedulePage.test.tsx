@@ -677,6 +677,8 @@ describe('on a phone', () => {
     expect(alpha.style.inlineSize).toBe('96px')
     expect(alpha).toHaveTextContent('Child Alpha')
     expect(alpha).toHaveTextContent('1:00')
+    // The teacher's name is on the box too, even when the week has only one teacher.
+    expect(within(alpha).getByTestId('pwg-teacher')).toHaveTextContent('Teacher One')
     // A half-hour trial is one column wide and keeps its shape.
     const trial = within(grid).getByRole('button', { name: /Prospect P/ })
     expect(trial.style.inlineSize).toBe('48px')

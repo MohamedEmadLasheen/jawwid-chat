@@ -91,9 +91,9 @@ describe('The navigation registry', () => {
     // (Users and Team are no entries now: tabs and a view of Accounts.)
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
     // Today holds the Dashboard and Tasks, Attendance & complaints holds Reports, and Statistics is a tab of Teachers: none has a rail entry.
-    expect(keys).toHaveLength(21)
+    expect(keys).toHaveLength(20)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'occasions', 'payroll'].sort(),
+      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
@@ -169,7 +169,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/finance/settings', '/occasions'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/finance/settings'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -247,7 +247,7 @@ describe('The nine sections', () => {
 
   it('Communication holds Calls and Stories; the super admin adds Notifications (WhatsApp is unbuilt and hidden)', () => {
     expect(pathsIn('communication', 'admin')).toEqual(['/calls', '/stories'])
-    expect(pathsIn('communication', 'super_admin')).toEqual(['/admin/stories', '/admin/notifications', '/admin/calls', '/occasions'])
+    expect(pathsIn('communication', 'super_admin')).toEqual(['/admin/stories', '/admin/notifications', '/admin/calls'])
   })
 
   it('every role\'s rail is in the owner\'s order, and no destination is empty', () => {
@@ -730,7 +730,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(21)
+    expect(within(nav).getAllByRole('link')).toHaveLength(20)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {
@@ -789,19 +789,11 @@ describe('Announcements entry (a supervisor is data, not a role)', () => {
 })
 
 describe('Occasions and the renamed Accounts page', () => {
-  const pathsIn = (dest: string, role: 'admin' | 'manager' | 'super_admin') => {
-    const d = destinationsFor(role, { lessonManager: true }).find((x) => x.key === dest)
-    return d ? entriesOf(d).map((e) => e.path) : []
-  }
-
-  it('Occasions sits in Communication (not People) for the roles that have it, at the same address', () => {
-    for (const role of ['super_admin', 'manager'] as const) {
-      expect(pathsIn('communication', role), role).toContain('/occasions')
-      const people = destinationsFor(role, { lessonManager: true }).find((d) => d.key === 'people')
-      expect(people ? entriesOf(people).map((e) => e.path) : [], role).not.toContain('/occasions')
+  it('Occasions has no page and no menu entry any more: its two dates live on the person forms (owner 2026-12-17)', () => {
+    for (const role of ['super_admin', 'manager', 'admin'] as const) {
+      const all = destinationsFor(role, { lessonManager: true }).flatMap((d) => entriesOf(d).map((e) => e.path))
+      expect(all, role).not.toContain('/occasions')
     }
-    // Not for a role that never had it.
-    expect(pathsIn('communication', 'admin')).not.toContain('/occasions')
   })
 
   it('the Accounts page is named "الدخول والصلاحيات" in the menu, the page title and its tabs (the address is unchanged)', async () => {

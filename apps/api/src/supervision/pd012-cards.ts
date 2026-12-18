@@ -23,7 +23,11 @@ function violation(p: Record<string, unknown>, ar: boolean): string {
             : ar ? 'اعتذار عن الحصة' : 'apologised for the lesson';
   const whose = p.learnerName ? (ar ? ` (${String(p.learnerName)})` : ` (${String(p.learnerName)})`) : '';
   const when = p.lessonDay ? ` — ${String(p.lessonDay)}` : '';
-  return `${what}${whose}${when}`;
+  const place =
+    typeof p.lessonNumber === 'number' && typeof p.lessonTotal === 'number'
+      ? ` — ${ar ? `الحصة ${p.lessonNumber} من ${p.lessonTotal}` : `Lesson ${p.lessonNumber} of ${p.lessonTotal}`}`
+      : '';
+  return `${what}${whose}${place}${when}`;
 }
 
 export function renderPd012CardBody(kind: string, p: Record<string, unknown>, lang: CardLanguage): string {
