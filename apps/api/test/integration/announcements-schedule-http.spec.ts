@@ -190,7 +190,6 @@ describe('A. who may schedule, edit and cancel', () => {
     ['finance staff', () => financeSubject],
     ['academic staff', () => academicSubject],
     ['an admin with no learners', () => m.teacherSupervisors[0]!.subject],
-    ['a backup', () => m.backups[0]!.subject],
     ['a teacher', () => m.teachers[0]!.subject],
     ['a parent', () => m.families[0]!.parent.subject],
   ])('%s: 403 on schedule, preview, edit and cancel; nothing written', async (_n, who) => {

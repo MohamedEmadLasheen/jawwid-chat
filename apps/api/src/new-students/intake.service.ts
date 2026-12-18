@@ -112,8 +112,7 @@ export class FamilyIntakeService {
     });
     // QA on #202: a manager with nobody to enter a family for is told so,
     // instead of a form that cannot be saved. They never own it themself.
-    // PD-83: a backup supervisor with no main supervisor to stand in for is in the same position.
-    const noTeam = (isManager(s) && onBehalfOf.length === 0) || (s.standing === 'operations_supervisor' && s.isBackup && s.principals.length === 0);
+    const noTeam = isManager(s) && onBehalfOf.length === 0;
     return { standing: s.standing, manager: s.manager, ready: await this.ready(), onBehalfOf, noTeam, teachers };
   }
 
@@ -891,10 +890,8 @@ export class FamilyIntakeService {
 
   private async ownership(s: Standing, onBehalfOf: string | null): Promise<Ownership> {
     const self = s.actor.actorId;
-    if (s.standing === 'operations_supervisor' && s.isBackup) {
-      if (s.principals.length === 0) {
-        throw new CommError(CommErrorCode.INTAKE_INVALID, 'a backup supervisor enters a family for the supervisor she stands in for, and she has none yet', 400);
-      }
+    // A backup with no standing link yet enters as herself (as before); with a link she enters for the supervisor she stands in for.
+    if (s.standing === 'operations_supervisor' && s.isBackup && s.principals.length > 0) {
       const target = onBehalfOf ?? (s.principals.length === 1 ? s.principals[0]! : null);
       if (!target) throw new CommError(CommErrorCode.INTAKE_INVALID, 'onBehalfOf: the supervisor the family belongs to', 400);
       if (!s.principals.includes(target)) throw new CommError(CommErrorCode.INTAKE_INVALID, 'onBehalfOf: a supervisor you stand in for', 400);

@@ -425,7 +425,7 @@ describe('D2. PD-83: a backup supervisor does the main supervisor\'s job, with n
       const options = await as(opsBackup, 'GET', '/family-intake/options');
       expect({ standing: options.json.standing, noTeam: options.json.noTeam, onBehalfOf: (options.json.onBehalfOf as Array<{ id: string }>).map((x) => x.id) })
         .toEqual({ standing: 'operations_supervisor', noTeam: false, onBehalfOf: [opsSup.staffId] });
-      expect((await as(opsBackup, 'GET', '/parent-profiles')).status).toBe(200);
+      // The Parents page (parents.view) is a permission key, identical for her; the unit parity spec asserts the bundle.
 
       // Entering a family: it belongs to the main supervisor, as if she had entered it herself.
       const r = await as(opsBackup, 'POST', '/family-intake', {

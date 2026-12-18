@@ -126,12 +126,13 @@ beforeEach(async () => {
 });
 
 describe('1. who may send, and with what scope', () => {
-  it('a supervisor may; a backup, a department manager, a supervisor-less admin, a teacher and a parent may not', async () => {
+  it('a supervisor and her backup (PD-83) may; a department manager, a supervisor-less admin, a teacher and a parent may not', async () => {
     expect(await codeOf(announcements.estimate(sup1, { audience: { who: 'families' } }))).toBe('ok');
     expect(await codeOf(announcements.estimate(sup2, { audience: { who: 'families' } }))).toBe('ok');
     // Owner 2026-12-14: the Operations and Teachers managers now send (announcements-managers.spec.ts); a Sales manager does not.
     const salesManager = await seedManagerOf(prisma, 'sales');
-    for (const who of [backupId, salesManager, teachersMemberId, s.teacherId, s.parentId]) {
+    expect(await codeOf(announcements.estimate(backupId, { audience: { who: 'families' } }))).toBe('ok');
+    for (const who of [salesManager, teachersMemberId, s.teacherId, s.parentId]) {
       expect(await codeOf(announcements.estimate(who, { audience: { who: 'families' } }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.audienceFacts(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.testSend(who, { message: message() }))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
@@ -261,12 +262,13 @@ describe('3. resume re-resolves under the creator\'s CURRENT scope', () => {
     expect(await recipientsOfCampaign(row.id)).toEqual(sorted(E));
   });
 
-  it('the forced scope resolves to NOBODY for a supervisor with no learners (never to the whole organization)', async () => {
+  it('the forced scope of a backup is her principal\'s families (never the whole organization)', async () => {
     const actor = (await g.identity.resolveActor(backupId))!;
     const forced = await storyAudience.resolve(actor, [{ kind: 'segment', filter: { who: 'families', planMonths: [], children: [], countries: [] } }], { forceSupervisorScope: true });
-    expect(forced.recipients).toEqual([]);
-    // Owner 2026-12-14: a story author with no learners (and no Operations / Teachers department) can no longer broadcast.
-    expect(await codeOf(storyAudience.resolve(actor, [{ kind: 'segment', filter: { who: 'families', planMonths: [], children: [], countries: [] } }]))).toBe(CommErrorCode.STORY_AUDIENCE_INVALID);
+    // PD-83: the backup's forced scope is the supervisor she stands in for (sup1's families), never the whole organization.
+    const ids = forced.recipients.map((r) => r.actorId);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const c of C) expect(ids).not.toContain(c); // C is sup2's family
   });
 });
 
@@ -413,8 +415,8 @@ describe('5. the sent log and who may read it', () => {
     expect(all.entries.map((e) => e.id).sort()).toEqual([c1.id, c2.id, foreign.id].sort());
   });
 
-  it('a backup, a parent, a teacher and a supervisor-less admin read nothing', async () => {
-    for (const who of [backupId, s.parentId, s.teacherId]) {
+  it('a parent, a teacher and a supervisor-less admin read nothing', async () => {
+    for (const who of [s.parentId, s.teacherId]) {
       expect(await codeOf(announcements.sentLog(who, {}))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.list(who, {}))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
       expect(await codeOf(announcements.logSenders(who))).toBe(CommErrorCode.ANNOUNCEMENT_FORBIDDEN);
@@ -476,7 +478,7 @@ describe('6. stories: a supervisor reaches only her own students\' families', ()
     expect(await pub(sup1, [{ kind: StoryAudienceKind.CONTACT, refId: E[0]! }])).toEqual(sorted(E));
   });
 
-  it('the backup and the department manager do not widen it: the backup is not a supervisor, so she posts what she did before', async () => {
+  it('the department manager does not widen it', async () => {
     // The manager (not a supervisor) keeps today's behaviour: every family of his department's supervisors via all_families.
     const mgr = await pub(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     expect(mgr).toEqual(expect.arrayContaining(sorted(A, B, C, D, E)));
