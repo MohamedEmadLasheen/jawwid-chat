@@ -1314,6 +1314,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           .where((m) => !m.isMine && m.sequence != null && m.sequence! > _lastNewestSeq!)
           .length;
     }
+    if (newestSeq != null && newestSeq != _lastNewestSeq) {
+      final newest = state.log.messages.where((m) => m.sequence == newestSeq).firstOrNull;
+      final author = newest?.authorId;
+      if (newest != null && !newest.isMine && author != null) {
+        // After the frame: a provider may not change while the widget tree is building.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(chatActivityProvider.notifier).clear(widget.conversationId, author);
+        });
+      }
+    }
     _lastNewestSeq = newestSeq;
 
     _decideOpenPosition(state);

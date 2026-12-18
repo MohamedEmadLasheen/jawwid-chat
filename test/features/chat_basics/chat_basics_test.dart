@@ -362,6 +362,27 @@ void main() {
     });
   });
 
+  group('ChatActivityNotifier.clear', () {
+    test("a person's indicator ends when their message lands, others stay", () async {
+      final socket = _Socket();
+      final channel = ChatTypingChannel(socket);
+      final container = ProviderContainer(overrides: [
+        chatTypingChannelProvider.overrideWithValue(channel),
+        viewerActorIdProvider.overrideWithValue(() => 'me-id'),
+      ]);
+      container.listen(chatActivityProvider, (_, _) {});
+      socket.serverSends('typing.started', {'conversationId': 'c1', 'actorId': 'a', 'displayName': 'Omar'});
+      socket.serverSends('typing.started', {'conversationId': 'c1', 'actorId': 'b', 'displayName': 'Noura'});
+      await pumpEventQueue();
+      container.read(chatActivityProvider.notifier).clear('c1', 'a');
+      expect(container.read(chatActivityProvider)['c1']?.map((e) => e.name), ['Noura']);
+      container.read(chatActivityProvider.notifier).clear('c1', 'b');
+      expect(container.read(chatActivityProvider), isEmpty);
+      container.dispose();
+      channel.dispose();
+    });
+  });
+
   group('ticks', () {
     testWidgets('sent: one grey tick; delivered: two grey; read: two blue', (tester) async {
       Future<Icon> tick(DeliveryState state) async {
