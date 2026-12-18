@@ -450,7 +450,7 @@
   "@attachmentUploading": {
     "description": "Shown while an attachment is uploading."
   },
-  "unreadDividerLabel": "رسائل جديدة ({count})",
+  "unreadDividerLabel": "{count, plural, zero{رسائل جديدة ({count})} one{رسائل جديدة ({count})} two{رسائل جديدة ({count})} few{رسائل جديدة ({count})} many{رسائل جديدة ({count})} other{رسائل جديدة ({count})}}",
   "@unreadDividerLabel": {
     "description": "The bar above the first unread message when a chat is opened.",
     "placeholders": {
