@@ -3641,5 +3641,22 @@
   "staffGroupMembersHeading": "{count, plural, =1{1 member} other{{count} members}}",
   "@staffGroupMembersHeading": {"placeholders": {"count": {"type": "int"}}},
   "staffGroupRemoveConfirm": "Remove {name} from this group?",
-  "@staffGroupRemoveConfirm": {"placeholders": {"name": {"type": "String"}}}
+  "@staffGroupRemoveConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "chatTypingDirect": "typing…",
+  "chatRecordingDirect": "recording audio…",
+  "chatRecordingOne": "{name} is recording audio…",
+  "@chatRecordingOne": {"placeholders": {"name": {"type": "String"}}},
+  "chatRecordingMany": "{count} people are recording audio…",
+  "@chatRecordingMany": {"placeholders": {"count": {"type": "int"}}},
+  "presenceOnline": "online",
+  "presenceLastSeenToday": "last seen today at {time}",
+  "@presenceLastSeenToday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenYesterday": "last seen yesterday at {time}",
+  "@presenceLastSeenYesterday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenOn": "last seen {date}",
+  "@presenceLastSeenOn": {"placeholders": {"date": {"type": "String"}}},
+  "editMessageAction": "Edit",
+  "editingMessageBanner": "Editing message",
+  "editingMessageCancel": "Cancel editing",
+  "editMessageFailed": "Could not save the edit. The 15 minutes may have passed."
 }

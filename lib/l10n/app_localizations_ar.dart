@@ -5810,4 +5810,50 @@ class L10nAr extends L10n {
   String staffGroupRemoveConfirm(String name) {
     return 'هل تريد إزالة $name من هذا الجروب؟';
   }
+
+  @override
+  String get chatTypingDirect => 'يكتب الآن…';
+
+  @override
+  String get chatRecordingDirect => 'يسجّل رسالة صوتية…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name: يسجّل رسالة صوتية…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    return '$count يسجّلون رسائل صوتية…';
+  }
+
+  @override
+  String get presenceOnline => 'متصل الآن';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'آخر ظهور اليوم الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'آخر ظهور أمس الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'آخر ظهور $date';
+  }
+
+  @override
+  String get editMessageAction => 'تعديل';
+
+  @override
+  String get editingMessageBanner => 'تعديل الرسالة';
+
+  @override
+  String get editingMessageCancel => 'إلغاء التعديل';
+
+  @override
+  String get editMessageFailed => 'تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة.';
 }
