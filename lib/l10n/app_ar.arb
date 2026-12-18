@@ -2192,7 +2192,7 @@
   "chatRecordingDirect": "يسجّل رسالة صوتية…",
   "chatRecordingOne": "{name}: يسجّل رسالة صوتية…",
   "@chatRecordingOne": {"placeholders": {"name": {"type": "String"}}},
-  "chatRecordingMany": "{count} يسجّلون رسائل صوتية…",
+  "chatRecordingMany": "{count, plural, zero{لا أحد يسجّل رسالة صوتية…} one{شخص واحد يسجّل رسالة صوتية…} two{شخصان يسجّلان رسالة صوتية…} few{{count} أشخاص يسجّلون رسائل صوتية…} many{{count} شخصًا يسجّلون رسائل صوتية…} other{{count} شخص يسجّلون رسائل صوتية…}}",
   "@chatRecordingMany": {"placeholders": {"count": {"type": "int"}}},
   "presenceOnline": "متصل الآن",
   "presenceLastSeenToday": "آخر ظهور اليوم الساعة {time}",

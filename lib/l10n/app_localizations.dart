@@ -9814,7 +9814,7 @@ abstract class L10n {
   /// No description provided for @chatRecordingMany.
   ///
   /// In en, this message translates to:
-  /// **'{count} people are recording audio…'**
+  /// **'{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}'**
   String chatRecordingMany(int count);
 
   /// No description provided for @presenceOnline.

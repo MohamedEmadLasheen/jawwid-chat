@@ -3646,7 +3646,7 @@
   "chatRecordingDirect": "recording audio…",
   "chatRecordingOne": "{name} is recording audio…",
   "@chatRecordingOne": {"placeholders": {"name": {"type": "String"}}},
-  "chatRecordingMany": "{count} people are recording audio…",
+  "chatRecordingMany": "{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}",
   "@chatRecordingMany": {"placeholders": {"count": {"type": "int"}}},
   "presenceOnline": "online",
   "presenceLastSeenToday": "last seen today at {time}",

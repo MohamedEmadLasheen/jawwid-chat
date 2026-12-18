@@ -5728,7 +5728,13 @@ class L10nEn extends L10n {
 
   @override
   String chatRecordingMany(int count) {
-    return '$count people are recording audio…';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people are recording audio…',
+      one: '1 person is recording audio…',
+    );
+    return '$_temp0';
   }
 
   @override

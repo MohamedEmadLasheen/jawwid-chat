@@ -20,6 +20,7 @@ import 'package:jawwid_chat/core/realtime/call_realtime_client.dart';
 import 'package:jawwid_chat/core/realtime/chat_signal.dart';
 import 'package:jawwid_chat/core/realtime/realtime_socket.dart';
 import 'package:jawwid_chat/design/theme.dart';
+import 'package:jawwid_chat/design/tokens.dart' show kReadTickColor;
 import 'package:jawwid_chat/features/conversations/application/chat_realtime.dart';
 import 'package:jawwid_chat/features/conversations/presentation/conversation_tile.dart';
 import 'package:jawwid_chat/features/messages/application/chat_activity.dart';

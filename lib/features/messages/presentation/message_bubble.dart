@@ -21,9 +21,6 @@ import '../../trials/presentation/trial_card_view.dart';
 import 'system_message_text.dart';
 import 'voice_message_player.dart';
 
-/// The blue of the two ticks once everyone has read the message.
-const kReadTickColor = Color(0xFF34B7F1);
-
 /// A single message bubble.
 ///
 /// The status line is the part that carries product meaning: §16 forbids showing
