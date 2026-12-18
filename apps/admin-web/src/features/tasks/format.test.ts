@@ -157,3 +157,14 @@ describe('AMB-9: a group left without a live admin', () => {
     expect(SOURCE_TITLE.group_admin_absent.ar.match(/\{\w+\}/g)).toEqual(SOURCE_TITLE.group_admin_absent.en.match(/\{\w+\}/g))
   })
 })
+
+describe('PD-79: a held message', () => {
+  it('has its Arabic title and opens the message in the staff chat', () => {
+    expect(SOURCE_TITLE.contact_shield_hold.ar).toBe('رسالة محجوزة تحتاج قرارك')
+    expect(SOURCE_LABEL.contact_shield_hold.ar).toBeTruthy()
+    const t = task('contact_shield_hold', 'h1', { conversationId: 'c1', messageId: 'm1', holdId: 'h1', senderKind: 'parent' })
+    expect(sourceLink(t)).toBe('/chat/c1?m=m1')
+    expect(sourceLink(task('contact_shield_hold', 'h1', { conversationId: 'c1' }))).toBe('/chat/c1')
+    expect(sourceLink(task('contact_shield_hold', 'h1', {}))).toBeNull()
+  })
+})

@@ -1181,3 +1181,24 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-sup-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .cw-sup-tab--on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); }
 .cw-row__sup { display: block; font-size: var(--fs-xs, 0.75rem); color: var(--ink-2, #5a6b6b); padding-block-start: 1px; }
+
+/* PD-79 contact shield: a held message, its marked ranges, and the pinned lesson link. Semantic tokens only (dark theme follows). */
+.cw-shield { display: grid; gap: 8px; margin-block-start: 8px; padding: 8px 10px; min-inline-size: 0;
+  border: 1px solid var(--warn); border-inline-start-width: 4px; border-radius: 8px; background: var(--warn-soft); color: var(--ink); }
+.cw-shield__label, .cw-shield__status, .cw-shield__note { margin: 0; font-size: var(--fs-sm); font-weight: 600; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.cw-shield__note { font-weight: 400; }
+.cw-shield__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-shield__actions .btn { min-block-size: 44px; flex: 1 1 auto; }
+.cw-shield__text { overflow-wrap: anywhere; }
+.cw-shield__mark { background: var(--warn-soft); color: inherit; padding-inline: 2px; border-radius: 3px;
+  outline: 1px solid var(--warn); text-decoration: underline wavy var(--warn); text-underline-offset: 3px; }
+.cw-shield__mark > span { margin-inline-end: 2px; color: var(--warn); }
+
+.cw-lessonlink { display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-inline-size: 0;
+  border-block-end: 1px solid var(--line-2); background: var(--surface); font-size: var(--fs-sm); }
+.cw-lessonlink__label { font-weight: 600; flex: none; }
+.cw-lessonlink__url { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--teal); text-decoration: underline; }
+.cw-lessonlink__ok { flex: none; color: var(--ok); }
+.cw-lessonlink-dialog { display: grid; gap: 12px; min-inline-size: 0; }
+.cw-lessonlink-dialog__current { margin: 0; overflow-wrap: anywhere; }
+.cw-lessonlink-dialog__url { overflow-wrap: anywhere; }

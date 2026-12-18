@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { CS } from '@/features/contact-shield/copy'
 import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
@@ -45,6 +47,7 @@ export function FinanceSettingsPage() {
       <div className="page__inner">
         <PageHeader title={tx(F.title)} />
         <p className="fin-subtitle">{tx(F.subtitle)}</p>
+        <p className="fin-subtitle"><Link to="/settings/contact-shield">{tx(CS.title)}</Link></p>
         <QueryBoundary
           isLoading={overview.isLoading}
           error={overview.error}
