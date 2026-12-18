@@ -5321,6 +5321,9 @@ class L10nAr extends L10n {
   String get cardNowCancelled => 'أُلغيت هذه الحصة';
 
   @override
+  String get cardNowMerged => 'اندمجت مع الحصة السابقة';
+
+  @override
   String get cardNowMissed => 'لم تُعقد هذه الحصة';
 
   @override

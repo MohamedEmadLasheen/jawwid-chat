@@ -1961,6 +1961,7 @@
   "cardNowAt": "الآن: {when}",
   "cardNowHeldAt": "عُقدت: {when}",
   "cardNowCancelled": "أُلغيت هذه الحصة",
+  "cardNowMerged": "اندمجت مع الحصة السابقة",
   "cardNowMissed": "لم تُعقد هذه الحصة",
   "reportAction": "إبلاغ",
   "@reportAction": {"description": "Long-press menu entry on someone else's message, and the Report button on a person."},

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-718 routes.
+721 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -316,6 +316,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/:id/late-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.lateApology` |
 | POST | `/api/v1/lessons/:id/late-excuse` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lateExcuse` |
 | POST | `/api/v1/lessons/:id/lateness` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.lateness` |
+| GET | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lengthOptions` |
+| POST | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.changeLength` |
+| POST | `/api/v1/lessons/:id/length/undo` | lessons.manage | `lessons/journey.controller.ts#JourneyController.undoLength` |
 | POST | `/api/v1/lessons/:id/makeup` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.bookMakeup` |
 | POST | `/api/v1/lessons/:id/makeup-resolution` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.resolveMakeup` |
 | GET | `/api/v1/lessons/:id/makeup-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.makeupSlots` |

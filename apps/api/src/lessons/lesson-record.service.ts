@@ -12,7 +12,9 @@ import { ActorKind, CardKind, LessonOutcome } from '../communication/contracts/v
 import { renderCardBody } from './lesson-card';
 import { parseReportMaterials } from '../materials/report-materials';
 import {
+  LESSON_INCLUDE,
   LessonService,
+  learnerLesson,
   categoryAfterCorrection,
   invalid,
   reportFields,
@@ -357,6 +359,22 @@ export class LessonRecordService {
       data: { ...f, deletedAt: null, deletedBy: null, deleteReason: null },
     });
     return f;
+  }
+
+  /**
+   * PD-79: the report card of a lesson whose length just changed (or was restored) is written again so it carries -- or drops --
+   * the "merged" / "extended" label, as the report's own edit does: a revision (the previous version is kept), the card payload and
+   * body in place, edited_at. Nothing in the report itself changes. A lesson without a live, posted report has nothing to refresh.
+   */
+  async refreshReportCard(tx: Tx, lessonId: string, actor: Actor): Promise<void> {
+    const row = await tx.lesson.findUnique({ where: { id: lessonId }, include: LESSON_INCLUDE });
+    if (!row || !row.report || row.report.deletedAt !== null || !row.report.messageId || !row.learner) return;
+    const lesson = learnerLesson(row);
+    const report = row.report;
+    const lang = await this.lessons.languageOf(lesson);
+    await this.revise(tx, report, actor, 'edit', 'length_change');
+    const practice = this.lessons.reportMaterials ? await this.lessons.reportMaterials.cardPractice(tx, lesson.id) : undefined;
+    await this.rewriteCard(tx, report.messageId as string, actor, this.lessons.reportPayload(lesson, fieldsOf(report), practice, report.lessonTotal), lang);
   }
 
   /** Take a card out of the chat for everyone, exactly as a delete-for-everyone does. */
