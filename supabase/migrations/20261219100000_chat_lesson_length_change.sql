@@ -553,4 +553,39 @@ end;
 $$;
 revoke all on function chat.materialize_lessons(timestamptz, timestamptz) from public;
 
+-- The account purge classifies every uuid column with no foreign key: the batch ids follow nobody.
+create or replace function chat._purge_polymorphic_ignored()
+returns table (child text, col text)
+language sql immutable set search_path = pg_catalog, pg_temp
+as $$
+  select * from (values
+    ('appreciation_certificate', 'request_key'), ('audit_log', 'actor_id'), ('audit_log', 'entity_id'),
+    ('audit_log', 'impersonation_id'), ('call', 'initiator_id'), ('config', 'updated_by'),
+    ('content_report', 'subject_id'), ('conversation_seat', 'source_id'), ('event_log', 'actor_id'),
+    ('family_instalment', 'plan_id'),
+    ('learner_access', 'overdue_instalment_id'), ('learner_access_event', 'overdue_instalment_id'),
+    ('learner_reward_event', 'client_event_id'), ('learner_subscription', 'payment_id'),
+    ('learner_subscription', 'plan_ref'), ('learner_subscription', 'request_id'),
+    ('legal_document_version', 'created_by'), ('lesson', 'created_by'), ('lesson', 'outcome_by'),
+    ('lesson_report', 'entered_by'), ('lesson_report_revision', 'by_id'), ('lesson_ruling', 'opened_by'),
+    ('material_open', 'opened_by'), ('memorization_mark', 'by_id'), ('message', 'deleted_by'),
+    ('message_approval', 'requested_by'), ('message_mention', 'mentioned_by'),
+    ('message_mention', 'resolved_by'), ('message_pin', 'pinned_by'), ('message_revision', 'edited_by'),
+    ('notification_item', 'owner_id'), ('package_event', 'subscription_id'),
+    ('principal_revocation', 'account_id'), ('principal_revocation', 'principal_id'),
+    ('principal_revocation', 'requested_by'), ('push_attempt', 'call_id'), ('quick_reply', 'created_by'),
+    ('quick_reply', 'updated_by'), ('report_correction_request', 'resolved_by'),
+    ('schedule_change_request', 'requested_by'), ('scheduled_call', 'cancelled_by'),
+    ('scheduled_call', 'created_by'), ('story_audience', 'ref_id'), ('supervision_case', 'subject_id'),
+    ('supervisor_cover_line', 'message_id'), ('teacher_leave_request', 'ended_by'),
+    ('apology_request', 'requested_by'), ('whiteboard_access_log', 'viewer_id'),
+    ('whiteboard_asset', 'claim_token'), ('work_task', 'closed_by'), ('work_task', 'source_id'),
+    ('work_task_event', 'actor_id'), ('work_task_event', 'from_assignee'), ('work_task_event', 'to_assignee'),
+    ('work_task_package_episode', 'subscription_id'),
+    ('money_in_posting', 'ref_id'),
+    -- PD-78: a batch groups the rows of one length change; it names no account or person.
+    ('lesson_length_change', 'batch_id'), ('lesson_length_rule', 'batch_id')
+  ) v (child, col)
+$$;
+
 insert into chat.message_card_kind (kind) values ('lesson_length_changed') on conflict do nothing;

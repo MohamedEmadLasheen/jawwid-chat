@@ -206,6 +206,9 @@ export class TeacherLessonReportsService {
       endsAt: r.ends_at.toISOString(),
       /** The lesson's day in the academy's zone: the Schedule's day view opens on it. */
       day: r.day,
+      weight: r.weight,
+      // PD-78: the label every view of a merged or extended lesson's report carries.
+      ...(marker ? { lengthMarker: marker } : {}),
       status: r.status,
       anotherFamily: false as const,
       learner: r.learner_id ? { id: r.learner_id, name: r.learner_name, familyId: r.family_id } : null,

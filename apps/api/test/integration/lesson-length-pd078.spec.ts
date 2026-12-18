@@ -360,10 +360,11 @@ describe('option 2: extend the minutes', () => {
 
 describe('"all remaining lessons" also covers the lessons the weekly job creates later', () => {
   it('applies the new length to them until the package ends, and one undo puts every one back', async () => {
+    // 35 minutes: another lesson of this teacher starts 40 minutes into B (an earlier test).
     // A is 1st of 8: seven more lessons; B, C, D exist, so four are still to come.
-    expect((await http(owner(), 'POST', `/lessons/${lessonId}/length`, { mode: 'extend', minutes: 45, scope: 'rest' })).status).toBe(201);
+    expect((await http(owner(), 'POST', `/lessons/${lessonId}/length`, { mode: 'extend', minutes: 35, scope: 'rest' })).status).toBe(201);
     const rule = await g.prisma.lessonLengthRule.findFirstOrThrow({ where: { learnerId, endedAt: null } });
-    expect(rule).toMatchObject({ minutes: 45, lessonsLeft: 4 });
+    expect(rule).toMatchObject({ minutes: 35, lessonsLeft: 4 });
 
     const teacherId = (await g.prisma.learner.findUniqueOrThrow({ where: { id: learnerId } })).teacherId as string;
     const weekday = ((new Date(Date.now() + 3 * DAY).getUTCDay() + 6) % 7) + 1;
@@ -374,7 +375,7 @@ describe('"all remaining lessons" also covers the lessons the weekly job creates
     expect(created).toBeGreaterThanOrEqual(1);
     const fresh = await g.prisma.lesson.findMany({ where: { scheduleSlotId: slot.id }, orderBy: { startsAt: 'asc' } });
     expect(fresh.length).toBeGreaterThanOrEqual(1);
-    const longer = fresh.filter((l) => minutesOf(l) === 45);
+    const longer = fresh.filter((l) => minutesOf(l) === 35);
     // The new lessons got the longer length (or, if it would have run into another lesson, the slot's own), and were counted off the rule.
     expect(longer.length).toBeGreaterThanOrEqual(1);
     for (const l of longer) {
@@ -385,7 +386,7 @@ describe('"all remaining lessons" also covers the lessons the weekly job creates
     // Still one lesson each: the balance did not move.
     expect(await balance()).toBe(7);
     // The report label is the lesson's own.
-    expect((await http(owner(), 'GET', `/lessons/${longer[0].id}`)).json.lengthMarker).toMatchObject({ kind: 'extended', minutes: 45, originalMinutes: 30 });
+    expect((await http(owner(), 'GET', `/lessons/${longer[0].id}`)).json.lengthMarker).toMatchObject({ kind: 'extended', minutes: 35, originalMinutes: 30 });
 
     // One undo: the old and the new lessons are 30 minutes again, and the rule is over.
     expect((await http(owner(), 'POST', `/lessons/${nextIds[1]}/length/undo`, {})).status).toBe(201);
