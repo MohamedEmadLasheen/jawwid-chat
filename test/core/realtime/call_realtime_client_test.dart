@@ -24,6 +24,10 @@ import 'package:jawwid_chat/core/realtime/realtime_socket.dart';
 const _conversationId = '22222222-2222-2222-2222-222222222222';
 
 class FakeRealtimeSocket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final _frames = StreamController<RealtimeFrame>.broadcast();
   final _states = StreamController<RealtimeSocketState>.broadcast();
 

@@ -34,6 +34,10 @@ abstract interface class RealtimeSocket {
 
   Future<void> unsubscribe(String conversationId);
 
+  /// Send one fire-and-forget frame (`presence.heartbeat`, ...). A no-op while
+  /// the socket is not connected: nothing is queued for later.
+  void emitToServer(String event, [Object? payload]);
+
   Future<void> dispose();
 }
 
@@ -244,6 +248,13 @@ class SocketIoRealtimeSocket implements RealtimeSocket {
     );
   }
 
+  @override
+  void emitToServer(String event, [Object? payload]) {
+    final socket = _socket;
+    if (socket == null || !socket.connected) return;
+    socket.emit(event, payload);
+  }
+
   /// Drop the current socket, keeping the streams. Used when [connect] is
   /// called again: a new credential replaces the old socket rather than
   /// stacking a second one beside it.
@@ -298,6 +309,9 @@ class SilentRealtimeSocket implements RealtimeSocket {
 
   @override
   Future<void> unsubscribe(String conversationId) async {}
+
+  @override
+  void emitToServer(String event, [Object? payload]) {}
 
   @override
   Future<void> dispose() async {
