@@ -31,6 +31,11 @@ describe('what an old time card says now', () => {
     expect(lessonNowText(now(SHOWN, 'missed'), SHOWN, 'ar')).toBe('لم تُعقد هذه الحصة')
   })
 
+  it('PD-78: a merged-away lesson says it merged, not that it was cancelled', () => {
+    expect(lessonNowText(now(SHOWN, 'merged'), SHOWN, 'ar')).toBe('اندمجت مع الحصة السابقة')
+    expect(lessonNowText(now(SHOWN, 'merged'), SHOWN, 'en')).toBe('Merged into the previous lesson')
+  })
+
   it('only the cards that announce a time get it', () => {
     expect([...TIMED_CARD_KINDS].sort()).toEqual(['lesson_makeup_booked', 'lesson_moved', 'lesson_scheduled'])
   })

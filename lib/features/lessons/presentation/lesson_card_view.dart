@@ -142,6 +142,8 @@ String? _nowFootnote(BuildContext context, L10n l10n, DateTime? shown, LessonNow
   switch (now.status) {
     case LessonNowStatus.cancelled:
       return l10n.cardNowCancelled;
+    case LessonNowStatus.merged:
+      return l10n.cardNowMerged;
     case LessonNowStatus.missed:
       return l10n.cardNowMissed;
     case LessonNowStatus.upcoming:

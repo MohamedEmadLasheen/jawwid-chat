@@ -574,7 +574,7 @@ export class LessonService {
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
     const read = await this.conversations.canReadResolved(actor, conv, membership);
     if (!read.allowed) throw new CommError(read.code, read.reason);
-    const rows = await this.prisma.$queryRaw<Array<{ lesson_id: string; current_id: string; starts_at: Date; ends_at: Date; outcome: string | null }>>`
+    const rows = await this.prisma.$queryRaw<Array<{ lesson_id: string; current_id: string; starts_at: Date; ends_at: Date; outcome: string | null; merged: boolean }>>`
       WITH RECURSIVE carded AS (
         SELECT c.lesson_id, max(m.seq) AS last_seq
           FROM chat.message_card c
@@ -596,7 +596,9 @@ export class LessonService {
          WHERE chain.depth < 50
       )
       SELECT DISTINCT ON (chain.origin)
-             chain.origin::text AS lesson_id, l.id::text AS current_id, l.starts_at, l.ends_at, l.outcome
+             chain.origin::text AS lesson_id, l.id::text AS current_id, l.starts_at, l.ends_at, l.outcome,
+             -- PD-78: a lesson a supervisor merged into the one before it (a live length change names it).
+             EXISTS (SELECT 1 FROM chat.lesson_length_change c WHERE c.merged_lesson_id = l.id AND c.undone_at IS NULL) AS merged
         FROM chain JOIN chat.lesson l ON l.id = chain.cur
        ORDER BY chain.origin, chain.depth DESC`;
     return {
@@ -605,7 +607,7 @@ export class LessonService {
         currentLessonId: r.current_id,
         startsAt: r.starts_at.toISOString(),
         endsAt: r.ends_at.toISOString(),
-        status: nowStatus(r.outcome),
+        status: r.merged && r.outcome === LessonOutcome.RESCHEDULED ? 'merged' : nowStatus(r.outcome),
       })),
     };
   }
@@ -1991,7 +1993,7 @@ const TIMED_CARD_KINDS: string[] = [CardKind.LESSON_SCHEDULED, CardKind.LESSON_M
 const LESSON_NOW_LIMIT = 300;
 
 /** What a family may read of where a lesson stands: never why, never who. */
-export type LessonNowStatus = 'upcoming' | 'held' | 'missed' | 'cancelled';
+export type LessonNowStatus = 'upcoming' | 'held' | 'missed' | 'cancelled' | 'merged';
 function nowStatus(outcome: string | null): LessonNowStatus {
   if (outcome === null) return 'upcoming';
   if (outcome === LessonOutcome.HELD) return 'held';

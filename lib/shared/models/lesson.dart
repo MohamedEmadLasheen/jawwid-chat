@@ -370,13 +370,17 @@ enum LessonNowStatus {
   upcoming,
   held,
   missed,
-  cancelled;
+  cancelled,
+
+  /// PD-78: a supervisor merged it into the lesson before it.
+  merged;
 
   static LessonNowStatus? parse(Object? raw) => switch (raw) {
         'upcoming' => upcoming,
         'held' => held,
         'missed' => missed,
         'cancelled' => cancelled,
+        'merged' => merged,
         _ => null,
       };
 }

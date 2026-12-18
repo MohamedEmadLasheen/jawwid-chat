@@ -84,6 +84,15 @@ void main() {
     expect(find.text(l10n.cardNowCancelled), findsOneWidget);
   });
 
+  testWidgets('PD-78: a lesson merged into the one before it says so, not "cancelled"', (tester) async {
+    final l10n = await L10n.delegate.load(const Locale('ar'));
+    await tester.pumpWidget(app(moved(), _Now({'l2': now(shown, LessonNowStatus.merged)}), locale: const Locale('ar')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.cardNowMerged), findsOneWidget);
+    expect(l10n.cardNowMerged, 'اندمجت مع الحصة السابقة');
+    expect(find.text(l10n.cardNowCancelled), findsNothing);
+  });
+
   testWidgets('a lesson_scheduled card has its own title, and held at another time reads "Held"', (tester) async {
     final l10n = await L10n.delegate.load(const Locale('en'));
     await tester.pumpWidget(app(moved(kind: 'lesson_scheduled'), _Now({'l2': now(later, LessonNowStatus.held)})));

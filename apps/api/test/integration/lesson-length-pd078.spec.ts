@@ -23,6 +23,7 @@ import { applyInfrastructure } from '../../src/infra/http/bootstrap';
 import { TeacherFileModule } from '../../src/teacher-file/teacher-file.module';
 import { LessonModule } from '../../src/lessons/lesson.module';
 import { LessonService } from '../../src/lessons/lesson.service';
+import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { buildGraph, truncate } from './harness';
 import { addLesson } from './lesson-fixture';
@@ -245,6 +246,13 @@ describe('option 1: merge with the next lesson', () => {
     expect(await g.prisma.auditLog.count({ where: { action: 'lesson.merged', entityId: lessonId } })).toBe(1);
   });
 
+  it('the family\'s old "lesson scheduled" card of the removed lesson says it merged, not that it was cancelled', async () => {
+    const family = m.families.find((f) => f.children.some((c) => c.id === learnerId))!;
+    const group = family.groups.find((x) => x.learnerIds.includes(learnerId))!;
+    const read = async () => (await app.get(LessonService).lessonNow(family.parent.id, group.conversationId)).lessons.find((l) => l.lessonId === nextIds[0]);
+    expect(await read()).toMatchObject({ lessonId: nextIds[0], status: 'merged' });
+  });
+
   it('B is gone from the student\'s lesson list, and a lesson cannot be merged or changed twice', async () => {
     const list = await http(owner(), 'GET', `/lessons?learnerId=${learnerId}&from=${new Date(Date.now() - DAY).toISOString()}&to=${new Date(Date.now() + 30 * DAY).toISOString()}`);
     const ids = (list.json.lessons as Array<{ id: string }>).map((l) => l.id);
@@ -278,6 +286,10 @@ describe('option 1: merge with the next lesson', () => {
     expect(rows[0].undoneBy).toBe(m.superAdmin.id);
     expect(rows[0].undoneAt).not.toBeNull();
     await expect(g.prisma.$executeRawUnsafe(`delete from chat.lesson_length_change`)).rejects.toThrow(/never deleted/);
+    const family = m.families.find((f) => f.children.some((c) => c.id === learnerId))!;
+    const group = family.groups.find((x) => x.learnerIds.includes(learnerId))!;
+    const now = await app.get(LessonService).lessonNow(family.parent.id, group.conversationId);
+    expect(now.lessons.find((l) => l.lessonId === nextIds[0])?.status).toBe('upcoming');
   });
 
   it('a merged lesson can be undone by naming the lesson that was removed, too', async () => {
@@ -343,5 +355,43 @@ describe('option 2: extend the minutes', () => {
     const r = await http(owner(), 'POST', `/lessons/${nextIds[0]}/length`, { mode: 'extend', minutes: 60, scope: 'this' });
     expect(r.status).toBe(409);
     expect(minutesOf(await lessonRow(nextIds[0]))).toBe(30);
+  });
+});
+
+describe('"all remaining lessons" also covers the lessons the weekly job creates later', () => {
+  it('applies the new length to them until the package ends, and one undo puts every one back', async () => {
+    // A is 1st of 8: seven more lessons; B, C, D exist, so four are still to come.
+    expect((await http(owner(), 'POST', `/lessons/${lessonId}/length`, { mode: 'extend', minutes: 45, scope: 'rest' })).status).toBe(201);
+    const rule = await g.prisma.lessonLengthRule.findFirstOrThrow({ where: { learnerId, endedAt: null } });
+    expect(rule).toMatchObject({ minutes: 45, lessonsLeft: 4 });
+
+    const teacherId = (await g.prisma.learner.findUniqueOrThrow({ where: { id: learnerId } })).teacherId as string;
+    const weekday = ((new Date(Date.now() + 3 * DAY).getUTCDay() + 6) % 7) + 1;
+    const slot = await g.prisma.learnerScheduleSlot.create({
+      data: { organizationId: orgId, learnerId, teacherId, weekday, startMinute: 180, durationMinutes: 30, timezone: 'Africa/Cairo', validFrom: new Date(), createdBy: m.teacherSupervisors[0].id },
+    });
+    const created = await app.get(SchedulingService).materialize();
+    expect(created).toBeGreaterThanOrEqual(1);
+    const fresh = await g.prisma.lesson.findMany({ where: { scheduleSlotId: slot.id }, orderBy: { startsAt: 'asc' } });
+    expect(fresh.length).toBeGreaterThanOrEqual(1);
+    const longer = fresh.filter((l) => minutesOf(l) === 45);
+    // The new lessons got the longer length (or, if it would have run into another lesson, the slot's own), and were counted off the rule.
+    expect(longer.length).toBeGreaterThanOrEqual(1);
+    for (const l of longer) {
+      expect(l.originalMinutes).toBe(30);
+      expect(await g.prisma.lessonLengthChange.count({ where: { lessonId: l.id, undoneAt: null, batchId: rule.batchId } })).toBe(1);
+    }
+    expect((await g.prisma.lessonLengthRule.findUniqueOrThrow({ where: { id: rule.id } })).lessonsLeft).toBe(Math.max(0, 4 - longer.length));
+    // Still one lesson each: the balance did not move.
+    expect(await balance()).toBe(7);
+    // The report label is the lesson's own.
+    expect((await http(owner(), 'GET', `/lessons/${longer[0].id}`)).json.lengthMarker).toMatchObject({ kind: 'extended', minutes: 45, originalMinutes: 30 });
+
+    // One undo: the old and the new lessons are 30 minutes again, and the rule is over.
+    expect((await http(owner(), 'POST', `/lessons/${nextIds[1]}/length/undo`, {})).status).toBe(201);
+    for (const l of longer) expect(minutesOf(await lessonRow(l.id))).toBe(30);
+    for (const id of [lessonId, ...nextIds]) expect(minutesOf(await lessonRow(id))).toBe(30);
+    expect(await g.prisma.lessonLengthRule.count({ where: { learnerId, endedAt: null } })).toBe(0);
+    expect((await g.prisma.lessonLengthRule.findUniqueOrThrow({ where: { id: rule.id } })).endedReason).toBe('undone');
   });
 });

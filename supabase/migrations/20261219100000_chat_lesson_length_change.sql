@@ -9,6 +9,8 @@
 --   * chat.guard_lesson honours a change row only in the transaction that wrote it (the same pattern as chat.lesson_correction):
 --     it is the only lawful reason to change the end, weight or original length of a lesson, closed or not, and to reopen
 --     the lesson a merge removed (rescheduled -> open).
+--   * chat.lesson_length_rule: the length the package's still-to-come lessons get ("all remaining lessons"); chat.materialize_lessons
+--     applies it to the lessons it creates later and records each one in the same batch, so one undo restores them all.
 --   * The lesson a merge removes becomes `rescheduled` (not an absence, not an excuse, counted for nobody, hidden from lists).
 --     chat.skip_moved_occurrence now also stops the weekly materializer from creating it again.
 -- Forward-only. Rollback: db/rollback/20261219100000_chat_lesson_length_change.down.sql.
@@ -440,5 +442,115 @@ as $$
      and l.starts_at >= p_from and l.starts_at < p_to
    group by l.teacher_id;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- "All the remaining lessons": the lessons the weekly job has not created yet.
+--   chat.lesson_length_rule keeps the new length for the lessons still to come in the package (lessons_left of them, after
+--   from_starts_at). chat.materialize_lessons gives each lesson it creates under a live rule the longer length AND the same
+--   recorded length change an existing lesson gets (same batch), so one undo puts every one of them back and ends the rule.
+-- ---------------------------------------------------------------------------
+create table chat.lesson_length_rule (
+  id              uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references chat.organization (id),
+  batch_id        uuid not null,
+  learner_id      uuid not null references chat.learner (id),
+  minutes         integer not null check (minutes between 15 and 240),
+  lessons_left    integer not null check (lessons_left >= 0),
+  from_starts_at  timestamptz not null,
+  changed_by      uuid not null references chat.staff (id),
+  created_at      timestamptz not null default now(),
+  ended_at        timestamptz,
+  ended_reason    text check (ended_reason in ('used', 'undone', 'replaced')),
+  constraint lesson_length_rule_end_is_whole check ((ended_at is null) = (ended_reason is null))
+);
+comment on table chat.lesson_length_rule is
+  'PD-78: the length the package''s still-to-come lessons get ("all remaining lessons"); used up, undone or replaced by a newer rule.';
+create unique index lesson_length_rule_one_live on chat.lesson_length_rule (learner_id) where ended_at is null;
+create unique index lesson_length_rule_batch_idx on chat.lesson_length_rule (batch_id);
+alter table chat.lesson_length_rule enable row level security;
+revoke all on chat.lesson_length_rule from public, anon, authenticated, chat_app;
+
+create or replace function chat.materialize_lessons(p_from timestamptz, p_until timestamptz)
+returns integer
+language plpgsql
+as $$
+declare
+  v_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('chat.materialize_lessons'));
+  with occurrences as (
+    select s.*, d::date as day, ((d::date + make_interval(mins => s.start_minute)) at time zone s.timezone) as at
+      from chat.learner_schedule_slot s
+      cross join lateral generate_series(
+        greatest(s.valid_from, (p_from at time zone s.timezone)::date),
+        least(coalesce(s.valid_to - 1, 'infinity'::date), (p_until at time zone s.timezone)::date),
+        interval '1 day') d
+     where extract(isodow from d) = s.weekday
+  ), eligible as (
+    select o.* from occurrences o
+      join chat.learner l on l.id = o.learner_id and l.teacher_id = o.teacher_id
+      join chat.teacher t on t.id = o.teacher_id and t.is_active and t.left_at is null
+     where o.at >= p_from and o.at < p_until
+       and not chat.learner_suspended_on(o.learner_id, o.day)
+       and not exists (select 1 from chat.teacher_day_off off where off.teacher_id = o.teacher_id and off.day = o.day)
+       and not exists (
+         select 1 from chat.lesson x
+          where x.teacher_id = o.teacher_id
+            and (x.outcome is null or x.outcome in ('held', 'student_no_show', 'teacher_no_show'))
+            and tstzrange(x.starts_at, x.ends_at) && tstzrange(o.at, o.at + make_interval(mins => o.duration_minutes)))
+  ), fresh as (
+    -- Under a live rule (set by someone still on the staff) the next lessons_left lessons of the learner, after the rule's start.
+    select e.*, r.id as rule_id, r.minutes as rule_minutes,
+           case when r.id is not null and e.at > r.from_starts_at
+                then row_number() over (partition by e.learner_id, (e.at > r.from_starts_at) order by e.at) end as rn,
+           r.lessons_left
+      from eligible e
+      left join chat.lesson_length_rule r
+        on r.learner_id = e.learner_id and r.ended_at is null
+       and exists (select 1 from chat.staff st where st.id = r.changed_by and st.is_active and st.left_at is null)
+  ), sized as (
+    -- The longer length only when it does not run into another lesson of the teacher; otherwise the slot's own length.
+    select f.*, (f.rn is not null and f.rn <= f.lessons_left and f.rule_minutes <> f.duration_minutes
+                 and not exists (
+                   select 1 from chat.lesson x
+                    where x.teacher_id = f.teacher_id
+                      and (x.outcome is null or x.outcome in ('held', 'student_no_show', 'teacher_no_show'))
+                      and tstzrange(x.starts_at, x.ends_at) && tstzrange(f.at, f.at + make_interval(mins => f.rule_minutes)))) as longer
+      from fresh f
+  )
+  insert into chat.lesson (organization_id, learner_id, teacher_id, kind, starts_at, ends_at,
+                           created_by_kind, created_by, schedule_slot_id, original_minutes)
+  select s.organization_id, s.learner_id, s.teacher_id, 'regular', s.at,
+         s.at + make_interval(mins => case when s.longer then s.rule_minutes else s.duration_minutes end),
+         'system', null, s.id, case when s.longer then s.duration_minutes end
+    from sized s
+  on conflict (schedule_slot_id, starts_at) where outcome is null or outcome not in ('suspended', 'rescheduled')
+  do nothing;
+  get diagnostics v_count = row_count;
+
+  -- The lessons just created longer carry no recorded change yet (an extended lesson always has one): record them in the rule's
+  -- batch, so an undo of that batch puts them back, and count them off the rule.
+  with recorded as (
+    insert into chat.lesson_length_change (organization_id, batch_id, lesson_id, kind, scope, old_ends_at, new_ends_at,
+                                           old_weight, new_weight, old_original_minutes, reason, changed_by)
+    select l.organization_id, r.batch_id, l.id, 'extend', 'rest', l.starts_at + make_interval(mins => l.original_minutes), l.ends_at,
+           1, 1, null, 'the package''s longer lessons continue', r.changed_by
+      from chat.lesson l
+      join chat.lesson_length_rule r on r.learner_id = l.learner_id and r.ended_at is null
+     where l.kind = 'regular' and l.schedule_slot_id is not null and l.outcome is null and l.original_minutes is not null
+       and l.starts_at > r.from_starts_at
+       and not exists (select 1 from chat.lesson_length_change c where c.lesson_id = l.id and c.undone_at is null)
+    returning batch_id
+  )
+  update chat.lesson_length_rule r
+     set lessons_left = greatest(r.lessons_left - c.n, 0),
+         ended_at = case when r.lessons_left - c.n <= 0 then now() end,
+         ended_reason = case when r.lessons_left - c.n <= 0 then 'used' end
+    from (select batch_id, count(*)::integer as n from recorded group by batch_id) c
+   where r.batch_id = c.batch_id and r.ended_at is null;
+  return v_count;
+end;
+$$;
+revoke all on function chat.materialize_lessons(timestamptz, timestamptz) from public;
 
 insert into chat.message_card_kind (kind) values ('lesson_length_changed') on conflict do nothing;

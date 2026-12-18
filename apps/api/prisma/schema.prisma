@@ -1632,6 +1632,24 @@ model LessonLengthChange {
   @@schema("chat")
 }
 
+/// PD-78: "all remaining lessons" of a package keep their new length for the lessons the weekly job creates later.
+model LessonLengthRule {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  batchId        String    @unique @map("batch_id") @db.Uuid
+  learnerId      String    @map("learner_id") @db.Uuid
+  minutes        Int
+  lessonsLeft    Int       @map("lessons_left")
+  fromStartsAt   DateTime  @map("from_starts_at") @db.Timestamptz
+  changedBy      String    @map("changed_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+  endedReason    String?   @map("ended_reason")
+
+  @@map("lesson_length_rule")
+  @@schema("chat")
+}
+
 /// PD-63 stage 2: the fixed reasons (absence side student/teacher, counting side supervisor). Retired, never deleted.
 model LessonReason {
   id           String   @id @default(uuid()) @db.Uuid

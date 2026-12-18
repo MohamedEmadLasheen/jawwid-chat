@@ -5217,6 +5217,9 @@ class L10nEn extends L10n {
   String get cardNowCancelled => 'This lesson was cancelled';
 
   @override
+  String get cardNowMerged => 'Merged into the previous lesson';
+
+  @override
   String get cardNowMissed => 'This lesson did not take place';
 
   @override

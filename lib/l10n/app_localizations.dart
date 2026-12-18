@@ -8959,6 +8959,12 @@ abstract class L10n {
   /// **'This lesson was cancelled'**
   String get cardNowCancelled;
 
+  /// PD-78: footer of an old lesson card whose lesson a supervisor merged into the one before it.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged into the previous lesson'**
+  String get cardNowMerged;
+
   /// CHATSCHED-002: footer of an old lesson card whose lesson was missed (no one is named).
   ///
   /// In en, this message translates to:

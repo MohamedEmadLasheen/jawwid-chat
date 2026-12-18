@@ -174,6 +174,8 @@ export class LessonLengthService {
           first ??= { minutes: minutesOf(target.startsAt, row.oldEndsAt), previousMinutes: minutes, weight: row.oldWeight, previousWeight: row.newWeight };
           await this.records.refreshReportCard(tx, target.id, actor);
         }
+        // The package's still-to-come lessons stop getting the longer length.
+        await tx.lessonLengthRule.updateMany({ where: { batchId: anchor.batchId, endedAt: null }, data: { endedAt: new Date(), endedReason: 'undone' } });
         const head = rows[0]!;
         const target = await tx.lesson.findUniqueOrThrow({
           where: { id: head.lessonId },
@@ -285,6 +287,7 @@ export class LessonLengthService {
       changed.push(t.id);
     }
     if (changed.length === 0) throw stateError(REFUSALS.same_length!);
+    if (scope === 'rest') await this.keepForFutureLessons(tx, actor, lesson, targets, batchId, minutes);
 
     const updated = await tx.lesson.findUniqueOrThrow({ where: { id: lesson.id } });
     const subject = { ...lesson, endsAt: updated.endsAt, weight: updated.weight, originalMinutes: updated.originalMinutes, revision: updated.revision };
@@ -306,6 +309,27 @@ export class LessonLengthService {
     // The balance does not move (weight stays 1) but the access state is cheap to keep honest.
     await this.refreshAccess(tx, lesson.learnerId);
     return { batchId, action: 'extend' as const, lessonIds: changed, mergedLessonId: null };
+  }
+
+  /**
+   * "All the remaining lessons" also covers the lessons the weekly job creates later, until the package ends: the package holds
+   * `place.m - place.n` more lessons after this one, the existing ones are done above, the rest are kept as a rule that
+   * chat.materialize_lessons applies (and records in this batch, so one undo restores them). A newer rule replaces an older one.
+   */
+  private async keepForFutureLessons(
+    tx: Tx, actor: Actor, lesson: LessonWithRelations, targets: Array<{ startsAt: Date }>, batchId: string, minutes: number,
+  ) {
+    const place = await positionAt(tx, lesson.learnerId, lesson.startsAt);
+    if (!place) return;
+    const left = Math.max(0, place.m - place.n) - (targets.length - 1);
+    if (left <= 0) return;
+    await tx.lessonLengthRule.updateMany({ where: { learnerId: lesson.learnerId, endedAt: null }, data: { endedAt: new Date(), endedReason: 'replaced' } });
+    await tx.lessonLengthRule.create({
+      data: {
+        organizationId: lesson.organizationId, batchId, learnerId: lesson.learnerId, minutes, lessonsLeft: left,
+        fromStartsAt: new Date(Math.max(...targets.map((t) => t.startsAt.getTime()))), changedBy: actor.actorId,
+      },
+    });
   }
 
   /** The lesson's own place: the number of its first package lesson, from its report if it has one, else where the package stands. */
