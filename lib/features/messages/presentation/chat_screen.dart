@@ -50,6 +50,7 @@ import '../application/messages_controller.dart';
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/message_search_repository.dart';
+import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
 import 'chat_status_line.dart';
@@ -64,6 +65,9 @@ import 'message_info_sheet.dart';
 import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
+import 'schedule_send_sheet.dart';
+import 'scheduled_messages_sheet.dart';
+import 'search_filter_bar.dart';
 import 'shield_widgets.dart';
 import 'swipe_to_reply.dart';
 import 'teacher_away_banner.dart';
@@ -208,6 +212,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   final _searchText = TextEditingController();
   Timer? _searchDebounce;
   String _searchedFor = '';
+  SearchKind? _searchKind;
   List<Message> _hits = const [];
   bool _hitsMore = false;
   String? _hitsNextBefore;
@@ -405,8 +410,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // nothing is said.
     if (picked == null || !mounted) return;
 
-    final draft = await showAttachmentPreview(context, attachment: picked);
+    final draft = await showAttachmentPreview(context, attachment: picked, canSendLater: _canSendLater);
     if (draft == null || !mounted) return;
+
+    if (draft.sendLater) {
+      await _scheduleAttachment(draft);
+      return;
+    }
 
     ref.read(messagesControllerProvider(widget.conversationId).notifier)
         .sendAttachment(
@@ -417,6 +427,73 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     setState(() => _replyingTo = null);
     if (_isAwayFromBottom) _jumpToNewest();
+  }
+
+  /// PD-81 "Send later": staff and teachers only (the server refuses everyone else), and only where this
+  /// build has the routes.
+  bool get _canSendLater {
+    // The build's capability first: a build (or a test) without the routes never reads the session.
+    if (!ref.read(scheduledMessageRepositoryProvider).isAvailable) return false;
+    final role = ref.read(currentRoleProvider);
+    return role != null && role != UserRole.parent;
+  }
+
+  void _say(String text) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Hold Send on a typed message: ask for the time, then have the server keep it.
+  Future<bool> _scheduleText(String body, List<MessageMention> mentions) async {
+    final choice = await showScheduleSendSheet(context, preview: body);
+    if (choice == null || !mounted) return false;
+    final l10n = L10n.of(context);
+    try {
+      await ref.read(scheduledMessageRepositoryProvider).create(
+            conversationId: widget.conversationId,
+            sendAt: choice.sendAt,
+            respectQuietHours: choice.respectQuietHours,
+            body: body,
+            mentions: [for (final m in mentions) m.toWire()],
+            replyToMessageId: _replyingTo?.messageId,
+          );
+      if (!mounted) return true;
+      setState(() => _replyingTo = null);
+      ref.invalidate(scheduledMessagesProvider(widget.conversationId));
+      _say(l10n.scheduleDone);
+      return true;
+    } catch (error) {
+      if (mounted) _say(scheduledErrorMessage(l10n, error));
+      return false;
+    }
+  }
+
+  /// Hold Send on an attachment: upload it now, have the server keep the message for its time.
+  Future<void> _scheduleAttachment(AttachmentDraft draft) async {
+    final choice = await showScheduleSendSheet(context, preview: draft.caption);
+    if (choice == null || !mounted) return;
+    final l10n = L10n.of(context);
+    try {
+      final uploaded = await ref.read(messageRepositoryProvider).uploadAttachment(
+            conversationId: widget.conversationId,
+            attachment: draft.attachment,
+          );
+      await ref.read(scheduledMessageRepositoryProvider).create(
+            conversationId: widget.conversationId,
+            sendAt: choice.sendAt,
+            respectQuietHours: choice.respectQuietHours,
+            body: draft.caption,
+            attachments: [uploaded],
+            replyToMessageId: _replyingTo?.messageId,
+          );
+      if (!mounted) return;
+      setState(() => _replyingTo = null);
+      ref.invalidate(scheduledMessagesProvider(widget.conversationId));
+      _say(l10n.scheduleDone);
+    } catch (error) {
+      if (mounted) _say(scheduledErrorMessage(l10n, error));
+    }
   }
 
   /// Open a lesson ticket's form. Its card arrives through the ordinary message path;
@@ -745,7 +822,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   Future<void> _runSearch(String query) async {
     if (!mounted) return;
-    if (!isSearchable(query)) {
+    // A type filter needs no text: it lists every message of that kind.
+    if (_searchKind == null && !isSearchable(query)) {
       setState(() {
         _searchedFor = query;
         _hits = const [];
@@ -757,7 +835,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     setState(() => _searchLoading = true);
     MessageSearchPage? page;
     await _guard(() async {
-      page = await ref.read(messageSearchRepositoryProvider).searchIn(widget.conversationId, query);
+      page = await ref
+          .read(messageSearchRepositoryProvider)
+          .searchIn(widget.conversationId, query, kind: _searchKind);
     });
     if (!mounted) return;
     setState(() => _searchLoading = false);
@@ -785,7 +865,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       await _guard(() async {
         page = await ref
             .read(messageSearchRepositoryProvider)
-            .searchIn(widget.conversationId, query, before: _hitsNextBefore);
+            .searchIn(widget.conversationId, query, before: _hitsNextBefore, kind: _searchKind);
       });
       if (!mounted) return;
       setState(() => _searchLoading = false);
@@ -809,6 +889,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _searchText.clear();
     setState(() {
       _searching = false;
+      _searchKind = null;
       _searchedFor = '';
       _hits = const [];
       _hitsMore = false;
@@ -904,11 +985,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return true;
   }
 
+  /// "Jump to date": pick a day and scroll to the first message from then on.
+  Future<void> _jumpToDate() async {
+    final day = await pickSearchDay(context);
+    if (day == null || !mounted) return;
+    String? id;
+    await _guard(() async {
+      id = await ref.read(messageSearchRepositoryProvider).firstMessageIdFrom(widget.conversationId, day);
+    });
+    if (!mounted) return;
+    final target = id;
+    if (target == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).searchNoMessagesFromDate)));
+      return;
+    }
+    await _revealMessage(target);
+  }
+
   PreferredSizeWidget _searchBar(L10n l10n) {
     final typed = _searchText.text.trim();
-    final status = typed.isEmpty
+    final status = typed.isEmpty && _searchKind == null
         ? ''
-        : !isSearchable(typed)
+        : _searchKind == null && !isSearchable(typed)
             ? l10n.searchTooShort
             : _searchLoading && _hits.isEmpty
                 ? '…'
@@ -922,6 +1020,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         onPressed: _closeSearch,
       ),
       titleSpacing: 0,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: SearchFilterBar(
+          kind: _searchKind,
+          onKind: (kind) {
+            setState(() {
+              _searchKind = kind;
+              _hits = const [];
+              _hitIndex = 0;
+            });
+            unawaited(_runSearch(_searchText.text.trim()));
+          },
+          onPickDate: _jumpToDate,
+        ),
+      ),
       title: TextField(
         controller: _searchText,
         autofocus: true,
@@ -1315,6 +1428,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             _ChatMoreMenu(
               conversation: widget.conversation!,
               onOpenTheme: ref.watch(chatThemeRepositoryProvider).isAvailable ? () => _openTheme() : null,
+              // PD-81: this chat's scheduled messages (staff and teachers only).
+              onOpenScheduled: _canSendLater
+                  ? () => unawaited(showScheduledMessagesSheet(context, conversationId: widget.conversationId))
+                  : null,
             ),
         ],
       ),
@@ -1369,6 +1486,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             mentionCandidates: ref.read(mentionRepositoryProvider).isAvailable
                 ? (query) => ref.read(mentionRepositoryProvider).candidates(widget.conversationId, query)
                 : null,
+            // PD-81: hold Send -> "Send later" (staff and teachers).
+            onScheduleSend: _canSendLater ? _scheduleText : null,
             onSendWithMentions: (body, mentions) {
               controller.send(body, replyTo: _replyingTo, mentions: mentions);
               setState(() => _replyingTo = null);
@@ -1776,9 +1895,12 @@ bool _viewerIsStaff(WidgetRef ref) {
 }
 
 class _ChatMoreMenu extends ConsumerWidget {
-  const _ChatMoreMenu({required this.conversation, this.onOpenTheme});
+  const _ChatMoreMenu({required this.conversation, this.onOpenTheme, this.onOpenScheduled});
 
   final Conversation conversation;
+
+  /// PD-81: "Scheduled messages"; null for anyone who cannot schedule (parents) or in a build without the routes.
+  final VoidCallback? onOpenScheduled;
 
   /// Chat theme (the viewer's own background); null when this build has no theme server.
   final VoidCallback? onOpenTheme;
@@ -1789,7 +1911,7 @@ class _ChatMoreMenu extends ConsumerWidget {
     // PD-80: staff may set this chat's own lesson link (the server decides who really may).
     final canSetLink = _viewerIsStaff(ref) &&
         (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
-    if (!canSchedule && onOpenTheme == null && !canSetLink) return const SizedBox.shrink();
+    if (!canSchedule && onOpenTheme == null && !canSetLink && onOpenScheduled == null) return const SizedBox.shrink();
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -1799,6 +1921,7 @@ class _ChatMoreMenu extends ConsumerWidget {
         if (choice == 'schedule') unawaited(scheduleFlow(context, ref, conversation: conversation));
         if (choice == 'theme') onOpenTheme?.call();
         if (choice == 'lessonLink') unawaited(editLessonLink(context, ref, conversation));
+        if (choice == 'scheduled') onOpenScheduled?.call();
       },
       itemBuilder: (context) => [
         if (onOpenTheme != null)
@@ -1817,6 +1940,15 @@ class _ChatMoreMenu extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.link),
               title: Text(l10n.lessonLinkOverrideAction),
+            ),
+          ),
+        if (onOpenScheduled != null)
+          PopupMenuItem<String>(
+            value: 'scheduled',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_send_outlined),
+              title: Text(l10n.scheduledListTitle),
             ),
           ),
         if (canSchedule)

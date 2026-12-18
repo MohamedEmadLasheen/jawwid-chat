@@ -183,6 +183,8 @@ import { SeatController } from './seats/seat.controller';
     OutboxService,
     MessageService,
     ShieldService,
+    // PD-79: "send later" validates attachments as a send does.
+    AttachmentService,
     ApprovalService,
     CallService,
     StoryService,

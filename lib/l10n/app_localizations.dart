@@ -4015,6 +4015,72 @@ abstract class L10n {
   /// **'No matching messages'**
   String get searchNoMatches;
 
+  /// Search filter: no type filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchFilterAll;
+
+  /// Search filter and media tab: photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get searchFilterMedia;
+
+  /// Search filter and media tab: documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchFilterFiles;
+
+  /// Search filter and media tab: voice notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice messages'**
+  String get searchFilterVoice;
+
+  /// Search filter and media tab: messages containing a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get searchFilterLinks;
+
+  /// Tooltip of the calendar button in chat search.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to date'**
+  String get searchPickDate;
+
+  /// Shown when the chosen date is after the last message.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages from that date on'**
+  String get searchNoMessagesFromDate;
+
+  /// Tooltip to remove the chosen date.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get searchClearDate;
+
+  /// Tab of shared photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get mediaMediaTab;
+
+  /// Tab of shared links.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get mediaLinksTab;
+
+  /// Tooltip: open the message in the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in chat'**
+  String get mediaOpenInChat;
+
   /// No description provided for @searchTooShort.
   ///
   /// In en, this message translates to:
@@ -10002,6 +10068,126 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Could not save the edit. The 15 minutes may have passed.'**
   String get editMessageFailed;
+
+  /// PD-81: the long-press on Send, and the title of its date and time sheet. Staff and teachers only.
+  ///
+  /// In en, this message translates to:
+  /// **'Send later'**
+  String get scheduleSendLater;
+
+  /// No description provided for @scheduleSendLaterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Send to send later'**
+  String get scheduleSendLaterHint;
+
+  /// PD-81: the zone the date and time are read in.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo time'**
+  String get scheduleTimeZoneNote;
+
+  /// No description provided for @scheduleRespectQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Respect quiet hours (wait until they end)'**
+  String get scheduleRespectQuiet;
+
+  /// No description provided for @scheduleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get scheduleConfirm;
+
+  /// No description provided for @scheduleDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduleDone;
+
+  /// PD-81: this chat's list of messages held to be sent later.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages'**
+  String get scheduledListTitle;
+
+  /// No description provided for @scheduledListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled messages in this chat.'**
+  String get scheduledListEmpty;
+
+  /// No description provided for @scheduledSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get scheduledSendNow;
+
+  /// No description provided for @scheduledSentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get scheduledSentNow;
+
+  /// No description provided for @scheduledEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get scheduledEdit;
+
+  /// No description provided for @scheduledEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scheduled message'**
+  String get scheduledEditTitle;
+
+  /// No description provided for @scheduledMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get scheduledMessageLabel;
+
+  /// No description provided for @scheduledCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel message'**
+  String get scheduledCancel;
+
+  /// No description provided for @scheduledDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get scheduledDismiss;
+
+  /// No description provided for @scheduledWaitsQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for quiet hours to end'**
+  String get scheduledWaitsQuiet;
+
+  /// No description provided for @scheduledFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the chat or your access no longer allows sending.'**
+  String get scheduledFailed;
+
+  /// No description provided for @scheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the time passed while the service was unavailable.'**
+  String get scheduledMissed;
+
+  /// No description provided for @scheduledAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String scheduledAttachments(int count);
+
+  /// No description provided for @scheduledWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · Cairo time'**
+  String scheduledWhen(String when);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

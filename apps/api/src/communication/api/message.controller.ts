@@ -183,8 +183,22 @@ export class MessageController {
     @Param('conversationId') conversationId: string,
     @Query('q') q?: string,
     @Query('before') before?: string,
+    @Query('kind') kind?: string,
+    @Query('since') since?: string,
+    @Query('until') until?: string,
   ) {
-    return this.messages.search({ actorId, conversationId, q, before });
+    return this.messages.search({ actorId, conversationId, q, before, kind, since, until });
+  }
+
+  /** Jump to a date: the first message the caller may see from `since` on (null when none). */
+  @Requires('chat.use')
+  @Get('first-from')
+  async firstFrom(
+    @ActorId() actorId: string,
+    @Param('conversationId') conversationId: string,
+    @Query('since') since?: string,
+  ) {
+    return { message: await this.messages.firstFrom({ actorId, conversationId, since }) };
   }
 
   /** The conversation's pinned messages (at most three) as this viewer may see them. */

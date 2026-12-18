@@ -1362,6 +1362,50 @@
   "searchOlder": "Older match",
   "searchNewer": "Newer match",
   "searchNoMatches": "No matching messages",
+  "searchFilterAll": "All",
+  "@searchFilterAll": {
+    "description": "Search filter: no type filter."
+  },
+  "searchFilterMedia": "Photos & videos",
+  "@searchFilterMedia": {
+    "description": "Search filter and media tab: photos and videos."
+  },
+  "searchFilterFiles": "Files",
+  "@searchFilterFiles": {
+    "description": "Search filter and media tab: documents."
+  },
+  "searchFilterVoice": "Voice messages",
+  "@searchFilterVoice": {
+    "description": "Search filter and media tab: voice notes."
+  },
+  "searchFilterLinks": "Links",
+  "@searchFilterLinks": {
+    "description": "Search filter and media tab: messages containing a link."
+  },
+  "searchPickDate": "Jump to date",
+  "@searchPickDate": {
+    "description": "Tooltip of the calendar button in chat search."
+  },
+  "searchNoMessagesFromDate": "No messages from that date on",
+  "@searchNoMessagesFromDate": {
+    "description": "Shown when the chosen date is after the last message."
+  },
+  "searchClearDate": "Clear date",
+  "@searchClearDate": {
+    "description": "Tooltip to remove the chosen date."
+  },
+  "mediaMediaTab": "Photos & videos",
+  "@mediaMediaTab": {
+    "description": "Tab of shared photos and videos."
+  },
+  "mediaLinksTab": "Links",
+  "@mediaLinksTab": {
+    "description": "Tab of shared links."
+  },
+  "mediaOpenInChat": "Show in chat",
+  "@mediaOpenInChat": {
+    "description": "Tooltip: open the message in the chat."
+  },
   "searchTooShort": "Type at least 2 characters",
   "searchPosition": "{index} of {total}",
   "@searchPosition": {
@@ -3698,5 +3742,30 @@
   "editMessageAction": "Edit",
   "editingMessageBanner": "Editing message",
   "editingMessageCancel": "Cancel editing",
-  "editMessageFailed": "Could not save the edit. The 15 minutes may have passed."
+  "editMessageFailed": "Could not save the edit. The 15 minutes may have passed.",
+  "scheduleSendLater": "Send later",
+  "@scheduleSendLater": {"description": "PD-81: the long-press on Send, and the title of its date and time sheet. Staff and teachers only."},
+  "scheduleSendLaterHint": "Hold Send to send later",
+  "scheduleTimeZoneNote": "Cairo time",
+  "@scheduleTimeZoneNote": {"description": "PD-81: the zone the date and time are read in."},
+  "scheduleRespectQuiet": "Respect quiet hours (wait until they end)",
+  "scheduleConfirm": "Schedule",
+  "scheduleDone": "Scheduled",
+  "scheduledListTitle": "Scheduled messages",
+  "@scheduledListTitle": {"description": "PD-81: this chat's list of messages held to be sent later."},
+  "scheduledListEmpty": "No scheduled messages in this chat.",
+  "scheduledSendNow": "Send now",
+  "scheduledSentNow": "Sent",
+  "scheduledEdit": "Edit",
+  "scheduledEditTitle": "Edit scheduled message",
+  "scheduledMessageLabel": "Message",
+  "scheduledCancel": "Cancel message",
+  "scheduledDismiss": "Dismiss",
+  "scheduledWaitsQuiet": "Waits for quiet hours to end",
+  "scheduledFailed": "Not sent: the chat or your access no longer allows sending.",
+  "scheduledMissed": "Not sent: the time passed while the service was unavailable.",
+  "scheduledAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
+  "@scheduledAttachments": {"placeholders": {"count": {"type": "int"}}},
+  "scheduledWhen": "{when} · Cairo time",
+  "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}}
 }

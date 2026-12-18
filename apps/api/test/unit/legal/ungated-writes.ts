@@ -221,6 +221,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'DELETE /quick-replies/:id': 'quick replies are a staff library; families never see them (sending one is gated)',
   'PATCH /quick-replies/:id': 'quick replies are a staff library; families never see them (sending one is gated)',
   'POST /schedule-change-requests/:id/decide': 'staff decide a schedule-change request',
+  'DELETE /scheduled-messages/:id': 'the author cancels or dismisses their own scheduled message; it removes, adds no content',
   'POST /scheduled-calls/:id/cancel': 'cancels a call; removes, adds no content',
   'POST /staff-profiles/:staffId/reporting-line': 'staff administration of a staff member’s duties',
   'POST /staff-profiles/:staffId/responsibilities': 'staff administration of a staff member’s duties',

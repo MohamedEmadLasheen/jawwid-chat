@@ -2319,6 +2319,39 @@ class L10nEn extends L10n {
   String get searchNoMatches => 'No matching messages';
 
   @override
+  String get searchFilterAll => 'All';
+
+  @override
+  String get searchFilterMedia => 'Photos & videos';
+
+  @override
+  String get searchFilterFiles => 'Files';
+
+  @override
+  String get searchFilterVoice => 'Voice messages';
+
+  @override
+  String get searchFilterLinks => 'Links';
+
+  @override
+  String get searchPickDate => 'Jump to date';
+
+  @override
+  String get searchNoMessagesFromDate => 'No messages from that date on';
+
+  @override
+  String get searchClearDate => 'Clear date';
+
+  @override
+  String get mediaMediaTab => 'Photos & videos';
+
+  @override
+  String get mediaLinksTab => 'Links';
+
+  @override
+  String get mediaOpenInChat => 'Show in chat';
+
+  @override
   String get searchTooShort => 'Type at least 2 characters';
 
   @override
@@ -5848,4 +5881,77 @@ class L10nEn extends L10n {
   @override
   String get editMessageFailed =>
       'Could not save the edit. The 15 minutes may have passed.';
+
+  @override
+  String get scheduleSendLater => 'Send later';
+
+  @override
+  String get scheduleSendLaterHint => 'Hold Send to send later';
+
+  @override
+  String get scheduleTimeZoneNote => 'Cairo time';
+
+  @override
+  String get scheduleRespectQuiet =>
+      'Respect quiet hours (wait until they end)';
+
+  @override
+  String get scheduleConfirm => 'Schedule';
+
+  @override
+  String get scheduleDone => 'Scheduled';
+
+  @override
+  String get scheduledListTitle => 'Scheduled messages';
+
+  @override
+  String get scheduledListEmpty => 'No scheduled messages in this chat.';
+
+  @override
+  String get scheduledSendNow => 'Send now';
+
+  @override
+  String get scheduledSentNow => 'Sent';
+
+  @override
+  String get scheduledEdit => 'Edit';
+
+  @override
+  String get scheduledEditTitle => 'Edit scheduled message';
+
+  @override
+  String get scheduledMessageLabel => 'Message';
+
+  @override
+  String get scheduledCancel => 'Cancel message';
+
+  @override
+  String get scheduledDismiss => 'Dismiss';
+
+  @override
+  String get scheduledWaitsQuiet => 'Waits for quiet hours to end';
+
+  @override
+  String get scheduledFailed =>
+      'Not sent: the chat or your access no longer allows sending.';
+
+  @override
+  String get scheduledMissed =>
+      'Not sent: the time passed while the service was unavailable.';
+
+  @override
+  String scheduledAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scheduledWhen(String when) {
+    return '$when · Cairo time';
+  }
 }

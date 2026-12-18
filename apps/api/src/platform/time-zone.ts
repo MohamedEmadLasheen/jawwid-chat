@@ -116,6 +116,12 @@ function offsetMinutes(at: Date, zone: string): number {
   return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
 }
 
+/** Minutes since local midnight of an instant in a zone (0..1439). */
+export function localMinuteOfDay(at: Date, zone: string): number {
+  const shifted = new Date(at.getTime() + offsetMinutes(at, zone) * 60_000);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+}
+
 /** The local calendar date of an instant in a zone. */
 function localDay(at: Date, zone: string): { y: number; m: number; d: number } {
   const shifted = new Date(at.getTime() + offsetMinutes(at, zone) * 60_000);

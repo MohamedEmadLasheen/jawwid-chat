@@ -1214,6 +1214,28 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-shield-review__author { font-size: var(--fs-sm); font-weight: 600; }
 .cw-shield-review__body { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 
+/* Search filters, the date jump, and the "Media, files and links" dialog. */
+.cw-search-wrap { flex: none; border-block-end: 1px solid var(--line); background: var(--surface); }
+.cw-search-wrap .cw-search { border-block-end: 0; }
+.cw-search__kinds { padding: 0 12px 8px; }
+.cw-search__date { position: relative; display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; border-radius: 8px; cursor: pointer; color: var(--ink-muted); }
+.cw-search__date:hover { background: var(--teal-tint-2); }
+.cw-search__date-input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
+.cw-list__searchrow { display: flex; align-items: center; gap: 4px; }
+.cw-list__searchrow > :first-child { flex: 1; min-inline-size: 0; }
+.cw-list__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.cw-list__date { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--ink-muted); }
+.cw-media__month-title { margin: 16px 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.cw-media__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.cw-media__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cw-media__item { display: flex; align-items: center; gap: 4px; min-inline-size: 0; }
+.cw-media__grid .cw-media__item { position: relative; }
+.cw-media__grid .cw-media__item > button { position: absolute; inset-block-end: 2px; inset-inline-end: 2px; background: var(--surface); }
+.cw-media__thumb { display: flex; align-items: center; justify-content: center; inline-size: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--teal-tint-2); color: var(--ink-muted); }
+.cw-media__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.cw-media__file, .cw-media__link { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cw-media__size { color: var(--ink-muted); font-size: var(--fs-xs); }
+
 /* Jump to the latest message: pinned to the thread's bottom corner, taking no room of its own. */
 .cw .cw-tobottom { position: sticky; inset-block-end: 14px; block-size: 0; z-index: 3; }
 .cw .cw-tobottom__btn {

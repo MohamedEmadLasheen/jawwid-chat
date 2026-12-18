@@ -200,6 +200,23 @@ export interface QuickReply {
   updatedAt: string
 }
 
+/** WhatsApp-style type filters of a message search (the server's `kind`). */
+export type SearchKind = 'media' | 'files' | 'voice' | 'links'
+/** `day` is a local calendar day, YYYY-MM-DD. */
+export interface SearchFilter {
+  kind?: SearchKind
+  day?: string
+}
+
+/** The local day as two instants: the server compares them with message times. */
+export function dayParams(day?: string): { since?: string; until?: string } {
+  const m = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null
+  if (!m) return {}
+  const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const next = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1)
+  return { since: start.toISOString(), until: next.toISOString() }
+}
+
 export interface ChatAttachment {
   id: string
   kind: string
@@ -530,8 +547,18 @@ export const chatApi = {
   uploadWallpaper,
   removeWallpaper: (id: string) => api.delete<{ wallpaperUrl: null }>(`${conv(id)}/wallpaper`),
   /** Search this chat's messages, newest first; only what this viewer may read. */
-  search: (id: string, q: string, before?: string) =>
-    api.get<{ hits: ChatMessage[]; nextBefore: string | null }>(`${conv(id)}/messages/search`, { q, before }),
+  search: (id: string, q: string, before?: string, filter: SearchFilter = {}) =>
+    api.get<{ hits: ChatMessage[]; nextBefore: string | null }>(`${conv(id)}/messages/search`, {
+      q: q || undefined,
+      before,
+      kind: filter.kind,
+      ...dayParams(filter.day),
+    }),
+  /** "Jump to a date": the first message this viewer may see from that local day on (null when none). */
+  firstFrom: (id: string, day: string) =>
+    api.get<{ message: { id: string; seq: string | null; createdAt: string } | null }>(`${conv(id)}/messages/first-from`, {
+      since: dayParams(day).since,
+    }),
   /** PD-35: take a visible seat ("joined to support"). The server decides who may. */
   joinSeat: (id: string, reason: string) => api.post<{ seatId: string }>(`${conv(id)}/join`, { reason }),
   /** PD-35: leave one's own seat. */
@@ -540,7 +567,12 @@ export const chatApi = {
   seatCandidates: (q?: string) =>
     api.get<{ groups: SeatCandidate[] }>('/seats/candidates', q ? { q } : undefined).then((r) => r.groups),
   /** Search message text across every chat in the viewer's list (newest matches). */
-  searchAll: (q: string) => api.get<{ hits: Array<{ conversationId: string; message: ChatMessage }> }>('/me/search', { q }),
+  searchAll: (q: string, filter: SearchFilter = {}) =>
+    api.get<{ hits: Array<{ conversationId: string; message: ChatMessage }> }>('/me/search', {
+      q: q || undefined,
+      kind: filter.kind,
+      ...dayParams(filter.day),
+    }),
   /** The chat as a .zip (transcript + media). Super admin only; the server logs it. */
   exportChat: (id: string) => download(`${conv(id)}/export`),
   react: (id: string, messageId: string, emoji: string) =>
@@ -643,8 +675,8 @@ export const chatKeys = {
   starred: ['chat', 'starred'] as const,
   labels: ['chat', 'labels'] as const,
   quickReplies: ['chat', 'quick-replies'] as const,
-  search: (id: string, q: string) => ['chat', 'search', id, q] as const,
-  searchAll: (q: string) => ['chat', 'search-all', q] as const,
+  search: (id: string, q: string, kind?: string) => ['chat', 'search', id, q, kind ?? ''] as const,
+  searchAll: (q: string, kind?: string, day?: string) => ['chat', 'search-all', q, kind ?? '', day ?? ''] as const,
   people: (q: string) => ['chat', 'people', q] as const,
   mentionCandidates: (id: string, q: string) => ['chat', 'mention-candidates', id, q] as const,
   seatCandidates: (q: string) => ['chat', 'seat-candidates', q] as const,

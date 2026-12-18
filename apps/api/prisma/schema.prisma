@@ -855,6 +855,38 @@ model ScheduledCall {
   @@schema("chat")
 }
 
+/// PD-81: a message held to be sent later by its author (staff or teacher). DDL: supabase/migrations/20261220100000_chat_scheduled_message.sql.
+model ScheduledMessage {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  conversationId    String    @map("conversation_id") @db.Uuid
+  authorId          String    @map("author_id") @db.Uuid
+  authorKind        String    @map("author_kind")
+  type              String    @default("text")
+  body              String?
+  visibility        String    @default("customer")
+  speakAs           String?   @map("speak_as")
+  replyToMessageId  String?   @map("reply_to_message_id") @db.Uuid
+  attachments       Json      @default("[]")
+  mentions          Json?
+  sendAt            DateTime  @map("send_at") @db.Timestamptz
+  respectQuietHours Boolean   @default(false) @map("respect_quiet_hours")
+  dueAt             DateTime  @map("due_at") @db.Timestamptz
+  status            String    @default("pending")
+  attempts          Int       @default(0)
+  claimedAt         DateTime? @map("claimed_at") @db.Timestamptz
+  failureCode       String?   @map("failure_code")
+  sentMessageId     String?   @unique @map("sent_message_id") @db.Uuid
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([conversationId, authorId, dueAt])
+  @@map("scheduled_message")
+  @@schema("chat")
+}
+
 /// Tenant root (PRD 2.3). DDL lives in supabase/migrations/20260906120000_chat_organization.sql.
 model Organization {
   id          String   @id @default(uuid()) @db.Uuid

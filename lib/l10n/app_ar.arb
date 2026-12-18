@@ -932,6 +932,50 @@
   "searchOlder": "النتيجة الأقدم",
   "searchNewer": "النتيجة الأحدث",
   "searchNoMatches": "لا توجد رسائل مطابقة",
+  "searchFilterAll": "الكل",
+  "@searchFilterAll": {
+    "description": "Search filter: no type filter."
+  },
+  "searchFilterMedia": "صور وفيديو",
+  "@searchFilterMedia": {
+    "description": "Search filter and media tab: photos and videos."
+  },
+  "searchFilterFiles": "ملفات",
+  "@searchFilterFiles": {
+    "description": "Search filter and media tab: documents."
+  },
+  "searchFilterVoice": "رسائل صوتية",
+  "@searchFilterVoice": {
+    "description": "Search filter and media tab: voice notes."
+  },
+  "searchFilterLinks": "لينكات",
+  "@searchFilterLinks": {
+    "description": "Search filter and media tab: messages containing a link."
+  },
+  "searchPickDate": "الانتقال إلى تاريخ",
+  "@searchPickDate": {
+    "description": "Tooltip of the calendar button in chat search."
+  },
+  "searchNoMessagesFromDate": "لا توجد رسائل من هذا التاريخ فصاعدًا",
+  "@searchNoMessagesFromDate": {
+    "description": "Shown when the chosen date is after the last message."
+  },
+  "searchClearDate": "إزالة التاريخ",
+  "@searchClearDate": {
+    "description": "Tooltip to remove the chosen date."
+  },
+  "mediaMediaTab": "صور وفيديو",
+  "@mediaMediaTab": {
+    "description": "Tab of shared photos and videos."
+  },
+  "mediaLinksTab": "لينكات",
+  "@mediaLinksTab": {
+    "description": "Tab of shared links."
+  },
+  "mediaOpenInChat": "عرض في المحادثة",
+  "@mediaOpenInChat": {
+    "description": "Tooltip: open the message in the chat."
+  },
   "searchTooShort": "اكتب حرفين على الأقل",
   "searchPosition": "{index} من {total}",
   "searchMessagesSection": "الرسائل",
@@ -2241,5 +2285,25 @@
   "editMessageAction": "تعديل",
   "editingMessageBanner": "تعديل الرسالة",
   "editingMessageCancel": "إلغاء التعديل",
-  "editMessageFailed": "تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة."
+  "editMessageFailed": "تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة.",
+  "scheduleSendLater": "إرسال لاحقًا",
+  "scheduleSendLaterHint": "اضغط مطولًا على إرسال للإرسال لاحقًا",
+  "scheduleTimeZoneNote": "بتوقيت القاهرة",
+  "scheduleRespectQuiet": "احترام ساعات الهدوء (الانتظار حتى تنتهي)",
+  "scheduleConfirm": "جدولة",
+  "scheduleDone": "تمت الجدولة",
+  "scheduledListTitle": "رسائل مجدولة",
+  "scheduledListEmpty": "لا توجد رسائل مجدولة في هذه المحادثة.",
+  "scheduledSendNow": "إرسال الآن",
+  "scheduledSentNow": "تم الإرسال",
+  "scheduledEdit": "تعديل",
+  "scheduledEditTitle": "تعديل رسالة مجدولة",
+  "scheduledMessageLabel": "الرسالة",
+  "scheduledCancel": "إلغاء الرسالة",
+  "scheduledDismiss": "إخفاء",
+  "scheduledWaitsQuiet": "تنتظر انتهاء ساعات الهدوء",
+  "scheduledFailed": "لم تُرسَل: المحادثة أو صلاحيتك فيها لم تعد تسمح بالإرسال.",
+  "scheduledMissed": "لم تُرسَل: فات وقتها أثناء توقف الخدمة.",
+  "scheduledAttachments": "{count, plural, =1{مرفق واحد} =2{مرفقان} few{{count} مرفقات} other{{count} مرفقًا}}",
+  "scheduledWhen": "{when} · بتوقيت القاهرة"
 }

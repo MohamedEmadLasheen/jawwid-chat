@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon } from '@/shared/components/Icon'
-import { chatApi, chatKeys } from './chatApi'
+import { chatApi, chatKeys, type SearchKind } from './chatApi'
 import { chatCopyFor } from './copy'
 import { searchable, useDebounced } from './search'
+import { SearchKindChips, todayLocal } from './SearchKindChips'
 
 /**
  * Search inside one chat (owner decision 2026-10-20), like WhatsApp: a bar
@@ -29,11 +30,14 @@ export function ThreadSearch({
   const { locale, number } = useI18n()
   const copy = chatCopyFor(locale)
   const settled = useDebounced(query.trim())
-  const ok = searchable(settled)
+  // A type filter needs no text: it lists every message of that kind.
+  const [kind, setKind] = useState<SearchKind | undefined>()
+  const [dateMsg, setDateMsg] = useState('')
+  const ok = !!kind || searchable(settled)
   // Pages of 50, newest first; stepping past the last loaded hit fetches the next.
   const results = useInfiniteQuery({
-    queryKey: chatKeys.search(conversationId, settled),
-    queryFn: ({ pageParam }) => chatApi.search(conversationId, settled, pageParam),
+    queryKey: chatKeys.search(conversationId, settled, kind),
+    queryFn: ({ pageParam }) => chatApi.search(conversationId, settled, pageParam, { kind }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
     enabled: ok,
@@ -50,7 +54,7 @@ export function ThreadSearch({
     setIndex(0)
     if (first) onReveal(first)
     // Only a new first hit re-reveals; onReveal changes every render.
-  }, [first, settled])
+  }, [first, settled, kind])
 
   const step = async (delta: 1 | -1) => {
     if (hits.length === 0) return
@@ -66,9 +70,24 @@ export function ThreadSearch({
     onReveal(all[next]!.id)
   }
 
-  const status = !query.trim()
+  // "Jump to date": the first message the server lets this viewer see from that day on.
+  const jump = async (day: string) => {
+    if (!day) return
+    setDateMsg('')
+    try {
+      const r = await chatApi.firstFrom(conversationId, day)
+      if (r.message) onReveal(r.message.id)
+      else setDateMsg(copy.noMessagesFromDate)
+    } catch {
+      setDateMsg(copy.noMessagesFromDate)
+    }
+  }
+
+  const status = dateMsg
+    ? dateMsg
+    : !query.trim() && !kind
     ? ''
-    : !searchable(query)
+    : !kind && !searchable(query)
       ? copy.searchShort
       : results.isFetching && !results.data
         ? '…'
@@ -77,6 +96,7 @@ export function ThreadSearch({
           : copy.searchPosition(index + 1, hits.length, more)
 
   return (
+    <div className="cw-search-wrap">
     <div className="cw-search" role="search">
       <Icon name="search" size={16} />
       <input
@@ -122,9 +142,24 @@ export function ThreadSearch({
       >
         <Icon name="chevronDown" size={16} />
       </button>
+      <label className="cw-search__date" title={copy.jumpToDate}>
+        <Icon name="calendar" size={16} />
+        <input
+          type="date"
+          className="cw-search__date-input"
+          aria-label={copy.jumpToDate}
+          max={todayLocal()}
+          value=""
+          onChange={(e) => void jump(e.target.value)}
+        />
+      </label>
       <button type="button" className="btn btn--ghost btn--icon btn--sm" aria-label={copy.searchClose} title={copy.searchClose} onClick={onClose}>
         <Icon name="close" size={16} />
       </button>
+    </div>
+    <div className="cw-search__kinds">
+      <SearchKindChips value={kind} onChange={setKind} />
+    </div>
     </div>
   )
 }
