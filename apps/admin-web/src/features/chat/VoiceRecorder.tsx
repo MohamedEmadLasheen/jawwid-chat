@@ -47,6 +47,7 @@ export function VoiceRecorder({
   autoStart = false,
   onAutoStarted,
   onSent,
+  onRecordingChange,
   device = browserDevice(),
   now = () => performance.now(),
 }: {
@@ -58,12 +59,19 @@ export function VoiceRecorder({
   autoStart?: boolean
   onAutoStarted?: () => void
   onSent?: () => void
+  /** True while the microphone is recording (drives "recording audio…" for the others). */
+  onRecordingChange?: (recording: boolean) => void
   device?: RecordingDevice | null
   now?: () => number
 }) {
   const [stage, setStage] = useState<Stage>('idle')
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const recordingChange = useRef(onRecordingChange)
+  recordingChange.current = onRecordingChange
+  useEffect(() => {
+    recordingChange.current?.(stage === 'recording')
+  }, [stage])
   const [draft, setDraft] = useState<{ blob: Blob; url: string; durationMs: number } | null>(null)
 
   const stream = useRef<MediaStream | null>(null)

@@ -94,6 +94,17 @@ async function recordFor(ms: number) {
 }
 
 describe('recording and sending a voice message', () => {
+  it('reports recording on while the microphone records and off when it stops (drives "recording audio…")', async () => {
+    stubNetwork()
+    const { device } = fakeDevice()
+    const onRecordingChange = vi.fn()
+    renderRecorder(device, { onRecordingChange })
+    await recordFor(1500)
+    const calls = onRecordingChange.mock.calls.map((c) => c[0])
+    expect(calls).toContain(true)
+    expect(calls[calls.length - 1]).toBe(false)
+  })
+
   it('authorizes, uploads to the signed URL WITHOUT a bearer, then sends a voice message', async () => {
     stubNetwork()
     const { device, track } = fakeDevice()

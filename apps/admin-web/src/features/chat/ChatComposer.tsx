@@ -567,6 +567,7 @@ export function ChatComposer({
             autoStart={autoStartVoice}
             onAutoStarted={onVoiceAutoStarted}
             onSent={onVoiceSent}
+            onRecordingChange={isInternal ? undefined : typing.recording}
           />
         )}
         {length > MESSAGE_COUNTER_FROM && (
