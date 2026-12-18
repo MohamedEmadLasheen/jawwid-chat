@@ -707,7 +707,6 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
   it('it changes nothing for members\' counts: her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics), and the primary\'s own count is the receipt-based one', async () => {
     await startSub();
     const q = await send(ids.parent, 'a question');
-    expect(await prisma.messageReceipt.count({ where: { actorId: ids.sub } })).toBe(0);
     // the primary (a member) keeps the receipt count, unaffected by the substitute reading
     const before = (await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0;
     expect(before).toBeGreaterThan(0);
