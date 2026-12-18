@@ -1595,10 +1595,15 @@ export class MessageService {
   async search(input: {
     actorId: string;
     conversationId: string;
-    q: unknown;
+    q?: unknown;
     before?: string;
+    /** WhatsApp-style filter: photos and videos, files, voice notes or links. With a kind, the text may be empty. */
+    kind?: unknown;
+    /** An ISO instant: only messages sent at or after it / before it. */
+    since?: unknown;
+    until?: unknown;
   }): Promise<{ hits: MessageDto[]; nextBefore: string | null }> {
-    const q = searchQuery(input.q);
+    const filter = searchFilter(input);
     const actor = await this.conversations.requireActor(input.actorId);
     const conv = await this.conversations.requireConversation(input.conversationId);
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
@@ -1615,10 +1620,10 @@ export class MessageService {
       const candidates = await this.prisma.$queryRaw<Array<{ id: string; seq: bigint | null }>>`
         SELECT id, seq FROM chat.message
         WHERE conversation_id = ${conv.id}::uuid
-          AND deleted_for_all = false AND body IS NOT NULL
-          AND type NOT IN ('system', 'card')
+          AND deleted_for_all = false
+          AND moderation = 'published'
           AND (${cursor}::bigint IS NULL OR seq < ${cursor}::bigint)
-          AND chat.search_fold(body) LIKE '%' || chat.search_fold(${likeEscape(q)}) || '%' ESCAPE '!'
+          AND ${filter.sql}
         ORDER BY seq DESC NULLS LAST
         LIMIT ${window}`;
       if (candidates.length > 0) {
@@ -1648,6 +1653,37 @@ export class MessageService {
   }
 
   /**
+   * "Jump to a date": the first message this viewer can see that was sent at or
+   * after `since` (an ISO instant -- the client sends the start of the picked
+   * local day), so the chat can scroll to that day. Null when nothing was
+   * sent from then on. Same reader rule as search: the chat must be readable,
+   * the per-message `visibilityFilter` applies, deleted and held messages and
+   * system lines are skipped, and a message hidden by a block is never a target.
+   */
+  async firstFrom(input: { actorId: string; conversationId: string; since: unknown }): Promise<{ id: string; seq: string | null; createdAt: string } | null> {
+    const since = searchInstant(input.since, 'since');
+    if (!since) throw new CommError(CommErrorCode.VALIDATION, 'since is required', 400);
+    const actor = await this.conversations.requireActor(input.actorId);
+    const conv = await this.conversations.requireConversation(input.conversationId);
+    const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
+    const decision = await this.conversations.canReadResolved(actor, conv, membership);
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    const rows = await this.prisma.message.findMany({
+      where: {
+        AND: [
+          this.visibilityFilter(actor, conv.id),
+          { createdAt: { gte: since }, deletedForAll: false, moderation: Moderation.PUBLISHED, type: { notIn: [MessageType.SYSTEM, MessageType.CARD] } },
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 20,
+    });
+    const hidden = await this.hiddenByBlock(actor.actorId, rows);
+    const hit = rows.find((r) => !hidden.has(r.id));
+    return hit ? { id: hit.id, seq: hit.seq === null ? null : hit.seq.toString(), createdAt: hit.createdAt.toISOString() } : null;
+  }
+
+  /**
    * Text search across every conversation in the caller's chat list, newest
    * first, at most SEARCH_ACROSS_LIMIT hits. `listForActor` IS the boundary --
    * exactly the chats this person's list shows (for staff, PD-8 scope; for a
@@ -1656,8 +1692,14 @@ export class MessageService {
    * characters: a two-letter term cannot use the trigram index and would fold
    * every message of every listed chat.
    */
-  async searchAll(input: { actorId: string; q: unknown }): Promise<{ hits: Array<{ conversationId: string; message: MessageDto }> }> {
-    const q = searchQuery(input.q, MessageService.SEARCH_ACROSS_MIN);
+  async searchAll(input: {
+    actorId: string;
+    q?: unknown;
+    kind?: unknown;
+    since?: unknown;
+    until?: unknown;
+  }): Promise<{ hits: Array<{ conversationId: string; message: MessageDto }> }> {
+    const filter = searchFilter(input, MessageService.SEARCH_ACROSS_MIN);
     const actor = await this.conversations.requireActor(input.actorId);
     const ids = (await this.conversations.listForActor(actor.actorId)).map((c) => c.id);
     if (ids.length === 0) return { hits: [] };
@@ -1672,11 +1714,11 @@ export class MessageService {
       const candidates: Array<{ id: string; created_at: Date }> = await this.prisma.$queryRaw`
         SELECT id, created_at FROM chat.message
         WHERE conversation_id = ANY(${ids}::uuid[])
-          AND deleted_for_all = false AND body IS NOT NULL
-          AND type NOT IN ('system', 'card')
+          AND deleted_for_all = false
+          AND moderation = 'published'
           AND (${after?.at ?? null}::timestamptz IS NULL
                OR (created_at, id) < (${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid))
-          AND chat.search_fold(body) LIKE '%' || chat.search_fold(${likeEscape(q)}) || '%' ESCAPE '!'
+          AND ${filter.sql}
         ORDER BY created_at DESC, id DESC
         LIMIT ${window}`;
       if (candidates.length > 0) {
@@ -2238,6 +2280,60 @@ const SEARCH_MARKS = new RegExp(
   `[${String.fromCharCode(0x64b)}-${String.fromCharCode(0x65f)}${String.fromCharCode(0x670)}${String.fromCharCode(0x640)}]`,
   'g',
 );
+
+/** The filters of a chat search (WhatsApp-style): photos and videos, files, voice notes, links. */
+export const SEARCH_KINDS = ['media', 'files', 'voice', 'links'] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+/** An ISO instant from a query string, or null when absent; anything else is a 400. */
+export function searchInstant(raw: unknown, name: string): Date | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const d = typeof raw === 'string' ? new Date(raw) : null;
+  if (!d || Number.isNaN(d.getTime())) throw new CommError(CommErrorCode.VALIDATION, `${name} must be an ISO date`, 400);
+  return d;
+}
+
+/**
+ * The WHERE fragment every message search shares: the type filter, the date
+ * range and the text. With a filter the text is optional (the "media, files
+ * and links" screen lists everything of that kind); without one it is
+ * required. Text is folded exactly as before (chat.search_fold: harakat,
+ * alef/yaa/taa-marbuta variants, case); for a file it also matches the file name.
+ */
+function searchFilter(
+  input: { q?: unknown; kind?: unknown; since?: unknown; until?: unknown },
+  minText = 2,
+): { sql: Prisma.Sql } {
+  const kindRaw = typeof input.kind === 'string' && input.kind !== '' ? input.kind : null;
+  if (kindRaw !== null && !(SEARCH_KINDS as readonly string[]).includes(kindRaw)) {
+    throw new CommError(CommErrorCode.VALIDATION, `kind is one of ${SEARCH_KINDS.join(', ')}`, 400);
+  }
+  const kind = kindRaw as SearchKind | null;
+  const typed = typeof input.q === 'string' && input.q.trim() !== '';
+  const q = kind === null || typed ? searchQuery(input.q, minText) : null;
+  const since = searchInstant(input.since, 'since');
+  const until = searchInstant(input.until, 'until');
+
+  const parts: Prisma.Sql[] = [];
+  if (kind === null) parts.push(Prisma.sql`body IS NOT NULL AND type NOT IN ('system', 'card')`);
+  else if (kind === 'media') parts.push(Prisma.sql`type IN ('image', 'video')`);
+  else if (kind === 'files') parts.push(Prisma.sql`type = 'file'`);
+  else if (kind === 'voice') parts.push(Prisma.sql`type = 'voice'`);
+  else parts.push(Prisma.sql`type NOT IN ('system', 'card') AND body ~* '(https?://|www[.])'`);
+  if (since) parts.push(Prisma.sql`created_at >= ${since}::timestamptz`);
+  if (until) parts.push(Prisma.sql`created_at < ${until}::timestamptz`);
+  if (q !== null) {
+    const like = Prisma.sql`'%' || chat.search_fold(${likeEscape(q)}) || '%'`;
+    parts.push(
+      kind === null
+        ? Prisma.sql`chat.search_fold(body) LIKE ${like} ESCAPE '!'`
+        : Prisma.sql`(chat.search_fold(body) LIKE ${like} ESCAPE '!'
+            OR EXISTS (SELECT 1 FROM chat.message_attachment a
+                       WHERE a.message_id = chat.message.id AND chat.search_fold(a.original_name) LIKE ${like} ESCAPE '!'))`,
+    );
+  }
+  return { sql: Prisma.join(parts, ' AND ') };
+}
 
 /** A search term: `min` (default 2) to 100 meaningful characters, spaces collapsed. */
 export function searchQuery(raw: unknown, min = 2): string {

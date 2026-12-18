@@ -19,6 +19,8 @@ class ChatSearchField extends StatelessWidget {
     required this.onChanged,
     required this.onClear,
     this.hintText,
+    this.onFilters,
+    this.filtersActive = false,
   });
 
   final TextEditingController controller;
@@ -27,6 +29,10 @@ class ChatSearchField extends StatelessWidget {
 
   /// Overrides the Chats wording, for a screen that searches something else by name.
   final String? hintText;
+
+  /// Opens the message filters (photos, files, voice, links, date). Null: no such button.
+  final VoidCallback? onFilters;
+  final bool filtersActive;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +83,14 @@ class ChatSearchField extends StatelessWidget {
                       onPressed: onClear,
                       color: tokens.colorTextSecondary,
                     )
-                  : null,
+                  : onFilters == null
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('chat-search-filters'),
+                          icon: Icon(Icons.tune, size: 20, color: filtersActive ? tokens.colorBrandPrimary : tokens.colorTextSecondary),
+                          tooltip: l10n.searchMessagesSection,
+                          onPressed: onFilters,
+                        ),
               // A pill, the shape this control has in every app the audience knows.
               //
               // The border is not decoration. The muted fill sits only a few percent off

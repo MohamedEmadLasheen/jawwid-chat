@@ -12,8 +12,9 @@ import { SearchField } from '@/shared/components/SearchField'
 import { conversationMatches, useParentHits } from './conversationSearch'
 import { SUPERVISION_SEAT } from './SeatParts'
 import { useShiftHandovers } from './ShiftHandover'
-import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit } from './chatApi'
+import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit, type SearchKind } from './chatApi'
 import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced } from './search'
+import { SearchKindChips, todayLocal } from './SearchKindChips'
 import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
 import { useTypingByConversation, type Typer } from './useTyping'
@@ -58,6 +59,10 @@ export function ConversationList({
   const { staff } = useSession()
   const typingIn = useTypingByConversation(staff?.id)
   const [search, setSearch] = useState('')
+  // Message filters for the search across chats: a type and/or one day.
+  const [kind, setKind] = useState<SearchKind | undefined>()
+  const [day, setDay] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [view, setView] = useState<View>(initialView)
   const [labelId, setLabelId] = useState<string | null>(null)
   const [labelling, setLabelling] = useState<string | null>(null)
@@ -105,10 +110,11 @@ export function ConversationList({
   // (owner decision 2026-10-20); the server answers only from what this
   // viewer may read.
   const term = useDebounced(search.trim())
-  const textSearch = !!onOpenMessage && searchable(term, SEARCH_ACROSS_MIN)
+  const filtered = !!kind || !!day
+  const textSearch = !!onOpenMessage && (filtered || searchable(term, SEARCH_ACROSS_MIN))
   const found = useQuery({
-    queryKey: chatKeys.searchAll(term),
-    queryFn: () => chatApi.searchAll(term),
+    queryKey: chatKeys.searchAll(term, kind, day),
+    queryFn: () => chatApi.searchAll(term, { kind, day: day || undefined }),
     enabled: textSearch,
     staleTime: 30_000,
   })
@@ -188,7 +194,41 @@ export function ConversationList({
           <h1 className="workspace__title">{copy.title}</h1>
           <div className="cw-list__actions">{actions}</div>
         </div>
-        <SearchField value={search} onChange={setSearch} label={onOpenMessage ? copy.searchList : copy.search} clearLabel={copy.clearSearch} />
+        <div className="cw-list__searchrow">
+          <SearchField value={search} onChange={setSearch} label={onOpenMessage ? copy.searchList : copy.search} clearLabel={copy.clearSearch} />
+          {onOpenMessage && (
+            <button
+              type="button"
+              className={`btn btn--ghost btn--icon btn--sm${filtersOpen || filtered ? ' is-active' : ''}`}
+              aria-label={copy.searchFilters}
+              title={copy.searchFilters}
+              aria-pressed={filtersOpen || filtered}
+              onClick={() => {
+                if (filtersOpen) {
+                  setKind(undefined)
+                  setDay('')
+                }
+                setFiltersOpen(!filtersOpen)
+              }}
+            >
+              <Icon name="filter" size={16} />
+            </button>
+          )}
+        </div>
+        {onOpenMessage && (filtersOpen || filtered) && (
+          <div className="cw-list__filters">
+            <SearchKindChips value={kind} onChange={setKind} />
+            <label className="cw-list__date">
+              <span>{copy.searchOnDate}</span>
+              <input type="date" className="input" max={todayLocal()} value={day} onChange={(e) => setDay(e.target.value)} />
+            </label>
+            {day && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDay('')}>
+                {copy.clearDate}
+              </button>
+            )}
+          </div>
+        )}
         {supTabs.length > 0 && (
           <div className="cw-sup-tabs" role="tablist" aria-label={copy.supTabs} data-testid="sup-tabs">
             {[{ id: 'all', name: copy.filterAll }, ...supTabs].map((t) => {
@@ -239,7 +279,7 @@ export function ConversationList({
       <div className="workspace__scroll">
         {conversations.length === 0 ? (
           <EmptyState compact icon="conversations" title={copy.empty} />
-        ) : rows.length === 0 ? (
+        ) : filtered && textSearch ? null : rows.length === 0 ? (
           !textSearch && !peopleSearch && <EmptyState compact icon="search" title={copy.noMatches} />
         ) : (
           <>
@@ -348,7 +388,7 @@ export function ConversationList({
                           </span>
                           <span className="cw-hit-row__body" dir="auto">
                             {who && <span className="cw-hit-row__who">{who}: </span>}
-                            <Highlighted text={snippetAround(m.body ?? '', term)} query={term} />
+                            {m.body ? <Highlighted text={snippetAround(m.body, term)} query={term} /> : (copy.preview[m.attachments[0]?.kind ?? m.type] ?? copy.attachment)}
                           </span>
                         </span>
                       </button>

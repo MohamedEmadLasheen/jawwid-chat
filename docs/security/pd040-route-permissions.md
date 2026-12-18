@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-721 routes.
+722 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -158,6 +158,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.star` |
 | POST | `/api/v1/conversations/:conversationId/messages/attachments/authorize` | chat.use | `communication/api/message.controller.ts#MessageController.authorizeUpload` |
 | POST | `/api/v1/conversations/:conversationId/messages/delivered` | chat.use | `communication/api/message.controller.ts#MessageController.markDelivered` |
+| GET | `/api/v1/conversations/:conversationId/messages/first-from` | chat.use | `communication/api/message.controller.ts#MessageController.firstFrom` |
 | POST | `/api/v1/conversations/:conversationId/messages/forward` | chat.use | `communication/api/message.controller.ts#MessageController.forward` |
 | GET | `/api/v1/conversations/:conversationId/messages/pins` | chat.use | `communication/api/message.controller.ts#MessageController.pins` |
 | POST | `/api/v1/conversations/:conversationId/messages/read` | chat.use | `communication/api/message.controller.ts#MessageController.markRead` |

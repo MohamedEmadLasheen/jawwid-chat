@@ -2366,6 +2366,39 @@ class L10nAr extends L10n {
   String get searchNoMatches => 'لا توجد رسائل مطابقة';
 
   @override
+  String get searchFilterAll => 'الكل';
+
+  @override
+  String get searchFilterMedia => 'صور وفيديو';
+
+  @override
+  String get searchFilterFiles => 'ملفات';
+
+  @override
+  String get searchFilterVoice => 'رسائل صوتية';
+
+  @override
+  String get searchFilterLinks => 'لينكات';
+
+  @override
+  String get searchPickDate => 'الانتقال إلى تاريخ';
+
+  @override
+  String get searchNoMessagesFromDate => 'لا توجد رسائل من هذا التاريخ فصاعدًا';
+
+  @override
+  String get searchClearDate => 'إزالة التاريخ';
+
+  @override
+  String get mediaMediaTab => 'صور وفيديو';
+
+  @override
+  String get mediaLinksTab => 'لينكات';
+
+  @override
+  String get mediaOpenInChat => 'عرض في المحادثة';
+
+  @override
   String get searchTooShort => 'اكتب حرفين على الأقل';
 
   @override
