@@ -13,6 +13,7 @@ import { StoryInsights } from '@/features/stories/StoryInsights'
 import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
 import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
+import { ContactShieldSettingsPage } from '@/features/contact-shield/ContactShieldSettings'
 import { adminSectionPath, FINANCE_SETTINGS_PATH } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { TodayPage } from '@/features/today/TodayHub'
@@ -293,6 +294,7 @@ export function AppRoutes() {
         <Route path="/admin/conversations" element={<AdminConversationsMoved />} />
         {/* Finance settings, once "Accounts settings" at /admin/settings (super admin only; the server answers 403 otherwise). */}
         <Route path={FINANCE_SETTINGS_PATH} element={<SuperAdminOnly><FinanceSettingsPage /></SuperAdminOnly>} />
+        <Route path="/settings/contact-shield" element={<SuperAdminOnly><ContactShieldSettingsPage /></SuperAdminOnly>} />
         <Route path="/admin/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
         {/* Reports & analytics was the teacher statistics a second time: its address lands on the Statistics tab. */}
         <Route path="/admin/reports" element={<MovedTo to="/teachers" />} />

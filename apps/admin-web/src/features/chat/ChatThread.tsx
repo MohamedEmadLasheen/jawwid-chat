@@ -10,6 +10,8 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import { Menu, type MenuItem } from '@/shared/components/Menu'
+import { LessonLinkBar, LessonLinkDialog, ShieldPanel, ShieldText, resetLessonLink } from './ShieldParts'
+import { shieldCopyFor } from './shieldCopy'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States'
 import { EDIT_WINDOW_MS, bySeq, chatApi, chatKeys, type ChatAttachment, type ChatConversation, type ChatMessage, type SendMention, type UploadedAttachment } from './chatApi'
 import { MentionBanner } from './MentionBanner'
@@ -227,6 +229,7 @@ export function ChatThread({
   // PD-37: the message whose Message info is open.
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
+  const [linkDialog, setLinkDialog] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [fullRecord, setFullRecord] = useState(false)
   const [scheduling, setScheduling] = useState(false)
@@ -688,6 +691,14 @@ export function ChatThread({
                 ...(canSchedule
                   ? [{ key: 'schedule', label: copy.scheduleCall, icon: 'calendar' as const, onSelect: () => setScheduling(true) }]
                   : []),
+                ...(conv.lessonLink !== undefined
+                  ? [
+                      { key: 'lessonLink', label: shieldCopyFor(locale).changeLink, icon: 'link' as const, onSelect: () => setLinkDialog(true) },
+                      ...(conv.lessonLink?.overridden
+                        ? [{ key: 'lessonLinkReset', label: shieldCopyFor(locale).useAcademyLink, icon: 'refresh' as const, onSelect: () => void act(() => resetLessonLink(conversationId, queryClient)) }]
+                        : []),
+                    ]
+                  : []),
                 { key: 'labels', label: copy.labelsMenu, icon: 'tag', onSelect: () => setLabeling(true) },
                 { key: 'theme', label: copy.chatTheme, icon: 'image', onSelect: () => setTheming(true) },
                 { key: 'mute', label: muted ? copy.unmute : copy.mute, icon: muted ? 'notifications' : 'bellOff', onSelect: () => prefs.mute(conv.id, !muted) },
@@ -721,7 +732,9 @@ export function ChatThread({
         />
       )}
 
+      {conv?.lessonLink && <LessonLinkBar link={conv.lessonLink} />}
       <PinnedBar conversationId={conversationId} scroller={scroller} />
+      {linkDialog && <LessonLinkDialog conversationId={conversationId} current={conv?.lessonLink} onClose={() => setLinkDialog(false)} />}
 
       <div
         className={threadBackground(conv?.viewerState).className}
@@ -1297,10 +1310,15 @@ function MessageItem({
                     tone={edge ?? 'info'}
                   />
                 ) : (
-                  <span dir="auto">
-                    {highlight ? <Highlighted text={m.body} query={highlight} /> : <MentionText body={m.body} mentions={m.mentions} selfId={selfId} />}
-                  </span>
+                  m.shield?.spans?.length && !highlight ? (
+                    <ShieldText body={m.body} spans={m.shield.spans} />
+                  ) : (
+                    <span dir="auto">
+                      {highlight ? <Highlighted text={m.body} query={highlight} /> : <MentionText body={m.body} mentions={m.mentions} selfId={selfId} />}
+                    </span>
+                  )
                 ))}
+              {m.shield && <ShieldPanel message={m} />}
             </>
           )}
           {nowCard && m.conversationId && (
