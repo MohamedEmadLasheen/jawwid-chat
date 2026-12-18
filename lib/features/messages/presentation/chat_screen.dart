@@ -235,7 +235,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final voice = voiceComposerProvider(widget.conversationId);
-        unawaited(ref.read(voice.notifier).start());
+        unawaited(ref.read(voice.notifier).start(locked: true));
       });
     }
   }
@@ -1328,6 +1328,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             voice: voice,
             onStartRecording: voiceController.start,
             onStopRecording: voiceController.stop,
+            onLockRecording: voiceController.lock,
+            // Hold-release: stop and send in one go; too short sets a failure notice instead.
+            onReleaseRecording: () async {
+              final draft = await voiceController.releaseToSend();
+              if (draft == null || !mounted) return;
+              controller.sendVoice(draft, replyTo: _replyingTo);
+              setState(() => _replyingTo = null);
+              if (_isAwayFromBottom) _jumpToNewest();
+            },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
             onSendRecording: () {

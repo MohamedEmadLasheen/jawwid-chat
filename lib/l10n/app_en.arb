@@ -83,6 +83,8 @@
   "voicePermissionDeniedTitle": "Microphone access is off",
   "voicePermissionDeniedBody": "Allow microphone access in your device settings to record a voice message.",
   "voiceUnsupported": "This device cannot record voice messages.",
+  "voiceHoldToRecord": "Hold the microphone to record a voice message",
+  "voiceSlideToCancel": "Slide to cancel",
   "voiceTooShort": "Hold longer to record a voice message.",
   "voiceRecordingFailed": "The recording could not be completed. Please try again.",
   "messageStateSending": "Sending",

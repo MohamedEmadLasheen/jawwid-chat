@@ -70,7 +70,12 @@ void main() {
   /// schedules a frame every 100 ms for its timer and pulses its indicator, so
   /// the tree never goes quiet — by design.
   Future<void> startRecording(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.mic));
+    // Hold, then slide up to lock: the recorder keeps going hands-free.
+    final gesture = await tester.startGesture(tester.getCenter(find.byIcon(Icons.mic)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await gesture.up();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }

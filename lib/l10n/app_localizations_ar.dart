@@ -200,6 +200,13 @@ class L10nAr extends L10n {
   String get voiceUnsupported => 'لا يمكن لهذا الجهاز تسجيل رسائل صوتية.';
 
   @override
+  String get voiceHoldToRecord =>
+      'اضغطي مطوّلًا على الميكروفون لتسجيل رسالة صوتية';
+
+  @override
+  String get voiceSlideToCancel => 'اسحبي للإلغاء';
+
+  @override
   String get voiceTooShort => 'استمرّي بالضغط مدة أطول لتسجيل رسالة صوتية.';
 
   @override

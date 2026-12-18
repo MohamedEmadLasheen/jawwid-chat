@@ -421,6 +421,18 @@ abstract class L10n {
   /// **'This device cannot record voice messages.'**
   String get voiceUnsupported;
 
+  /// No description provided for @voiceHoldToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the microphone to record a voice message'**
+  String get voiceHoldToRecord;
+
+  /// No description provided for @voiceSlideToCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get voiceSlideToCancel;
+
   /// No description provided for @voiceTooShort.
   ///
   /// In en, this message translates to:
