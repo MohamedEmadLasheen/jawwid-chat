@@ -91,19 +91,29 @@ describe('PD-37: no per-recipient read state on the message page', () => {
     expect((await viewOf(s.parentId, m.id)).status).toBeNull();
   });
 
-  it("the author's ticks turn blue only when EVERY seated reader read it; silent, observer and standing readers never count", async () => {
+  it("the author's ticks turn blue when every non-staff reader read it AND any staff member did (the staff side counts once, standing staff included); silent and observer members never count", async () => {
     const m = await g.messages.send({ conversationId: groupId, senderId: s.parentId, body: 'is class on today?' });
     expect((await viewOf(s.parentId, m.id)).status).toBe('sent');
 
     // Everyone who must not count reads it -- nothing changes for the author.
     await forceRead([s.otherAdminId, observerId]);
-    await readAll([s.managerId]);
-    expect(await g.prisma.messageReceipt.count({ where: { messageId: m.id, actorId: s.managerId } })).toBe(0);
     expect((await viewOf(s.parentId, m.id)).status).toBe('sent');
 
     await readAll([s.otherParentId, s.teacherId]);
-    expect((await viewOf(s.parentId, m.id)).status).toBe('sent'); // the supervisor has not
+    expect((await viewOf(s.parentId, m.id)).status).toBe('sent'); // the staff side has not read it
 
+    // Chat basics (owner, 2026-12-18): staff reading by standing, with no seat, now leaves a receipt
+    // and counts -- as the staff side, once: any staff member reading it is enough.
+    expect(await g.prisma.messageReceipt.count({ where: { messageId: m.id, actorId: s.managerId } })).toBe(0);
+    await readAll([s.managerId]);
+    expect(await g.prisma.messageReceipt.count({ where: { messageId: m.id, actorId: s.managerId } })).toBe(1);
+    expect((await viewOf(s.parentId, m.id)).status).toBe('read'); // the seated supervisor never had to read it
+  });
+
+  it('the staff side is one reader: the supervisor reading alone also turns it blue', async () => {
+    const m = await g.messages.send({ conversationId: groupId, senderId: s.parentId, body: 'second question' });
+    await readAll([s.otherParentId, s.teacherId]);
+    expect((await viewOf(s.parentId, m.id)).status).toBe('sent');
     await readAll([s.ownerId]);
     expect((await viewOf(s.parentId, m.id)).status).toBe('read');
   });
@@ -131,7 +141,7 @@ describe('PD-37: no per-recipient read state on the message page', () => {
 });
 
 describe('PD-37: Message info', () => {
-  it('lists the seated readers with times; never the silent, observer or standing reader', async () => {
+  it('lists the seated readers with times to their author; never the silent, observer or standing reader (staff see the standing one)', async () => {
     const m = await g.messages.send({ conversationId: groupId, senderId: s.parentId, body: 'thank you' });
     await readAll([s.teacherId, s.managerId]);
     await forceRead([s.otherAdminId, observerId]);
@@ -149,6 +159,10 @@ describe('PD-37: Message info', () => {
     for (const hidden of [s.otherAdminId, observerId, s.managerId, s.parentId]) {
       expect(listed).not.toContain(hidden);
     }
+    // ...although the manager's standing read has moved the staff side (the status above stays 'sent': the
+    // other parent has not read it), staff themselves are told who read.
+    const forStaff = await g.messages.info(groupId, m.id, s.ownerId);
+    expect(forStaff.readBy.map((e) => e.actorId).sort()).toEqual([s.teacherId, s.managerId].sort());
   });
 
   it("a parent cannot open info on the teacher's or the supervisor's message", async () => {

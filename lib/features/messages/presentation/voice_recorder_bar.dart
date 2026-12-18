@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/message.dart';
 import '../../../shared/utils/duration_format.dart';
 import '../application/voice_composer_controller.dart';
+import 'voice_hold_button.dart' show LevelBars;
 import 'voice_message_player.dart';
 
 /// The composer's recording surface.
@@ -80,6 +81,11 @@ class VoiceRecorderBar extends StatelessWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
+                SizedBox(
+                  width: 60,
+                  child: LevelBars(levels: state.levels, color: tokens.colorStatusDangerFg),
+                ),
+                const SizedBox(width: Spacing.spacing3),
                 // A clock, so it does not mirror and keeps Western numerals.
                 Directionality(
                   textDirection: TextDirection.ltr,

@@ -43,6 +43,8 @@ class HttpLessonRepository implements LessonRepository {
         learnerName: learner['name'] as String? ?? '',
         suggestedLessonNumber: (row['suggestedLessonNumber'] as num?)?.toInt(),
         suggestedLessonTotal: (row['suggestedLessonTotal'] as num?)?.toInt(),
+        lengthLabelAr: row['lengthMarker'] is Map ? (row['lengthMarker'] as Map)['labelAr'] as String? : null,
+        lengthLabelEn: row['lengthMarker'] is Map ? (row['lengthMarker'] as Map)['labelEn'] as String? : null,
       ));
     }
     return tickets;
@@ -311,6 +313,8 @@ class HttpLessonRepository implements LessonRepository {
             learnerName: learner['name'] as String? ?? '',
             suggestedLessonNumber: kind == LessonTicketKind.report ? (d['suggestedLessonNumber'] as num?)?.toInt() : null,
             suggestedLessonTotal: kind == LessonTicketKind.report ? (d['suggestedLessonTotal'] as num?)?.toInt() : null,
+            lengthLabelAr: d['lengthMarker'] is Map ? (d['lengthMarker'] as Map)['labelAr'] as String? : null,
+            lengthLabelEn: d['lengthMarker'] is Map ? (d['lengthMarker'] as Map)['labelEn'] as String? : null,
           ),
     ];
   }

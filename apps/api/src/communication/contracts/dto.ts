@@ -660,31 +660,61 @@ export type MessageStatus = 'sent' | 'delivered' | 'read';
 export interface ReceiptView {
   viewerId: string;
   /**
-   * The conversation's countable readers -- live members who are neither
-   * silent nor observers -- or null when the conversation shows no receipts
-   * at all (PD-7 direct teacher<->parent).
+   * The conversation's countable SEATED readers -- live members who are neither
+   * silent nor observers -- or null when the conversation is not known.
    */
   countableIn(conversationId: string): ReadonlySet<string> | null;
+  /** Of those, the staff. Absent = none (older callers). */
+  staffIn?(conversationId: string): ReadonlySet<string>;
+  /**
+   * Staff who read without a seat (PD-8 standing) and left a receipt row. They
+   * count as readers, always on the staff side. Absent = none.
+   */
+  standingStaffIn?(conversationId: string): ReadonlySet<string>;
 }
 
+const RECEIPT_RANK: Record<string, number> = { sent: 0, delivered: 1, read: 2 };
+
 /**
- * The WhatsApp group rule over countable readers only: `read` when every one
- * of them read it, `delivered` when every one has it, otherwise `sent`. A
- * recipient who has since left, or who reads without a seat (PD-8 standing,
- * which never gets a receipt row), or who sits silent or as an observer,
- * neither counts nor blocks.
+ * The ticks over the readers who count. Chat basics (owner, 2026-12-18):
+ *   - the author is NOT staff: every non-staff reader counts on their own, and
+ *     the whole staff side counts as ONE reader, as far along as any staff
+ *     member got (any staff reading it is enough);
+ *   - the author IS staff and non-staff readers exist: only they count;
+ *   - otherwise every countable reader counts (the WhatsApp group rule).
+ * `read` when every counted reader read it, `delivered` when every one has it,
+ * otherwise `sent`. A recipient who has left, or sits silent or as an observer,
+ * neither counts nor blocks. Staff who read without a seat count once they have
+ * a receipt row.
  */
 export function messageStatus(
-  m: Pick<Message, 'authorId' | 'conversationId' | 'deletedForAll'> & { receipts?: MessageReceipt[] },
+  m: Pick<Message, 'authorId' | 'conversationId' | 'deletedForAll'> & { authorType?: string; receipts?: MessageReceipt[] },
   view: ReceiptView | undefined,
 ): MessageStatus | null {
   if (!view || m.deletedForAll || !m.authorId || !m.conversationId) return null;
   if (m.authorId !== view.viewerId) return null;
   const countable = view.countableIn(m.conversationId);
   if (!countable) return null;
-  const counted = (m.receipts ?? []).filter((r) => r.actorId !== m.authorId && countable.has(r.actorId));
-  if (counted.length > 0 && counted.every((r) => r.state === ReceiptState.READ)) return ReceiptState.READ;
-  if (counted.length > 0 && counted.every((r) => r.state !== ReceiptState.SENT)) return ReceiptState.DELIVERED;
+  const staff = view.staffIn?.(m.conversationId);
+  const standing = view.standingStaffIn?.(m.conversationId);
+  const isStaff = (id: string) => !!staff?.has(id) || !!standing?.has(id);
+  const eligible = (m.receipts ?? []).filter(
+    (r) => r.actorId !== m.authorId && (countable.has(r.actorId) || !!standing?.has(r.actorId)),
+  );
+  const states = (rows: MessageReceipt[]) => rows.map((r) => r.state);
+  const non = eligible.filter((r) => !isStaff(r.actorId));
+  const staffRows = eligible.filter((r) => isStaff(r.actorId));
+  let counted: string[];
+  if (m.authorType !== 'staff') {
+    counted = states(non);
+    if (staffRows.length > 0) {
+      counted.push(states(staffRows).reduce((a, b) => (RECEIPT_RANK[b] > RECEIPT_RANK[a] ? b : a)));
+    }
+  } else {
+    counted = states(non.length > 0 ? non : eligible);
+  }
+  if (counted.length > 0 && counted.every((s) => s === ReceiptState.READ)) return ReceiptState.READ;
+  if (counted.length > 0 && counted.every((s) => s !== ReceiptState.SENT)) return ReceiptState.DELIVERED;
   return ReceiptState.SENT;
 }
 

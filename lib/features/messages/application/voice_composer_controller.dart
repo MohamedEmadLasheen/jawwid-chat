@@ -21,6 +21,8 @@ class VoiceComposerState {
     this.amplitude = 0,
     this.draft,
     this.failure,
+    this.locked = false,
+    this.levels = const [],
   });
 
   final VoiceComposerStage stage;
@@ -35,6 +37,17 @@ class VoiceComposerState {
   /// Why the last attempt did not produce a recording. Cleared on the next try.
   final VoiceRecorderFailure? failure;
 
+  /// True once the user slid up: recording continues hands-free and the bar
+  /// (stop / delete) replaces the hold strip.
+  final bool locked;
+
+  /// The most recent input levels (0..1), oldest first, for the live waveform.
+  final List<double> levels;
+
+  /// Pressed and recording (or opening) while the finger is still down.
+  bool get isHolding =>
+      !locked && (stage == VoiceComposerStage.starting || stage == VoiceComposerStage.recording);
+
   bool get isRecording => stage == VoiceComposerStage.recording;
   bool get isBusy => stage == VoiceComposerStage.starting;
   bool get isReviewing => stage == VoiceComposerStage.review && draft != null;
@@ -48,6 +61,8 @@ class VoiceComposerState {
     double? amplitude,
     PendingVoiceNote? draft,
     VoiceRecorderFailure? failure,
+    bool? locked,
+    List<double>? levels,
     bool clearDraft = false,
     bool clearFailure = false,
   }) {
@@ -57,6 +72,8 @@ class VoiceComposerState {
       amplitude: amplitude ?? this.amplitude,
       draft: clearDraft ? null : (draft ?? this.draft),
       failure: clearFailure ? null : (failure ?? this.failure),
+      locked: locked ?? this.locked,
+      levels: levels ?? this.levels,
     );
   }
 }
@@ -87,6 +104,14 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
 
   static const _tick = Duration(milliseconds: 100);
 
+  /// Shorter than this is a mis-tap, not a message.
+  static const minimumDuration = Duration(seconds: 1);
+
+  static const _levelCount = 28;
+
+  /// Set when the finger came up before capture had opened.
+  bool _abortStart = false;
+
   late final VoiceRecorder _recorder;
 
   Timer? _ticker;
@@ -109,12 +134,14 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
   bool get _alive => ref.mounted;
 
   /// Begin recording, requesting permission if it is not already granted.
-  Future<void> start() async {
+  Future<void> start({bool locked = false}) async {
     // The double-start guard. Everything else here assumes it held.
     if (state.stage != VoiceComposerStage.idle) return;
+    _abortStart = false;
 
     state = state.copyWith(
       stage: VoiceComposerStage.starting,
+      locked: locked,
       elapsed: Duration.zero,
       amplitude: 0,
       clearFailure: true,
@@ -140,14 +167,35 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
       await _recorder.cancel();
       return;
     }
+    if (_abortStart) {
+      // The finger was lifted (or the OS took the gesture for its permission
+      // dialog) before capture opened: nothing was meant to be recorded.
+      _abortStart = false;
+      await _recorder.cancel();
+      state = const VoiceComposerState();
+      return;
+    }
 
     _startedAt = DateTime.now();
-    state = state.copyWith(stage: VoiceComposerStage.recording, elapsed: Duration.zero);
+    state = state.copyWith(
+      stage: VoiceComposerStage.recording,
+      elapsed: Duration.zero,
+      locked: locked,
+      levels: const [],
+    );
 
     _ticker = Timer.periodic(_tick, (_) => _onTick());
     _amplitude = _recorder.amplitude.listen(
       (level) {
-        if (_alive && state.isRecording) state = state.copyWith(amplitude: level);
+        if (_alive && state.isRecording) {
+          final levels = [...state.levels, level.clamp(0.0, 1.0)];
+          state = state.copyWith(
+            amplitude: level,
+            levels: levels.length > _levelCount
+                ? levels.sublist(levels.length - _levelCount)
+                : levels,
+          );
+        }
       },
       // A silent meter is a cosmetic loss; it must not take the recording down.
       onError: (Object _) {},
@@ -175,6 +223,10 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
     try {
       final audio = await _recorder.stop();
       if (!_alive) return;
+      if (audio.duration < minimumDuration) {
+        await _recorder.cancel();
+        return _fail(VoiceRecorderFailure.tooShort);
+      }
       state = state.copyWith(
         stage: VoiceComposerStage.review,
         elapsed: audio.duration,
@@ -196,10 +248,31 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
   /// Abandon the recording or the draft, deleting the file either way.
   Future<void> cancel() async {
     if (state.stage == VoiceComposerStage.idle) return;
+    if (state.stage == VoiceComposerStage.starting) {
+      // Capture is still opening; start() will notice and clean up itself.
+      _abortStart = true;
+      return;
+    }
     _teardownMeters();
     await _recorder.cancel();
     if (!_alive) return;
     state = const VoiceComposerState();
+  }
+
+  /// Slide-up: keep recording hands-free. Only meaningful while recording.
+  bool lock() {
+    if (!state.isRecording || state.locked) return false;
+    state = state.copyWith(locked: true);
+    return true;
+  }
+
+  /// Finger released on a hold-recording: stop and hand the note over for
+  /// sending at once. Null when it was too short (the failure is set) or there
+  /// was nothing to send.
+  Future<PendingVoiceNote?> releaseToSend() async {
+    if (!state.isRecording || state.locked) return null;
+    await stop();
+    return takeDraft();
   }
 
   /// Hand the reviewed draft to the caller and return to idle.

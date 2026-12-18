@@ -1,7 +1,7 @@
 import { localDate, localMinuteOfDay, wallClockToInstant } from '../platform/time-zone';
 
 /**
- * PD-79: when the author asked to respect quiet hours and the chosen instant falls inside them, the message waits
+ * PD-81: when the author asked to respect quiet hours and the chosen instant falls inside them, the message waits
  * until they end. The window is [start, end) in minutes since local midnight in `zone`; start > end wraps midnight
  * (22:00-08:00). An instant outside the window, or an empty window (start = end), is returned unchanged.
  */

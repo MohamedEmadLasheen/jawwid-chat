@@ -568,6 +568,7 @@ export function ChatComposer({
             autoStart={autoStartVoice}
             onAutoStarted={onVoiceAutoStarted}
             onSent={onVoiceSent}
+            onRecordingChange={isInternal ? undefined : typing.recording}
           />
         )}
         {length > MESSAGE_COUNTER_FROM && (
@@ -589,7 +590,7 @@ export function ChatComposer({
         >
           <Icon name={editing ? 'check' : 'send'} size={18} />
         </button>
-        {/* PD-79: "Send later" -- staff and teachers only; the server refuses everyone else. */}
+        {/* PD-81: "Send later" -- staff and teachers only; the server refuses everyone else. */}
         {!editing && (
           <ScheduleMenu
             conversationId={conversationId}

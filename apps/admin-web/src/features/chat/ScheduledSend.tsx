@@ -19,7 +19,7 @@ export interface ScheduleDraft {
 }
 
 /**
- * PD-79: the arrow beside Send. "Send later…" opens the date and time (Cairo time, stored as UTC by the server);
+ * PD-81: the arrow beside Send. "Send later…" opens the date and time (Cairo time, stored as UTC by the server);
  * "Scheduled messages" opens this chat's list. The server decides everything again at send time.
  */
 export function ScheduleMenu({

@@ -11,7 +11,20 @@ import '../../../shared/utils/text_direction.dart';
 /// A choice, not a command: the sheet decides *what was asked for* and the chat
 /// screen decides what to do about it. Keeping the two apart is what lets the
 /// sheet be tested without a controller, a repository or a network.
-enum MessageAction { reply, forward, select, star, pin, copy, open, info, report, deleteForMe, deleteForEveryone }
+enum MessageAction { reply, forward, select, star, pin, copy, edit, open, info, report, deleteForMe, deleteForEveryone }
+
+/// How long the author may still edit a text message (the server enforces the same window).
+const kEditWindow = Duration(minutes: 15);
+
+/// Whether [message] may be edited by the viewer now: own, published, plain text, within [kEditWindow].
+/// ADVISORY like every action here: the server decides and its refusal is presented.
+bool mayEditMessage(Message message, {DateTime? now}) {
+  if (!message.isMine || message.id == null || message.isDeleted || message.isSystem) return false;
+  if (message.kind != MessageKind.text || message.card != null || message.attachments.isNotEmpty) return false;
+  if (message.approvalState != ApprovalState.notRequired) return false;
+  if (message.body.trim().isEmpty) return false;
+  return (now ?? DateTime.now()).toUtc().difference(message.createdAt.toUtc()) < kEditWindow;
+}
 
 /// The reactions a parent can leave.
 ///
@@ -106,6 +119,7 @@ List<MessageAction> actionsFor(
   bool withMarks = false,
   bool withInfo = false,
   bool withReport = false,
+  DateTime? now,
 }) {
   final hasText = message.body.trim().isNotEmpty;
   final openable = message.attachments.any(
@@ -121,6 +135,7 @@ List<MessageAction> actionsFor(
     if (withMarks) MessageAction.star,
     if (withMarks && message.approvalState == ApprovalState.notRequired) MessageAction.pin,
     if (hasText) MessageAction.copy,
+    if (mayEditMessage(message, now: now)) MessageAction.edit,
     if (openable) MessageAction.open,
     // PD-37: who read it -- one's OWN published message only; the server
     // answers the author and refuses anyone else.
@@ -239,6 +254,7 @@ class _MessageActionsSheet extends StatelessWidget {
         MessageAction.star => message.isStarred ? Icons.star : Icons.star_border,
         MessageAction.pin => message.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
         MessageAction.copy => Icons.copy_outlined,
+        MessageAction.edit => Icons.edit_outlined,
         MessageAction.open => Icons.open_in_new,
         MessageAction.info => Icons.info_outline,
         MessageAction.report => Icons.flag_outlined,
@@ -253,6 +269,7 @@ class _MessageActionsSheet extends StatelessWidget {
         MessageAction.star => message.isStarred ? l10n.unstarAction : l10n.starAction,
         MessageAction.pin => message.isPinned ? l10n.unpinAction : l10n.pinAction,
         MessageAction.copy => l10n.copyAction,
+        MessageAction.edit => l10n.editMessageAction,
         MessageAction.open => l10n.openAction,
         MessageAction.info => l10n.messageInfoAction,
         MessageAction.report => l10n.reportAction,

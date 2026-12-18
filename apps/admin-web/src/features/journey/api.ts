@@ -105,7 +105,7 @@ export interface LessonNow {
   currentLessonId: string
   startsAt: string
   endsAt: string
-  status: 'upcoming' | 'held' | 'missed' | 'cancelled'
+  status: 'upcoming' | 'held' | 'missed' | 'cancelled' | 'merged'
 }
 
 export const journeyApi = {

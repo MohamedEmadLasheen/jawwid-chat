@@ -2,7 +2,7 @@ import { api } from '@/core/api/client'
 import { ApiError } from '@/core/api/errors'
 import type { SendMention, UploadedAttachment } from './chatApi'
 
-/** PD-79: "send later". One scheduled message of the signed-in person, as the server returns it. */
+/** PD-81: "send later". One scheduled message of the signed-in person, as the server returns it. */
 export interface ScheduledMessage {
   id: string
   conversationId: string

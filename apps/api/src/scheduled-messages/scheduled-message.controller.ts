@@ -7,7 +7,7 @@ import { RequiresLegal } from '../legal/requires-legal.decorator';
 import { ScheduledMessageService } from './scheduled-message.service';
 
 /**
- * PD-79: "send later". Staff and teachers only: the service refuses every other caller on every route, so a parent
+ * PD-81: "send later". Staff and teachers only: the service refuses every other caller on every route, so a parent
  * learns nothing of the feature (a refusal, not an empty list).
  */
 @Controller('scheduled-messages')

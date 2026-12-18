@@ -229,7 +229,7 @@ const DEPARTMENT_ROOM_SWEEP_MS = 5 * 60_000;
 const WHITEBOARD_SWEEP_MS = 60 * 60_000;
 /** A scheduled call rings within this of its start time. */
 const SCHEDULED_CALL_RING_MS = 15_000;
-/** PD-79: a scheduled message is sent within this of its time. */
+/** PD-81: a scheduled message is sent within this of its time. */
 const SCHEDULED_MESSAGE_SWEEP_MS = 15_000;
 
 /**
@@ -810,7 +810,7 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    // PD-79: a scheduled message is sent at its time, through the ordinary send path, as its author.
+    // PD-81: a scheduled message is sent at its time, through the ordinary send path, as its author.
     if (Date.now() >= nextScheduledMessageSweep) {
       try {
         await scheduledMessages.sendDue();

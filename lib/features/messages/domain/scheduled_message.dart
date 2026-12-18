@@ -1,4 +1,4 @@
-/// PD-79: one message its author holds for later ("Send later"). A draft the server keeps; it becomes a
+/// PD-81: one message its author holds for later ("Send later"). A draft the server keeps; it becomes a
 /// message only when the server sends it at its time, through the ordinary send path.
 enum ScheduledMessageStatus {
   pending,

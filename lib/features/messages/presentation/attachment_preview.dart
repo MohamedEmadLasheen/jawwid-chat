@@ -12,7 +12,7 @@ import '../../../shared/utils/text_direction.dart';
 class AttachmentDraft {
   const AttachmentDraft({required this.attachment, this.caption = '', this.sendLater = false});
 
-  /// PD-79: Send was held down -- the screen asks for a date and time instead of sending now.
+  /// PD-81: Send was held down -- the screen asks for a date and time instead of sending now.
   final bool sendLater;
 
   final PendingAttachment attachment;
@@ -132,7 +132,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
                     onLongPressHint: widget.canSendLater ? l10n.scheduleSendLater : null,
                     child: GestureDetector(
                       key: const ValueKey('attachment-send-later'),
-                      // PD-79: hold Send to send later (staff and teachers only).
+                      // PD-81: hold Send to send later (staff and teachers only).
                       onLongPress: widget.canSendLater
                           ? () => Navigator.of(context).pop(
                                 AttachmentDraft(

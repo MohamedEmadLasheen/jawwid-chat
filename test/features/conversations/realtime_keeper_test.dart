@@ -28,6 +28,10 @@ import 'package:jawwid_chat/features/conversations/application/realtime_keeper.d
 const _room = '22222222-2222-2222-2222-222222222222';
 
 class _Socket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final _frames = StreamController<RealtimeFrame>.broadcast();
   final _states = StreamController<RealtimeSocketState>.broadcast();
   final connects = <String>[];

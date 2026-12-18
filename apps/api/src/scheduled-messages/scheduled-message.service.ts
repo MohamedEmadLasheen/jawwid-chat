@@ -57,7 +57,7 @@ const notPending = () =>
   new CommError(CommErrorCode.SCHEDULED_MESSAGE_NOT_PENDING, 'this message is no longer waiting to be sent', 409);
 
 /**
- * PD-79: "send later" for staff and teachers.
+ * PD-81: "send later" for staff and teachers.
  *
  * A scheduled message is a DRAFT the server holds, never a message and never a grant. At its time the worker sends it
  * through MessageService.send as its author -- the one send path -- so membership, the contact-sharing filter,

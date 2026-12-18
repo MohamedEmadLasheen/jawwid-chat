@@ -1,5 +1,5 @@
 /**
- * PD-79: a scheduled message that must respect quiet hours waits for them to end. Fixed December dates: Cairo is UTC+2
+ * PD-81: a scheduled message that must respect quiet hours waits for them to end. Fixed December dates: Cairo is UTC+2
  * all of December (no daylight-saving change on any of these days).
  */
 import { afterQuietHours } from '../../../src/scheduled-messages/scheduled-message-time';

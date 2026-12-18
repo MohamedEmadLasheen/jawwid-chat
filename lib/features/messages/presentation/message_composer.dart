@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../design/tokens.dart';
@@ -13,6 +15,7 @@ import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/mention_repository.dart';
 import '../domain/mentions.dart';
+import 'voice_hold_button.dart';
 import 'voice_recorder_bar.dart';
 
 /// The message composer.
@@ -21,6 +24,14 @@ import 'voice_recorder_bar.dart';
 /// cannot be sent; a very long message is capped rather than silently truncated on the
 /// server; the field grows to a bounded number of lines; and the text direction follows the
 /// content, so an Arabic user typing an English word keeps a sane caret.
+/// The own message the composer is editing.
+class EditTarget {
+  const EditTarget({required this.messageId, required this.body});
+
+  final String messageId;
+  final String body;
+}
+
 class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
@@ -29,6 +40,9 @@ class MessageComposer extends StatefulWidget {
     this.onCancelReply,
     this.onAttach,
     this.onStartRecording,
+    this.onReleaseRecording,
+    this.onLockRecording,
+    this.onRecordingActivity,
     this.voice,
     this.conversationId = '',
     this.onStopRecording,
@@ -45,10 +59,19 @@ class MessageComposer extends StatefulWidget {
     this.onDraft,
     this.contentRefusal,
     this.onContentRefusalShown,
+    this.editing,
+    this.onSaveEdit,
+    this.onCancelEdit,
     this.onScheduleSend,
   });
 
-  /// PD-79 "Send later": a long-press on Send. Given the text and its picked mentions, the screen
+  /// Edit mode: the own message being changed. Its text fills the field, a banner says so, and send SAVES it
+  /// through [onSaveEdit] instead of posting a new message.
+  final EditTarget? editing;
+  final void Function(EditTarget target, String body)? onSaveEdit;
+  final VoidCallback? onCancelEdit;
+
+  /// PD-81 "Send later": a long-press on Send. Given the text and its picked mentions, the screen
   /// asks for a date and time and schedules it; true = scheduled (the field is cleared). Null for
   /// everyone but staff and teachers: no long-press, nothing offered (the server refuses a parent anyway).
   final Future<bool> Function(String body, List<MessageMention> mentions)? onScheduleSend;
@@ -87,6 +110,14 @@ class MessageComposer extends StatefulWidget {
   final VoidCallback? onCancelReply;
   final VoidCallback? onAttach;
   final VoidCallback? onStartRecording;
+
+  /// Finger lifted on a hold-recording: send it.
+  final VoidCallback? onReleaseRecording;
+  final VoidCallback? onLockRecording;
+
+  /// True while a recording is being captured, false otherwise — for the
+  /// "recording audio…" indicator the other side sees.
+  final ValueChanged<bool>? onRecordingActivity;
 
   /// Recording state, when the screen has wired voice notes up. Null leaves the
   /// composer exactly as it was.
@@ -170,6 +201,39 @@ class _MessageComposerState extends State<MessageComposer> {
       _restore(widget.initialDraft);
     }
     if (widget.contentRefusal != oldWidget.contentRefusal) _applyRefusal(widget.contentRefusal);
+    final editing = widget.editing;
+    if (editing?.messageId != oldWidget.editing?.messageId) {
+      // Entering edit mode loads the message's text; leaving it (saved or cancelled) empties the field.
+      // Neither is "typing": the words are put in place, not typed.
+      _restoring = true;
+      final text = editing?.body ?? '';
+      _picked.clear();
+      _reported = text;
+      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      _restoring = false;
+      if (editing != null) _focus.requestFocus();
+    }
+    _syncRecordingActivity(oldWidget);
+  }
+
+  // --- voice-note recorder wiring (hold hint, recording activity) ---
+
+  bool _holdHint = false;
+  Timer? _holdHintTimer;
+
+  void _showHoldHint() {
+    _holdHintTimer?.cancel();
+    setState(() => _holdHint = true);
+    _holdHintTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _holdHint = false);
+    });
+  }
+
+  /// Tells the screen when capture starts or stops, for "recording audio…".
+  void _syncRecordingActivity(MessageComposer old) {
+    final was = old.voice?.isRecording ?? false;
+    final now = widget.voice?.isRecording ?? false;
+    if (was != now) widget.onRecordingActivity?.call(now);
   }
 
   /// Puts a saved draft back, caret at the end, its mentions picked again.
@@ -192,6 +256,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _holdHintTimer?.cancel();
     _controller.removeListener(_onChanged);
     _controller.dispose();
     _focus.dispose();
@@ -207,10 +272,13 @@ class _MessageComposerState extends State<MessageComposer> {
       _reported = _controller.text;
       if (_reported.isNotEmpty) _edited = true;
       widget.onDraftChanged?.call(_reported);
-      widget.onDraft?.call(Draft(
-        _reported,
-        mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
-      ));
+      // An edit is not this chat's draft: the saved draft stays what it was.
+      if (widget.editing == null) {
+        widget.onDraft?.call(Draft(
+          _reported,
+          mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
+        ));
+      }
     }
     final source = widget.mentionCandidates;
     if (source == null) return;
@@ -255,6 +323,16 @@ class _MessageComposerState extends State<MessageComposer> {
     // even if the button somehow became enabled.
     if (body.isEmpty) return;
 
+    final editing = widget.editing;
+    if (editing != null) {
+      if (body == editing.body.trim()) {
+        widget.onCancelEdit?.call(); // nothing changed: leave edit mode
+      } else {
+        widget.onSaveEdit?.call(editing, body);
+      }
+      return;
+    }
+
     final withMentions = widget.onSendWithMentions;
     if (withMentions != null) {
       withMentions(body, spansFor(body, _picked));
@@ -267,7 +345,7 @@ class _MessageComposerState extends State<MessageComposer> {
     _focus.requestFocus();
   }
 
-  /// PD-79: hold Send to send later. The text stays in the field unless it was scheduled.
+  /// PD-81: hold Send to send later. The text stays in the field unless it was scheduled.
   Future<void> _scheduleSend() async {
     final schedule = widget.onScheduleSend;
     final body = _controller.text.trim();
@@ -298,6 +376,12 @@ class _MessageComposerState extends State<MessageComposer> {
         children: [
           if (widget.requiresApproval)
             _Notice(text: l10n.groupApprovalNotice, icon: Icons.verified_outlined),
+          if (_holdHint)
+            _Notice(
+              key: const ValueKey('voice-hold-hint'),
+              text: l10n.voiceHoldToRecord,
+              icon: Icons.mic_none,
+            ),
           if (failure != null)
             VoiceFailureNotice(
               failure: failure,
@@ -308,6 +392,8 @@ class _MessageComposerState extends State<MessageComposer> {
               options: _options!,
               onPick: _pick,
             ),
+          if (widget.editing != null)
+            _EditBanner(onCancel: widget.onCancelEdit),
           if (widget.replyingTo != null)
             _ReplyBanner(
               reply: widget.replyingTo!,
@@ -323,7 +409,7 @@ class _MessageComposerState extends State<MessageComposer> {
           // While a recording is live or under review it owns the input row.
           // Leaving the text field visible alongside it is how a user ends up
           // sending the wrong one.
-          if (voice != null && voice.isActive)
+          if (voice != null && voice.isActive && !voice.isHolding)
             VoiceRecorderBar(
               conversationId: widget.conversationId,
               state: voice,
@@ -346,7 +432,7 @@ class _MessageComposerState extends State<MessageComposer> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (widget.onAttach != null)
+                if (widget.onAttach != null && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     onPressed: widget.onAttach,
                     // A plus, not a paperclip. §7 asks for `[ + ]` and it is the
@@ -357,7 +443,10 @@ class _MessageComposerState extends State<MessageComposer> {
                     tooltip: l10n.composerAttach,
                   ),
                 Expanded(
-                  child: TextField(
+                  key: const ValueKey('composer-input'),
+                  child: (widget.voice?.isHolding ?? false)
+                      ? HoldRecordingStrip(state: widget.voice!)
+                      : TextField(
                     controller: _controller,
                     focusNode: _focus,
                     minLines: 1,
@@ -393,7 +482,7 @@ class _MessageComposerState extends State<MessageComposer> {
                           icon: const Icon(Icons.send),
                           tooltip: l10n.composerSend,
                         )
-                      // PD-79: a long-press opens "Send later". No tooltip here: its own long-press
+                      // PD-81: a long-press opens "Send later". No tooltip here: its own long-press
                       // popup would open over the sheet.
                       : Semantics(
                           label: l10n.composerSend,
@@ -409,10 +498,14 @@ class _MessageComposerState extends State<MessageComposer> {
                           ),
                         )
                 else if (widget.onStartRecording != null)
-                  IconButton(
-                    onPressed: widget.onStartRecording,
-                    icon: const Icon(Icons.mic),
-                    tooltip: l10n.composerRecord,
+                  HoldToRecordButton(
+                    key: const ValueKey('composer-mic'),
+                    voice: widget.voice ?? const VoiceComposerState(),
+                    onStart: widget.onStartRecording!,
+                    onRelease: widget.onReleaseRecording ?? () {},
+                    onCancel: widget.onCancelRecording ?? () {},
+                    onLock: widget.onLockRecording ?? () {},
+                    onTap: _showHoldHint,
                   ),
               ],
             ),
@@ -451,6 +544,42 @@ class _Notice extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Editing message" above the field, with a cancel; the field holds the text being changed.
+class _EditBanner extends StatelessWidget {
+  const _EditBanner({this.onCancel});
+
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('composer-edit-banner'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsetsDirectional.only(start: Spacing.spacing5, end: Spacing.spacing2),
+      child: Row(
+        children: [
+          Icon(Icons.edit_outlined, size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: Spacing.spacing3),
+          Expanded(
+            child: Text(
+              l10n.editingMessageBanner,
+              style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('composer-edit-cancel'),
+            onPressed: onCancel,
+            icon: const Icon(Icons.close),
+            tooltip: l10n.editingMessageCancel,
           ),
         ],
       ),

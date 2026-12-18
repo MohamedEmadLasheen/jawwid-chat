@@ -853,7 +853,7 @@ model ScheduledCall {
   @@schema("chat")
 }
 
-/// PD-79: a message held to be sent later by its author (staff or teacher). DDL: supabase/migrations/20261218400000_chat_scheduled_message.sql.
+/// PD-81: a message held to be sent later by its author (staff or teacher). DDL: supabase/migrations/20261220100000_chat_scheduled_message.sql.
 model ScheduledMessage {
   id                String    @id @default(uuid()) @db.Uuid
   organizationId    String    @map("organization_id") @db.Uuid
@@ -1524,6 +1524,10 @@ model Lesson {
   /// PD-31: the lesson that replaced this one, when it was moved.
   movedToLesson        Lesson?        @relation("LessonMove")
   remindersScheduledAt DateTime?      @map("reminders_scheduled_at") @db.Timestamptz
+  /// PD-79: how many package lessons this lesson is (2 once merged with the next). Written only with a lesson_length_change.
+  weight               Int            @default(1) @db.SmallInt
+  /// PD-79: the length in minutes before an extension; null when never extended.
+  originalMinutes      Int?           @map("original_minutes")
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -1533,6 +1537,8 @@ model Lesson {
   trialOutcome TrialOutcome?
   corrections  LessonCorrection[]
   countDecisions LessonCountDecision[]
+  lengthChanges  LessonLengthChange[] @relation("LengthChangeLesson")
+  mergedInto     LessonLengthChange[] @relation("LengthChangeMerged")
 
   @@map("lesson")
   @@schema("chat")
@@ -1627,6 +1633,52 @@ model LessonCountDecision {
   decidedAt      DateTime @default(now()) @map("decided_at") @db.Timestamptz
 
   @@map("lesson_count_decision")
+  @@schema("chat")
+}
+
+/// PD-79: a supervisor's merge or extension of one lesson. SQL owns the DDL and the guard; undone once.
+model LessonLengthChange {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  batchId            String    @map("batch_id") @db.Uuid
+  lessonId           String    @map("lesson_id") @db.Uuid
+  lesson             Lesson    @relation("LengthChangeLesson", fields: [lessonId], references: [id])
+  kind               String
+  scope              String?
+  mergedLessonId     String?   @map("merged_lesson_id") @db.Uuid
+  mergedLesson       Lesson?   @relation("LengthChangeMerged", fields: [mergedLessonId], references: [id])
+  oldEndsAt          DateTime  @map("old_ends_at") @db.Timestamptz
+  newEndsAt          DateTime  @map("new_ends_at") @db.Timestamptz
+  oldWeight          Int       @map("old_weight") @db.SmallInt
+  newWeight          Int       @map("new_weight") @db.SmallInt
+  oldOriginalMinutes Int?      @map("old_original_minutes")
+  reason             String?
+  changedBy          String    @map("changed_by") @db.Uuid
+  changedAt          DateTime  @default(now()) @map("changed_at") @db.Timestamptz
+  undoneBy           String?   @map("undone_by") @db.Uuid
+  undoneAt           DateTime? @map("undone_at") @db.Timestamptz
+  txid               BigInt    @default(dbgenerated("txid_current()"))
+  undoTxid           BigInt?   @map("undo_txid")
+
+  @@map("lesson_length_change")
+  @@schema("chat")
+}
+
+/// PD-79: "all remaining lessons" of a package keep their new length for the lessons the weekly job creates later.
+model LessonLengthRule {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  batchId        String    @unique @map("batch_id") @db.Uuid
+  learnerId      String    @map("learner_id") @db.Uuid
+  minutes        Int
+  lessonsLeft    Int       @map("lessons_left")
+  fromStartsAt   DateTime  @map("from_starts_at") @db.Timestamptz
+  changedBy      String    @map("changed_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+  endedReason    String?   @map("ended_reason")
+
+  @@map("lesson_length_rule")
   @@schema("chat")
 }
 

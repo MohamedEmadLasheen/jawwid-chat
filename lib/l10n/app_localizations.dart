@@ -421,6 +421,18 @@ abstract class L10n {
   /// **'This device cannot record voice messages.'**
   String get voiceUnsupported;
 
+  /// No description provided for @voiceHoldToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the microphone to record a voice message'**
+  String get voiceHoldToRecord;
+
+  /// No description provided for @voiceSlideToCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get voiceSlideToCancel;
+
   /// No description provided for @voiceTooShort.
   ///
   /// In en, this message translates to:
@@ -1692,6 +1704,24 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Sending…'**
   String get attachmentUploading;
+
+  /// The bar above the first unread message when a chat is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new message} other{{count} new messages}}'**
+  String unreadDividerLabel(int count);
+
+  /// A reply's quoted original no longer exists.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get replyOriginalDeleted;
+
+  /// Tooltip of the round button that returns to the newest message.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to the latest message'**
+  String get scrollToLatest;
 
   /// Stands in for a quoted message that has not been loaded yet.
   ///
@@ -8959,6 +8989,12 @@ abstract class L10n {
   /// **'This lesson was cancelled'**
   String get cardNowCancelled;
 
+  /// PD-79: footer of an old lesson card whose lesson a supervisor merged into the one before it.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged into the previous lesson'**
+  String get cardNowMerged;
+
   /// CHATSCHED-002: footer of an old lesson card whose lesson was missed (no one is named).
   ///
   /// In en, this message translates to:
@@ -9793,7 +9829,79 @@ abstract class L10n {
   /// **'Remove {name} from this group?'**
   String staffGroupRemoveConfirm(String name);
 
-  /// PD-79: the long-press on Send, and the title of its date and time sheet. Staff and teachers only.
+  /// No description provided for @chatTypingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTypingDirect;
+
+  /// No description provided for @chatRecordingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'recording audio…'**
+  String get chatRecordingDirect;
+
+  /// No description provided for @chatRecordingOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is recording audio…'**
+  String chatRecordingOne(String name);
+
+  /// No description provided for @chatRecordingMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}'**
+  String chatRecordingMany(int count);
+
+  /// No description provided for @presenceOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'online'**
+  String get presenceOnline;
+
+  /// No description provided for @presenceLastSeenToday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen today at {time}'**
+  String presenceLastSeenToday(String time);
+
+  /// No description provided for @presenceLastSeenYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen yesterday at {time}'**
+  String presenceLastSeenYesterday(String time);
+
+  /// No description provided for @presenceLastSeenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen {date}'**
+  String presenceLastSeenOn(String date);
+
+  /// No description provided for @editMessageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editMessageAction;
+
+  /// No description provided for @editingMessageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
+  String get editingMessageBanner;
+
+  /// No description provided for @editingMessageCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel editing'**
+  String get editingMessageCancel;
+
+  /// No description provided for @editMessageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the edit. The 15 minutes may have passed.'**
+  String get editMessageFailed;
+
+  /// PD-81: the long-press on Send, and the title of its date and time sheet. Staff and teachers only.
   ///
   /// In en, this message translates to:
   /// **'Send later'**
@@ -9805,7 +9913,7 @@ abstract class L10n {
   /// **'Hold Send to send later'**
   String get scheduleSendLaterHint;
 
-  /// PD-79: the zone the date and time are read in.
+  /// PD-81: the zone the date and time are read in.
   ///
   /// In en, this message translates to:
   /// **'Cairo time'**
@@ -9829,7 +9937,7 @@ abstract class L10n {
   /// **'Scheduled'**
   String get scheduleDone;
 
-  /// PD-79: this chat's list of messages held to be sent later.
+  /// PD-81: this chat's list of messages held to be sent later.
   ///
   /// In en, this message translates to:
   /// **'Scheduled messages'**

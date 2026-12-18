@@ -1,4 +1,4 @@
--- Rollback of 20261218400000_chat_scheduled_message. Run it only after the API of this change is rolled back.
+-- Rollback of 20261220100000_chat_scheduled_message. Run it only after the API of this change is rolled back.
 -- It drops every pending scheduled message: they are held drafts and are never sent after this.
 delete from chat.notification_template where key in ('scheduled_message_failed', 'inbox.scheduled_message_failed');
 delete from chat.notification_rule where key = 'scheduled_message_failed';

@@ -5,7 +5,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/scheduled_message.dart';
 
-/// PD-79: "Send later". Staff and teachers only -- the server refuses everyone else on every route, so a
+/// PD-81: "Send later". Staff and teachers only -- the server refuses everyone else on every route, so a
 /// build or a role without it simply never offers the control.
 abstract interface class ScheduledMessageRepository {
   bool get isAvailable;

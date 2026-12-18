@@ -17,6 +17,7 @@ const COPY = {
   held: { en: 'Held: {when}', ar: 'عُقدت: {when}' },
   cancelled: { en: 'This lesson was cancelled', ar: 'أُلغيت هذه الحصة' },
   missed: { en: 'This lesson did not take place', ar: 'لم تُعقد هذه الحصة' },
+  merged: { en: 'Merged into the previous lesson', ar: 'اندمجت مع الحصة السابقة' },
 }
 
 /** One read per conversation, shared by every card of it (the same query key). */
@@ -35,6 +36,7 @@ export function lessonNowText(now: LessonNow | undefined, shownStartsAt: string 
   const tx = (p: { en: string; ar: string }) => (locale === 'ar' ? p.ar : p.en)
   if (now.status === 'cancelled') return tx(COPY.cancelled)
   if (now.status === 'missed') return tx(COPY.missed)
+  if (now.status === 'merged') return tx(COPY.merged)
   if (shownStartsAt && new Date(shownStartsAt).getTime() === new Date(now.startsAt).getTime()) return null
   return tx(now.status === 'held' ? COPY.held : COPY.now).replace('{when}', whenIn(now.startsAt, ACADEMY_ZONE, locale))
 }

@@ -1,4 +1,4 @@
--- PD-79 (2026-12-18) -- "Send later": a staff member or teacher schedules a message in a chat.
+-- PD-81 (2026-12-18) -- "Send later": a staff member or teacher schedules a message in a chat.
 --
 -- A row is a DRAFT held for later, never a message. At its time the worker sends it through the ordinary
 -- MessageService.send, exactly as if the author had pressed Send at that moment, so every send rule
@@ -42,7 +42,7 @@ create table chat.scheduled_message (
 );
 
 comment on table chat.scheduled_message is
-  'PD-79: a message held to be sent later by its author (staff or teacher). Sent by the worker through MessageService.send at due_at; grants nothing.';
+  'PD-81: a message held to be sent later by its author (staff or teacher). Sent by the worker through MessageService.send at due_at; grants nothing.';
 
 create index scheduled_message_due_idx on chat.scheduled_message (due_at) where status in ('pending', 'sending');
 create index scheduled_message_author_idx on chat.scheduled_message (conversation_id, author_id, due_at);
