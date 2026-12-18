@@ -893,6 +893,34 @@ abstract interface class StoryRepository {
   Future<StoryCtaTap> tapCta(String storyId);
 }
 
+/// What a staff member decides about a held message (PD-79 Contact Shield).
+enum ShieldDecision {
+  release('release'),
+  reject('reject'),
+  rejectWarn('reject_warn');
+
+  const ShieldDecision(this.wire);
+  final String wire;
+}
+
+/// The outcome the server reports: `released`, `rejected` or `rejected_warned`.
+enum ShieldOutcome { released, rejected, rejectedWarned }
+
+/// Contact Shield staff actions. Kept apart from [MessageRepository] so a build or a test
+/// double that predates it keeps compiling. The server decides who may; this only sends.
+abstract interface class ShieldRepository {
+  /// `POST /conversations/:cid/messages/:mid/shield-decision`. First decision wins: a later one
+  /// is `409 COMM.SHIELD_DECIDED`, which the caller answers by reloading the thread.
+  Future<ShieldOutcome> decide({
+    required String conversationId,
+    required String messageId,
+    required ShieldDecision decision,
+  });
+
+  /// `PUT /conversations/:cid/lesson-link`. A null [url] returns the chat to the organization's link.
+  Future<void> setLessonLink({required String conversationId, required String? url});
+}
+
 abstract interface class GroupRepository {
   Future<StudentGroup> group(String conversationId);
 }

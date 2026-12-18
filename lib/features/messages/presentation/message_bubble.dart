@@ -18,6 +18,7 @@ import '../../lessons/presentation/lesson_card_view.dart';
 import '../../moderation/presentation/block_actions.dart';
 import '../../supervision/presentation/supervision_card_view.dart';
 import '../../trials/presentation/trial_card_view.dart';
+import 'shield_widgets.dart';
 import 'system_message_text.dart';
 import 'voice_message_player.dart';
 
@@ -119,7 +120,17 @@ class MessageBubble extends StatelessWidget {
 
     // A message awaiting approval is muted, never the outgoing colour (§2.6): its sender must
     // not read it as published.
-    final background = message.approvalState == ApprovalState.pending
+    // PD-79: a message the Shield holds is drawn as the sender's normal bubble (no "pending
+    // approval" look); its own line says it is being reviewed. Staff see the held one stressed.
+    final shield = message.shield;
+    // Only staff are sent a holdId, so its presence is the staff view (the server decides who may).
+    final staffHold = shield != null && shield.isHeld && shield.holdId != null && !mine;
+    final shieldRefused = shield != null && shield.isRefused;
+    final background = staffHold
+        ? tokens.colorStatusWarningBg
+        : shield != null
+            ? (mine ? tokens.colorMessageOutgoingBg : tokens.colorMessageIncomingBg)
+            : message.approvalState == ApprovalState.pending
         ? tokens.colorMessagePendingBg
         : mine
             ? tokens.colorMessageOutgoingBg
@@ -139,7 +150,7 @@ class MessageBubble extends StatelessWidget {
 
     // A withheld message is visually de-emphasised so its sender can see at a glance that
     // it has not reached anyone yet.
-    final withheld = message.approvalState.isWithheld;
+    final withheld = message.approvalState.isWithheld && shield == null;
 
     // A voice message carries exactly one audio attachment. Reading it here
     // rather than switching on `message.kind` means a malformed voice message
@@ -168,7 +179,7 @@ class MessageBubble extends StatelessWidget {
               MediaQuery.sizeOf(context).width * Sizes.maxBubbleWidthFraction,
         ),
         child: Opacity(
-          opacity: withheld ? 0.72 : 1,
+          opacity: withheld ? 0.72 : (shieldRefused ? 0.6 : 1),
           child: Column(
             crossAxisAlignment:
                 mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -276,6 +287,25 @@ class MessageBubble extends StatelessWidget {
                         ],
                       ),
                     ),
+                  if (staffHold)
+                    Padding(
+                      key: const ValueKey('shield-staff-label'),
+                      padding: const EdgeInsets.only(bottom: Spacing.spacing1),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.shield_outlined, size: 12, color: tokens.colorStatusWarningFg),
+                          const SizedBox(width: Spacing.spacing1),
+                          Text(
+                            l10n.shieldStaffHeldLabel,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: tokens.colorStatusWarningFg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (replyTo != null)
                     _QuotedMessage(reply: replyTo!, onTap: onTapReply),
                   if (message.isDeleted)
@@ -338,6 +368,10 @@ class MessageBubble extends StatelessWidget {
                         child: ContentText(
                           message.body,
                           highlight: highlight,
+                          marks: staffHold
+                              ? [for (final sp in shield.spans) (sp.start, sp.end)]
+                              : const [],
+                          strike: shieldRefused,
                           // PD-36: "@..." as chips; the viewer's own is drawn stronger.
                           chips: [
                             for (final m in message.mentions)
@@ -354,11 +388,22 @@ class MessageBubble extends StatelessWidget {
                       ),
                   ],
                   const SizedBox(height: Spacing.spacing1),
-                  _StatusLine(
-                    message: message,
-                    onRetry: onRetry,
-                    onDiscard: onDiscard,
-                  ),
+                  if (staffHold)
+                    ShieldDecisionBar(key: ValueKey('shield-bar-${message.id}'), message: message)
+                  else if (shield != null && mine)
+                    ShieldNoticeLine(
+                      shield: shield,
+                      stamp: RelativeTime.forBubble(
+                        message.createdAt,
+                        locale: Localizations.localeOf(context).toLanguageTag(),
+                      ),
+                    )
+                  else
+                    _StatusLine(
+                      message: message,
+                      onRetry: onRetry,
+                      onDiscard: onDiscard,
+                    ),
                 ], mentionsMe: message.mentionsMe && !message.isDeleted),
               ),
               if (message.reactions.isNotEmpty && !message.isDeleted)

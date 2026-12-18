@@ -62,6 +62,7 @@ import 'message_info_sheet.dart';
 import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
+import 'shield_widgets.dart';
 import 'swipe_to_reply.dart';
 import 'teacher_away_banner.dart';
 
@@ -1266,6 +1267,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             ),
           ?widget.banner,
           TeacherAwayBanner(conversationId: widget.conversationId),
+          // PD-79: the lesson link sits above the pinned messages; absent when the server sends none.
+          LessonLinkBar(link: widget.conversation?.lessonLink),
           PinnedBanner(
             conversationId: widget.conversationId,
             onJump: (messageId) => _jumpToMessage(messageId, state),
@@ -1632,6 +1635,15 @@ class _DaySeparator extends StatelessWidget {
 /// latter is offered under the SAME server answer that draws the call button --
 /// absent, not disabled, when the viewer may not start a call here (PD-7,
 /// non-members). The menu itself is absent when it would be empty.
+/// Staff (the Sales seat, which the super admin also uses). False when the session has no role yet.
+bool _viewerIsStaff(WidgetRef ref) {
+  try {
+    return ref.watch(currentRoleProvider) == UserRole.sales;
+  } on Object {
+    return false;
+  }
+}
+
 class _ChatMoreMenu extends ConsumerWidget {
   const _ChatMoreMenu({required this.conversation, this.onOpenTheme});
 
@@ -1643,7 +1655,10 @@ class _ChatMoreMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canSchedule = ref.watch(canCallProvider(conversation.id));
-    if (!canSchedule && onOpenTheme == null) return const SizedBox.shrink();
+    // PD-79: staff may set this chat's own lesson link (the server decides who really may).
+    final canSetLink = _viewerIsStaff(ref) &&
+        (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
+    if (!canSchedule && onOpenTheme == null && !canSetLink) return const SizedBox.shrink();
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -1652,6 +1667,7 @@ class _ChatMoreMenu extends ConsumerWidget {
         // the card was posted in this chat.
         if (choice == 'schedule') unawaited(scheduleFlow(context, ref, conversation: conversation));
         if (choice == 'theme') onOpenTheme?.call();
+        if (choice == 'lessonLink') unawaited(editLessonLink(context, ref, conversation));
       },
       itemBuilder: (context) => [
         if (onOpenTheme != null)
@@ -1661,6 +1677,15 @@ class _ChatMoreMenu extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.palette_outlined),
               title: Text(l10n.chatThemeAction),
+            ),
+          ),
+        if (canSetLink)
+          PopupMenuItem<String>(
+            value: 'lessonLink',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.link),
+              title: Text(l10n.lessonLinkOverrideAction),
             ),
           ),
         if (canSchedule)
