@@ -48,6 +48,7 @@ import { StaffAccountsModule } from '../../src/staff-accounts/staff-accounts.mod
 import { WhiteboardModule } from '../../src/whiteboards/whiteboard.module';
 import { BillingModule } from '../../src/billing/billing.module';
 import { ScheduledCallModule } from '../../src/scheduled-calls/scheduled-call.module';
+import { ScheduledMessageModule } from '../../src/scheduled-messages/scheduled-message.module';
 import { AccountDeletionModule } from '../../src/account-deletion/account-deletion.module';
 import { AccountAdminModule } from '../../src/account-admin/account-admin.module';
 import { LessonAudioModule } from '../../src/lesson-audio/lesson-audio.module';
@@ -229,7 +230,7 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [
       PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
-      WhiteboardModule, BillingModule, ScheduledCallModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
+      WhiteboardModule, BillingModule, ScheduledCallModule, ScheduledMessageModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
       ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule, MoneyInModule, MoneyOutModule, MonthResultModule, PayrollTabsModule,
     ],
   })

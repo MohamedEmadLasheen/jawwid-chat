@@ -215,22 +215,22 @@ describe('a send the rules no longer allow is not made, and the author is told',
   });
 
   it('a rule added to the send later (the content filter) applies at send time, because it is the same path', async () => {
-    // Allowed when scheduled: the draft is not a send. Refused when sent.
-    const row = await schedule(s.ownerId, { body: 'a pineapple', sendAt: inMinutes(1).toISOString() });
+    // Allowed when scheduled: the draft is not a send. Refused when sent (the filter holds for a teacher's text).
+    const row = await schedule(s.teacherId, { body: 'a pineapple', sendAt: inMinutes(1).toISOString() });
     await scheduled.sendDue(inMinutes(5));
     expect(await messagesIn(groupId)).toHaveLength(0);
     expect((await g.prisma.scheduledMessage.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('failed');
-    expect(await noticesTo(s.ownerId)).toHaveLength(1);
+    expect(await noticesTo(s.teacherId)).toHaveLength(1);
   });
 
   it('send now returns the refusal to the author and keeps the message waiting', async () => {
-    const row = await schedule(s.ownerId, { body: 'a pineapple' });
-    await expect(scheduled.sendNow(s.ownerId, row.id)).rejects.toBeDefined();
+    const row = await schedule(s.teacherId, { body: 'a pineapple' });
+    await expect(scheduled.sendNow(s.teacherId, row.id)).rejects.toBeDefined();
     expect(await g.prisma.scheduledMessage.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'pending', attempts: 0 });
-    expect(await noticesTo(s.ownerId)).toHaveLength(0);
+    expect(await noticesTo(s.teacherId)).toHaveLength(0);
     // The author fixes the text and sends.
-    await scheduled.edit(s.ownerId, row.id, { body: 'an apple' });
-    expect((await scheduled.sendNow(s.ownerId, row.id)).status).toBe('sent');
+    await scheduled.edit(s.teacherId, row.id, { body: 'an apple' });
+    expect((await scheduled.sendNow(s.teacherId, row.id)).status).toBe('sent');
   });
 });
 
