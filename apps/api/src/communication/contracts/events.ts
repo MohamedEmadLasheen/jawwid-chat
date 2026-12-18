@@ -330,6 +330,8 @@ export interface TypingPayload {
   conversationId: string;
   actorId: string;
   displayName: string;
+  /** Chat basics: 'typing' (absent = typing, for old clients) or 'recording' a voice note. */
+  activity?: 'typing' | 'recording';
 }
 
 export interface PresencePayload {

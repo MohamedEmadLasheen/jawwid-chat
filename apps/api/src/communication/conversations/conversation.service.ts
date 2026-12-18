@@ -295,6 +295,34 @@ export class ConversationService {
     return rows[0]?.hit === true;
   }
 
+  /**
+   * Chat basics: may this actor WRITE here -- the test for sending a "typing"
+   * or "recording" signal and for leaving a standing reader's receipt. A
+   * seated member who is not silent or an observer, or staff who may write by
+   * standing (the super admin, a manager, a backup); never in an archived
+   * conversation, and never someone who may not even read it. A lightweight
+   * mirror of what canSend decides for the SHAPE of the conversation: the
+   * server still decides every actual send.
+   */
+  async mayWriteHere(
+    actor: Actor,
+    conv: Conversation,
+    membership: Pick<ConversationMember, 'actorId' | 'actorKind' | 'memberRole' | 'isSilent' | 'leftAt'> | null,
+  ): Promise<boolean> {
+    if (!(await this.canReadResolved(actor, conv, membership)).allowed) return false;
+    if (conv.archivedAt) return false;
+    const seated = membership !== null && membership.leftAt === null;
+    if (seated && (membership.isSilent || membership.memberRole === 'observer')) return false;
+    if (actor.kind !== 'staff') return seated;
+    const kinds = (
+      await this.prisma.conversationMember.findMany({
+        where: { conversationId: conv.id, leftAt: null },
+        select: { actorKind: true },
+      })
+    ).map((m) => m.actorKind);
+    return this.authz.staffMayWrite(actor, conv, seated, new Date(), kinds);
+  }
+
   /** canRead with the staff-scope fact resolved: the one read check every path uses. */
   async canReadResolved(
     actor: Actor,

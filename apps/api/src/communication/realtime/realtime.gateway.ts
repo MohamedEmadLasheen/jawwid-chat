@@ -23,7 +23,7 @@ import {
 } from '../contracts/events';
 import { DeliveryAudience, RealtimePublisher } from './realtime.publisher';
 import { isCountableReader } from '../messages/receipt-view';
-import { TypingService } from './typing.service';
+import { parseActivity, TypingActivity, TypingService } from './typing.service';
 import { RevocationConfirmer } from './revocation-confirmer.service';
 import { realtimeMetrics } from '../../platform/realtime-metrics';
 import { PresenceService } from './presence.service';
@@ -876,18 +876,19 @@ export class RealtimeGateway
   }
 
   /**
-   * PD-37: "is typing" comes only from a SEATED member and reaches only seated
-   * members. Never stored, never sent to a PD-8 reader without a seat, never in
-   * a direct teacher<->parent conversation (PD-7).
+   * Chat basics (owner, 2026-12-18; overrides PD-37 / PD-7): "is typing" and
+   * "is recording" come from anyone who may WRITE in the conversation (a seated
+   * member, or staff with standing) and reach every socket that may READ it,
+   * each authorized at delivery (RT-009). Never stored.
    */
   @SubscribeMessage('typing.start')
   async typingStart(
     @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() body: { conversationId?: string },
+    @MessageBody() body: { conversationId?: string; activity?: unknown },
   ): Promise<{ ok: boolean }> {
     const conversationId = body?.conversationId;
     if (!conversationId || !isUuid(conversationId) || !client.actor) return { ok: false };
-    return this.startTyping(client.actor.actorId, () => this.currentActor(client), conversationId, client.id);
+    return this.startTyping(client.actor.actorId, () => this.currentActor(client), conversationId, parseActivity(body?.activity), client.id);
   }
 
   @SubscribeMessage('typing.stop')
@@ -907,11 +908,11 @@ export class RealtimeGateway
    * request's guard resolved moments ago (RT-009: as they are NOW), so it is
    * not resolved a second time.
    */
-  async typingFromHttp(actor: Actor, conversationId: string, typing: boolean): Promise<{ ok: boolean }> {
+  async typingFromHttp(actor: Actor, conversationId: string, typing: boolean, activity: TypingActivity = 'typing'): Promise<{ ok: boolean }> {
     if (!isUuid(conversationId)) return { ok: false };
     const resolve = async () => actor;
     return typing
-      ? this.startTyping(actor.actorId, resolve, conversationId)
+      ? this.startTyping(actor.actorId, resolve, conversationId, activity)
       : this.stopTyping(actor.actorId, resolve, conversationId);
   }
 
@@ -927,22 +928,22 @@ export class RealtimeGateway
     actorId: string,
     resolve: () => Promise<Actor | null>,
     conversationId: string,
+    activity: TypingActivity,
     exceptSocketId?: string,
   ): Promise<{ ok: boolean }> {
-    if (!(await this.typing.start(conversationId, actorId))) return { ok: true };
+    if (!(await this.typing.start(conversationId, actorId, activity))) return { ok: true };
     const actor = await resolve();
-    if (!actor || !(await this.seatedForTyping(actor, conversationId))) {
+    if (!actor || !(await this.mayWriteForTyping(actor, conversationId))) {
       // Refused: forget the key, so nothing a refused ping set can look typed.
       await this.typing.stop(conversationId, actorId);
       return { ok: false };
     }
-    // RT-009: authorized per recipient at delivery; PD-37: seated recipients only.
+    // RT-009: authorized per recipient at delivery -- every socket that may read it.
     await this.deliverToConversation(
       conversationId,
       CommEvent.TYPING_STARTED,
-      { conversationId, ...(await this.typingNames(actor, conversationId)) },
+      { conversationId, ...(await this.typingNames(actor, conversationId)), activity },
       exceptSocketId,
-      { countableOnly: true },
     );
     return { ok: true };
   }
@@ -966,30 +967,34 @@ export class RealtimeGateway
     conversationId: string,
     exceptSocketId?: string,
   ): Promise<{ ok: boolean }> {
-    if (!(await this.typing.stop(conversationId, actorId))) return { ok: true };
+    const ended = await this.typing.stopped(conversationId, actorId);
+    if (ended === null) return { ok: true };
     const actor = await resolve();
     if (!actor) return { ok: false };
     if (!(await this.authorize(actor, conversationId)).ok) return { ok: false };
     await this.deliverToConversation(
       conversationId,
       CommEvent.TYPING_STOPPED,
-      { conversationId, ...(await this.typingNames(actor, conversationId)) },
+      { conversationId, ...(await this.typingNames(actor, conversationId)), activity: ended },
       exceptSocketId,
-      { countableOnly: true },
     );
     return { ok: true };
   }
 
   /**
-   * PD-37: may this actor type here? They may read it, hold a countable seat
-   * (live, not silent, not observer), and it is not a direct teacher<->parent
-   * conversation (PD-7: "is typing" is a signal too).
+   * Chat basics: may this actor signal "typing" / "recording" here? They may
+   * write in the conversation: a seated member who is not silent or an
+   * observer, or staff who may write by standing (the super admin, a manager).
    */
-  private async seatedForTyping(actor: Actor, conversationId: string): Promise<boolean> {
-    if (!(await this.authorize(actor, conversationId)).ok) return false;
-    const membership = await this.conversations.membershipOf(conversationId, actor.actorId);
-    if (!membership || !isCountableReader(membership)) return false;
-    return !(await this.conversations.isDirectTeacherParent(conversationId));
+  private async mayWriteForTyping(actor: Actor, conversationId: string): Promise<boolean> {
+    try {
+      const conv = await this.conversations.requireConversation(conversationId);
+      if (actor.kind === ActorKind.CONTACT && !actor.canMessage) return false;
+      const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
+      return await this.conversations.mayWriteHere(actor, conv, membership);
+    } catch {
+      return false;
+    }
   }
 
   @SubscribeMessage('presence.heartbeat')
