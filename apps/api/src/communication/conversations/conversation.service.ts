@@ -313,6 +313,9 @@ export class ConversationService {
     if (conv.archivedAt) return false;
     const seated = membership !== null && membership.leftAt === null;
     if (seated && (membership.isSilent || membership.memberRole === 'observer')) return false;
+    // BR-1: a legacy direct teacher<->parent chat accepts nothing new, so nobody "is typing" into it.
+    // (Its ticks are no longer hidden: that is the owner's override of PD-7, for receipts only.)
+    if (conv.type === 'direct' && (await this.isDirectTeacherParent(conv.id))) return false;
     if (actor.kind !== 'staff') return seated;
     const kinds = (
       await this.prisma.conversationMember.findMany({

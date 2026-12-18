@@ -67,11 +67,11 @@ async function login(subject: string): Promise<string> {
   return ((await r.json()) as { accessToken: string }).accessToken;
 }
 
-async function ping(token: string, conversationId: string, typing: boolean) {
+async function ping(token: string, conversationId: string, typing: boolean, activity?: 'typing' | 'recording') {
   const r = await fetch(`${base}/conversations/${conversationId}/typing`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ typing }),
+    body: JSON.stringify({ typing, ...(activity ? { activity } : {}) }),
   });
   const json = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: { code?: string } };
   return { status: r.status, ok: json.ok, code: json.error?.code };
@@ -183,6 +183,25 @@ describe('PD-37: typing over real HTTP', () => {
     expect(await ping(parent, group.conversationId, false)).toMatchObject({ status: 201, ok: true });
     await sleep(300);
     expect(fromParent(CommEvent.TYPING_STOPPED)).toBe(1);
+  });
+
+  it('chat basics: "recording" is announced as such, and switching activity announces at once', async () => {
+    const { family, group, teacher } = groupFixture();
+    const inbox = await listener(await login(teacher.subject), group.conversationId);
+    const parent = await login(family.parent.subject);
+
+    expect(await ping(parent, group.conversationId, true, 'recording')).toMatchObject({ status: 201, ok: true });
+    expect(await ping(parent, group.conversationId, true)).toMatchObject({ status: 201, ok: true }); // back to typing
+    await sleep(300);
+    const activities = inbox
+      .filter((e) => e.event === CommEvent.TYPING_STARTED && e.payload.actorId === family.parent.id)
+      .map((e) => e.payload.activity);
+    expect(activities).toEqual(['recording', 'typing']);
+
+    expect(await ping(parent, group.conversationId, false)).toMatchObject({ status: 201, ok: true });
+    await sleep(300);
+    const stopped = inbox.filter((e) => e.event === CommEvent.TYPING_STOPPED && e.payload.actorId === family.parent.id);
+    expect(stopped.map((e) => e.payload.activity)).toEqual(['typing']);
   });
 
   it('past the typing_actor budget (40 in the window) the route answers 429', async () => {
