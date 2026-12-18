@@ -9804,6 +9804,78 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Remove {name} from this group?'**
   String staffGroupRemoveConfirm(String name);
+
+  /// No description provided for @chatTypingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTypingDirect;
+
+  /// No description provided for @chatRecordingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'recording audio…'**
+  String get chatRecordingDirect;
+
+  /// No description provided for @chatRecordingOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is recording audio…'**
+  String chatRecordingOne(String name);
+
+  /// No description provided for @chatRecordingMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}'**
+  String chatRecordingMany(int count);
+
+  /// No description provided for @presenceOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'online'**
+  String get presenceOnline;
+
+  /// No description provided for @presenceLastSeenToday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen today at {time}'**
+  String presenceLastSeenToday(String time);
+
+  /// No description provided for @presenceLastSeenYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen yesterday at {time}'**
+  String presenceLastSeenYesterday(String time);
+
+  /// No description provided for @presenceLastSeenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen {date}'**
+  String presenceLastSeenOn(String date);
+
+  /// No description provided for @editMessageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editMessageAction;
+
+  /// No description provided for @editingMessageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
+  String get editingMessageBanner;
+
+  /// No description provided for @editingMessageCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel editing'**
+  String get editingMessageCancel;
+
+  /// No description provided for @editMessageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the edit. The 15 minutes may have passed.'**
+  String get editMessageFailed;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

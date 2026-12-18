@@ -5817,4 +5817,60 @@ class L10nAr extends L10n {
   String staffGroupRemoveConfirm(String name) {
     return 'هل تريد إزالة $name من هذا الجروب؟';
   }
+
+  @override
+  String get chatTypingDirect => 'يكتب الآن…';
+
+  @override
+  String get chatRecordingDirect => 'يسجّل رسالة صوتية…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name: يسجّل رسالة صوتية…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخص يسجّلون رسائل صوتية…',
+      many: '$count شخصًا يسجّلون رسائل صوتية…',
+      few: '$count أشخاص يسجّلون رسائل صوتية…',
+      two: 'شخصان يسجّلان رسالة صوتية…',
+      one: 'شخص واحد يسجّل رسالة صوتية…',
+      zero: 'لا أحد يسجّل رسالة صوتية…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presenceOnline => 'متصل الآن';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'آخر ظهور اليوم الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'آخر ظهور أمس الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'آخر ظهور $date';
+  }
+
+  @override
+  String get editMessageAction => 'تعديل';
+
+  @override
+  String get editingMessageBanner => 'تعديل الرسالة';
+
+  @override
+  String get editingMessageCancel => 'إلغاء التعديل';
+
+  @override
+  String get editMessageFailed => 'تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة.';
 }

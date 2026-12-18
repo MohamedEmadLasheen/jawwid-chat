@@ -72,6 +72,10 @@ void main() {
 }
 
 class _Socket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final frames$ = StreamController<RealtimeFrame>.broadcast();
 
   @override

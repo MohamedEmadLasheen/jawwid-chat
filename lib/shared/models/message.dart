@@ -341,6 +341,8 @@ class Message {
     bool? isDeleted,
     bool? isStarred,
     bool? isPinned,
+    String? body,
+    DateTime? editedAt,
   }) {
     return Message(
       id: id ?? this.id,
@@ -353,7 +355,7 @@ class Message {
         authorVerified: authorVerified,
       authorRole: authorRole,
       kind: kind,
-      body: body,
+      body: body ?? this.body,
       attachments: attachments,
       replyTo: replyTo,
       replyToMessageId: replyToMessageId,
@@ -371,7 +373,7 @@ class Message {
       isForwarded: isForwarded,
       isSentBySupport: isSentBySupport,
       sentByName: sentByName,
-      editedAt: editedAt,
+      editedAt: editedAt ?? this.editedAt,
       isInternal: isInternal,
       mentions: mentions,
       mentionsMe: mentionsMe,

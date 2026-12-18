@@ -20,6 +20,10 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 
 /// The server side of the socket, as far as the coordinator can tell.
 class _Socket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final _frames = StreamController<RealtimeFrame>.broadcast();
   final _states = StreamController<RealtimeSocketState>.broadcast();
   final subscribed = <String>[];

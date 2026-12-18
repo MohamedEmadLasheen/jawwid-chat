@@ -29,6 +29,10 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 
 /// A seam that records what the client did to it.
 class SpySocket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   SpySocket(this.label);
 
   final String label;

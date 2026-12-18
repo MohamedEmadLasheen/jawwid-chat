@@ -339,6 +339,9 @@ class JawwidTokens extends ThemeExtension<JawwidTokens> {
 /// not app chrome -- and identical to Admin Web's preview (`apps/admin-web/src/features/
 /// stories/stories.css`) and the database's `story_background_check`, so what the publisher
 /// saw is what the reader gets. White text clears 3:1 (large text) on every background.
+/// The blue of the two ticks once everyone has read a message (WhatsApp's), whatever the brand colour is.
+const kReadTickColor = Color(0xFF34B7F1);
+
 abstract final class StoryPalette {
   static const backgrounds = <String, List<Color>>{
     'teal': [Color(0xFF0B4856), Color(0xFF0E5A6B), Color(0xFF1B7487)],

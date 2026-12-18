@@ -620,6 +620,19 @@ class FakeBackend {
     _updateMessage(conversationId, messageId, (m) => m.copyWith(isDeleted: true));
   }
 
+  /// The author's own text, within 15 minutes -- the server's rule, mirrored.
+  void editMessage(String conversationId, String messageId, String body) {
+    _maybeFail();
+    final message = (_messages[conversationId] ?? const <Message>[]).where((m) => m.id == messageId).firstOrNull;
+    if (message == null) {
+      throw const AppError(AppErrorKind.notFound, code: 'COMM.MESSAGE_NOT_FOUND');
+    }
+    if (!message.isMine) {
+      throw const AppError(AppErrorKind.forbidden, code: 'COMM.NOT_MESSAGE_AUTHOR');
+    }
+    _updateMessage(conversationId, messageId, (m) => m.copyWith(body: body, editedAt: DateTime.now()));
+  }
+
   void _updateMessage(
     String conversationId,
     String messageId,

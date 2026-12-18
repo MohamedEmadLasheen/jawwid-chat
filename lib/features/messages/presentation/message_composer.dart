@@ -24,6 +24,14 @@ import 'voice_recorder_bar.dart';
 /// cannot be sent; a very long message is capped rather than silently truncated on the
 /// server; the field grows to a bounded number of lines; and the text direction follows the
 /// content, so an Arabic user typing an English word keeps a sane caret.
+/// The own message the composer is editing.
+class EditTarget {
+  const EditTarget({required this.messageId, required this.body});
+
+  final String messageId;
+  final String body;
+}
+
 class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
@@ -51,7 +59,16 @@ class MessageComposer extends StatefulWidget {
     this.onDraft,
     this.contentRefusal,
     this.onContentRefusalShown,
+    this.editing,
+    this.onSaveEdit,
+    this.onCancelEdit,
   });
+
+  /// Edit mode: the own message being changed. Its text fills the field, a banner says so, and send SAVES it
+  /// through [onSaveEdit] instead of posting a new message.
+  final EditTarget? editing;
+  final void Function(EditTarget target, String body)? onSaveEdit;
+  final VoidCallback? onCancelEdit;
 
   /// LD-12 / MG-3: a text the server's content filter refused. Its words go back in the
   /// field -- unless the person has typed something else since -- with a notice that stays
@@ -178,6 +195,18 @@ class _MessageComposerState extends State<MessageComposer> {
       _restore(widget.initialDraft);
     }
     if (widget.contentRefusal != oldWidget.contentRefusal) _applyRefusal(widget.contentRefusal);
+    final editing = widget.editing;
+    if (editing?.messageId != oldWidget.editing?.messageId) {
+      // Entering edit mode loads the message's text; leaving it (saved or cancelled) empties the field.
+      // Neither is "typing": the words are put in place, not typed.
+      _restoring = true;
+      final text = editing?.body ?? '';
+      _picked.clear();
+      _reported = text;
+      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      _restoring = false;
+      if (editing != null) _focus.requestFocus();
+    }
     _syncRecordingActivity(oldWidget);
   }
 
@@ -237,10 +266,13 @@ class _MessageComposerState extends State<MessageComposer> {
       _reported = _controller.text;
       if (_reported.isNotEmpty) _edited = true;
       widget.onDraftChanged?.call(_reported);
-      widget.onDraft?.call(Draft(
-        _reported,
-        mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
-      ));
+      // An edit is not this chat's draft: the saved draft stays what it was.
+      if (widget.editing == null) {
+        widget.onDraft?.call(Draft(
+          _reported,
+          mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
+        ));
+      }
     }
     final source = widget.mentionCandidates;
     if (source == null) return;
@@ -284,6 +316,16 @@ class _MessageComposerState extends State<MessageComposer> {
     // Guard again at the call site: a whitespace-only message must never leave the device,
     // even if the button somehow became enabled.
     if (body.isEmpty) return;
+
+    final editing = widget.editing;
+    if (editing != null) {
+      if (body == editing.body.trim()) {
+        widget.onCancelEdit?.call(); // nothing changed: leave edit mode
+      } else {
+        widget.onSaveEdit?.call(editing, body);
+      }
+      return;
+    }
 
     final withMentions = widget.onSendWithMentions;
     if (withMentions != null) {
@@ -332,6 +374,8 @@ class _MessageComposerState extends State<MessageComposer> {
               options: _options!,
               onPick: _pick,
             ),
+          if (widget.editing != null)
+            _EditBanner(onCancel: widget.onCancelEdit),
           if (widget.replyingTo != null)
             _ReplyBanner(
               reply: widget.replyingTo!,
@@ -466,6 +510,42 @@ class _Notice extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Editing message" above the field, with a cancel; the field holds the text being changed.
+class _EditBanner extends StatelessWidget {
+  const _EditBanner({this.onCancel});
+
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('composer-edit-banner'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsetsDirectional.only(start: Spacing.spacing5, end: Spacing.spacing2),
+      child: Row(
+        children: [
+          Icon(Icons.edit_outlined, size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: Spacing.spacing3),
+          Expanded(
+            child: Text(
+              l10n.editingMessageBanner,
+              style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('composer-edit-cancel'),
+            onPressed: onCancel,
+            icon: const Icon(Icons.close),
+            tooltip: l10n.editingMessageCancel,
           ),
         ],
       ),
