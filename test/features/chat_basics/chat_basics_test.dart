@@ -118,6 +118,7 @@ class _FakeTyping implements TypingRepository {
 class _FakePresence implements PresenceRepository {
   _FakePresence(this.rows);
   final List<PresenceInfo> rows;
+  final asked = <String, List<String>>{};
   @override
   bool get isAvailable => true;
   @override
@@ -126,7 +127,15 @@ class _FakePresence implements PresenceRepository {
     List<String> teachers = const [],
     List<String> contacts = const [],
   }) async =>
-      rows;
+      _record(staff, teachers, contacts);
+
+  List<PresenceInfo> _record(List<String> staff, List<String> teachers, List<String> contacts) {
+    asked
+      ..['staff'] = staff
+      ..['teachers'] = teachers
+      ..['contacts'] = contacts;
+    return rows;
+  }
 }
 
 class _Groups implements GroupRepository {
@@ -296,6 +305,31 @@ void main() {
       expect(line(const PresenceInfo(actorId: 'a', online: false)), isNull, reason: 'hidden last seen says nothing');
       expect(line(null), isNull);
       expect(presenceLine(ar, const PresenceInfo(actorId: 'a', online: true), locale: 'ar', now: now), 'متصل الآن');
+    });
+  });
+
+  group('presence peers', () {
+    test('a staff author who is not a member is asked about too (the super admin case)', () async {
+      final backend = FakeBackend(role: UserRole.teacher);
+      final id = backend.listConversations().first.id;
+      final presence = _FakePresence(const []);
+      final container = ProviderContainer(overrides: [
+        messageRepositoryProvider.overrideWithValue(_BossRepo(backend)),
+        conversationRepositoryProvider.overrideWithValue(FakeConversationRepository(backend)),
+        groupRepositoryProvider.overrideWithValue(_Groups()),
+        presenceRepositoryProvider.overrideWithValue(presence),
+        viewerActorIdProvider.overrideWithValue(() => 'me-id'),
+      ]);
+      container.listen(messagesControllerProvider(id), (_, _) {});
+      container.listen(chatPeersProvider(id), (_, _) {});
+      await container.read(messagesControllerProvider(id).notifier).loadInitial();
+      final others = container.read(messagesControllerProvider(id)).log.messages.where((m) => !m.isMine && (m.authorId ?? '').isNotEmpty);
+      expect(others, isNotEmpty);
+      final peers = await container.read(chatPeersProvider(id).future);
+      expect(peers.map((p) => p.id), containsAll(['staff-1', 'boss-1']));
+      expect(presence.asked['staff'], containsAll(['staff-1', 'boss-1']));
+      container.dispose();
+      backend.dispose();
     });
   });
 
@@ -578,6 +612,29 @@ class _ReceiptsRepo extends FakeMessageRepository {
       hasMore: page.hasMore,
     );
   }
+}
+
+/// History with one message from a person who is not a member (the super admin, role unknown to the app).
+class _BossRepo extends FakeMessageRepository {
+  _BossRepo(super.backend);
+
+  @override
+  Future<Page<Message>> history(String conversationId, {String? beforeCursor, int limit = 30}) async => Page(
+        items: [
+          Message(
+            id: 'b1',
+            clientMessageId: 'cb1',
+            conversationId: conversationId,
+            sequence: 1,
+            authorId: 'boss-1',
+            authorName: 'Boss',
+            kind: MessageKind.text,
+            body: 'hi',
+            createdAt: DateTime.utc(2026, 12, 18),
+            deliveryState: DeliveryState.sent,
+          ),
+        ],
+      );
 }
 
 MessageRepository _httpMessages(ApiClient client) => HttpMessageRepository(client: client, viewerActorId: () => 'me');

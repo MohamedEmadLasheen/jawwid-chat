@@ -6,6 +6,8 @@ import '../../../app/providers.dart';
 import '../../../core/data/repositories.dart';
 import '../../../core/realtime/chat_signal.dart';
 import '../../../core/realtime/realtime_socket.dart';
+import '../../../shared/models/user_role.dart';
+import '../../messages/application/messages_controller.dart';
 import '../data/presence_repository.dart';
 
 /// The presence half of the session's one socket: sends `presence.heartbeat` every
@@ -90,12 +92,41 @@ class PresenceStore extends Notifier<Map<String, PresenceInfo>> {
 
 final presenceStoreProvider = NotifierProvider<PresenceStore, Map<String, PresenceInfo>>(PresenceStore.new);
 
-/// The other members of a chat (never this account), as the conversation's own member list says.
+/// The other people of a chat: its members, AND whoever authored a message there without being a member (a teacher
+/// cannot learn the super admin's id from the member list; the message author names it). Never this account.
 final chatPeersProvider = FutureProvider.autoDispose.family<List<GroupMember>, String>((ref, conversationId) async {
+  // Recomputed only when the SET of other authors changes, not on every message.
+  final authorKey = ref.watch(messagesControllerProvider(conversationId).select((s) {
+    final keys = <String>{
+      for (final m in s.log.messages)
+        if (!m.isMine && (m.authorId ?? '').isNotEmpty && !m.isSystem) '${m.authorId}|${m.authorRole.name}',
+    }.toList()
+      ..sort();
+    return keys.join(',');
+  }));
   try {
     final group = await ref.watch(groupRepositoryProvider).group(conversationId);
     final me = ref.read(viewerActorIdProvider)?.call();
-    final peers = [for (final m in group.members) if (m.id != me) m];
+    final peers = <GroupMember>[for (final m in group.members) if (m.id != me) m];
+    final known = {for (final p in peers) p.id};
+    for (final entry in authorKey.split(',')) {
+      if (entry.isEmpty) continue;
+      final parts = entry.split('|');
+      final id = parts[0];
+      if (id == me || !known.add(id)) continue;
+      final role = ParticipantRole.values.byName(parts[1]);
+      peers.add(GroupMember(
+        id: id,
+        displayName: '',
+        role: role,
+        // The wire's three kinds: a parent is a `contact`; staff and an unknown role (the super admin) ask as staff.
+        actorKind: switch (role) {
+          ParticipantRole.parent => 'contact',
+          ParticipantRole.teacher => 'teacher',
+          _ => 'staff',
+        },
+      ));
+    }
     // Hold the peers' presence in the store before the header asks for it.
     await ref.read(presenceStoreProvider.notifier).load(peers);
     return peers;
