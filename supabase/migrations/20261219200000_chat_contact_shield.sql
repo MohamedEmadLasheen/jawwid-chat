@@ -166,7 +166,9 @@ as $$
     ('whiteboard_asset', 'claim_token'), ('work_task', 'closed_by'), ('work_task', 'source_id'),
     ('work_task_event', 'actor_id'), ('work_task_event', 'from_assignee'), ('work_task_event', 'to_assignee'),
     ('work_task_package_episode', 'subscription_id'),
-    ('money_in_posting', 'ref_id'), ('org_setting', 'updated_by')
+    ('money_in_posting', 'ref_id'),
+    -- PD-79: a batch groups the rows of one length change; it names no account or person.
+    ('lesson_length_change', 'batch_id'), ('lesson_length_rule', 'batch_id'), ('org_setting', 'updated_by')
   ) v (child, col)
 $$;
 
