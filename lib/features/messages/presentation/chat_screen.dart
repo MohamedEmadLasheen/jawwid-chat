@@ -10,7 +10,6 @@ import '../../../core/data/repositories.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/media/media_picker.dart';
-import '../../../core/realtime/chat_signal.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
@@ -41,8 +40,10 @@ import '../../moderation/application/blocks_controller.dart';
 import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/block_actions.dart';
 import '../../moderation/presentation/report_sheet.dart';
+import '../../presence/application/presence.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
 import '../../trials/presentation/trial_report_sheet.dart';
+import '../application/chat_activity.dart';
 import '../application/drafts_controller.dart';
 import '../application/marks_providers.dart';
 import '../application/messages_controller.dart';
@@ -51,6 +52,7 @@ import '../data/draft_store.dart';
 import '../data/message_search_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
+import 'chat_status_line.dart';
 import 'chat_theme_sheet.dart';
 import 'chat_video_screen.dart';
 import 'forward_sheet.dart';
@@ -154,6 +156,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   ReplyPreview? _replyingTo;
 
+  /// Edit mode: the own message whose text is in the composer.
+  EditTarget? _editing;
+
   /// The message currently tinted after being jumped to, and the timer that
   /// clears it. §6 and §9 both ask for a highlight that is *temporary*: a
   /// permanent one becomes part of the message.
@@ -172,15 +177,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
   Timer? _highlightTimer;
 
-  // PD-37: who else is typing here. The server sends typing only between
-  // seated members; an indicator not renewed within [_typingShowFor] lapses,
-  // so a lost "stopped" cannot leave it up.
-  StreamSubscription<TypingSignal>? _typingSub;
-  // And what this person says: "typing" while the draft changes (HTTP).
+  // Who else is typing or recording here comes from [chatActivityProvider] (one source for the header, the chat list
+  // and this screen). And what this person says: "typing" while the draft changes (HTTP).
   TypingSender? _typingSender;
-  final Map<String, ({String name, DateTime until})> _typers = {};
-  Timer? _typersLapse;
-  static const _typingShowFor = Duration(seconds: 8);
 
   /// True when the user has scrolled away from the newest message. While true, arrivals must
   /// not auto-scroll (cross-platform §3).
@@ -217,7 +216,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
-    _typingSub = ref.read(chatTypingChannelProvider)?.signals.listen(_onTyping);
     final typingOut = ref.read(typingRepositoryProvider);
     if (typingOut.isAvailable && !widget.isReadOnly) {
       _typingSender = TypingSender(
@@ -235,7 +233,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final voice = voiceComposerProvider(widget.conversationId);
-        unawaited(ref.read(voice.notifier).start());
+        unawaited(ref.read(voice.notifier).start(locked: true));
       });
     }
   }
@@ -276,43 +274,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
   }
 
-  void _onTyping(TypingSignal signal) {
-    if (!mounted || signal.conversationId != widget.conversationId) return;
-    // Another device of this same account, typing: not "someone else".
-    if (signal.actorId == ref.read(viewerActorIdProvider)?.call()) return;
-    setState(() {
-      if (signal.typing) {
-        _typers[signal.actorId] = (name: signal.displayName, until: AppClock.now().add(_typingShowFor));
-      } else {
-        _typers.remove(signal.actorId);
-      }
-    });
-    _scheduleTypersLapse();
-  }
-
-  void _scheduleTypersLapse() {
-    _typersLapse?.cancel();
-    if (_typers.isEmpty) return;
-    final soonest = _typers.values.map((t) => t.until).reduce((a, b) => a.isBefore(b) ? a : b);
-    final wait = soonest.difference(AppClock.now());
-    _typersLapse = Timer(wait.isNegative ? Duration.zero : wait, () {
-      if (!mounted) return;
-      final now = AppClock.now();
-      setState(() => _typers.removeWhere((_, t) => !t.until.isAfter(now)));
-      _scheduleTypersLapse();
-    });
-  }
-
-  /// "Omar is typing…", "Omar and Noura are typing…", "3 people are typing…".
-  String _typingLine(L10n l10n) {
-    final names = _typers.values.map((t) => t.name).toList();
-    return switch (names.length) {
-      1 => l10n.typingOne(names[0]),
-      2 => l10n.typingTwo(names[0], names[1]),
-      _ => l10n.typingMany(names.length),
-    };
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in front: rebuild, so the newest message on screen is reported read.
@@ -323,10 +284,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _typingSender?.dispose();
-    // Not awaited: on a broadcast stream a cancel can wait for the stream to close.
-    final typingSub = _typingSub;
-    if (typingSub != null) unawaited(typingSub.cancel());
-    _typersLapse?.cancel();
     _highlightTimer?.cancel();
     _searchDebounce?.cancel();
     _searchText.dispose();
@@ -552,6 +509,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         await _guard(() => _mark(message, star: false));
       case MessageAction.copy:
         await _copy(message);
+      case MessageAction.edit:
+        final id = message.id;
+        if (id != null) setState(() => _editing = EditTarget(messageId: id, body: message.body));
       case MessageAction.open:
         _openFirstAttachment(message);
       case MessageAction.info:
@@ -1113,6 +1073,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         ref.read(messagesControllerProvider(widget.conversationId).notifier);
     final state = ref.watch(messagesControllerProvider(widget.conversationId));
 
+    // The line under the title: "typing…" / "recording audio…" while someone is, else online / last seen
+    // (direct chats), else the chat's own subtitle.
+    final isDirectChat = widget.conversation?.kind.isDirect ?? false;
+    final activity = summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[widget.conversationId])));
+    final presence = ref.watch(chatPresenceProvider((conversationId: widget.conversationId, direct: isDirectChat)));
+    final isActive = activity != null;
+    final headerLine = activity != null
+        ? activityLine(l10n, activity, direct: isDirectChat)
+        : presenceLine(l10n, presence,
+                locale: Localizations.localeOf(context).toLanguageTag(), now: AppClock.now()) ??
+            widget.subtitle;
+
     // PD-57: a block or an unblock made anywhere (the profile, a placeholder, Settings)
     // re-reads this thread, so the placeholders appear, or the history comes back, at once.
     ref.listen(blocksProvider, (previous, next) {
@@ -1210,15 +1182,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           ],
                         ],
                       ),
-                      if (widget.subtitle != null)
-                        ContentText(
-                          widget.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
-                              ?.copyWith(color: tokens.colorTextSecondary),
+                      if (headerLine != null)
+                        Semantics(
+                          liveRegion: true,
+                          child: ContentText(
+                            headerLine,
+                            key: const ValueKey('chat-header-status'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: isActive ? Theme.of(context).colorScheme.primary : tokens.colorTextSecondary,
+                                  fontStyle: isActive ? FontStyle.italic : null,
+                                ),
+                          ),
                         ),
                     ],
                   ),
@@ -1277,8 +1253,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               child: _body(state, controller, l10n),
             ),
           ),
-          // PD-37: who else is typing here, just above where this person types.
-          if (_typers.isNotEmpty) TypingRow(text: _typingLine(L10n.of(context))),
           // PD-30 (D-3): new lessons paused -- an informational strip above the composer,
           // never in its place. A teacher reads nothing financial.
           if (paymentLock != null)
@@ -1313,6 +1287,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             },
             replyingTo: _replyingTo,
             onCancelReply: () => setState(() => _replyingTo = null),
+            editing: _editing,
+            onCancelEdit: () => setState(() => _editing = null),
+            onSaveEdit: (target, body) {
+              final original = state.log.byServerId(target.messageId);
+              setState(() => _editing = null);
+              if (original != null) unawaited(_guard(() => controller.editMessage(original, body)));
+            },
             // PD-37: "typing…" (a read-only chat says nothing), and the unsent
             // text kept as this chat's draft.
             // Keyed by the account: a switch with this chat open starts an
@@ -1328,6 +1309,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             voice: voice,
             onStartRecording: voiceController.start,
             onStopRecording: voiceController.stop,
+            onLockRecording: voiceController.lock,
+            // Hold-release: stop and send in one go; too short sets a failure notice instead.
+            onRecordingActivity: (r) => unawaited(ref.read(typingRepositoryProvider).setRecording(widget.conversationId, r).catchError((Object _) {})),
+            onReleaseRecording: () async {
+              final draft = await voiceController.releaseToSend();
+              if (draft == null || !mounted) return;
+              controller.sendVoice(draft, replyTo: _replyingTo);
+              setState(() => _replyingTo = null);
+              if (_isAwayFromBottom) _jumpToNewest();
+            },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
             onSendRecording: () {

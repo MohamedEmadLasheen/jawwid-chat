@@ -33,18 +33,27 @@ export class PresenceController {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** `GET /presence?staff=<id,…>&teachers=<id,…>` -- up to 100 people. */
+  /**
+   * `GET /presence?staff=<id,…>&teachers=<id,…>&contacts=<id,…>` -- up to 100 people.
+   * `contacts` are people of any role the caller shares a live conversation with.
+   */
   @RateLimited(ActionScope.PRESENCE_READ)
   @Requires('chat.use')
   @Get('presence')
-  async read(@ActorId() actorId: string, @Query('staff') staff?: string, @Query('teachers') teachers?: string) {
+  async read(
+    @ActorId() actorId: string,
+    @Query('staff') staff?: string,
+    @Query('teachers') teachers?: string,
+    @Query('contacts') contacts?: string,
+  ) {
     const viewer = await this.conversations.requireActor(actorId);
     const staffIds = idList(staff);
     const teacherIds = idList(teachers);
-    if (staffIds.length + teacherIds.length > MAX_PEOPLE) {
+    const contactIds = idList(contacts);
+    if (staffIds.length + teacherIds.length + contactIds.length > MAX_PEOPLE) {
       throw new CommError(CommErrorCode.VALIDATION, `ask about at most ${MAX_PEOPLE} people at once`, 400);
     }
-    const grants = await this.policy.visibleTo(viewer, { staffIds, teacherIds });
+    const grants = await this.policy.visibleTo(viewer, { staffIds, teacherIds, contactIds });
     const snapshot = await this.presence.snapshot([...grants.keys()]);
     return {
       presence: [...grants].map(([id, grant]) => {

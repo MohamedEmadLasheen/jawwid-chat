@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Socket } from 'socket.io-client'
 import { useRealtime } from '@/core/realtime/RealtimeProvider'
-import { chatKeys } from './chatApi'
+import { chatApi, chatKeys } from './chatApi'
 import { journeyKeys } from '@/features/journey/api'
 
 /** Events that change a message the thread may be showing. */
@@ -31,6 +31,8 @@ const LIST_EVENTS = [
   'conversation.read',
 ] as const
 
+/** At most one delivery cursor per conversation in this window. */
+export const DELIVERED_THROTTLE_MS = 1_000
 const SUBSCRIBE_ACK_MS = 8_000
 const UNKNOWN_ACTOR_ATTEMPTS = 4
 const UNKNOWN_ACTOR_DELAY_MS = 250
@@ -118,13 +120,33 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
       refreshList()
     }
 
-    // PD-37: this browser has the message -- the author's ticks go grey ✓✓
-    // once every seated member's device does. A cursor, never a list of ids;
-    // the server moves only this viewer's own receipts, forward only.
+    // This browser has the message -- the author's ticks go to two grey. A
+    // cursor over HTTP (the authorized route), never a list of ids; the server
+    // moves only this viewer's own receipt, forward only. It runs for every
+    // conversation the viewer may read, open or not, throttled per conversation
+    // so a burst becomes one call carrying the newest seq.
     // One listener per event, so this one also does what onMessage does.
+    const pending = new Map<string, string>()
+    const lastSent = new Map<string, number>()
+    const timers = new Map<string, ReturnType<typeof setTimeout>>()
+    const flush = (id: string) => {
+      timers.delete(id)
+      const seq = pending.get(id)
+      pending.delete(id)
+      if (!seq) return
+      lastSent.set(id, Date.now())
+      void chatApi.markDelivered(id, seq).catch(() => undefined)
+    }
     const onCreated = (payload: { conversationId?: unknown; seq?: unknown } | undefined) => {
       if (typeof payload?.conversationId === 'string' && typeof payload.seq === 'string') {
-        socket.emit('message.delivered', { conversationId: payload.conversationId, upToSeq: payload.seq })
+        const id = payload.conversationId
+        const prev = pending.get(id)
+        if (!prev || BigInt(payload.seq) > BigInt(prev)) pending.set(id, payload.seq)
+        if (!timers.has(id)) {
+          const wait = Math.max(0, DELIVERED_THROTTLE_MS - (Date.now() - (lastSent.get(id) ?? 0)))
+          if (wait === 0) flush(id)
+          else timers.set(id, setTimeout(() => flush(id), wait))
+        }
       }
       onMessage(payload)
     }
@@ -147,6 +169,7 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
     socket.on('lesson.changed', onLesson)
     return () => {
       clearTimeout(listTimer)
+      for (const t of timers.values()) clearTimeout(t)
       for (const event of MESSAGE_EVENTS) socket.off(event, onMessage)
       for (const event of LIST_EVENTS) socket.off(event, onList)
       socket.off('message.created', onCreated)

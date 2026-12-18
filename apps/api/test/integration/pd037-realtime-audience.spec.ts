@@ -2,9 +2,11 @@
  * PD-37 P1a-1 over real Socket.IO clients: typing and ticks reach only the
  * people they are for, and RT-009 still decides who may have them at all.
  *
- *   - "is typing" comes only from a SEATED member (live, not silent, not
- *     observer) and reaches only seated members -- never the manager who reads
- *     the group through PD-8 standing without a seat.
+ *   - Chat basics (owner, 2026-12-18; replaces PD-37's seated-only rule):
+ *     "is typing" / "is recording" comes from anyone who may WRITE (a seated
+ *     member who is not silent or an observer, or staff with standing such as
+ *     the manager) and reaches every socket that may READ, each re-authorized
+ *     at delivery -- never the typist's own socket.
  *   - `message.status` (an audience of one) reaches its author only, and not
  *     even them once they have lost access.
  *
@@ -67,7 +69,11 @@ const identity = new PrismaIdentityService(prisma);
 const audit = new PrismaAuditService();
 
 // Typing's Redis debounce is TypingService's own concern; here every ping is new.
-const typing = { start: async () => true, stop: async () => true } as unknown as TypingService;
+const typing = {
+  start: async () => true,
+  stop: async () => true,
+  stopped: async () => 'typing',
+} as unknown as TypingService;
 const presence = {
   online: async () => undefined,
   offline: async () => undefined,
@@ -219,31 +225,37 @@ afterAll(async () => {
 
 const fromParent = (p: Record<string, unknown>) => p.actorId === ids.parent;
 
-describe('PD-37: typing is between seated members only', () => {
-  it("a parent's typing reaches the seated members and never the manager reading with standing", async () => {
+describe('chat basics: typing reaches every reader, from every writer', () => {
+  it("a parent's typing reaches the seated members AND the manager reading with standing", async () => {
     const [parent, parent2, teacher, staff, manager] = await Promise.all([
       as('parent'), as('parent2'), as('teacher'), as('staff'), as('manager'),
     ]);
     expect((await parent.emitAck('typing.start', { conversationId: groupId })).ok).toBe(true);
-    for (const c of [parent2, teacher, staff]) await c.waitFor(CommEvent.TYPING_STARTED, fromParent);
+    for (const c of [parent2, teacher, staff, manager]) await c.waitFor(CommEvent.TYPING_STARTED, fromParent);
     await sleep(GRACE_MS);
-    expect(manager.got(CommEvent.TYPING_STARTED)).toBe(false);
     expect(parent.got(CommEvent.TYPING_STARTED)).toBe(false); // never echoed to the typist
 
     expect((await parent.emitAck('typing.stop', { conversationId: groupId })).ok).toBe(true);
-    await parent2.waitFor(CommEvent.TYPING_STOPPED, fromParent);
-    await sleep(GRACE_MS);
-    expect(manager.got(CommEvent.TYPING_STOPPED)).toBe(false);
+    for (const c of [parent2, manager]) await c.waitFor(CommEvent.TYPING_STOPPED, fromParent);
   });
 
-  it('the manager, reading without a seat, cannot type into the group', async () => {
+  it('the manager, reading with standing and no seat, can type into the group, and everyone sees it', async () => {
     const [parent2, manager] = await Promise.all([as('parent2'), as('manager')]);
-    expect((await manager.emitAck('typing.start', { conversationId: groupId })).ok).toBe(false);
-    await sleep(GRACE_MS);
-    expect(parent2.got(CommEvent.TYPING_STARTED)).toBe(false);
+    expect((await manager.emitAck('typing.start', { conversationId: groupId })).ok).toBe(true);
+    await parent2.waitFor(CommEvent.TYPING_STARTED, (p) => p.actorId === ids.manager);
+    expect(manager.got(CommEvent.TYPING_STARTED)).toBe(false);
   });
 
-  it('a silent member neither types nor sees typing', async () => {
+  it('"recording" travels as activity: recording from the socket, typing when the frame says nothing', async () => {
+    const [parent, teacher] = await Promise.all([as('parent'), as('teacher')]);
+    expect((await parent.emitAck('typing.start', { conversationId: groupId, activity: 'recording' })).ok).toBe(true);
+    await teacher.waitFor(CommEvent.TYPING_STARTED, (p) => fromParent(p) && p.activity === 'recording');
+    // A frame with no activity is plain typing, and the change is announced at once.
+    expect((await parent.emitAck('typing.start', { conversationId: groupId })).ok).toBe(true);
+    await teacher.waitFor(CommEvent.TYPING_STARTED, (p) => fromParent(p) && p.activity === 'typing');
+  });
+
+  it('a silent member cannot type, but still sees typing (it may read)', async () => {
     await prisma.$executeRawUnsafe(
       `update chat.conversation_member set is_silent = true
         where conversation_id = '${groupId}'::uuid and actor_id = '${ids.parent2}'::uuid and left_at is null`,
@@ -252,8 +264,7 @@ describe('PD-37: typing is between seated members only', () => {
     expect((await parent2.emitAck('typing.start', { conversationId: groupId })).ok).toBe(false);
     expect((await parent.emitAck('typing.start', { conversationId: groupId })).ok).toBe(true);
     await teacher.waitFor(CommEvent.TYPING_STARTED, fromParent);
-    await sleep(GRACE_MS);
-    expect(parent2.got(CommEvent.TYPING_STARTED)).toBe(false);
+    await parent2.waitFor(CommEvent.TYPING_STARTED, fromParent);
     expect(parent.got(CommEvent.TYPING_STARTED)).toBe(false);
   });
 });
@@ -394,13 +405,12 @@ describe('PD-37: typing over HTTP follows exactly the socket rules', () => {
   // As the route's guard hands it over: resolved for this request.
   const actor = (who: 'parent' | 'parent2' | 'teacher') => conversations.requireActor(ids[who]);
 
-  it("a seated parent's HTTP typing reaches seated members, never the manager reading with standing", async () => {
+  it("a seated parent's HTTP typing reaches the seated members and the manager reading with standing", async () => {
     const [teacher, staff, manager] = await Promise.all([as('teacher'), as('staff'), as('manager')]);
     expect(await gateway.typingFromHttp(await actor('parent'), groupId, true)).toEqual({ ok: true });
     await teacher.waitFor(CommEvent.TYPING_STARTED, fromParent);
     await staff.waitFor(CommEvent.TYPING_STARTED, fromParent);
-    await sleep(GRACE_MS);
-    expect(manager.got(CommEvent.TYPING_STARTED)).toBe(false);
+    await manager.waitFor(CommEvent.TYPING_STARTED, fromParent);
 
     expect(await gateway.typingFromHttp(await actor('parent'), groupId, false)).toEqual({ ok: true });
     await teacher.waitFor(CommEvent.TYPING_STOPPED, fromParent);
@@ -430,7 +440,13 @@ describe('PD-37: typing over HTTP follows exactly the socket rules', () => {
     expect(teacher.got(CommEvent.TYPING_STARTED, (p) => p.actorId === ids.parent2)).toBe(false);
   });
 
-  it('PD-7: a direct teacher<->parent conversation carries no typing', async () => {
+  it('HTTP recording carries its activity', async () => {
+    const teacher = await as('teacher');
+    expect(await gateway.typingFromHttp(await actor('parent'), groupId, true, 'recording')).toEqual({ ok: true });
+    await teacher.waitFor(CommEvent.TYPING_STARTED, (p) => fromParent(p) && p.activity === 'recording');
+  });
+
+  it('a legacy direct teacher<->parent conversation still accepts no typing (nobody may write there)', async () => {
     const directId = await legacyTeacherParentDirect(prisma, ids.teacher, ids.parent, ids.family);
     expect(await gateway.typingFromHttp(await actor('teacher'), directId, true)).toEqual({ ok: false });
     expect(await gateway.typingFromHttp(await actor('parent'), directId, true)).toEqual({ ok: false });

@@ -18,6 +18,7 @@ import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
 import '../features/lessons/presentation/teacher_schedule_screen.dart';
 import '../features/materials/presentation/child_materials_screen.dart';
+import '../features/messages/application/chat_activity.dart';
 import '../features/messages/presentation/chat_screen_route.dart';
 import '../features/messages/presentation/conversation_media_screen.dart';
 import '../features/messages/presentation/starred_messages_screen.dart';
@@ -25,6 +26,7 @@ import '../features/moderation/presentation/blocked_people_screen.dart';
 import '../features/moderation/presentation/my_reports_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
+import '../features/presence/application/presence.dart';
 import '../features/profile/presentation/my_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/sales_payments/presentation/family_billing_screen.dart';
@@ -616,6 +618,9 @@ class _RoleShell extends ConsumerWidget {
     // Live chat for as long as a signed-in shell is on screen: the list and
     // open threads follow the server without a pull-to-refresh.
     ref.watch(chatRealtimeProvider);
+    // Chat basics: the heartbeat that keeps this account "online", and the typing/recording state the chat list shows.
+    ref.watch(presenceChannelProvider);
+    ref.watch(chatActivityProvider.select((_) => null));
     // ... and comes back after the API restarts (PARENT-015).
     ref.watch(realtimeKeeperProvider);
 

@@ -704,16 +704,19 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
     expect(await unread(groupId)).toBe(1);
   });
 
-  it('it changes nothing for members or for the ticks authors see: no receipt rows for her, and the primary\'s own count is the receipt-based one', async () => {
+  it('it changes nothing for members\' counts: her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics), and the primary\'s own count is the receipt-based one', async () => {
     await startSub();
     const q = await send(ids.parent, 'a question');
-    expect(await prisma.messageReceipt.count({ where: { actorId: ids.sub } })).toBe(0);
     // the primary (a member) keeps the receipt count, unaffected by the substitute reading
     const before = (await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0;
     expect(before).toBeGreaterThan(0);
     await messages.markReadUpTo(groupId, ids.sub, String(q.seq));
     expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(before);
-    expect(await prisma.messageReceipt.count({ where: { actorId: ids.sub } })).toBe(0);
+    // Chat basics (owner, 2026-12-18): staff reading by standing leave a receipt so the author's ticks move --
+    // a read one, never one that could count as unread.
+    const rows = await prisma.messageReceipt.findMany({ where: { actorId: ids.sub } });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.state === 'read')).toBe(true);
   });
 
   it('only held chats: a supervisor with no handover, a chat of another supervisor, and an ended handover all count nothing through this path', async () => {
@@ -776,7 +779,7 @@ describe('held-chat unread: only conversation messages, never what a block hides
     }
   });
 
-  it('the operations manager: zero at the handover, rises with a new message, clears when he reads that chat, no receipts, and nothing for a supervisor with no handover', async () => {
+  it('the operations manager: zero at the handover, rises with a new message, clears when he reads that chat, no unread-able receipts, and nothing for a supervisor with no handover', async () => {
     const direct = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
     await send(ids.parent, 'history before the handover');
     await messages.send({ conversationId: direct, senderId: ids.parent, body: 'private history' });
@@ -813,7 +816,8 @@ describe('held-chat unread: only conversation messages, never what a block hides
     // still nothing for the uncovered supervisor, and no receipt rows, and members keep the receipt count
     await messages.send({ conversationId: group3, senderId: par3, body: 'and another' });
     expect(await unread(group3, ids.manager)).toBe(0);
-    expect(await prisma.messageReceipt.count({ where: { actorId: { in: [ids.manager, ids.sa, ids.sub] } } })).toBe(0);
+    // (chat basics: their reads leave read-state receipts for the authors' ticks; none can count as unread)
+    expect(await prisma.messageReceipt.count({ where: { actorId: { in: [ids.manager, ids.sa, ids.sub] }, state: { not: 'read' } } })).toBe(0);
     expect(await unread(groupId, ids.staff)).toBeGreaterThan(0);
     // the handover ends: the count disappears with it
     const live = (await handovers.list(ids.manager))[0]!;

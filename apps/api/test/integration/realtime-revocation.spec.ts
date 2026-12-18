@@ -110,6 +110,7 @@ interface Node {
 const typing = {
   start: async () => true,
   stop: async () => true,
+  stopped: async () => 'typing', // chat basics: the stop also says which activity ended
 } as unknown as TypingService;
 const presence = {
   online: async () => undefined,
