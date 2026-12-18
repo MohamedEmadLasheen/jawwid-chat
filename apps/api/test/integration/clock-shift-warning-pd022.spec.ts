@@ -106,7 +106,8 @@ describe('PD-22 daylight-saving warning', () => {
     await g.prisma.$executeRawUnsafe(`update chat.family set language = 'en' where id = $1::uuid`, s.familyId);
     await scheduling.scheduleClockShiftWarnings(NOW);
     expect(await notifications.dispatchDue(new Date('2026-10-27T15:00:01Z'))).toBe(1);
-    expect(bodies).toEqual(['Jawwid|The clocks are changing: from Friday 30 October, the lesson starts at 18:00 your time.']);
+    // Every non-call push is Arabic with its details (owner, 2026-12-17); 12-hour clock, Western digits, the parent's own zone.
+    expect(bodies).toEqual(['جَوِّد|يتغيّر توقيت الساعة: من الجمعة 30 أكتوبر تبدأ الحصة الساعة 6:00 م بتوقيتك']);
     expect(bodies[0]).not.toMatch(/learner_l|parent_p|teacher_c/);
 
     const ar = await g.templates.render('lesson_clock_shift', 'ar', { day: 'الجمعة ٣٠ أكتوبر', time: '٦:٠٠ م' });

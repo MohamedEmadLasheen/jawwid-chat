@@ -176,9 +176,9 @@ describe('1. reminders become Center entries, keyed like their deliveries', () =
     // Shown at its moment, not when it was planned.
     expect(parentItem.visibleAt.getTime()).toBeGreaterThan(Date.now());
     expect((await g.inbox.list(await actor(s.parentId), {})).entries).toEqual([]);
-    // The lock screen keeps the generic template; the name is the Center's.
+    // Details are ON by default (owner, 2026-12-17): someone who never chose gets the named text.
     const parentPush = deliveries.find((d) => d.recipientId === s.parentId)!;
-    expect(parentPush.templateKey).toBe('lesson_reminder_soon');
+    expect(parentPush.templateKey).toBe('lesson_reminder_soon_named');
   });
 
   it('a delivery the old code already scheduled converges: no second push, and it is linked to the entry', async () => {
@@ -557,11 +557,13 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
     expect(pending[0]!.variables).toMatchObject({ count: 2 });
   });
 
-  it('names on the lock screen only for someone who turned them on', async () => {
-    await g.inbox.setSettings(await actor(s.parentId), { showPreviews: true });
+  it('names on the lock screen by default; an explicit off is kept (owner, 2026-12-17)', async () => {
+    // Never chose -> the academy default, which is ON.
     const itemId = await lessonReminder(s.parentId);
     const [push] = await g.prisma.notification.findMany({ where: { itemId: itemId! } });
     expect(push.templateKey).toBe('lesson_reminder_soon_named');
+    // Turned it off on purpose -> the plain text.
+    await g.inbox.setSettings(await actor(s.otherParentId), { showPreviews: false });
     const plain = await lessonReminder(s.otherParentId);
     const [push2] = await g.prisma.notification.findMany({ where: { itemId: plain! } });
     expect(push2.templateKey).toBe('lesson_reminder_soon');

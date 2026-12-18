@@ -13,6 +13,7 @@
  *   G. a REAL LiveKit server   -- skipped (and reported) unless LIVEKIT_REAL_URL is set
  */
 import { randomUUID, createHash } from 'node:crypto';
+import { optOutOfDetails } from '../support/details-opt-out';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -390,6 +391,8 @@ describe('D · push payloads carry no message content, link, key or token', () =
     const push: PushProvider = { send: async (m) => { pushes.push(m); return { ok: true }; } } as PushProvider;
     const notifications = new NotificationService(g.prisma, new TemplateService(g.prisma), new QuietHoursService(g.prisma), g.config, push);
     await notifications.registerDevice({ actorId: s.parentId, token: `rt037-${randomUUID()}`, platform: 'android', isVoip: false });
+    // The plain push is the opt-out's: details are ON by default (owner, 2026-12-17), so this person turned them off.
+    await optOutOfDetails(g.prisma, [s.parentId, s.otherParentId]);
     const secret = `TOP-SECRET-${randomUUID()}`;
     const auth = await g.attachments.authorizeUpload({ conversationId: groupId, actorId: s.ownerId, kind: 'image', mimeType: 'image/png', byteSize: bytes.length });
     await new LocalFsBlobStore().put(auth.objectKey, 'image/png', bytes);
@@ -410,7 +413,7 @@ describe('D · push payloads carry no message content, link, key or token', () =
   });
 });
 
-describe('D2 · push privacy: no sender or caller name on the lock screen (owner decision, W8-W1 reopen)', () => {
+describe('D2 · push privacy for someone who turned details OFF: no sender or caller name on the lock screen (W8-W1 reopen; details are ON by default since 2026-12-17)', () => {
   async function pushesFor(fn: () => Promise<unknown>) {
     const pushes: PushMessage[] = [];
     const push: PushProvider = { send: async (m) => { pushes.push(m); return { ok: true }; } } as PushProvider;
@@ -418,6 +421,7 @@ describe('D2 · push privacy: no sender or caller name on the lock screen (owner
     for (const who of [s.parentId, s.otherParentId]) {
       await notifications.registerDevice({ actorId: who, token: `rt037-${randomUUID()}`, platform: 'android', isVoip: false });
     }
+    await optOutOfDetails(g.prisma, [s.parentId, s.otherParentId]); // the plain push is the opt-out's (details are ON by default)
     await fn();
     const worker = new (g.outboxWorker.constructor as never as new (...a: unknown[]) => typeof g.outboxWorker)(g.prisma, notifications, { toThread: async () => undefined, toUsers: async () => undefined }, g.identity);
     await worker.drain();
@@ -442,6 +446,35 @@ describe('D2 · push privacy: no sender or caller name on the lock screen (owner
     // Nor is a name STORED for later rendering.
     const stored = await q<{ v: string }>(`select variables::text as v from chat.notification`);
     for (const r of stored) expect(r.v).not.toMatch(/sender_name|caller_name/);
+  });
+});
+
+// ===========================================================================
+describe('D3 · push details are ON by default (owner, 2026-12-17; privacy policy 4.12.4)', () => {
+  it('someone who never chose is told who wrote and what, and still gets no media key, link or token', async () => {
+    await exec(`delete from chat.notification_settings where actor_id = any(array['${s.parentId}','${s.otherParentId}']::uuid[])`);
+    const pushes: PushMessage[] = [];
+    const push: PushProvider = { send: async (m) => { pushes.push(m); return { ok: true }; } } as PushProvider;
+    const notifications = new NotificationService(g.prisma, new TemplateService(g.prisma), new QuietHoursService(g.prisma), g.config, push);
+    await notifications.registerDevice({ actorId: s.parentId, token: `rt037-${randomUUID()}`, platform: 'android', isVoip: false });
+    const text = `details-${randomUUID()}`;
+    const auth = await g.attachments.authorizeUpload({ conversationId: groupId, actorId: s.ownerId, kind: 'image', mimeType: 'image/png', byteSize: bytes.length });
+    await new LocalFsBlobStore().put(auth.objectKey, 'image/png', bytes);
+    await g.messages.send({ conversationId: groupId, senderId: s.ownerId, type: 'image', body: text, clientMessageId: randomUUID(),
+      attachments: [{ kind: 'image', objectKey: auth.objectKey, mimeType: 'image/png', byteSize: bytes.length }] });
+    const worker = new (g.outboxWorker.constructor as never as new (...a: unknown[]) => typeof g.outboxWorker)(g.prisma, notifications, { toThread: async () => undefined, toUsers: async () => undefined }, g.identity);
+    await worker.drain();
+    await notifications.dispatchDue(new Date(Date.now() + 24 * 3_600_000));
+    const mine = pushes.filter((p) => p.body.includes(text));
+    expect(mine.length).toBeGreaterThan(0);
+    const [{ name }] = await q<{ name: string }>(`select name from chat.staff where id = '${s.ownerId}'::uuid`);
+    for (const p of mine) {
+      expect(p.title).toContain(name);
+      expect(p.body).toContain(text);
+      const all = JSON.stringify(p);
+      expect(all).not.toContain(auth.objectKey);
+      expect(all).not.toMatch(/\/media\/|\/storage\/|access_token|Bearer/);
+    }
   });
 });
 
