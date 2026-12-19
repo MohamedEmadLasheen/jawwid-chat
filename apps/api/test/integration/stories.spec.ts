@@ -405,7 +405,7 @@ describe('the audience is resolved server-side', () => {
     const old = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'expired');
     await expireInPlace(old);
     const gone = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'deleted');
-    await prisma.story.update({ where: { id: gone }, data: { deletedAt: new Date(), state: StoryState.DELETED } });
+    await prisma.story.update({ where: { id: gone }, data: { deletedAt: new Date(), deletedReason: 'test', state: StoryState.DELETED } });
     // An account that already exists but lost its row for the live story.
     await prisma.storyRecipient.deleteMany({ where: { storyId: live, actorId: s.parentId } });
     expect(await stories.topUpLiveAudiences(await orgOf(s.parentId))).toBeGreaterThanOrEqual(1);
