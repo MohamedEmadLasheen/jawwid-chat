@@ -160,6 +160,28 @@ export class PayrollEngineController {
     return this.sender.send(actorId, kind, id, obj(body));
   }
 
+  // PD-86: a manager hands the department to the owner and may take it back; the owner approves a department in one action
+  @Requires('org.view')
+  @RequiresLegal()
+  @Post('submissions')
+  submit(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.engine.submit(actorId, obj(body));
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
+  @Delete('submissions/:departmentId')
+  withdraw(@ActorId() actorId: string, @Param('departmentId') departmentId: string, @Query('month') month?: string) {
+    return this.engine.withdraw(actorId, departmentId, month);
+  }
+
+  @Requires('org.view')
+  @RequiresLegal()
+  @Post('departments/:dept/approve')
+  approveDepartment(@ActorId() actorId: string, @Param('dept') dept: string, @Body() body: unknown) {
+    return this.engine.approveDepartment(actorId, dept, obj(body));
+  }
+
   @Requires('org.view')
   @Get('departments/:dept')
   list(@ActorId() actorId: string, @Param('dept') dept: string, @Query('month') month?: string) {

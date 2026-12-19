@@ -11,11 +11,13 @@ import { closed, forbidden, invalid, optionalText, parseCurrency, parseMinor, pa
 import { mapLedgerError } from '../finance/finance.service';
 import { MoneyOutService } from '../money-out/money-out.service';
 import {
-  TAB_DEPARTMENT_KIND, canApproveSalary, canEditSalary, canUnapproveSalary, canRecordFor, canRecordOnTab, canSeeTab, isOwner, isPayTab, parsePayTab, parseTab, rateDayFor, tabsFor,
+  TAB_DEPARTMENT_KIND, canApproveSalary, canEditSalary, canUnapproveSalary, canRecordFor, canRecordOnTab, canSeeTab, inTeachersDepartment, isOwner, isPayTab, parsePayTab, parseTab, rateDayFor, tabsFor,
   type PayTab, type Tab, type TabViewer,
 } from './payroll-tabs-rules';
 
-export interface Who { orgId: string; staffId: string; viewer: TabViewer; tabs: Tab[] }
+/** A department the viewer manages. */
+export interface ManagedDepartment { id: string; name: string; kind: string }
+export interface Who { orgId: string; staffId: string; viewer: TabViewer; tabs: Tab[]; managed: ManagedDepartment[] }
 
 interface EntryRow {
   id: string; tab: PayTab; payee_staff_id: string | null; payee_name: string | null; payee_label: string | null; currency: string; amount_minor: bigint;
@@ -30,8 +32,9 @@ export interface PersonRow { id: string; name: string; is_manager: boolean; role
 /**
  * PD-75 payroll tabs (المرتبات): per-department salary tabs and the Operations "other expenses" tab.
  *
- * Behind chat.config feature.payroll_tabs (`staff` lists who sees it at all); then the rules in payroll-tabs-rules.ts decide the tabs
- * and the actions. Every other caller gets a 404, a tab someone may not see a 404, an action they may not do a 403. Salaries are
+ * Behind chat.config feature.payroll_tabs (PD-86: the row switches the feature on; `{"enabled": false}` switches it off; `staff` is no longer
+ * a list of who may see it -- the rules decide: the owner, the manager of any department, a member of a Teachers department); then the
+ * rules in payroll-tabs-rules.ts decide the tabs and the actions. Every other caller gets a 404, a tab someone may not see a 404, an action they may not do a 403. Salaries are
  * entered (by the tab's manager or the owner), approved by the owner and are then read-only; a locked month is frozen. Approved
  * totals are read by the month result. Audit rows carry names, never amounts.
  */
@@ -46,20 +49,36 @@ export class PayrollTabsService {
 
   // ------------------------------------------------------------------ who
 
-  /** The viewer behind the flag and the role rules (null: not listed, or no tab). The payroll engine (PD-82) gates on the same answer. */
+  /**
+   * The viewer behind the flag and the role rules (null: the feature is off, or this person has no part in payroll). PD-86: the gate is
+   * a rule, not a list -- the owner (super_admin), the manager of any department, and a member of a Teachers department (any staff
+   * role) pass, so a new manager or member has access at once and an existing one without any list edit. The payroll engine (PD-82)
+   * gates on the same answer.
+   */
   async who(actorId: string): Promise<Who | null> {
     const actor = await this.identity.resolveActor(actorId);
     if (!actor || !actor.isActive || actor.kind !== ActorKind.STAFF || !actor.organizationId || !actor.staffRole) return null;
-    const [cfg] = await this.prisma.$queryRaw<{ listed: boolean }[]>`
-      select coalesce((value -> 'staff') ? ${actor.actorId}, false) as listed from chat.config where key = 'feature.payroll_tabs'`;
-    if (!cfg?.listed) return null;
-    const managed = actor.staffRole === 'manager'
-      ? await this.prisma.$queryRaw<{ kind: string }[]>`select kind from chat.department where manager_id = ${actor.actorId}::uuid and organization_id = ${actor.organizationId}::uuid`
-      : [];
-    const viewer: TabViewer = { staffId: actor.actorId, role: actor.staffRole, managedKinds: new Set(managed.map((m) => m.kind)) };
-    const tabs = tabsFor(viewer);
-    if (tabs.length === 0) return null;
-    return { orgId: actor.organizationId, staffId: actor.actorId, viewer, tabs };
+    const [cfg] = await this.prisma.$queryRaw<{ on: boolean }[]>`
+      select coalesce((value ->> 'enabled') is distinct from 'false', true) as on from chat.config where key = 'feature.payroll_tabs'`;
+    if (!cfg?.on) return null;
+    const owner = actor.staffRole === 'super_admin';
+    const managed = owner
+      ? []
+      : await this.prisma.$queryRaw<ManagedDepartment[]>`
+          select id::text as id, display_name as name, kind from chat.department
+           where manager_id = ${actor.actorId}::uuid and organization_id = ${actor.organizationId}::uuid and kind in ('operations', 'sales', 'teachers') order by display_name`;
+    const member = owner
+      ? []
+      : await this.prisma.$queryRaw<{ kind: string }[]>`
+          select d.kind from chat.department_member m join chat.department d on d.id = m.department_id
+           where m.staff_id = ${actor.actorId}::uuid and d.organization_id = ${actor.organizationId}::uuid`;
+    const viewer: TabViewer = {
+      staffId: actor.actorId, role: actor.staffRole,
+      managedKinds: new Set(managed.map((m) => m.kind)), memberKinds: new Set(member.map((m) => m.kind)),
+    };
+    // A manager of a custom (general) department has no payroll department: nothing to open, so the feature is not offered.
+    if (!owner && tabsFor(viewer).length === 0 && !inTeachersDepartment(viewer)) return null;
+    return { orgId: actor.organizationId, staffId: actor.actorId, viewer, tabs: tabsFor(viewer), managed };
   }
 
   private async reader(actorId: string): Promise<Who> {
@@ -95,16 +114,52 @@ export class PayrollTabsService {
          where s.organization_id = ${w.orgId}::uuid and s.is_active and s.left_at is null and s.role <> 'super_admin' order by s.name`;
     }
     const kind = TAB_DEPARTMENT_KIND[tab]!;
+    // PD-86: a manager lists only the people of the department(s) they manage, never a manager (themself included); the owner every department of the kind.
+    const mine = w.managed.filter((d) => d.kind === kind).map((d) => d.id);
     const members = await this.prisma.$queryRaw<PersonRow[]>`
-      select s.id::text as id, s.name, false as is_manager, s.role
+      select distinct s.id::text as id, s.name, false as is_manager, s.role
         from chat.department d join chat.department_member m on m.department_id = d.id join chat.staff s on s.id = m.staff_id
-       where d.organization_id = ${w.orgId}::uuid and d.kind = ${kind} and s.is_active and s.left_at is null order by s.name`;
+       where d.organization_id = ${w.orgId}::uuid and d.kind = ${kind} and s.is_active and s.left_at is null
+         and (${isOwner(w.viewer)}::boolean or (d.id = any(${mine}::uuid[]) and s.id <> ${w.staffId}::uuid
+              and s.role not in ('manager', 'super_admin') and not exists (select 1 from chat.department x where x.manager_id = s.id)))
+       order by s.name`;
     if (!isOwner(w.viewer)) return members;
     const managers = await this.prisma.$queryRaw<PersonRow[]>`
       select s.id::text as id, s.name, true as is_manager, s.role
         from chat.department d join chat.staff s on s.id = d.manager_id
        where d.organization_id = ${w.orgId}::uuid and d.kind = ${kind} and s.is_active and s.left_at is null`;
     return [...managers, ...members];
+  }
+
+  /**
+   * PD-86: may this viewer see this staff member's pay on this tab? The owner: anyone. A manager: only a non-manager member of a
+   * department they manage -- never their own pay, never another manager's.
+   */
+  private async visiblePayee(w: Who, staffId: string | null, tab: PayTab): Promise<boolean> {
+    if (isOwner(w.viewer)) return true;
+    if (staffId === null || staffId === w.staffId) return false;
+    const kind = TAB_DEPARTMENT_KIND[tab];
+    if (kind === null) return false;
+    const [r] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
+      select (exists (select 1 from chat.department_member m join chat.department d on d.id = m.department_id
+                       where m.staff_id = ${staffId}::uuid and d.manager_id = ${w.staffId}::uuid and d.kind = ${kind}
+                         and d.organization_id = ${w.orgId}::uuid)
+              and not exists (select 1 from chat.department x where x.manager_id = ${staffId}::uuid)
+              and not exists (select 1 from chat.staff s where s.id = ${staffId}::uuid and s.role in ('manager', 'super_admin'))) as ok`;
+    return r?.ok === true;
+  }
+
+  /**
+   * PD-86: has the department this person belongs to (of this kind) been submitted to the owner for the month? Then a manager's inputs
+   * are locked. `staffId` null: the Teachers department as a whole (teachers belong to every Teachers department).
+   */
+  async isSubmitted(orgId: string, kind: string, staffId: string | null, first: string): Promise<boolean> {
+    const [r] = await this.prisma.$queryRaw<{ one: number }[]>`
+      select 1 as one from chat.payroll_submission s join chat.department d on d.id = s.department_id
+       where s.organization_id = ${orgId}::uuid and s.month = ${first}::date and d.kind = ${kind}
+         and (${staffId}::uuid is null or exists (select 1 from chat.department_member m where m.department_id = d.id and m.staff_id = ${staffId}::uuid))
+       limit 1`;
+    return r !== undefined;
   }
 
   // ------------------------------------------------------------------ the pay tabs: list
@@ -148,8 +203,10 @@ export class PayrollTabsService {
     if (!isPayTab(tab)) throw invalid('the other-expenses tab has its own list');
     const month = monthQuery || localDay(new Date(), ACADEMY_ZONE).slice(0, 7);
     const first = parseMonth(month);
-    const rows = await this.prisma.$queryRaw<EntryRow[]>`
+    const all = await this.prisma.$queryRaw<EntryRow[]>`
       ${PayrollTabsService.SELECT} where e.organization_id = ${w.orgId}::uuid and e.tab = ${tab} and e.month = ${first}::date order by ps.name nulls last, e.payee_name, e.entered_at`;
+    // PD-86: a manager never sees their own salary, another manager's, or anyone outside their department -- in the rows or in the totals.
+    const rows = isOwner(w.viewer) ? all : (await Promise.all(all.map(async (r) => ((await this.visiblePayee(w, r.payee_staff_id, tab)) ? r : null)))).filter((r): r is EntryRow => r !== null);
     const locked = await this.isLocked(w.orgId, first);
     const history = rows.length === 0 ? [] : await this.prisma.$queryRaw<HistoryRow[]>`
       select h.entry_id::text as entry_id, s.name as by_name, h.at, h.reason
@@ -194,6 +251,13 @@ export class PayrollTabsService {
     if (await this.isLocked(orgId, first)) throw closed('that month is locked: it cannot change');
   }
 
+  /** PD-86: a manager does not change the pay of a department already submitted to the owner (the owner can). */
+  private async assertNotSubmitted(w: Who, tab: PayTab, staffId: string | null, first: string) {
+    const kind = TAB_DEPARTMENT_KIND[tab];
+    if (isOwner(w.viewer) || kind === null || staffId === null) return;
+    if (await this.isSubmitted(w.orgId, kind, staffId, first)) throw closed('this department was submitted to the owner: withdraw it first');
+  }
+
   async create(actorId: string, rawTab: unknown, body: Record<string, unknown>) {
     const { w, tab: anyTab } = await this.onTab(actorId, rawTab);
     const tab = parsePayTab(anyTab);
@@ -216,6 +280,7 @@ export class PayrollTabsService {
     const approveNow = body.approve === true;
     if (approveNow && !canApproveSalary(w.viewer, staffId)) throw forbidden('only the owner approves a salary, and never their own');
     await this.assertMonthOpen(w.orgId, first);
+    await this.assertNotSubmitted(w, tab, staffId, first);
     // PD-82: a person with a payroll-engine payslip for the month is paid by it, never twice.
     if (staffId !== null) {
       const [dup] = await this.prisma.$queryRaw<{ one: number }[]>`
@@ -256,7 +321,7 @@ export class PayrollTabsService {
   private async one(w: Who, id: string) {
     const [r] = await this.prisma.$queryRaw<(EntryRow & { month: string })[]>`
       ${PayrollTabsService.SELECT} where e.id = ${id}::uuid and e.organization_id = ${w.orgId}::uuid`;
-    if (!r || !canSeeTab(w.viewer, r.tab)) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such salary', 404);
+    if (!r || !canSeeTab(w.viewer, r.tab) || !(await this.visiblePayee(w, r.payee_staff_id, r.tab))) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such salary', 404);
     const [m] = await this.prisma.$queryRaw<{ month: string }[]>`select to_char(month, 'YYYY-MM-DD') as month from chat.salary_entry where id = ${id}::uuid`;
     const history = await this.prisma.$queryRaw<HistoryRow[]>`
       select h.entry_id::text as entry_id, s.name as by_name, h.at, h.reason
@@ -268,7 +333,7 @@ export class PayrollTabsService {
     const [r] = await this.prisma.$queryRaw<{ id: string; tab: PayTab; month: string; status: 'entered' | 'approved'; entered_by: string; payee_staff_id: string | null; currency: string; amount_minor: bigint }[]>`
       select id::text, tab, to_char(month, 'YYYY-MM-DD') as month, status, entered_by::text, payee_staff_id::text, currency, amount_minor
         from chat.salary_entry where id = ${parseUuid(id, 'id')}::uuid and organization_id = ${w.orgId}::uuid`;
-    if (!r || !canSeeTab(w.viewer, r.tab)) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such salary', 404);
+    if (!r || !canSeeTab(w.viewer, r.tab) || !(await this.visiblePayee(w, r.payee_staff_id, r.tab))) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such salary', 404);
     return r;
   }
 
@@ -278,6 +343,7 @@ export class PayrollTabsService {
     if (cur.status === 'approved') throw closed('an approved salary is read-only');
     if (!canEditSalary(w.viewer, cur.tab, cur.status, cur.entered_by)) throw forbidden('you can change only the salaries you entered');
     await this.assertMonthOpen(w.orgId, cur.month);
+    await this.assertNotSubmitted(w, cur.tab, cur.payee_staff_id, cur.month);
     const currency = parseCurrency(body.currency ?? cur.currency);
     const amount = body.amount === undefined ? cur.amount_minor : parseMinor(body.amount);
     const note = body.note === undefined ? undefined : optionalText(body.note, 'note', 200);
@@ -304,6 +370,7 @@ export class PayrollTabsService {
     if (cur.status === 'approved') throw closed('an approved salary is read-only');
     if (!canEditSalary(w.viewer, cur.tab, cur.status, cur.entered_by)) throw forbidden('you can remove only the salaries you entered');
     await this.assertMonthOpen(w.orgId, cur.month);
+    await this.assertNotSubmitted(w, cur.tab, cur.payee_staff_id, cur.month);
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`delete from chat.salary_entry where id = ${id}::uuid`;

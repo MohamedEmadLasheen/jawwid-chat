@@ -334,7 +334,14 @@ export const advanceInstallments = (s: Slip): { advanceId: string; amountMinor: 
 
 // ---------------------------------------------------------------- who may do what
 
-export interface EngineViewer { staffId: string; role: string; managedKinds: ReadonlySet<string> }
+export interface EngineViewer {
+  staffId: string;
+  role: string;
+  /** Organization department kinds the viewer is the manager of. */
+  managedKinds: ReadonlySet<string>;
+  /** PD-86: organization department kinds the viewer belongs to as a member. */
+  memberKinds?: ReadonlySet<string>;
+}
 
 /** The organization department kind whose manager runs a payroll department; null: the owner alone (marketing). */
 export const DEPT_KIND: Readonly<Record<PayDept, 'sales' | 'operations' | 'teachers' | null>> = {
@@ -343,20 +350,66 @@ export const DEPT_KIND: Readonly<Record<PayDept, 'sales' | 'operations' | 'teach
 
 export const isOwner = (v: EngineViewer) => v.role === 'super_admin';
 
-/** Owner: every department. A manager: the departments of the kind they manage. Everyone else: none. */
+/**
+ * PD-86. Owner: every department. The manager of a department: the payroll departments of the kind they manage (Teachers: the
+ * teachers' payroll AND the supervision team's own). A MEMBER of a Teachers department (any staff role): the teachers' payroll only.
+ * Everyone else: none (Marketing is the owner's alone).
+ */
 export function deptsFor(v: EngineViewer): PayDept[] {
   if (isOwner(v)) return [...PAY_DEPTS];
-  if (v.role !== 'manager') return [];
   return PAY_DEPTS.filter((d) => {
     const k = DEPT_KIND[d];
-    return k !== null && v.managedKinds.has(k);
+    if (k === null) return false;
+    return v.managedKinds.has(k) || (d === 'teaching' && v.memberKinds?.has('teachers') === true);
   });
 }
 export const canSeeDept = (v: EngineViewer, d: PayDept) => deptsFor(v).includes(d);
-/** Inputs (KPI tick, bonuses, deductions, advances, settings of a payee): the owner, or the manager of the department. */
+/** Inputs (KPI tick, bonuses, rewards, deductions, advances, settings of a payee): the owner, or whoever sees the department. */
 export const canInput = canSeeDept;
 /** Approve, mark paid, un-approve: the owner alone; never one's own pay. */
 export const canApprove = (v: EngineViewer, payeeStaffId: string | null) => isOwner(v) && v.staffId !== payeeStaffId;
+
+/** Someone being paid, as the rules need them. `isManager`: set as the manager of a department (or a manager / owner by role). */
+export interface PayeeFacts { staffId: string | null; role: string | null; isManager?: boolean }
+const managerLike = (p: PayeeFacts) => p.isManager === true || p.role === 'manager' || p.role === 'super_admin';
+
 /** A manager never records inputs for their own pay, nor for another manager or the owner (the owner does). A teacher (no staff id) is the department's to input. */
-export const canInputFor = (v: EngineViewer, d: PayDept, payee: { staffId: string | null; role: string | null }) =>
-  canInput(v, d) && (isOwner(v) || payee.staffId === null || (payee.staffId !== v.staffId && payee.role !== 'manager' && payee.role !== 'super_admin'));
+export const canInputFor = (v: EngineViewer, d: PayDept, payee: PayeeFacts) =>
+  canInput(v, d) && (isOwner(v) || payee.staffId === null || (payee.staffId !== v.staffId && !managerLike(payee)));
+
+/**
+ * May this viewer SEE this person's payslip at all (a refusal reads as 404)? The owner: everyone. Anyone else: a teacher when they see
+ * the teachers' payroll; a staff member only inside a department the viewer manages, and never a manager (their own pay included).
+ */
+export function canSeePayee(v: EngineViewer, d: PayDept, payee: PayeeFacts, inManagedDepartment: boolean): boolean {
+  if (!canSeeDept(v, d)) return false;
+  if (isOwner(v)) return true;
+  if (payee.staffId === null) return true;
+  return payee.staffId !== v.staffId && !managerLike(payee) && inManagedDepartment;
+}
+
+export type SlipStatus = 'draft' | 'submitted' | 'approved' | 'paid';
+export type SubmissionStatus = 'submitted' | 'approved';
+
+/** The state a person's month is in: the frozen slip wins; otherwise a submitted department makes it "submitted"; otherwise a draft. */
+export function slipStatus(stored: 'approved' | 'paid' | null, departmentSubmitted: boolean): SlipStatus {
+  if (stored !== null) return stored;
+  return departmentSubmitted ? 'submitted' : 'draft';
+}
+
+/** Inputs of a person whose department was submitted are locked for the manager (the owner can still edit). */
+export const inputsOpen = (v: EngineViewer, departmentSubmitted: boolean) => isOwner(v) || !departmentSubmitted;
+
+/** Only the manager of a department hands it to the owner (the owner does not submit to themself). */
+export const canSubmitDepartment = (v: EngineViewer, managedDepartmentIds: readonly string[], departmentId: string) =>
+  !isOwner(v) && managedDepartmentIds.includes(departmentId);
+
+/** The manager takes a submission back until the owner approves it (or any slip of it); the owner can return it any time before approval. */
+export function canWithdrawSubmission(v: EngineViewer, managesIt: boolean, status: SubmissionStatus, anySlipApproved: boolean): boolean {
+  if (status !== 'submitted') return false;
+  if (isOwner(v)) return true;
+  return managesIt && !anySlipApproved;
+}
+
+/** The owner approves a department's submitted payroll in one action. */
+export const canApproveDepartment = (v: EngineViewer) => isOwner(v);
