@@ -882,7 +882,17 @@ export class LessonService {
     // PD-63 stage 2: why the student was absent, from the student side of the reasons table.
     const reason = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: note });
     return this.close(actorId, lessonId, 'absence', LessonOutcome.STUDENT_NO_SHOW, note, async (tx, lesson, actor, lang) => {
-      await this.postCard(tx, lesson, actor, CardKind.LESSON_ABSENCE, { ...this.cardBase(lesson), note, ...reasonOnCard(reason) }, lang);
+      // An absence uses up the lesson's place in the package, so the card names it like a held lesson's report does
+      // ("Lesson 5 of 20"). Read outside the transaction: the outcome is not yet counted, so n is this lesson's own place.
+      const position = await lessonPosition(this.prisma, lesson.learnerId);
+      await this.postCard(
+        tx, lesson, actor, CardKind.LESSON_ABSENCE,
+        {
+          ...this.cardBase(lesson), note, ...reasonOnCard(reason),
+          ...(position ? { lessonNumber: position.n, lessonTotal: position.m } : {}),
+        },
+        lang,
+      );
     }, null, reason?.code ?? null);
   }
 

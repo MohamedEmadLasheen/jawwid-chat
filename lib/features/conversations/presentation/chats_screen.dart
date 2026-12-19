@@ -28,6 +28,9 @@ import '../../staff_groups/application/staff_groups_providers.dart';
 import '../../stories/application/stories_controller.dart';
 import '../../stories/presentation/stories_rail.dart';
 import '../application/conversations_controller.dart';
+import '../application/open_direct_controller.dart';
+import '../application/people_search_provider.dart';
+import '../data/people_search_repository.dart';
 import '../domain/chat_feed.dart';
 import '../domain/conversation_list.dart';
 import 'chat_filter_bar.dart';
@@ -263,6 +266,9 @@ class _Feed extends ConsumerWidget {
         (filtered || isSearchable(term, min: searchAcrossMin)) && ref.watch(messageSearchRepositoryProvider).isAvailable;
     // With a message filter the chat rows step aside: the list is the matching messages.
     final conversations = filtered && searchMessages ? const <Conversation>[] : this.conversations;
+    // People (teachers, parents, staff the viewer may chat with) matching the same term.
+    final searchPeople = !filtered && isSearchable(term);
+    final people = searchPeople ? (ref.watch(peopleSearchProvider(term)).value ?? const <PersonHit>[]) : const <PersonHit>[];
 
     return RefreshIndicator(
       // Both, together. The rail has no refresh control of its own precisely because this
@@ -290,6 +296,8 @@ class _Feed extends ConsumerWidget {
           ),
           if (filtered && searchMessages)
             const SliverToBoxAdapter(child: SizedBox.shrink())
+          else if (conversations.isEmpty && people.isNotEmpty)
+            const SliverToBoxAdapter(child: SizedBox.shrink())
           else if (conversations.isEmpty && searchMessages)
             SliverToBoxAdapter(
               child: Padding(
@@ -297,7 +305,7 @@ class _Feed extends ConsumerWidget {
                 child: _EmptyState(filter: filter, query: query, role: role),
               ),
             )
-          else if (conversations.isEmpty)
+          else if (conversations.isEmpty && people.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               // Biased towards the top rather than centred. Centring put the explanation
@@ -340,6 +348,7 @@ class _Feed extends ConsumerWidget {
                 );
               },
             ),
+          if (people.isNotEmpty) _PeopleHits(people: people, query: term, onOpen: onOpen),
           if (searchMessages)
             _MessageHits(
               query: term,
@@ -354,6 +363,81 @@ class _Feed extends ConsumerWidget {
           const SliverToBoxAdapter(child: SizedBox(height: Spacing.spacing5)),
         ],
       ),
+    );
+  }
+}
+
+/// People matching the search, under the chat rows. A tap opens the existing chat with them, or
+/// starts one through the same open-direct call as the group screen's message button; whether the
+/// pair may talk is the server's answer, and a refusal is shown, never hidden.
+class _PeopleHits extends ConsumerWidget {
+  const _PeopleHits({required this.people, required this.query, required this.onOpen});
+
+  final List<PersonHit> people;
+  final String query;
+  final void Function(String conversationId) onOpen;
+
+  Future<void> _open(BuildContext context, WidgetRef ref, PersonHit person) async {
+    final existing = person.conversationId;
+    if (existing != null) {
+      onOpen(existing);
+      return;
+    }
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final conversation = await ref.read(openDirectControllerProvider.notifier).open(person.id);
+    if (conversation != null) {
+      ref.invalidate(conversationsControllerProvider);
+      if (context.mounted) onOpen(conversation.id);
+      return;
+    }
+    final failure = ref.read(openDirectControllerProvider).failure;
+    if (failure == null) return; // a duplicate tap, already in flight
+    final message = ErrorPresenter.present(failure, l10n);
+    messenger.showSnackBar(SnackBar(content: Text(message.body ?? message.title)));
+    ref.read(openDirectControllerProvider.notifier).acknowledge();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    final opening = ref.watch(openDirectControllerProvider);
+    return SliverList.list(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing5, Spacing.spacing5, Spacing.spacing2),
+          child: Text(
+            l10n.searchPeopleSection,
+            style: theme.textTheme.labelMedium?.copyWith(color: tokens.colorTextSecondary),
+          ),
+        ),
+        for (final person in people)
+          ListTile(
+            key: ValueKey('person-${person.id}'),
+            leading: JawwidAvatar(displayName: person.displayName, size: Sizes.avatarSm),
+            title: ContentText(
+              person.displayName,
+              highlight: query,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+            subtitle: person.detail == null
+                ? null
+                : ContentText(
+                    person.detail!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: tokens.colorTextSecondary),
+                  ),
+            trailing: opening.isOpening(person.id)
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : null,
+            onTap: () => _open(context, ref, person),
+          ),
+      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/auth/presentation/web_portal_gate.dart';
 import '../features/calls/presentation/call_presenter.dart';
 import '../features/legal/presentation/legal_gate.dart';
+import '../features/occasions/presentation/occasion_celebration.dart';
 import '../features/rewards/presentation/reward_celebration.dart';
 import '../features/settings/application/theme_mode_controller.dart';
 import '../l10n/app_localizations.dart';
@@ -98,8 +99,11 @@ class JawwidApp extends ConsumerWidget {
           // PD-58: the Terms of Use gate, under the app lock -- see [sessionGates].
           child: RewardCelebrationHost(
             child: WebPortalGate(
-              child: CallPresenter(
-                child: sessionGates(child ?? const SizedBox.shrink()),
+              // PD-74: a birthday / join-anniversary celebration -- it waits for a call, the lock and the terms gate.
+              child: OccasionCelebrationHost(
+                child: CallPresenter(
+                  child: sessionGates(child ?? const SizedBox.shrink()),
+                ),
               ),
             ),
           ),

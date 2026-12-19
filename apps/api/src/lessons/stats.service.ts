@@ -145,6 +145,31 @@ export class StatsService {
     return this.detail(actor.organizationId as string, teacherId, month, true);
   }
 
+  /**
+   * Which of these lessons fall on a day their teacher is off, as `teacherId|YYYY-MM-DD` keys, the day taken on
+   * the teacher's own wall clock (chat.teacher_zone, the academy's Cairo clock when they have none).
+   */
+  private async leaveDaysOf(lessons: Array<{ teacherId: string; startsAt: Date }>): Promise<Set<string>> {
+    if (lessons.length === 0) return new Set();
+    const teacherIds = [...new Set(lessons.map((l) => l.teacherId))];
+    const rows = await this.prisma.$queryRaw<Array<{ teacher_id: string; day: string }>>`
+      SELECT o.teacher_id::text AS teacher_id, to_char(o.day, 'YYYY-MM-DD') AS day
+        FROM chat.teacher_day_off o
+       WHERE o.teacher_id = ANY(${teacherIds}::uuid[]) AND o.suspension_id IS NULL
+         AND o.day >= chat.academy_today() - 1`;
+    const off = new Set(rows.map((r) => `${r.teacher_id}|${r.day}`));
+    if (off.size === 0) return off;
+    const zones = await this.prisma.$queryRaw<Array<{ teacher_id: string; zone: string | null }>>`
+      SELECT t.id::text AS teacher_id, chat.teacher_zone(t.id) AS zone FROM unnest(${teacherIds}::uuid[]) AS t(id)`;
+    const zoneOf = new Map(zones.map((z) => [z.teacher_id, z.zone ?? 'Africa/Cairo']));
+    const out = new Set<string>();
+    for (const l of lessons) {
+      const key = `${l.teacherId}|${dayInZone(l.startsAt, zoneOf.get(l.teacherId) ?? 'Africa/Cairo')}`;
+      if (off.has(key)) out.add(`${l.teacherId}|${l.startsAt.toISOString()}`);
+    }
+    return out;
+  }
+
   /** A teacher's own workload (PD-10: their schedule and workload, nothing else of the Teacher File). */
   async mine(actorId: string, month?: string) {
     const actor = await this.conversations.requireActor(actorId);
@@ -191,7 +216,11 @@ export class StatsService {
                  AND o.starts_at >= ${period.from}::timestamptz AND o.starts_at < ${period.to}::timestamptz) AS used,
              chat.config_num('lessons.apology_allowance_per_month')::int AS allowance`;
     const [sub] = await childSubscriptions(this.prisma, learner.familyId, [learner.id]);
-    const next = [...lessons].reverse().find((l) => l.outcome === null && l.startsAt.getTime() > now) ?? null;
+    // The next lesson skips the teacher's leave days (approved leave, plain days off; not a suspension), like the scheduler's rule.
+    const next = firstOutsideLeave(
+      [...lessons].reverse().filter((l) => l.outcome === null && l.startsAt.getTime() > now),
+      await this.leaveDaysOf(lessons.filter((l) => l.outcome === null && l.startsAt.getTime() > now)),
+    );
     const lastReport = lessons.find((l) => l.outcome === LessonOutcome.HELD && l.report !== null && l.report.deletedAt === null) ?? null;
     // PD-12 / PD-41: the learner's sent certificates. The file itself is the
     // attachment of the card in `conversationId`, signed per reader there.
@@ -619,4 +648,14 @@ function trialBlock(r: TrialRow | undefined) {
     cancelled: n('cancelled'),
     conversionRate: rate(n('subscribed'), n('subscribed') + n('not_subscribed')),
   };
+}
+
+/** YYYY-MM-DD of an instant on a zone's wall clock. */
+export function dayInZone(at: Date, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+/** The first of these (soonest first) not on a leave day; `onLeave` holds `teacherId|startsAtISO` of those that are. */
+export function firstOutsideLeave<T extends { teacherId: string; startsAt: Date }>(soonestFirst: T[], onLeave: Set<string>): T | null {
+  return soonestFirst.find((l) => !onLeave.has(`${l.teacherId}|${l.startsAt.toISOString()}`)) ?? null;
 }

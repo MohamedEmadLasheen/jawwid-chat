@@ -38,13 +38,18 @@ class StoredTokenProvider implements TokenProvider, RenewalReporting {
     required Future<void> Function(AppError) onEnded,
     Future<Renewal> Function(Future<Renewal> Function() exchange)? exclusive,
     void Function(LegalStatus legal)? onLegal,
+    List<Duration> retryDelays = const [Duration(seconds: 1), Duration(seconds: 3)],
   })  : _store = store,
+        _retryDelays = retryDelays,
         _auth = auth,
         _onEnded = onEnded,
         _exclusive = exclusive,
         _onLegal = onLegal;
 
   final TokenStore _store;
+
+  /// Pauses before each retry of an ambiguous refresh failure (so: attempts = delays + 1).
+  final List<Duration> _retryDelays;
   final AuthRepository _auth;
   final Future<void> Function(AppError) _onEnded;
 
@@ -87,20 +92,36 @@ class StoredTokenProvider implements TokenProvider, RenewalReporting {
     final session = await _store.read();
     if (session == null) return const Renewal.ended();
 
-    try {
-      final renewed = await _auth.refresh(session.refreshToken);
-      await _store.write(renewed);
-      final legal = renewed.legal;
-      if (legal != null) _onLegal?.call(legal);
-      return Renewal.renewed(renewed.accessToken);
-    } on AppError catch (error) {
-      // Only a refresh that provably never arrived keeps the session. Anything else may have
-      // been processed -- the token rotated server-side and only the answer lost -- and
-      // presenting it again would be the reuse that revokes the whole account. Ending this
-      // session locally is the safe reading of an ambiguous failure.
-      if (error.neverReachedServer) return Renewal.unreachable(error);
-      return const Renewal.ended();
+    // STAY SIGNED IN. A session ends here only on a DEFINITIVE refusal from the server (the
+    // refresh token is unknown or revoked, the account is disabled or locked). Anything
+    // ambiguous -- a read timeout, a dropped connection, a 5xx -- keeps the session and is
+    // retried with the SAME refresh token: the server answers a replay of the previous token
+    // within a grace window by continuing the chain (it never reads it as theft), so a lost
+    // reply costs a retry, not a sign-out.
+    AppError? last;
+    for (var attempt = 0; attempt <= _retryDelays.length; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(_retryDelays[attempt - 1]);
+      try {
+        final renewed = await _auth.refresh(session.refreshToken);
+        await _store.write(renewed);
+        final legal = renewed.legal;
+        if (legal != null) _onLegal?.call(legal);
+        return Renewal.renewed(renewed.accessToken);
+      } on AppError catch (error) {
+        if (error.terminatesSession) return const Renewal.ended();
+        // Provably never arrived (no connection, or turned away unprocessed): nothing was
+        // rotated, so there is nothing to retry now; the session is intact for next time.
+        if (error.neverReachedServer) return Renewal.unreachable(error);
+        last = error;
+      } catch (error) {
+        // Not an AppError (a reply that did not decode, a keystore write that failed after
+        // the server rotated): ambiguous, so the session is kept and the same token retried.
+        last = AppError(AppErrorKind.unknown, debugDetail: error.runtimeType.toString());
+      }
     }
+    // Still ambiguous after the retries (a long outage): keep the session, fail the request
+    // as "no network"; the next request renews again.
+    return Renewal.unreachable(last!);
   }
 
   @override

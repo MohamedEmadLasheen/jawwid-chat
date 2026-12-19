@@ -173,6 +173,10 @@ void main() {
       expect(find.text(l10n.recoveryOpen), findsOneWidget);
       expect(find.text(l10n.signupOpen), findsOneWidget);
       expect(find.text('Parents: trouble signing in?'), findsNothing);
+      // 2026-12-19: nothing else under the Sign in button -- no privacy / terms / help / contact line.
+      for (final k in const ['legal-privacy', 'legal-terms', 'legal-support-help', 'legal-support-email']) {
+        expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
+      }
       expect(find.text('New parent? Create your account'), findsNothing);
       // Below the Sign in button, forgot first.
       final signInY = tester.getTopLeft(find.text(l10n.signInAction).first).dy;

@@ -128,20 +128,33 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void>? _restoring;
 
+  /// The pause before the one retry of an unreadable keystore at launch. Tests shorten it.
+  static Duration keystoreRetryDelay = const Duration(milliseconds: 400);
+
   Future<void> _restore() async {
     if (state is AuthUnreachable) state = const AuthUnreachable(retrying: true);
 
-    final AuthSession? stored;
+    AuthSession? stored;
     try {
       stored = await _tokens.read();
-    } catch (error) {
-      // The keychain or keystore refused to answer: an Android keystore key lost to a backup
-      // restore onto another device, a corrupted entry. There is no session this device can
-      // use, and nothing a retry would change. Clear what can be cleared and start over.
-      _logger.warn('stored session unreadable', data: {'type': error.runtimeType.toString()});
-      await _endSession(SignedOutReason.none);
-      if (state is! AuthSignedOut) state = const AuthSignedOut();
-      return;
+    } catch (first) {
+      // The keychain or keystore refused to answer. Right after a cold start (or a device
+      // unlock) the keystore is often just not ready yet, and the first read fails where a
+      // second, a moment later, succeeds. Signing someone out for that would break the rule
+      // that a session ends only when its owner ends it, so read ONCE more before giving up.
+      _logger.warn('stored session unreadable, retrying once', data: {'type': first.runtimeType.toString()});
+      await Future<void>.delayed(keystoreRetryDelay);
+      try {
+        stored = await _tokens.read();
+      } catch (error) {
+        // Twice in a row: an Android keystore key lost to a backup restore onto another
+        // device, a corrupted entry. There is no session this device can use. Clear what can
+        // be cleared and start over.
+        _logger.warn('stored session unreadable', data: {'type': error.runtimeType.toString()});
+        await _endSession(SignedOutReason.none);
+        if (state is! AuthSignedOut) state = const AuthSignedOut();
+        return;
+      }
     }
 
     if (stored == null) {
@@ -170,15 +183,16 @@ class AuthController extends Notifier<AuthState> {
         // was down (§51).
         state = AuthUnreachable(error: error);
       } else {
-        state = const AuthSignedOut();
+        // Not a verdict on the session either (a 400/403/404 on the profile read): the
+        // tokens are kept and the user can retry; they are never signed out for it.
+        state = const AuthUnreachable(error: AppError(AppErrorKind.server));
       }
     } catch (error) {
       // Not an AppError: a response that did not decode, a mapper that met something new.
       // That is a defect, not a verdict on the session, and it must not strand the app on the
-      // splash. Signed out with the tokens kept is the same place a non-transient refusal
-      // lands.
+      // splash or sign the user out: the tokens are kept and the retry screen is shown.
       _logger.warn('restore failed', data: {'type': error.runtimeType.toString()});
-      if (state is! AuthSignedOut) state = const AuthSignedOut();
+      if (state is! AuthSignedOut) state = const AuthUnreachable(error: AppError(AppErrorKind.server));
     }
   }
 

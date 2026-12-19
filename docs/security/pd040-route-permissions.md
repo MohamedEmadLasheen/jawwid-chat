@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-753 routes.
+756 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -370,6 +370,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/me/billing/invoices/:id/link` | not for staff | `billing/payments.controller.ts#PaymentsController.myInvoiceLink` |
 | POST | `/api/v1/me/billing/receipts` | not for staff | `billing/payments.controller.ts#PaymentsController.submitReceipt` |
 | POST | `/api/v1/me/billing/receipts/upload` | not for staff | `billing/payments.controller.ts#PaymentsController.authorizeReceiptUpload` |
+| GET | `/api/v1/me/birth-date` | not for staff | `occasions/me-occasions.controller.ts#MeOccasionsController.read` |
+| PUT | `/api/v1/me/birth-date` | not for staff | `occasions/me-occasions.controller.ts#MeOccasionsController.save` |
 | GET | `/api/v1/me/blocks` | self-service | `moderation/blocks.controller.ts#BlocksController.mine` |
 | POST | `/api/v1/me/blocks` | self-service | `moderation/blocks.controller.ts#BlocksController.block` |
 | DELETE | `/api/v1/me/blocks/:id` | self-service | `moderation/blocks.controller.ts#BlocksController.unblock` |
@@ -403,6 +405,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/me/notifications/:id/acted` | self-service | `communication/api/notification-inbox.controller.ts#NotificationInboxController.acted` |
 | GET | `/api/v1/me/notifications/counts` | self-service | `communication/api/notification-inbox.controller.ts#NotificationInboxController.counts` |
 | POST | `/api/v1/me/notifications/read` | self-service | `communication/api/notification-inbox.controller.ts#NotificationInboxController.read` |
+| GET | `/api/v1/me/occasion-today` | not for staff | `occasions/me-occasions.controller.ts#MeOccasionsController.today` |
 | GET | `/api/v1/me/photo` | self-service | `communication/api/profile-photo.controller.ts#ProfilePhotoController.mine` |
 | GET | `/api/v1/me/presence` | self-service | `communication/api/presence.controller.ts#PresenceController.settings` |
 | PATCH | `/api/v1/me/presence` | self-service | `communication/api/presence.controller.ts#PresenceController.update` |

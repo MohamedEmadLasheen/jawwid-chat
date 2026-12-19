@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,6 +174,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// Select mode: the server ids of the chosen messages. Non-empty = selecting.
   final Set<String> _selected = {};
   bool get _selecting => _selected.isNotEmpty;
+
+  /// iPhone: WhatsApp iOS style (long-press menu with "Select", circles, action bar at the BOTTOM).
+  /// Everything else: WhatsApp Android style (long-press selects, action bar at the TOP).
+  bool get _iosSelect => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Android style needs the marks routes (forward / star); without them the menu stays as it was.
+  bool get _directSelect => !_iosSelect && ref.read(messageMarksRepositoryProvider).isAvailable;
 
   void _toggleSelected(Message message) {
     final id = message.id;
@@ -564,7 +572,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   // --- Acting on a message ---------------------------------------------------------------
 
   /// Long press. The sheet decides what was asked for; this decides what to do.
-  Future<void> _onLongPress(Message message) async {
+  Future<void> _onLongPress(Message message, {bool forceMenu = false}) async {
+    // Android style: a long press selects the message straight away; the menu comes from the bar's "more".
+    if (!forceMenu && _directSelect) {
+      _toggleSelected(message);
+      return;
+    }
     final controller =
         ref.read(messagesControllerProvider(widget.conversationId).notifier);
 
@@ -661,18 +674,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (mounted) setState(_selected.clear);
   }
 
+  /// The selection bar: Android = the top AppBar with the actions; iPhone = a bare top bar
+  /// (cancel + count) and the actions in [_selectionBottomBar].
   PreferredSizeWidget _selectionBar(MessagesState state) {
     final l10n = L10n.of(context);
-    final marks = ref.read(messageMarksRepositoryProvider);
-    final controller = ref.read(messagesControllerProvider(widget.conversationId).notifier);
     return AppBar(
+      key: const ValueKey('selection-top-bar'),
       leading: IconButton(
         icon: const Icon(Icons.close),
         tooltip: l10n.cancelSelection,
         onPressed: () => setState(_selected.clear),
       ),
       title: Text(l10n.selectedCount(_selected.length)),
-      actions: [
+      actions: _iosSelect ? const [] : _selectionActions(state),
+    );
+  }
+
+  /// iPhone: the actions at the bottom, where the composer was.
+  Widget _selectionBottomBar(MessagesState state) {
+    return Material(
+      key: const ValueKey('selection-bottom-bar'),
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 3,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: _selectionActions(state),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _selectionActions(MessagesState state) {
+    final l10n = L10n.of(context);
+    final marks = ref.read(messageMarksRepositoryProvider);
+    final controller = ref.read(messagesControllerProvider(widget.conversationId).notifier);
+    return [
+        // Android: with exactly one message chosen the whole single-message menu stays reachable.
+        if (!_iosSelect && _selected.length == 1)
+          IconButton(
+            key: const ValueKey('selection-more'),
+            icon: const Icon(Icons.more_vert),
+            tooltip: l10n.moreActions,
+            onPressed: () {
+              final id = _selected.first;
+              final message = state.log.messages.firstWhereOrNull((m) => m.id == id);
+              if (message == null) return;
+              setState(_selected.clear);
+              unawaited(_onLongPress(message, forceMenu: true));
+            },
+          ),
         IconButton(
           icon: const Icon(Icons.forward),
           tooltip: l10n.forwardAction,
@@ -702,8 +754,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           tooltip: l10n.deleteForMeAction,
           onPressed: () => _bulk(state, controller.deleteForMe),
         ),
-      ],
-    );
+    ];
   }
 
   /// Star (private) or pin (for everyone here) -- toggled from the message's
@@ -1480,7 +1531,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             ),
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
-          if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
+          if (_selecting && _iosSelect)
+            _selectionBottomBar(state)
+          else if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
             PackageClosedPanel(closure: closure, onOpenSubscriptions: widget.onOpenSubscriptions)
           else
           BlockedComposerGate(
@@ -1693,7 +1746,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   _UnreadBar(key: _barKey, label: l10n.unreadDividerLabel(_unreadAtOpen)),
                 // PD-37: swipe toward the trailing side to reply, as on WhatsApp
                 // -- never from the leading edge, which is the back gesture's.
-                SwipeToReply(
+                _SelectableRow(
+                  // iPhone: a circle on the leading side of every message while selecting.
+                  showCircle: _selecting && _iosSelect,
+                  checked: message.id != null && _selected.contains(message.id),
+                  enabled: canActOn(message),
+                  onTap: () => _toggleSelected(message),
+                  child: SwipeToReply(
                   enabled: canActOn(message) && !_selecting && !widget.isReadOnly,
                   onReply: () => setState(() => _replyingTo = _previewOf(message)),
                   child: MessageBubble(
@@ -1735,6 +1794,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ? () => controller.cancelUpload(message.clientMessageId)
                         : null,
                   ),
+                ),
                 ),
               ],
             );
@@ -1781,6 +1841,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+/// iPhone select mode: a WhatsApp-style circle on the leading side (right in Arabic) of a message;
+/// a tap on it toggles. Outside select mode this is just [child].
+class _SelectableRow extends StatelessWidget {
+  const _SelectableRow({
+    required this.showCircle,
+    required this.checked,
+    required this.enabled,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool showCircle;
+  final bool checked;
+  final bool enabled;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!showCircle) return child;
+    final tokens = JawwidTokens.of(context);
+    return Row(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: Spacing.spacing3, end: Spacing.spacing2),
+            child: SizedBox(
+              width: 24,
+              child: enabled
+                  ? Semantics(
+                      checked: checked,
+                      child: Icon(
+                        checked ? Icons.check_circle : Icons.radio_button_unchecked,
+                        key: ValueKey(checked ? 'select-circle-on' : 'select-circle-off'),
+                        size: 24,
+                        color: checked ? tokens.colorBrandPrimary : Theme.of(context).disabledColor,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
 }
 
 /// The bar above the first unread message: "رسائل جديدة (N)".

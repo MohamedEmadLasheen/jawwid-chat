@@ -41,7 +41,6 @@ class HttpParentSignupRepository implements ParentSignupRepository {
     required String email,
     required String code,
     required String password,
-    int? lessonAudioNotice,
     List<LegalDocument>? acceptLegal,
     String? client,
     String? locale,
@@ -50,7 +49,6 @@ class HttpParentSignupRepository implements ParentSignupRepository {
       'email': email.trim(),
       'code': code.trim(),
       'password': password,
-      'lessonAudioNotice': ?lessonAudioNotice,
       // PD-58: only with the documents themselves; the API before ENG-10 gets none of it.
       if (acceptLegal != null) ...{
         'acceptLegal': [for (final d in acceptLegal) d.toAcceptance()],

@@ -41,7 +41,9 @@ void main() {
   }
 
   ({ApiClient client, StoredTokenProvider tokens, TokenStore store, List<AppError> ended})
-      stack({String? authBaseUrl, Duration authReceive = const Duration(seconds: 5)}) {
+      stack({String? authBaseUrl,
+      Duration authReceive = const Duration(seconds: 5),
+      List<Duration> retryDelays = const [Duration.zero, Duration.zero]}) {
     final store = InMemoryTokenStore();
     final ended = <AppError>[];
     late final ApiClient client;
@@ -58,6 +60,7 @@ void main() {
       store: store,
       auth: auth,
       onEnded: (error) async => ended.add(error),
+      retryDelays: retryDelays,
     );
     client = buildApiClient(config: ApiConfig(baseUrl: server.baseUrl), tokens: tokens);
     return (client: client, tokens: tokens, store: store, ended: ended);
@@ -169,40 +172,85 @@ void main() {
     });
   });
 
-  group('a refresh the server MAY have processed ends the session locally', () {
-    test('an answer lost to a read timeout: ended, and refresh-1 is never presented again',
+  group('a refresh the server MAY have processed keeps the session and retries (grace window)', () {
+    test('an answer lost to a read timeout: retried with the SAME token, the session survives',
         () async {
       acceptOnly('fresh-access');
       server.on('POST', '/auth/refresh', [
-        Reply(200, pair('fresh-access', 'refresh-2'), delay: const Duration(seconds: 2)),
+        Reply(200, pair('lost-access', 'lost-refresh'), delay: const Duration(milliseconds: 500)),
+        Reply.ok(pair('fresh-access', 'refresh-3')),
       ]);
-      final s = stack(authReceive: const Duration(milliseconds: 200));
+      // The test server is sequential: the retry waits until the slow first reply is out.
+      final s = stack(
+        authReceive: const Duration(milliseconds: 200),
+        retryDelays: const [Duration(milliseconds: 600)],
+      );
+      await seed(s.store);
+
+      final response = await s.client.get<Map<String, Object?>>('/probe');
+
+      expect(response.data, {'ok': true});
+      expect(s.ended, isEmpty, reason: 'a lost reply must never sign the user out');
+      expect(server.countOf('POST', '/auth/refresh'), 2);
+      expect(
+        server.requests
+            .where((r) => r.method == 'POST' && r.path == '/auth/refresh')
+            .map((r) => r.json['refreshToken']),
+        ['refresh-1', 'refresh-1'],
+        reason: 'the server answers the previous token inside its grace window',
+      );
+      expect((await s.store.read())!.refreshToken, 'refresh-3');
+    });
+
+    test('a 5xx then success: the session survives', () async {
+      acceptOnly('fresh-access');
+      server.on('POST', '/auth/refresh', [
+        const Reply(503, {'error': {'code': 'unavailable', 'message': 'down'}}),
+        Reply.ok(pair('fresh-access', 'refresh-2')),
+      ]);
+      final s = stack();
+      await seed(s.store);
+
+      final response = await s.client.get<Map<String, Object?>>('/probe');
+
+      expect(response.data, {'ok': true});
+      expect(s.ended, isEmpty);
+    });
+
+    test('still failing after the retries (long outage): the request fails, the session and the token are KEPT',
+        () async {
+      acceptOnly('fresh-access');
+      server.on('POST', '/auth/refresh', [
+        const Reply(503, {'error': {'code': 'unavailable', 'message': 'down'}}),
+        const Reply(503, {'error': {'code': 'unavailable', 'message': 'down'}}),
+        const Reply(503, {'error': {'code': 'unavailable', 'message': 'down'}}),
+      ]);
+      final s = stack();
       await seed(s.store);
 
       final error = await s.client.get<Object?>('/probe').then<Object?>((_) => null,
           onError: (Object e) => e);
 
       expect(error, isA<AppError>());
-      expect(s.ended, hasLength(1),
-          reason: 'the server may have rotated: re-presenting refresh-1 would be reuse');
-      expect(server.countOf('POST', '/auth/refresh'), 1);
+      expect(s.ended, isEmpty, reason: 'an outage is not a sign-out');
+      expect((await s.store.read())?.refreshToken, 'refresh-1');
+      expect(server.countOf('POST', '/auth/refresh'), 3, reason: 'bounded: one try and two retries');
     });
 
-    test('a 5xx: ended, presented once', () async {
+    test('a retryable 503 from a refresh that raced another one is retried, not fatal', () async {
       acceptOnly('fresh-access');
       server.on('POST', '/auth/refresh', [
-        const Reply(503, {'error': {'code': 'unavailable', 'message': 'down'}}),
+        const Reply(503, {'error': {'code': 'COMM.REFRESH_IN_PROGRESS', 'message': 'retry'}}),
+        Reply.ok(pair('fresh-access', 'refresh-2')),
       ]);
       final s = stack();
       await seed(s.store);
 
-      await s.client.get<Object?>('/probe').then<Object?>((_) => null, onError: (Object e) => e);
-
-      expect(s.ended, hasLength(1));
-      expect(server.countOf('POST', '/auth/refresh'), 1);
+      expect((await s.client.get<Map<String, Object?>>('/probe')).data, {'ok': true});
+      expect(s.ended, isEmpty);
     });
 
-    test('a refusal still ends the session (unchanged)', () async {
+    test('a refusal still ends the session (unchanged), presented once', () async {
       acceptOnly('fresh-access');
       server.on('POST', '/auth/refresh', [
         const Reply(401, {'error': {'code': AuthErrors.sessionRevoked, 'message': 'revoked'}}),
@@ -213,6 +261,7 @@ void main() {
       await s.client.get<Object?>('/probe').then<Object?>((_) => null, onError: (Object e) => e);
 
       expect(s.ended, hasLength(1));
+      expect(server.countOf('POST', '/auth/refresh'), 1, reason: 'a definitive refusal is never retried');
     });
   });
 }

@@ -549,6 +549,10 @@ model DeviceToken {
   isActive       Boolean  @default(true) @map("is_active")
   lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  /// LR-46: the session that last registered this token (FK to chat.session, ON DELETE SET NULL;
+  /// SQL owns it). Revoking that session deactivates the token (a trigger). NULL = registered
+  /// before LR-46 or with no session: never deactivated by a revocation, and rebindable.
+  sessionId      String?  @map("session_id") @db.Uuid
 
   /// What the phone last reported about itself (PD-64): refreshed at registration and every app start.
   appVersion            String?   @map("app_version")
@@ -983,6 +987,9 @@ model Session {
   client           String?
   /// PD-23: Admin Web "keep me signed in on this device".
   remembered       Boolean   @default(false)
+  /// The session a refresh rotation minted from this one (SQL owns the FK, ON DELETE SET NULL).
+  /// Lets a replay of the previous refresh token inside the grace window continue the chain.
+  rotatedToSessionId String? @map("rotated_to_session_id") @db.Uuid
 
   @@map("session")
   @@schema("chat")

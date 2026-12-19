@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Param, Post, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Post, Req, UseFilters } from '@nestjs/common';
 import { CommError, CommErrorCode } from '../../platform/errors';
+import type { AuthenticatedRequest } from '../../platform/auth/auth.guard';
 import { NotificationService } from '../notifications/notification.service';
 import { ActorId } from './actor.decorator';
 import { CommErrorFilter } from './http-exception.filter';
@@ -117,9 +118,10 @@ export class NotificationController {
    */
   @SelfService()
   @Post('devices')
-  async register(@ActorId() actorId: string, @Body() body: unknown) {
+  async register(@ActorId() actorId: string, @Body() body: unknown, @Req() request?: Pick<AuthenticatedRequest, 'sessionId'>) {
     const device = parseDeviceRegistration(body);
-    await this.notifications.registerDevice({ ...device, actorId });
+    // LR-46: bound to the caller's CURRENT session, from the verified request (never the body).
+    await this.notifications.registerDevice({ ...device, actorId, sessionId: request?.sessionId ?? null });
     return { ok: true };
   }
 
