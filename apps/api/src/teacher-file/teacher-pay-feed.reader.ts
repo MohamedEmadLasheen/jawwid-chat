@@ -27,6 +27,14 @@ export class TeacherPayFeedReader {
        order by t.teacher_id, t.effective_month desc, t.created_at desc`;
   }
 
+  /** PD-85: each teacher's subject (null = unset), for the Teachers list. Teachers with no file row are absent. */
+  async subjects(teacherIds: string[]): Promise<Map<string, string | null>> {
+    if (teacherIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ teacher_id: string; subject: string | null }[]>`
+      select teacher_id::text, subject from chat.teacher_file where teacher_id = any(${teacherIds}::uuid[])`;
+    return new Map(rows.map((r) => [r.teacher_id, r.subject]));
+  }
+
   /** Live rows only (a correction replaces its original). */
   adjustments(teacherIds: string[], first: string): Promise<PayAdjustmentRow[]> {
     return this.prisma.$queryRaw<PayAdjustmentRow[]>`

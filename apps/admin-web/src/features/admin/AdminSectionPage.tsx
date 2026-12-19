@@ -11,9 +11,8 @@ import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { DevelopmentPlaceholder } from './DevelopmentPlaceholder'
 import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
-import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
-import { PaymentsPage } from '@/features/payments/PaymentsPage'
+import { ParentMoneyPage } from '@/features/parent-money/ParentMoneyPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { ToToday } from '@/features/today/redirects'
 
@@ -62,7 +61,8 @@ export function AdminSectionPage() {
     case 'teachers':
       return <TeacherFilesPage basePath={adminSectionPath('teachers')} />
     case 'instalments':
-      return <AdminInstalments section={section} />
+      // One page for parent money now: the instalments are its first tab.
+      return <Navigate to={`${adminSectionPath('payments')}?section=instalments`} replace />
     case 'parents':
       return <AdminParents section={section} />
     case 'payments':
@@ -84,15 +84,10 @@ function AdminParents({ section }: { section: NonNullable<ReturnType<typeof find
   return <ParentsPage eyebrow={eyebrow} />
 }
 
-/** PD-27: receipts and settings; the same page operators open at /payments. */
+/** Parent money in one page (الأقساط، المدفوعات، الفلوس الداخلة); the same page operators open at /payments. */
 function AdminPayments({ section }: { section: NonNullable<ReturnType<typeof findAdminSection>> }) {
   const eyebrow = useEyebrow(section)
-  return <PaymentsPage eyebrow={eyebrow} />
-}
-
-function AdminInstalments({ section }: { section: NonNullable<ReturnType<typeof findAdminSection>> }) {
-  const eyebrow = useEyebrow(section)
-  return <InstalmentsPage eyebrow={eyebrow} />
+  return <ParentMoneyPage eyebrow={eyebrow} />
 }
 
 /** The Admin Portal's home for the Stories studio (2026-10-17: the super admin publishes). */

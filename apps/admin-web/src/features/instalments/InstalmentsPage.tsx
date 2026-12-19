@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Avatar } from '@/shared/components/Avatar'
@@ -35,7 +35,7 @@ type PlanView = 'whole' | 'open' | 'part'
  * the family's conversation and the billing supervisor (the Operations Manager
  * and the super admin set it) are behind the row's menu.
  */
-export function InstalmentsPage({ eyebrow }: { eyebrow?: string }) {
+export function InstalmentsPage({ eyebrow, sections }: { eyebrow?: string; sections?: ReactNode }) {
   const tx = useCopy()
   const { locale } = useI18n()
   // PD-44: the supervisor filter lives in the URL, so the Dashboard's "no
@@ -99,6 +99,7 @@ export function InstalmentsPage({ eyebrow }: { eyebrow?: string }) {
             ) : undefined
           }
           figures={mast}
+          tabs={sections}
         />
         <div className="sheet in-bar">
           <div className="sheet-bar" role="group" aria-label={tx(I.filters)}>

@@ -107,6 +107,33 @@ describe('PD-82 payslip send, on the real schema', () => {
     expect(await codeOf(sender.open(outsider, 'staff', salesStaff, { month: MONTH }))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
   });
 
+  it('PD-85: a send is recorded (queryable on the slip and the list); a retry changes nothing; un-approving clears it; a draft is never sent', async () => {
+    const listed = async () => (await engine.list(ownerId, 'sales', MONTH));
+    expect((await listed()).slips[0]!.sentAt).toBeNull();
+    await engine.approve(ownerId, 'staff', salesStaff, { month: MONTH });
+    expect((await listed()).slips[0]!.sentAt).toBeNull();
+    expect((await listed()).totals.sentCount).toBe(0);
+    const { conversationId } = await sender.open(ownerId, 'staff', salesStaff, { month: MONTH });
+    const attachment = await uploaded(conversationId, ownerId);
+    await sender.send(ownerId, 'staff', salesStaff, { month: MONTH, clientMessageId: 'rec-1', attachment });
+    const first = (await listed()).slips[0]!.sentAt;
+    expect(first).toBeInstanceOf(Date);
+    expect((await listed()).totals.sentCount).toBe(1);
+    expect((await engine.slip(ownerId, 'staff', salesStaff, MONTH)).slip.sentAt).toEqual(first);
+    // The same message again (a retry) does not move the time.
+    await sender.send(ownerId, 'staff', salesStaff, { month: MONTH, clientMessageId: 'rec-1', attachment });
+    expect((await listed()).slips[0]!.sentAt).toEqual(first);
+    // Another month has its own slips: nobody is sent there.
+    expect((await engine.list(ownerId, 'sales', '2026-10')).slips[0]!.sentAt).toBeNull();
+    // Taking the approval back removes the slip and its sent record: approving again starts unsent.
+    await engine.unapprove(ownerId, 'staff', salesStaff, { month: MONTH, reason: 'fix' });
+    expect((await listed()).slips[0]!.sentAt).toBeNull();
+    await engine.approve(ownerId, 'staff', salesStaff, { month: MONTH });
+    expect((await listed()).slips[0]!.sentAt).toBeNull();
+    const [{ n }] = await prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int as n from chat.payroll_slip_send`);
+    expect(n).toBe(0);
+  });
+
   it('never to oneself', async () => {
     expect(await codeOf(sender.open(salesStaff, 'staff', salesStaff, { month: MONTH }))).not.toBe('ok');
   });

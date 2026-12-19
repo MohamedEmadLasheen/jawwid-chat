@@ -9,6 +9,7 @@ import { useAddEntryFor, useSupervisionDirectory, useUpdatePersonal } from './ho
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { AboutPicker } from '@/features/teacher-records/AboutPicker'
 import { aboutFields } from '@/features/teacher-records/api'
+import { SUBJECT_COPY, SUBJECT_LABEL, TEACHER_SUBJECTS } from './subjects'
 
 export function Footer({ onCancel, onSave, pending }: { onCancel: () => void; onSave: () => void; pending: boolean }) {
   const tx = useCopy()
@@ -44,7 +45,9 @@ export function EditPersonalDialog({ file, onClose }: { file: TeacherFile; onClo
     email: file.personal.email ?? '',
     joinedOn: file.personal.joinedOn ?? '',
     teachingMarket: file.employment?.teachingMarket ?? '',
+    subject: file.employment?.subject ?? '',
   }
+  const subjectId = useId()
   const [form, setForm] = useState(initial)
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
@@ -76,6 +79,15 @@ export function EditPersonalDialog({ file, onClose }: { file: TeacherFile; onClo
       <Field label={tx(T.email)} type="email" value={form.email} onChange={set('email')} />
       <Field label={tx(T.joinedOn)} type="date" value={form.joinedOn} onChange={set('joinedOn')} />
       <Field label={tx(T.teachingMarket)} value={form.teachingMarket} onChange={set('teachingMarket')} />
+      <div className="field">
+        <label className="field__label" htmlFor={subjectId}>{tx(SUBJECT_COPY.field)}</label>
+        <SearchableSelect id={subjectId} className="input" value={form.subject} onValueChange={set('subject')} clearable={false}>
+          <option value="">{tx(SUBJECT_COPY.none)}</option>
+          {TEACHER_SUBJECTS.map((s) => (
+            <option key={s} value={s}>{tx(SUBJECT_LABEL[s])}</option>
+          ))}
+        </SearchableSelect>
+      </div>
       <Field
         label={tx(T.reason)}
         value={reason}

@@ -10,6 +10,7 @@ import { useAddAdjustment, useRevealPayoutAccount, useSetPayoutAccount, useSetTe
 import { P, describePayrollError } from './payrollCopy'
 import { Field } from '@/shared/components/Field'
 import { Footer } from './TeacherFileDialogs'
+import { SUBJECT_COPY, SUBJECT_LABEL, isSubject } from './subjects'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 
 /**
@@ -119,6 +120,8 @@ function Employment({
       <dl className="tf-kv">
         <dt>{tx(P.teachingMarket)}</dt>
         <dd dir="auto">{file.employment?.teachingMarket ?? missing}</dd>
+        <dt>{tx(SUBJECT_COPY.field)}</dt>
+        <dd data-testid="tf-subject">{isSubject(file.employment?.subject) ? tx(SUBJECT_LABEL[file.employment.subject]) : <span className="tf-muted">{tx(SUBJECT_COPY.none)}</span>}</dd>
         {finance && (
           <>
             <dt>{tx(P.salaryType)}</dt>

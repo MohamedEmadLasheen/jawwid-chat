@@ -107,12 +107,15 @@ afterEach(() => {
 })
 
 describe('Money in: navigation', () => {
-  it('is listed only when the server enabled it', () => {
-    for (const role of ['super_admin', 'manager', 'finance'] as const) {
+  it('is a tab of the one Payments item, never an item of its own; someone with only Money in still gets that item when the server enabled it', () => {
+    for (const role of ['manager', 'finance'] as const) {
       const keys = (moneyIn: boolean) => destinationsFor(role, { moneyIn }).flatMap((d) => entriesOf(d).map((e) => e.key))
       expect(keys(false), role).not.toContain('money-in')
-      expect(keys(true), role).toContain('money-in')
+      expect(keys(true), role).not.toContain('money-in')
+      expect(keys(false), role).not.toContain('payments')
+      expect(keys(true), role).toContain('payments')
     }
+    expect(destinationsFor('super_admin', { moneyIn: true }).flatMap((d) => entriesOf(d).map((e) => e.key))).not.toContain('money-in')
   })
 
   it('says so, and shows no data, when the access answer is disabled', async () => {

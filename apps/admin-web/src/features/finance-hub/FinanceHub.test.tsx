@@ -281,6 +281,20 @@ describe('phase 7 (PD-84): the supervisor and sales bonus lines, and the owner\'
     expect(screen.queryByRole('button', { name: 'تعليم بيع دورة أخرى' })).not.toBeInTheDocument()
   })
 
+  it('the payslip screen shows the KPI and grant lines apart, only when the slip has them', async () => {
+    renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance/payslip/teacher/t-1?month=${MONTH}&dept=teaching`, locale: 'ar' })
+    expect(await screen.findByTestId('slip-highlight-kpi')).toHaveTextContent('تم إضافة KPIs لحضرتك')
+    expect(screen.getByTestId('slip-highlight-grant')).toHaveTextContent('تم إضافة منحة لحضرتك')
+  })
+
+  it('no KPI or bonus line: no highlighted line', async () => {
+    slip = slipOf({ lines: [L('hours', 400000, { hourlyMinor: 10000, minutes: 2400, lessons: 40, trialLessons: 0 })] })
+    renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance/payslip/teacher/t-1?month=${MONTH}&dept=teaching`, locale: 'ar' })
+    await screen.findByTestId('slip-lines')
+    expect(screen.queryByTestId('slip-highlight-kpi')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('slip-highlight-grant')).not.toBeInTheDocument()
+  })
+
   it('the owner sets the four rates in USD; an empty one is sent as null (not set)', async () => {
     on('GET', /\/payroll-engine\/settings$/, () => json({ rates: { salesCommissionUsdMinor: 500, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null } }))
     on('PUT', /\/payroll-engine\/settings$/, () => json({ ok: true }))

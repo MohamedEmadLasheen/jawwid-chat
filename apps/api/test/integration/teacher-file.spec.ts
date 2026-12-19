@@ -294,6 +294,25 @@ describe('4. personal information', () => {
   });
 });
 
+describe('4b. PD-85: the teacher\'s subject', () => {
+  it('is empty until set, is set by whoever may edit the file, is audited by field name, and null clears it', async () => {
+    const before = await http(m.superAdmin.subject, 'GET', `/teacher-files/${teacher().id}`);
+    expect(before.json.employment.subject).toBeNull();
+    const set = await http(m.teachersManager.subject, 'POST', `/teacher-files/${teacher().id}/personal`, { subject: 'quran', reason: 'file review' });
+    expect(set.status).toBe(201);
+    expect(set.json.employment.subject).toBe('quran');
+    const row = await g.prisma.auditLog.findFirst({ where: { action: 'teacher_file.personal_updated', entityId: teacher().id }, orderBy: { id: 'desc' } });
+    expect(row?.after).toEqual({ changed: ['subject'] });
+    const denied = await http(m.teacherSupervisors[0].subject, 'POST', `/teacher-files/${teacher().id}/personal`, { subject: 'math', reason: 'probe' });
+    expect([denied.status, denied.code]).toEqual([403, 'COMM.TEACHER_FILE_DENIED']);
+    const bad = await http(m.superAdmin.subject, 'POST', `/teacher-files/${teacher().id}/personal`, { subject: 'history', reason: 'x' });
+    expect([bad.status, bad.code]).toEqual([400, 'COMMON.VALIDATION']);
+    expect(bad.json.error?.message).toMatch(/^subject:/);
+    const cleared = await http(m.superAdmin.subject, 'POST', `/teacher-files/${teacher().id}/personal`, { subject: null, reason: 'unset' });
+    expect(cleared.json.employment.subject).toBeNull();
+  });
+});
+
 describe('5. the supervision timeline', () => {
   const sup = () => m.teacherSupervisors[0].subject;
   const t = () => teacher().id;

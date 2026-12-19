@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
+import { useParentMoneyPaths } from '@/features/parent-money/access'
 import { useDestinations } from '@/app/useDestinations'
 import { entriesOf } from '@/app/navigation'
 import { useText, type Bilingual } from '@/features/admin/copy'
@@ -86,7 +87,7 @@ export function RequestsPage() {
   const trialsPath = pathTo('/trials')
   const familiesPath = pathTo('/trials/new-students')
   const certificatesPath = pathTo('/certificates')
-  const paymentsPath = pathTo('/payments')
+  const { payments: paymentsPath } = useParentMoneyPaths()
   const pipelinePath = pathTo('/sales/pipeline')
 
   const read = { staleTime: 30_000, retry: false } as const

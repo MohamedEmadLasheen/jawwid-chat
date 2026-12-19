@@ -174,7 +174,7 @@ describe('1. who reaches payroll', () => {
     const t = shiftTeacher().id;
     const r = await http(m.teachersManager.subject, 'POST', `/teacher-files/${t}/personal`, { teachingMarket: 'Gulf', reason: 'hired for the Gulf market' });
     expect(r.status).toBe(201);
-    expect(r.json.employment).toEqual({ teachingMarket: 'Gulf', studentCount: r.json.assignedStudents.length });
+    expect(r.json.employment).toEqual({ teachingMarket: 'Gulf', subject: null, studentCount: r.json.assignedStudents.length });
     expect((await http(m.teachersManager.subject, 'POST', `/teacher-files/${t}/personal`, { teachingMarket: 'x'.repeat(81), reason: 'r' })).status).toBe(400);
   });
 });

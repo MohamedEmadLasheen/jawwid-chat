@@ -49,9 +49,25 @@ export const P = {
   setupBad: { en: 'Type an amount above zero with at most two decimals.', ar: 'اكتب مبلغًا أكبر من صفر بخانتين عشريتين كحد أقصى.' },
   save: { en: 'Save', ar: 'حفظ' },
   saving: { en: 'Saving…', ar: 'جارٍ الحفظ…' },
+  // PD-85: sent vs not sent, and the teachers by type and subject
+  sentLists: { en: 'Sent or not yet', ar: 'الإرسال' },
+  notSent: { en: 'Not sent', ar: 'لم يُرسل' },
+  sent: { en: 'Sent', ar: 'تم الإرسال' },
+  sentEmpty: { en: 'No payslip has been sent for this month yet.', ar: 'لم تُرسل أي قسيمة هذا الشهر بعد.' },
+  allSentEmpty: { en: 'Every payslip of this month has been sent.', ar: 'تم إرسال كل قسائم هذا الشهر.' },
+  teacherTypes: { en: 'Teacher type', ar: 'نوع المعلم' },
+  typeHourly: { en: 'Hourly', ar: 'بالساعة' },
+  typePart: { en: 'Part-time', ar: 'بارت تايم' },
+  typeFull: { en: 'Full-time', ar: 'فول تايم' },
+  typeSetup: { en: 'Needs setup', ar: 'يحتاج إعدادًا' },
+  subjects: { en: 'Subject', ar: 'المادة' },
+  subjectAll: { en: 'All', ar: 'الكل' },
+  emptyFilter: { en: 'Nobody here.', ar: 'لا أحد هنا.' },
 }
 
 export const S = {
+  kpiAdded: { en: 'KPIs were added for you', ar: 'تم إضافة KPIs لحضرتك' },
+  grantAdded: { en: 'A grant was added for you', ar: 'تم إضافة منحة لحضرتك' },
   back: { en: 'Back to payroll', ar: 'العودة إلى المرتبات' },
   title: { en: 'Payslip', ar: 'قسيمة المرتب' },
   lines: { en: 'Payslip lines', ar: 'بنود القسيمة' },

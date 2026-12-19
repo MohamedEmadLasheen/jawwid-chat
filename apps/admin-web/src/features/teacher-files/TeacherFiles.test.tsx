@@ -249,6 +249,27 @@ describe('a teacher file', () => {
     expect(bodyOf(calls('POST', /\/personal$/)[0]!)).toEqual({ phone: '+20 111 222 3333', email: null, reason: 'new SIM' })
   })
 
+  it('PD-85: the subject is shown in the file (unset reads غير محددة) and the editor sends a changed subject, null to clear it', async () => {
+    const withSubject = (subject: string | null) => ({ ...file({ canEditPersonal: true, canWriteSupervision: true }), employment: { teachingMarket: 'Gulf', subject, studentCount: 1 } })
+    on('GET', /\/teacher-files\/t-1$/, () => json(withSubject('math')))
+    on('POST', /\/teacher-files\/t-1\/personal$/, () => json(withSubject('quran'), 201))
+    renderWithProviders(<AppRoutes />, { staff: teachersManager, route: '/teachers/files/t-1', locale: 'ar' })
+    expect(await screen.findByTestId('tf-subject')).toHaveTextContent('ماث')
+    await userEvent.click(await screen.findByRole('button', { name: 'تعديل البيانات الشخصية' }))
+    const dialog = await screen.findByRole('dialog')
+    await chooseOption(userEvent, within(dialog).getByRole('combobox', { name: 'المادة' }), 'قرآن')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'سبب التغيير' }), 'file review')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('POST', /\/personal$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/personal$/)[0]!)).toEqual({ subject: 'quran', reason: 'file review' })
+  })
+
+  it('PD-85: a teacher with no subject reads غير محددة', async () => {
+    on('GET', /\/teacher-files\/t-1$/, () => json({ ...file({ canEditPersonal: false, canWriteSupervision: true }), employment: { teachingMarket: null, subject: null, studentCount: 1 } }))
+    renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/teachers/files/t-1', locale: 'ar' })
+    expect(await screen.findByTestId('tf-subject')).toHaveTextContent('غير محددة')
+  })
+
   it('reads in Arabic, right to left', async () => {
     renderWithProviders(<AppRoutes />, { staff: teachersSupervisor, route: '/teachers/files/t-1', locale: 'ar' })
     expect(await screen.findByRole('region', { name: 'البيانات الشخصية' })).toBeInTheDocument()

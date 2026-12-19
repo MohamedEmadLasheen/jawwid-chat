@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -9,7 +10,7 @@ import { currentMonth } from '@/features/money-in/format'
 import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import { chatApi } from '@/features/chat/chatApi'
-import { payrollEngineApi, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
+import { payrollEngineApi, payrollEngineKeys, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
 import {
   useAddLine, useApproveSlip, useCrossSell, useMarkPaid, useNameRequests, useRemoveLine, useSetCrossSell, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
 } from '@/features/payroll-engine/hooks'
@@ -18,7 +19,7 @@ import { useDateText, useMoneyText } from './format'
 import { hubPath } from './paths'
 import { PayeeDialog, deptLabel } from './PayrollTab'
 import { renderSlipImage } from './slipImage'
-import { slipRows, type SlipRow } from './slipRows'
+import { slipHighlights, slipRows, type SlipRow } from './slipRows'
 import './finance-hub.css'
 
 function LineDialog({ kind, slip, line, onClose }: { kind: PayeeKind; slip: SlipView; line: 'bonus' | 'deduction'; onClose: () => void }) {
@@ -153,6 +154,7 @@ function UnapproveDialog({ kind, slip, onClose }: { kind: PayeeKind; slip: SlipV
 function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n: number, c: string) => string) {
   const tx = useCopy()
   const { locale } = useI18n()
+  const client = useQueryClient()
   const [state, setState] = useState<{ phase: 'idle' | 'sending' | 'sent' | 'failed'; error?: unknown }>({ phase: 'idle' })
   const send = async () => {
     setState({ phase: 'sending' })
@@ -171,6 +173,7 @@ function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n
           { label: tx(S.deductions), text: money(slip.deductionsMinor, slip.currency) },
           { label: tx(S.net), text: money(slip.netMinor, slip.currency), strong: true },
         ],
+        highlights: slipHighlights(slip, tx).map((h) => ({ label: h.label, amountText: `+${money(h.amountMinor, slip.currency)}` })),
         notes: [],
       })
       const file = new File([blob], `payslip-${slip.month}.png`, { type: 'image/png' })
@@ -180,6 +183,8 @@ function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n
         attachment: { objectKey: up.objectKey, mimeType: 'image/png', byteSize: up.byteSize, width, height },
         clientMessageId: crypto.randomUUID(),
       })
+      // The server recorded the send: the lists (sent / not sent) and this slip read it again.
+      void client.invalidateQueries({ queryKey: payrollEngineKeys.all })
       setState({ phase: 'sent' })
     } catch (error) {
       setState({ phase: 'failed', error })
@@ -253,6 +258,12 @@ export function PayslipPage() {
                     </li>
                   ))}
                 </ul>
+                {slipHighlights(slip, tx).map((h) => (
+                  <p key={h.key} className="fh-highlight" data-testid={`slip-highlight-${h.key}`}>
+                    <span>{h.label}</span>
+                    <Money amountMinor={h.amountMinor} currency={slip.currency} />
+                  </p>
+                ))}
                 <dl className="fh-totals">
                   <div><dt>{tx(S.earnings)}</dt><dd><Money amountMinor={slip.earningsMinor} currency={slip.currency} /></dd></div>
                   <div><dt>{tx(S.deductions)}</dt><dd><Money amountMinor={slip.deductionsMinor} currency={slip.currency} /></dd></div>

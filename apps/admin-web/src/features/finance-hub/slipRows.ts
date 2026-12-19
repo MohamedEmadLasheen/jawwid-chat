@@ -67,3 +67,14 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
 export function slipRows(s: SlipView, tx: Tx, money: MoneyText): SlipRow[] {
   return s.lines.map((l, i) => ({ key: `${l.key}-${i}`, ...describeLine(l, s.currency, tx, money) }))
 }
+
+/** A separate, highlighted line on the payslip: the KPI added, and the grant (bonus) added. Only when such a line exists; the amount is the sum of those lines. */
+export interface SlipHighlight { key: 'kpi' | 'grant'; label: string; amountMinor: number }
+export function slipHighlights(s: Pick<SlipView, 'lines'>, tx: Tx): SlipHighlight[] {
+  const sum = (key: SlipLine['key']) => s.lines.filter((l) => l.key === key).reduce((t, l) => t + l.amountMinor, 0)
+  const has = (key: SlipLine['key']) => s.lines.some((l) => l.key === key)
+  return [
+    ...(has('kpi') ? [{ key: 'kpi' as const, label: tx(S.kpiAdded), amountMinor: sum('kpi') }] : []),
+    ...(has('bonus') ? [{ key: 'grant' as const, label: tx(S.grantAdded), amountMinor: sum('bonus') }] : []),
+  ]
+}
