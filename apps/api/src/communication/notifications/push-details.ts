@@ -2,7 +2,7 @@
  * PUSH DETAILS (owner, 2026-12-17): a push says who and what, in Arabic.
  *
  * Pure text composition: no database, no clock. `PushDetailsService` reads what a text needs at SEND time and calls these.
- * The academy's name in a push is always «Jawwid» (owner, 2026-12-19), in Arabic pushes too. Times are written in the RECEIVER's zone, 12-hour, with Western digits
+ * The TITLE of every push is «Jawwid» (owner, 2026-12-19), in Arabic pushes too; body texts keep the Arabic name «جَوِّد». Times are written in the RECEIVER's zone, 12-hour, with Western digits
  * ("3:00 م"), the way the owner's examples read.
  *
  * What is deliberately NOT here: report, complaint, feedback and child-safety notices keep their fixed texts (PD-57, PD-52,
@@ -118,7 +118,7 @@ export function composeHeldPush(count: number, chats: number): PushText {
 }
 
 /** A generic Arabic line for a message whose content may no longer be shown (deleted, hidden, moderated). */
-export const GENERIC_MESSAGE_PUSH: PushText = { title: PUSH_BRAND, body: 'رسالة جديدة من Jawwid' };
+export const GENERIC_MESSAGE_PUSH: PushText = { title: PUSH_BRAND, body: 'رسالة جديدة من جَوِّد' };
 
 // ---------------------------------------------------------------------------
 // Lesson cards (a lesson moved, scheduled, cancelled...) -- posted into the chat as a card message
@@ -260,7 +260,7 @@ export function composeNoticePush(f: NoticeFacts): PushText | null {
       return f.callParty ? brand(`انتهت مكالمتك مع ${f.callParty} بسبب انقطاع الاتصال`) : null;
     // -- stories and announcements ----------------------------------------------
     case 'story_published':
-      return text(v.story_title) ? { title: text(v.organization_name) || PUSH_BRAND, body: shorten(text(v.story_title)) } : null;
+      return text(v.story_title) ? { title: PUSH_BRAND, body: shorten(text(v.story_title)) } : null;
     case 'announcement_custom':
       return text(v.title) || text(v.body) ? { title: shorten(text(v.title) || PUSH_BRAND, 80), body: shorten(text(v.body), 200) } : null;
     // -- staff ------------------------------------------------------------------

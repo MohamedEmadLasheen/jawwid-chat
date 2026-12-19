@@ -191,7 +191,7 @@ describe('PushDetailsService.compose (message path)', () => {
     for (const [m, hidden] of [[msg({ deletedAt: new Date() }), null], [msg({ moderation: 'rejected' }), null], [msg(), { messageId: 'x' }]] as const) {
       const svc = new PushDetailsService(prismaWith(m, hidden) as never);
       const out = await svc.compose(base, null);
-      expect(out?.body).toBe('رسالة جديدة من Jawwid');
+      expect(out?.body).toBe('رسالة جديدة من جَوِّد');
       expect(JSON.stringify(out)).not.toContain('مرحبا');
     }
   });
