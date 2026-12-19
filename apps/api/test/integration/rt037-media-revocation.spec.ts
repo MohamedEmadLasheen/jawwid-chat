@@ -408,7 +408,7 @@ describe('D · push payloads carry no message content, link, key or token', () =
       expect(all).not.toContain(auth.objectKey);
       expect(all).not.toMatch(/\/media\/|\/storage\/|access_token|Bearer/);
       expect(Object.keys(p.data).sort()).toEqual(expect.arrayContaining(['eventType', 'notificationId']));
-      expect(Object.keys(p.data).every((k) => ['eventType', 'notificationId', 'conversationId', 'callId'].includes(k))).toBe(true);
+      expect(Object.keys(p.data).every((k) => ['eventType', 'notificationId', 'conversationId', 'callId', 'replyable'].includes(k))).toBe(true);
     }
   });
 });
