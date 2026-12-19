@@ -56,3 +56,8 @@
   .fh-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fh-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* PD-85: the subject chips and the sent / type tabs are tap targets on a phone. */
+@media (max-width: 640px) {
+  .fh-section .chip, .fh-section .seg__item { min-block-size: 44px; }
+}
