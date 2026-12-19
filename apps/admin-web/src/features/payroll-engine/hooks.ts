@@ -59,3 +59,13 @@ export const useMarkPaid = () => useStep((v: Who) => payrollEngineApi.markPaid(v
 export const useUnapproveSlip = () => useStep((v: Who & { reason: string }) => payrollEngineApi.unapprove(v.kind, v.id, v.month, v.reason))
 export const useSetPayee = () => useStep((v: Parameters<typeof payrollEngineApi.setPayee>[0]) => payrollEngineApi.setPayee(v))
 export const useSetNameRequest = () => useStep((v: Parameters<typeof payrollEngineApi.setNameRequest>[0]) => payrollEngineApi.setNameRequest(v))
+
+// ---- phase 7: the owner-set bonus rates and the cross-sale marker
+export function useAwardRates(enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.rates, queryFn: payrollEngineApi.rates, enabled })
+}
+export function useCrossSell(staffId: string, month: string, enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.crossSell(staffId, month), queryFn: () => payrollEngineApi.crossSell(staffId, month), enabled })
+}
+export const useSetAwardRates = () => useStep((v: Parameters<typeof payrollEngineApi.setRates>[0]) => payrollEngineApi.setRates(v))
+export const useSetCrossSell = () => useStep((v: Parameters<typeof payrollEngineApi.setCrossSell>[0]) => payrollEngineApi.setCrossSell(v))

@@ -46,6 +46,14 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
       )
     case 'name_request':
       return out(tx(S.nameRequest), tx(S.nameRequestCalc, { rate: money(n(d.perLessonMinor), currency), lessons: n(d.lessons) }))
+    case 'sales_commission':
+    case 'renewal_3m':
+    case 'renewal_6m':
+    case 'cross_sell': {
+      const label = tx({ sales_commission: S.salesCommission, renewal_3m: S.renewal3m, renewal_6m: S.renewal6m, cross_sell: S.crossSell }[l.key])
+      if (d.rateSet === false) return out(label, tx(S.awardUnset, { count: n(d.count) }))
+      return out(label, tx(S.awardCalcUsd, { count: n(d.count), rate: money(n(d.perMinor), currency), usd: money(n(d.usdMinor), 'USD') }))
+    }
     case 'bonus':
       return out(`${tx(S.bonus)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
     case 'deduction':

@@ -40,12 +40,24 @@ export interface PayRates {
   kpiPartUsdMinor: number;
   hourlyKpiEgpMinor: number;
   nameRequestEgpMinor: number;
+  // Phase 7 (PD-84): USD per paid event. No amount is stated in the code or the docs, so none is invented: null = the owner has not set it yet.
+  salesCommissionUsdMinor: number | null;
+  renewal3mUsdMinor: number | null;
+  renewal6mUsdMinor: number | null;
+  crossSellUsdMinor: number | null;
 }
-export const DEFAULT_RATES: PayRates = { kpiFullUsdMinor: 2000, kpiPartUsdMinor: 1000, hourlyKpiEgpMinor: 1000, nameRequestEgpMinor: 1000 };
+export const DEFAULT_RATES: PayRates = {
+  kpiFullUsdMinor: 2000, kpiPartUsdMinor: 1000, hourlyKpiEgpMinor: 1000, nameRequestEgpMinor: 1000,
+  salesCommissionUsdMinor: null, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null,
+};
+/** The rates the owner may leave unset (phase 7). */
+const OPTIONAL_RATES: readonly (keyof PayRates)[] = ['salesCommissionUsdMinor', 'renewal3mUsdMinor', 'renewal6mUsdMinor', 'crossSellUsdMinor'];
 
 const RATE_KEYS: Readonly<Record<keyof PayRates, string>> = {
   kpiFullUsdMinor: 'kpi_full_usd_minor', kpiPartUsdMinor: 'kpi_part_usd_minor',
   hourlyKpiEgpMinor: 'hourly_kpi_egp_minor', nameRequestEgpMinor: 'name_request_egp_minor',
+  salesCommissionUsdMinor: 'sales_commission_usd_minor', renewal3mUsdMinor: 'renewal_3m_usd_minor',
+  renewal6mUsdMinor: 'renewal_6m_usd_minor', crossSellUsdMinor: 'cross_sell_usd_minor',
 };
 
 export function ratesFromConfig(value: unknown): PayRates {
@@ -58,14 +70,20 @@ export function ratesFromConfig(value: unknown): PayRates {
   return out;
 }
 export function ratesToConfig(r: PayRates): Record<string, number> {
-  return Object.fromEntries((Object.keys(RATE_KEYS) as (keyof PayRates)[]).map((k) => [RATE_KEYS[k], r[k]]));
+  const entries: [string, number][] = [];
+  for (const k of Object.keys(RATE_KEYS) as (keyof PayRates)[]) {
+    const v = r[k];
+    if (v !== null) entries.push([RATE_KEYS[k], v]); // an unset phase-7 rate is simply absent
+  }
+  return Object.fromEntries(entries);
 }
-/** A partial update: each given field is a whole number of minor units, 0 or more, at most 100000000 (one million). */
+/** A partial update: each given field is a whole number of minor units, 0 or more, at most 100000000 (one million). A phase-7 rate may be sent as null to unset it. */
 export function parseRatesPatch(body: Record<string, unknown>, current: PayRates): PayRates {
   const next = { ...current };
   for (const k of Object.keys(RATE_KEYS) as (keyof PayRates)[]) {
     if (body[k] === undefined) continue;
     const n = body[k];
+    if (n === null && OPTIONAL_RATES.includes(k)) { next[k] = null as never; continue; }
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 100_000_000) throw invalid(`${k} must be a whole number of minor units, 0 or more`);
     next[k] = n;
   }
@@ -74,7 +92,56 @@ export function parseRatesPatch(body: Record<string, unknown>, current: PayRates
 
 // ---------------------------------------------------------------- the slip
 
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance';
+export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKind;
+
+// ---------------------------------------------------------------- phase 7 (PD-84): bonuses computed from paid subscriptions
+
+/** What a paid subscription can earn its owner: Sales gets a commission per NEW paid subscriber; Operations on a 3- or 6-month renewal and on a cross-sale. */
+export const AWARD_KINDS = ['sales_commission', 'renewal_3m', 'renewal_6m', 'cross_sell'] as const;
+export type AwardKind = (typeof AWARD_KINDS)[number];
+export const AWARD_DEPT: Readonly<Record<AwardKind, PayDept>> = { sales_commission: 'sales', renewal_3m: 'operations', renewal_6m: 'operations', cross_sell: 'operations' };
+export const AWARD_RATE: Readonly<Record<AwardKind, keyof PayRates>> = {
+  sales_commission: 'salesCommissionUsdMinor', renewal_3m: 'renewal3mUsdMinor', renewal_6m: 'renewal6mUsdMinor', cross_sell: 'crossSellUsdMinor',
+};
+export type AwardCounts = Partial<Record<AwardKind, number>>;
+
+/** One paid subscription as the rules see it. `priorPaid`: the child already had an earlier paid (or carried-over) subscription. */
+export interface SubFact { id: string; planMonths: number | null; priorPaid: boolean; crossSell: boolean }
+
+/**
+ * The award a paid subscription earns, or null.
+ *  - the child's FIRST paid subscription: a new paid subscriber (Sales commission);
+ *  - marked as a cross-sale (Operations marks it): the cross-sale bonus, and only that;
+ *  - a later subscription of 3 or 6 months: a renewal bonus (1- and 12-month plans pay nothing).
+ */
+export function awardOf(f: SubFact): AwardKind | null {
+  if (!f.priorPaid) return 'sales_commission';
+  if (f.crossSell) return 'cross_sell';
+  if (f.planMonths === 3) return 'renewal_3m';
+  if (f.planMonths === 6) return 'renewal_6m';
+  return null;
+}
+
+/** The lines of a payee's awards: count x rate (USD, shown in the slip currency); an unset rate gives a 0 line flagged `rateSet: false`. */
+export function awardLines(counts: AwardCounts, rates: PayRates, currency: string, c: Conversion): { lines: SlipLine[]; noRate: boolean; unsetCount: number } {
+  const lines: SlipLine[] = [];
+  let noRate = false;
+  let unsetCount = 0;
+  for (const kind of AWARD_KINDS) {
+    const count = counts[kind] ?? 0;
+    if (count <= 0) continue;
+    const usd = rates[AWARD_RATE[kind]];
+    if (usd === null) {
+      unsetCount += count;
+      lines.push({ key: kind, sign: 1, amountMinor: 0, detail: { count, usdMinor: null, perMinor: null, rateSet: false } });
+      continue;
+    }
+    const each = usd === 0 ? 0 : usdToSlip(usd, c);
+    if (each === null) { noRate = true; continue; }
+    lines.push({ key: kind, sign: 1, amountMinor: each * count, detail: { count, usdMinor: usd, perMinor: each, rateSet: true } });
+  }
+  return { lines, noRate, unsetCount };
+}
 export interface SlipLine {
   key: LineKey;
   /** +1 adds to the net, -1 takes from it. */
@@ -123,10 +190,12 @@ export interface SlipInput {
   unpricedDeductions: number;
   /** Lines other modules add (the phase-7 supervisor and sales bonuses). */
   extraLines?: SlipLine[];
+  /** Phase 7: how many paid subscriptions of each kind this person earns for the month (counted from the data, never typed). */
+  awards?: AwardCounts;
 }
 
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net';
-export interface Warning { code: 'unpriced_deductions' | 'lessons_without_report'; count: number }
+export interface Warning { code: 'unpriced_deductions' | 'lessons_without_report' | 'rate_not_set'; count: number }
 
 export interface Slip {
   lines: SlipLine[];
@@ -211,6 +280,12 @@ export function buildSlip(i: SlipInput): Slip {
 
   for (const b of i.bonuses) lines.push({ key: 'bonus', sign: 1, amountMinor: b.amountMinor, detail: { id: b.id, reason: b.reason, source: b.source, ...b.meta } });
   for (const x of i.extraLines ?? []) lines.push(x);
+  if (i.awards) {
+    const a = awardLines(i.awards, i.rates, i.currency, i.conversion);
+    if (a.noRate) blockers.add('no_rate');
+    lines.push(...a.lines);
+    if (a.unsetCount > 0) warnings.push({ code: 'rate_not_set', count: a.unsetCount });
+  }
   for (const d of i.deductions) lines.push({ key: 'deduction', sign: -1, amountMinor: d.amountMinor, detail: { id: d.id, reason: d.reason, source: d.source, ...d.meta } });
   if (i.unpricedDeductions > 0) warnings.push({ code: 'unpriced_deductions', count: i.unpricedDeductions });
 

@@ -94,6 +94,20 @@ export const S = {
   noRate: { en: 'No exchange rate is known for this month.', ar: 'لا يوجد سعر صرف لهذا الشهر.' },
   timeMissing: { en: 'Choose full-time or part-time in the pay settings.', ar: 'حدّد دوام كامل أو جزئي من إعدادات المرتب.' },
   negativeNet: { en: 'The deductions are more than the earnings.', ar: 'الخصومات أكبر من المستحقات.' },
+  salesCommission: { en: 'Sales commission (new paid subscribers)', ar: 'عمولة المبيعات (مشتركون جدد دفعوا)' },
+  renewal3m: { en: 'Renewals, 3 months', ar: 'تجديدات ٣ شهور' },
+  renewal6m: { en: 'Renewals, 6 months', ar: 'تجديدات ٦ شهور' },
+  crossSell: { en: 'Cross-sale of another course', ar: 'بيع دورة أخرى' },
+  awardCalc: { en: '{count} × {rate}', ar: '{count} × {rate}' },
+  awardCalcUsd: { en: '{count} × {rate} (USD {usd})', ar: '{count} × {rate} (بالدولار {usd})' },
+  awardUnset: { en: '{count} counted, rate not set: 0', ar: '{count} محسوب، والمعدل غير محدد: صفر' },
+  rateNotSet: { en: '{n} paid subscriptions earn a bonus but its rate is not set (the owner sets it in "Bonus rates"): they are counted as 0.', ar: '{n} اشتراك مدفوع يستحق مكافأة لكن معدلها غير محدد (يحدده المالك من «معدلات المكافآت»): يُحتسب صفرًا.' },
+  crossSellOpen: { en: 'Mark cross-sales', ar: 'تعليم بيع دورة أخرى' },
+  crossSellTitle: { en: 'Renewals this month: which sold another course?', ar: 'تجديدات الشهر: أيها باع دورة أخرى؟' },
+  crossSellHint: { en: 'A ticked renewal pays the cross-sale bonus instead of the renewal bonus. It cannot change once a payslip with it is approved.', ar: 'التجديد المعلَّم يُحتسب له بونص بيع دورة أخرى بدل بونص التجديد. ولا يتغير بعد اعتماد قسيمة تحتويه.' },
+  crossSellEmpty: { en: 'No renewals this month.', ar: 'لا توجد تجديدات هذا الشهر.' },
+  crossSellRow: { en: '{name} · {months} months', ar: '{name} · {months} شهور' },
+  crossSellPaid: { en: 'paid on an approved payslip', ar: 'مُحتسب في قسيمة معتمدة' },
   noReport: { en: '{n} lessons have no written report: they are not paid.', ar: '{n} حصة بلا تقرير مكتوب: لا تُحتسب في المرتب.' },
   unpriced: { en: '{n} decided deductions have no amount in the pay settings: they are not counted.', ar: '{n} خصم تقرر بلا مبلغ في إعدادات الخصم: لا يُحتسب.' },
   // steps
@@ -121,6 +135,17 @@ export const S = {
   imageBrand: { en: 'Jawwid', ar: 'جَوِّد' },
   cancel: { en: 'Cancel', ar: 'إلغاء' },
 } as const
+
+export const R = {
+  open: { en: 'Bonus rates', ar: 'معدلات المكافآت' },
+  title: { en: 'Bonus rates (USD per paid subscription)', ar: 'معدلات المكافآت (بالدولار لكل اشتراك مدفوع)' },
+  hint: { en: 'Leave a rate empty until you decide it: the payslip line then shows 0 and says the rate is not set. Shown in EGP at the month\'s rate.', ar: 'اترك المعدل فارغًا حتى تقرره: يظهر البند صفرًا مع تنبيه أن المعدل غير محدد. يُعرض بالجنيه بسعر الشهر.' },
+  sales: { en: 'Sales: per new paid subscriber', ar: 'المبيعات: لكل مشترك جديد دفع' },
+  renewal3m: { en: 'Operations: per 3-month renewal', ar: 'العمليات: لكل تجديد ٣ شهور' },
+  renewal6m: { en: 'Operations: per 6-month renewal', ar: 'العمليات: لكل تجديد ٦ شهور' },
+  crossSell: { en: 'Operations: per cross-sale of another course', ar: 'العمليات: لكل بيع دورة أخرى' },
+  bad: { en: 'Type an amount with at most two decimals, or leave it empty.', ar: 'اكتب مبلغًا بخانتين عشريتين كحد أقصى، أو اتركه فارغًا.' },
+}
 
 export const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'] as const
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
