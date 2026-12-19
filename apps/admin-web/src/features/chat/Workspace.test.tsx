@@ -919,11 +919,11 @@ describe('the message box', () => {
     expect(box).toHaveAttribute('dir', 'rtl')
   })
 
-  it('in English an empty box is left-to-right, and Send says its key', async () => {
+  it('in English an empty box is left-to-right, and Send carries no keyboard hint on touch', async () => {
     stubApi([conv('c1')])
     renderChat('/chat/c1')
     expect(await screen.findByLabelText('Message')).toHaveAttribute('dir', 'ltr')
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send (Ctrl+Enter)')
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send')
   })
 })
 
