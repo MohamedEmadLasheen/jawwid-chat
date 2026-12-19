@@ -2,14 +2,14 @@
  * PUSH DETAILS (owner, 2026-12-17): a push says who and what, in Arabic.
  *
  * Pure text composition: no database, no clock. `PushDetailsService` reads what a text needs at SEND time and calls these.
- * The academy's name is always «جَوِّد». Times are written in the RECEIVER's zone, 12-hour, with Western digits
+ * The TITLE of every push is «Jawwid» (owner, 2026-12-19), in Arabic pushes too; body texts keep the Arabic name «جَوِّد». Times are written in the RECEIVER's zone, 12-hour, with Western digits
  * ("3:00 م"), the way the owner's examples read.
  *
  * What is deliberately NOT here: report, complaint, feedback and child-safety notices keep their fixed texts (PD-57, PD-52,
  * PD-32): they name no reporter, subject or words by design. A person who explicitly turned names OFF gets the generic
  * Arabic text of every type (see `recipientAllowsDetails`).
  */
-export const PUSH_BRAND = 'جَوِّد';
+export const PUSH_BRAND = 'Jawwid';
 
 export interface PushText {
   title: string;
@@ -70,28 +70,29 @@ export interface MessageFacts {
   attachment?: { kind: string; originalName?: string | null; durationMs?: number | null } | null;
 }
 
-function duration(ms: number | null | undefined): string {
-  if (!ms || ms <= 0) return '';
-  const s = Math.round(ms / 1000);
-  return ` (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})`;
+/** The first non-empty line of a text, shortened: a push shows where the message starts, not all of it. */
+export function firstLine(text: string, max = 140): string {
+  const line = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? '';
+  return shorten(line, max);
 }
 
-/** What the body of a chat push says about a message: its text, or what KIND of thing it is. */
+/**
+ * What the body of a chat push says about a message (owner, 2026-12-19): the FIRST LINE of a text message, or the plain
+ * word for a kind of thing: صورة / فيديو / رسالة صوتية / ملف. A photo or video with a caption shows the caption's first line.
+ */
 export function messagePreview(m: MessageFacts): string {
-  const caption = m.body ? shorten(m.body) : '';
+  const caption = m.body ? firstLine(m.body) : '';
   const kind = m.type === 'text' && m.attachment?.kind ? m.attachment.kind : m.type;
   switch (kind) {
     case 'image':
-      return caption ? `📷 ${caption}` : '📷 صورة';
+      return caption || 'صورة';
     case 'video':
-      return caption ? `🎥 ${caption}` : '🎥 فيديو';
+      return caption || 'فيديو';
     case 'voice':
     case 'audio':
-      return `🎤 رسالة صوتية${duration(m.attachment?.durationMs)}`;
-    case 'file': {
-      const name = m.attachment?.originalName ? shorten(m.attachment.originalName, 40) : '';
-      return caption ? `📎 ${caption}` : name ? `📎 ملف: ${name}` : '📎 ملف';
-    }
+      return 'رسالة صوتية';
+    case 'file':
+      return caption || 'ملف';
     default:
       return caption || 'رسالة جديدة';
   }
@@ -259,7 +260,7 @@ export function composeNoticePush(f: NoticeFacts): PushText | null {
       return f.callParty ? brand(`انتهت مكالمتك مع ${f.callParty} بسبب انقطاع الاتصال`) : null;
     // -- stories and announcements ----------------------------------------------
     case 'story_published':
-      return text(v.story_title) ? { title: text(v.organization_name) || PUSH_BRAND, body: shorten(text(v.story_title)) } : null;
+      return text(v.story_title) ? { title: PUSH_BRAND, body: shorten(text(v.story_title)) } : null;
     case 'announcement_custom':
       return text(v.title) || text(v.body) ? { title: shorten(text(v.title) || PUSH_BRAND, 80), body: shorten(text(v.body), 200) } : null;
     // -- staff ------------------------------------------------------------------

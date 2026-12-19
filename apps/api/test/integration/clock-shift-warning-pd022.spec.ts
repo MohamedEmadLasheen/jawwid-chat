@@ -107,11 +107,11 @@ describe('PD-22 daylight-saving warning', () => {
     await scheduling.scheduleClockShiftWarnings(NOW);
     expect(await notifications.dispatchDue(new Date('2026-10-27T15:00:01Z'))).toBe(1);
     // Every non-call push is Arabic with its details (owner, 2026-12-17); 12-hour clock, Western digits, the parent's own zone.
-    expect(bodies).toEqual(['جَوِّد|يتغيّر توقيت الساعة: من الجمعة 30 أكتوبر تبدأ الحصة الساعة 6:00 م بتوقيتك']);
+    expect(bodies).toEqual(['Jawwid|يتغيّر توقيت الساعة: من الجمعة 30 أكتوبر تبدأ الحصة الساعة 6:00 م بتوقيتك']);
     expect(bodies[0]).not.toMatch(/learner_l|parent_p|teacher_c/);
 
     const ar = await g.templates.render('lesson_clock_shift', 'ar', { day: 'الجمعة ٣٠ أكتوبر', time: '٦:٠٠ م' });
-    expect(ar).toEqual({ title: 'جَوِّد', body: 'بسبب تغيير التوقيت، تبدأ الحصة ابتداءً من الجمعة ٣٠ أكتوبر الساعة ٦:٠٠ م بتوقيتك.' });
+    expect(ar).toEqual({ title: 'Jawwid', body: 'بسبب تغيير التوقيت، تبدأ الحصة ابتداءً من الجمعة ٣٠ أكتوبر الساعة ٦:٠٠ م بتوقيتك.' });
   });
 
   it('tells nobody whose local time does not move, or whose zone is unknown', async () => {

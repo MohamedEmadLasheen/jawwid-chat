@@ -65,7 +65,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 /** The language of a CALL push and its call card (owner, 2026-12-12). See `deliver`. */
 const PUSH_LOCALE = 'en' as const;
-/** The language of every other push (owner, 2026-12-17): Arabic, the academy's name «جَوِّد». */
+/** The language of every other push (owner, 2026-12-17): Arabic, the push title is «Jawwid» (owner, 2026-12-19). */
 const NOTICE_LOCALE = 'ar' as const;
 
 @Injectable()

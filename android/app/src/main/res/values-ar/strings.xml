@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Arabic launcher label, as lib/l10n/app_ar.arb's appName: جَوِّد, never جوّيد
-         (test/l10n/brand_name_test.dart). -->
+    <!-- The launcher label is "Jawwid" in every language (owner, 2026-12-12 and 2026-12-19). -->
     <string name="app_name">Jawwid</string>
     <!-- Store blocker S-05: the push notifications a closed app shows (JawwidPush.kt). -->
     <string name="channel_calls">المكالمات</string>

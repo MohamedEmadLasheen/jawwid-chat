@@ -392,7 +392,7 @@ describe('notification and reminder engine', () => {
       parent_name: 'أم أحمد', student_name: 'أحمد', class_time: '5:00', class_date: 'الأحد',
     });
     expect(ar!.body).toContain('أحمد');
-    expect(ar!.title).toBe('جَوِّد');
+    expect(ar!.title).toBe('Jawwid'); // the push title is the Latin name in Arabic too (owner, 2026-12-19)
 
     const en = await g.templates.render('class_reminder', 'en', {
       parent_name: 'Umm Ahmed', student_name: 'Ahmed', class_time: '5:00pm', class_date: 'Sunday',
@@ -403,7 +403,7 @@ describe('notification and reminder engine', () => {
 
   it('falls back to Arabic when a locale has no template', async () => {
     const rendered = await g.templates.render('class_reminder', 'fr' as never, { student_name: 'X' });
-    expect(rendered!.title).toBe('جَوِّد');
+    expect(rendered!.title).toBe('Jawwid');
   });
 
   /**
@@ -435,7 +435,7 @@ describe('notification and reminder engine', () => {
       'lesson_reminder_tomorrow', 'lesson_reminder_soon', 'lesson_reminder_teacher',
     ]) {
       const rendered = await g.templates.render(key, 'ar', {});
-      expect({ key, title: rendered?.title }).toEqual({ key, title: 'جَوِّد' });
+      expect({ key, title: rendered?.title }).toEqual({ key, title: 'Jawwid' });
     }
 
     // The generic call pushes: incoming_call is now the neutral "Incoming voice call" (20261209150000, ADR-016); missed_call still names the brand.
