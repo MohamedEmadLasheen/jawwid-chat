@@ -2284,7 +2284,10 @@ class L10nEn extends L10n {
   String get editedMark => 'Edited';
 
   @override
-  String get selectAction => 'Select messages';
+  String get selectAction => 'Select';
+
+  @override
+  String get moreActions => 'More';
 
   @override
   String selectedCount(int count) {
@@ -2358,6 +2361,15 @@ class L10nEn extends L10n {
   String searchPosition(int index, String total) {
     return '$index of $total';
   }
+
+  @override
+  String get searchPeopleSection => 'People';
+
+  @override
+  String get membersSearchHint => 'Search members';
+
+  @override
+  String get membersSearchNone => 'No member matches your search';
 
   @override
   String get searchMessagesSection => 'Messages';

@@ -49,6 +49,7 @@ import '../features/calls/data/fake_scheduled_call_repository.dart';
 import '../features/calls/data/http_account_call_history.dart';
 import '../features/calls/data/http_scheduled_call_repository.dart';
 import '../features/calls/data/scheduled_call_repository.dart';
+import '../features/conversations/data/people_search_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
@@ -256,6 +257,7 @@ List<Override> _httpOverrides() {
     supervisionRepositoryProvider.overrideWithValue(
       HttpSupervisionRepository(client: client),
     ),
+    peopleSearchRepositoryProvider.overrideWithValue(HttpPeopleSearchRepository(client: client)),
     messageMarksRepositoryProvider.overrideWithValue(
       HttpMessageMarksRepository(client: client, viewerActorId: session.actorId),
     ),

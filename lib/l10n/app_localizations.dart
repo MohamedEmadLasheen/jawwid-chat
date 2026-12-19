@@ -3964,8 +3964,14 @@ abstract class L10n {
   /// No description provided for @selectAction.
   ///
   /// In en, this message translates to:
-  /// **'Select messages'**
+  /// **'Select'**
   String get selectAction;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get moreActions;
 
   /// No description provided for @selectedCount.
   ///
@@ -4092,6 +4098,24 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'{index} of {total}'**
   String searchPosition(int index, String total);
+
+  /// No description provided for @searchPeopleSection.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get searchPeopleSection;
+
+  /// No description provided for @membersSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search members'**
+  String get membersSearchHint;
+
+  /// No description provided for @membersSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No member matches your search'**
+  String get membersSearchNone;
 
   /// No description provided for @searchMessagesSection.
   ///

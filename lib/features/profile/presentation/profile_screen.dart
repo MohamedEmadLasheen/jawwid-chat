@@ -32,6 +32,7 @@ import '../../moderation/presentation/report_sheet.dart';
 import '../../teacher_profile/presentation/teacher_profile_screen.dart';
 import '../application/profile_controller.dart';
 import '../domain/profile_view.dart';
+import 'group_members_search.dart';
 import 'group_photo_actions.dart';
 import 'my_profile_screen.dart';
 import 'profile_photos_section.dart';
@@ -222,8 +223,11 @@ class ProfileBody extends ConsumerWidget {
           ProfileSectionHeading(text: l10n.groupMembersTitle),
           // PD-36: asked in, not (yet) members -- first, highlighted, with who asked and when.
           for (final person in view.summoned) SummonedTile(person: person),
-          for (final member in view.members)
-            MemberTile(
+          // Search the roster by name once it is long enough to need it. Rows are the same rows:
+          // the same message button, report and block, filtered only by what the viewer typed.
+          GroupMembersSearch(
+            members: view.members,
+            itemBuilder: (member) => MemberTile(
               member: member,
               // ONE place decides whether to offer this, and it decides from the
               // role pair only. `CommunicationPolicy` returns false for
@@ -245,6 +249,7 @@ class ProfileBody extends ConsumerWidget {
               // PD-57 (WP-2B): Block beside Report; the button hides itself where not offered.
               withBlock: true,
             ),
+          ),
           if (view.requiresApproval)
             ProfileNote(text: l10n.groupApprovalNotice),
         ],
