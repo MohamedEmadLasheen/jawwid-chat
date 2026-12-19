@@ -408,10 +408,12 @@ describe('the audience is resolved server-side', () => {
     await prisma.story.update({ where: { id: gone }, data: { deletedAt: new Date(), deletedReason: 'test', state: StoryState.DELETED } });
     // An account that already exists but lost its row for the live story.
     await prisma.storyRecipient.deleteMany({ where: { storyId: live, actorId: s.parentId } });
+    const countDead = () => prisma.storyRecipient.count({ where: { storyId: { in: [old, gone] } } });
+    const deadBefore = await countDead();
     expect(await stories.topUpLiveAudiences(await orgOf(s.parentId))).toBeGreaterThanOrEqual(1);
     expect((await stories.feed(s.parentId)).map((i) => i.id)).toEqual([live]);
-    const rows = await prisma.storyRecipient.count({ where: { storyId: { in: [old, gone] }, actorId: s.parentId } });
-    expect(rows).toBe(1); // only the original snapshot row of the expired one; nothing was added to the deleted one
+    // The expired and the deleted story keep exactly the rows their publish snapshot gave them: the top-up adds none.
+    expect(await countDead()).toBe(deadBefore);
   });
 
   it('resolves again at publish, under the author’s scope at that moment', async () => {
