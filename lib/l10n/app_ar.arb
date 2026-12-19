@@ -2301,5 +2301,7 @@
   "scheduledFailed": "لم تُرسَل: المحادثة أو صلاحيتك فيها لم تعد تسمح بالإرسال.",
   "scheduledMissed": "لم تُرسَل: فات وقتها أثناء توقف الخدمة.",
   "scheduledAttachments": "{count, plural, =1{مرفق واحد} =2{مرفقان} few{{count} مرفقات} other{{count} مرفقًا}}",
-  "scheduledWhen": "{when} · بتوقيت القاهرة"
+  "scheduledWhen": "{when} · بتوقيت القاهرة",
+  "settingsVersionLine": "الإصدار {version}",
+  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}}
 }

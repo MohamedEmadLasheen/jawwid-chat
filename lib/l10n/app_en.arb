@@ -3757,5 +3757,7 @@
   "scheduledAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
   "@scheduledAttachments": {"placeholders": {"count": {"type": "int"}}},
   "scheduledWhen": "{when} · Cairo time",
-  "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}}
+  "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}},
+  "settingsVersionLine": "Version {version}",
+  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}}
 }

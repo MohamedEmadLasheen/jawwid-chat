@@ -21,6 +21,7 @@ import '../../app_lock/domain/app_lock_settings.dart';
 import '../../app_lock/presentation/unlock_platform.dart';
 import '../../profile/presentation/profile_photos_section.dart';
 import '../../rewards/application/reward_feed.dart';
+import '../application/app_version.dart';
 import '../application/theme_mode_controller.dart';
 import 'date_time_screen.dart';
 
@@ -279,6 +280,18 @@ class SettingsScreen extends ConsumerWidget {
             ),
             onTap: () => _confirmSignOut(context, ref, l10n),
           ),
+          // The installed version and build, e.g. "Version 1.0.0 (5)".
+          if (ref.watch(appVersionLabelProvider).value case final version?)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.spacing4),
+              child: Center(
+                child: Text(
+                  l10n.settingsVersionLine(version),
+                  key: const ValueKey('settings-version'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.colorTextSecondary),
+                ),
+              ),
+            ),
           const SizedBox(height: Spacing.spacing8),
         ],
       ),

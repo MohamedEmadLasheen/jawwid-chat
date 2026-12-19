@@ -5939,4 +5939,9 @@ class L10nEn extends L10n {
   String scheduledWhen(String when) {
     return '$when · Cairo time';
   }
+
+  @override
+  String settingsVersionLine(String version) {
+    return 'Version $version';
+  }
 }

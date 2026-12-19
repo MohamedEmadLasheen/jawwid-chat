@@ -10164,6 +10164,12 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'{when} · Cairo time'**
   String scheduledWhen(String when);
+
+  /// The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String settingsVersionLine(String version);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

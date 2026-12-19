@@ -100,12 +100,14 @@ abstract final class Shells {
   );
 
   /// The destinations for a role: a parent's add [subscriptions] before Settings; a
-  /// teacher's add [schedule] after Chats and [boards] after it; Sales' add
+  /// teacher's add [schedule] after Chats ([boards] is kept but not shown); Sales' add
   /// [salesPayments] before Settings.
   /// This is where a role difference belongs, not in a widget.
   static List<ShellDestination> forRole(UserRole role) => switch (role) {
         UserRole.parent => [chats, destinations[1], subscriptions, destinations[2]],
-        UserRole.teacher => [chats, schedule, boards, ...destinations.skip(1)],
+        // 2026-12-19: the Boards tab is hidden for teachers in this build. The [boards] destination, its routes and
+        // screens stay, so putting `boards` back after `schedule` is the whole change to bring the tab back.
+        UserRole.teacher => [chats, schedule, ...destinations.skip(1)],
         UserRole.sales => [chats, destinations[1], salesPayments, destinations[2]],
       };
 

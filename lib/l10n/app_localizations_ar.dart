@@ -6039,4 +6039,9 @@ class L10nAr extends L10n {
   String scheduledWhen(String when) {
     return '$when · بتوقيت القاهرة';
   }
+
+  @override
+  String settingsVersionLine(String version) {
+    return 'الإصدار $version';
+  }
 }
