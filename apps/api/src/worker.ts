@@ -8,6 +8,7 @@ import { OccasionGreetingService } from './occasions/occasion-greeting.service';
 import { FinanceService } from './finance/finance.service';
 import { MoneyOutService } from './money-out/money-out.service';
 import { StorySweeper } from './communication/stories/story-sweeper.service';
+import { StoryService } from './communication/stories/story.service';
 import { AnnouncementService } from './communication/announcements/announcement.service';
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
@@ -289,6 +290,7 @@ async function bootstrap(): Promise<void> {
   });
   const outbox = app.get(OutboxWorker);
   const stories = app.get(StorySweeper);
+  const storyAudiences = app.get(StoryService);
   const announcements = app.get(AnnouncementService);
   const calls = app.get(CallService);
   const notifications = app.get(NotificationService);
@@ -455,6 +457,8 @@ async function bootstrap(): Promise<void> {
       draining = true;
       try {
         await stories.sweep();
+        // A story's audience is resolved once, at publish; accounts created since (and any that missed one) are added here.
+        await storyAudiences.topUpAllOrganizations();
       } catch (e) {
         report(log, 'story sweep', 'stories.sweep', e);
       } finally {
