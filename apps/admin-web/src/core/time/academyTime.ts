@@ -167,3 +167,41 @@ export function wallClock12(hhmm: string, locale: TimeLocale): string {
   return new Intl.DateTimeFormat(tag12(locale), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true })
     .format(new Date(Date.UTC(2000, 0, 1, Number(m[1]) % 24, Number(m[2]))))
 }
+
+/*
+ * The Schedule's display zone (owner, 2026-12-19): the day board can be read on another clock. Display only --
+ * the lessons stay where the academy put them, only the labels move.
+ */
+export interface DisplayZone {
+  zone: string
+  en: string
+  ar: string
+}
+
+/** The zones the board's picker offers; the first is the academy's own. */
+export const DISPLAY_ZONES: readonly DisplayZone[] = [
+  { zone: ACADEMY_ZONE, en: 'Cairo', ar: 'القاهرة' },
+  { zone: 'Asia/Dubai', en: 'UAE', ar: 'الإمارات' },
+  { zone: 'Asia/Riyadh', en: 'Saudi Arabia', ar: 'السعودية' },
+  { zone: 'Asia/Qatar', en: 'Qatar', ar: 'قطر' },
+  { zone: 'Europe/London', en: 'UK', ar: 'بريطانيا' },
+  { zone: 'America/New_York', en: 'US Eastern', ar: 'شرق أمريكا' },
+  { zone: 'America/Chicago', en: 'US Central', ar: 'وسط أمريكا' },
+  { zone: 'America/Los_Angeles', en: 'US Pacific', ar: 'غرب أمريكا' },
+]
+
+export function isDisplayZone(zone: unknown): zone is string {
+  return DISPLAY_ZONES.some((z) => z.zone === zone)
+}
+
+/**
+ * How many minutes `zone`'s clock is ahead of the academy's on `day` (negative when behind), read at the
+ * academy's noon so a clock change at night does not tilt the day.
+ */
+export function zoneShiftMinutes(zone: string, day: string): number {
+  if (zone === ACADEMY_ZONE) return 0
+  const noon = academyWallClockToIso(day, '12:00')
+  if (!noon) return 0
+  const at = new Date(noon)
+  return offsetMinutes(at, zone) - offsetMinutes(at, ACADEMY_ZONE)
+}

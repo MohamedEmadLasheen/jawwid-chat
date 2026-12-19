@@ -3726,6 +3726,8 @@
   "lessonLinkOverrideHint": "Lesson link",
   "lessonLinkOverrideReset": "Use the academy link",
   "lessonLinkSaveFailed": "The link could not be saved",
+  "chatRecordingBubble": "Recording…",
+  "chatTypingBubbleLabel": "typing…",
   "chatTypingDirect": "typing…",
   "chatRecordingDirect": "recording audio…",
   "chatRecordingOne": "{name} is recording audio…",

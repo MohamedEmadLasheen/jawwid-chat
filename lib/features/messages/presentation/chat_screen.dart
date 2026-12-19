@@ -53,6 +53,7 @@ import '../data/message_search_repository.dart';
 import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
+import 'chat_activity_bubble.dart';
 import 'chat_status_line.dart';
 import 'chat_theme_sheet.dart';
 import 'chat_video_screen.dart';
@@ -1313,6 +1314,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           .where((m) => !m.isMine && m.sequence != null && m.sequence! > _lastNewestSeq!)
           .length;
     }
+    if (newestSeq != null && newestSeq != _lastNewestSeq) {
+      final newest = state.log.messages.where((m) => m.sequence == newestSeq).firstOrNull;
+      final author = newest?.authorId;
+      if (newest != null && !newest.isMine && author != null) {
+        // After the frame: a provider may not change while the widget tree is building.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(chatActivityProvider.notifier).clear(widget.conversationId, author);
+        });
+      }
+    }
     _lastNewestSeq = newestSeq;
 
     _decideOpenPosition(state);
@@ -1605,6 +1616,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           .length,
     );
 
+    final isDirectChat = widget.conversation?.kind.isDirect ?? false;
+    final activity = summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[widget.conversationId])));
     return Stack(
       children: [
         ListView.builder(
@@ -1612,8 +1625,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           reverse: true,
           padding: const EdgeInsets.symmetric(vertical: Spacing.spacing3),
           // Virtualised: only what is on screen is built (handoff §9).
-          itemCount: ordered.length + (state.isLoadingOlder ? 1 : 0),
-          itemBuilder: (context, index) {
+          itemCount: ordered.length + (state.isLoadingOlder ? 1 : 0) + (activity != null ? 1 : 0),
+          itemBuilder: (context, rawIndex) {
+            // The list is reversed: row 0 is the bottom, where the typing / recording bubble sits.
+            if (activity != null && rawIndex == 0) {
+              return ChatActivityBubble(summary: activity, showName: !isDirectChat);
+            }
+            final index = activity != null ? rawIndex - 1 : rawIndex;
             if (index >= ordered.length) {
               return const Padding(
                 padding: EdgeInsets.all(Spacing.spacing5),

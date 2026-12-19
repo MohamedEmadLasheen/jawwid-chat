@@ -53,7 +53,39 @@ const MUST_HOLD: Array<[string, string]> = [
   ['bare domain', 'زور موقعنا example.com'],
 ];
 
+// Numbers written without the leading 0, and bare runs of 9 to 11 digits.
+const BARE_MUST_HOLD: Array<[string, string]> = [
+  ['bare Egyptian mobile', '1012345678'],
+  ['bare Egyptian mobile (015)', '1512345678'],
+  ['bare Egyptian, spaces', '10 1234 5678'],
+  ['bare Egyptian, dashes', '10-1234-5678'],
+  ['bare Egyptian, dots', '10.1234.5678'],
+  ['bare Egyptian, Arabic-Indic', '١٠١٢٣٤٥٦٧٨'],
+  ['bare Gulf mobile', '501234567'],
+  ['bare Gulf, spaces', '50 123 4567'],
+  ['bare Gulf, dashes', '50-123-4567'],
+  ['bare Gulf, Arabic-Indic', '٥٠١٢٣٤٥٦٧'],
+  ['bare 10 digits (the production report)', '5067576567'],
+  ['bare 10 digits, split', '506 757 6567'],
+  ['bare 10 digits, Arabic-Indic', '٥٠٦٧٥٧٦٥٦٧'],
+  ['bare 9 digits', '123456780'],
+  ['bare 11 digits', '23456789012'],
+  ['in a sentence', 'كلمني على 5067576567 بعد الحصة'],
+];
+
 const MUST_NOT_HOLD: string[] = [
+  'آيات 2:255-257 و 3:190',
+  'البقرة 2:255 وآل عمران 3:190 والنساء 4:12',
+  'المبلغ 1,234,567,890',
+  'الاشتراك 1500 جنيه و 12500 جنيه',
+  'AED 12,500,000',
+  'يوم 16.12.2026',
+  'يوم ١٦/١٢/٢٠٢٦',
+  '2026-12-16 الساعة 15:30',
+  '12345678',
+  '1234567',
+  'رقم الصفحة 604 و 605 و 606',
+
   'احفظ سورة البقرة من آية 255 لحد 286',
   'صفحة 604',
   'الجزء 30',
@@ -92,6 +124,24 @@ describe('contact shield detector', () => {
       const r = staff(body);
       expect(r.verdict).toBe('log');
       expect(r.findings.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('bare numbers (no leading 0) and bare 9-11 digit runs', () => {
+    for (const [name, body] of BARE_MUST_HOLD) {
+      it(`${name} is held for a parent and a teacher, only logged for staff`, () => {
+        expect(parent(body).verdict).toBe('hold');
+        expect(teacher(body).verdict).toBe('hold');
+        expect(staff(body).findings.length).toBeGreaterThan(0);
+        expect(staff(body).verdict).not.toBe('hold');
+      });
+    }
+    it('a bare number hashes the same as its national form', () => {
+      expect(parent('1012345678').canon).toEqual(parent('01012345678').canon);
+      expect(parent('501234567').canon).toEqual(parent('0501234567').canon);
+    });
+    it('the allowlisted number is still allowed written bare', () => {
+      expect(parent('563036730').verdict).not.toBe('hold');
     });
   });
 

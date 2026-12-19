@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
-import { isoToAcademyWallClock } from '@/core/time/academyTime'
+import { ACADEMY_ZONE, DISPLAY_ZONES, clock12In, isoToAcademyWallClock } from '@/core/time/academyTime'
 import { Dialog } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
 import { studentPath } from '@/features/profiles/api'
@@ -253,6 +253,7 @@ export function LessonDetails({
   clash,
   uncovered,
   deskAccess,
+  zone = ACADEMY_ZONE,
   onClose,
 }: {
   lesson: CalendarLesson
@@ -261,14 +262,24 @@ export function LessonDetails({
   clash: boolean
   uncovered: boolean
   deskAccess: boolean
+  /** The day board's display zone: shown beside the academy's clock when it is another. */
+  zone?: string
   onClose: () => void
 }) {
   const tx = useScheduleText()
   const { locale } = useI18n()
   const supervisor = supervisors.find((s) => s.colorKey !== null && s.colorKey === lesson.colorKey)
   const rows: Array<[string, string]> = [
-    [tx(S.when), joinList([dayLabel(isoToAcademyWallClock(lesson.startsAt).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }), lessonTime(lesson, locale)], locale)],
+    [tx(S.when), joinList([dayLabel(isoToAcademyWallClock(lesson.startsAt).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }), lessonTime(lesson, locale), tx(S.atCairo)], locale)],
   ]
+  if (zone !== ACADEMY_ZONE) {
+    const zoneName = DISPLAY_ZONES.find((z) => z.zone === zone)
+    const when = joinList([
+      dayLabel(isoToAcademyWallClock(lesson.startsAt, zone).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }),
+      `${clock12In(lesson.startsAt, zone, locale)} – ${clock12In(lesson.endsAt, zone, locale)}`,
+    ], locale)
+    rows.push([tx(S.inZone, { zone: zoneName ? (locale === 'ar' ? zoneName.ar : zoneName.en) : zone }), when])
+  }
   if (teacherName) rows.push([tx(S.teacher), teacherName])
   // The status says something only when it is not the ordinary booked lesson.
   if (lesson.status !== 'active') rows.push([tx(S.status), tx(STATUS_LABEL[lesson.status])])
