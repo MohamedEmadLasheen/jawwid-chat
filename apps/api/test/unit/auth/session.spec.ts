@@ -6,7 +6,7 @@
  * ending the row ends the session -- on the next request, not at token expiry.
  */
 import { AuthErrorCode } from '@platform/auth/auth.errors';
-import type { AuthService } from '@platform/auth/auth.service';
+import { REFRESH_GRACE_SECONDS, type AuthService } from '@platform/auth/auth.service';
 import {
   buildAuth,
   contactActor,
@@ -75,12 +75,88 @@ describe('session lifecycle', () => {
     expect(await auth.authenticate(first.accessToken)).toBeNull();
   });
 
-  it('replaying a rotated refresh token revokes EVERY session on the account', async () => {
+  /** Pretend the rotation of `sessionId` happened `seconds` ago. */
+  function rotatedAgo(sessionId: string, seconds: number) {
+    db.sessions.find((s) => s.id === sessionId)!.revokedAt = new Date(Date.now() - seconds * 1000);
+  }
+
+  it('GRACE: a lost refresh reply is retried with the old token and the user stays signed in', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    const lost = await auth.refresh(first.refreshToken); // the reply never reached the phone
+    const retry = await auth.refresh(first.refreshToken); // the phone retries with what it still holds
+
+    expect(retry.refreshToken).not.toBe(first.refreshToken);
+    expect(await auth.authenticate(retry.accessToken)).not.toBeNull();
+    // Nothing was treated as theft: no session is revoked for a reason other than rotation.
+    expect(db.sessions.filter((s) => s.revokedAt && s.revokedReason !== 'rotated')).toEqual([]);
+    // The chain continued from the successor; the lost pair is retired, the new one is the only live one.
+    expect(db.sessions.filter((s) => s.revokedAt === null)).toHaveLength(1);
+    expect(await auth.authenticate(lost.accessToken)).toBeNull();
+    // And the retry's own token keeps working.
+    const next = await auth.refresh(retry.refreshToken);
+    expect(await auth.authenticate(next.accessToken)).not.toBeNull();
+  });
+
+  it('GRACE: a refresh that was interrupted before its successor existed is completed by the retry', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    const row = db.sessions.find((s) => s.id === first.sessionId)!;
+    row.revokedAt = new Date(Date.now() - 30_000); // retired ...
+    row.revokedReason = 'rotated';
+    row.rotatedToSessionId = null; // ... but no successor was ever recorded
+    const retry = await auth.refresh(first.refreshToken);
+    expect(await auth.authenticate(retry.accessToken)).not.toBeNull();
+  });
+
+  it('GRACE: a replay that races the rotation (seconds old, no successor yet) is NOT rescued', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    const row = db.sessions.find((s) => s.id === first.sessionId)!;
+    row.revokedAt = new Date(Date.now() - 2_000);
+    row.revokedReason = 'rotated';
+    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+  });
+
+  it('GRACE: concurrent retries with the same old token all succeed and revoke nothing else', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    await auth.refresh(first.refreshToken);
+    const results = await Promise.all([auth.refresh(first.refreshToken), auth.refresh(first.refreshToken)]);
+    for (const r of results) expect(await auth.authenticate(r.accessToken)).not.toBeNull();
+    expect(db.sessions.filter((s) => s.revokedAt && s.revokedReason !== 'rotated')).toEqual([]);
+  });
+
+  it('GRACE: after the window the replay is theft again and revokes every session', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    const other = await auth.login('parent-session', PASSWORD, { device: { platform: 'web' } });
+    const second = await auth.refresh(first.refreshToken);
+    rotatedAgo(first.sessionId, REFRESH_GRACE_SECONDS + 5);
+
+    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+    expect(db.sessions.every((s) => s.revokedAt !== null)).toBe(true);
+    expect(await auth.authenticate(second.accessToken)).toBeNull();
+    expect(await auth.authenticate(other.accessToken)).toBeNull();
+  });
+
+  it('GRACE: a signed-out chain is not resurrected by a replay inside the window', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    const second = await auth.refresh(first.refreshToken);
+    await auth.revoke(second.sessionId, 'logout');
+    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+    expect(db.sessions.filter((s) => s.revokedAt === null)).toHaveLength(0);
+  });
+
+  it('GRACE: a disabled account gets nothing from the grace path', async () => {
+    const first = await auth.login('parent-session', PASSWORD);
+    await auth.refresh(first.refreshToken);
+    db.accounts.find((a) => a.id === accountId)!.isActive = false;
+    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.ACCOUNT_DISABLED });
+  });
+
+  it('replaying a rotated refresh token (after the grace window) revokes EVERY session on the account', async () => {
     // Two parties holding one token means one of them stole it. Ending every
     // session is how the theft stops being useful.
     const first = await auth.login('parent-session', PASSWORD);
     const other = await auth.login('parent-session', PASSWORD, { device: { platform: 'web' } });
     const second = await auth.refresh(first.refreshToken);
+    rotatedAgo(first.sessionId, REFRESH_GRACE_SECONDS + 5);
 
     await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({
       code: AuthErrorCode.SESSION_REVOKED,

@@ -1,4 +1,5 @@
 import { CommError, CommErrorCode } from '../../platform/errors';
+import { AuthError, AuthErrorCode } from '../../platform/auth/auth.errors';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { actorIsLive } from '../../platform/liveness';
 import { Prisma } from '@prisma/client';
@@ -268,9 +269,7 @@ export class NotificationService {
       }
     }
 
-    const active = await this.prisma.deviceToken.findMany({
-      where: { actorId: n.recipientId, isActive: true },
-    });
+    const active = await this.liveDeviceTokens(n.recipientId);
 
     // WHICH DEVICES MAY RECEIVE THIS. A VoIP token takes call pushes and
     // nothing else: on iOS a PushKit delivery that does not report a call to
@@ -499,7 +498,36 @@ export class NotificationService {
     });
   }
 
-  /** Registers a device. Multi-device is the norm, not the exception. */
+  /**
+   * LR-46: the recipient's active tokens that may still be pushed to.
+   *
+   * A token bound to a session that is no longer live -- revoked, or expired
+   * without ever being revoked (no trigger fires for an expiry) -- is skipped:
+   * that sign-in has ended, so its phone gets no push and no call ring, even if
+   * the app never got to unregister. A row with no session (registered before
+   * LR-46, or by an internal caller) keeps today's behaviour.
+   */
+  private async liveDeviceTokens(actorId: string) {
+    const rows = await this.prisma.deviceToken.findMany({ where: { actorId, isActive: true } });
+    const bound = [...new Set(rows.map((t) => t.sessionId).filter((id): id is string => id !== null))];
+    if (bound.length === 0) return rows;
+    const live = await this.prisma.session.findMany({
+      where: { id: { in: bound }, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    const liveIds = new Set(live.map((x) => x.id));
+    return rows.filter((t) => t.sessionId === null || liveIds.has(t.sessionId));
+  }
+
+  /**
+   * Registers a device. Multi-device is the norm, not the exception.
+   *
+   * LR-46 (#537): the token is bound to `sessionId`, the caller's CURRENT session, so revoking
+   * that session deactivates it (a trigger on chat.session). A refresh rotation moves it to the
+   * successor session (AuthService). A session that ended before this commits is refused
+   * (401 AUTH.UNAUTHENTICATED). A token moves to another account only once the session that
+   * registered it has ended; while it is live the answer is 409 COMM.DEVICE_TOKEN_IN_USE.
+   */
   async registerDevice(input: {
     actorId: string;
     token: string;
@@ -508,6 +536,7 @@ export class NotificationService {
     locale?: string;
     /** What the phone says about itself (PD-64). Optional and lenient: telemetry never blocks a registration. */
     state?: DeviceState;
+    sessionId?: string | null;
   }): Promise<void> {
     // The actor's own organization, SET EXPLICITLY (as auth.service.ts does for
     // device and session): the column default is the DEFAULT tenant, so a
@@ -520,34 +549,64 @@ export class NotificationService {
       LIMIT 1`;
     if (!row) throw new CommError(CommErrorCode.UNKNOWN_ACTOR, 'unknown actor', 401);
     const organizationId = row.organization_id;
-    await this.prisma.deviceToken.upsert({
-      where: { token: input.token },
-      create: {
-        organizationId,
-        actorId: input.actorId,
-        token: input.token,
-        platform: input.platform,
-        isVoip: input.isVoip ?? false,
-        locale: input.locale ?? 'ar',
-        ...deviceStateColumns(input.state),
-      },
-      // A token can move between accounts when a device is handed over.
-      //
-      // `platform` AND `isVoip` ARE UPDATED TOO. They were not, so a token
-      // re-registered with a different kind kept the kind it was first seen
-      // with. Harmless while nothing read `is_voip`; now that it decides
-      // whether a device may receive a call push, a stale value is the
-      // difference between a phone that rings and one that does not.
-      update: {
-        organizationId,
-        actorId: input.actorId,
-        platform: input.platform,
-        isVoip: input.isVoip ?? false,
-        isActive: true,
-        lastSeenAt: new Date(),
-        locale: input.locale ?? 'ar',
-        ...deviceStateColumns(input.state),
-      },
+    const sessionId = input.sessionId ?? null;
+    await this.prisma.$transaction(async (tx) => {
+      // The caller's session, LOCKED FIRST and re-checked: a sign-out, revocation or rotation can
+      // commit between authenticate() and here. FOR SHARE conflicts with the revocation's UPDATE,
+      // so the two are ordered. Lock order: session, then token row (as a revocation takes them).
+      if (sessionId !== null) {
+        const [session] = await tx.$queryRaw<Array<{ live: boolean }>>`
+          SELECT (revoked_at IS NULL AND expires_at > now()) AS live
+            FROM chat.session
+           WHERE id = ${sessionId}::uuid
+             FOR SHARE`;
+        if (!session?.live) throw new AuthError(AuthErrorCode.UNAUTHENTICATED);
+      }
+      const [existing] = await tx.$queryRaw<Array<{ actor_id: string; is_active: boolean; bound_live: boolean }>>`
+        SELECT d.actor_id::text, d.is_active,
+               (s.id IS NOT NULL AND s.revoked_at IS NULL AND s.expires_at > now()) AS bound_live
+          FROM chat.device_token d
+          LEFT JOIN chat.session s ON s.id = d.session_id
+         WHERE d.token = ${input.token}
+           FOR UPDATE OF d`;
+      if (existing && existing.actor_id !== input.actorId && existing.is_active && existing.bound_live) {
+        throw new CommError(
+          CommErrorCode.DEVICE_TOKEN_IN_USE,
+          'this device is registered to an account that is still signed in on it',
+          409,
+        );
+      }
+      await tx.deviceToken.upsert({
+        where: { token: input.token },
+        create: {
+          organizationId,
+          actorId: input.actorId,
+          token: input.token,
+          platform: input.platform,
+          isVoip: input.isVoip ?? false,
+          locale: input.locale ?? 'ar',
+          ...deviceStateColumns(input.state),
+          sessionId,
+        },
+        // A token can move between accounts when a device is handed over.
+        //
+        // `platform` AND `isVoip` ARE UPDATED TOO. They were not, so a token
+        // re-registered with a different kind kept the kind it was first seen
+        // with. Harmless while nothing read `is_voip`; now that it decides
+        // whether a device may receive a call push, a stale value is the
+        // difference between a phone that rings and one that does not.
+        update: {
+          organizationId,
+          actorId: input.actorId,
+          platform: input.platform,
+          isVoip: input.isVoip ?? false,
+          isActive: true,
+          lastSeenAt: new Date(),
+          locale: input.locale ?? 'ar',
+          ...deviceStateColumns(input.state),
+          sessionId,
+        },
+      });
     });
   }
 
