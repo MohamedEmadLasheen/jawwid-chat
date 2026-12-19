@@ -2000,7 +2000,7 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
   it('typing a message says so (throttled); an internal note never does -- the family would hear it', async () => {
     stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
     renderChat('/chat/c1')
-    const box = await screen.findByPlaceholderText('Write a message… (Ctrl+Enter to send)')
+    const box = await screen.findByPlaceholderText('Write a message…')
     const starts = () => fakeSocket.emitted.filter((e) => e.event === 'typing.start')
     fireEvent.change(box, { target: { value: 'hel' } })
     expect(starts()).toEqual([{ event: 'typing.start', payload: { conversationId: 'c1', activity: 'typing' } }])
