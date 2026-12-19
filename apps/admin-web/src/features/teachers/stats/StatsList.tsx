@@ -143,6 +143,22 @@ export function StatsList({
           onClick: toggle('noshow'),
           pressed: filter === 'noshow',
         },
+        // PD-82: the academy's trial lessons of the month, subscribed vs not; each teacher's own is on their row.
+        ...(q.data.trialsTotal
+          ? [
+              {
+                key: 'trials',
+                label: tx(TS.figTrials),
+                value: <bdi dir="ltr" className="ltr">{`${fmt.number(q.data.trialsTotal.subscribed)} / ${fmt.number(q.data.trialsTotal.total)}`}</bdi>,
+                note: tx(TS.figTrialsNote, {
+                  subscribed: fmt.number(q.data.trialsTotal.subscribed),
+                  not: fmt.number(q.data.trialsTotal.notSubscribed),
+                  total: fmt.number(q.data.trialsTotal.total),
+                }),
+                tone: 'quiet' as const,
+              },
+            ]
+          : []),
       ]
     : []
 
@@ -377,6 +393,9 @@ function Row({
         </bdi>
         {/* A no-show makes the row urgent on its own: its count is the red figure. */}
         {flags.noShow > 0 && <span className="tsx-sub is-breach">{tx(TS.missedByTeacher, { n: fmt.number(flags.noShow) })}</span>}
+        {row.trials && row.trials.total > 0 && (
+          <span className="tsx-sub">{tx(TS.rowTrials, { subscribed: fmt.number(row.trials.subscribed), total: fmt.number(row.trials.total) })}</span>
+        )}
       </td>
       <td className="tsx-act">
         <RowActions

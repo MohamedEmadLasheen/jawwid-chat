@@ -29,7 +29,7 @@
 .sc-mast__actions { gap: var(--space-3); }
 .sc-zone { font-size: var(--fs-xs); color: var(--ink-muted); }
 /* Under 1366 px the header keeps to one row: the zone moves into the range's tooltip. */
-@media (max-width: 1365px) and (min-width: 721px) {
+@media (max-width: 1365px) and (min-width: 768px) {
   .sc-zone { display: none; }
 }
 
@@ -863,7 +863,7 @@ button.sc-heat--off { cursor: pointer; }
 .ss-figures { display: flex; flex-wrap: wrap; gap: 8px; }
 .ss-figure { min-block-size: 44px; display: inline-flex; align-items: center; gap: 8px; }
 .ss-figure--urgent strong { color: var(--danger, #b42318); }
-@media (max-width: 720px) { .sc-views { flex-wrap: wrap; } }
+@media (max-width: 767px) { .sc-views { flex-wrap: wrap; } }
 /* ------------------------------------------------------------- search box and saved views */
 .sc-toolbar > .sc-search { flex: 1 1 220px; max-inline-size: 420px; }
 .sc-search { position: relative; display: flex; align-items: center; min-inline-size: 0; }
@@ -883,7 +883,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-saved__del { min-inline-size: 44px; min-block-size: 44px; border: 0; background: none; cursor: pointer; font-size: 1.2em; color: var(--ink-3, #6b7280); }
 .sc-saved__save { display: flex; gap: 6px; padding: 6px; border-block-start: 1px solid var(--line, #ddd); margin-block-start: 4px; }
 .sc-saved__save .input { flex: 1; min-inline-size: 0; }
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .sc-toolbar > .sc-search { flex: 1 1 100%; max-inline-size: none; order: -1; }
   .sc-toolbar { position: relative; }
   .sc-saved { position: static; }
@@ -1057,4 +1057,158 @@ button.sc-heat--off { cursor: pointer; }
 @container (max-width: 62px) {
   .sc-pwg__lesson .sc-lesson__marks { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; }
   .sc-pwg__lesson:has(.sc-lesson__marks) .sc-lesson__name { padding-inline-end: 16px; }
+}
+
+/* =====================================================================================================
+   The day board (owner, 2026-12-19): teachers as thin rows, 24 hours across in half-hour columns, one scroller
+   for both axes. Names stay at the start, the time header and the lesson counts stay on top. Logical properties
+   only, so dir="rtl" mirrors it. The same grid on a phone, only smaller (one breakpoint, 767px).
+   ===================================================================================================== */
+.sc-page {
+  /* Each group's own very pale tint: it sits under the supervisors' colours, free red, grey and clash orange without competing. */
+  --db-tint-full_shift: color-mix(in srgb, #3b6fb0 6%, var(--surface));
+  --db-tint-part_shift: color-mix(in srgb, #b08a3b 8%, var(--surface));
+  --db-tint-hourly: color-mix(in srgb, #3ba070 6%, var(--surface));
+  --db-tint-unset: color-mix(in srgb, #8a5fb0 6%, var(--surface));
+  --sc-now-red: #c62828;
+}
+:root[data-theme='dark'] .sc-page { --sc-now-red: #ff6b5e; }
+.sc-db__tint--full_shift { --db-tint: var(--db-tint-full_shift); }
+.sc-db__tint--part_shift { --db-tint: var(--db-tint-part_shift); }
+.sc-db__tint--hourly { --db-tint: var(--db-tint-hourly); }
+.sc-db__tint--unset { --db-tint: var(--db-tint-unset); }
+
+.sc-db-wrap { min-inline-size: 0; }
+.sc-db {
+  --db-slot: 64px;
+  --db-head: 168px;
+  --db-row-h: 30px;
+  --db-axis-h: 42px;
+  --db-count-h: 26px;
+  --db-w: calc(var(--db-slot) * 48);
+  position: relative;
+  max-block-size: calc(100dvh - 300px);
+  min-block-size: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--surface);
+}
+.sc-db--compact { --db-slot: 40px; }
+@media (max-width: 767px) {
+  .sc-db { --db-slot: 44px; --db-head: 96px; --db-row-h: 28px; --db-axis-h: 40px; max-block-size: calc(100dvh - 230px); }
+  .sc-db--compact { --db-slot: 28px; }
+}
+.sc-db__grid { position: relative; inline-size: calc(var(--db-head) + var(--db-w)); }
+.sc-db__row { display: grid; grid-template-columns: var(--db-head) var(--db-w); border-block-end: 1px solid var(--line-2); }
+.sc-db__group .sc-db__row { block-size: calc(var(--db-row-h) * var(--db-lanes, 1)); }
+.sc-db__head {
+  position: sticky; inset-inline-start: 0; z-index: 4; display: flex; align-items: center; gap: 4px; min-inline-size: 0; overflow: hidden;
+  padding-inline: 8px 4px; border-inline-end: 1px solid var(--line); background: var(--db-tint, var(--surface)); font-size: 12.5px;
+}
+.sc-db__name { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sc-db__head .badge { flex: none; font-size: 10.5px; padding-block: 0; }
+.sc-db__head .count { flex: none; }
+.sc-db__row.is-hl .sc-db__head { box-shadow: inset 3px 0 0 var(--teal); }
+[dir='rtl'] .sc-db__row.is-hl .sc-db__head { box-shadow: inset -3px 0 0 var(--teal); }
+.sc-db__row.is-hl .sc-db__track { box-shadow: inset 0 0 0 2px var(--teal); }
+
+/* The two sticky bands on top: the time header, then the lesson counts. */
+.sc-db__row--axis, .sc-db__row--counts { position: sticky; z-index: 5; background: var(--surface); }
+.sc-db__row--axis { inset-block-start: 0; block-size: var(--db-axis-h); border-block-end: 1px solid var(--line); }
+.sc-db__row--counts { inset-block-start: var(--db-axis-h); block-size: var(--db-count-h); border-block-end: 1px solid var(--line); }
+.sc-db__row--axis .sc-db__head, .sc-db__row--counts .sc-db__head { z-index: 2; background: var(--surface); font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+.sc-db__axis, .sc-db__counts { position: relative; display: grid; grid-template-columns: repeat(48, minmax(0, 1fr)); }
+.sc-db__tick {
+  display: flex; align-items: flex-start; padding-block-start: 5px; min-inline-size: 0; overflow: visible; padding-inline-start: 3px;
+  border-inline-start: 1px solid var(--line-2); font-size: 11px; line-height: 1; color: var(--ink-muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums; unicode-bidi: isolate;
+}
+.sc-db__tick--hour { border-inline-start-color: var(--line-strong); color: var(--ink); font-weight: 600; }
+.sc-db__tick--midnight { border-inline-start: 2px solid var(--ink-2); }
+.sc-db__tick bdi { position: relative; z-index: 1; }
+.sc-db__anchor { position: absolute; inset-block: 0; inline-size: 1px; pointer-events: none; }
+.sc-db__now-label {
+  position: absolute; z-index: 3; inset-block-end: 0; transform: translateX(-50%); padding: 1px 5px; border-radius: 4px 4px 0 0;
+  background: var(--sc-now-red); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+[dir='rtl'] .sc-db__now-label { transform: translateX(50%); }
+.sc-db__count {
+  display: grid; place-items: center; min-inline-size: 0; padding: 0; border: 0; border-inline-start: 1px solid var(--line-2); border-radius: 0;
+  background: color-mix(in srgb, var(--teal) calc(var(--db-heat, 0) * 45%), var(--surface)); color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums; cursor: pointer;
+}
+.sc-db__count:disabled { cursor: default; color: var(--ink-muted); }
+.sc-db__count:not(:disabled):hover { outline: 2px solid var(--teal); outline-offset: -2px; }
+.sc-db__count:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+/* A group: its heading is a thin sticky label on the group's tint. */
+.sc-db__group { background: var(--db-tint); }
+.sc-db__group-row { display: block; background: var(--db-tint); border-block-end: 1px solid var(--line-2); }
+.sc-db__group-label {
+  position: sticky; inset-inline-start: 0; z-index: 4; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; inline-size: var(--db-head);
+  padding: 2px 8px; background: var(--db-tint); font-size: 11px; font-weight: 700; letter-spacing: 0.01em; color: var(--ink-2);
+}
+.sc-db__group-n { padding: 0 6px; border-radius: 8px; background: var(--surface); color: var(--ink-muted); font-weight: 600; }
+
+.sc-db__track {
+  position: relative; min-inline-size: 0; background: var(--db-tint, var(--surface));
+}
+/* Half-hour lines, hour lines stronger, drawn over the bands and under the lessons. */
+.sc-db__track::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px calc(var(--db-slot) * 2)),
+    repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--db-slot));
+}
+[dir='rtl'] .sc-db__track::after {
+  background-image:
+    repeating-linear-gradient(to left, var(--line-strong) 0 1px, transparent 1px calc(var(--db-slot) * 2)),
+    repeating-linear-gradient(to left, var(--line-2) 0 1px, transparent 1px var(--db-slot));
+}
+.sc-band--off { background: var(--sc-off); }
+.sc-db__free { z-index: 0; }
+.sc-db__lesson {
+  z-index: 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 3px; padding-block: 0; padding-inline: 4px 2px; border-radius: 4px;
+}
+.sc-db__lesson .sc-lesson__name { flex: 1 1 auto; font-size: 12px; line-height: 1.2; }
+.sc-db__lesson .sc-lesson__marks { flex: none; }
+.sc-db__lesson:hover { z-index: 3; }
+.sc-db__lesson.sc-lesson--clash::before { inset-block-start: -3px; inset-inline-end: -3px; }
+.sc-db--compact .sc-db__lesson { padding-inline: 2px 1px; }
+.sc-db--compact .sc-db__lesson .sc-lesson__name { font-size: 11px; }
+/* Now: a red line down every row, its time on the header. */
+.sc-db__now {
+  position: absolute; z-index: 3; inset-block: 0; inline-size: 2px; margin-inline-start: -1px; background: var(--sc-now-red); pointer-events: none;
+  inset-inline-start: calc(var(--db-head) + var(--db-w) * var(--db-now, 0));
+}
+.sc-db__none { padding: var(--space-5); }
+
+/* The slot's lessons, from a tap on a count. */
+.sc-db__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sc-db__list-item { display: grid; inline-size: 100%; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.sc-db__list-item:hover { border-color: var(--teal); }
+.sc-db__list-time { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+
+/* The tools above the board. */
+.sc-db-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 6px var(--space-3); border-block-end: 1px solid var(--line-2); }
+.sc-db-tool[aria-pressed='true'] { background: var(--teal-tint); border-color: var(--teal); }
+.sc-db-zone { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+.sc-db-zone__select { min-block-size: 32px; inline-size: auto; padding-block: 0; }
+.sc-db-tools .sc-db-tool:last-child { margin-inline-start: auto; }
+@media (max-width: 767px) {
+  .sc-db-zone__select { min-block-size: 44px; }
+  .sc-db-tools .sc-db-tool:last-child { margin-inline-start: 0; }
+}
+@media (min-width: 768px) { .sc-strip { max-inline-size: 640px; } }
+.sc-db__nohours { display: inline-flex; flex: none; color: var(--sc-alert); }
+
+/* A phone's day: the board is the point, so the page's own chrome stays short above it. */
+.sc-page--narrow.sc-page--board .sc-toolbar__end,
+.sc-page--narrow.sc-page--board .sc-zone { display: none; }
+.sc-page--narrow.sc-page--board .sc-mast__actions { gap: var(--space-2); }
+.sc-db__group-label > span:first-child { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  /* The hatching already says "on leave"; the name keeps the room. */
+  .sc-db__head .badge { display: none; }
 }

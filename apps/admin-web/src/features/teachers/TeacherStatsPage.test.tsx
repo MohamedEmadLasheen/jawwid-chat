@@ -138,6 +138,22 @@ describe('who is offered the page', () => {
 })
 
 describe('the statistics', () => {
+  it('PD-82: shows the academy total of trial lessons in the header and each teacher\'s own (subscribed of total) on the row', async () => {
+    on(/\/stats\/teachers\?/, () =>
+      json({
+        month: '2026-10', zone: 'Africa/Cairo', teachers: ROWS,
+        trialsTotal: { total: 9, conducted: 6, subscribed: 4, notSubscribed: 2, noShow: 2, awaiting: 1, upcoming: 0, cancelled: 0, conversionRate: 0.667 },
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'manager' }), route: '/teachers?month=2026-10' })
+    const table = await screen.findByRole('table')
+    expect(await screen.findByText('Trial lessons')).toBeInTheDocument()
+    expect(screen.getByText('4 / 9')).toBeInTheDocument()
+    expect(screen.getByText(/4 subscribed, 2 did not/)).toBeInTheDocument()
+    const one = within(table).getByRole('button', { name: 'Teacher One' }).closest('tr')!
+    expect(within(one).getByText('Trials: 3 of 7 subscribed')).toBeInTheDocument()
+  })
+
   it('lists every teacher for the month, with nothing to divide shown as a dash', async () => {
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'manager' }), route: '/teachers?month=2026-10' })
     const table = await screen.findByRole('table')

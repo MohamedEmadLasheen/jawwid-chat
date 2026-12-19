@@ -5927,6 +5927,12 @@ class L10nAr extends L10n {
   String get lessonLinkSaveFailed => 'تعذر حفظ الرابط';
 
   @override
+  String get chatRecordingBubble => 'بيسجّل…';
+
+  @override
+  String get chatTypingBubbleLabel => 'بيكتب…';
+
+  @override
   String get chatTypingDirect => 'يكتب الآن…';
 
   @override

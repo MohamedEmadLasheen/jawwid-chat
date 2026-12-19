@@ -234,7 +234,7 @@ function Ready({ data, cur, canManage, onClose }: { data: MonthResult; cur: Cur;
  * enabled; the server decides every request again. A locked month, or books
  * that have not started, offer nothing to change.
  */
-export function MonthResultPage() {
+export function MonthResultPage({ embedded = false }: { embedded?: boolean }) {
   const tx = useCopy()
   const access = useMonthResultAccess()
   const enabled = access.data?.enabled === true
@@ -247,10 +247,9 @@ export function MonthResultPage() {
   const rate = data?.egpPerUsd ?? null
   const shown: Cur = cur === 'EGP' && rate !== null ? 'EGP' : 'USD'
 
-  return (
-    <div className="page mr-page">
-      <div className="page__inner">
-        <PageHeader title={tx(R.title)} />
+  const body = (
+    <>
+        {!embedded && <PageHeader title={tx(R.title)} />}
         {access.isLoading ? (
           <LoadingState />
         ) : !enabled ? (
@@ -294,7 +293,13 @@ export function MonthResultPage() {
             {closing && data && <CloseDialog month={data.month} onClose={() => setClosing(false)} />}
           </>
         )}
-      </div>
+    </>
+  )
+  // Embedded (inside الحسابات): no page frame or title of its own; the hub supplies both.
+  if (embedded) return <div className="mr-page">{body}</div>
+  return (
+    <div className="page mr-page">
+      <div className="page__inner">{body}</div>
     </div>
   )
 }

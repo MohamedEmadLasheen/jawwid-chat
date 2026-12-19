@@ -72,6 +72,22 @@ class ChatActivityNotifier extends Notifier<Map<String, List<ChatActivityEntry>>
     _scheduleLapse();
   }
 
+  /// WhatsApp: a person's "typing…" ends the moment their message lands, without waiting for the
+  /// server's `typing.stopped` (which may be late or lost).
+  void clear(String conversationId, String actorId) {
+    final list = state[conversationId];
+    if (list == null || !list.any((e) => e.actorId == actorId)) return;
+    final mine = [for (final e in list) if (e.actorId != actorId) e];
+    final next = {...state};
+    if (mine.isEmpty) {
+      next.remove(conversationId);
+    } else {
+      next[conversationId] = mine;
+    }
+    state = next;
+    _scheduleLapse();
+  }
+
   void _scheduleLapse() {
     _lapse?.cancel();
     final all = [for (final list in state.values) ...list];

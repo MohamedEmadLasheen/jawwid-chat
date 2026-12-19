@@ -42,8 +42,11 @@ import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
 import { CredentialsPanel } from '@/features/teacher-profiles/TeacherProfilesPage'
 import { useLessonAccess } from '@/features/teachers/hooks'
 import { teacherPayPath } from '@/features/teacher-followup/paths'
+import { AdvancesTab } from '@/features/payroll-engine/AdvancesTab'
+import { A as ADV } from '@/features/payroll-engine/copy'
+import { useCanSeeTeacherAdvances } from '@/features/payroll-engine/hooks'
 
-const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'qualifications', 'leave', 'evaluations', 'records']
+const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'qualifications', 'leave', 'evaluations', 'advances', 'records']
 
 /**
  * PD-10: one teacher's file, as a record. The masthead says who this is, what
@@ -144,7 +147,9 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
   // Qualifications: this teacher's credentials, for those who review them (the Teachers department and the super admin);
   // the server re-checks every read and every decision.
   const reviewer = useLessonAccess().data?.lessonManager === true
-  const tabs = FILE_TABS.filter((t) => (t !== 'followup' || followup.enabled) && (t !== 'qualifications' || reviewer))
+  // PD-82: the advances tab (السلف) only where the server says this person sees the teachers' payroll.
+  const advancesAllowed = useCanSeeTeacherAdvances()
+  const tabs = FILE_TABS.filter((t) => (t !== 'followup' || followup.enabled) && (t !== 'qualifications' || reviewer) && (t !== 'advances' || advancesAllowed))
   const asked = params.get('tab') as FileTab | null
   const tab: FileTab = asked && tabs.includes(asked) ? asked : 'overview'
   const setTab = (next: FileTab) => {
@@ -165,6 +170,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
     qualifications: tx(T.tabQualifications),
     leave: tx(T.tabLeave),
     evaluations: tx(T.tabEvaluations),
+    advances: tx(ADV.tab),
     records: tx(T.tabRecords),
   }
   const callout = useRecordCallout(data, {
@@ -314,6 +320,7 @@ function FileSections({
       {tab === 'evaluations' && (
         <EvaluationsSection teacherId={file.teacher.id} canWrite={file.access.canWriteSupervision} canEditCriteria={file.access.canEditPersonal} />
       )}
+      {tab === 'advances' && <AdvancesTab teacherId={file.teacher.id} />}
       {tab === 'records' && (
         <>
           <Complaints file={file} onAdd={onAdd} />

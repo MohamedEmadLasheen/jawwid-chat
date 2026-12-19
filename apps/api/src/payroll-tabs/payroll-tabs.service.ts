@@ -15,7 +15,7 @@ import {
   type PayTab, type Tab, type TabViewer,
 } from './payroll-tabs-rules';
 
-interface Who { orgId: string; staffId: string; viewer: TabViewer; tabs: Tab[] }
+export interface Who { orgId: string; staffId: string; viewer: TabViewer; tabs: Tab[] }
 
 interface EntryRow {
   id: string; tab: PayTab; payee_staff_id: string | null; payee_name: string | null; payee_label: string | null; currency: string; amount_minor: bigint;
@@ -25,7 +25,7 @@ interface EntryRow {
 
 interface HistoryRow { entry_id: string; by_name: string | null; at: Date; reason: string }
 
-interface PersonRow { id: string; name: string; is_manager: boolean; role: string }
+export interface PersonRow { id: string; name: string; is_manager: boolean; role: string }
 
 /**
  * PD-75 payroll tabs (المرتبات): per-department salary tabs and the Operations "other expenses" tab.
@@ -46,7 +46,8 @@ export class PayrollTabsService {
 
   // ------------------------------------------------------------------ who
 
-  private async who(actorId: string): Promise<Who | null> {
+  /** The viewer behind the flag and the role rules (null: not listed, or no tab). The payroll engine (PD-82) gates on the same answer. */
+  async who(actorId: string): Promise<Who | null> {
     const actor = await this.identity.resolveActor(actorId);
     if (!actor || !actor.isActive || actor.kind !== ActorKind.STAFF || !actor.organizationId || !actor.staffRole) return null;
     const [cfg] = await this.prisma.$queryRaw<{ listed: boolean }[]>`
@@ -86,7 +87,7 @@ export class PayrollTabsService {
   // ------------------------------------------------------------------ people
 
   /** Who a salary can be recorded for on a tab, as this viewer sees it. */
-  private async people(w: Who, tab: PayTab): Promise<PersonRow[]> {
+  async people(w: Who, tab: PayTab): Promise<PersonRow[]> {
     if (tab === 'marketing') {
       if (!isOwner(w.viewer)) return [];
       return this.prisma.$queryRaw<PersonRow[]>`
@@ -215,6 +216,12 @@ export class PayrollTabsService {
     const approveNow = body.approve === true;
     if (approveNow && !canApproveSalary(w.viewer, staffId)) throw forbidden('only the owner approves a salary, and never their own');
     await this.assertMonthOpen(w.orgId, first);
+    // PD-82: a person with a payroll-engine payslip for the month is paid by it, never twice.
+    if (staffId !== null) {
+      const [dup] = await this.prisma.$queryRaw<{ one: number }[]>`
+        select 1 as one from chat.payroll_slip s join chat.payroll_payee p on p.id = s.payee_id where p.staff_id = ${staffId}::uuid and s.month = ${first}::date`;
+      if (dup) throw closed('that person already has an approved payslip for this month');
+    }
     const r = await this.rate(w.orgId, currency, first);
     const usd = toUsdMinor(amount, r.unitsPerUsd);
     if (usd <= 0n) throw invalid('that amount is too small to record');
