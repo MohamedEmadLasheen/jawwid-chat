@@ -17,15 +17,9 @@ void main() {
   HttpParentSignupRepository repo() =>
       HttpParentSignupRepository(transport: buildAuthTransport(config: ApiConfig(baseUrl: server.baseUrl)));
 
-  test('no notice: e-mail, code and password only', () async {
+  test('e-mail, code and password only', () async {
     server.on('POST', '/auth/signup/verify', [const Reply.ok({'ok': true})]);
     await repo().verify(email: ' parent@example.test ', code: ' 482913 ', password: 'long-password-1');
     expect(server.requests.single.json, {'email': 'parent@example.test', 'code': '482913', 'password': 'long-password-1'});
-  });
-
-  test('a ticked notice: its version is sent', () async {
-    server.on('POST', '/auth/signup/verify', [const Reply.ok({'ok': true})]);
-    await repo().verify(email: 'parent@example.test', code: '482913', password: 'long-password-1', lessonAudioNotice: 1);
-    expect(server.requests.single.json['lessonAudioNotice'], 1);
   });
 }

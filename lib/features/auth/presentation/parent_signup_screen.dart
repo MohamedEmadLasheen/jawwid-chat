@@ -10,8 +10,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/legal.dart';
 import '../../legal/application/legal_client.dart';
 import '../../legal/presentation/legal_gate.dart';
-import '../../settings/data/parent_notice_repository.dart';
-import '../../settings/presentation/lesson_audio_about_screen.dart';
 import '../password_policy.dart';
 
 /// What a finished sign-up hands back to the sign-in screen, which then signs in normally.
@@ -48,7 +46,6 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
   bool _busy = false;
   bool _tried = false;
   // PD-48: the lesson-audio notice, ticked before the account is finished (required).
-  bool _noticeTicked = false;
   String? _error;
 
   // PD-58: the family Terms of Use and the Code of Conduct (`GET /auth/signup/legal`), asked
@@ -172,7 +169,6 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
         _password.text != _confirm.text) {
       return;
     }
-    if (kLessonAudioNoticeLive && !_noticeTicked) return;
     // N3: busy BEFORE the first await, so a second tap cannot start a second submission.
     if (_busy) return;
     setState(() {
@@ -221,8 +217,6 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
             email: _email.text.trim(),
             code: _code.text.trim(),
             password: _password.text,
-            // Phase 2: no notice shown, so none acknowledged (the server records nothing).
-            lessonAudioNotice: kLessonAudioNoticeLive ? kLessonAudioNoticeVersion : null,
             // PD-58: exactly the documents listed and ticked; none when none were offered.
             acceptLegal: legal == null ? null : List.unmodifiable(legal),
             client: legal == null ? null : client,
@@ -345,29 +339,6 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
                                   }
                                 }),
                       ),
-                    ],
-                    // PD-48: the owner's approved line, ticked to finish; the notice is one tap
-                    // away -- from Phase 2, with the lessons ([kLessonAudioNoticeLive]).
-                    if (kLessonAudioNoticeLive) ...[
-                    const SizedBox(height: Spacing.spacing4),
-                    CheckboxListTile(
-                      key: const ValueKey('signup-lesson-audio'),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _noticeTicked,
-                      // Finishing without the tick is refused; the box itself shows it.
-                      isError: _tried && !_noticeTicked,
-                      onChanged: _busy ? null : (v) => setState(() => _noticeTicked = v ?? false),
-                      title: Text(l10n.lessonAudioNoticeAccept),
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        key: const ValueKey('signup-lesson-audio-about'),
-                        onPressed: () => LessonAudioAboutScreen.open(context),
-                        child: Text(l10n.lessonAudioAboutTitle),
-                      ),
-                    ),
                     ],
                   ],
                   if (_error != null) ...[

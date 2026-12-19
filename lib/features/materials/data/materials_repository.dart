@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/models/materials.dart';
 import '../../../shared/utils/app_clock.dart';
-import 'lesson_audio.dart';
 
 /// PD-29 Materials. Every method is one endpoint; NO AUTHORIZATION LIVES HERE --
 /// the server decides who may read a child's page (the family, the child's own
@@ -29,15 +28,6 @@ abstract interface class MaterialsRepository {
 
   /// `GET /materials/items?q&surah` -- the teacher's picker (published items only).
   Future<List<MaterialItem>> picker({String? query, int? surah});
-
-  /// `GET /quran/ayahs?surah` (50 ayat a request) -- the audio list for a framed
-  /// Quran lesson ([lessonAudioMessage]), or null when the release gate gives
-  /// this account no audio.
-  Future<Map<String, Object?>?> lessonAudio(int surah);
-
-  /// PD-48: `GET /lesson-audio/:lesson` -- the voice-over list for a framed
-  /// Arabic letters lesson ([lessonVoiceMessage]), possibly EMPTY (which clears).
-  Future<Map<String, Object?>?> voiceOver(String lesson);
 }
 
 /// A build with no materials server (fixtures, tests that do not override it):
@@ -59,11 +49,6 @@ class NoMaterialsRepository implements MaterialsRepository {
   Future<String> recitation(int surah) async => _none();
   @override
   Future<List<MaterialItem>> picker({String? query, int? surah}) async => _none();
-  @override
-  Future<Map<String, Object?>?> lessonAudio(int surah) async => null;
-
-  @override
-  Future<Map<String, Object?>?> voiceOver(String lesson) async => null;
 }
 
 /// Overridden at startup with [HttpMaterialsRepository].
@@ -130,15 +115,6 @@ class HttpMaterialsRepository implements MaterialsRepository {
 
   @override
   Future<String> recitation(int surah) async => (await _post('/materials/recitations/$surah/open'))['url'] as String? ?? '';
-
-  @override
-  Future<Map<String, Object?>?> lessonAudio(int surah) async => lessonAudioMessage(
-        surah,
-        await collectAyahPages((from, to) => _get('/quran/ayahs', {'surah': '$surah', 'from': '$from', if (to != null) 'to': '$to'})),
-      );
-
-  @override
-  Future<Map<String, Object?>?> voiceOver(String lesson) async => lessonVoiceMessage(lesson, await _get('/lesson-audio/$lesson'));
 
   @override
   Future<List<MaterialItem>> picker({String? query, int? surah}) async {

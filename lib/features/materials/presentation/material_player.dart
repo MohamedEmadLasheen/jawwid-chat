@@ -11,7 +11,6 @@ import '../../../design/widgets/edge_swipe_back.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/materials.dart';
-import '../data/lesson_audio.dart';
 import '../data/materials_repository.dart';
 import 'activity_view.dart';
 
@@ -58,28 +57,11 @@ class _MaterialPlayerScreenState extends ConsumerState<MaterialPlayerScreen> {
   OpenedMaterial? _opened;
   Object? _error;
   bool _handedOver = false;
-  /// For a Quran lesson of the lessons site: its audio list, asked for once.
-  Future<Map<String, Object?>?>? _audio;
 
   @override
   void initState() {
     super.initState();
     _open();
-  }
-
-  /// What the release gate gives this account for the lesson's surah: only for a
-  /// lessons-site item (the server's `audioEligible`) on this build's lessons origin.
-  /// PD-48: for an Arabic letters lesson of the lessons site, its voice-over list instead
-  /// (the separate lesson-audio gate decides; never Quran), under the same two conditions.
-  Future<Map<String, Object?>?>? _audioFor(OpenedMaterial o) {
-    final origin = ref.read(lessonsOriginProvider);
-    if (!o.audioEligible || origin.isEmpty || lessonOriginOf(o.url) != origin) return null;
-    final repo = ref.read(materialsRepositoryProvider);
-    final surah = lessonSurahOf(o.url);
-    if (surah != null) return _audio ??= repo.lessonAudio(surah).catchError((Object _) => null);
-    final lesson = lessonLettersOf(o.url);
-    if (lesson != null) return _audio ??= repo.voiceOver(lesson).catchError((Object _) => null);
-    return null;
   }
 
   Future<void> _open() async {
@@ -137,7 +119,7 @@ class _MaterialPlayerScreenState extends ConsumerState<MaterialPlayerScreen> {
         (final OpenedMaterial o, _, _) when o.presentation == MaterialPresentation.frameSite => EdgeSwipeBack(
             child: ref
                 .watch(activityViewFactoryProvider)
-                .build(context, url: o.url, sandbox: sandboxSite, allow: activityAllowance(o.url, isPackage: false), audio: _audioFor(o)),
+                .build(context, url: o.url, sandbox: sandboxSite, allow: activityAllowance(o.url, isPackage: false)),
           ),
         (final OpenedMaterial o, _, _) when o.kind == 'audio' => _AudioBody(url: o.url),
         (final OpenedMaterial o, _, _) when o.kind == 'video' => _VideoBody(url: o.url),
