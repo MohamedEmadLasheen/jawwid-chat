@@ -7321,6 +7321,24 @@ abstract class L10n {
   /// **'System'**
   String get notificationCategorySystem;
 
+  /// Offers opt-in (marketing consent): separate from service alerts, off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers and promotions'**
+  String get notificationSettingsOffers;
+
+  /// Offers opt-in (marketing consent): separate from service alerts, off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Send me offers and promotions'**
+  String get notificationSettingsOffersSwitch;
+
+  /// Offers opt-in (marketing consent): separate from service alerts, off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Separate from lesson, payment and call alerts, which are not affected. You can turn this off at any time.'**
+  String get notificationSettingsOffersBody;
+
   /// PD-36: the @ list above the message box.
   ///
   /// In en, this message translates to:

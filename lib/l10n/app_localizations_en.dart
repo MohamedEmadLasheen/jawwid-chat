@@ -4288,6 +4288,17 @@ class L10nEn extends L10n {
   String get notificationCategorySystem => 'System';
 
   @override
+  String get notificationSettingsOffers => 'Offers and promotions';
+
+  @override
+  String get notificationSettingsOffersSwitch =>
+      'Send me offers and promotions';
+
+  @override
+  String get notificationSettingsOffersBody =>
+      'Optional. Separate from lesson, payment and call alerts, which are not affected. You can turn this off at any time.';
+
+  @override
   String get mentionListLabel => 'Mention someone';
 
   @override
