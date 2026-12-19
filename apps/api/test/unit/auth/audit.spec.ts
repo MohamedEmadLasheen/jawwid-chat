@@ -247,7 +247,8 @@ describe('refresh reuse — the security event that must never be lost', () => {
     db.auditLogs.length = 0;
     db.eventLogs.length = 0;
 
-    // 3. the old refresh token is replayed
+    // 3. the old refresh token is replayed AFTER the grace window (inside it, it is a retry of a lost reply)
+    db.sessions.find((x) => x.id === first.sessionId)!.revokedAt = new Date(Date.now() - 10 * 60_000);
     await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({
       code: 'AUTH.SESSION_REVOKED',
     });
@@ -294,6 +295,7 @@ describe('refresh reuse — the security event that must never be lost', () => {
 
     const liveBefore = db.sessions.filter((s) => s.revokedAt === null).length;
     expect(liveBefore).toBeGreaterThan(0);
+    db.sessions.find((x) => x.id === first.sessionId)!.revokedAt = new Date(Date.now() - 10 * 60_000); // past the grace window
 
     // Make the event write fail the way a constraint violation would.
     const audit = (auth as unknown as { audit: { event: unknown } }).audit;

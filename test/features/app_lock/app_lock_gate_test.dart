@@ -114,6 +114,8 @@ void main() {
     expect(world.authenticator.prompts, 2);
     expect(lockScreen(), findsNothing);
     expect(reachable(tester), isTrue);
+    // STAY SIGNED IN: a failed fingerprint/Face ID never signs anyone out; only the tapped button does.
+    expect(world.auth!.signOuts, isEmpty);
   });
 
   testWidgets('Sign out on the lock screen goes through AuthController.signOut',
@@ -177,6 +179,9 @@ void main() {
     expect(world.store.stored['u_parent']?.offerAnswered, isTrue);
     expect(container.read(appLockControllerProvider).settings.enabled, isFalse);
     expect(reachable(tester), isTrue);
+    // Skipping / declining the fingerprint or Face ID offer never signs the user out.
+    expect(world.auth!.signOuts, isEmpty);
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
   });
 
   // PARENT-001 (QA P-001b): "Lock the app?" opened on top of "About lesson audio".

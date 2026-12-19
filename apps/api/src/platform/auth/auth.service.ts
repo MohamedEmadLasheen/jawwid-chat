@@ -12,6 +12,7 @@ import type { Actor } from '../types';
 import { AuthorizationService } from '../authorization.service';
 import { accountAdminStandingOf } from '../account-admin-standing';
 import { AuthError, AuthErrorCode } from './auth.errors';
+import { CommError, CommErrorCode } from '../errors';
 import { AuthConfig, loadAuthConfig } from './auth.config';
 import {
   AccessClaims,
@@ -101,6 +102,21 @@ interface LoginChain {
   readonly client: SessionClient | null;
   readonly remembered: boolean;
 }
+
+/**
+ * How long after a rotation a replay of the retired refresh token is still read as a retry of a
+ * lost reply (not as theft). Two minutes covers a phone that lost its signal and retries; an
+ * attacker replaying a stolen token after that still revokes every session.
+ */
+export const REFRESH_GRACE_SECONDS = 120;
+/** The grace walk follows at most this many successive rotations (concurrent retries). */
+const GRACE_MAX_HOPS = 5;
+/** A retired session with no recorded successor is only rescued once its rotation cannot still be running. */
+const GRACE_INTERRUPTED_MIN_AGE_SECONDS = 15;
+const GRACE_WAIT_MS = 1500;
+const GRACE_POLL_MS = 250;
+
+type GraceSession = Awaited<ReturnType<AuthService['loadSessionForRefresh']>> & object;
 
 /** PD-23: the revocation reason when a session reaches its policy's limit at a refresh. */
 export const LIFETIME_REASON = 'session lifetime reached';
@@ -430,7 +446,7 @@ export class AuthService {
   private async issue(
     account: { id: string; organizationId: string; subject: string },
     actor: Actor,
-    context: LoginContext & { deviceId?: string | null; chain?: LoginChain },
+    context: LoginContext & { deviceId?: string | null; chain?: LoginChain; rotatedFrom?: string },
     reason: 'login' | 'refresh',
   ): Promise<TokenPair> {
     const config = this.config();
@@ -485,6 +501,16 @@ export class AuthService {
         },
         select: { id: true, createdAt: true },
       });
+
+      // Record the successor in the SAME transaction as the session itself, so a retired
+      // session names its successor exactly when that successor exists (the refresh grace
+      // window follows this link).
+      if (context.rotatedFrom) {
+        await tx.session.updateMany({
+          where: { id: context.rotatedFrom },
+          data: { rotatedToSessionId: created.id },
+        });
+      }
 
       // API-CONTRACT §3.1: audit_log {action:'session.created', entity:'session',
       // entityId, actorId, reason:'login'}.
@@ -836,7 +862,7 @@ export class AuthService {
     const presented = refreshToken.trim();
     if (!presented) throw new AuthError(AuthErrorCode.SESSION_REVOKED);
 
-    const session = await this.prisma.session.findUnique({
+    let session = await this.prisma.session.findUnique({
       where: { refreshTokenHash: hashRefreshToken(presented, config.refreshSecret) },
       include: { account: true },
     });
@@ -844,14 +870,22 @@ export class AuthService {
     if (!session) throw new AuthError(AuthErrorCode.SESSION_REVOKED);
 
     if (session.revokedAt) {
-      // REUSE. If it was retired by rotation, the legitimate holder has a newer
-      // token and this presenter should not exist. Revoke every live session on
-      // the account, not just this one -- the attacker may already have rotated
-      // into a session of their own.
-      if (session.revokedReason === 'rotated') {
+      if (session.revokedReason !== 'rotated') throw new AuthError(AuthErrorCode.SESSION_REVOKED);
+      // The token was retired by a rotation. Two readings:
+      //   - the reply carrying its successor was LOST and the legitimate holder is retrying
+      //     (a tunnel, a lift, a killed app): inside the grace window this is answered by
+      //     continuing the chain, never by ending anything;
+      //   - or two parties hold one token and one of them stole it (REUSE).
+      const resolved = await this.resolveWithinGrace(session);
+      if (resolved === 'refuse') throw new AuthError(AuthErrorCode.SESSION_REVOKED);
+      if (resolved === 'theft') {
+        // Revoke every live session on the account, not just this one -- the attacker may
+        // already have rotated into a session of their own.
         await this.handleRefreshReuse(session.id, session.accountId);
+        throw new AuthError(AuthErrorCode.SESSION_REVOKED);
       }
-      throw new AuthError(AuthErrorCode.SESSION_REVOKED);
+      session = resolved;
+      this.log.log(`refresh replay inside the grace window answered from session ${session.id}`);
     }
 
     if (session.expiresAt <= new Date()) throw new AuthError(AuthErrorCode.SESSION_REVOKED);
@@ -890,7 +924,12 @@ export class AuthService {
     // exists, so an interruption between them leaves the caller logged out
     // rather than holding two live sessions.
     await this.revoke(session.id, 'rotated', undefined, actor.actorId);
-    const pair = await this.issue(account, actor, { ...context, deviceId: session.deviceId, chain }, 'refresh');
+    const pair = await this.issue(
+      account,
+      actor,
+      { ...context, deviceId: session.deviceId, chain, rotatedFrom: session.id },
+      'refresh',
+    );
     // RT-009: rotation is the same login continuing, not a revocation. Sockets
     // bound to the retired session now also answer to its successor, so a
     // later logout of the successor still reaches them.
@@ -901,7 +940,81 @@ export class AuthService {
       where: { staffSessionId: session.id, endedAt: null },
       data: { staffSessionId: pair.sessionId },
     });
+    await this.devicePushTokensFollow(session.id, pair.sessionId);
     return pair;
+  }
+
+  /**
+   * The refresh grace window. A replay of a ROTATED token is not theft when it comes within
+   * REFRESH_GRACE_SECONDS of the rotation: the reply that carried the successor can be lost on
+   * a bad network, and the phone then retries with the token it still holds. (A refresh token
+   * is stored only as a hash, so the lost successor token cannot be handed out again; the chain
+   * is continued from the successor instead and the lost pair is retired by that rotation.)
+   *
+   * Returns the live session to rotate from, 'refuse' when the chain ended legitimately
+   * (signed out, revoked, expired: refused, but nothing is revoked on top), or 'theft' when the
+   * window has passed or the chain is not what a retry could produce.
+   *
+   * Bounded walk: a retry that itself raced another refresh can find the successor already
+   * rotated, so the walk follows at most a few hops, each of which must itself have been
+   * rotated inside the window.
+   */
+  /** Typing helper for the refresh paths: a session row with its account. */
+  private loadSessionForRefresh(id: string) {
+    return this.prisma.session.findUnique({ where: { id }, include: { account: true } });
+  }
+
+  private async resolveWithinGrace(retired: {
+    id: string;
+    revokedAt: Date | null;
+    rotatedToSessionId: string | null;
+  }): Promise<GraceSession | 'refuse' | 'theft'> {
+    const now = Date.now();
+    const within = (at: Date | null) => at !== null && now - at.getTime() <= REFRESH_GRACE_SECONDS * 1000;
+    if (!within(retired.revokedAt)) return 'theft';
+
+    let hop = retired;
+    for (let i = 0; i < GRACE_MAX_HOPS; i++) {
+      if (!hop.rotatedToSessionId) {
+        // The rotation retired this session but its successor was never recorded: it was
+        // interrupted between the two steps (or this is a row from before the link existed).
+        // Only the FIRST hop may be that, and not while that rotation could still be running.
+        if (i !== 0 || !hop.revokedAt) return 'theft';
+        if (now - hop.revokedAt.getTime() >= GRACE_INTERRUPTED_MIN_AGE_SECONDS * 1000) {
+          const again = await this.loadSessionForRefresh(hop.id);
+          return again && !again.rotatedToSessionId ? again : 'theft';
+        }
+        // Young: the rotation that retired it may still be running (the client's first request
+        // timed out but the server is still working). Wait briefly for its successor to appear;
+        // if it does not, answer a retryable 503 -- never "theft", never "signed out".
+        for (let waited = 0; waited < GRACE_WAIT_MS; waited += GRACE_POLL_MS) {
+          await new Promise((resolve) => setTimeout(resolve, GRACE_POLL_MS));
+          const fresh = await this.prisma.session.findUnique({ where: { id: hop.id } });
+          if (fresh?.rotatedToSessionId) {
+            hop = fresh;
+            break;
+          }
+        }
+        if (!hop.rotatedToSessionId) {
+          throw new CommError(
+            CommErrorCode.REFRESH_IN_PROGRESS,
+            'this session is being refreshed; retry in a moment',
+            503,
+          );
+        }
+        continue;
+      }
+      const next = await this.prisma.session.findUnique({
+        where: { id: hop.rotatedToSessionId },
+        include: { account: true },
+      });
+      if (!next) return 'refuse';
+      if (!next.revokedAt) return next.expiresAt > new Date() ? next : 'refuse';
+      if (next.revokedReason !== 'rotated') return 'refuse'; // signed out / revoked since: nothing to rescue
+      if (!within(next.revokedAt)) return 'refuse';
+      hop = next;
+    }
+    return 'refuse';
   }
 
   /**
@@ -1001,6 +1114,22 @@ export class AuthService {
     // the retry of a revocation that committed and was not confirmed. Throws
     // RevocationUnconfirmedError (503) rather than report an unconfirmed end.
     await this.revocation.confirmRevoked();
+  }
+
+  /**
+   * LR-46: a push token is bound to the session that registered it, and
+   * revoking that session deactivates it (a trigger on chat.session). A
+   * rotation -- a refresh, or a password change renewing the current session
+   * -- is the same sign-in continuing, so the trigger skips those two reasons
+   * ('rotated', PASSWORD_ROTATED_REASON; the migration names both) and the
+   * tokens move to the successor here, so that ending the successor still
+   * reaches them. Called after the successor exists.
+   */
+  private async devicePushTokensFollow(fromSessionId: string, toSessionId: string): Promise<void> {
+    await this.prisma.deviceToken.updateMany({
+      where: { sessionId: fromSessionId },
+      data: { sessionId: toSessionId },
+    });
   }
 
   /** A revocation on a request that is refused anyway: its barrier cannot change the answer. */
@@ -1257,6 +1386,7 @@ export class AuthService {
       where: { staffSessionId: keepSessionId, endedAt: null },
       data: { staffSessionId: pair.sessionId },
     });
+    await this.devicePushTokensFollow(keepSessionId, pair.sessionId);
     // RT-009: the sockets of the other sessions, not this device's.
     if (ids.length > 0) this.revocation.disconnectSessions(ids);
     await this.revocation.confirmRevoked();

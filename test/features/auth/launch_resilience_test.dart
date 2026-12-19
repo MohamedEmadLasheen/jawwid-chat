@@ -23,6 +23,9 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 class _FlakyStore implements TokenStore {
   final _inner = InMemoryTokenStore();
   bool readThrows = false;
+
+  /// How many of the next reads throw before reads work again (a keystore not ready yet).
+  int readFailuresLeft = 0;
   bool writeThrows = false;
   bool clearThrows = false;
   int clears = 0;
@@ -32,6 +35,10 @@ class _FlakyStore implements TokenStore {
   @override
   Future<AuthSession?> read() async {
     if (readThrows) throw _refusal;
+    if (readFailuresLeft > 0) {
+      readFailuresLeft--;
+      throw _refusal;
+    }
     return _inner.read();
   }
 
@@ -94,6 +101,7 @@ void main() {
   late int principalClears;
 
   setUp(() {
+    AuthController.keystoreRetryDelay = Duration.zero;
     store = _FlakyStore();
     repository = _Repository();
     localDataClears = 0;
@@ -139,14 +147,48 @@ void main() {
       expect(state(), isA<AuthSignedOut>());
     });
 
-    test('a /me that throws something other than an AppError still settles', () async {
+    test('a keystore that fails the FIRST read only (not ready after a cold start): retried once, still signed in',
+        () async {
+      await storeSession();
+      store.readFailuresLeft = 1;
+
+      await controller().restore();
+
+      expect(state(), isA<AuthAuthenticated>());
+      expect(store.clears, 0, reason: 'a transient keystore hiccup must never clear the session');
+      expect(localDataClears, 0);
+    });
+
+    test('a keystore that fails twice is still the dead-key case: cleared, signed out', () async {
+      await storeSession();
+      store.readFailuresLeft = 2;
+
+      await controller().restore();
+
+      expect(state(), isA<AuthSignedOut>());
+      expect(store.clears, greaterThan(0));
+    });
+
+    test('a /me that throws something other than an AppError still settles, without signing out', () async {
       await storeSession();
       repository.currentUserThrows = const FormatException('unexpected shape');
 
       await controller().restore();
 
-      expect(state(), isA<AuthSignedOut>());
+      expect(state(), isA<AuthUnreachable>(), reason: 'a defect is not a verdict on the session');
+      expect(await store.read(), isNotNull);
       expect(state().isAuthenticated, isFalse);
+    });
+
+    test('a /me refused for a reason that is not about the session (403/404) keeps the tokens too', () async {
+      await storeSession();
+      repository.currentUserThrows = const AppError(AppErrorKind.notFound);
+
+      await controller().restore();
+
+      expect(state(), isA<AuthUnreachable>());
+      expect(await store.read(), isNotNull);
+      expect(localDataClears, 0);
     });
 
     for (final kind in [AppErrorKind.network, AppErrorKind.timeout, AppErrorKind.server]) {
