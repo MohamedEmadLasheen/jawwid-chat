@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { foldedIds } from '../../search/search-query';
 import { Prisma } from '@prisma/client';
 import { MediaUrlSigner } from '../../platform/media-url';
@@ -228,8 +228,17 @@ export interface TrustedStoryCaller {
   certificate?: boolean;
 }
 
+/** A feed read re-checks the organization's live audiences at most this often. */
+const STORY_TOP_UP_MIN_MS = 30_000;
+/** ... and for an account's first read in this process. */
+const STORY_TOP_UP_FIRST_READ_MS = 5_000;
+/** The worker's own pass (the backfill, and accounts that are never read) at most this often. */
+const STORY_TOP_UP_WORKER_MS = 300_000;
+
 @Injectable()
 export class StoryService {
+  private readonly log = new Logger(StoryService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
@@ -673,6 +682,18 @@ export class StoryService {
     const decision = this.authz.canReadStories(actor);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
 
+    // Somebody who joined after a story went out (a new teacher, a new family contact) is added to the live stories
+    // their audience clauses cover BEFORE the join below reads their rows. Throttled per organization.
+    // An account this process has not served yet (a brand-new one included) gets a fresher check than the rest.
+    if (actor.organizationId) {
+      const first = !this.feedSeen.has(actor.actorId);
+      if (first) {
+        if (this.feedSeen.size > 50_000) this.feedSeen.clear();
+        this.feedSeen.add(actor.actorId);
+      }
+      await this.topUpIfDue(actor.organizationId, first ? STORY_TOP_UP_FIRST_READ_MS : STORY_TOP_UP_MIN_MS);
+    }
+
     const pageSize = Number(await this.config.get('story.feed_page_size'));
     const now = new Date();
 
@@ -711,6 +732,96 @@ export class StoryService {
         };
       }),
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Late joiners
+  // -------------------------------------------------------------------------
+
+  private readonly feedSeen = new Set<string>();
+  private readonly topUpLast = new Map<string, number>();
+  private readonly topUpRunning = new Map<string, Promise<number>>();
+
+  /** Runs `topUpLiveAudiences` for the organization unless it ran within `minAgeMs`; a failure never breaks the caller. */
+  private async topUpIfDue(organizationId: string, minAgeMs: number): Promise<void> {
+    const running = this.topUpRunning.get(organizationId);
+    if (running) {
+      await running.catch(() => undefined);
+      return;
+    }
+    const last = this.topUpLast.get(organizationId) ?? 0;
+    if (Date.now() - last < minAgeMs) return;
+    this.topUpLast.set(organizationId, Date.now());
+    const run = this.topUpLiveAudiences(organizationId);
+    this.topUpRunning.set(organizationId, run);
+    try {
+      await run;
+    } catch (err) {
+      this.topUpLast.delete(organizationId);
+      this.log.warn(`story audience top-up failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      this.topUpRunning.delete(organizationId);
+    }
+  }
+
+  /**
+   * The audience is resolved to people when a story is published (a snapshot), so an account created afterwards was
+   * never a recipient and never saw a story that is still live. This re-resolves every LIVE story's own audience clauses
+   * (the same resolver, under the publisher's live scope, with the same reply-scope rule) and ADDS the people who are
+   * missing. It never removes anyone, never revives an expired or deleted story, never touches a certificate Story (its
+   * audience is bound to a family's consent) and sends no notification. A story whose publisher can no longer address its
+   * audience is left as it was. Idempotent. Returns the number of recipient rows added.
+   */
+  async topUpLiveAudiences(organizationId: string): Promise<number> {
+    const now = new Date();
+    const live = await this.prisma.story.findMany({
+      where: {
+        organizationId,
+        state: StoryState.PUBLISHED,
+        deletedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      include: { audiences: true },
+    });
+    if (live.length === 0) return 0;
+    const certificateStories = new Set(
+      (
+        await this.prisma.appreciationCertificate.findMany({
+          where: { storyId: { in: live.map((l) => l.id) } },
+          select: { storyId: true },
+        })
+      ).map((c) => c.storyId),
+    );
+    let added = 0;
+    for (const story of live) {
+      if (certificateStories.has(story.id) || story.audiences.length === 0) continue;
+      try {
+        const author = await this.requireActor(story.publishedBy ?? story.createdBy);
+        this.requirePublisher(author);
+        const resolved = await this.audience.resolve(
+          author,
+          story.audiences.map((a) => ({ kind: a.kind, refId: a.refId, filter: a.filter })),
+        );
+        const { kept } = await this.applyReplyScope(author, resolved.recipients, story.ctaKind);
+        if (kept.length === 0) continue;
+        const result = await this.prisma.storyRecipient.createMany({
+          data: kept.map((r) => ({ storyId: story.id, actorId: r.actorId, actorKind: r.actorKind, matchedKind: r.matchedKind })),
+          skipDuplicates: true,
+        });
+        added += result.count;
+      } catch (err) {
+        // The publisher left, lost the role or lost a family: this story keeps the audience it had.
+        this.log.debug?.(`story ${story.id}: audience top-up skipped: ${err instanceof Error ? err.message : 'unknown error'}`);
+      }
+    }
+    if (added > 0) this.log.log(`story audiences topped up: ${added} recipient(s) added in organization ${organizationId}`);
+    return added;
+  }
+
+  /** The worker's pass: every organization, so existing accounts that missed a live story get it without waiting for a read. */
+  async topUpAllOrganizations(minAgeMs = STORY_TOP_UP_WORKER_MS): Promise<void> {
+    const orgs = await this.prisma.organization.findMany({ select: { id: true } });
+    for (const o of orgs) await this.topUpIfDue(o.id, minAgeMs);
   }
 
   /** The publisher's list: their organization's stories with delivery counts. */

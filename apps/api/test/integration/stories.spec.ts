@@ -47,6 +47,13 @@ async function publishedStory(
   return draft.id;
 }
 
+async function orgOf(contactId: string): Promise<string> {
+  const rows = await prisma.$queryRawUnsafe<Array<{ organization_id: string }>>(
+    `select organization_id from chat.contact where id = '${contactId}'::uuid`,
+  );
+  return rows[0]!.organization_id;
+}
+
 /** Wind a published story's expiry into the past, the way real time would. */
 async function expireInPlace(storyId: string, minutesAgo = 5): Promise<void> {
   await prisma.story.update({
@@ -367,22 +374,46 @@ describe('the audience is resolved server-side', () => {
     }
   });
 
-  it('the audience is a SNAPSHOT: a contact added later does not receive it', async () => {
-    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    const latecomer = randomUUID();
+  it('an account created AFTER the story sees it: a new teacher and a new parent, each only if the audience covers them', async () => {
+    const forTeachers = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_TEACHERS }], 'for teachers');
+    const forFamilies = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'for families');
+    const laterTeacher = randomUUID();
+    const laterParent = randomUUID();
+    await prisma.$executeRawUnsafe(
+      `insert into chat.teacher (id, name, is_active) values ('${laterTeacher}'::uuid, 'teacher_later', true)`,
+    );
     await prisma.$executeRawUnsafe(
       `insert into chat.contact (id, family_id, name, role_preset, can_message, is_active)
-       values ('${latecomer}'::uuid, '${s.familyId}'::uuid, 'parent_z', 'authorized_contact', true, true)`,
+       values ('${laterParent}'::uuid, '${s.familyId}'::uuid, 'parent_later', 'authorized_contact', true, true)`,
     );
     try {
-      const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } })).map(
-        (r) => r.actorId,
-      );
-      expect(ids).not.toContain(latecomer);
-      await expect(stories.feed(latecomer)).resolves.toEqual([]);
+      // Same as an older account: the new teacher reads the teachers' story, the new parent the families' story,
+      // and neither reads the other's (an account outside the audience still does not see it).
+      expect((await stories.feed(laterTeacher)).map((i) => i.id)).toEqual([forTeachers]);
+      expect((await stories.feed(laterParent)).map((i) => i.id)).toEqual([forFamilies]);
+      // An older account is unaffected, and the sync adds rows once (idempotent).
+      expect((await stories.feed(s.parentId)).map((i) => i.id)).toEqual([forFamilies]);
+      expect(await stories.topUpLiveAudiences(await orgOf(laterParent))).toBe(0);
     } finally {
-      await prisma.contact.delete({ where: { id: latecomer } });
+      await prisma.contact.delete({ where: { id: laterParent } });
+      await prisma.teacher.delete({ where: { id: laterTeacher } }).catch(() => undefined);
     }
+  });
+
+  it('a late account never sees an expired or a deleted story, and an existing account missing one is back-filled', async () => {
+    const live = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'live');
+    const old = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'expired');
+    await expireInPlace(old);
+    const gone = await publishedStory(superId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], 'deleted');
+    await prisma.story.update({ where: { id: gone }, data: { deletedAt: new Date(), deletedReason: 'test', state: StoryState.DELETED } });
+    // An account that already exists but lost its row for the live story.
+    await prisma.storyRecipient.deleteMany({ where: { storyId: live, actorId: s.parentId } });
+    const countDead = () => prisma.storyRecipient.count({ where: { storyId: { in: [old, gone] } } });
+    const deadBefore = await countDead();
+    expect(await stories.topUpLiveAudiences(await orgOf(s.parentId))).toBeGreaterThanOrEqual(1);
+    expect((await stories.feed(s.parentId)).map((i) => i.id)).toEqual([live]);
+    // The expired and the deleted story keep exactly the rows their publish snapshot gave them: the top-up adds none.
+    expect(await countDead()).toBe(deadBefore);
   });
 
   it('resolves again at publish, under the author’s scope at that moment', async () => {
