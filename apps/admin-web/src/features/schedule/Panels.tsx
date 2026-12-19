@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
-import { isoToAcademyWallClock } from '@/core/time/academyTime'
+import { ACADEMY_ZONE, DISPLAY_ZONES, clock12In, isoToAcademyWallClock } from '@/core/time/academyTime'
 import { Dialog } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
 import { studentPath } from '@/features/profiles/api'
 import type { CalendarLesson, CalendarStats, Supervisor } from './api'
-import { CATEGORY_LABEL, KIND_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
+import { useCalendarStats } from './hooks'
+import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
+import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
 import { lessonTime } from './Timeline'
+import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
+import { PauseStudentDialog, ReturnNowDialog } from './PauseActions'
+import { CancelTrialDialog, MoveTrialDialog } from './TrialActions'
+import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
 
 /**
@@ -61,6 +67,30 @@ export function Figures({ stats, loading }: { stats: CalendarStats | undefined; 
 }
 
 /** Each teacher's own figures for the view: a true table, compared down the page. */
+/**
+ * Teacher hours for a day, a week or a month (the viewed date's), booked and empty, from the same
+ * `chat.calendar_capacity` as the grid: one stats read per period, with the calendar's own filters.
+ * Opens on the period the page is showing.
+ */
+export function TeacherHours({ state, weekStart }: { state: ViewState; weekStart: number }) {
+  const tx = useScheduleText()
+  const [period, setPeriod] = useState<View>(state.view)
+  const q = apiQuery({ ...state, view: period }, weekStart)
+  const stats = useCalendarStats(q)
+  return (
+    <div>
+      <div className="switch sc-views sc-hours__periods" role="group" aria-label={tx(S.hoursPeriod)}>
+        {VIEWS.map((v) => (
+          <button key={v} type="button" className="sc-view" aria-pressed={period === v} onClick={() => setPeriod(v)}>
+            {tx(VIEW_LABEL[v])}
+          </button>
+        ))}
+      </div>
+      {stats.data && <ByTeacherTable stats={stats.data} />}
+    </div>
+  )
+}
+
 export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
   const tx = useScheduleText()
   const { locale } = useI18n()
@@ -73,9 +103,9 @@ export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
             <th scope="col">{tx(S.teacher)}</th>
             <th scope="col" className="num">{tx(S.colShift)}</th>
             <th scope="col" className="num">{tx(S.colBooked)}</th>
-            <th scope="col" className="num">{tx(S.colUsed)}</th>
+            <th scope="col" className="num sc-col--opt">{tx(S.colUsed)}</th>
             <th scope="col" className="num">{tx(S.colRemaining)}</th>
-            <th scope="col" className="num">{tx(S.colOutside)}</th>
+            <th scope="col" className="num sc-col--opt">{tx(S.colOutside)}</th>
           </tr>
         </thead>
         <tbody>
@@ -89,12 +119,22 @@ export function ByTeacherTable({ stats }: { stats: CalendarStats }) {
               </th>
               <td className="num">{t.totals.shiftMinutes > 0 ? h(t.totals.shiftMinutes) : t.totals.workMinutes > 0 ? h(t.totals.workMinutes) : '—'}</td>
               <td className="num">{h(t.totals.bookedMinutes)}</td>
-              <td className="num">{percentOf(t.utilization, locale)}</td>
+              <td className="num sc-col--opt">{percentOf(t.utilization, locale)}</td>
               <td className="num">{t.totals.shiftMinutes > 0 ? h(t.totals.emptyMinutes) : h(t.totals.freeMinutes)}</td>
-              <td className={t.totals.outsideMinutes > 0 ? 'num sc-num--outside' : 'num'}>{h(t.totals.outsideMinutes)}</td>
+              <td className={t.totals.outsideMinutes > 0 ? 'num sc-num--outside sc-col--opt' : 'num sc-col--opt'}>{h(t.totals.outsideMinutes)}</td>
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{tx(S.colTotal)}</th>
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + (t.totals.shiftMinutes > 0 ? t.totals.shiftMinutes : t.totals.workMinutes), 0))}</td>
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + t.totals.bookedMinutes, 0))}</td>
+            <td className="num sc-col--opt" />
+            <td className="num">{h(stats.teachers.reduce((n, t) => n + (t.totals.shiftMinutes > 0 ? t.totals.emptyMinutes : t.totals.freeMinutes), 0))}</td>
+            <td className="num sc-col--opt">{h(stats.teachers.reduce((n, t) => n + t.totals.outsideMinutes, 0))}</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   )
@@ -156,26 +196,28 @@ export function LegendHelp({
       </button>
       {open && (
         <section className="sc-help__panel" aria-label={tx(S.legend)}>
-          <h3 className="sc-help__title">{tx(S.legendLessons)}</h3>
-          <ul className="sc-help__list">
-            <li><Sample cls="sc-c-sky" />{tx(S.scheduled)}</li>
-            <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
-            <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(STATUS_LABEL.trial)}</li>
-            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(KIND_LABEL.makeup)}</li>
-            <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(STATUS_LABEL.paused)}</li>
-            <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
-            <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
-            <li><Sample cls="sc-sample--past" />{tx(S.pastLesson)}</li>
-            <li><Sample cls="sc-c-sky sc-sample--outside" />{tx(S.outsideShift)}</li>
-            <li><span className="sc-sample sc-sample--pair" aria-hidden="true"><span className="sc-c-sky" /><span className="sc-c-green" /></span>{tx(S.clash)}</li>
-            <li><Sample cls="sc-sample--ghost" />{tx(S.needsSubstitute)}</li>
-          </ul>
           <h3 className="sc-help__title">{tx(S.legendLane)}</h3>
           <ul className="sc-help__list">
+            <li><Sample cls="sc-sample--free" />{tx(S.legendFree)}</li>
             <li><Sample cls="sc-sample--band" />{tx(S.workBand)}</li>
             <li><Sample cls="sc-sample--off" />{tx(S.offHours)}</li>
             <li><Sample cls="sc-sample--leave" />{tx(S.leaveBand)}</li>
             <li><Sample cls="sc-sample--now" />{tx(S.nowLine)}</li>
+          </ul>
+          <h3 className="sc-help__title">{tx(S.legendLessons)}</h3>
+          <ul className="sc-help__list">
+            <li><Sample cls="sc-c-sky" />{tx(S.legendSupervisorFill)}</li>
+            <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(S.legendTrial)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(S.legendMakeup)}</li>
+            <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(S.legendPaused)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><span className="sc-return"><Icon name="userCheck" size={11} /></span></span>{tx(S.legendReturning)}</li>
+            <li><Sample cls="sc-sample--struck" />{tx(S.notHappening)}</li>
+            <li><span className="sc-sample sc-c-sky sc-sample--held sc-sample--icon" aria-hidden="true"><Icon name="lock" size={12} /></span>{tx(S.paymentHold)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--past" />{tx(S.pastLesson)}</li>
+            <li><Sample cls="sc-c-sky sc-sample--outside" />{tx(S.outsideShift)}</li>
+            <li><span className="sc-sample sc-sample--pair" aria-hidden="true"><span className="sc-c-sky" /><span className="sc-c-green" /></span>{tx(S.legendClash)}</li>
+            <li><Sample cls="sc-sample--ghost" />{tx(S.legendSubstitute)}</li>
           </ul>
           {supervisors.length > 0 && (
             <>
@@ -211,6 +253,7 @@ export function LessonDetails({
   clash,
   uncovered,
   deskAccess,
+  zone = ACADEMY_ZONE,
   onClose,
 }: {
   lesson: CalendarLesson
@@ -219,29 +262,64 @@ export function LessonDetails({
   clash: boolean
   uncovered: boolean
   deskAccess: boolean
+  /** The day board's display zone: shown beside the academy's clock when it is another. */
+  zone?: string
   onClose: () => void
 }) {
   const tx = useScheduleText()
   const { locale } = useI18n()
   const supervisor = supervisors.find((s) => s.colorKey !== null && s.colorKey === lesson.colorKey)
   const rows: Array<[string, string]> = [
-    [tx(S.when), joinList([dayLabel(isoToAcademyWallClock(lesson.startsAt).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }), lessonTime(lesson, locale)], locale)],
+    [tx(S.when), joinList([dayLabel(isoToAcademyWallClock(lesson.startsAt).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }), lessonTime(lesson, locale), tx(S.atCairo)], locale)],
   ]
+  if (zone !== ACADEMY_ZONE) {
+    const zoneName = DISPLAY_ZONES.find((z) => z.zone === zone)
+    const when = joinList([
+      dayLabel(isoToAcademyWallClock(lesson.startsAt, zone).date, locale, { weekday: 'long', day: 'numeric', month: 'long' }),
+      `${clock12In(lesson.startsAt, zone, locale)} – ${clock12In(lesson.endsAt, zone, locale)}`,
+    ], locale)
+    rows.push([tx(S.inZone, { zone: zoneName ? (locale === 'ar' ? zoneName.ar : zoneName.en) : zone }), when])
+  }
   if (teacherName) rows.push([tx(S.teacher), teacherName])
   // The status says something only when it is not the ordinary booked lesson.
   if (lesson.status !== 'active') rows.push([tx(S.status), tx(STATUS_LABEL[lesson.status])])
   rows.push([tx(S.fKind), tx(KIND_LABEL[lesson.kind])])
   if (!lesson.anonymous && lesson.outcome) rows.push([tx(S.outcome), tx(OUTCOME_LABEL[lesson.outcome] ?? { en: lesson.outcome, ar: lesson.outcome })])
   if (supervisor) rows.push([tx(S.fSupervisor), supervisor.name])
+  if (!lesson.anonymous && lesson.pause) {
+    const until = lesson.pause.returnOn ? dayLabel(lesson.pause.returnOn, locale, { day: 'numeric', month: 'long' }) : null
+    rows.push([tx(S.pauseLabel), until ? tx(S.pausedUntil).replace('{date}', until) : tx(S.pausedNoReturn)])
+    if (lesson.pause.note) rows.push([tx(S.pauseNote), lesson.pause.note])
+  }
   // What needs a person about this lesson, as sentences.
   const notes: Array<{ text: string; urgent: boolean }> = []
   if (uncovered) notes.push({ text: tx(S.needsSubstitute), urgent: true })
   if (clash) notes.push({ text: tx(S.clash), urgent: true })
   if (!lesson.anonymous && lesson.suspendedFor === 'payment') notes.push({ text: tx(S.paymentHold), urgent: true })
   if (lesson.outsideShift) notes.push({ text: tx(S.outsideShift), urgent: false })
+  if (!lesson.anonymous && lesson.returning) notes.push({ text: tx(S.returningNote), urgent: false })
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
   const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
   const student = !lesson.anonymous && lesson.learner
+  const [editing, setEditing] = useState<'move' | 'weekly' | 'pause' | 'return' | 'moveTrial' | 'cancelTrial' | null>(null)
+  // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers
+  // department for its teachers' children, a supervisor for their own), and audits every change.
+  const open = !lesson.anonymous && !lesson.outcome && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  // Owner, 2026-12-15: everyone opens the lesson; only who may change it (the server says: `canEdit`) is offered the buttons.
+  const mayEdit = !lesson.anonymous && lesson.canEdit !== false
+  const trial = !lesson.anonymous && lesson.kind === 'trial'
+  const canTrial = trial && mayEdit && open
+  const canMove = mayEdit && !!student && open && lesson.kind !== 'trial'
+  const canWeekly = mayEdit && !!student && lesson.kind === 'regular' && lesson.status !== 'moved'
+  // Pause the student on an open, unpaused lesson; end a running pause from one of its paused lessons. Same rules and audit as the desk's.
+  const canPause = mayEdit && !!student && !lesson.anonymous && !lesson.pause && lesson.status !== 'paused' && lesson.status !== 'moved' && new Date(lesson.endsAt).getTime() > Date.now()
+  const pauseId = mayEdit && !lesson.anonymous && lesson.pause?.active ? lesson.pause.id : null
+  if (editing === 'pause' && student) return <PauseStudentDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'return' && student && pauseId) return <ReturnNowDialog pauseId={pauseId} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'move' && student) return <MoveOneLessonDialog lessonId={lesson.id} name={student.name ?? ''} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'moveTrial') return <MoveTrialDialog lessonId={lesson.id} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'cancelTrial') return <CancelTrialDialog lessonId={lesson.id} name={title} onClose={() => { setEditing(null); onClose() }} />
+  if (editing === 'weekly' && student) return <WeeklyChangeDialog learner={{ id: student.id, name: student.name ?? '' }} onClose={() => { setEditing(null); onClose() }} />
   return (
     <Dialog
       title={title}
@@ -249,12 +327,18 @@ export function LessonDetails({
       onClose={onClose}
       footer={
         <>
+          {canMove && <button type="button" className="btn btn--sm" onClick={() => setEditing('move')}>{tx(S.moveThisLesson)}</button>}
+          {canTrial && <button type="button" className="btn btn--sm" onClick={() => setEditing('moveTrial')}>{tx(S.moveTrial)}</button>}
+          {canTrial && <button type="button" className="btn btn--sm" onClick={() => setEditing('cancelTrial')}>{tx(S.cancelTrial)}</button>}
+          {canWeekly && <button type="button" className="btn btn--sm" onClick={() => setEditing('weekly')}>{tx(S.changeWeekly)}</button>}
+          {canPause && <button type="button" className="btn btn--sm" onClick={() => setEditing('pause')}>{tx(S.pauseStudent)}</button>}
+          {student && pauseId && <button type="button" className="btn btn--sm" onClick={() => setEditing('return')}>{tx(S.returnNow)}</button>}
           {/* One primary: the desk where a substitute is arranged when the lesson needs one, else the student. */}
           {student && (
             <Link className={`btn btn--sm${uncovered && deskAccess ? '' : ' btn--primary'}`} to={studentPath(student.id)}>{tx(S.openStudent)}</Link>
           )}
           {uncovered && deskAccess && (
-            <Link className="btn btn--sm btn--primary" to={`/teachers/schedules?teacher=${encodeURIComponent(lesson.teacherId)}`}>{tx(S.openDesk)}</Link>
+            <Link className="btn btn--sm btn--primary" to={`/schedule?students=1&teacher=${encodeURIComponent(lesson.teacherId)}`}>{tx(S.openDesk)}</Link>
           )}
         </>
       }

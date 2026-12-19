@@ -21,7 +21,9 @@ export function useCopy() {
   const { locale } = useI18n()
   return useCallback(
     (pair: Pair, params?: Record<string, string | number>) => {
-      const template = locale === 'ar' ? pair.ar : pair.en
+      // A label looked up by a value the server sent can be missing (a newer server value): show nothing, never crash the page.
+      if (!pair) return ''
+      const template = (locale === 'ar' ? pair.ar : pair.en) ?? ''
       if (!params) return template
       return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m))
     },
@@ -31,6 +33,10 @@ export function useCopy() {
 
 export const T = {
   title: { en: 'Organization', ar: 'الهيكل التنظيمي' },
+  /** Staff nobody reports to yet (the super admin leads, so is not counted); the banner links to the list. */
+  unplacedTag: { en: 'No manager', ar: 'بلا مدير مباشر' },
+  unplacedBanner: { en: '{n} staff are not under a manager yet.', ar: '{n} من الموظفين لم يُحدَّد مديرهم المباشر بعد.' },
+  unplacedOpen: { en: 'Show them', ar: 'عرضهم' },
   /** Names in a sentence are parted by the reader's comma. */
   listComma: { en: ', ', ar: '، ' },
   tabChildren: { en: 'Children & supervisors', ar: 'الأطفال والمشرفون' },
@@ -257,8 +263,8 @@ const BY_CODE: Record<string, Pair> = {
   },
   'COMM.LEARNER_UNSUPERVISED': { en: 'This child has no supervisor yet.', ar: 'لا يوجد مشرف لهذا الطفل بعد.' },
   'COMM.CANNOT_PROVISION_STUDENT_GROUP': {
-    en: 'Only the children’s supervisor, their active backup or manager may create this group.',
-    ar: 'لا ينشئ هذه المجموعة إلا مشرف الأطفال أو بديله المفعّل أو مديره.',
+    en: 'Only the children’s supervisor, their backup supervisor or manager may create this group.',
+    ar: 'لا ينشئ هذه المجموعة إلا مشرف الأطفال أو بديله أو مديره.',
   },
   'COMM.INVALID_PARTICIPANTS': {
     en: 'Someone chosen cannot join: parents must be from this family, teachers must teach one of the children.',

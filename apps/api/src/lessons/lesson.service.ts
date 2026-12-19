@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, Lesson, LessonCorrection, LessonReport, LessonRuling, Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
+import { teacherBusyFields, teacherHasLessonAt } from './trial-times';
 import { AuthorizationService, type LessonAct, type LessonStanding } from '../platform/authorization.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE, SUBSCRIPTION_LOCK } from '../platform/tokens';
@@ -32,9 +33,12 @@ import { LessonReasonService, reasonOnCard, type ReasonRef } from './lesson-reas
 import { MAKEUP_OWED_CARD_KINDS, owesMakeup } from '../communication/messages/owed-makeup';
 import { COVERED_TOPICS, NEXT_TASKS } from './report-vocab';
 import { lessonPosition } from '../billing/subscription-reads';
+import { lengthMarker } from './length-marker';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform/teacher-scope';
+import { StaffAccessBasis } from '../platform/staff-scope';
 import { LessonWriter, changeOfOutcome } from './lesson-writer';
+import { NOT_A_MOVED_ORIGINAL, supersededSuspended } from './lesson-listing';
 import { ReportMaterials, hasMaterials, parseReportMaterials, type CardPractice, type ReportMaterialsInput } from '../materials/report-materials';
 
 /** PD-35: no teacher -- the scope of someone outside the Teachers department. */
@@ -232,6 +236,8 @@ export class LessonService {
     await this.assertMayBook(learner.id, { makeup: makeupFor !== null && makeupFor !== undefined });
     const lang = await this.languageOf({ learner: { familyId: learner.familyId } });
 
+    // A make-up booked by hand over another lesson of the teacher is saved with a note, never refused (owner, 2026-12-17).
+    let busy = false;
     const lesson = await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         if (key !== null) {
@@ -259,6 +265,7 @@ export class LessonService {
           createdBy: actor.actorId,
           createKey: key,
         }, LESSON_INCLUDE).then(learnerLesson);
+        if (makeupFor) busy = await teacherHasLessonAt(tx, created.teacherId, created.startsAt, created.endsAt, created.id);
         // CHATSCHED-001: the family hears of a lesson added outside the weekly
         // times, like any other lesson change.
         await this.postCard(tx, created, actor, CardKind.LESSON_SCHEDULED, this.cardBase(created), lang, {
@@ -275,7 +282,8 @@ export class LessonService {
         return created;
       }),
     );
-    return this.toDto(lesson, 'manager', new Date(), await this.escalationMs());
+    const dto = this.toDto(lesson, 'manager', new Date(), await this.escalationMs());
+    return makeupFor ? { ...dto, ...teacherBusyFields(busy) } : dto;
   }
 
   // ------------------------------------------------------------------
@@ -338,18 +346,11 @@ export class LessonService {
       throw new CommError(CommErrorCode.LESSON_DENIED, 'only people take part in lessons');
     }
 
-    // PD-30: a lesson held for payment whose slot was filled again after the
-    // unlock is history, not a second lesson at that time. Left out IN THE
-    // QUERY, so the row limit counts only what is shown.
-    const superseded = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT h.id::text FROM chat.lesson h
-       WHERE h.organization_id = ${actor.organizationId}::uuid
-         AND h.outcome = 'suspended' AND h.outcome_by_kind = 'system'
-         AND h.starts_at >= ${from} AND h.starts_at < ${to}
-         AND EXISTS (SELECT 1 FROM chat.lesson x
-                      WHERE x.schedule_slot_id = h.schedule_slot_id AND x.starts_at = h.starts_at
-                        AND x.id <> h.id AND (x.outcome IS NULL OR x.outcome <> 'suspended'))`;
-    if (superseded.length > 0) where.id = { notIn: superseded.map((r) => r.id) };
+    // A moved original is no lesson (hidden); a paused or payment-held row whose slot was filled again is history,
+    // not a second lesson at that time. Both left out IN THE QUERY, so the row limit counts only what is shown.
+    where.AND = [NOT_A_MOVED_ORIGINAL];
+    const superseded = await supersededSuspended(this.prisma, { organizationId: actor.organizationId, from, to });
+    if (superseded.length > 0) where.id = { notIn: superseded };
     const rows = await this.prisma.lesson.findMany({
       where,
       include: LESSON_INCLUDE,
@@ -387,21 +388,31 @@ export class LessonService {
     return r ? { used: r.used, allowance: r.allowance, month: r.month.toISOString().slice(0, 7), willCount: r.will_count } : null;
   }
 
-  async get(actorId: string, lessonId: string) {
+  async get(actorId: string, lessonId: string, forTimes = false) {
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.load(actor, lessonId);
+    const { lesson, standing } = await this.load(actor, lessonId, forTimes);
     const now = new Date();
-    const acts = this.actsFor(actor, standing, lesson, now);
+    const request = await this.requestView(lesson.id, standing);
+    // PD-70: while a request waits, the requester has nothing more to file for this lesson.
+    const acts = this.actsFor(actor, standing, lesson, now).filter(
+      (a) => !(request?.status === 'pending' && (standing === 'family' || standing === 'teacher') && (a === 'apology' || a === 'teacher_apology')),
+    );
+    const numbering = acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : null;
+    const dto = this.toDto(lesson, standing, now, await this.escalationMs());
     return {
-      ...this.toDto(lesson, standing, now, await this.escalationMs()),
+      ...dto,
+      // PD-79: before a report exists, the marker takes its numbers from the place the report form would start at.
+      ...(!lesson.report && numbering ? this.markerPart(lesson, { n: numbering.suggestedLessonNumber, m: numbering.suggestedLessonTotal ?? null }) : {}),
       acts,
       // PD-63 stage 3: which apology of the month this is, out of the allowance -- the supervisor's panel.
       ...(standing === 'manager' || standing === 'supervisor' ? { apologyAllowance: await this.apologyPosition(lesson.id) } : {}),
       // PD-68: what an apology filed now would be, for whoever may file one (the family, or staff for it).
-      ...(acts.includes('apology') || acts.includes('late_apology') ? { apologyOutlook: await this.apologyOutlook(lesson.id) } : {}),
+      ...(acts.includes('apology') || acts.includes('late_apology') || acts.includes('late_excuse') ? { apologyOutlook: await this.apologyOutlook(lesson.id) } : {}),
       // PD-15: the number the report form starts from, as "+" offers it.
       // PD-30: with M, the lessons of the subscription it falls in.
-      ...(acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : {}),
+      ...(numbering ?? {}),
+      // PD-70: the apology request on this lesson and where it stands: pending, approved or rejected.
+      apologyRequest: request,
     };
   }
 
@@ -439,6 +450,13 @@ export class LessonService {
       orderBy: { openedAt: 'asc' },
       take: 500,
     })).filter((r) => ours(r.lesson.teacherId));
+    // PD-70: the apology requests waiting for a decision -- a parent's or a teacher's, nothing counts until one is approved.
+    const apologyRequests = (await this.prisma.apologyRequest.findMany({
+      where: { organizationId: actor.organizationId, status: 'pending', lesson: { learnerId: { not: null } } },
+      include: { lesson: { include: LESSON_INCLUDE } },
+      orderBy: { requestedAt: 'asc' },
+      take: 500,
+    })).filter((r) => ours(r.lesson.teacherId));
     const lessons = open.map((l) => this.toDto(l, 'manager', now, escalation));
     // PD-11 T2: teacher-cancelled lessons nobody replaced within the window, and
     // families waiting for an answer about their regular times.
@@ -462,6 +480,17 @@ export class LessonService {
         ...rulingDto(r),
         lesson: this.toDto(learnerLesson(r.lesson), 'manager', now, escalation),
       })),
+      apologyRequests: await Promise.all(apologyRequests.map(async (r) => ({
+        id: r.id,
+        side: r.side,
+        requestedAt: r.requestedAt.toISOString(),
+        reason: r.reasonNote,
+        reasonCode: r.reasonCode,
+        ...(r.side === 'student' && r.warnedWillCount !== null
+          ? { warning: { used: r.warnedUsed, allowance: r.warnedAllowance, willCount: r.warnedWillCount } }
+          : {}),
+        lesson: this.toDto(learnerLesson(r.lesson), 'manager', now, escalation),
+      }))),
       makeupsOverdue: owed.map((l) => this.toDto(l, 'manager', now, escalation)),
       // PD-11 T3: paused learners coming back within the notice window -- the
       // team's half of the return notice (the family's half is a card). "Today"
@@ -550,7 +579,7 @@ export class LessonService {
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
     const read = await this.conversations.canReadResolved(actor, conv, membership);
     if (!read.allowed) throw new CommError(read.code, read.reason);
-    const rows = await this.prisma.$queryRaw<Array<{ lesson_id: string; current_id: string; starts_at: Date; ends_at: Date; outcome: string | null }>>`
+    const rows = await this.prisma.$queryRaw<Array<{ lesson_id: string; current_id: string; starts_at: Date; ends_at: Date; outcome: string | null; merged: boolean }>>`
       WITH RECURSIVE carded AS (
         SELECT c.lesson_id, max(m.seq) AS last_seq
           FROM chat.message_card c
@@ -572,7 +601,9 @@ export class LessonService {
          WHERE chain.depth < 50
       )
       SELECT DISTINCT ON (chain.origin)
-             chain.origin::text AS lesson_id, l.id::text AS current_id, l.starts_at, l.ends_at, l.outcome
+             chain.origin::text AS lesson_id, l.id::text AS current_id, l.starts_at, l.ends_at, l.outcome,
+             -- PD-79: a lesson a supervisor merged into the one before it (a live length change names it).
+             EXISTS (SELECT 1 FROM chat.lesson_length_change c WHERE c.merged_lesson_id = l.id AND c.undone_at IS NULL) AS merged
         FROM chain JOIN chat.lesson l ON l.id = chain.cur
        ORDER BY chain.origin, chain.depth DESC`;
     return {
@@ -581,7 +612,7 @@ export class LessonService {
         currentLessonId: r.current_id,
         startsAt: r.starts_at.toISOString(),
         endsAt: r.ends_at.toISOString(),
-        status: nowStatus(r.outcome),
+        status: r.merged && r.outcome === LessonOutcome.RESCHEDULED ? 'merged' : nowStatus(r.outcome),
       })),
     };
   }
@@ -597,7 +628,13 @@ export class LessonService {
     // reader who is not a member (staff in scope) still gets none to act on.
     const read = await this.conversations.canReadResolved(actor, conv, membership);
     if (!read.allowed) throw new CommError(read.code, read.reason);
-    if (!membership || conv.archivedAt) return { tickets: [] };
+    // PD-70: the primary is seated in her families' chats; the substitute who holds her handover (basis 'handover') and the colleague
+    // who holds a live PD-33 backup (basis 'backup') read them without a seat -- both read live on each request -- and are given the
+    // same cards, otherwise the apology, teacher apology, late excuse and make-up cards never appear for them. Any other reader who
+    // is not a member (the super admin, a manager) still gets none to act on.
+    const basis = actor.kind === ActorKind.STAFF ? await this.conversations.staffAccess(actor, conv) : null;
+    const covering = basis === StaffAccessBasis.HANDOVER || basis === StaffAccessBasis.BACKUP;
+    if ((!membership && !covering) || conv.archivedAt) return { tickets: [] };
     const learnerIds = await this.learnersOf(conv);
     if (learnerIds.length === 0) return { tickets: [] };
     const now = new Date();
@@ -642,17 +679,23 @@ export class LessonService {
         supervisesLearner: supervised.has(l.learnerId),
       });
     const lessonNumbers = new Map<string, { suggestedLessonNumber: number; suggestedLessonTotal?: number }>();
+    // PD-70: a lesson with an apology request waiting offers its family and its teacher no second apology.
+    const waiting = new Set(
+      (await this.prisma.apologyRequest.findMany({ where: { lessonId: { in: rows.map((r) => r.id) }, status: 'pending' }, select: { lessonId: true } }))
+        .map((r) => r.lessonId),
+    );
     for (const l of rows) {
       const standing = standingFor(l);
       if (!standing) continue;
       for (const act of availableActs(l, now)) {
+        if (waiting.has(l.id) && (standing === 'family' || standing === 'teacher') && (act === 'apology' || act === 'teacher_apology')) continue;
         if (this.authz.canRecordLessonAct(actor, standing, act).allowed) {
           let numbering: { suggestedLessonNumber: number; suggestedLessonTotal?: number } | undefined;
           if (act === 'report') {
             if (!lessonNumbers.has(l.learnerId)) lessonNumbers.set(l.learnerId, await this.suggestedNumbering(l.learnerId));
             numbering = lessonNumbers.get(l.learnerId);
           }
-          const outlook = act === 'apology' || act === 'late_apology' ? await this.apologyOutlook(l.id) : null;
+          const outlook = act === 'apology' || act === 'late_apology' || act === 'late_excuse' ? await this.apologyOutlook(l.id) : null;
           tickets.push({
             ticket: act,
             lessonId: l.id,
@@ -660,6 +703,8 @@ export class LessonService {
             startsAt: l.startsAt.toISOString(),
             endsAt: l.endsAt.toISOString(),
             ...(numbering ?? {}),
+            // PD-79: the report form of a merged or extended lesson says so at the top.
+            ...this.markerPart(l, numbering ? { n: numbering.suggestedLessonNumber, m: numbering.suggestedLessonTotal ?? null } : null),
             ...(outlook ? { apologyOutlook: outlook } : {}),
           });
         }
@@ -797,6 +842,8 @@ export class LessonService {
       ...this.cardBase(lesson),
       lessonNumber: f.lessonNumber,
       ...(total !== null && f.lessonNumber !== null ? { lessonTotal: total } : {}),
+      // PD-79: "حصة مدموجة: الحصة 5 و6 من 20" / "مدة الحصة: 60 دقيقة بدل 30" -- only a changed lesson has one.
+      ...this.markerPart(lesson, { n: f.lessonNumber, m: total }),
       coveredTopics: f.coveredTopics,
       covered: f.covered,
       rating: f.rating,
@@ -847,21 +894,43 @@ export class LessonService {
    */
   async apology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
-    const family = actor.kind === ActorKind.CONTACT;
-    // PD-50: a category is what the family reads; with one, the family's own
-    // words are optional and stay with staff and the teacher like anyone's.
+    // Owner, 2026-12-12: the apology is raised by supervision only. A parent or a teacher has no apology to raise: refused first.
+    const first = await this.load(actor, lessonId);
+    this.requireAct(actor, first.standing, 'apology');
     const code = reasonCodeField(body);
-    const reason = textField(body, 'reason', MAX_TEXT, family && code === null);
+    const reason = textField(body, 'reason', MAX_TEXT, false);
     const category = await this.reasons.pickOptional('absence', 'student', code, { field: 'reasonCategory', text: reason });
+    return this.closeAsStudentApology(actorId, lessonId, reason, category, null, null);
+  }
+
+  /**
+   * Close a lesson as a student's apology before the start, by staff -- directly (a supervisor's own apology) or by approving
+   * a family's request (`requestId`, whose words are the family's own: [familyWords]). One path, so the count, the make-up and
+   * the card come out the same either way.
+   */
+  private async closeAsStudentApology(
+    actorId: string,
+    lessonId: string,
+    reason: string | null,
+    category: ReasonRef | null,
+    familyWords: string | null,
+    requestId: string | null,
+    decisionNote: string | null = null,
+  ) {
     return this.close(actorId, lessonId, 'apology', LessonOutcome.STUDENT_APOLOGY, reason, async (tx, lesson, recorder, lang, updated) => {
       const noticeMinutes = Math.max(0, Math.round((lesson.startsAt.getTime() - Date.now()) / 60_000));
       // PD-63 stage 3: made up, or consumed because the month's allowance was used -- the database decided with the outcome.
       const madeUp = !(await this.countsNow(tx, updated.id));
       await this.postCard(
         tx, lesson, recorder, CardKind.LESSON_APOLOGY,
-        { ...this.cardBase(lesson), timing: 'before_start', noticeMinutes, makeupOwed: madeUp, madeUp, ...excuseOnCard(category, family ? reason : null) },
+        {
+          ...this.cardBase(lesson), timing: 'before_start', noticeMinutes, makeupOwed: madeUp, madeUp,
+          ...(requestId ? { requestId } : {}),
+          ...excuseOnCard(category, familyWords),
+        },
         lang,
       );
+      await this.settleRequests(tx, lesson.id, recorder.actorId, requestId, decisionNote);
     }, reason === null ? 'student excused before the start' : null, category?.code ?? null);
   }
 
@@ -871,92 +940,154 @@ export class LessonService {
    * family's card says only that a make-up follows.
    */
   async teacherApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
+    const actor = await this.conversations.requireActor(actorId);
+    // Owner, 2026-12-12: the apology is raised by supervision only. A teacher has none to raise: refused first.
+    const first = await this.load(actor, lessonId);
+    this.requireAct(actor, first.standing, 'teacher_apology');
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
     const category = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: reason });
+    return this.closeAsTeacherApology(actorId, lessonId, reason, category, null);
+  }
+
+  private async closeAsTeacherApology(actorId: string, lessonId: string, reason: string, category: ReasonRef | null, requestId: string | null, decisionNote: string | null = null) {
     return this.close(actorId, lessonId, 'teacher_apology', LessonOutcome.TEACHER_APOLOGY, reason, async (tx, lesson, actor, lang) => {
       await this.postCard(
         tx, lesson, actor, CardKind.LESSON_TEACHER_APOLOGY,
         // PD-50: a teacher's category is personal (health, family) -- kept on the
         // lesson for staff and the teacher, never on the family's card.
-        { ...this.cardBase(lesson), makeupOwed: true },
+        { ...this.cardBase(lesson), makeupOwed: true, ...(requestId ? { requestId } : {}) },
         lang,
       );
+      await this.settleRequests(tx, lesson.id, actor.actorId, requestId, decisionNote);
     }, null, category?.code ?? null);
   }
 
-  /**
-   * PD-15: the child's supervisor (or the Teachers department) excuses the
-   * learner AFTER the start. Unlike a family's late apology, which waits for a
-   * ruling, the supervisor's card is the decision: the lesson becomes a student
-   * apology timed `after_start` at once, and a ruling decided `excused` records
-   * it (the authority chat.guard_lesson needs). The reason is internal: it is
-   * kept on the ruling and the audit log, never on the card. If the family
-   * already filed a late apology, that ruling is the one decided.
-   */
-  async lateExcuse(actorId: string, lessonId: string, body: Record<string, unknown>) {
-    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const pickedCode = reasonCodeField(body);
-    const picked = await this.reasons.pickOptional('absence', 'student', pickedCode, { field: 'reasonCategory', text: reason });
-    const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.load(actor, lessonId);
-    this.requireAct(actor, standing, 'late_excuse');
-    const now = new Date();
-    if (now < lesson.startsAt) throw stateError('the lesson has not started: record an excuse before the start instead');
-    if (now.getTime() > lesson.startsAt.getTime() + LATE_APOLOGY_HOURS * 3_600_000) {
-      throw stateError(`an excuse after the start is accepted for ${LATE_APOLOGY_HOURS} hours; correct the lesson instead`);
-    }
-    if (lesson.outcome !== null && lesson.outcome !== LessonOutcome.STUDENT_NO_SHOW) {
-      throw stateError(
-        lesson.outcome === LessonOutcome.STUDENT_APOLOGY
-          ? 'this lesson is already excused'
-          : 'this lesson already has another outcome; correct it instead',
-      );
-    }
-    const existing = lesson.rulings.find((r) => r.kind === RulingKind.LATE_APOLOGY) ?? null;
-    if (existing?.decision) throw stateError('a decision on an excuse for this lesson was already recorded; correct the lesson instead');
-    // PD-50: the supervisor's category, else the one the family's late apology gave.
-    const category = picked ?? (await this.reasons.find('absence', 'student', existing?.excuseCategory));
+  // ------------------------------------------------------------------
+  // PD-70: an apology from a parent or a teacher is a request supervision performs.
+  // ------------------------------------------------------------------
 
+  /**
+   * Supervision answers a request. `approved` writes the apology exactly as a supervisor's own apology is written (so it is the
+   * only thing that counts, owes a make-up and warns); `rejected` leaves the lesson as it was. Either way the requester is told.
+   */
+  async decideApologyRequest(actorId: string, requestId: string, body: Record<string, unknown>) {
+    if (!isUuid(requestId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'request not found');
+    const decision = body.decision;
+    if (decision !== 'approved' && decision !== 'rejected') throw invalid('decision: one of approved, rejected');
+    const note = textField(body, 'note', MAX_TEXT, false);
+    const actor = await this.conversations.requireActor(actorId);
+    const request = await this.prisma.apologyRequest.findUnique({ where: { id: requestId } });
+    if (!request) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'request not found');
+    const { lesson, standing } = await this.load(actor, request.lessonId);
+    this.requireAct(actor, standing, 'decide_apology_request');
+    if (request.status !== 'pending') throw stateError('this request was already decided');
     const lang = await this.languageOf(lesson);
-    await this.write(() =>
-      this.prisma.$transaction(async (tx) => {
-        const ruling = existing ?? await tx.lessonRuling.create({
-          data: {
-            organizationId: lesson.organizationId,
-            lessonId: lesson.id,
-            kind: RulingKind.LATE_APOLOGY,
-            openedByKind: ActorKind.STAFF,
-            openedBy: actor.actorId,
-            reason,
-          },
-        });
-        await tx.lessonRuling.update({
-          where: { id: ruling.id },
-          data: { decision: RulingDecision.EXCUSED, decidedBy: actor.actorId, decidedAt: now, decisionNote: reason },
-        });
-        const updated = await this.writer.update(tx, 'outcome', lesson.id, {
-          outcome: LessonOutcome.STUDENT_APOLOGY, outcomeNote: reason, outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: now,
-          excuseCategory: category?.code ?? null,
-        });
-        await this.emitClosed(tx, updated, lesson.outcome !== null);
-        const consumed = await this.countsNow(tx, updated.id);
-        await this.postCard(
-          tx, lesson, actor, CardKind.LESSON_APOLOGY,
-          { ...this.cardBase(lesson), timing: 'after_start', makeupOwed: !consumed, madeUp: !consumed, ...excuseOnCard(category, null) },
-          lang,
-        );
-        await this.audit.audit(tx, {
-          actorId: actor.actorId,
-          action: 'lesson.student_excused_after_start',
-          entity: 'lesson',
-          entityId: lesson.id,
-          before: { outcome: lesson.outcome },
-          after: { outcome: LessonOutcome.STUDENT_APOLOGY, apologyTiming: 'after_start', rulingId: ruling.id },
-          reason,
-        });
-      }),
-    );
-    return this.get(actorId, lessonId);
+
+    if (decision === 'rejected') {
+      await this.write(() =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.apologyRequest.update({
+            where: { id: request.id },
+            data: { status: 'rejected', decidedBy: actor.actorId, decidedAt: new Date(), decisionNote: note },
+          });
+          await this.postCard(
+            tx, lesson, null, CardKind.LESSON_APOLOGY_REJECTED,
+            { ...this.cardBase(lesson), requestId: request.id, side: request.side, status: 'rejected', note },
+            lang,
+          );
+          await this.audit.audit(tx, {
+            actorId: actor.actorId, action: 'lesson.apology_request_rejected', entity: 'lesson', entityId: lesson.id,
+            after: { requestId: request.id, side: request.side }, reason: note ?? 'apology request rejected',
+          });
+        }),
+      );
+      return this.get(actorId, lesson.id);
+    }
+
+    if (lesson.outcome !== null) throw stateError('this lesson is already closed; reject the request');
+    const started = new Date() >= lesson.startsAt;
+    if (request.side === 'teacher') {
+      if (started) throw stateError('the lesson has started: reject this request and record the missed lesson instead');
+      const category = await this.reasons.find('absence', 'teacher', request.reasonCode);
+      return this.closeAsTeacherApology(actorId, lesson.id, request.reasonNote as string, category, request.id, note);
+    }
+    const category = await this.reasons.find('absence', 'student', request.reasonCode);
+    if (!started) {
+      return this.closeAsStudentApology(actorId, lesson.id, request.reasonNote, category, category ? null : request.reasonNote, request.id, note);
+    }
+    // After the start there is no excuse (owner, 2026-12-17): the request is rejected, not approved.
+    throw stateError('the lesson has started: an excuse after the start is not accepted; reject this request');
+  }
+
+  /**
+   * A lesson was closed by supervision's apology. The request that asked for it (`requestId`) is approved; any other request still
+   * waiting on the lesson is settled with it.
+   */
+  private async settleRequests(tx: Tx, lessonId: string, staffId: string, requestId: string | null, note: string | null) {
+    const now = new Date();
+    if (requestId) {
+      await tx.apologyRequest.update({ where: { id: requestId }, data: { status: 'approved', decidedBy: staffId, decidedAt: now, decisionNote: note } });
+    }
+    await tx.apologyRequest.updateMany({
+      where: { lessonId, status: 'pending' },
+      data: { status: 'approved', decidedBy: staffId, decidedAt: now, decisionNote: note ?? 'recorded by supervision' },
+    });
+  }
+
+  /** A lesson closed some other way: no request waits on it any more. Approved when the lesson did become that apology, else rejected. */
+  private async settleRequestsOnClose(tx: Tx, lesson: Lesson) {
+    const waiting = await tx.apologyRequest.findMany({ where: { lessonId: lesson.id, status: 'pending' } });
+    for (const r of waiting) {
+      const granted = (r.side === 'student' && lesson.outcome === LessonOutcome.STUDENT_APOLOGY)
+        || (r.side === 'teacher' && lesson.outcome === LessonOutcome.TEACHER_APOLOGY);
+      await tx.apologyRequest.update({
+        where: { id: r.id },
+        data: {
+          status: granted ? 'approved' : 'rejected',
+          decidedAt: new Date(),
+          decisionNote: granted ? 'recorded by supervision' : 'the lesson was recorded another way',
+        },
+      });
+    }
+  }
+
+  /** The request the lesson's readers may see: a family its own (student side), a teacher theirs, staff the latest of either. */
+  async requestView(lessonId: string, standing: LessonStanding) {
+    const latest = await this.prisma.apologyRequest.findFirst({
+      where: {
+        lessonId,
+        ...(standing === 'family' ? { side: 'student' } : standing === 'teacher' ? { side: 'teacher' } : {}),
+      },
+      orderBy: { requestedAt: 'desc' },
+    });
+    if (!latest) return null;
+    const staffView = standing === 'manager' || standing === 'supervisor';
+    return {
+      id: latest.id,
+      side: latest.side,
+      status: latest.status,
+      requestedAt: latest.requestedAt.toISOString(),
+      decidedAt: latest.decidedAt?.toISOString() ?? null,
+      decisionNote: latest.decisionNote,
+      // What the requester was shown when sending; a teacher's request has none, and staff read it with the family's words.
+      ...(latest.side === 'student' && latest.warnedWillCount !== null
+        ? { warning: { used: latest.warnedUsed, allowance: latest.warnedAllowance, willCount: latest.warnedWillCount } }
+        : {}),
+      ...(staffView ? { reason: latest.reasonNote, reasonCode: latest.reasonCode } : {}),
+      canDecide: latest.status === 'pending' && staffView,
+    };
+  }
+
+  /**
+   * Owner, 2026-12-17: there is no excuse after the start any more -- only the excuse before the lesson (`apology`).
+   * The route stays so an old app build gets a clear answer instead of a 404: a supervisor is told why, anyone else is
+   * refused as they are for every apology. Nothing is written.
+   */
+  async lateExcuse(actorId: string, lessonId: string, _body: Record<string, unknown>, _alsoIn?: (tx: Tx) => Promise<void>) {
+    const actor = await this.conversations.requireActor(actorId);
+    const { standing } = await this.load(actor, lessonId);
+    this.requireAct(actor, standing, 'apology');
+    throw stateError('an excuse after the start of the lesson is not accepted; only an excuse before the lesson');
   }
 
   /** Jawwid cancels a lesson. The reason is mandatory and the family is told. */
@@ -997,11 +1128,12 @@ export class LessonService {
    * until a supervisor excuses it.
    */
   async lateApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
-    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
-    const category = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     const actor = await this.conversations.requireActor(actorId);
     const { lesson, standing } = await this.load(actor, lessonId);
+    // Owner, 2026-12-12: nobody has the late apology now (a parent never did again; supervision excuses through `late_excuse`).
     this.requireAct(actor, standing, 'late_apology');
+    const reason = textField(body, 'reason', MAX_TEXT, true) as string;
+    const category = await this.reasons.pickOptional('absence', 'student', reasonCodeField(body), { field: 'reasonCategory', text: reason });
     const now = new Date();
     if (now < lesson.startsAt) throw stateError('the lesson has not started: send an apology instead');
     if (now.getTime() > lesson.startsAt.getTime() + LATE_APOLOGY_HOURS * 3_600_000) {
@@ -1176,6 +1308,8 @@ export class LessonService {
   }
 
   async emitClosed(tx: Tx, lesson: Lesson, correction: boolean) {
+    // PD-70: whatever closed the lesson, an apology request still waiting on it has its answer.
+    await this.settleRequestsOnClose(tx, lesson);
     // A make-up cancelled, voided, excused or corrected: the card that owed it re-reads it.
     if (lesson.kind === LessonKind.MAKEUP && lesson.makeupFor) await this.announceOwedCard(tx, lesson.makeupFor);
     await this.outbox.enqueue(tx, CommEvent.LESSON_CLOSED, {
@@ -1403,6 +1537,12 @@ export class LessonService {
     }
   }
 
+  /** PD-79: `{ weight, lengthMarker }` for a lesson whose length was changed; nothing for a normal one. */
+  markerPart(lesson: { weight: number; originalMinutes: number | null; startsAt: Date; endsAt: Date }, place?: { n: number | null; m: number | null } | null) {
+    const marker = lengthMarker(lesson, place);
+    return marker ? { weight: lesson.weight, lengthMarker: marker } : {};
+  }
+
   cardBase(lesson: Pick<LessonWithRelations, 'id' | 'startsAt' | 'endsAt'> & { learner: { name: string }; teacher: { name: string } }) {
     return {
       lessonId: lesson.id,
@@ -1415,7 +1555,7 @@ export class LessonService {
   }
 
   /** Load a lesson the actor may see. A lesson they may not see is answered exactly as an unknown one. */
-  async load(actor: Actor, lessonId: string): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
+  async load(actor: Actor, lessonId: string, forTimes = false): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
     if (!isUuid(lessonId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
     const row = await this.prisma.lesson.findUnique({ where: { id: lessonId }, include: LESSON_INCLUDE });
     // A trial is TrialService's; here it is answered exactly as an unknown lesson.
@@ -1424,7 +1564,9 @@ export class LessonService {
     const staff = actor.kind === ActorKind.STAFF;
     const standing = this.authz.lessonStanding(actor, this.scopeOf(lesson), {
       teachersDepartment: staff ? await this.supervisesTeacher(actor, lesson.teacherId) : false,
-      supervisesLearner: staff ? (await this.supervisedLearnerIds(actor, new Date(), lesson.learnerId)).length > 0 : false,
+      supervisesLearner: staff
+        ? (await this.supervisedLearnerIds(actor, new Date(), lesson.learnerId)).length > 0 || (forTimes && (await this.changesAnyChildsTimes(actor)))
+        : false,
     });
     if (!standing) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
     return { lesson, standing };
@@ -1437,6 +1579,46 @@ export class LessonService {
   requireAct(actor: Actor, standing: LessonStanding, act: LessonAct) {
     const d = this.authz.canRecordLessonAct(actor, standing, act);
     if (!d.allowed) throw new CommError(d.code, d.reason);
+  }
+
+  /**
+   * Owner, 2026-12-15: changing a child's lesson times (weekly times, one lesson) is the Teachers department's and the
+   * super admin's, the child's own Operations supervisor's, and -- for any child -- the Operations Manager's and an
+   * Operations backup supervisor's. This is the last two. It widens ONLY the times, never another lesson act.
+   */
+  async changesAnyChildsTimes(actor: Actor): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId || !actor.isActive) return false;
+    const rows = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+      SELECT (chat.is_operations_manager(${actor.actorId}::uuid, ${actor.organizationId}::uuid)
+              OR EXISTS (SELECT 1 FROM chat.supervisor_backup b
+                          WHERE b.backup_id = ${actor.actorId}::uuid AND b.organization_id = ${actor.organizationId}::uuid
+                            AND b.ended_at IS NULL)) AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /**
+   * Who may CHANGE a lesson, for a viewer who may SEE it (owner, 2026-12-15): the super admin, the Operations Manager and a
+   * backup supervisor any child's lesson times; an Operations supervisor her own children's; the Teachers department the
+   * children of the teachers in its scope. A trial is the trial desk's (Sales, Operations, the super admin) or the Teachers
+   * department's for a teacher in its scope -- the standing TrialService decides with. Everyone else reads only.
+   */
+  async timesEditor(actor: Actor): Promise<(l: { kind?: string; teacherId: string | null; learnerId: string | null }) => boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return () => false;
+    const superAdmin = actor.staffRole === StaffRole.SUPER_ADMIN;
+    const [teachers, anyChild, own, sales, operations] = await Promise.all([
+      this.teachersFacts(actor),
+      this.changesAnyChildsTimes(actor),
+      this.supervisedLearnerIds(actor, new Date()),
+      this.inDepartment(actor, 'sales'),
+      this.inDepartment(actor, 'operations'),
+    ]);
+    const ownSet = new Set(own);
+    const trialDesk = superAdmin || sales || operations;
+    return (l) => {
+      const department = teachers.department && scopeCovers(teachers.scope, l.teacherId);
+      if (l.kind === 'trial') return trialDesk || department;
+      return superAdmin || anyChild || department || (l.learnerId !== null && ownSet.has(l.learnerId));
+    };
   }
 
   async requireManager(actor: Actor) {
@@ -1491,25 +1673,13 @@ export class LessonService {
   }
 
   /**
-   * TEACHER-API-002 / CHATSCHED-005: a lesson at a time a person chose (a
-   * one-off, a make-up, an agreed move) starts in the future and not on one of
-   * the teacher's days off -- an approved leave IS its days off (PD-12) -- in
-   * the teacher's own zone. The weekly schedule and the free-slot lists keep to
-   * both already.
+   * A lesson at a time a person chose (a one-off, a make-up, an agreed move) starts in the future. Nothing else about
+   * the teacher's time is checked here: a day off or working hours never close a time (owner, 2026-12-12); only
+   * another lesson of the teacher does, and the database's exclusion constraint refuses that.
    */
-  async assertOpenTime(teacherId: string, startsAt: Date, what: string, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
-    const [r] = await db.$queryRaw<Array<{ future: boolean; day_off: boolean }>>`
-      SELECT ${startsAt}::timestamptz > now() AS future,
-             EXISTS (
-               SELECT 1 FROM chat.teacher_day_off o
-                WHERE o.teacher_id = ${teacherId}::uuid
-                  AND o.day = (${startsAt}::timestamptz AT TIME ZONE coalesce(
-                        chat.teacher_zone(${teacherId}::uuid),
-                        (SELECT c.value #>> '{}' FROM chat.config c WHERE c.key = 'schedule.timezone'),
-                        'Africa/Cairo'))::date
-             ) AS day_off`;
+  async assertOpenTime(_teacherId: string, startsAt: Date, what: string, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
+    const [r] = await db.$queryRaw<Array<{ future: boolean }>>`SELECT ${startsAt}::timestamptz > now() AS future`;
     if (!r.future) throw stateError(`${what} is scheduled in the future`);
-    if (r.day_off) throw stateError('that is one of the teacher\'s days off; agree on another day');
   }
 
   async languageOf(lesson: { learner: { familyId: string } }): Promise<CardLanguage> {
@@ -1561,6 +1731,10 @@ export class LessonService {
       startsAt: lesson.startsAt.toISOString(),
       endsAt: lesson.endsAt.toISOString(),
       durationMinutes: Math.round((lesson.endsAt.getTime() - lesson.startsAt.getTime()) / 60_000),
+      // PD-79: how many package lessons this is (2 once merged) and the minutes before an extension.
+      weight: lesson.weight,
+      originalMinutes: lesson.originalMinutes,
+      ...this.markerPart(lesson, lesson.report ? { n: lesson.report.lessonNumber, m: lesson.report.lessonTotal } : null),
       phase: phaseOf(lesson, now, escalationMs),
       outcome: lesson.outcome,
       // PD-30: suspended by the system because the group is locked for payment
@@ -1601,6 +1775,7 @@ export class LessonService {
             enteredBy: staffView ? { kind: lesson.report.enteredByKind, id: lesson.report.enteredBy } : undefined,
             deletedAt: lesson.report.deletedAt?.toISOString() ?? null,
             messageId: lesson.report.messageId,
+            ...this.markerPart(lesson, { n: lesson.report.lessonNumber, m: lesson.report.lessonTotal }),
           }
         : null,
       // A supervisor's excuse keeps its reason on the ruling: staff's only.
@@ -1652,11 +1827,7 @@ export function availableActs(lesson: Pick<Lesson, 'outcome' | 'startsAt'> & { r
   if (withinLate && absentOrOpen && !lesson.rulings.some((r) => r.kind === RulingKind.LATE_APOLOGY)) {
     acts.push('late_apology');
   }
-  // PD-15: a supervisor's excuse after the start -- also when the family's own
-  // late apology is still waiting, which it then decides.
-  if (withinLate && absentOrOpen && !lesson.rulings.some((r) => r.kind === RulingKind.LATE_APOLOGY && r.decision !== null)) {
-    acts.push('late_excuse');
-  }
+  // Owner, 2026-12-17: no excuse after the start (`late_excuse` is no longer offered to anyone).
   return acts;
 }
 
@@ -1753,7 +1924,7 @@ const TIMED_CARD_KINDS: string[] = [CardKind.LESSON_SCHEDULED, CardKind.LESSON_M
 const LESSON_NOW_LIMIT = 300;
 
 /** What a family may read of where a lesson stands: never why, never who. */
-export type LessonNowStatus = 'upcoming' | 'held' | 'missed' | 'cancelled';
+export type LessonNowStatus = 'upcoming' | 'held' | 'missed' | 'cancelled' | 'merged';
 function nowStatus(outcome: string | null): LessonNowStatus {
   if (outcome === null) return 'upcoming';
   if (outcome === LessonOutcome.HELD) return 'held';

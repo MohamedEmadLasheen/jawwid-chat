@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -10,6 +10,8 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import { Menu, type MenuItem } from '@/shared/components/Menu'
+import { LessonLinkBar, LessonLinkDialog, ShieldPanel, ShieldText, resetLessonLink } from './ShieldParts'
+import { shieldCopyFor } from './shieldCopy'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States'
 import { EDIT_WINDOW_MS, bySeq, chatApi, chatKeys, type ChatAttachment, type ChatConversation, type ChatMessage, type SendMention, type UploadedAttachment } from './chatApi'
 import { MentionBanner } from './MentionBanner'
@@ -21,8 +23,9 @@ import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
 import { ForwardDialog } from './ForwardDialog'
 import { MessageInfoDialog, Ticks } from './receipts'
 import { useTypers } from './useTyping'
+import { TypingBubble } from './TypingBubble'
 import { usePresence } from './usePresence'
-import { liveCopyFor, typingLine } from './liveCopy'
+import { liveCopyFor } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ExportDialog } from './ExportDialog'
 import { ThemeDialog } from './ThemeDialog'
@@ -52,6 +55,7 @@ import {
   readScheduledCallCard,
 } from '@/features/calls-page/ScheduledCallCard'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
+import { FullRecordSheet } from './FullRecordSheet'
 import { CaseEscalatedCard, readCaseEscalatedCard } from '@/features/cases/CaseEscalatedCard'
 
 export { callWhen } from './chatView'
@@ -226,7 +230,9 @@ export function ChatThread({
   // PD-37: the message whose Message info is open.
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
+  const [linkDialog, setLinkDialog] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [fullRecord, setFullRecord] = useState(false)
   const [scheduling, setScheduling] = useState(false)
   // A trial group's "+ -> Trial" card (trial journey).
   const [trialCard, setTrialCard] = useState(false)
@@ -303,13 +309,29 @@ export function ChatThread({
   // above the first message after it, for this visit. Fixed once, from the
   // unread count the server gave with the conversation; never moved by reading.
   const [firstNewId, setFirstNewId] = useState<string | null | undefined>(undefined)
+  const [newCount, setNewCount] = useState(0)
+  // The newest seq the reader has seen: what the jump-to-bottom button counts from.
+  const [seenSeq, setSeenSeq] = useState<number | null>(null)
+  const [away, setAway] = useState(false)
   const unreadAtOpen = details.data?.unreadCount
   useEffect(() => {
-    if (firstNewId !== undefined || !details.data || !latest.data) return
-    const n = unreadAtOpen ?? 0
+    if (firstNewId !== undefined || !latest.data) return
+    // The conversation's own read failed: open at the newest message, as before.
+    if (details.isError) {
+      setFirstNewId(null)
+      return
+    }
+    if (!details.data) return
+    const n = Math.min(unreadAtOpen ?? 0, messages.length)
     const first = n > 0 ? messages[messages.length - n] : undefined
-    setFirstNewId(first && first.authorId !== staff?.id ? first.id : null)
-  }, [firstNewId, details.data, latest.data, messages, unreadAtOpen, staff?.id])
+    const unread = first && first.authorId !== staff?.id ? first : undefined
+    setNewCount(unread ? n : 0)
+    if (unread) {
+      const before = messages[messages.length - n - 1]
+      setSeenSeq(before?.seq != null ? Number(before.seq) : 0)
+    }
+    setFirstNewId(unread ? unread.id : null)
+  }, [firstNewId, details.data, details.isError, latest.data, messages, unreadAtOpen, staff?.id])
 
   // A pending send disappears once the server's copy (same clientMessageId) is
   // in the thread: one message, never an echo plus a copy.
@@ -318,6 +340,9 @@ export function ChatThread({
     [messages],
   )
   const shownPending = pending.filter((p) => !delivered.has(p.clientMessageId))
+
+  // Messages from others newer than what the reader has seen (the button's count).
+  const unseen = away && seenSeq !== null ? messages.filter((m) => m.seq != null && Number(m.seq) > seenSeq && m.authorId !== staff?.id).length : 0
 
   const cursor = olderCursor === undefined ? latest.data?.nextBefore ?? null : olderCursor
 
@@ -338,7 +363,7 @@ export function ChatThread({
    * is loaded (bounded), then scroll to it once it renders. The history stays
    * contiguous, so "Load older" carries on from where this stopped.
    */
-  async function reveal(messageId: string) {
+  async function reveal(messageId: string): Promise<boolean> {
     // Only the latest request acts: an older one still paging (a fast second
     // step, a new search) stops without touching the history.
     const run = ++revealRun.current
@@ -348,7 +373,7 @@ export function ChatThread({
       const fetched: ChatMessage[] = []
       for (let i = 0; next && i < 40 && !fetched.some((m) => m.id === messageId); i += 1) {
         const page = await chatApi.messages(conversationId, next)
-        if (run !== revealRun.current) return
+        if (run !== revealRun.current) return false
         fetched.push(...page.messages)
         next = page.nextBefore
       }
@@ -357,9 +382,15 @@ export function ChatThread({
         setOlderCursor(next)
       }
       // Not within reach: leave no target behind to jump to later.
-      if (!fetched.some((m) => m.id === messageId)) return
+      if (!fetched.some((m) => m.id === messageId)) return false
     }
     setTarget(messageId)
+    return true
+  }
+  // Quotes whose original is gone for good (a jump that found nothing in the whole history).
+  const [goneQuotes, setGoneQuotes] = useState<Set<string>>(new Set())
+  async function jumpToQuoted(id: string) {
+    if (!(await reveal(id))) setGoneQuotes((all) => new Set(all).add(id))
   }
   useEffect(() => {
     if (!target) return
@@ -386,7 +417,7 @@ export function ChatThread({
   const reported = useRef<string | null>(null)
   const reportRead = useRef<() => void>(() => undefined)
   reportRead.current = () => {
-    if (!newestSeq || reported.current === newestSeq) return
+    if (!newestSeq || reported.current === newestSeq || firstNewId === undefined) return
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     if (!atBottom.current) return
     reported.current = newestSeq
@@ -402,7 +433,7 @@ export function ChatThread({
     report()
     document.addEventListener('visibilitychange', report)
     return () => document.removeEventListener('visibilitychange', report)
-  }, [conversationId, newestSeq, queryClient])
+  }, [conversationId, newestSeq, queryClient, firstNewId])
 
   // PD-36: opening the chat is seeing its mention -- the list's "Mentioned"
   // badge goes. An open summons stays until it is answered.
@@ -420,14 +451,25 @@ export function ChatThread({
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   const lastCount = useRef(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroller.current
+    // Not before we know where the reader left off: opening at the first unread
+    // message (below) or at the bottom is decided once, not fought over.
+    if (firstNewId === undefined && messages.length > 0) return
     const count = messages.length + shownPending.length
     if (el && count !== lastCount.current && (atBottom.current || lastCount.current === 0)) {
-      el.scrollTop = el.scrollHeight
+      const divider = lastCount.current === 0 && firstNewId ? el.querySelector<HTMLElement>('[data-new-divider]') : null
+      if (divider) {
+        // Opened with unread messages: the "new messages" bar is the top of the view.
+        atBottom.current = false
+        setAway(true)
+        el.scrollTop = Math.max(0, divider.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8)
+      } else {
+        el.scrollTop = el.scrollHeight
+      }
     }
     lastCount.current = count
-  }, [messages.length, shownPending.length])
+  }, [messages.length, shownPending.length, firstNewId])
   // What renders late (a font, a photo, a card's live note) grows the thread
   // after it opened: a reader still at the bottom stays there.
   const hasThread = latest.data !== undefined
@@ -571,7 +613,6 @@ export function ChatThread({
   // it to a reader without a seat), else, in a 1:1 with a colleague or a
   // teacher, their online / last seen as the server lets this viewer see it.
   const live = liveCopyFor(locale)
-  const typingNow = typingLine(typers, live)
   const peer = !group ? (conv?.members ?? []).find((x) => x.actorId !== staff?.id) : undefined
   const peerState = peer ? presence.get(peer.actorId) : undefined
   const peerPresence = peerState
@@ -595,7 +636,7 @@ export function ChatThread({
     memberCount: conv?.memberCount,
     members: conv?.members,
     // A substitute or cover the server lets write here works this chat as much as a member does.
-    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || conv?.viewerMayWrite === true,
+    viewerIsMember: (conv?.members ?? []).some((x) => x.actorId === staff?.id) || (conv?.type === 'direct' && conv.viewerMayWrite === true),
   })
   // PD-36: asked in while not a member -- the banner asks them to join (or step
   // into a 1:1) visibly; until then the composer waits (a client choice, PD-8 unchanged).
@@ -617,33 +658,27 @@ export function ChatThread({
               <span className="thread-head__name" dir="auto">
                 {name} {isTrialGroup(conv) && <TrialBadge />}
               </span>
-              {typingNow ? (
-                <span className="thread-head__sub thread-head__sub--typing" dir="auto" aria-live="polite">
-                  {typingNow}
-                </span>
-              ) : (
-                <span className={peerState?.online ? 'thread-head__sub thread-head__sub--online' : 'thread-head__sub'}>
-                  {peerPresence ?? (
-                    <>
-                      <span className="thread-head__kind">
-                        {copy.kind[conv.type] ?? conv.type}
-                        {memberCount > 0 && copy.listSeparator.trimEnd()}
-                      </span>
-                      {memberCount > 0 && copy.membersCount(memberCount)}
-                    </>
-                  )}
-                  {favorite && (
-                    <span className="cw-row__mark cw-row__mark--favorite" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
-                      <Icon name="heart" size={14} />
+              <span className={peerState?.online ? 'thread-head__sub thread-head__sub--online' : 'thread-head__sub'}>
+                {peerPresence ?? (
+                  <>
+                    <span className="thread-head__kind">
+                      {copy.kind[conv.type] ?? conv.type}
+                      {memberCount > 0 && copy.listSeparator.trimEnd()}
                     </span>
-                  )}
-                  {muted && (
-                    <span className="cw-row__mark" title={copy.mutedMark} aria-label={copy.mutedMark}>
-                      <Icon name="bellOff" size={14} />
-                    </span>
-                  )}
-                </span>
-              )}
+                    {memberCount > 0 && copy.membersCount(memberCount)}
+                  </>
+                )}
+                {favorite && (
+                  <span className="cw-row__mark cw-row__mark--favorite" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
+                    <Icon name="heart" size={14} />
+                  </span>
+                )}
+                {muted && (
+                  <span className="cw-row__mark" title={copy.mutedMark} aria-label={copy.mutedMark}>
+                    <Icon name="bellOff" size={14} />
+                  </span>
+                )}
+              </span>
               {conv.cover && (
                 <span className="thread-head__cover" dir="auto">
                   {copy.coverLine(conv.cover)}
@@ -686,6 +721,14 @@ export function ChatThread({
                 ...(canSchedule
                   ? [{ key: 'schedule', label: copy.scheduleCall, icon: 'calendar' as const, onSelect: () => setScheduling(true) }]
                   : []),
+                ...(conv.lessonLink !== undefined
+                  ? [
+                      { key: 'lessonLink', label: shieldCopyFor(locale).changeLink, icon: 'link' as const, onSelect: () => setLinkDialog(true) },
+                      ...(conv.lessonLink?.overridden
+                        ? [{ key: 'lessonLinkReset', label: shieldCopyFor(locale).useAcademyLink, icon: 'refresh' as const, onSelect: () => void act(() => resetLessonLink(conversationId, queryClient)) }]
+                        : []),
+                    ]
+                  : []),
                 { key: 'labels', label: copy.labelsMenu, icon: 'tag', onSelect: () => setLabeling(true) },
                 { key: 'theme', label: copy.chatTheme, icon: 'image', onSelect: () => setTheming(true) },
                 { key: 'mute', label: muted ? copy.unmute : copy.mute, icon: muted ? 'notifications' : 'bellOff', onSelect: () => prefs.mute(conv.id, !muted) },
@@ -695,6 +738,10 @@ export function ChatThread({
                 // Exporting copies family data out of the system: the super admin's alone (the server enforces it).
                 ...(staff?.role === 'super_admin'
                   ? [{ key: 'export', label: copy.exportChat, icon: 'upload' as const, onSelect: () => setExporting(true) }]
+                  : []),
+                // What the inspection read holds that this thread does not show (the old "All conversations" page): the super admin's alone, and the server refuses it to anyone else.
+                ...(staff?.role === 'super_admin'
+                  ? [{ key: 'record', label: copy.fullRecord, icon: 'info' as const, onSelect: () => setFullRecord(true) }]
                   : []),
               ]}
             />
@@ -715,7 +762,9 @@ export function ChatThread({
         />
       )}
 
+      {conv?.lessonLink && <LessonLinkBar link={conv.lessonLink} />}
       <PinnedBar conversationId={conversationId} scroller={scroller} />
+      {linkDialog && <LessonLinkDialog conversationId={conversationId} current={conv?.lessonLink} onClose={() => setLinkDialog(false)} />}
 
       <div
         className={threadBackground(conv?.viewerState).className}
@@ -724,8 +773,15 @@ export function ChatThread({
         ref={scroller}
         onScroll={(e) => {
           const el = e.currentTarget
+          const wasAtBottom = atBottom.current
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-          if (atBottom.current) reportRead.current()
+          // Leaving the bottom: what is newest now is the last thing seen.
+          if (wasAtBottom && !atBottom.current && newestSeq) setSeenSeq(Number(newestSeq))
+          setAway(!atBottom.current)
+          if (atBottom.current) {
+            if (newestSeq) setSeenSeq(Number(newestSeq))
+            reportRead.current()
+          }
         }}
       >
         {cursor && (
@@ -758,8 +814,8 @@ export function ChatThread({
                     </li>
                   )}
                   {m.id === firstNewId && (
-                    <li className="athread__new" role="separator" aria-label={copy.newDivider}>
-                      <span>{copy.newDivider}</span>
+                    <li className="athread__new" role="separator" data-new-divider aria-label={copy.newDivider(newCount)}>
+                      <span>{copy.newDivider(newCount)}</span>
                     </li>
                   )}
                   <MessageItem
@@ -771,6 +827,8 @@ export function ChatThread({
                     canModerate={staff?.role === 'manager'}
                     moderated={m.authorId !== staff?.id && moderates.has(m.authorKind)}
                     quoted={m.replyToMessageId ? byId.get(m.replyToMessageId) ?? null : undefined}
+                    quotedGone={!!m.replyToMessageId && goneQuotes.has(m.replyToMessageId)}
+                    onJumpToQuoted={m.replyToMessageId ? () => void jumpToQuoted(m.replyToMessageId!) : undefined}
                     onReply={() =>
                       setReply({ messageId: m.id, author: m.authorId === staff?.id ? copy.you : authorName(m, copy), preview: bodyPreview(m, copy) })
                     }
@@ -841,7 +899,30 @@ export function ChatThread({
                 )}
               </li>
             ))}
+            <TypingBubble typers={typers} showName={group} />
           </ol>
+        )}
+        {away && (
+          <div className="cw-tobottom">
+            <button
+              type="button"
+              className="cw-tobottom__btn"
+              aria-label={unseen > 0 ? copy.toBottomUnread(unseen) : copy.toBottom}
+              onClick={() => {
+                const el = scroller.current
+                if (!el) return
+                atBottom.current = true
+                el.scrollTo?.({ top: el.scrollHeight, behavior: 'smooth' })
+                if (!el.scrollTo) el.scrollTop = el.scrollHeight
+                setAway(false)
+                if (newestSeq) setSeenSeq(Number(newestSeq))
+                reportRead.current()
+              }}
+            >
+              <Icon name="chevronDown" size={18} />
+              {unseen > 0 && <span className="cw-tobottom__count">{unseen}</span>}
+            </button>
+          </div>
         )}
       </div>
 
@@ -937,7 +1018,13 @@ export function ChatThread({
             {copy.observedBanner}
           </div>
         )}
-        {!summons && !(conv && isObserved(conv, staff?.id)) && <ChatComposer
+        {/* A conversation the server says is closed to writing (an archived one): it opens read-only, with a small line. */}
+        {conv && !isObserved(conv, staff?.id) && conv.viewerMayWrite === false && (
+          <div className="banner banner--info" role="status" data-testid="read-only-line">
+            {copy.readOnlyLine}
+          </div>
+        )}
+        {!summons && !(conv && isObserved(conv, staff?.id)) && !(conv && conv.viewerMayWrite === false) && <ChatComposer
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,
@@ -977,6 +1064,7 @@ export function ChatThread({
 
       {infoOf && <MessageInfoDialog conversationId={conversationId} messageId={infoOf} onClose={() => setInfoOf(null)} />}
 
+      {fullRecord && conv && <FullRecordSheet conversationId={conv.id} onClose={() => setFullRecord(false)} />}
       {exporting && (
         <ExportDialog
           conversationId={conversationId}
@@ -1031,6 +1119,8 @@ function MessageItem({
   canModerate,
   moderated,
   quoted,
+  quotedGone,
+  onJumpToQuoted,
   onReply,
   onReact,
   onStar,
@@ -1057,6 +1147,9 @@ function MessageItem({
   moderated: boolean
   /** The message this one replies to: the message, null when it is not loaded, undefined when it is no reply. */
   quoted: ChatMessage | null | undefined
+  /** The original is deleted, or could not be found in the whole history. */
+  quotedGone?: boolean
+  onJumpToQuoted?: () => void
   onReply: () => void
   onReact: (emoji: string) => void
   onStar: () => void
@@ -1217,11 +1310,22 @@ function MessageItem({
             </span>
           )}
           {/* A substitute wrote this under the primary's name: everyone inside sees who really did (the parent never does). */}
-          {m.sentBy && (
-            <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
+          {m.attribution?.viaCover ? (
+            <span className="cw-forwarded cw-support" title={m.attribution.sender.name ?? undefined} data-attribution={m.attribution.mine ? 'mine-covering' : m.attribution.underMyName ? 'under-my-name' : 'covering'}>
               <Icon name="info" size={12} />
-              {copy.sentBySubstitute(m.sentBy.name ?? '', m.authorDisplayName ?? '')}
+              {m.attribution.mine
+                ? copy.sentByYouCovering(m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')
+                : m.attribution.underMyName
+                  ? copy.sentByForYou(m.attribution.sender.name ?? '')
+                  : copy.sentBySubstitute(m.attribution.sender.name ?? '', m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')}
             </span>
+          ) : (
+            m.sentBy && (
+              <span className="cw-forwarded cw-support" title={m.sentBy.name ?? undefined}>
+                <Icon name="info" size={12} />
+                {copy.sentBySubstitute(m.sentBy.name ?? '', m.authorDisplayName ?? '')}
+              </span>
+            )
           )}
           {side === 'internal' && (
             <span className="bubble__flag" title={copy.internal}>
@@ -1230,11 +1334,28 @@ function MessageItem({
             </span>
           )}
           {quoted !== undefined && live && (
-            <div className="cw-quote cw-quote--inline">
-              <span className="cw-quote__author" dir="auto">
-                {quoted ? (quoted.authorId === selfId ? copy.you : authorName(quoted, copy)) : copy.quotedMissing}
-              </span>
-              {quoted && <span className="cw-quote__text" dir="auto">{bodyPreview(quoted, copy)}</span>}
+            <div
+              className={`cw-quote cw-quote--inline${onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? ' cw-quote--tap' : ''}`}
+              role={onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? 'button' : undefined}
+              tabIndex={onJumpToQuoted && !quoted?.deletedForAll && !quotedGone ? 0 : undefined}
+              onClick={quoted?.deletedForAll || quotedGone ? undefined : onJumpToQuoted}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !quoted?.deletedForAll && !quotedGone) {
+                  e.preventDefault()
+                  onJumpToQuoted?.()
+                }
+              }}
+            >
+              {quoted?.deletedForAll || quotedGone ? (
+                <span className="cw-quote__text" dir="auto">{copy.quotedDeleted}</span>
+              ) : (
+                <>
+                  <span className="cw-quote__author" dir="auto">
+                    {quoted ? (quoted.authorId === selfId ? copy.you : authorName(quoted, copy)) : copy.quotedMissing}
+                  </span>
+                  {quoted && <span className="cw-quote__text" dir="auto">{bodyPreview(quoted, copy)}</span>}
+                </>
+              )}
             </div>
           )}
           {m.deletedForAll ? (
@@ -1273,10 +1394,15 @@ function MessageItem({
                     tone={edge ?? 'info'}
                   />
                 ) : (
-                  <span dir="auto">
-                    {highlight ? <Highlighted text={m.body} query={highlight} /> : <MentionText body={m.body} mentions={m.mentions} selfId={selfId} />}
-                  </span>
+                  m.shield?.spans?.length && !highlight ? (
+                    <ShieldText body={m.body} spans={m.shield.spans} />
+                  ) : (
+                    <span dir="auto">
+                      {highlight ? <Highlighted text={m.body} query={highlight} /> : <MentionText body={m.body} mentions={m.mentions} selfId={selfId} />}
+                    </span>
+                  )
                 ))}
+              {m.shield && <ShieldPanel message={m} />}
             </>
           )}
           {nowCard && m.conversationId && (

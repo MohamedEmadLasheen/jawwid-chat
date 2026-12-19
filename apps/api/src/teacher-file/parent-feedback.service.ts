@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { caseloadPrincipalIds } from '../platform/standing-backup';
 import { OutboxService } from '../communication/outbox/outbox.service';
 import { CommEvent } from '../communication/contracts/events';
 import type { ParentFeedback, Prisma } from '@prisma/client';
@@ -442,7 +443,7 @@ export class ParentFeedbackService {
       learnerFilter = { teacherId: { in: [...scope.teacherIds] } };
     } else if (!department && actor.staffRole !== StaffRole.SUPER_ADMIN) {
       const mine = await this.prisma.learnerSupervision.findMany({
-        where: { supervisorId: actor.actorId, learnerId: { in: (await this.familyLearners(family.id)).map((l) => l.id) } },
+        where: { supervisorId: { in: await caseloadPrincipalIds(this.prisma, actor.actorId) }, learnerId: { in: (await this.familyLearners(family.id)).map((l) => l.id) } },
         select: { learnerId: true },
       });
       // The same answer as an unknown family: a refusal must not confirm the family exists.

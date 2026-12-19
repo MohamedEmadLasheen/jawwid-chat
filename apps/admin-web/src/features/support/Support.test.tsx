@@ -130,7 +130,7 @@ describe('PD-21: support sessions in Admin Web', () => {
     expect(authOf(callsTo('POST', /\/conversations\/c-1\/messages$/)[0])).toBe('Bearer support-token-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Exit' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Access & permissions' })).toBeInTheDocument()
     expect(callsTo('POST', /\/admin\/impersonations\/imp-1\/end$/)).toHaveLength(1)
     expect(tokenStore.access()).toBe('staff-access')
   })
@@ -149,7 +149,7 @@ describe('PD-21: support sessions in Admin Web', () => {
     )
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/support/imp-3' })
     expect(await screen.findByText('This support session has ended.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Accounts' })).toHaveAttribute('href', '/accounts')
+    expect(screen.getByRole('link', { name: 'Back to Access & permissions' })).toHaveAttribute('href', '/accounts')
   })
 
   it('a refusal from the server is said plainly', async () => {

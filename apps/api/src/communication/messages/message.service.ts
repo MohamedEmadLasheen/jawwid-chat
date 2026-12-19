@@ -50,10 +50,12 @@ import {
 } from '../contracts/vocab';
 import { currentImpersonationId } from '../../platform/request-context';
 import { MentionService } from '../mentions/mention.service';
-import { buildReceiptView, isCountableReader, isDirectTeacherParent } from './receipt-view';
+import { buildReceiptView, isCountableReader, standingStaffByConversation } from './receipt-view';
 import { withOwedMakeups } from './owed-makeup';
 import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
+import { NOT_SHIELDED, ShieldService } from '../../contact-shield/shield.service';
+import { SHIELD_TEXT } from '../../contact-shield/contact-shield.config';
 import { BLOCK_HIDEABLE_MESSAGE_TYPES, blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
 
 export interface AttachmentInput {
@@ -142,6 +144,9 @@ export function membershipMoved(
 const tooLong = () =>
   new CommError(CommErrorCode.MESSAGE_TOO_LONG, `a message may be at most ${MESSAGE_MAX_CHARACTERS} characters`, 400);
 
+/** Chat basics: how many of the newest messages a standing reader's first receipt rows cover. */
+const STANDING_RECEIPT_WINDOW = 500n;
+
 @Injectable()
 export class MessageService {
   constructor(
@@ -159,6 +164,8 @@ export class MessageService {
     // LD-12 / MG-3. Optional for the same reason; absent, the filter is the
     // real one with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(config),
+    // PD-80. Optional like the two above: absent, nothing is held or logged.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   /**
@@ -196,27 +203,32 @@ export class MessageService {
    */
   private async receiptViewFor(
     viewerId: string,
-    rows: ReadonlyArray<Pick<Message, 'authorId' | 'conversationId'>>,
+    rows: ReadonlyArray<Pick<Message, 'authorId' | 'conversationId'> & { receipts?: Array<{ actorId: string }> }>,
   ): Promise<ReceiptView> {
-    const convIds = [
-      ...new Set(rows.filter((m) => m.authorId === viewerId && m.conversationId).map((m) => m.conversationId!)),
-    ];
+    const mine = rows.filter((m) => m.authorId === viewerId && m.conversationId);
+    const convIds = [...new Set(mine.map((m) => m.conversationId!))];
     if (convIds.length === 0) return buildReceiptView(viewerId, new Map(), []);
     const convs = await this.prisma.conversation.findMany({
       where: { id: { in: convIds } },
       select: {
         id: true,
         type: true,
-        members: {
-          where: { leftAt: null },
-          select: { conversationId: true, actorId: true, actorKind: true, leftAt: true, isSilent: true, memberRole: true },
-        },
+        // Every member row, left ones too: a member who left is not "standing".
+        members: { select: { conversationId: true, actorId: true, actorKind: true, leftAt: true, isSilent: true, memberRole: true } },
       },
     });
+    const receiptActors = new Map<string, Set<string>>();
+    for (const m of mine) {
+      const set = receiptActors.get(m.conversationId!) ?? new Set<string>();
+      for (const r of m.receipts ?? []) set.add(r.actorId);
+      receiptActors.set(m.conversationId!, set);
+    }
+    const members = convs.flatMap((c) => c.members);
     return buildReceiptView(
       viewerId,
       new Map(convs.map((c) => [c.id, c.type])),
-      convs.flatMap((c) => c.members),
+      members,
+      await standingStaffByConversation(this.prisma, receiptActors, members),
     );
   }
 
@@ -264,6 +276,7 @@ export class MessageService {
         conv.id,
         actor.actorId,
         input.clientMessageId,
+        actor.kind,
       );
       if (existing) return existing;
     }
@@ -359,12 +372,30 @@ export class MessageService {
     let plannedMentions = await planMentions(members);
     let mentionsLimited = false;
 
+    // PD-80: the contact shield. Decided here, before anything is stored or sent anywhere; a held message is written as
+    // PENDING and goes no further than its sender and management. Off (the default) is exactly the line below.
+    const shieldAssessment = this.shield
+      ? await this.shield.assess({
+          actor,
+          conv,
+          members,
+          body: input.body,
+          visibility,
+          mentions: plannedMentions.map((m) => ({ start: m.start, length: m.length })),
+          now,
+          surface: 'message',
+        })
+      : NOT_SHIELDED;
+    const held = shieldAssessment.hold;
+
     // PD-14 (2026-10-20): every message is published when it is sent. Nothing
     // is held for approval; a group admin moderates afterwards (edit, delete).
-    const moderation = Moderation.PUBLISHED;
+    // (PD-80: except what the contact shield holds, in enforce mode.)
+    const moderation = held ? Moderation.PENDING : Moderation.PUBLISHED;
     const stickyMinutes = await this.config.get('handoff.grace_minutes');
     const activeHandler = await this.conversations.responsibleSupervisor(conv);
 
+    const heldBox: { info: { holdId: string; assignee: string | null; recipients: string[] } | null } = { info: null };
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         // RT-014: the membership this send is decided on is held until it
@@ -431,11 +462,14 @@ export class MessageService {
 
         // Recipients: live members other than the author, as locked above.
         // Internal notes never reach a contact or a teacher.
-        const recipients = liveNow.filter(
-          (m) =>
-            m.actorId !== actor.actorId &&
-            (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
-        );
+        // A held message has no recipient yet: no receipt, so no unread, and no one to notify.
+        const recipients = held
+          ? []
+          : liveNow.filter(
+              (m) =>
+                m.actorId !== actor.actorId &&
+                (visibility === Visibility.CUSTOMER || m.actorKind === ActorKind.STAFF),
+            );
 
         // PD-61: a substitute writes under the covered supervisor's name, for what parents can read. The
         // live row decides, under this transaction's snapshot -- never the client. author_id stays the real
@@ -506,11 +540,8 @@ export class MessageService {
         });
 
         // Advance the conversation and the customer/staff clocks.
-        const patch: Prisma.ConversationUpdateInput = {
-          lastSeq: seq,
-          lastActivityAt: now,
-        };
-        if (visibility === Visibility.CUSTOMER) {
+        const patch: Prisma.ConversationUpdateInput = held ? { lastSeq: seq } : { lastSeq: seq, lastActivityAt: now };
+        if (visibility === Visibility.CUSTOMER && !held) {
           if (actor.kind === ActorKind.CONTACT) {
             patch.lastCustomerMessageAt = now;
             // A customer message reopens a resolved conversation.
@@ -536,32 +567,42 @@ export class MessageService {
         }
         // PD-36: counted and written under the conversation lock held above,
         // so the rate limits are exact on every replica.
-        if (this.mentions) {
+        if (this.mentions && !held) {
           const recorded = await this.mentions.record(tx, plannedMentions, message, conv, actor, now);
           mentionsLimited = recorded.limited;
           (message as MessageWithRelations).mentions = recorded.rows;
         }
-        await this.outbox.enqueue(tx, CommEvent.MESSAGE_CREATED, {
-          conversationId: conv.id,
-          messageId: message.id,
-          seq: seq.toString(),
-          authorKind: message.authorType,
-          authorId: message.authorId,
-          ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
-          type: message.type,
-          visibility: message.visibility,
-          moderation: message.moderation,
-          createdAt: message.createdAt.toISOString(),
-        });
+        // A held message is never fanned out: no event, so no websocket, push, preview or unread for anyone.
+        if (!held) {
+          await this.outbox.enqueue(tx, CommEvent.MESSAGE_CREATED, {
+            conversationId: conv.id,
+            messageId: message.id,
+            seq: seq.toString(),
+            authorKind: message.authorType,
+            authorId: message.authorId,
+            ...(message.displayAuthorId ? { displayAuthorId: message.displayAuthorId } : {}),
+            type: message.type,
+            visibility: message.visibility,
+            moderation: message.moderation,
+            createdAt: message.createdAt.toISOString(),
+          });
 
-        await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UPDATED, {
-          conversationId: updated.id,
-          familyId: updated.familyId,
-          state: conversationState(updated),
-          needsReply: needsReply(updated),
-          lastActivityAt: updated.lastActivityAt.toISOString(),
-          handlerId: activeHandler,
-        });
+          await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UPDATED, {
+            conversationId: updated.id,
+            familyId: updated.familyId,
+            state: conversationState(updated),
+            needsReply: needsReply(updated),
+            lastActivityAt: updated.lastActivityAt.toISOString(),
+            handlerId: activeHandler,
+          });
+        }
+        if (held && this.shield) {
+          heldBox.info = await this.shield.hold(tx, { organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: shieldAssessment });
+          (message as { shieldHoldId?: string | null }).shieldHoldId = heldBox.info.holdId;
+        } else if (shieldAssessment.log && this.shield) {
+          // monitor (and staff, and intent only): detected, logged, delivered as ever.
+          await this.shield.recordDetection(tx, { organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: shieldAssessment });
+        }
 
         await this.audit.event(tx, {
           familyId: conv.familyId,
@@ -599,7 +640,13 @@ export class MessageService {
         (author) => signActorAvatar(author, conv.id, actor.actorId),
         await this.receiptViewFor(actor.actorId, [created]),
         actor.kind !== ActorKind.CONTACT,
+        actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined,
       );
+      if (heldBox.info && this.shield) {
+        await this.shield.afterHold({ organizationId: conv.organizationId, conversationId: conv.id, messageId: created.id, holdId: heldBox.info.holdId, actor, assessment: shieldAssessment, recipients: heldBox.info.recipients, now });
+        // The sender is told it waits, in fixed words; what was found is never said.
+        return { ...dto, shield: { state: 'held' as const, notice: SHIELD_TEXT.heldNotice } };
+      }
       return mentionsLimited ? { ...dto, mentionsLimited: true } : dto;
     } catch (e) {
       // Concurrent duplicate submission of the same client_message_id.
@@ -612,6 +659,7 @@ export class MessageService {
           conv.id,
           actor.actorId,
           input.clientMessageId,
+          actor.kind,
         );
         if (existing) return existing;
       }
@@ -623,6 +671,7 @@ export class MessageService {
     conversationId: string,
     authorId: string,
     clientMessageId: string,
+    authorKind: string,
   ): Promise<MessageDto | null> {
     const found = await this.prisma.message.findFirst({
       where: { conversationId, authorId, clientMessageId },
@@ -638,6 +687,7 @@ export class MessageService {
       (author) => signActorAvatar(author, conversationId, authorId),
       await this.receiptViewFor(authorId, [found]),
       true, // the author of a replayed send is the viewer; a staff sender may see sentBy
+      authorKind === ActorKind.STAFF ? { viewerId: authorId } : undefined,
     );
   }
 
@@ -730,13 +780,14 @@ export class MessageService {
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
     // Photos are signed for this viewer in THIS conversation: pure HMAC, no I/O.
     const messages = rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conv.id, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return { ...(hidden.has(m.id) ? hideForBlock(dto) : dto), starred: starredIds.has(m.id), pinned: pinnedIds.has(m.id) };
     });
+    const shielded = this.shield ? await this.shield.decorate(messages, rows, actor) : messages;
     const nextBefore =
       !ascending && rows.length === limit ? (rows[rows.length - 1].seq?.toString() ?? null) : null;
 
-    return { messages, nextBefore };
+    return { messages: shielded, nextBefore };
   }
 
   /**
@@ -772,6 +823,8 @@ export class MessageService {
       ? [
           { moderation: Moderation.PUBLISHED },
           { moderation: Moderation.PENDING },
+          // PD-80: what management rejected stays in the thread for them (the sender sees it as their own).
+          { moderation: Moderation.REJECTED, shieldHoldId: { not: null } },
           { authorId: actor.actorId },
         ]
       : [{ moderation: Moderation.PUBLISHED }, { authorId: actor.actorId }];
@@ -899,17 +952,17 @@ export class MessageService {
     }
     if (requested < 0n) throw new CommError(CommErrorCode.VALIDATION, 'upToSeq must not be negative', 400);
     const target = requested < conv.lastSeq ? requested : conv.lastSeq;
-    // Who the authors are told about, and whether at all:
-    //  - a countable (seated) reader only;
-    //  - never in a direct teacher<->parent conversation (PD-7: no signals);
-    //  - only once the switch says the worker knows the event (see
-    //    realtime.receipts_announce) -- an older worker would fan it out to
-    //    the whole room through its default branch.
-    const announces =
-      membership !== null &&
-      isCountableReader(membership) &&
-      (await this.config.get('realtime.receipts_announce')) === true &&
-      !(await this.conversations.isDirectTeacherParent(conv.id));
+    // Who the authors are told about: a seated countable reader, or staff who
+    // may write here by standing (no seat: their receipt rows are made below).
+    // Always announced -- the old realtime.receipts_announce switch is gone --
+    // and in a direct teacher<->parent chat too (PD-7's silence is lifted).
+    const seatedReader = membership !== null && isCountableReader(membership);
+    const standingReader =
+      !seatedReader &&
+      membership === null &&
+      actor.kind === ActorKind.STAFF &&
+      (await this.conversations.mayWriteHere(actor, conv, membership));
+    const announces = seatedReader || standingReader;
 
     await this.prisma.$transaction(async (tx) => {
       // The row is the lock: two devices of one person serialize here.
@@ -924,6 +977,22 @@ export class MessageService {
          WHERE conversation_id = ${conv.id}::uuid AND actor_id = ${actor.actorId}::uuid
            FOR UPDATE`;
       const from = kind === 'read' ? before.read : before.delivered;
+
+      // A standing reader has no receipt rows yet: write them for the latest
+      // messages others sent (bounded, idempotent), in the state reached, so
+      // the author's ticks can move. Never for an unapproved or retracted one.
+      let created = 0;
+      if (standingReader) {
+        created = await tx.$executeRaw`
+          INSERT INTO chat.message_receipt (message_id, actor_id, state, sent_at, delivered_at, read_at)
+          SELECT m.id, ${actor.actorId}::uuid, ${kind}, now(), now(), ${kind === 'read' ? Prisma.sql`now()` : Prisma.sql`NULL::timestamptz`}
+            FROM chat.message m
+           WHERE m.conversation_id = ${conv.id}::uuid
+             AND m.seq <= ${target} AND m.seq > ${target - STANDING_RECEIPT_WINDOW}
+             AND m.author_id IS NOT NULL AND m.author_id <> ${actor.actorId}::uuid
+             AND m.deleted_for_all = false AND m.moderation = 'published'
+          ON CONFLICT (message_id, actor_id) DO NOTHING`;
+      }
 
       if (kind === 'read') {
         await tx.$executeRaw`
@@ -965,12 +1034,14 @@ export class MessageService {
         });
       }
 
-      if (announces && target > from) {
+      // A standing reader's first rows can cover messages BEHIND an older cursor: announce that window.
+      const announceFrom = created > 0 && target - STANDING_RECEIPT_WINDOW < from ? (target - STANDING_RECEIPT_WINDOW > 0n ? target - STANDING_RECEIPT_WINDOW : 0n) : from;
+      if (announces && (target > from || created > 0)) {
         await this.outbox.enqueue(tx, CommEvent.RECEIPTS_ADVANCED, {
           conversationId: conv.id,
           actorId: actor.actorId,
           kind,
-          fromSeq: from.toString(),
+          fromSeq: announceFrom.toString(),
           toSeq: target.toString(),
         });
       }
@@ -1012,28 +1083,36 @@ export class MessageService {
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id, leftAt: null },
     });
-    // PD-7: no signals between a teacher and a parent, so the parties to a
-    // direct teacher<->parent conversation see no read state. Staff, who
-    // supervise it, still may.
-    if (actor.kind !== ActorKind.STAFF && isDirectTeacherParent(conv.type, members)) {
-      throw new CommError(
-        CommErrorCode.BR1_TEACHER_PARENT_DIRECT,
-        'BR-1: a teacher and a parent communicate only inside the Student Group, never directly',
-      );
-    }
     const countable = members.filter((m) => isCountableReader(m) && m.actorId !== message.authorId);
-    const receipts = await this.prisma.messageReceipt.findMany({
-      where: { messageId, actorId: { in: countable.map((m) => m.actorId) } },
+    // Chat basics: staff who read without a seat and left a receipt row are readers too.
+    const seatedAll = await this.prisma.conversationMember.findMany({
+      where: { conversationId: conv.id },
+      select: { conversationId: true, actorId: true },
     });
-    const byActor = new Map(receipts.map((r) => [r.actorId, r]));
+    const allReceipts = await this.prisma.messageReceipt.findMany({ where: { messageId } });
+    const standing = await standingStaffByConversation(
+      this.prisma,
+      new Map([[conv.id, new Set(allReceipts.map((r) => r.actorId))]]),
+      seatedAll,
+    );
+    const standingIds = [...(standing.get(conv.id) ?? [])].filter((id) => id !== message.authorId);
+    // The roster names the seated readers. Staff who read only by standing (oversight) are listed to staff,
+    // never to the author who is not staff -- a family or teacher is not told who watched; they still move the ticks.
+    const readers: Array<{ actorId: string; actorKind: string }> = [
+      ...countable.map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
+      ...(actor.kind === ActorKind.STAFF ? standingIds.map((actorId) => ({ actorId, actorKind: ActorKind.STAFF as string })) : []),
+    ];
+    const receipts = allReceipts.filter((r) => countable.some((x) => x.actorId === r.actorId) || standingIds.includes(r.actorId));
+    const listedIds = new Set(readers.map((x) => x.actorId));
+    const byActor = new Map(receipts.filter((r) => listedIds.has(r.actorId)).map((r) => [r.actorId, r]));
     const people = await this.identity.resolveActors(
-      countable.filter((m) => byActor.has(m.actorId)).map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
+      readers.filter((m) => byActor.has(m.actorId)),
     );
 
     const readBy: MessageInfoEntryDto[] = [];
     const deliveredTo: MessageInfoEntryDto[] = [];
     const pending: MessageInfoEntryDto[] = [];
-    for (const m of countable) {
+    for (const m of readers) {
       // A member who joined after the message was sent has no receipt for it:
       // it was never addressed to them, so they are not "pending" either.
       const r = byActor.get(m.actorId);
@@ -1057,7 +1136,12 @@ export class MessageService {
     // The aggregate over the same readers, whoever is asking.
     const status = messageStatus(
       { ...message, receipts },
-      { viewerId: message.authorId ?? '', countableIn: () => new Set(countable.map((m) => m.actorId)) },
+      {
+        viewerId: message.authorId ?? '',
+        countableIn: () => new Set(countable.map((m) => m.actorId)),
+        staffIn: () => new Set(countable.filter((m) => m.actorKind === ActorKind.STAFF).map((m) => m.actorId)),
+        standingStaffIn: () => new Set(standingIds),
+      },
     ) ?? ReceiptState.SENT;
     return { messageId, status, readBy, deliveredTo, pending };
   }
@@ -1095,6 +1179,8 @@ export class MessageService {
       ...notHiddenByBlock(await blockedBy(this.prisma, actorId)),
       deletedForAll: false,
       hiddenFor: { none: { actorId } },
+      // A standing reader's receipt rows (staff who read without a seat) feed the author's ticks, never a badge.
+      conversation: { members: { some: { actorId, leftAt: null } } },
       receipts: {
         some: {
           actorId,
@@ -1348,6 +1434,19 @@ export class MessageService {
     );
   }
 
+  /**
+   * PD-79: would a send by this actor, here, be allowed right now? The same decision `send` takes before it writes
+   * (tenant, then membership, BR-1, archived, silence). ADVISORY: "send later" asks it to refuse early; the send at
+   * its time decides again from scratch.
+   */
+  async mayPostNow(actorId: string, conversationId: string, visibility: string = Visibility.CUSTOMER) {
+    const actor = await this.conversations.requireActor(actorId);
+    const conv = await this.conversations.requireConversation(conversationId);
+    const tenant = this.authz.canActInOrganization(actor, conv.organizationId);
+    if (!tenant.allowed) return tenant;
+    return this.mayWrite(actor, conv, visibility);
+  }
+
   /** A private bookmark on a message the actor can read. Idempotent. */
   async star(messageId: string, actorId: string): Promise<void> {
     const { actor, message } = await this.loadForActor(messageId, actorId);
@@ -1508,6 +1607,26 @@ export class MessageService {
   }
 
   /** Message rows to DTOs for one viewer in one conversation: signed media, names, photos. */
+  /**
+   * PD-80: what a deciding manager sees from the task, member of the conversation or not. Read-only: the held message
+   * (and any fragments hidden with it) marked with what was detected, plus the last 10 messages a family could see.
+   * Nothing else of the chat is opened: no internal notes, no list, no write. Org-scoped like the decision itself.
+   */
+  async shieldView(actorId: string, conversationId: string, messageId: string): Promise<{ holdId: string; messages: MessageDto[] }> {
+    if (!this.shield) throw new CommError(CommErrorCode.MESSAGE_NOT_FOUND, 'message not found', 404);
+    const actor = await this.conversations.requireActor(actorId);
+    const { holdId, partIds } = await this.shield.holdPartsFor(actor, conversationId, messageId);
+    const parts = await this.prisma.message.findMany({ where: { id: { in: partIds }, conversationId }, include: MESSAGE_INCLUDE });
+    const context = await this.prisma.message.findMany({
+      where: { conversationId, id: { notIn: partIds }, visibility: Visibility.CUSTOMER, moderation: Moderation.PUBLISHED, deletedForAll: false },
+      orderBy: { seq: 'desc' },
+      take: 10,
+      include: MESSAGE_INCLUDE,
+    });
+    const rows = [...context, ...parts].sort((a, b) => ((a.seq ?? BigInt(0)) < (b.seq ?? BigInt(0)) ? -1 : (a.seq ?? BigInt(0)) > (b.seq ?? BigInt(0)) ? 1 : 0));
+    return { holdId, messages: await this.dtosFor(rows, conversationId, actor) };
+  }
+
   private async dtosFor(page: MessageWithRelations[], conversationId: string, actor: Actor): Promise<MessageDto[]> {
     const rows = await withOwedMakeups(this.prisma, page);
     const hidden = await this.hiddenByBlock(actor.actorId, rows);
@@ -1516,10 +1635,11 @@ export class MessageService {
     const authors = await this.authorsFor(rows);
     await this.aliasReactors(rows, actor);
     const receiptView = await this.receiptViewFor(actor.actorId, rows);
-    return rows.map((m) => {
-      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT);
+    const dtos = rows.map((m) => {
+      const dto = toMessageDto(m, signed, authors, (author) => signActorAvatar(author, conversationId, actor.actorId), receiptView, actor.kind !== ActorKind.CONTACT, actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined);
       return hidden.has(m.id) ? hideForBlock(dto) : dto;
     });
+    return this.shield ? this.shield.decorate(dtos, rows, actor) : dtos;
   }
 
   // -------------------------------------------------------------------
@@ -1549,10 +1669,15 @@ export class MessageService {
   async search(input: {
     actorId: string;
     conversationId: string;
-    q: unknown;
+    q?: unknown;
     before?: string;
+    /** WhatsApp-style filter: photos and videos, files, voice notes or links. With a kind, the text may be empty. */
+    kind?: unknown;
+    /** An ISO instant: only messages sent at or after it / before it. */
+    since?: unknown;
+    until?: unknown;
   }): Promise<{ hits: MessageDto[]; nextBefore: string | null }> {
-    const q = searchQuery(input.q);
+    const filter = searchFilter(input);
     const actor = await this.conversations.requireActor(input.actorId);
     const conv = await this.conversations.requireConversation(input.conversationId);
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
@@ -1569,10 +1694,10 @@ export class MessageService {
       const candidates = await this.prisma.$queryRaw<Array<{ id: string; seq: bigint | null }>>`
         SELECT id, seq FROM chat.message
         WHERE conversation_id = ${conv.id}::uuid
-          AND deleted_for_all = false AND body IS NOT NULL
-          AND type NOT IN ('system', 'card')
+          AND deleted_for_all = false
+          AND moderation = 'published'
           AND (${cursor}::bigint IS NULL OR seq < ${cursor}::bigint)
-          AND chat.search_fold(body) LIKE '%' || chat.search_fold(${likeEscape(q)}) || '%' ESCAPE '!'
+          AND ${filter.sql}
         ORDER BY seq DESC NULLS LAST
         LIMIT ${window}`;
       if (candidates.length > 0) {
@@ -1602,6 +1727,37 @@ export class MessageService {
   }
 
   /**
+   * "Jump to a date": the first message this viewer can see that was sent at or
+   * after `since` (an ISO instant -- the client sends the start of the picked
+   * local day), so the chat can scroll to that day. Null when nothing was
+   * sent from then on. Same reader rule as search: the chat must be readable,
+   * the per-message `visibilityFilter` applies, deleted and held messages and
+   * system lines are skipped, and a message hidden by a block is never a target.
+   */
+  async firstFrom(input: { actorId: string; conversationId: string; since: unknown }): Promise<{ id: string; seq: string | null; createdAt: string } | null> {
+    const since = searchInstant(input.since, 'since');
+    if (!since) throw new CommError(CommErrorCode.VALIDATION, 'since is required', 400);
+    const actor = await this.conversations.requireActor(input.actorId);
+    const conv = await this.conversations.requireConversation(input.conversationId);
+    const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
+    const decision = await this.conversations.canReadResolved(actor, conv, membership);
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    const rows = await this.prisma.message.findMany({
+      where: {
+        AND: [
+          this.visibilityFilter(actor, conv.id),
+          { createdAt: { gte: since }, deletedForAll: false, moderation: Moderation.PUBLISHED, type: { notIn: [MessageType.SYSTEM, MessageType.CARD] } },
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 20,
+    });
+    const hidden = await this.hiddenByBlock(actor.actorId, rows);
+    const hit = rows.find((r) => !hidden.has(r.id));
+    return hit ? { id: hit.id, seq: hit.seq === null ? null : hit.seq.toString(), createdAt: hit.createdAt.toISOString() } : null;
+  }
+
+  /**
    * Text search across every conversation in the caller's chat list, newest
    * first, at most SEARCH_ACROSS_LIMIT hits. `listForActor` IS the boundary --
    * exactly the chats this person's list shows (for staff, PD-8 scope; for a
@@ -1610,8 +1766,14 @@ export class MessageService {
    * characters: a two-letter term cannot use the trigram index and would fold
    * every message of every listed chat.
    */
-  async searchAll(input: { actorId: string; q: unknown }): Promise<{ hits: Array<{ conversationId: string; message: MessageDto }> }> {
-    const q = searchQuery(input.q, MessageService.SEARCH_ACROSS_MIN);
+  async searchAll(input: {
+    actorId: string;
+    q?: unknown;
+    kind?: unknown;
+    since?: unknown;
+    until?: unknown;
+  }): Promise<{ hits: Array<{ conversationId: string; message: MessageDto }> }> {
+    const filter = searchFilter(input, MessageService.SEARCH_ACROSS_MIN);
     const actor = await this.conversations.requireActor(input.actorId);
     const ids = (await this.conversations.listForActor(actor.actorId)).map((c) => c.id);
     if (ids.length === 0) return { hits: [] };
@@ -1626,11 +1788,11 @@ export class MessageService {
       const candidates: Array<{ id: string; created_at: Date }> = await this.prisma.$queryRaw`
         SELECT id, created_at FROM chat.message
         WHERE conversation_id = ANY(${ids}::uuid[])
-          AND deleted_for_all = false AND body IS NOT NULL
-          AND type NOT IN ('system', 'card')
+          AND deleted_for_all = false
+          AND moderation = 'published'
           AND (${after?.at ?? null}::timestamptz IS NULL
                OR (created_at, id) < (${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid))
-          AND chat.search_fold(body) LIKE '%' || chat.search_fold(${likeEscape(q)}) || '%' ESCAPE '!'
+          AND ${filter.sql}
         ORDER BY created_at DESC, id DESC
         LIMIT ${window}`;
       if (candidates.length > 0) {
@@ -2118,6 +2280,16 @@ export class MessageService {
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
     // LD-12 / MG-3: the new wording is checked as a send's would be.
     await this.contentFilter.assertAllowed(actor.kind, body);
+    // PD-80: an edit is checked as a send is. A held edit cannot wait beside a delivered original, so in enforce mode it is
+    // refused (the original stays); in monitor it is logged and goes through.
+    if (this.shield && message.body !== body) {
+      const members = await this.prisma.conversationMember.findMany({ where: { conversationId: conv.id, leftAt: null }, select: { actorKind: true } });
+      const a = await this.shield.assess({ actor, conv, members, body, visibility: message.visibility, now, surface: 'edit' });
+      if (a.log) {
+        await this.prisma.$transaction((tx) => this.shield!.recordDetection(tx, { organizationId: conv.organizationId, conversationId: conv.id, messageId: message.id, actor, assessment: a, surface: 'edit' }));
+      }
+      if (a.hold) throw new CommError(CommErrorCode.SHIELD_EDIT_REFUSED, SHIELD_TEXT.editRefused, 400);
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.conversations.assertActorLive(tx, actor); // RT-032
@@ -2180,6 +2352,7 @@ export class MessageService {
       (author) => signActorAvatar(author, conv.id, actor.actorId),
       await this.receiptViewFor(actor.actorId, [updated]),
       actor.kind !== ActorKind.CONTACT,
+      actor.kind === ActorKind.STAFF ? { viewerId: actor.actorId } : undefined,
     );
   }
 }
@@ -2191,6 +2364,60 @@ const SEARCH_MARKS = new RegExp(
   `[${String.fromCharCode(0x64b)}-${String.fromCharCode(0x65f)}${String.fromCharCode(0x670)}${String.fromCharCode(0x640)}]`,
   'g',
 );
+
+/** The filters of a chat search (WhatsApp-style): photos and videos, files, voice notes, links. */
+export const SEARCH_KINDS = ['media', 'files', 'voice', 'links'] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+/** An ISO instant from a query string, or null when absent; anything else is a 400. */
+export function searchInstant(raw: unknown, name: string): Date | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const d = typeof raw === 'string' ? new Date(raw) : null;
+  if (!d || Number.isNaN(d.getTime())) throw new CommError(CommErrorCode.VALIDATION, `${name} must be an ISO date`, 400);
+  return d;
+}
+
+/**
+ * The WHERE fragment every message search shares: the type filter, the date
+ * range and the text. With a filter the text is optional (the "media, files
+ * and links" screen lists everything of that kind); without one it is
+ * required. Text is folded exactly as before (chat.search_fold: harakat,
+ * alef/yaa/taa-marbuta variants, case); for a file it also matches the file name.
+ */
+function searchFilter(
+  input: { q?: unknown; kind?: unknown; since?: unknown; until?: unknown },
+  minText = 2,
+): { sql: Prisma.Sql } {
+  const kindRaw = typeof input.kind === 'string' && input.kind !== '' ? input.kind : null;
+  if (kindRaw !== null && !(SEARCH_KINDS as readonly string[]).includes(kindRaw)) {
+    throw new CommError(CommErrorCode.VALIDATION, `kind is one of ${SEARCH_KINDS.join(', ')}`, 400);
+  }
+  const kind = kindRaw as SearchKind | null;
+  const typed = typeof input.q === 'string' && input.q.trim() !== '';
+  const q = kind === null || typed ? searchQuery(input.q, minText) : null;
+  const since = searchInstant(input.since, 'since');
+  const until = searchInstant(input.until, 'until');
+
+  const parts: Prisma.Sql[] = [];
+  if (kind === null) parts.push(Prisma.sql`body IS NOT NULL AND type NOT IN ('system', 'card')`);
+  else if (kind === 'media') parts.push(Prisma.sql`type IN ('image', 'video')`);
+  else if (kind === 'files') parts.push(Prisma.sql`type = 'file'`);
+  else if (kind === 'voice') parts.push(Prisma.sql`type = 'voice'`);
+  else parts.push(Prisma.sql`type NOT IN ('system', 'card') AND body ~* '(https?://|www[.])'`);
+  if (since) parts.push(Prisma.sql`created_at >= ${since}::timestamptz`);
+  if (until) parts.push(Prisma.sql`created_at < ${until}::timestamptz`);
+  if (q !== null) {
+    const like = Prisma.sql`'%' || chat.search_fold(${likeEscape(q)}) || '%'`;
+    parts.push(
+      kind === null
+        ? Prisma.sql`chat.search_fold(body) LIKE ${like} ESCAPE '!'`
+        : Prisma.sql`(chat.search_fold(body) LIKE ${like} ESCAPE '!'
+            OR EXISTS (SELECT 1 FROM chat.message_attachment a
+                       WHERE a.message_id = chat.message.id AND chat.search_fold(a.original_name) LIKE ${like} ESCAPE '!'))`,
+    );
+  }
+  return { sql: Prisma.join(parts, ' AND ') };
+}
 
 /** A search term: `min` (default 2) to 100 meaningful characters, spaces collapsed. */
 export function searchQuery(raw: unknown, min = 2): string {

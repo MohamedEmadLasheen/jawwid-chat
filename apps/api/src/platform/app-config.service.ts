@@ -63,13 +63,15 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
   'notification.quiet_hours.default_enabled': false,
   /**
    * PD-34 amendment, DECIDED (owner, 2026-10-27), for CHAT pushes only (new
-   * messages and PD-36 mentions): quiet hours ON by default, 22:00-08:00 in
-   * each recipient's own zone; a person's own setting always wins, off
+   * messages and PD-36 mentions): quiet hours ON by default (22:00-08:00 when decided, 00:00-08:00
+   * since 2026-12-13) in each recipient's own zone; a person's own setting always wins, off
    * included. Lessons, payments, renewals, calls, cover lines, approvals and
    * administrative alerts keep their own rules and never read this.
+   * Owner 2026-12-13: the window is 00:00-08:00 (it began at 22:00). Production
+   * carries the same start as a chat.config row, so a redeploy cannot move it.
    */
   'notification.chat.quiet_hours.default_enabled': true,
-  'notification.chat.quiet_hours.default_start_minute': 1320,
+  'notification.chat.quiet_hours.default_start_minute': 0,
   'notification.chat.quiet_hours.default_end_minute': 480,
   /**
    * PD-34 amendment, DECIDED (owner, 2026-10-27): at most this many chat-message
@@ -78,6 +80,20 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    * Mentions are exempt. Every message is in the Notification Center regardless.
    */
   'notification.chat.pushes_per_hour': 6,
+  /**
+   * Supervisor announcements (owner 2026-12-14): a family receives at most this many announcements sent by
+   * supervisors (any sender who is not the super admin) in the rolling window below. Families at the limit are
+   * skipped, never an error. The super admin's sends are not counted and not limited. initial hypothesis.
+   */
+  'announcement.supervisor_family_max': 3,
+  'announcement.supervisor_family_window_hours': 24,
+  /**
+   * 2026-12-12 (owner): a person-to-person chat (direct, student group, family group, official) notifies PROMPTLY. A burst
+   * of messages is grouped only within this many seconds, and the hourly cap does not apply (0 = no cap). Other chat
+   * types (a class group, staff rooms) keep the two keys above. A push is never dropped either way.
+   */
+  'notification.chat.prompt_coalesce_seconds': 5,
+  'notification.chat.prompt_pushes_per_hour': 0,
   'notification.quiet_hours.default_start_minute': 1320,
   'notification.quiet_hours.default_end_minute': 480,
   /** PD-34 (proposed: 6): pushes an hour per person in a rate-limited category before the rest go to the Center only. 0 = no cap. */
@@ -89,8 +105,8 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
   'notification.message_coalesce_seconds': 60,
   /** PD-34: someone reading the chat right now gets the push this late, and not at all if they read it. */
   'notification.message_reading_grace_seconds': 20,
-  /** PD-34 (proposed; privacy-safe default): names (a child's, an amount) on the lock screen, for someone who has not chosen. */
-  'notification.lock_screen_names_default': false,
+  /** Details (a sender's or caller's name, a message's text, a child's name, a time) in notifications, for someone who has not chosen. ON since 2026-12-17 (owner); anyone may turn it off in Settings and an explicit off is kept. Privacy policy 4.12.4. */
+  'notification.lock_screen_names_default': true,
   /** PD-34: delivery rows are kept this long; Center entries this long. */
   'notification.delivery_retention_days': 90,
   'notification.item_retention_days': 365,
@@ -102,6 +118,13 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    *   ('moderation.content_filter.enabled', 'false'::jsonb, 'moderation')
    *   on conflict (key) do update set value = excluded.value;
    */
+  /**
+   * PD-74: automatic birthday and join-anniversary greetings. OFF until the super admin turns it on (Admin Web, Occasions): the
+   * dates and the wording are checked first. A code default, never an environment value.
+   */
+  'occasions.greetings_enabled': false as boolean,
+  /** PD-74: the local hour a person's greeting goes out at (each person's own zone). */
+  'occasions.greeting_hour': 9,
   'moderation.content_filter.enabled': true as boolean,
   /** initial hypothesis - how long a published story stays readable */
   'story.default_lifetime_hours': 24,

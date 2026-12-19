@@ -16,9 +16,9 @@ import '../features/conversations/application/realtime_keeper.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
-import '../features/lessons/presentation/my_hours_screen.dart';
 import '../features/lessons/presentation/teacher_schedule_screen.dart';
 import '../features/materials/presentation/child_materials_screen.dart';
+import '../features/messages/application/chat_activity.dart';
 import '../features/messages/presentation/chat_screen_route.dart';
 import '../features/messages/presentation/conversation_media_screen.dart';
 import '../features/messages/presentation/starred_messages_screen.dart';
@@ -26,6 +26,7 @@ import '../features/moderation/presentation/blocked_people_screen.dart';
 import '../features/moderation/presentation/my_reports_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
+import '../features/presence/application/presence.dart';
 import '../features/profile/presentation/my_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/sales_payments/presentation/family_billing_screen.dart';
@@ -35,6 +36,8 @@ import '../features/settings/presentation/change_password_screen.dart';
 import '../features/settings/presentation/date_time_screen.dart';
 import '../features/settings/presentation/delete_account_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/staff_groups/presentation/new_staff_group_screen.dart';
+import '../features/staff_groups/presentation/staff_group_info_screen.dart';
 import '../features/stories/presentation/story_viewer_screen.dart';
 import '../features/student_profile/presentation/student_profile_screen.dart';
 import '../features/supervision/presentation/my_leave_screen.dart';
@@ -79,6 +82,8 @@ abstract final class Routes {
   /// A person's profile, or a group's info. Reached only by tapping an avatar or a name —
   /// there is no Profile tab, and there never will be.
   static String conversationProfile(String id) => '/chats/$id/info';
+  static const newStaffGroup = '/staff-groups/new';
+  static String staffGroupInfo(String id) => '/staff-groups/$id';
 
   /// What has been shared in one conversation. Secondary navigation, reached only from
   /// conversation info — never a section of the app (§29).
@@ -96,7 +101,6 @@ abstract final class Routes {
 
   /// PD-12: a teacher's own leave balance and requests.
   static const myLeave = '/settings/leave';
-  static const myHours = '/settings/hours';
 
   /// PD-39: the teacher's Boards tab, and one board full screen.
   static const boards = '/boards';
@@ -312,6 +316,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // PD-39: a board opens full screen, above the tab bar: the page needs the room.
       GoRoute(
+        path: Routes.newStaffGroup,
+        pageBuilder: (context, state) => _page(state, const NewStaffGroupScreen()),
+      ),
+      GoRoute(
+        path: '/staff-groups/:conversationId',
+        pageBuilder: (context, state) =>
+            _page(state, StaffGroupInfoScreen(conversationId: state.pathParameters['conversationId']!)),
+      ),
+      GoRoute(
         path: '${Routes.boards}/:boardId',
         pageBuilder: (context, state) => _page(state, BoardEditorScreen(boardId: state.pathParameters['boardId']!)),
       ),
@@ -373,10 +386,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.myLeave,
         pageBuilder: (context, state) => _page(state, const MyLeaveScreen()),
-      ),
-      GoRoute(
-        path: Routes.myHours,
-        pageBuilder: (context, state) => _page(state, const MyHoursScreen()),
       ),
       GoRoute(
         path: Routes.starred,
@@ -583,7 +592,7 @@ String? _redirect(Ref ref, String location) {
   if (location == Routes.myProfile && role != UserRole.parent) return Routes.chats;
   // PD-32: a feedback item is the parent's own; nobody else has one to open.
   if (location.startsWith('${Routes.feedbackPrefix}/') && role != UserRole.parent) return Routes.chats;
-  if ((location == Routes.teacherProfile || location == Routes.myLeave || location == Routes.myHours) && role != UserRole.teacher) {
+  if ((location == Routes.teacherProfile || location == Routes.myLeave) && role != UserRole.teacher) {
     return Routes.chats;
   }
 
@@ -609,6 +618,9 @@ class _RoleShell extends ConsumerWidget {
     // Live chat for as long as a signed-in shell is on screen: the list and
     // open threads follow the server without a pull-to-refresh.
     ref.watch(chatRealtimeProvider);
+    // Chat basics: the heartbeat that keeps this account "online", and the typing/recording state the chat list shows.
+    ref.watch(presenceChannelProvider);
+    ref.watch(chatActivityProvider.select((_) => null));
     // ... and comes back after the API restarts (PARENT-015).
     ref.watch(realtimeKeeperProvider);
 

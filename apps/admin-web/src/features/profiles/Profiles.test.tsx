@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { destinationsFor, entriesOf } from '@/app/navigation'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import type { FamilyBilling, ParentProfile, StudentProfile, TimelineInstalment } from './api'
+import { P } from './copy'
 import { chooseOption } from '@/test/select'
 
 /**
@@ -321,8 +322,11 @@ describe('the Parent Profile', () => {
     expect(screen.queryByRole('button', { name: 'Edit contact information' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit the note' })).not.toBeInTheDocument()
     expect(screen.queryByText('Choose a photo')).not.toBeInTheDocument()
-    // The photo and the edits also live in the file's menu: with none of them offered, there is no menu.
-    expect(screen.queryByRole('button', { name: 'More actions: Parent Alpha' })).not.toBeInTheDocument()
+    // The photo and the edits also live in the file's menu: with none of them offered, only the managers' birth and
+    // joining dates are left in it (owner 2026-12-17).
+    await userEvent.click(screen.getByRole('button', { name: 'More actions: Parent Alpha' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Birth and joining dates'])
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('tab', { name: 'Money' }))
     expect(await screen.findByRole('button', { name: 'Add instalments' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Record payment' }).length).toBeGreaterThan(0)
@@ -507,6 +511,30 @@ describe('the Student Profile', () => {
     expect(within(screen.getByRole('region', { name: 'Parents' })).getByRole('link', { name: 'Parent Alpha' })).toHaveAttribute('href', '/parents/p-1')
   })
 
+  it('pause from the student page: "Pause student" when none is running, "Return now" (and until when) when one is', async () => {
+    on('GET', /\/learners\/k-1\/profile$/, () => json(student()))
+    on('GET', /\/suspensions\?/, () => json({ suspensions: [] }))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause student' }))
+    expect(await screen.findByRole('dialog', { name: 'Pause student: Child One' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Return now' })).toBeNull()
+  })
+
+  it('a running pause shows until when and offers "Return now", which ends it', async () => {
+    on('GET', /\/learners\/k-1\/profile$/, () => json(student()))
+    on('GET', /\/suspensions\?/, () =>
+      json({ suspensions: [{ id: 'sp-1', learner: { id: 'k-1', name: 'Child One' }, kind: 'temporary', reason: 'travel', note: null, startsOn: '2026-12-10', returnOn: '2026-12-22', status: 'active', family: null, teacher: null, packageBalance: null }] }),
+    )
+    on('POST', /\/suspensions\/sp-1\/end$/, () => json({ id: 'sp-1' }))
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1' })
+    expect(await screen.findByText('Paused until 22 December')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause student' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Return now' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Return now: Child One' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Return now' }))
+    await waitFor(() => expect(calls('POST', /\/suspensions\/sp-1\/end$/)).toHaveLength(1))
+  })
+
   it('the masthead carries the lessons and the next lesson only when the server sends them; the tabs follow', async () => {
     on('GET', /\/learners\/k-1\/profile$/, () =>
       json(student({ schedule: [{ weekday: 1, start: '16:30', durationMinutes: 30, timezone: 'Africa/Cairo', nextStartsAt: '2027-01-18T14:30:00.000Z' }] })),
@@ -562,6 +590,94 @@ describe('the Student Profile', () => {
     expect(within(screen.getByRole('region', { name: 'Needs attention now' })).getByText('No teacher assigned yet')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Parents' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Family' })).not.toBeInTheDocument()
+  })
+
+  describe('join date and birth date', () => {
+    const enrollment = /\/learners\/k-1\/enrollment$/
+    const open = async (over: Partial<StudentProfile>, locale: 'en' | 'ar' = 'en') => {
+      on('GET', /\/learners\/k-1\/profile$/, () => json(student(over)))
+      renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1', locale })
+      await screen.findByRole('heading', { level: 1, name: 'Child One' })
+    }
+
+    it('shows both dates and labels in English', async () => {
+      await open({ joinedOn: '2024-09-01' })
+      const group = screen.getByRole('region', { name: 'Student' })
+      expect(within(group).getByText('Date of birth')).toBeInTheDocument()
+      expect(within(group).getByText('4 March 2017')).toBeInTheDocument()
+      expect(within(group).getByText('Joined Jawwid on')).toBeInTheDocument()
+      expect(within(group).getByText('1 September 2024')).toBeInTheDocument()
+      expect(within(group).queryByText(/No anniversary greeting/)).toBeNull()
+    })
+
+    it('shows both dates and labels in Arabic', async () => {
+      await open({ joinedOn: '2024-09-01' }, 'ar')
+      expect(screen.getByText('تاريخ الانضمام لجَوِّد')).toBeInTheDocument()
+      expect(screen.getByText('تاريخ الميلاد')).toBeInTheDocument()
+    })
+
+    it('says plainly when no join date was entered', async () => {
+      await open({ joinedOn: null })
+      expect(screen.getByText('No anniversary greeting is sent until this date is entered.')).toBeInTheDocument()
+    })
+
+    it('hides Edit dates unless the server allows it', async () => {
+      await open({ joinedOn: null, canEditDates: false })
+      expect(screen.queryByRole('button', { name: 'Edit dates' })).toBeNull()
+    })
+
+    it('a teacher sees no dates block at all', async () => {
+      await open({ birthDate: undefined, viewer: 'teacher' })
+      expect(screen.queryByText('Joined Jawwid on')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Edit dates' })).toBeNull()
+    })
+
+    it('saving sends only the changed field and refreshes the page', async () => {
+      await open({ joinedOn: null, canEditDates: true })
+      on('POST', enrollment, () => json({ ok: true }))
+      await userEvent.click(screen.getByRole('button', { name: 'Edit dates' }))
+      const dlg = screen.getByRole('dialog')
+      const before = calls('GET', /\/learners\/k-1\/profile$/).length
+      fireEvent.change(within(dlg).getByLabelText('Joined Jawwid on'), { target: { value: '2024-09-01' } })
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(calls('POST', enrollment)).toHaveLength(1))
+      expect(bodyOf(calls('POST', enrollment)[0])).toEqual({ joinedOn: '2024-09-01' })
+      await waitFor(() => expect(calls('GET', /\/learners\/k-1\/profile$/).length).toBeGreaterThan(before))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('clearing a date sends null', async () => {
+      await open({ joinedOn: '2024-09-01', canEditDates: true })
+      on('POST', enrollment, () => json({ ok: true }))
+      await userEvent.click(screen.getByRole('button', { name: 'Edit dates' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear: Joined Jawwid on' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(calls('POST', enrollment)).toHaveLength(1))
+      expect(bodyOf(calls('POST', enrollment)[0])).toEqual({ joinedOn: null })
+    })
+
+    it('refuses a joining day in the future without calling the server', async () => {
+      await open({ joinedOn: null, canEditDates: true })
+      await userEvent.click(screen.getByRole('button', { name: 'Edit dates' }))
+      fireEvent.change(screen.getByLabelText('Joined Jawwid on'), { target: { value: '2999-01-01' } })
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(await screen.findByText('The joining day cannot be in the future.')).toBeInTheDocument()
+      expect(calls('POST', enrollment)).toHaveLength(0)
+    })
+
+    it('shows the server error', async () => {
+      await open({ joinedOn: null, canEditDates: true })
+      on('POST', enrollment, () => json({ error: { code: 'COMM.VALIDATION', message: 'Joined day is before birth.' } }, 400))
+      await userEvent.click(screen.getByRole('button', { name: 'Edit dates' }))
+      fireEvent.change(screen.getByLabelText('Joined Jawwid on'), { target: { value: '2010-01-01' } })
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('never spells the academy "جويد" in the copy', () => {
+      expect(JSON.stringify(P)).not.toContain('جويد')
+    })
   })
 
   it('a student this viewer may not open is said plainly', async () => {

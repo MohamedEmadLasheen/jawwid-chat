@@ -60,6 +60,11 @@ async function http(subject: string, method: string, path: string, body?: unknow
 }
 
 const owner = () => m.superAdmin.subject;
+/** Owner, 2026-12-12: the apology -- the family's or the teacher's -- is raised by supervision only (the owner here). */
+async function askAndApprove(_subject: string, path: string, body: Record<string, unknown>) {
+  return http(owner(), 'POST', path, body);
+}
+
 const taught = () => {
   const ids = new Set(m.families.flatMap((f) => f.children.map((c) => c.teacherId)));
   return m.teachers.filter((t) => ids.has(t.id));
@@ -182,16 +187,16 @@ describe('the student side: each code files an absence, and other needs words', 
     const id = await mk(-40);
     expect((await http(teacher.subject, 'POST', `/lessons/${id}/absence`, { reasonCategory: 'emergency' })).status).toBe(400);
     const later = await mk(120);
-    expect((await http(teacher.subject, 'POST', `/lessons/${later}/teacher-apology`, { reason: 'x', reasonCategory: 'family' })).status).toBe(400);
+    expect((await http(owner(), 'POST', `/lessons/${later}/teacher-apology`, { reason: 'x', reasonCategory: 'family' })).status).toBe(400);
   });
 
   it('a family\'s apology before the start names a student reason too', async () => {
     const id = await mk(180);
-    expect((await http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: 'internet' })).status).toBe(201);
+    expect((await askAndApprove(parentSubject, `/lessons/${id}/apology`, { reasonCategory: 'internet' })).status).toBe(201);
     expect((await outcomeRow(id)).excuseCategory).toBe('internet');
     const own = await mk(240);
-    expect((await http(parentSubject, 'POST', `/lessons/${own}/apology`, { reasonCategory: 'other' })).status).toBe(400);
-    expect((await http(parentSubject, 'POST', `/lessons/${own}/apology`, { reasonCategory: 'other', reason: 'a visit' })).status).toBe(201);
+    expect((await http(owner(), 'POST', `/lessons/${own}/apology`, { reasonCategory: 'other' })).status).toBe(400);
+    expect((await askAndApprove(parentSubject, `/lessons/${own}/apology`, { reasonCategory: 'other', reason: 'a visit' })).status).toBe(201);
   });
 });
 
@@ -199,7 +204,7 @@ describe('the teacher side: each code, on an apology and on a recorded absence',
   for (const code of TEACHER) {
     it(`a teacher apology under "${code}"`, async () => {
       const id = await mk(200);
-      const r = await http(teacher.subject, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'cannot teach', reasonCategory: code });
+      const r = await askAndApprove(teacher.subject, `/lessons/${id}/teacher-apology`, { reason: 'cannot teach', reasonCategory: code });
       expect(r.status).toBe(201);
       expect(await outcomeRow(id)).toMatchObject({ outcome: 'teacher_apology', excuseCategory: code });
     });

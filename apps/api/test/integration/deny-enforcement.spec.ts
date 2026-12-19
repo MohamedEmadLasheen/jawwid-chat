@@ -225,23 +225,21 @@ describe('1. enforcement ON: a deny overrides every grant, at every layer', () =
     expect((await as(tsup, 'GET', '/materials/admin/items')).status).toBe(200);
   });
 
-  it('lesson audio and certificates: a denied key closes the routes that need it, and only those', async () => {
+  it('lesson audio and certificates: a denied key is gone for the database, and only that key', async () => {
+    // The Lesson audio review routes were removed (2026-12); the keys stay, so a deny still lands in the database.
     const dReview = await deny(sa, S1, 'lesson_audio.review');
     expect(dReview.status).toBe(201);
-    // The page stays open through the key that is not denied (view), but the account no longer reviews.
-    const access = await as(S1.subject, 'GET', '/lesson-audio/access');
-    expect(access.status).toBe(200);
-    expect(access.json).toMatchObject({ review: false });
+    expect(await holds(S1, 'lesson_audio.review')).toBe(false);
     const dView = await deny(sa, S1, 'lesson_audio.view');
     expect(dView.status).toBe(201);
-    expect(denied(await as(S1.subject, 'GET', '/lesson-audio/access'))).toEqual({ status: 403, code: CommErrorCode.PERMISSION_DENIED });
+    expect(await holds(S1, 'lesson_audio.view')).toBe(false);
     // Certificates: design is denied; the designer's view-only routes still open, the design key is gone for every SQL rule (certificate triggers, task assignment).
     const dDesign = await deny(sa, S1, 'certificates.design');
     expect(dDesign.status).toBe(201);
     expect(await holds(S1, 'certificates.design')).toBe(false);
     expect((await as(S1.subject, 'GET', '/certificates/access')).status).toBe(200);
     for (const d of [dReview, dView, dDesign]) expect((await lift(sa, S1, d.json.id)).status).toBe(200);
-    expect((await as(S1.subject, 'GET', '/lesson-audio/access')).json).toMatchObject({ review: true });
+    expect(await holds(S1, 'lesson_audio.review')).toBe(true);
     expect(await holds(S1, 'certificates.design')).toBe(true);
   });
 });

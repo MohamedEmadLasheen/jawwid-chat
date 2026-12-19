@@ -66,10 +66,6 @@ async function department(kind: string, staffId: string) {
 
 /** teacher_c works every day, all day. */
 async function openAllWeek() {
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 
 /** A trial already in the past, written as the service would have booked it. */
@@ -135,30 +131,30 @@ describe('1. prospects', () => {
 
 describe('2. booking', () => {
   it('offers only the teacher\'s free times, books one, and that time is then taken', async () => {
-    // No working hours: nothing to offer, nothing to book.
-    expect((await trials.slots(salesId, s.teacherId)).slots).toEqual([]);
-    await openAllWeek();
+    // No working hours at all, and that decides nothing: the teacher's whole day is open.
+    expect((await trials.slots(salesId, s.teacherId)).slots.length).toBeGreaterThan(0);
     const { slots } = await trials.slots(salesId, s.teacherId, '30');
     expect(slots.length).toBeGreaterThan(0);
     const at = slots[5];
 
-    // A time that is not offered is refused, not squeezed in.
+    // The grid is only the picker's convenience: a start between two grid times is just as bookable (and cancelled here).
     const offGrid = new Date(new Date(at).getTime() + 7 * MIN).toISOString();
-    expect(await code(trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: offGrid }))).toBe(CommErrorCode.LESSON_STATE);
+    const odd = await trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: offGrid });
+    await trials.cancel(salesId, odd.id, { reason: 'test' });
 
     const t = await trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: at });
     expect(t).toMatchObject({ teacher: { id: s.teacherId }, prospect: { displayName: 'prospect_q' }, durationMinutes: 30, attendance: 'upcoming', outcome: 'upcoming' });
     expect((await trials.slots(salesId, s.teacherId, '30')).slots).not.toContain(at);
 
-    // The trial holds the teacher's time against a student's lesson too.
-    expect(await code(lessons.schedule(tsupId, {
-      learnerId: s.learnerId, startsAt: at, endsAt: new Date(new Date(at).getTime() + 30 * MIN).toISOString(),
-    }))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
+    // Since 2026-12-17 a trial does not hold the teacher's time against anything: the same time takes another trial.
+    const sameTime = (await trials.createProspect(salesId, { displayName: 'prospect_same_time' })).id;
+    expect(await trials.book(tsupId, { prospectId: sameTime, teacherId: s.teacherId, startsAt: at })).toMatchObject({ teacherBusy: true });
 
     // The Teachers department may book; a teacher may not; an unknown prospect is unknown.
     expect(await code(trials.book(s.teacherId, { prospectId, teacherId: s.teacherId, startsAt: slots[9] }))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(trials.book(salesId, { prospectId: randomUUID(), teacherId: s.teacherId, startsAt: slots[9] }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
-    await trials.book(tsupId, { prospectId, teacherId: s.teacherId, startsAt: slots[9] });
+    const another = (await trials.createProspect(salesId, { displayName: 'prospect_t' })).id;
+    await trials.book(tsupId, { prospectId: another, teacherId: s.teacherId, startsAt: slots[9] });
   });
 
   it('PD-45: a booking may carry the family\'s location; it is kept beside the prospect and read back only by Sales, to pre-fill the form', async () => {
@@ -192,12 +188,16 @@ describe('2. booking', () => {
     expect(await code(trials.subscriptionPrefill(s.teacherId, t.id))).toBe(CommErrorCode.LESSON_DENIED);
 
     // Re-booking the SAME prospect with a location overwrites the one it had (by anyone who may book) ...
-    await trials.book(tsupId, { prospectId, teacherId: s.teacherId, startsAt: slots[7], location: { countryCode: 'AE' } });
+    // (A prospect with a trial still waiting is not booked again -- the first is cancelled before each re-booking.)
+    await trials.cancel(salesId, t.id, { reason: 'rebooked' });
+    const second = await trials.book(tsupId, { prospectId, teacherId: s.teacherId, startsAt: slots[7], location: { countryCode: 'AE' } });
     expect((await trials.subscriptionPrefill(salesId, t.id)).location).toMatchObject({ country: { code: 'AE' }, subdivision: null });
-    await trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: slots[9], location: { countryCode: 'SA', subdivisionCode: 'SA-01' } });
+    await trials.cancel(salesId, second.id, { reason: 'rebooked' });
+    const third = await trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: slots[9], location: { countryCode: 'SA', subdivisionCode: 'SA-01' } });
     expect((await trials.subscriptionPrefill(salesId, t.id)).location).toMatchObject({ country: { code: 'SA' }, subdivision: { code: 'SA-01' } });
     expect(await g.prisma.trialProspectLocation.count({ where: { prospectId } })).toBe(1);
     // ... and one without a location leaves it.
+    await trials.cancel(salesId, third.id, { reason: 'rebooked' });
     await trials.book(salesId, { prospectId, teacherId: s.teacherId, startsAt: slots[11] });
     expect((await trials.subscriptionPrefill(salesId, t.id)).location).toMatchObject({ country: { code: 'SA' } });
 
@@ -377,12 +377,12 @@ describe('6. statistics', () => {
   });
 
   it('access tells the Admin Web who is Sales and who is Operations', async () => {
-    // PD-38: `calendar` -- the schedule is the Teachers department's and Operations', not Sales'.
+    // `calendar` -- every staff member opens the whole calendar (2026-12-15); a teacher does not.
     // PD-26 amendment: `supervisionPage` -- the Teacher Supervision page, for both of them too.
-    expect(await stats.access(salesId)).toEqual({ lessonManager: false, sales: true, operations: false, calendar: false, supervisionPage: false });
-    expect(await stats.access(s.ownerId)).toEqual({ lessonManager: false, sales: false, operations: true, calendar: true, supervisionPage: true });
-    expect(await stats.access(tsupId)).toEqual({ lessonManager: true, sales: false, operations: false, calendar: true, supervisionPage: true });
-    expect(await stats.access(s.teacherId)).toEqual({ lessonManager: false, sales: false, operations: false, calendar: false, supervisionPage: false });
+    expect(await stats.access(salesId)).toEqual({ lessonManager: false, sales: true, operations: false, calendar: true, supervisionPage: false, teacherFiles: true });
+    expect(await stats.access(s.ownerId)).toEqual({ lessonManager: false, sales: false, operations: true, calendar: true, supervisionPage: true, teacherFiles: true });
+    expect(await stats.access(tsupId)).toEqual({ lessonManager: true, sales: false, operations: false, calendar: true, supervisionPage: true, teacherFiles: true });
+    expect(await stats.access(s.teacherId)).toEqual({ lessonManager: false, sales: false, operations: false, calendar: false, supervisionPage: false, teacherFiles: false });
   });
 });
 

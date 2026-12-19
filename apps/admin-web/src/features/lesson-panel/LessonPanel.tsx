@@ -10,6 +10,7 @@ import { P, usePanelCopy } from './copy'
 import { reasonWords } from './reasons'
 import { LessonActionDialog } from './LessonActionDialog'
 import { PauseDialog } from './PauseDialog'
+import { LengthDialog, UndoLengthDialog } from './LengthDialog'
 import { useQueryClient } from '@tanstack/react-query'
 import './panel.css'
 
@@ -36,6 +37,7 @@ export function LessonPanel({ conversationId, readOnly = false }: { conversation
   })
   const [acting, setActing] = useState<{ child: PanelChild; lesson: PanelLesson; action: CountingAction } | null>(null)
   const [pausing, setPausing] = useState<PanelChild | null>(null)
+  const [lengthing, setLengthing] = useState<{ child: PanelChild; lesson: PanelLesson; undo: boolean } | null>(null)
 
   // Not for this reader: nothing on screen, not even a heading.
   if (q.error instanceof ApiError && (q.error.isForbidden || q.error.isNotFound)) return null
@@ -67,6 +69,7 @@ export function LessonPanel({ conversationId, readOnly = false }: { conversation
               canAct={!readOnly && q.data?.canAct === true}
               onPause={() => setPausing(child)}
               onAct={(lesson, action) => setActing({ child, lesson, action })}
+              onLength={(lesson, undo) => setLengthing({ child, lesson, undo })}
             />
           ))}
         </>
@@ -79,6 +82,11 @@ export function LessonPanel({ conversationId, readOnly = false }: { conversation
           onClose={() => setPausing(null)}
         />
       )}
+      {lengthing && (lengthing.undo ? (
+        <UndoLengthDialog conversationId={conversationId} learnerName={lengthing.child.learner.name} lesson={lengthing.lesson} onClose={() => setLengthing(null)} />
+      ) : (
+        <LengthDialog conversationId={conversationId} learnerName={lengthing.child.learner.name} lesson={lengthing.lesson} onClose={() => setLengthing(null)} />
+      ))}
       {acting && (
         <LessonActionDialog
           conversationId={conversationId}
@@ -102,13 +110,14 @@ function dayOf(iso: string, locale: string): string {
 }
 
 function ChildPanel({
-  child, conversationId, canAct, onPause, onAct,
+  child, conversationId, canAct, onPause, onAct, onLength,
 }: {
   child: PanelChild
   conversationId: string
   canAct: boolean
   onPause: () => void
   onAct: (lesson: PanelLesson, action: CountingAction) => void
+  onLength: (lesson: PanelLesson, undo: boolean) => void
 }) {
   const { tx, locale, number } = usePanelCopy()
   const qc = useQueryClient()
@@ -189,7 +198,7 @@ function ChildPanel({
       ) : (
         <ul className="lp-lessons" aria-label={tx(P.lessons)}>
           {child.lessons.map((l) => (
-            <LessonRow key={l.id} lesson={l} onAct={canAct ? onAct : undefined} />
+            <LessonRow key={l.id} lesson={l} onAct={canAct ? onAct : undefined} onLength={canAct ? onLength : undefined} />
           ))}
         </ul>
       )}
@@ -197,7 +206,9 @@ function ChildPanel({
   )
 }
 
-function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct?: (lesson: PanelLesson, action: CountingAction) => void }) {
+function LessonRow({
+  lesson: l, onAct, onLength,
+}: { lesson: PanelLesson; onAct?: (lesson: PanelLesson, action: CountingAction) => void; onLength?: (lesson: PanelLesson, undo: boolean) => void }) {
   const { tx, locale, number } = usePanelCopy()
   const reason = reasonWords(l.reason, locale)
   const decided = l.decision
@@ -214,6 +225,17 @@ function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct?: (lesson:
         </span>
         <Badge tone={TONE[l.state]} dot>{tx(P.state[l.state])}</Badge>
       </div>
+      {l.lengthMarker && (
+        <div className="lp-length-marker" data-testid="length-marker">
+          <Badge tone="info">{locale === 'ar' ? l.lengthMarker.labelAr : l.lengthMarker.labelEn}</Badge>
+          {l.lengthChange?.mergedLesson && (
+            <span className="ts-muted"> · {tx(P.lengthMergedAway, { when: whenOf(l.lengthChange.mergedLesson.startsAt, locale) })}</span>
+          )}
+        </div>
+      )}
+      {l.movedFromStartsAt && (
+        <div className="lp-moved" data-testid="moved-from">{tx(P.movedFrom, { when: whenOf(l.movedFromStartsAt, locale) })}</div>
+      )}
       {l.absenceBasis && <div className="lp-basis">{tx(P.basis[l.absenceBasis])}</div>}
       {reason && (
         <div className="lp-reason">
@@ -233,8 +255,14 @@ function LessonRow({ lesson: l, onAct }: { lesson: PanelLesson; onAct?: (lesson:
           {decided.reason && <> · <span dir="auto">{reasonWords(decided.reason, locale)}</span></>}
         </div>
       )}
-      {actions.some(([, on]) => on) && (
+      {(actions.some(([, on]) => on) || (onLength && (l.acts.changeLength || l.acts.undoLength))) && (
         <div className="lp-actions">
+          {onLength && l.acts.changeLength && (
+            <button type="button" className="btn btn--sm" data-testid="length-open" onClick={() => onLength(l, false)}>{tx(P.lengthButton)}</button>
+          )}
+          {onLength && l.acts.undoLength && (
+            <button type="button" className="btn btn--sm" data-testid="length-undo" onClick={() => onLength(l, true)}>{tx(P.lengthUndo)}</button>
+          )}
           {actions.filter(([, on]) => on).map(([action]) => (
             <button key={action} type="button" className="btn btn--sm" onClick={() => onAct?.(l, action)}>
               {tx(action === 'count' ? P.count : action === 'not_count' ? P.notCount : P.rewrite)}

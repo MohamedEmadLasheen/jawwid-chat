@@ -1,7 +1,7 @@
 import { assertSafeObjectKey } from '../communication/attachments/object-key';
 
 /**
- * Profile photos: one key shape for every kind of person and for children.
+ * Profile photos: one key shape for every kind of person, for children and for a group's own photo.
  *
  * `avatars/<kind>/<id of the row that holds it>/<uuid>` -- the shape the CHECK
  * constraints of 20261014130000_chat_avatar_key_format.sql enforce on every
@@ -10,9 +10,9 @@ import { assertSafeObjectKey } from '../communication/attachments/object-key';
  * one of them must not be claimable as somebody else's photo, and
  * `avatars/contact/<idA><suffix>` must not pass for idA.
  */
-export type AvatarKind = 'staff' | 'contact' | 'teacher' | 'learner';
+export type AvatarKind = 'staff' | 'contact' | 'teacher' | 'learner' | 'conversation';
 
-export const AVATAR_KINDS: ReadonlySet<string> = new Set<AvatarKind>(['staff', 'contact', 'teacher', 'learner']);
+export const AVATAR_KINDS: ReadonlySet<string> = new Set<AvatarKind>(['staff', 'contact', 'teacher', 'learner', 'conversation']);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

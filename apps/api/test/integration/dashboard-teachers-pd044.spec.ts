@@ -283,15 +283,17 @@ describe('GET /dashboard/teachers -- leave, absences, lateness, feedback, certif
 
   it('an Operations supervisor (Q6): her teachers, and of the shared teacher only her own families\' child-level rows', async () => {
     const t = await all(s.ownerId);
-    // leave and absences are teacher-level: teacher_c's count whole, teacher_e's not at all.
+    // Owner 2026-12-17: Operations also counts every teacher's open absences and lateness (it records and excuses them):
+    // absences 2 and lateness 2 for each Operations account; leave and feedback keep their scope.
+    // (was: leave and absences are teacher-level: teacher_c's count whole, teacher_e's not at all.)
     // lateness and feedback are about one child: learner_l's count, learner_n's (family_y) do not.
-    expect(SUPERVISION_KEYS.map((k) => tileOf(t, k)?.count)).toEqual([2, 1, 1, 1, 1]);
+    expect(SUPERVISION_KEYS.map((k) => tileOf(t, k)?.count)).toEqual([2, 2, 2, 1, 1]);
     // admin_b supervises family_y: teacher_c through learner_n, so its child-level rows are family_y's.
     const b = await all(s.otherAdminId);
-    expect(SUPERVISION_KEYS.map((k) => tileOf(b, k)?.count)).toEqual([2, 1, 1, 1, 0]);
+    expect(SUPERVISION_KEYS.map((k) => tileOf(b, k)?.count)).toEqual([2, 2, 2, 1, 0]);
     // The Operations manager: the whole department's families.
     const m = await all(s.managerId);
-    expect(SUPERVISION_KEYS.map((k) => tileOf(m, k)?.count)).toEqual([2, 1, 2, 2, 1]);
+    expect(SUPERVISION_KEYS.map((k) => tileOf(m, k)?.count)).toEqual([2, 2, 2, 2, 1]);
   });
 
   it('leaves out what the caller cannot open, and refuses anyone who is not staff', async () => {

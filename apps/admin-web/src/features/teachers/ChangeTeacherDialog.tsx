@@ -8,7 +8,7 @@ import { QueryBoundary } from '@/shared/components/States'
 import { LockedNotice, WeeklySlotPicker, weeklyKey, type WeeklyOption } from '@/shared/components/SlotPicker'
 import type { Pair } from './copy'
 import { opsApi, opsKeys, type TeacherCandidate, type TransferPreview, type TransferReason } from './opsApi'
-import { O, TRANSFER_REASON, arrow, describeOpsError, fill, formatDay, noTimesText } from './opsCopy'
+import { O, TRANSFER_REASON, arrow, describeOpsError, fill, formatDay, leaveList, noTimesText } from './opsCopy'
 import { useOp, useScheduleOptions, useTeacherCandidates } from './opsHooks'
 import { weeklyLabel } from './WeeklyChangeDialog'
 import { readinessNote } from '@/features/teacher-files/readiness'
@@ -38,7 +38,8 @@ const isolate = (name: string) => `\u2068${name}\u2069`
 
 /** Why a teacher cannot be picked, or null. */
 function unavailable(t: TeacherCandidate, tx: (p: Pair) => string, locale: 'ar' | 'en'): string | null {
-  if (t.away) return fill(tx(t.away.kind === 'leave' ? O.onLeaveUntil : O.suspendedUntil), { date: formatDay(t.away.until, locale) })
+  // Leave is a note (`leaveNote`), never a reason to refuse; a suspension still is.
+  if (t.away?.kind === 'suspended') return fill(tx(O.suspendedUntil), { date: formatDay(t.away.until, locale) })
   if (!t.isActive) return tx(O.inactiveTeacher)
   return null
 }
@@ -164,6 +165,7 @@ export function ChangeTeacherDialog({
               const why = current ? tx(O.isCurrent) : unavailable(t, tx, locale)
               // PD-43: said beside the name; the teacher stays pickable.
               const note = why ? null : readinessNote(t.readiness, locale)
+              const leave = !why && t.away?.kind === 'leave' ? fill(tx(O.onLeaveUntil), { date: formatDay(t.away.until, locale) }) : !why && (t.leaveDates?.length ?? 0) > 0 ? fill(tx(O.leaveOnDates), { dates: leaveList(t.leaveDates!, locale) }) : null
               return (
                 <label key={t.id} className={`ts-teacher${why ? ' ts-teacher--off' : ''}`}>
                   <input
@@ -177,6 +179,7 @@ export function ChangeTeacherDialog({
                   <span dir="auto">{t.name}</span>
                   {why && <span className="ts-teacher__why">· {why}</span>}
                   {note && <span className="ts-teacher__why">· {note}</span>}
+                  {leave && <span className="ts-teacher__why">· {leave}</span>}
                 </label>
               )
             })}
@@ -189,6 +192,11 @@ export function ChangeTeacherDialog({
           {p && (
             <>
               {p.locked && <LockedNotice />}
+              {(p.toTeacher.leaveDates?.length ?? 0) > 0 && (
+                <p className="ts-muted" role="status" data-testid="leave-note">
+                  {fill(tx(O.leaveOnDatesNote), { dates: leaveList(p.toTeacher.leaveDates!, locale) })}
+                </p>
+              )}
               {target.kind === 'group' && groupTeachers.length > 1 && (
                 <fieldset className="ts-fieldset">
                   <legend className="field__label">{tx(O.whichReplaced)}</legend>

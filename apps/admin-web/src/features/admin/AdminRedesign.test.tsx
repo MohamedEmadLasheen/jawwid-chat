@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -104,11 +104,11 @@ describe('Dashboard', () => {
     // The least recent of the two waiting conversations is 40 days old.
     expect(waiting).toHaveTextContent('Oldest activity 40 days ago')
 
-    expect(screen.getByRole('link', { name: /Families/ })).toHaveAttribute('href', '/admin/users?kind=contact')
-    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/users')
+    expect(screen.getByRole('link', { name: /Families/ })).toHaveAttribute('href', '/accounts/directory?kind=contact')
+    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/accounts/directory')
     expect(screen.getByRole('link', { name: /^Waiting on us\s*2$/ })).toHaveAttribute(
       'href',
-      '/admin/conversations?state=waiting_on_jawwid',
+      '/chat?view=waiting',
     )
   })
 
@@ -132,63 +132,6 @@ describe('Dashboard', () => {
     expect(await screen.findByText(/Couldn’t refresh\. Showing figures from/)).toBeInTheDocument()
     // The figures stay visible, labelled as old -- not replaced, not presented as current.
     expect(screen.getByText('42')).toBeInTheDocument()
-  })
-})
-
-describe('Conversations', () => {
-  it('groups the list by day and can sort oldest first, keeping the order in the URL', async () => {
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    await screen.findByText('Alpha')
-    // A work queue: what waits on us leads under its own heading, the longest wait first; the rest follows by day.
-    expect(screen.getByRole('heading', { level: 2, name: /^Waiting on us\s*2$/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeInTheDocument()
-
-    const names = () => [...document.querySelectorAll('.conv-row__name')].map((n) => n.textContent)
-    expect(names()).toEqual(['Bravo', 'Charlie', 'Alpha'])
-    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Sort' }), 'oldest')
-    expect(names()).toEqual(['Bravo', 'Charlie', 'Alpha'])
-    // A chosen order is by day only: the older days are headed again.
-    expect(screen.getByRole('heading', { level: 2, name: 'Older' })).toBeInTheDocument()
-    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Sort' }), 'name')
-    expect(names()).toEqual(['Alpha', 'Bravo', 'Charlie'])
-    // Name order has no day sections.
-    expect(screen.queryByRole('heading', { level: 2, name: 'Today' })).not.toBeInTheDocument()
-  })
-
-  it('lets the list be resized from the keyboard, within limits, on a wide screen', async () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({
-      matches: /min-width: (1024|1280)px/.test(q),
-      media: q,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }))
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    const splitter = await screen.findByRole('separator', { name: 'Resize conversation list' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '360')
-    fireEvent.keyDown(splitter, { key: 'ArrowRight' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '376')
-    fireEvent.keyDown(splitter, { key: 'End' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '520')
-    fireEvent.keyDown(splitter, { key: 'Enter' })
-    expect(splitter).toHaveAttribute('aria-valuenow', '360')
-    expect(localStorage.getItem('jawwid.admin.listWidth')).toBe('360')
-  })
-
-  it('shows the read-only bar where a composer would be, with a link to reply in Chat', async () => {
-    const id = CONVERSATIONS.conversations[0]!.id
-    vi.stubGlobal(
-      'fetch',
-      routeFetch({
-        '/admin/conversations': CONVERSATIONS,
-        [`/admin/conversations/${id}/messages`]: { messages: [] },
-      }),
-    )
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${id}` })
-    expect(await screen.findByText('This view is read-only.')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Reply in Chat' })).toHaveAttribute('href', `/chat/${id}`)
   })
 })
 
@@ -286,25 +229,28 @@ describe('Users summary and sort', () => {
   })
 })
 
-describe('Section placeholders', () => {
+describe('Section placeholders (flag on: the unfinished pages are shown)', () => {
+  beforeEach(() => vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true'))
+  afterEach(() => vi.unstubAllEnvs())
   it('points to the sections in the same group that work today, and to nothing else', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
-    // Notifications is unbuilt; its group (Communication) has three built sections.
-    // (Teams was the example here until PD-8 built it as Organization; PD-13
-    // built Calls.)
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/notifications' })
+    // WhatsApp is unbuilt; its group (Communication) has four built sections.
+    // (Teams, then Notifications were the examples here until they were built.)
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/whatsapp' })
     await screen.findByTestId('development-placeholder')
 
     const aside = screen.getByRole('complementary', { name: 'Available now in this group' })
     const links = within(aside).getAllByRole('link')
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/admin/conversations', '/admin/stories', '/admin/calls'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/admin/conversations', '/admin/stories', '/admin/notifications', '/admin/calls'])
     expect(within(screen.getByTestId('development-placeholder')).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('shows no "available now" list in a group where nothing is built yet', async () => {
+  it('lists only Accounts settings as available in Administration, where everything else is unbuilt', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
+    // Administration had nothing built (and so no list) until Accounts settings was.
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/audit' })
     await screen.findByTestId('development-placeholder')
-    expect(screen.queryByRole('complementary', { name: 'Available now in this group' })).not.toBeInTheDocument()
+    const aside = screen.getByRole('complementary', { name: 'Available now in this group' })
+    expect(within(aside).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/admin/settings'])
   })
 })

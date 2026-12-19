@@ -5,6 +5,7 @@ import '../../../app/providers.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/conversation.dart';
+import '../../staff_groups/application/staff_groups_providers.dart';
 import '../domain/conversation_list.dart';
 
 /// The chat list, sectioned for the signed-in role.
@@ -75,7 +76,10 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
     final repository = ref.read(conversationRepositoryProvider);
 
     try {
-      final loaded = await repository.list(includeArchived: _includeArchived);
+      final all = await repository.list(includeArchived: _includeArchived);
+      // Flag off (or unknown): staff groups are not listed at all. The flag is read once per load and fails closed.
+      final staffGroups = all.any((c) => c.isStaffGroup) && await ref.read(staffGroupsEnabledProvider.future);
+      final loaded = staffGroups ? all : [for (final c in all) if (!c.isStaffGroup) c];
 
       // Reconcile against reads this controller reported while it had nothing
       // loaded to apply them to.
@@ -244,6 +248,26 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
 
 final conversationsControllerProvider = AsyncNotifierProvider<
     ConversationsController, List<ConversationSection>>(ConversationsController.new);
+
+/// Whether a call's WORDING says "Group call" (owner, 2026-12-12: a one-to-one call is never labelled one).
+///
+/// The server types a call `group` whenever the conversation seats more than two people -- a family chat with a
+/// covering supervisor in it, say -- which is a fact about seats, not about what the person is doing: she is in a chat
+/// with one other person. So the label follows the conversation's own kind ([ConversationKind.isGroupCall]) when the
+/// conversation is in the loaded list, and the server's type only when it is not (a cold start before the list loads).
+/// Wording only; the call's mechanics keep the server's type.
+final callWordingIsGroupProvider = Provider.family<bool, ({String? conversationId, bool serverIsGroup})>((ref, call) {
+  final id = call.conversationId;
+  if (id == null || id.isEmpty) return call.serverIsGroup;
+  final sections = ref.watch(conversationsControllerProvider).value;
+  if (sections == null) return call.serverIsGroup;
+  for (final section in sections) {
+    for (final c in section.conversations) {
+      if (c.id == id) return c.kind.isGroupCall;
+    }
+  }
+  return call.serverIsGroup;
+});
 
 /// Total unread across everything, for the tab badge.
 final totalUnreadProvider = Provider<int>((ref) {

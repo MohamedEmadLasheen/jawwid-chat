@@ -169,10 +169,6 @@ async function signedInTeacher(label: string) {
 
 /** A trial booked with the teacher (Sales books it), so the teacher has an open lesson and no student. */
 async function bookTrial(teacherId: string) {
-  await app.get(SchedulingService).setAvailability(m.teachersManager.id, teacherId, {
-    timezone: 'Africa/Cairo',
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
   const trials = app.get(TrialService);
   const prospect = await trials.createProspect(m.salesManager.id, { displayName: 'prospect_off', level: 'beginner' });
   const { slots } = await trials.slots(m.salesManager.id, teacherId, '30');
@@ -273,8 +269,10 @@ describe('2. never a raw audit value', () => {
 describe('3. who may read it', () => {
   it('as the Teacher File: outside the Teachers department 403; every team member reads any teacher\'s history', async () => {
     const id = (await add(m.teachersManager.subject, { email: email('h'), supervisorId: m.teacherSupervisors[0]!.id })).json.teacher.id as string;
-    const ops = await history(m.supervisors[0]!.subject, id);
-    expect([ops.status, ops.code]).toEqual([403, 'COMM.TEACHER_FILE_DENIED']);
+    // Owner 2026-12-17: Operations reads it like the file (no pay in it); a plain teacher still does not.
+    expect((await history(m.supervisors[0]!.subject, id)).status).toBe(200);
+    const plain = await history(m.teachers[0]!.subject, id);
+    expect([plain.status, plain.code]).toEqual([403, 'COMM.TEACHER_FILE_DENIED']);
     expect((await history(m.teacherSupervisors[0]!.subject, id)).status).toBe(200);
     expect((await history(m.teacherSupervisors[1]!.subject, id)).status).toBe(200);
     expect((await history(m.superAdmin.subject, id)).status).toBe(200);

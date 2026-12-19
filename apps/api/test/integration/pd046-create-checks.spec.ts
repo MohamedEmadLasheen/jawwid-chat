@@ -19,6 +19,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(180_000);
 
@@ -73,10 +74,6 @@ beforeEach(async () => {
      values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsupId, dept,
   );
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }, TRUNCATING_HOOK_MS);
 
 describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
@@ -89,21 +86,24 @@ describe('TEACHER-API-002 / CHATSCHED-005: a lesson added by hand', () => {
     expect(await lessonsOf(s.learnerId)).toEqual([]);
   });
 
-  it('is refused on a day off of the teacher, one-off or make-up, and fine the day after', async () => {
+  it('a teacher\'s day off closes nothing (owner, 2026-12-12): a one-off and a make-up are accepted on it', async () => {
     const off = await cairoDay(5);
     await scheduling.addDayOff(tsupId, s.teacherId, { date: off.date, reason: 'leave' });
     const body = (startsAt: Date) => ({
       learnerId: s.learnerId, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 30 * MIN).toISOString(),
     });
-    expect((await refusal(lessons.schedule(tsupId, body(off.tenAm)))).message).toBe("that is one of the teacher's days off; agree on another day");
-
-    const ok = await lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + DAY)));
-    expect(new Date(ok.startsAt).getTime()).toBe(off.tenAm.getTime() + DAY);
-    // A make-up for it, booked by hand on the day off, is refused the same way.
-    await lessons.teacherApology(s.teacherId, ok.id, { reason: 'medical appointment' });
-    const makeup = await refusal(lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: ok.id }));
-    expect(makeup.message).toBe("that is one of the teacher's days off; agree on another day");
-    expect(await lessonsOf(s.learnerId)).toHaveLength(1);
+    const onTheDay = await lessons.schedule(tsupId, body(off.tenAm));
+    expect(new Date(onTheDay.startsAt).getTime()).toBe(off.tenAm.getTime());
+    // A make-up for it, booked by hand on the day off, is accepted too -- only a clash with another lesson refuses.
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, onTheDay.id, { reason: 'medical appointment' });
+    const makeup = await lessons.schedule(tsupId, { ...body(new Date(off.tenAm.getTime() + 2 * 60 * MIN)), makeupFor: onTheDay.id });
+    expect(new Date(makeup.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN);
+    expect(makeup).toMatchObject({ teacherBusy: false, teacherBusyNote: null });
+    // Owner, 2026-12-17: only two REGULAR lessons clash. A regular lesson over the make-up is saved too (a one-off at the
+    // make-up's time: the teacher has another lesson then, which a make-up never refuses and never is refused by).
+    const over = await lessons.schedule(tsupId, body(new Date(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN)));
+    expect(new Date(over.startsAt).getTime()).toBe(off.tenAm.getTime() + 2 * 60 * MIN + 10 * MIN);
+    expect(await lessonsOf(s.learnerId)).toHaveLength(3);
   });
 });
 
@@ -148,7 +148,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
     const lesson = await lessons.schedule(tsupId, {
       learnerId: s.learnerId, startsAt: tenAm.toISOString(), endsAt: new Date(tenAm.getTime() + 30 * MIN).toISOString(),
     });
-    const offer = await scheduling.moveSlots(s.teacherId, lesson.id);
+    const offer = await scheduling.moveSlots(tsupId, lesson.id);
     const times = offer.slots.map((x) => new Date(x).getTime());
     const horizon = Number(await g.config.get('lesson.makeup_horizon_days'));
     // Around its own date, the horizon either side -- not now .. now + horizon.
@@ -158,7 +158,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
 
     const dayAfter = tenAm.getTime() + DAY;
     expect(times).toContain(dayAfter);
-    const moved = await scheduling.moveLesson(s.teacherId, lesson.id, { startsAt: new Date(dayAfter).toISOString() });
+    const moved = await scheduling.moveLesson(tsupId, lesson.id, { startsAt: new Date(dayAfter).toISOString() });
     expect(new Date(moved.startsAt).getTime()).toBe(dayAfter);
   });
 
@@ -167,7 +167,7 @@ describe('CHATSCHED-011: a move is offered times around the lesson itself', () =
     const lesson = await lessons.schedule(tsupId, {
       learnerId: s.learnerId, startsAt: tenAm.toISOString(), endsAt: new Date(tenAm.getTime() + 30 * MIN).toISOString(),
     });
-    const times = (await scheduling.moveSlots(s.teacherId, lesson.id)).slots.map((x) => new Date(x).getTime());
+    const times = (await scheduling.moveSlots(tsupId, lesson.id)).slots.map((x) => new Date(x).getTime());
     const lead = Number(await g.config.get('lesson.booking_lead_minutes'));
     expect(Math.min(...times)).toBeGreaterThanOrEqual(Date.now() + lead * MIN - MIN);
     expect(Math.min(...times)).toBeLessThan(tenAm.getTime());

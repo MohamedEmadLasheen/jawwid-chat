@@ -75,6 +75,21 @@ const ACTION: Record<string, Pair> = {
   'task.commented': { en: 'Commented on a task', ar: 'علّق على مهمة' },
   'task.due_changed': { en: 'Changed a task\'s due date', ar: 'غيّر موعد مهمة' },
   'task.priority_changed': { en: 'Changed a task\'s level', ar: 'غيّر مستوى مهمة' },
+  // Announcements and stories sent to families (the audit keys, in words).
+  'announcement.sent': { en: 'Sent an announcement', ar: 'أرسل إعلانًا' },
+  'announcement.scheduled': { en: 'Scheduled an announcement', ar: 'جدول إعلانًا' },
+  'announcement.schedule_updated': { en: 'Changed a scheduled announcement', ar: 'عدّل إعلانًا مجدولًا' },
+  'announcement.schedule_cancelled': { en: 'Cancelled a scheduled announcement', ar: 'ألغى إعلانًا مجدولًا' },
+  'announcement.skipped': { en: 'A scheduled announcement was not sent (nobody left to reach)', ar: 'لم يُرسَل إعلان مجدول (لا مستلمين متاحين)' },
+  'announcement.test_sent': { en: 'Sent a test announcement to themselves', ar: 'أرسل إعلانًا تجريبيًا إلى نفسه' },
+  'announcement.paytype_read': { en: 'Read teachers\' pay type to pick an announcement audience (no pay amounts)', ar: 'قرأ نوع أجر المعلمين لاختيار جمهور إعلان (دون أي مبالغ)' },
+  'announcement.segment_saved': { en: 'Saved an announcement audience', ar: 'حفظ جمهورًا للإعلانات' },
+  'announcement.segment_updated': { en: 'Changed a saved announcement audience', ar: 'عدّل جمهورًا محفوظًا للإعلانات' },
+  'announcement.segment_deleted': { en: 'Deleted a saved announcement audience', ar: 'حذف جمهورًا محفوظًا للإعلانات' },
+  'announcement.template_saved': { en: 'Saved an announcement template', ar: 'حفظ قالب إعلان' },
+  'announcement.template_updated': { en: 'Changed an announcement template', ar: 'عدّل قالب إعلان' },
+  'announcement.template_deleted': { en: 'Deleted an announcement template', ar: 'حذف قالب إعلان' },
+  'story.published': { en: 'Published a story', ar: 'نشر حالة' },
   // PD-42: entering families by hand.
   ...ACTION_LOG,
 }

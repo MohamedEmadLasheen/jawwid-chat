@@ -19,7 +19,7 @@ const superAdmin = admin('super-1', 'super_admin');
 const others = [{ actorId: 'teacher-1' }, { actorId: 'admin-1' }, { actorId: 'manager-9' }];
 
 describe('GROUP_CALL_CONVERSATION_TYPES', () => {
-  it('is the family-facing groups plus the trial group, the supervision conversation and the department room -- nothing else', () => {
+  it('is the family-facing groups plus the trial group, the supervision conversation, the department room and the staff group -- nothing else', () => {
     expect([...GROUP_CALL_CONVERSATION_TYPES].sort()).toEqual(
       [
         ConversationType.STUDENT_GROUP,
@@ -28,6 +28,7 @@ describe('GROUP_CALL_CONVERSATION_TYPES', () => {
         ConversationType.TRIAL_GROUP,
         ConversationType.TEACHER_SUPERVISION,
         ConversationType.DEPARTMENT_ROOM,
+        ConversationType.STAFF_GROUP,
       ].sort(),
     );
   });

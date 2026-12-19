@@ -10,7 +10,7 @@ class L10nAr extends L10n {
   L10nAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'جَوِّد';
+  String get appName => 'Jawwid';
 
   @override
   String get signInTitle => 'تسجيل الدخول إلى جَوِّد';
@@ -198,6 +198,13 @@ class L10nAr extends L10n {
 
   @override
   String get voiceUnsupported => 'لا يمكن لهذا الجهاز تسجيل رسائل صوتية.';
+
+  @override
+  String get voiceHoldToRecord =>
+      'اضغطي مطوّلًا على الميكروفون لتسجيل رسالة صوتية';
+
+  @override
+  String get voiceSlideToCancel => 'اسحبي للإلغاء';
 
   @override
   String get voiceTooShort => 'استمرّي بالضغط مدة أطول لتسجيل رسالة صوتية.';
@@ -420,9 +427,6 @@ class L10nAr extends L10n {
   String get callMessage => 'رسالة';
 
   @override
-  String get callVoiceTitle => 'مكالمة جوّد الصوتية';
-
-  @override
   String get callIncomingVoice => 'مكالمة صوتية واردة';
 
   @override
@@ -488,7 +492,7 @@ class L10nAr extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'حسب إعدادات الجهاز';
+  String get settingsLanguageSystem => 'تلقائي (لغة الحساب ثم الجهاز)';
 
   @override
   String get settingsNotifications => 'الإشعارات';
@@ -955,6 +959,27 @@ class L10nAr extends L10n {
   String get attachmentUploading => 'جارٍ الإرسال…';
 
   @override
+  String unreadDividerLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'رسائل جديدة ($count)',
+      many: 'رسائل جديدة ($count)',
+      few: 'رسائل جديدة ($count)',
+      two: 'رسائل جديدة ($count)',
+      one: 'رسائل جديدة ($count)',
+      zero: 'رسائل جديدة ($count)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get replyOriginalDeleted => 'الرسالة دي اتمسحت';
+
+  @override
+  String get scrollToLatest => 'الانتقال لآخر رسالة';
+
+  @override
   String get replyOriginalUnavailable => 'الرسالة الأصلية';
 
   @override
@@ -1269,15 +1294,6 @@ class L10nAr extends L10n {
   String get ticketAbsence => 'غياب الطالب';
 
   @override
-  String get ticketApology => 'اعتذار عن الحصة';
-
-  @override
-  String get ticketTeacherApology => 'اعتذار المعلم عن الحصة';
-
-  @override
-  String get ticketLateApology => 'اعتذار متأخر (ظرف طارئ)';
-
-  @override
   String ticketLessonAt(String when) {
     return 'حصة $when';
   }
@@ -1295,17 +1311,7 @@ class L10nAr extends L10n {
   String get reportNoteLabel => 'ملاحظة (اختياري)';
 
   @override
-  String get ticketReasonLabel => 'السبب';
-
-  @override
   String get ticketAbsenceHint => 'لم يصل اعتذار وانتهى وقت الحصة.';
-
-  @override
-  String get ticketLateApologyHint =>
-      'ستراجعه الإدارة، وحتى ذلك الحين تُحتسب الحصة غيابًا.';
-
-  @override
-  String get ticketTeacherApologyHint => 'سيتم ترتيب حصة تعويضية مع الأسرة.';
 
   @override
   String get ticketSubmit => 'إرسال';
@@ -1373,12 +1379,6 @@ class L10nAr extends L10n {
   String get cardReason => 'السبب';
 
   @override
-  String get ticketCategoryLabel => 'السبب (يظهر في المجموعة)';
-
-  @override
-  String get ticketCategoryStaffLabel => 'السبب (للإدارة والمعلم فقط)';
-
-  @override
   String get cardMakeupLesson => 'الحصة التعويضية';
 
   @override
@@ -1409,18 +1409,7 @@ class L10nAr extends L10n {
   String get excuseCategoryOther => 'أخرى';
 
   @override
-  String get ticketFamilyNoteOptional => 'ملاحظة للمعلم والإدارة (اختياري)';
-
-  @override
-  String get ticketFamilyDetails => 'تفاصيل للمعلم والإدارة';
-
-  @override
   String get ticketBookMakeup => 'حجز حصة التعويض';
-
-  @override
-  String ticketFor(String name) {
-    return 'لـ $name';
-  }
 
   @override
   String get makeupPickDay => 'اختر يومًا';
@@ -1441,13 +1430,7 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get scheduleChangeHint => 'ستؤكد الإدارة التغيير.';
-
-  @override
   String get scheduleChangeNoOptions => 'لا توجد مواعيد أخرى متاحة حاليًا.';
-
-  @override
-  String get scheduleChangeSend => 'إرسال الطلب';
 
   @override
   String get ticketLoadFailed => 'تعذّر تحميل الأوقات المتاحة. حاول مرة أخرى.';
@@ -2383,6 +2366,39 @@ class L10nAr extends L10n {
   String get searchNoMatches => 'لا توجد رسائل مطابقة';
 
   @override
+  String get searchFilterAll => 'الكل';
+
+  @override
+  String get searchFilterMedia => 'صور وفيديو';
+
+  @override
+  String get searchFilterFiles => 'ملفات';
+
+  @override
+  String get searchFilterVoice => 'رسائل صوتية';
+
+  @override
+  String get searchFilterLinks => 'لينكات';
+
+  @override
+  String get searchPickDate => 'الانتقال إلى تاريخ';
+
+  @override
+  String get searchNoMessagesFromDate => 'لا توجد رسائل من هذا التاريخ فصاعدًا';
+
+  @override
+  String get searchClearDate => 'إزالة التاريخ';
+
+  @override
+  String get mediaMediaTab => 'صور وفيديو';
+
+  @override
+  String get mediaLinksTab => 'لينكات';
+
+  @override
+  String get mediaOpenInChat => 'عرض في المحادثة';
+
+  @override
   String get searchTooShort => 'اكتب حرفين على الأقل';
 
   @override
@@ -2911,10 +2927,10 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get signupOpen => 'ولي أمر جديد؟ أنشئ حسابك';
+  String get signupOpen => 'أول مرة؟ جهّز حسابك';
 
   @override
-  String get signupTitle => 'إنشاء حساب ولي الأمر';
+  String get signupTitle => 'تجهيز حسابك';
 
   @override
   String get signupEmailIntro =>
@@ -2949,7 +2965,7 @@ class L10nAr extends L10n {
   String get signupPasswordsDiffer => 'كلمتا المرور غير متطابقتين.';
 
   @override
-  String get signupFinish => 'إنشاء الحساب';
+  String get signupFinish => 'جهّز حسابي';
 
   @override
   String get signupCodeInvalid =>
@@ -2992,11 +3008,7 @@ class L10nAr extends L10n {
   String get resetFinish => 'تعيين كلمة المرور';
 
   @override
-  String get recoveryOpen => 'أولياء الأمور: لا تستطيع تسجيل الدخول؟';
-
-  @override
-  String get signInStaffResetHint =>
-      'المعلمون والموظفون: اطلب رمز الدخول الأول أو رمز إعادة التعيين من مشرفك.';
+  String get recoveryOpen => 'نسيت كلمة المرور؟';
 
   @override
   String get changePasswordTitle => 'تغيير كلمة المرور';
@@ -3037,7 +3049,7 @@ class L10nAr extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
+      'أولياء الأمور: سنرسل رمزًا إلى البريد الإلكتروني الذي تسجّل الدخول به.';
 
   @override
   String get recoveryForgotEmail => 'نسيت بريدي الإلكتروني';
@@ -3097,7 +3109,7 @@ class L10nAr extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'أدخل البريد الإلكتروني الذي تسجّل الدخول به، وسنرسل لك رمزًا من 6 أرقام.';
+      'أولياء الأمور: اكتبوا البريد الإلكتروني الذي تسجّلون الدخول به وسنرسل لكم رمزًا من 6 أرقام. المعلمون والموظفون: لا يُرسل شيء من هنا، فرمزكم يأتي من مشرفكم؛ ارجعوا واختاروا «لديّ رمز الدخول الأول أو رمز إعادة التعيين».';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3110,7 +3122,7 @@ class L10nAr extends L10n {
       two: 'دقيقتين',
       one: 'دقيقة واحدة',
     );
-    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة.';
+    return 'إذا كان $email حساب وليّ أمر، فإن رمزًا من 6 أرقام في الطريق إليه. يعمل الرمز لمدة $_temp0؛ تحقّق من مجلد الرسائل غير المرغوب فيها إن لم تجده. ثم اختر كلمة مرور جديدة. المعلمون والموظفون: لا يُرسل شيء من هنا؛ رمزكم يأتي من مشرفكم.';
   }
 
   @override
@@ -4042,9 +4054,6 @@ class L10nAr extends L10n {
   String get reportPickerEmpty => 'لا توجد مواد منشورة مطابقة.';
 
   @override
-  String get ticketChangeLessonTime => 'تغيير موعد الحصة';
-
-  @override
   String get slotsMorning => 'الصباح';
 
   @override
@@ -4080,128 +4089,12 @@ class L10nAr extends L10n {
   String get slotsNone => 'لا توجد أوقات متاحة حاليًا.';
 
   @override
-  String get changeTimeOnce => 'هذه الحصة فقط';
-
-  @override
-  String get changeTimeOnceHint => 'انقل حصة واحدة إلى وقت متاح آخر';
-
-  @override
-  String get changeTimeWeekly => 'كل أسبوع';
-
-  @override
-  String get changeTimeWeeklyHint => 'غيّر المواعيد الأسبوعية الثابتة';
-
-  @override
-  String get changeTimePickLesson => 'أيّ حصة؟';
-
-  @override
-  String get changeTimeNoLessons =>
-      'لا توجد حصص قادمة خلال الأسابيع الأربعة القادمة.';
-
-  @override
-  String changeTimeCurrent(String when) {
-    return 'الموعد الحالي: $when';
-  }
-
-  @override
   String changeTimeSummary(String from, String to) {
     return '$from ← $to';
   }
 
   @override
-  String get changeTimeConfirm => 'تأكيد';
-
-  @override
-  String changeTimeMovesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'تبقّى $count تغيير هذا الشهر',
-      many: 'تبقّى $count تغييرًا هذا الشهر',
-      few: 'تبقّت $count تغييرات هذا الشهر',
-      two: 'تبقّى تغييران هذا الشهر',
-      one: 'تبقّى تغيير واحد هذا الشهر',
-      zero: 'لم يتبقَّ أي تغيير هذا الشهر',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get changeTimeTaken => 'حُجز هذا الوقت للتو. اختر وقتًا آخر من فضلك.';
-
-  @override
-  String get moveRefusedStarted => 'بدأت هذه الحصة بالفعل.';
-
-  @override
-  String get moveRefusedNotMovable => 'لا يمكن نقل هذه الحصة.';
-
-  @override
-  String get moveRefusedAlreadyMoved => 'سبق نقل هذه الحصة مرة واحدة.';
-
-  @override
-  String get moveRefusedMonthlyLimit =>
-      'بلغتَ الحدّ الشهري لتغيير مواعيد حصص هذا الطفل.';
-
-  @override
-  String get moveRefusedTooLate =>
-      'اقترب موعد الحصة كثيرًا، فلا يمكن نقلها الآن.';
-
-  @override
-  String get weeklyCurrentTitle => 'المواعيد الأسبوعية الحالية';
-
-  @override
   String get weeklyNoCurrent => 'لا توجد مواعيد أسبوعية بعد.';
-
-  @override
-  String get weeklyChange => 'تغيير';
-
-  @override
-  String get weeklyRemove => 'إزالة';
-
-  @override
-  String get weeklyUndo => 'تراجع';
-
-  @override
-  String get weeklyAdd => 'إضافة موعد';
-
-  @override
-  String weeklyPickReplacement(String when) {
-    return 'الموعد الجديد بدلًا من $when';
-  }
-
-  @override
-  String get weeklyPickAdded => 'اختر موعدًا لإضافته';
-
-  @override
-  String get weeklyWillStop => 'سيتوقف';
-
-  @override
-  String get weeklyFrom => 'ابتداءً من';
-
-  @override
-  String weeklySummaryFrom(String date) {
-    return 'ابتداءً من $date';
-  }
-
-  @override
-  String weeklySummaryAdded(String when) {
-    return 'إضافة $when';
-  }
-
-  @override
-  String weeklySummaryRemoved(String when) {
-    return 'إيقاف $when';
-  }
-
-  @override
-  String weeklySummaryUnchanged(String when) {
-    return '$when دون تغيير';
-  }
-
-  @override
-  String weeklySummarySkipped(String date) {
-    return 'لن تُعقد حصة $date';
-  }
 
   @override
   String get childScheduleTitle => 'المواعيد';
@@ -4228,7 +4121,7 @@ class L10nAr extends L10n {
 
   @override
   String childLessonMovedFrom(String when) {
-    return 'كانت $when';
+    return 'اتنقلت من $when';
   }
 
   @override
@@ -5489,6 +5382,9 @@ class L10nAr extends L10n {
   String get cardNowCancelled => 'أُلغيت هذه الحصة';
 
   @override
+  String get cardNowMerged => 'اندمجت مع الحصة السابقة';
+
+  @override
   String get cardNowMissed => 'لم تُعقد هذه الحصة';
 
   @override
@@ -5796,46 +5692,6 @@ class L10nAr extends L10n {
       'حساب تجريبي لمراجعة المتجر: هذه البيانات البنكية ليست حقيقية. لا يمكن إجراء أي تحويل ولا إرسال أي إيصال من هذا الحساب.';
 
   @override
-  String get myHoursTitle => 'ساعات عملي';
-
-  @override
-  String get myHoursIntro =>
-      'أخبرنا متى يمكنك التدريس. تُحجز الحصص والحصص التجريبية داخل هذه الساعات فقط.';
-
-  @override
-  String get myHoursEmpty =>
-      'ليست لديك ساعات عمل بعد. إلى أن تضيف بعضها لا يمكن حجز أي حصة أو حصة تجريبية معك.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'الأوقات بتوقيت $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'إضافة ساعات';
-
-  @override
-  String get myHoursRemove => 'حذف';
-
-  @override
-  String get myHoursPickStart => 'من';
-
-  @override
-  String get myHoursPickEnd => 'إلى';
-
-  @override
-  String get myHoursSave => 'حفظ ساعاتي';
-
-  @override
-  String get myHoursSaved => 'تم حفظ ساعات عملك.';
-
-  @override
-  String get myHoursEndAfterStart => 'يجب أن تكون النهاية بعد البداية.';
-
-  @override
-  String get myHoursOverlap => 'ساعتان من ساعاتك تتداخلان في اليوم نفسه.';
-
-  @override
   String get chatUnavailable => 'هذه المحادثة لم تعد متاحة.';
 
   @override
@@ -5852,11 +5708,11 @@ class L10nAr extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'اكتب البريد الإلكتروني الذي قدّمته للأكاديمية والرمز المكوّن من 6 أرقام الذي أرسلناه إليه، واختر كلمة مرور، وتدخل مباشرة.';
+      'اكتب بريدك الإلكتروني والرمز المكوّن من 6 أرقام الذي أرسلته لك الأكاديمية أو مشرفك، ثم اختر كلمة مرور، وتدخل مباشرة.';
 
   @override
   String get signupCodeResent =>
-      'رمز جديد في طريقه إلى بريدك الإلكتروني. ويمكن للمشرف أن يعطيك إياه أيضًا.';
+      'إذا كان هناك رمز ولي أمر بانتظار هذا البريد فقد صدر رمز جديد، ويصلك بالبريد أو من مشرفك. المعلمون والموظفون: اطلبوا رمزًا جديدًا من مشرفكم.';
 
   @override
   String get conversationObservedTag =>
@@ -5876,7 +5732,7 @@ class L10nAr extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'مطلوبة عند التسجيل. تُثبَّت فور أن تناسبها ساعات عمل المعلم.';
+      'مطلوبة عند التسجيل. تُثبَّت فور أن يتوفر لها وقت خالٍ لدى المعلم.';
 
   @override
   String get notificationSettingsOpenPhone =>
@@ -5898,18 +5754,44 @@ class L10nAr extends L10n {
   String get pushIssueOpenSettings => 'فتح الإعدادات';
 
   @override
-  String apologyOutlookPosition(String n, String max) {
-    return 'هذا هو الاعتذار $n من $max هذا الشهر، ويمكن تعويض حصته.';
-  }
+  String get cardApologyRequestTitle => 'طلب اعتذار';
 
   @override
-  String apologyOutlookLast(String n, String max) {
-    return 'هذا آخر اعتذار هذا الشهر يمكن تعويض حصته ($n من $max). وأي اعتذار بعده تُحتسب حصته.';
-  }
+  String get cardApologyRequestTeacherTitle => 'طلب المعلم الاعتذار عن الحصة';
 
   @override
-  String apologyOutlookWillCount(String max) {
-    return 'استُخدمت اعتذارات هذا الشهر كلها ($max). إن أرسلتم هذا الاعتذار فستُحتسب الحصة من الباقة ولن تُعوَّض.';
+  String get cardApologyRejectedTitle => 'لم يُقبل طلب الاعتذار';
+
+  @override
+  String get apologyRequestStatusLabel => 'الحالة';
+
+  @override
+  String get apologyRequestStatusPending => 'بانتظار موافقة الإدارة';
+
+  @override
+  String get apologyRequestStatusApproved => 'تمت الموافقة';
+
+  @override
+  String get apologyRequestStatusRejected => 'لم يُقبل';
+
+  @override
+  String get apologyRequestApprove => 'موافقة';
+
+  @override
+  String get apologyRequestReject => 'رفض';
+
+  @override
+  String get apologyRequestApproved => 'تمت الموافقة على الطلب';
+
+  @override
+  String get apologyRequestRejected => 'تم رفض الطلب';
+
+  @override
+  String get cardCountedNoMakeup => 'احتُسبت هذه الحصة من الباقة ولن تُعوَّض.';
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'الموافقة على هذا الطلب تجعله الاعتذار $n من $max: ستُحتسب الحصة من الباقة ولن تُعوَّض.';
   }
 
   @override
@@ -5920,4 +5802,262 @@ class L10nAr extends L10n {
 
   @override
   String get cardApologyPositionLabel => 'الاعتذار هذا الشهر';
+
+  @override
+  String get staffGroupNew => 'جروب جديد';
+
+  @override
+  String get staffGroupNameLabel => 'اسم الجروب';
+
+  @override
+  String get staffGroupNameRequired => 'اكتب اسم الجروب';
+
+  @override
+  String get staffGroupAddPeople => 'إضافة أشخاص';
+
+  @override
+  String get staffGroupPickerTitle => 'اختر شخصاً';
+
+  @override
+  String get staffGroupTeachersHeading => 'المعلمون';
+
+  @override
+  String get staffGroupOtherStaff => 'موظفون آخرون';
+
+  @override
+  String get staffGroupCreate => 'إنشاء الجروب';
+
+  @override
+  String get staffGroupNeedMembers => 'أضف شخصاً واحداً على الأقل';
+
+  @override
+  String get staffGroupCreateFailed => 'تعذر إنشاء الجروب. حاول مرة أخرى.';
+
+  @override
+  String get staffGroupInfoTitle => 'معلومات الجروب';
+
+  @override
+  String get staffGroupAdminBadge => 'مشرف الجروب';
+
+  @override
+  String get staffGroupRename => 'تغيير اسم الجروب';
+
+  @override
+  String get staffGroupRemoveMember => 'إزالة من الجروب';
+
+  @override
+  String get staffGroupLeave => 'مغادرة الجروب';
+
+  @override
+  String get staffGroupLeaveConfirm =>
+      'هل تريد مغادرة هذا الجروب؟ لن يظهر لك بعد ذلك في محادثاتك.';
+
+  @override
+  String get staffGroupActionFailed => 'لم تتم العملية. حاول مرة أخرى.';
+
+  @override
+  String staffGroupMembersHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عضو',
+      many: '$count عضوًا',
+      few: '$count أعضاء',
+      two: 'عضوان',
+      one: 'عضو واحد',
+      zero: 'لا أعضاء',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffGroupRemoveConfirm(String name) {
+    return 'هل تريد إزالة $name من هذا الجروب؟';
+  }
+
+  @override
+  String get shieldHeldFallback => 'رسالتك قيد المراجعة قبل وصولها';
+
+  @override
+  String get shieldRefusedFallback => 'لم يتم إرسال هذه الرسالة';
+
+  @override
+  String get shieldStaffHeldLabel => 'رسالة محجوبة بانتظار قرارك';
+
+  @override
+  String get shieldActionSend => 'إرسال';
+
+  @override
+  String get shieldActionReject => 'رفض';
+
+  @override
+  String get shieldActionRejectWarn => 'رفض مع تحذير';
+
+  @override
+  String get shieldStatusReleased => 'تم الإرسال';
+
+  @override
+  String get shieldStatusRejected => 'تم الرفض';
+
+  @override
+  String get shieldStatusRejectedWarned => 'تم الرفض مع تحذير';
+
+  @override
+  String get shieldDecideFailed => 'تعذر حفظ القرار، حاول مرة أخرى';
+
+  @override
+  String get shieldAlreadyDecided => 'سبقك زميل بالقرار في هذه الرسالة';
+
+  @override
+  String get lessonLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get lessonLinkOpenFailed => 'تعذر فتح الرابط';
+
+  @override
+  String get lessonLinkOverrideAction => 'تغيير رابط الحصة';
+
+  @override
+  String get lessonLinkOverrideHint => 'رابط الحصة';
+
+  @override
+  String get lessonLinkOverrideReset => 'استخدام رابط الأكاديمية';
+
+  @override
+  String get lessonLinkSaveFailed => 'تعذر حفظ الرابط';
+
+  @override
+  String get chatRecordingBubble => 'بيسجّل…';
+
+  @override
+  String get chatTypingBubbleLabel => 'بيكتب…';
+
+  @override
+  String get chatTypingDirect => 'يكتب الآن…';
+
+  @override
+  String get chatRecordingDirect => 'يسجّل رسالة صوتية…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name: يسجّل رسالة صوتية…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخص يسجّلون رسائل صوتية…',
+      many: '$count شخصًا يسجّلون رسائل صوتية…',
+      few: '$count أشخاص يسجّلون رسائل صوتية…',
+      two: 'شخصان يسجّلان رسالة صوتية…',
+      one: 'شخص واحد يسجّل رسالة صوتية…',
+      zero: 'لا أحد يسجّل رسالة صوتية…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presenceOnline => 'متصل الآن';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'آخر ظهور اليوم الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'آخر ظهور أمس الساعة $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'آخر ظهور $date';
+  }
+
+  @override
+  String get editMessageAction => 'تعديل';
+
+  @override
+  String get editingMessageBanner => 'تعديل الرسالة';
+
+  @override
+  String get editingMessageCancel => 'إلغاء التعديل';
+
+  @override
+  String get editMessageFailed => 'تعذّر حفظ التعديل. ربما انقضت ١٥ دقيقة.';
+
+  @override
+  String get scheduleSendLater => 'إرسال لاحقًا';
+
+  @override
+  String get scheduleSendLaterHint => 'اضغط مطولًا على إرسال للإرسال لاحقًا';
+
+  @override
+  String get scheduleTimeZoneNote => 'بتوقيت القاهرة';
+
+  @override
+  String get scheduleRespectQuiet => 'احترام ساعات الهدوء (الانتظار حتى تنتهي)';
+
+  @override
+  String get scheduleConfirm => 'جدولة';
+
+  @override
+  String get scheduleDone => 'تمت الجدولة';
+
+  @override
+  String get scheduledListTitle => 'رسائل مجدولة';
+
+  @override
+  String get scheduledListEmpty => 'لا توجد رسائل مجدولة في هذه المحادثة.';
+
+  @override
+  String get scheduledSendNow => 'إرسال الآن';
+
+  @override
+  String get scheduledSentNow => 'تم الإرسال';
+
+  @override
+  String get scheduledEdit => 'تعديل';
+
+  @override
+  String get scheduledEditTitle => 'تعديل رسالة مجدولة';
+
+  @override
+  String get scheduledMessageLabel => 'الرسالة';
+
+  @override
+  String get scheduledCancel => 'إلغاء الرسالة';
+
+  @override
+  String get scheduledDismiss => 'إخفاء';
+
+  @override
+  String get scheduledWaitsQuiet => 'تنتظر انتهاء ساعات الهدوء';
+
+  @override
+  String get scheduledFailed =>
+      'لم تُرسَل: المحادثة أو صلاحيتك فيها لم تعد تسمح بالإرسال.';
+
+  @override
+  String get scheduledMissed => 'لم تُرسَل: فات وقتها أثناء توقف الخدمة.';
+
+  @override
+  String scheduledAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مرفقًا',
+      few: '$count مرفقات',
+      two: 'مرفقان',
+      one: 'مرفق واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scheduledWhen(String when) {
+    return '$when · بتوقيت القاهرة';
+  }
 }

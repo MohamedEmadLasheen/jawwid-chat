@@ -58,6 +58,18 @@ const TRIALS: TrialDto[] = [
 
 const SLOTS = ['2026-11-02T15:00:00Z', '2026-11-02T15:30:00Z']
 
+/** The server's answer: every day of the strip, the free times listed, nothing hidden (a lesson at 18:00 closes 18:00). */
+function slotsAnswer(free: string[]) {
+  const dates = ['2026-11-02', '2026-11-03', '2026-11-04']
+  return {
+    teacherId: 't-2', durationMinutes: 30, stepMinutes: 30, zone: 'Africa/Cairo', from: dates[0], slots: free,
+    days: dates.map((date, i) => ({
+      date, dayOff: false, usualHours: [], busy: [],
+      times: i === 0 ? free.map((startsAt) => ({ startsAt, free: true })) : [],
+    })),
+  }
+}
+
 /** PD-31: the free times as chips, once they are offered (the block says what comes first until then). */
 async function freeTimes(dialog: HTMLElement): Promise<HTMLElement[]> {
   const picker = await within(dialog).findByRole('group', { name: 'Free time' })
@@ -120,7 +132,7 @@ beforeEach(() => {
     json({ prospects: [{ id: 'p-9', displayName: 'Prospect Delta', level: null, note: null, learnerId: null, createdAt: '2026-10-19T09:00:00Z' }] }),
   )
   on('GET', /\/trials\/teachers$/, () => json({ teachers: [{ id: 't-1', name: 'Teacher One' }, { id: 't-2', name: 'Teacher Two' }] }))
-  on('GET', /\/trials\/slots\?/, () => json({ teacherId: 't-2', durationMinutes: 30, slots: SLOTS }))
+  on('GET', /\/trials\/slots\?/, () => json(slotsAnswer(SLOTS)))
   mockGeo(on, json)
 })
 afterEach(() => {
@@ -292,11 +304,12 @@ describe('Trial lessons, as Sales', () => {
     await chooseOption(userEvent, within(dialog).getByLabelText('Teacher'), 't-2')
     const times = await freeTimes(dialog)
     expect(times).toHaveLength(SLOTS.length)
-    // PD-31 chips: the day with its count, then its times under Evening (17:00 and 17:30 Cairo).
-    expect(within(dialog).getByRole('radio', { name: 'Mon 2 · 2 times' })).toHaveAttribute('aria-checked', 'true')
+    // Every day of the strip is a button (a day with no lessons is open too), then the times under Evening (17:00 and 17:30 Cairo).
+    expect(within(within(dialog).getByRole('radiogroup', { name: 'Day' })).getAllByRole('radio').map((d) => d.textContent)).toEqual(['Mon 2 Nov', 'Tue 3 Nov', 'Wed 4 Nov'])
+    expect(within(dialog).getByRole('radio', { name: 'Mon 2 Nov' })).toHaveAttribute('aria-checked', 'true')
     expect(within(within(dialog).getByRole('radiogroup', { name: 'Evening' })).getAllByRole('radio')).toHaveLength(2)
     // A 12-hour clock with AM / PM, as the academy reads it.
-    for (const o of times) expect(o.textContent).toMatch(/^\d{2}:\d{2}\s?(AM|PM)$/)
+    for (const o of times) expect(o.textContent).toMatch(/^\d{1,2}:\d{2}\s?(AM|PM)$/)
     await pickTime(dialog, SLOTS[1]!)
     await userEvent.click(book)
     await waitFor(() =>
@@ -696,6 +709,54 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     await waitFor(() => expect(sent('POST', /\/trials\/new-students\/tr-new\/assign$/)).toEqual([{ supervisorId: 'sup-1', email: 'delta@example.test' }]))
   })
 
+  // The owner reported that tapping one student on a phone opened another family. It is pinned here the way the
+  // super admin sees it: several families on the board, and the record that opens is the one that was tapped
+  // (its parent, its phone, its e-mail, its children), never the first on the board or a neighbour.
+  it('opens the family that was tapped, with its own contact and children, among several', async () => {
+    access({ operations: true })
+    const family = (id: string, parent: string, phone: string, email: string, child: string): NewStudentDto => ({
+      ...BASE, trialId: id, prospectName: parent, parent: { name: parent, email, phone },
+      children: [{ ...BASE.children[0]!, name: child }],
+    })
+    const a = family('tr-a', 'Jawwid Stripe Test Family', '+971 50 000 0001', 'stripe@example.test', 'Stripe Kid')
+    const b = family('tr-b', 'هبة', '+971 54 471 6883', 'ahdhdhdgj@gmail.com', 'هبة')
+    const c = family('tr-c', 'Another Family', '+971 50 000 0003', 'other@example.test', 'Other Kid')
+    on('GET', /\/trials\/new-students$/, () => json({ students: [a, b, c], canAssign: true }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'هبة' })).closest('article')!
+    await userEvent.click(within(card).getByRole('heading', { name: 'هبة' }))
+    const sheet = await screen.findByRole('dialog', { name: 'هبة' })
+    expect(within(sheet).getByText('+971 54 471 6883')).toBeInTheDocument()
+    expect(within(sheet).getByText('ahdhdhdgj@gmail.com')).toBeInTheDocument()
+    expect(within(sheet).queryByText('stripe@example.test')).toBeNull()
+    expect(within(sheet).queryByText('Jawwid Stripe Test Family')).toBeNull()
+    expect(within(sheet).getByText('هبة', { selector: 'th bdi, th' })).toBeInTheDocument()
+  })
+
+  // The "⋯" on a "not assigned" card was a dead end for the person who assigns: it held only payment and edit,
+  // and on a phone it was squashed besides. It now carries the assignment too, so every road from the card reaches it.
+  it('the "⋯" on a not-assigned card opens the supervisor assignment for whoever may assign', async () => {
+    access({ operations: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: true }))
+    on('GET', /\/org\/structure$/, () => json({ departments: [{ id: 'd-ops', kind: 'operations', displayName: 'Operations', manager: null, backups: [],
+      members: [{ id: 'sup-1', name: 'Supervisor One', role: 'admin', isActive: true, position: 'supervisor', learnerCount: 4 }] }] }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Assign supervisor' }))
+    expect(await screen.findByRole('dialog', { name: /Assign a supervisor/ })).toBeInTheDocument()
+  })
+
+  it('the "⋯" on a not-assigned card does not offer the assignment to someone who may not assign', async () => {
+    access({ sales: true })
+    on('GET', /\/trials\/new-students$/, () => json({ students: [BASE], canAssign: false }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = (await screen.findByRole('heading', { name: 'Parent Delta' })).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /More actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Edit/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Assign supervisor' })).toBeNull()
+  })
+
   it('the supervisor sees the parent\'s code to relay, and creates the group; Sales can no longer edit the form', async () => {
     access({ operations: true, sales: true })
     const assigned: NewStudentDto = {
@@ -725,6 +786,24 @@ describe('New students: assign, group and the parent\'s sign-up (PD-16)', () => 
     await waitFor(() => expect(sent('POST', /\/trials\/new-students\/tr-new\/group$/)).toHaveLength(1))
     // Only the Operations manager changes the supervisor (PD-24).
     expect(within(card).queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+  })
+
+  it('Sales sees the parent\'s code to follow up and copy it, but cannot end it or create the group', async () => {
+    access({ sales: true })
+    const assigned: NewStudentDto = {
+      ...BASE,
+      enrolment: {
+        familyId: 'f-1', learnerIds: ['k-1'], supervisor: { id: 'sup-1', name: 'Supervisor One' }, assignedAt: '2026-10-21T08:00:00Z',
+        groupConversationId: null, canCreateGroup: false, canManageSignup: false, parentSignup: { state: 'code_waiting', code: '482913', issuedAt: '2026-10-21T08:00:00Z' },
+      },
+    }
+    on('GET', /\/trials\/new-students$/, () => json({ students: [assigned], canAssign: false }))
+    renderWithProviders(<AppRoutes />, { staff, route: '/trials/new-students' })
+    const card = await openFamily('Parent Delta')
+    expect(within(card).getByText('482913')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Copy WhatsApp message' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Invalidate code' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Create group' })).not.toBeInTheDocument()
   })
 
   it('PD-24: the Operations manager changes the supervisor after Assign, with a reason; the history is kept', async () => {

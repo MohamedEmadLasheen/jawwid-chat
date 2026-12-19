@@ -23,13 +23,51 @@ import { journeyKeys } from '@/features/journey/api'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { MediaDialog } from './MediaDialog'
 import { parentPath } from '@/features/profiles/api'
 import { useMayOpenParentProfiles } from '@/features/profiles/hooks'
 import { ROLE_LABEL } from '@/features/profile/copy'
 import { FamilyTab, useFamily } from './FamilyContext'
 import { FilterChips } from '@/shared/components/FilterChips'
 import { LabelChip } from './LabelsDialog'
+import { RemoveStaffMember, StaffGroupManage, useStaffGroupsEnabled } from './StaffGroupParts'
+import { GroupPhotoControl } from './GroupPhotoControl'
+
+/** Owner, 2026-12-17: whoever manages a family group (its supervisor, backup, manager, the super admin) renames it. */
+function FamilyGroupRename({ c }: { c: ChatConversation }) {
+  const { locale } = useI18n()
+  const copy = chatCopyFor(locale)
+  const qc = useQueryClient()
+  const id = useId()
+  const [name, setName] = useState(c.title ?? '')
+  const rename = useMutation({
+    mutationFn: () => chatApi.renameStaffGroup(c.id, name.trim()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: chatKeys.conversation(c.id) })
+      void qc.invalidateQueries({ queryKey: chatKeys.list })
+    },
+  })
+  return (
+    <section className="dp-section" data-testid="family-group-rename">
+      <div className="field">
+        <label className="field__label" htmlFor={id}>{copy.sgName}</label>
+        <div className="sg-row">
+          <input id={id} className="input" value={name} dir="auto" maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={rename.isPending || !name.trim() || name.trim() === (c.title ?? '')}
+            onClick={() => rename.mutate()}
+          >
+            {copy.sgRename}
+          </button>
+        </div>
+        {rename.error ? <span className="field__error" role="alert">{rename.error instanceof ApiError ? rename.error.message : String(rename.error)}</span> : null}
+      </div>
+    </section>
+  )
+}
 
 /**
  * Contact info / group info: who is in the conversation, and this viewer's
@@ -43,10 +81,16 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
   const mayOpenParents = useMayOpenParentProfiles()
   const prefs = useConversationPreferences()
   const [adding, setAdding] = useState(false)
+  const [mediaOpen, setMediaOpen] = useState(false)
+  const navigate = useNavigate()
   const name = conversationName(c, staff?.id, copy)
   const group = isGroup(c)
   const muted = isMuted(c)
   const members = c.members ?? []
+  const staffGroupOn = useStaffGroupsEnabled()
+  const staffGroup = c.type === 'staff_group' && staffGroupOn
+  const me = members.find((m) => m.actorId === staff?.id)
+  const staffGroupAdmin = staffGroup && (staff?.role === 'super_admin' || me?.isGroupAdmin === true)
   const lessonGroup = c.type === 'student_group' || c.type === 'family_group'
 
   // Two tabs: the family (money, children, the parent), which leads when this
@@ -77,6 +121,24 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {tab === 'family' && !family.pending && <FamilyTab parent={family.parent} billing={family.billing} />}
 
       {tab === 'conversation' && <>
+      <section className="dp-section">
+        <button type="button" className="btn btn--sm" onClick={() => setMediaOpen(true)}>
+          <Icon name="image" size={14} />
+          {copy.mediaOpen}
+        </button>
+      </section>
+      {mediaOpen && (
+        <MediaDialog
+          conversationId={c.id}
+          onClose={() => setMediaOpen(false)}
+          onShow={(id) => {
+            setMediaOpen(false)
+            navigate(`/chat/${encodeURIComponent(c.id)}?m=${encodeURIComponent(id)}`)
+          }}
+        />
+      )}
+      {group && c.viewerMayChangePhoto && <GroupPhotoControl c={c} copy={copy} />}
+      {c.type === 'family_group' && c.viewerMayRename && <FamilyGroupRename c={c} />}
       <section className="dp-section">
         <div className="cw-info__members-head">
           <h3 className="dp-section__title">{copy.members}</h3>
@@ -122,11 +184,25 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
                   m.displayName
                 )}
               </span>
+              {staffGroup && m.isGroupAdmin && <span className="kind-chip kind-chip--staff">{copy.sgAdmin}</span>}
               <span className={`kind-chip kind-chip--${m.actorKind}`}>{copy.role[m.actorKind] ?? m.actorKind}</span>
+              {staffGroupAdmin && m.actorId !== staff?.id && (m.actorKind === 'staff' || m.actorKind === 'teacher') && (
+                <RemoveStaffMember conversationId={c.id} member={{ actorId: m.actorId, actorKind: m.actorKind }} name={m.displayName} />
+              )}
             </li>
           ))}
         </ul>
       </section>
+
+      {staffGroup && (
+        <StaffGroupManage
+          conversationId={c.id}
+          title={c.title ?? ''}
+          members={members}
+          isAdmin={staffGroupAdmin}
+          isMember={!!me}
+        />
+      )}
 
       <section className="dp-section">
         <h3 className="dp-section__title">{copy.notifications}</h3>

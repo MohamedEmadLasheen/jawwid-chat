@@ -225,28 +225,63 @@ describe('the thread pane before a conversation is chosen', () => {
     expect(screen.queryByRole('button', { name: /^Open:/ })).not.toBeInTheDocument()
   })
 
-  it('the list is the same queue in sections: needs a reply, unread, everything else, each with its count', async () => {
+  it('DEC-26: the list is ONE list, newest activity first, pinned above; needs-a-reply and unread are marks on the row, not sections', async () => {
     stubApi([
-      conv('c1', { title: 'Read already' }),
+      conv('c1', { title: 'Read already', lastActivityAt: '2026-10-13T00:00:00.000Z' }),
       conv('c2', { title: 'Wrote today', needsReply: true, lastActivityAt: '2026-10-14T09:00:00.000Z' }),
       conv('c3', { title: 'Waited longest', needsReply: true, lastActivityAt: '2026-10-12T08:00:00.000Z' }),
-      conv('c4', { title: 'Not read yet', unreadCount: 2 }),
-      conv('c5', { title: 'Pinned and read', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
+      conv('c4', { title: 'Not read yet', unreadCount: 2, lastActivityAt: '2026-10-14T12:00:00.000Z' }),
+      conv('c5', { title: 'Pinned and read', lastActivityAt: '2026-10-01T00:00:00.000Z', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
     ])
     renderChat()
     await screen.findByRole('button', { name: 'Open: Waited longest' })
     const list = document.getElementById('chat-list')!
-    expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Needs a reply2', 'Unread1', 'Everything else2'])
+    expect(within(list).queryAllByRole('heading', { level: 2 })).toHaveLength(0)
     expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual([
-      'Waited longest', 'Wrote today', 'Not read yet', 'Pinned and read', 'Read already',
+      'Pinned and read', 'Not read yet', 'Wrote today', 'Read already', 'Waited longest',
     ])
     // A row carries ONE state at its end: how long it has waited, or what is unread.
     const waited = within(list).getByText('Waited longest').closest('.conv-row') as HTMLElement
     expect(waited.querySelector('.cw-row__waited')).not.toBeNull()
     expect(within(list).getByLabelText('2 unread')).toBeInTheDocument()
-    // The tabs filter within the grouping.
+    // The tabs filter the same order.
     fireEvent.click(within(list).getByRole('button', { name: /^Unread/ }))
     expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['Not read yet'])
+  })
+
+  it('owner 2026-12-12: no grouping by chat type -- groups and private chats interleave by their newest message, and only the chat that received one moves', async () => {
+    const group = (id: string, title: string, at: string) => conv(id, { type: 'student_group', title, lastActivityAt: at, lastMessage: { seq: '1', type: 'text', text: 'x', systemKind: null, authorKind: 'contact', authorId: 'p', deleted: false, createdAt: at } })
+    const priv = (id: string, title: string, at: string) => conv(id, { type: 'direct', title, lastActivityAt: at, lastMessage: { seq: '1', type: 'text', text: 'x', systemKind: null, authorKind: 'contact', authorId: 'p', deleted: false, createdAt: at } })
+    const rows = [
+      group('g1', 'Group one', '2026-10-14T12:00:00.000Z'),
+      priv('p1', 'Private one', '2026-10-14T11:00:00.000Z'),
+      group('g2', 'Group two', '2026-10-14T10:00:00.000Z'),
+      priv('p2', 'Private two', '2026-10-14T09:00:00.000Z'),
+    ]
+    stubApi(rows)
+    const { unmount } = renderChat()
+    const names = () => [...(document.getElementById('chat-list')?.querySelectorAll('.conv-row__name') ?? [])].map((n) => n.textContent)
+    await waitFor(() => expect(names()).toHaveLength(4))
+    expect(names()).toEqual(['Group one', 'Private one', 'Group two', 'Private two'])
+    unmount()
+    // A message in a private chat lifts that chat alone, above every group.
+    stubApi([rows[0]!, rows[1]!, rows[2]!, priv('p2', 'Private two', '2026-10-14T13:00:00.000Z')])
+    renderChat()
+    await waitFor(() => expect(names()).toHaveLength(4))
+    expect(names()).toEqual(['Private two', 'Group one', 'Private one', 'Group two'])
+  })
+
+  it('DEC-26: a new message lifts its chat to the top, whether the chat was read, unread or owed an answer', async () => {
+    const rows = ['2026-10-14T10:00:00.000Z', '2026-10-14T09:00:00.000Z', '2026-10-14T08:00:00.000Z']
+    stubApi([
+      conv('a', { title: 'Alpha', needsReply: true, lastActivityAt: rows[0] }),
+      conv('b', { title: 'Bravo', unreadCount: 1, lastActivityAt: rows[1] }),
+      conv('c', { title: 'Charlie', lastActivityAt: '2026-10-14T11:00:00.000Z' }), // a read chat that just received a message
+    ])
+    renderChat()
+    await screen.findByRole('button', { name: 'Open: Alpha' })
+    const list = document.getElementById('chat-list')!
+    expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['Charlie', 'Alpha', 'Bravo'])
   })
 })
 
@@ -269,17 +304,20 @@ describe('other people\'s private chats (2026-12-05): read, never presented as t
     expect(conversationName(mine, 'staff_a', copy)).toBe('Parent One')
   })
 
-  it('is listed in its own section, last, tagged read only, and the tabs do not count it', async () => {
-    stubApi([conv('c1', { title: 'My group', unreadCount: 1 }), { ...OTHERS, unreadCount: 7 }])
+  it('is listed in the one list by its newest message, tagged read only, with no section of its own, and the tabs do not count it', async () => {
+    stubApi([
+      conv('c1', { title: 'My group', unreadCount: 1, lastActivityAt: '2026-10-14T08:00:00.000Z' }),
+      { ...OTHERS, unreadCount: 7, lastActivityAt: '2026-10-14T09:00:00.000Z' },
+    ])
     renderChat()
-    const section = await screen.findByTestId('observed-section')
-    expect(within(section).getByText('QA Supervisor ↔ QA Parent')).toBeInTheDocument()
-    expect(within(section).getByTestId('observed-tag')).toHaveTextContent('Read only')
-    expect(within(section).getByRole('heading')).toHaveTextContent("Other people's private chats (read only)")
-    // It never leaks into the viewer's own list or counts.
-    expect(screen.getAllByText('My group').length).toBeGreaterThan(0)
-    // The Unread tab counts MY unread chat only (1), not the other people's chat with 7 unread messages.
+    await screen.findAllByText('QA Supervisor ↔ QA Parent')
     const list = document.getElementById('chat-list')!
+    expect(screen.queryByTestId('observed-section')).not.toBeInTheDocument()
+    expect(within(list).queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+    // The newer chat leads, whether or not the viewer only reads it.
+    expect([...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)).toEqual(['QA Supervisor ↔ QA Parent', 'My group'])
+    expect(within(list).getByTestId('observed-tag')).toHaveTextContent('Read only')
+    // The Unread tab counts MY unread chat only (1), not the other people's chat with 7 unread messages.
     expect(within(list).getByRole('button', { name: /^Unread/ })).toHaveTextContent(/1/)
     expect(within(list).getByRole('button', { name: /^Unread/ })).not.toHaveTextContent(/7/)
   })
@@ -330,6 +368,68 @@ describe('a private chat the viewer is not in: written only where the server say
     renderChat('/chat/d1')
     expect(await screen.findByTestId('observed-banner')).toBeInTheDocument()
     expect(document.querySelector('textarea')).toBeNull()
+  })
+})
+
+describe('a conversation the viewer does not belong to opens as it did on the old All conversations page (2026-12-16)', () => {
+  const SUPERVISION = conv('s1', { type: 'teacher_supervision', title: 'Teacher and supervisor', members: [] })
+
+  it('one the viewer may write in (a supervision chat they hold access to) keeps its composer and has no read-only line', async () => {
+    stubApi([{ ...SUPERVISION, viewerMayWrite: true }])
+    renderChat('/chat/s1')
+    await waitFor(() => expect(document.querySelector('textarea')).not.toBeNull())
+    expect(screen.queryByTestId('read-only-line')).not.toBeInTheDocument()
+  })
+
+  it('a closed (archived) one opens read-only: a small line, no composer', async () => {
+    stubApi([{ ...SUPERVISION, viewerMayWrite: false }])
+    renderChat('/chat/s1')
+    expect(await screen.findByTestId('read-only-line')).toHaveTextContent('View only')
+    expect(document.querySelector('textarea')).toBeNull()
+    expect(screen.queryByTestId('observed-banner')).not.toBeInTheDocument()
+  })
+
+  it('says it in Arabic: للعرض فقط', () => {
+    expect(chatCopy.ar.readOnlyLine).toBe('للعرض فقط')
+  })
+
+  const OWNER = makeStaff({ id: 'owner_1', role: 'super_admin' })
+  const RECORD = {
+    messages: [
+      { id: 'a1', seq: '1', authorKind: 'contact', authorName: 'Parent One', type: 'text', visibility: 'customer', moderation: 'rejected', body: 'rejected words', deleted: false, attachments: 0, createdAt: '2026-10-14T08:00:00.000Z' },
+      { id: 'a2', seq: '2', authorKind: 'staff', authorName: 'Staff One', type: 'text', visibility: 'internal', moderation: 'published', body: 'an internal note', deleted: false, attachments: 0, createdAt: '2026-10-14T08:05:00.000Z' },
+    ],
+  }
+
+  it('lists a conversation the super admin is not a member of, as the old page did (the server list decides)', async () => {
+    stubApi([SUPERVISION, conv('c2', { title: 'Someone else' })])
+    renderChat('/chat', 'en', OWNER)
+    expect(await screen.findByText('Teacher and supervisor')).toBeInTheDocument()
+    expect(screen.getByText('Someone else')).toBeInTheDocument()
+  })
+
+  it("offers «Full record» to the super admin only, opening the inspection read's messages with what the chat hides, tagged", async () => {
+    const calls = stubApi([{ ...SUPERVISION, viewerMayWrite: true }], { '/admin/conversations/s1/messages': RECORD as never })
+    renderChat('/chat/s1', 'en', OWNER)
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: chatCopy.en.fullRecord }))
+    expect(await screen.findByText('rejected words')).toBeInTheDocument()
+    expect(screen.getByText('an internal note')).toBeInTheDocument()
+    expect(screen.getByText('Rejected')).toBeInTheDocument()
+    expect(calls).toContain('/admin/conversations/s1/messages')
+  })
+
+  it('does not offer the full record to anyone else, and never asks the inspection read for them', async () => {
+    const calls = stubApi([{ ...SUPERVISION, viewerMayWrite: true }])
+    renderChat('/chat/s1')
+    fireEvent.click(await screen.findByRole('button', { name: chatCopy.en.chatActions }))
+    await screen.findByRole('menuitem', { name: 'Pin chat' })
+    expect(screen.queryByRole('menuitem', { name: chatCopy.en.fullRecord })).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.startsWith('/admin/'))).toEqual([])
+  })
+
+  it('says it in Arabic: السجل الكامل', () => {
+    expect(chatCopy.ar.fullRecord).toBe('السجل الكامل')
   })
 })
 
@@ -728,7 +828,7 @@ describe('reference cards in the thread', () => {
     stubApi([room], { '/conversations/c1/messages': { messages: [card], nextBefore: null } })
     renderChat('/chat/c1')
     const link = await screen.findByRole('link', { name: 'Open in Escalations' })
-    expect(link).toHaveAttribute('href', '/cases?case=case-7')
+    expect(link).toHaveAttribute('href', '/today?tab=cases&case=case-7')
     const row = link.closest('li') as HTMLElement
     expect(row).toHaveClass('cw-msg--card')
     expect(row).not.toHaveClass('bubble-row--system')
@@ -819,11 +919,11 @@ describe('the message box', () => {
     expect(box).toHaveAttribute('dir', 'rtl')
   })
 
-  it('in English an empty box is left-to-right, and Send says its key', async () => {
+  it('in English an empty box is left-to-right, and Send carries no keyboard hint on touch', async () => {
     stubApi([conv('c1')])
     renderChat('/chat/c1')
     expect(await screen.findByLabelText('Message')).toHaveAttribute('dir', 'ltr')
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send (Enter)')
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send')
   })
 })
 

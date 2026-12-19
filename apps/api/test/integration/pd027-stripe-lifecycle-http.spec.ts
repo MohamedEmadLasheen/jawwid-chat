@@ -690,7 +690,7 @@ describe('the transaction ledger and who sees it', () => {
     const sessionId = await payByCard(tokenOf(request.link));
     await webhook(stripe.completedEvent(stripe.complete(sessionId)));
     const cash = await http(m.operationsManager.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 5000, currency: 'AED', paidOn: '2026-10-15', reference: 'counter-7',
+      method: 'bank_transfer', amountMinor: 5000, currency: 'AED', paidOn: '2026-10-15', reference: 'counter-7',
     });
     expect({ status: cash.status, error: cash.json.error?.message }).toEqual({ status: 201, error: undefined });
 
@@ -712,7 +712,7 @@ describe('the transaction ledger and who sees it', () => {
     const byIntent = await http(m.superAdmin.subject, 'GET', `/payments?q=${tx.stripe.paymentIntentId}`);
     expect(byIntent.json.items.map((x: any) => x.id)).toEqual([tx.id]);
     const byDate = await http(m.superAdmin.subject, 'GET', `/payments?familyId=${f.id}&from=2026-10-15&to=2026-10-15`);
-    expect(byDate.json.items.map((x: any) => x.method)).toEqual(['cash']);
+    expect(byDate.json.items.map((x: any) => x.method)).toEqual(['bank_transfer']);
     // Wildcards in q are literal.
     expect((await http(m.superAdmin.subject, 'GET', `/payments?familyId=${f.id}&q=%25`)).json.items).toHaveLength(0);
 

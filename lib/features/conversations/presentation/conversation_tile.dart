@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/trial_badge.dart';
+import '../../../design/widgets/verified_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/utils/relative_time.dart';
 import '../../../shared/utils/text_direction.dart';
 import '../../lessons/presentation/lesson_card_view.dart' show cardPreviewTitle;
+import '../../messages/application/chat_activity.dart';
+import '../../messages/presentation/chat_status_line.dart';
 
 /// One row of the chat list.
 ///
@@ -27,10 +30,14 @@ class ConversationTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.draft,
+    this.activity,
   });
 
   final Conversation conversation;
   final DateTime now;
+
+  /// Someone typing or recording here right now: said instead of the last message, in the accent colour.
+  final ChatActivitySummary? activity;
 
   /// PD-37: this person's unsent text here. Shown instead of the last message,
   /// after "Draft:", as WhatsApp does.
@@ -117,6 +124,10 @@ class ConversationTile extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (conversation.counterpartVerified) ...[
+                              const SizedBox(width: Spacing.spacing1),
+                              const VerifiedBadge(),
+                            ],
                             // PD-32: a trial group says so beside its name.
                             if (conversation.isTrialGroup) ...[
                               const SizedBox(width: Spacing.spacing2),
@@ -125,6 +136,19 @@ class ConversationTile extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: Spacing.spacing1),
+                        if (activity case final activity?)
+                          Text(
+                            activityLine(l10n, activity, direct: conversation.kind.isDirect),
+                            key: const ValueKey('conversation-activity'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else
                         _Preview(
                           conversation: conversation,
                           unread: unread,

@@ -34,6 +34,7 @@ function isTaken(e: unknown): boolean {
  */
 function PickOne({
   slots,
+  leaveSlots,
   familyZone,
   locked,
   loading,
@@ -47,6 +48,8 @@ function PickOne({
   footerStart,
 }: {
   slots: string[]
+  /** Offered starts on a day the teacher is on leave: said beside the choice, never a refusal. */
+  leaveSlots?: string[]
   /** The family's own zone, when known. */
   familyZone?: string | null
   locked: LockReason
@@ -102,6 +105,7 @@ function PickOne({
           </strong>
         </p>
       )}
+      {chosen && leaveSlots?.includes(chosen) && <p className="ts-muted" role="status" data-testid="leave-note">{tx(O.leaveDayNote)}</p>}
       {taken && <div className="banner banner--warn" role="alert">{tx(O.justTaken)}</div>}
       {tried && !chosen && !taken && !locked && <p className="field__error" role="alert">{tx(O.chooseTimeFirst)}</p>}
       {error !== null && <div className="banner banner--danger" role="alert">{describeOpsError(error, locale)}</div>}
@@ -170,6 +174,7 @@ export function AddLessonDialog({
       <QueryBoundary isLoading={false} error={q.error} onRetry={() => void q.refetch()}>
         <PickOne
           slots={q.data?.slots ?? []}
+          leaveSlots={q.data?.leaveSlots}
           familyZone={q.data?.familyTimeZone}
           locked={q.data?.locked ?? null}
           emptyText={noTimesText(q.data?.reason, q.data?.later, tx, (iso) => when(iso, locale))}
@@ -265,19 +270,35 @@ export function LessonsDialog({ learner, onClose }: { learner: { id: string; nam
   )
 }
 
+const CLOSE: Pair = { en: 'Close', ar: 'إغلاق' }
+
+/**
+ * PD-31 from the academy calendar: move ONE lesson, opened straight on its free
+ * times (the same GET /lessons/:id/move-slots and POST /lessons/:id/move as the
+ * student's lessons list). The server decides who may and what is refused.
+ */
+export function MoveOneLessonDialog({ lessonId, name, onClose }: { lessonId: string; name: string; onClose: () => void }) {
+  const tx = useTx()
+  return (
+    <Dialog title={fill(tx(O.moveTitle), { name })} onClose={onClose}>
+      <MoveLesson lesson={{ id: lessonId }} onBack={onClose} onDone={onClose} backLabel={CLOSE} />
+    </Dialog>
+  )
+}
+
 function phaseLabel(l: LessonDto): Pair {
   if (l.phase === 'upcoming') return O.statusUpcoming
   if (l.phase === 'in_progress') return O.statusInProgress
   return O.statusClosed
 }
 
-function MoveLesson({ lesson, onBack, onDone }: { lesson: LessonDto; onBack: () => void; onDone: (startsAt: string) => void }) {
+function MoveLesson({ lesson, onBack, onDone, backLabel }: { lesson: { id: string }; onBack: () => void; onDone: (startsAt: string) => void; backLabel?: Pair }) {
   const tx = useTx()
   const q = useMoveSlots(lesson.id)
   const op = useOp((startsAt: string) => opsApi.move(lesson.id, startsAt))
   const back = (
     <button type="button" className="btn" onClick={onBack}>
-      {tx(O.backToLessons)}
+      {tx(backLabel ?? O.backToLessons)}
     </button>
   )
   return (
@@ -293,7 +314,8 @@ function MoveLesson({ lesson, onBack, onDone }: { lesson: LessonDto; onBack: () 
           ) : (
             <PickOne
               slots={q.data.slots}
-            familyZone={q.data.familyTimeZone}
+              leaveSlots={q.data.leaveSlots}
+              familyZone={q.data.familyTimeZone}
               locked={q.data.locked}
               loading={false}
               from={q.data.startsAt}

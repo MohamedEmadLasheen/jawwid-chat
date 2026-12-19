@@ -1,6 +1,6 @@
 import { EraseTeacherButton } from './EraseTeacher'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { STEPS, countLabel } from '@/core/i18n/counts'
 import { Badge } from '@/shared/components/Badge'
@@ -17,10 +17,12 @@ import { Refusal, isTeacherFileRefusal } from './Refusal'
 import { useReissueFirstLogin, useTeacherFile, useTeacherHistory } from './hooks'
 import { FirstLoginCodeDialog, GiveSignInDialog } from './AddTeacherDialog'
 import { AddEntryDialog, EditPersonalDialog, type EntryIntent } from './TeacherFileDialogs'
+import { OccasionDatesDialog, useCanEditOccasionDates } from '@/features/occasions/OccasionDatesDialog'
+import { D as OD } from '@/features/occasions/copy'
 import { ComplaintItem, UpholdDialog } from './Complaint'
 import { SupervisionTimeline } from './SupervisionTimeline'
 import { EvaluationsSection } from './Evaluations'
-import { EmploymentSection, FinancialSummarySection, HistorySection, usePayroll } from './Payroll'
+import { EmploymentSection, usePayroll } from './Payroll'
 import { MonthlyKpis, TeacherScheduleSection, currentMonth, teacherAreaLinks, type TeacherWorkLinks } from './TeacherWork'
 import { ShiftSection } from '@/features/schedule/ShiftSection'
 import './teacher-files.css'
@@ -34,8 +36,17 @@ import { DeletionRequestBanner } from './DeletionRequest'
 import { ChangeSignInButton } from './ChangeSignIn'
 import { By } from './Byline'
 import { LessonReports } from './LessonReports'
+import { useFollowupAccess } from '@/features/teacher-followup/api'
+import { F } from '@/features/teacher-followup/copy'
+import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
+import { CredentialsPanel } from '@/features/teacher-profiles/TeacherProfilesPage'
+import { useLessonAccess } from '@/features/teachers/hooks'
+import { teacherPayPath } from '@/features/teacher-followup/paths'
+import { AdvancesTab } from '@/features/payroll-engine/AdvancesTab'
+import { A as ADV } from '@/features/payroll-engine/copy'
+import { useCanSeeTeacherAdvances } from '@/features/payroll-engine/hooks'
 
-const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'pay', 'leave', 'evaluations', 'records']
+const FILE_TABS: readonly FileTab[] = ['overview', 'students', 'schedule', 'followup', 'qualifications', 'leave', 'evaluations', 'advances', 'records']
 
 /**
  * PD-10: one teacher's file, as a record. The masthead says who this is, what
@@ -65,16 +76,82 @@ export function TeacherFilePage({ basePath, eyebrow }: { basePath: string; eyebr
       </div>
     )
   }
-  return <TeacherRecord data={data} basePath={basePath} />
+  // Operations and Sales: the file without its pay, statistics or evaluations (the server leaves those out too).
+  return data.access.payHidden ? <TeacherRecordReadOnly data={data} basePath={basePath} /> : <TeacherRecord data={data} basePath={basePath} />
+}
+
+const READ_ONLY_TABS: readonly FileTab[] = ['overview', 'students', 'records']
+
+/**
+ * Owner 2026-12-17: Operations and Sales open a teacher's file to read it. Who the teacher is, their students, their
+ * complaints, their lesson reports and their login's history -- never pay, the month's statistics or the evaluations,
+ * and nothing to change. The server refuses those reads to them as well; this page simply does not ask.
+ */
+function TeacherRecordReadOnly({ data, basePath }: { data: TeacherFile; basePath: string }) {
+  const tx = useCopy()
+  const [params, setParams] = useSearchParams()
+  const [month] = useState(currentMonth)
+  const asked = params.get('tab') as FileTab | null
+  const tab: FileTab = asked && READ_ONLY_TABS.includes(asked) ? asked : 'overview'
+  const setTab = (next: FileTab) => {
+    const p = new URLSearchParams(params)
+    if (next === 'overview') p.delete('tab')
+    else p.set('tab', next)
+    setParams(p, { replace: true })
+  }
+  const label: Partial<Record<FileTab, string>> = { overview: tx(T.tabOverview), students: tx(T.tabStudents), records: tx(T.tabRecords) }
+  const none = () => undefined
+  return (
+    <div className="page tf-record">
+      <div className="page__inner">
+        <header className="page-header tf-head">
+          <RecordIdentity file={data} back={{ to: basePath, label: tx(T.back) }} />
+          <div className="mast__tabs">
+            <FilterChips<FileTab>
+              variant="tabs"
+              label={tx(T.fileSections)}
+              value={tab}
+              onChange={setTab}
+              options={READ_ONLY_TABS.map((t) => ({ value: t, label: label[t] ?? t }))}
+            />
+          </div>
+        </header>
+        <p className="tf-muted">{tx(T.readOnlyNote)}</p>
+        {tab === 'overview' && (
+          <div className="tf-file">
+            <Personal file={data} onEdit={none} />
+          </div>
+        )}
+        {tab === 'students' && <Students file={data} />}
+        {tab === 'records' && (
+          <>
+            <Complaints file={data} onAdd={none} />
+            <LessonReports teacherId={data.teacher.id} month={month} />
+            <LifecycleHistory teacherId={data.teacher.id} />
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string }) {
   const tx = useCopy()
   const [editing, setEditing] = useState(false)
+  const [editingDates, setEditingDates] = useState(false)
+  const canDates = useCanEditOccasionDates()
   const [intent, setIntent] = useState<EntryIntent | null>(null)
   const [params, setParams] = useSearchParams()
+  const followup = useFollowupAccess()
+  // The Follow-up tab exists only while the flag is on; off, the file is as it was.
+  // Qualifications: this teacher's credentials, for those who review them (the Teachers department and the super admin);
+  // the server re-checks every read and every decision.
+  const reviewer = useLessonAccess().data?.lessonManager === true
+  // PD-82: the advances tab (السلف) only where the server says this person sees the teachers' payroll.
+  const advancesAllowed = useCanSeeTeacherAdvances()
+  const tabs = FILE_TABS.filter((t) => (t !== 'followup' || followup.enabled) && (t !== 'qualifications' || reviewer) && (t !== 'advances' || advancesAllowed))
   const asked = params.get('tab') as FileTab | null
-  const tab: FileTab = asked && FILE_TABS.includes(asked) ? asked : 'overview'
+  const tab: FileTab = asked && tabs.includes(asked) ? asked : 'overview'
   const setTab = (next: FileTab) => {
     const p = new URLSearchParams(params)
     if (next === 'overview') p.delete('tab')
@@ -89,9 +166,11 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
     overview: tx(T.tabOverview),
     students: tx(T.tabStudents),
     schedule: tx(T.schedule),
-    pay: tx(T.tabPay),
+    followup: tx(F.tabFollowup),
+    qualifications: tx(T.tabQualifications),
     leave: tx(T.tabLeave),
     evaluations: tx(T.tabEvaluations),
+    advances: tx(ADV.tab),
     records: tx(T.tabRecords),
   }
   const callout = useRecordCallout(data, {
@@ -115,12 +194,17 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
         ...(data.onboarding?.canOffboard && data.teacher.isActive ? [{ key: 'offboard', label: tx(T.offboard), icon: 'userMinus' as const, danger: true, onSelect: () => press('offboard') }] : []),
       ]
     : []
+  // Owner 2026-12-17: birth and joining dates (super admin and managers; the server decides again).
+  if (canDates) more.push({ key: 'dates', label: tx(OD.editButton), icon: 'calendar' as const, onSelect: () => setEditingDates(true) })
   const openComplaints = data.supervision.complaints.filter((c) => (c.status ?? (c.resolution ? 'resolved' : 'open')) === 'open').length
-  const tabOptions = FILE_TABS.map((t) => ({
+  const tabOptions = tabs.map((t) => ({
     value: t,
     label: label[t],
     count: t === 'students' && data.assignedStudents.length > 0 ? data.assignedStudents.length : t === 'records' && openComplaints > 0 ? openComplaints : undefined,
   }))
+
+  // The Pay tab moved to Accounts > Teacher pay: an old link lands on the same teacher there.
+  if (params.get('tab') === 'pay') return <Navigate to={teacherPayPath(data.teacher.id)} replace />
 
   return (
     <div className="page tf-record">
@@ -175,6 +259,7 @@ function TeacherRecord({ data, basePath }: { data: TeacherFile; basePath: string
         )}
         <FileSections tab={tab} file={data} links={links} onEdit={() => setEditing(true)} onAdd={setIntent} onTab={setTab} />
         {editing && <EditPersonalDialog file={data} onClose={() => setEditing(false)} />}
+        {editingDates && <OccasionDatesDialog kind="teacher" id={data.teacher.id} name={data.teacher.name} onClose={() => setEditingDates(false)} />}
         {intent && <AddEntryDialog teacherId={data.teacher.id} intent={intent} onClose={() => setIntent(null)} />}
       </div>
     </div>
@@ -222,14 +307,8 @@ function FileSections({
           <ShiftSection teacherId={file.teacher.id} />
         </>
       )}
-      {tab === 'pay' && (
-        <>
-          {/* PD-18: the super admin and the Teachers manager (PD-43); the server re-checks every route. */}
-          <FinancialSummarySection payroll={payroll} />
-          <HistorySection kind="bonus" file={file} payroll={payroll} />
-          <HistorySection kind="deduction" file={file} payroll={payroll} />
-        </>
-      )}
+      {tab === 'followup' && <FollowupTab teacherId={file.teacher.id} />}
+      {tab === 'qualifications' && <CredentialsPanel teacherId={file.teacher.id} />}
       {tab === 'leave' && (
         <>
           {/* PD-12: the manager (and super admin) edit the record; the same two set the allowance. */}
@@ -241,6 +320,7 @@ function FileSections({
       {tab === 'evaluations' && (
         <EvaluationsSection teacherId={file.teacher.id} canWrite={file.access.canWriteSupervision} canEditCriteria={file.access.canEditPersonal} />
       )}
+      {tab === 'advances' && <AdvancesTab teacherId={file.teacher.id} />}
       {tab === 'records' && (
         <>
           <Complaints file={file} onAdd={onAdd} />
@@ -291,7 +371,6 @@ const SETUP_STEPS = [
   ['payoutAccount', T.stepPayoutAccount],
   ['leaveAllowance', T.stepLeaveAllowance],
   ['shift', T.stepShift],
-  ['availability', T.stepAvailability],
   ['profile', T.stepProfile],
 ] as const
 
@@ -350,9 +429,6 @@ function SetupStepAction({ step, file, onEdit, onTab }: { step: keyof TeacherSet
       return go(tx(T.stepGoLeave), () => onTab('leave'))
     case 'shift':
       return go(tx(T.stepGoSchedule), () => onTab('schedule'))
-    case 'availability':
-      // The working-hours editor lives on Teachers > Schedules; trial booking and weekly times read it.
-      return <Link className="btn btn--sm" to="/teachers/schedules">{tx(T.stepGoHours)}</Link>
     case 'signedIn':
       return <span className="tf-setup__state">{tx(T.stepSignedInHow)}</span>
     case 'profile':

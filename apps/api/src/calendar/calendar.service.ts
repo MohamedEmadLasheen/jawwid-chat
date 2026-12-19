@@ -12,6 +12,7 @@ import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { LessonService } from '../lessons/lesson.service';
 import {
   DEFAULT_STATUSES,
+  clockField,
   hasLessonFilter,
   parseFilters,
   utilization,
@@ -90,7 +91,21 @@ export class CalendarService {
   // Access
   // ------------------------------------------------------------------
 
+  /**
+   * Owner, 2026-12-15: the Academy calendar is the core of the academy and every staff member of the organization opens
+   * the whole of it -- all teachers, all students, every view. Seeing is not editing: `editFacts` says, per lesson,
+   * who may change it. A teacher and a parent keep their own schedule (another route).
+   */
   async scopeOf(actor: Actor): Promise<CalendarScope | null> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return null;
+    return { kind: 'academy', staffId: actor.actorId };
+  }
+
+  /**
+   * The dashboard tiles keep the narrower bases (Operations: the supervisor's own children; the Teachers department: its
+   * PD-35 scope). Only the calendar itself opens to every staff member.
+   */
+  private async dashboardScopeOf(actor: Actor): Promise<CalendarScope | null> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return null;
     if (actor.staffRole === StaffRole.SUPER_ADMIN) return { kind: 'academy', staffId: actor.actorId };
     // Every basis, then their union -- no single check is final.
@@ -102,7 +117,11 @@ export class CalendarService {
     if (await this.managesDepartment(actor, 'operations')) return { kind: 'academy', staffId: actor.actorId };
     const assigned: ReadonlySet<string> = teachers.department && !teachers.scope.all ? teachers.scope.teacherIds : new Set();
     if (await this.lessons.inDepartment(actor, 'operations')) {
-      const own = await this.lessons.supervisedLearnerIds(actor, new Date());
+      // Owner, 2026-12-15: a backup supervisor changes any child's lesson times, so the calendar names every child to them.
+      const every = await this.lessons.changesAnyChildsTimes(actor);
+      const own = every
+        ? (await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.learner WHERE organization_id = ${actor.organizationId}::uuid AND purged_at IS NULL`).map((r) => r.id)
+        : await this.lessons.supervisedLearnerIds(actor, new Date());
       // The children of the assigned teachers may be asked for by name too.
       const taught = assigned.size === 0 ? [] : await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT id::text AS id FROM chat.learner
@@ -149,7 +168,7 @@ export class CalendarService {
     if (actor.kind !== ActorKind.STAFF) throw new CommError(CommErrorCode.LESSON_DENIED, 'the schedule belongs to the administration');
     if (!actor.isActive || !actor.organizationId) return [];
     const org = actor.organizationId;
-    const [scope, facts] = await Promise.all([this.scopeOf(actor), this.lessons.teachersFacts(actor)]);
+    const [scope, facts] = await Promise.all([this.dashboardScopeOf(actor), this.lessons.teachersFacts(actor)]);
     const queue: TeacherScope | null = actor.staffRole === StaffRole.SUPER_ADMIN ? ALL_TEACHERS : facts.department ? facts.scope : null;
     const tiles: DashboardTile[] = [];
 
@@ -253,17 +272,20 @@ export class CalendarService {
          WHERE t.organization_id = ${org}::uuid
          ORDER BY t.name`,
       this.supervisors(org),
-      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null }>>`
-        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id
+      this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null; family_name: string | null }>>`
+        SELECT l.id::text AS id, l.name, l.teacher_id::text AS teacher_id, f.display_name AS family_name
           FROM chat.learner l
+          LEFT JOIN chat.family f ON f.id = l.family_id
          WHERE l.organization_id = ${org}::uuid AND l.teacher_id IS NOT NULL
          ORDER BY l.name`,
       superAdmin || this.managesDepartment(actor, 'teachers'),
       superAdmin || this.managesDepartment(actor, 'operations'),
     ]);
+    const opsSupervisor = !superAdmin && (await this.lessons.inDepartment(actor, 'operations')) && !(await this.managesDepartment(actor, 'operations'));
     return {
       zone,
-      viewer: { staffId: actor.actorId, scope: scope.kind, canEditShifts: editShifts, canEditColors: editColors },
+      // 'supervisor' is only a hint for the page (her own students as the starting view); it hides nothing.
+      viewer: { staffId: actor.actorId, scope: opsSupervisor ? 'supervisor' : 'academy', canEditShifts: editShifts, canEditColors: editColors },
       palette: PALETTE_KEYS,
       teachers: teachers
         .filter((t) => scope.kind !== 'teachers' || scope.teacherIds.has(t.id))
@@ -274,7 +296,7 @@ export class CalendarService {
           scope.kind === 'academy' ||
           (scope.kind === 'teachers' && l.teacher_id !== null && scope.teacherIds.has(l.teacher_id)) ||
           (scope.kind === 'supervisor' && scope.ownLearners.has(l.id)))
-        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id })),
+        .map((l) => ({ id: l.id, name: l.name, teacherId: l.teacher_id, familyName: l.family_name })),
     };
   }
 
@@ -310,7 +332,10 @@ export class CalendarService {
       id: string; teacher_id: string; learner_id: string | null; learner_name: string | null; prospect_name: string | null;
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
+      pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
     };
+    // Owner, 2026-12-15: the pause note, 'returning' and the supervisor colors show to every viewer of the calendar.
+    const mayEdit = await this.lessons.timesEditor(actor);
     const [{ teachers, days, lessons }] = await this.prisma.$queryRaw<Array<{ teachers: TeacherRow[]; days: DayRow[]; lessons: LessonRow[] }>>`
       ${ctes}
       SELECT
@@ -326,12 +351,35 @@ export class CalendarService {
                   ln.name AS learner_name, tp.display_name AS prospect_name,
                   m.kind, m.st, m.outcome, (m.outcome = 'suspended' AND m.outcome_by_kind = 'system') AS payment_hold,
                   m.starts_at, m.ends_at, m.moved_from::text AS moved_from, m.matches, col.color_key,
-                  (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours
+                  (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours,
+                  sp.id::text AS pause_id, (sp.status = 'active') AS pause_active,
+                  to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
+                  (rt.yes IS TRUE) AS returning
              FROM m
              JOIN shown t ON t.teacher_id = m.teacher_id
              LEFT JOIN chat.learner ln ON ln.id = m.learner_id
              LEFT JOIN chat.trial_prospect tp ON tp.id = m.prospect_id
-             LEFT JOIN chat.staff_calendar_color col ON col.staff_id = m.supervisor_id) y) AS lessons`;
+             LEFT JOIN chat.staff_calendar_color col ON col.staff_id = m.supervisor_id
+             -- The pause that holds a paused lesson (a payment hold is not a pause), newest first.
+             LEFT JOIN LATERAL (
+               SELECT s.id, s.status, s.return_on, s.note FROM chat.learner_suspension s
+                WHERE m.st = 'paused' AND m.learner_id IS NOT NULL AND NOT (m.outcome = 'suspended' AND m.outcome_by_kind = 'system')
+                  AND s.learner_id = m.learner_id AND s.starts_on <= (m.starts_at AT TIME ZONE ${zone})::date
+                  AND (s.return_on IS NULL OR (m.starts_at AT TIME ZONE ${zone})::date < s.return_on)
+                ORDER BY (s.status = 'active') DESC, s.created_at DESC LIMIT 1) sp ON true
+             -- "Returning": the first open lesson on or after a temporary pause's return day (within two weeks of it).
+             LEFT JOIN LATERAL (
+               SELECT true AS yes FROM chat.learner_suspension s
+                WHERE m.learner_id IS NOT NULL AND m.st NOT IN ('paused', 'moved')
+                  AND s.learner_id = m.learner_id AND s.kind = 'temporary' AND s.return_on IS NOT NULL AND s.status IN ('active', 'ended')
+                  AND m.starts_at >= (s.return_on::timestamp AT TIME ZONE ${zone})
+                  AND m.starts_at < ((s.return_on + 14)::timestamp AT TIME ZONE ${zone})
+                  AND NOT EXISTS (
+                    SELECT 1 FROM chat.lesson x
+                     WHERE x.learner_id = m.learner_id AND x.id <> m.id
+                       AND x.starts_at >= (s.return_on::timestamp AT TIME ZONE ${zone}) AND x.starts_at < m.starts_at
+                       AND chat.calendar_status(x.kind, x.outcome) NOT IN ('paused', 'moved', 'void'))
+                LIMIT 1) rt ON true) y) AS lessons`;
 
     const categoryOf = new Map(teachers.map((t) => [t.teacher_id, t.category]));
     return {
@@ -358,6 +406,8 @@ export class CalendarService {
           colorKey: l.color_key,
           matches: l.matches,
           outsideShift: shift && !l.within_hours,
+          // Whether THIS viewer may change the lesson (the server refuses anyone else's change all the same).
+          canEdit: mayEdit({ kind: l.kind, teacherId: l.teacher_id, learnerId: l.learner_id }),
           // Another supervisor's child: time, status and color only.
           ...(named
             ? {
@@ -366,11 +416,122 @@ export class CalendarService {
                 outcome: l.outcome,
                 suspendedFor: l.payment_hold ? 'payment' : null,
                 movedFrom: l.moved_from,
+                returning: l.returning,
+                pause:
+                  l.st === 'paused' && !l.payment_hold && l.learner_id
+                    ? {
+                        id: l.pause_id,
+                        active: l.pause_active === true,
+                        returnOn: l.pause_return_on,
+                        note: l.pause_note,
+                      }
+                    : null,
               }
             : { anonymous: true }),
         };
       }),
     };
+  }
+
+  /**
+   * "Find a free teacher": who can take a new weekly lesson at `start` for `minutes` on every one of the chosen
+   * `weekdays`, for each of the next `weeks` occurrences. Free is the calendar's own definition
+   * (chat.calendar_capacity): inside the working hours (shift, or availability for hourly and unset teachers)
+   * and no lesson (active, trial or paused) over any of it. Leave and days off do NOT count against a teacher (owner,
+   * 2026-12-15: a leave day is a marker, never a block): the teacher is listed, with `leaveDates` for the note. One statement.
+   * Teachers free on all of the days come first; those free on only some follow (free every week on some days, or
+   * free on at least half of the occurrences, e.g. one week of booked time in the way).
+   */
+  async findFree(actorId: string, query: Query) {
+    const { actor, scope } = await this.requireScope(actorId);
+    const one = (k: string): string | undefined => {
+      const v = query[k];
+      if (Array.isArray(v)) throw new CommError(CommErrorCode.VALIDATION, `${k}: give it once`, 400);
+      return v === undefined || v === '' ? undefined : v;
+    };
+    const bad = (m: string) => new CommError(CommErrorCode.VALIDATION, m, 400);
+    const weekdays = [...new Set((one('weekdays') ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+    if (weekdays.length === 0 || weekdays.length > 7 || weekdays.some((d) => !/^[1-7]$/.test(d))) throw bad('weekdays: one to seven ISO weekdays (1 = Monday)');
+    const startMin = clockField(one('start'), 'start');
+    if (startMin === null) throw bad('start: HH:MM');
+    const minutesRaw = one('minutes') ?? '';
+    if (!/^\d{1,3}$/.test(minutesRaw) || Number(minutesRaw) < 10 || Number(minutesRaw) > 240) throw bad('minutes: 10 to 240');
+    const minutes = Number(minutesRaw);
+    if (startMin + minutes > 1440) throw bad('start + minutes: within the day');
+    const weeksRaw = one('weeks') ?? '4';
+    if (!/^[1-5]$/.test(weeksRaw)) throw bad('weeks: 1 to 5');
+    const weeks = Number(weeksRaw);
+    const start = `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
+    const days = weekdays.map(Number).sort((a, b) => a - b);
+    const zone = await this.zone();
+    const org = actor.organizationId as string;
+    const teacherIds = scope.kind === 'teachers' ? [...scope.teacherIds] : null;
+    if (teacherIds !== null && teacherIds.length === 0) return { zone, start, minutes, weeks, weekdays: days, occurrences: {}, teachers: [] };
+
+    type Row = { teacher_id: string; name: string; category: string; day: string; wd: number; ok: boolean; on_leave: boolean };
+    const rows = await this.prisma.$queryRaw<Row[]>`
+      WITH occ AS (
+        SELECT d::date AS day, extract(isodow FROM d)::int AS wd,
+               row_number() OVER (PARTITION BY extract(isodow FROM d) ORDER BY d) AS n
+          FROM generate_series(((now() AT TIME ZONE ${zone})::date)::timestamp,
+                               ((now() AT TIME ZONE ${zone})::date + ${weeks * 7 + 6}::int)::timestamp, interval '1 day') d
+         WHERE extract(isodow FROM d)::int = ANY (${days}::int[])
+           AND ((d::date + ${start}::time) AT TIME ZONE ${zone}) > now()
+      ),
+      occ_n AS (SELECT * FROM occ WHERE n <= ${weeks}::int),
+      bounds AS (SELECT min(day) AS lo, max(day) + 1 AS hi FROM occ_n),
+      cap AS (
+        SELECT c.* FROM bounds b, chat.calendar_capacity(${org}::uuid, ${teacherIds}::uuid[], b.lo, b.hi, ${zone}) c
+         WHERE b.lo IS NOT NULL
+      )
+      SELECT c.teacher_id::text AS teacher_id, te.name, c.category, to_char(o.day, 'YYYY-MM-DD') AS day, o.wd,
+             tstzmultirange(tstzrange(
+               (o.day + ${start}::time) AT TIME ZONE ${zone},
+               ((o.day + ${start}::time) + make_interval(mins => ${minutes}::int)) AT TIME ZONE ${zone}
+             )) <@ (c.empty + c.free + ((c.leave * (c.shift + c.work)) - c.booked - c.paused)) AS ok,
+             NOT isempty(c.leave) AS on_leave
+        FROM cap c
+        JOIN occ_n o ON o.day = c.day
+        JOIN chat.teacher te ON te.id = c.teacher_id
+       WHERE te.is_active
+       ORDER BY te.name, o.day`;
+
+    const occurrences: Record<string, string[]> = {};
+    const byTeacher = new Map<string, { id: string; name: string; category: string; rows: Row[] }>();
+    for (const r of rows) {
+      const t = byTeacher.get(r.teacher_id) ?? { id: r.teacher_id, name: r.name, category: r.category, rows: [] };
+      t.rows.push(r);
+      byTeacher.set(r.teacher_id, t);
+    }
+    for (const r of rows) {
+      const list = (occurrences[String(r.wd)] ??= []);
+      if (!list.includes(r.day)) list.push(r.day);
+    }
+    const total = Object.values(occurrences).reduce((n, l) => n + l.length, 0);
+    const teachers = [...byTeacher.values()]
+      .map((t) => {
+        const freeWeekdays = days.filter((d) => {
+          const mine = t.rows.filter((r) => r.wd === d);
+          return mine.length > 0 && mine.every((r) => r.ok);
+        });
+        const free = t.rows.filter((r) => r.ok).length;
+        return {
+          id: t.id,
+          name: t.name,
+          category: t.category,
+          freeAll: total > 0 && free === total,
+          freeCount: free,
+          total,
+          freeWeekdays,
+          busyDates: t.rows.filter((r) => !r.ok).map((r) => r.day),
+          // A note beside the teacher, never a reason to hide them: the searched dates they are on leave.
+          leaveDates: t.rows.filter((r) => r.on_leave).map((r) => r.day),
+        };
+      })
+      // Free on every week of some chosen day, or free on at least half the occurrences (one booked week in the way).
+      .filter((t) => t.freeWeekdays.length > 0 || (t.freeCount > 0 && t.freeCount * 2 >= total))
+      .sort((a, b) => Number(b.freeAll) - Number(a.freeAll) || b.freeWeekdays.length - a.freeWeekdays.length || a.name.localeCompare(b.name));
+    return { zone, start, minutes, weeks, weekdays: days, occurrences, teachers };
   }
 
   /** Month view (and any large window): per teacher and day, numbers only. */

@@ -1,0 +1,198 @@
+import { useId, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Badge } from '@/shared/components/Badge'
+import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
+import { FilterChips } from '@/shared/components/FilterChips'
+import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { EmptyState, QueryBoundary } from '@/shared/components/States'
+import { ErrorLine } from '@/features/money-out/Forms'
+import { currentMonth } from '@/features/money-in/format'
+import { parseAmount } from '@/features/money-out/format'
+import { Money } from '@/features/payments/Money'
+import type { PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
+import { useDeptSlips, useSetPayee } from '@/features/payroll-engine/hooks'
+import { H, P, R, useCopy } from './copy'
+import { RatesDialog } from './RatesDialog'
+import { payslipPath } from './paths'
+import { TEACHER_PAY_PATH, PAYROLL_SETTINGS_PATH } from '@/features/teacher-followup/paths'
+import './finance-hub.css'
+
+const DEPT_LABEL = { teaching: P.teaching, sales: P.sales, operations: P.operations, supervision: P.supervision, marketing: P.marketing } as const
+export const deptLabel = (d: PayDept) => DEPT_LABEL[d]
+
+/** Pay settings: for a person not yet in the department (add), or one already in it (edit). A teacher's pay terms live in the teacher file; here only the working time. */
+export function PayeeDialog({
+  dept, kind, person, candidates, current, onClose,
+}: {
+  dept: PayDept
+  kind: 'teacher' | 'staff'
+  person?: { id: string; name: string }
+  candidates?: Array<{ id: string; name: string }>
+  current?: { timeKind: TimeKind | null }
+  onClose: () => void
+}) {
+  const tx = useCopy()
+  const save = useSetPayee()
+  const ids = { who: useId(), time: useId(), base: useId(), cur: useId() }
+  const [who, setWho] = useState(person?.id ?? '')
+  const [time, setTime] = useState<string>(current?.timeKind ?? '')
+  const [base, setBase] = useState('')
+  const [currency, setCurrency] = useState('EGP')
+  const amount = parseAmount(base)
+  const staff = kind === 'staff'
+  const ok = who !== '' && (!staff || amount !== null)
+  const submit = () =>
+    save.mutate(
+      {
+        kind, id: who, timeKind: time === 'full' || time === 'part' ? time : null,
+        ...(staff ? { dept, currency, base: amount ?? undefined } : {}),
+      },
+      { onSuccess: onClose },
+    )
+  return (
+    <Dialog
+      title={tx(P.setupTitle)}
+      onClose={onClose}
+      footer={
+        <>
+          <DialogCancelButton onClick={onClose} disabled={save.isPending} />
+          <button type="button" className="btn btn--primary" disabled={!ok || save.isPending} onClick={submit}>
+            {save.isPending ? tx(P.saving) : tx(P.save)}
+          </button>
+        </>
+      }
+    >
+      {person ? (
+        <p className="fh-strong">{person.name}</p>
+      ) : (
+        <div className="field">
+          <label className="field__label" htmlFor={ids.who}>{tx(P.setupPerson)}</label>
+          <SearchableSelect id={ids.who} className="input" value={who} onValueChange={setWho}>
+            <option value="">{tx(P.setupPick)}</option>
+            {(candidates ?? []).map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </SearchableSelect>
+        </div>
+      )}
+      <div className="field">
+        <label className="field__label" htmlFor={ids.time}>{tx(P.setupTime)}</label>
+        <SearchableSelect id={ids.time} className="input" value={time} onValueChange={setTime} clearable={false}>
+          <option value="">{tx(P.setupTimeNone)}</option>
+          <option value="full">{tx(P.full)}</option>
+          <option value="part">{tx(P.part)}</option>
+        </SearchableSelect>
+        <span className="field__hint">{tx(P.setupTimeHint)}</span>
+      </div>
+      {staff && (
+        <>
+          <div className="field">
+            <label className="field__label" htmlFor={ids.base}>{tx(P.setupBase)}</label>
+            <input id={ids.base} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={base} onChange={(e) => setBase(e.target.value)} />
+            <span className="field__hint">{amount ? '' : tx(P.setupBad)}</span>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={ids.cur}>{tx(P.setupCurrency)}</label>
+            <SearchableSelect id={ids.cur} className="input" value={currency} onValueChange={setCurrency} clearable={false}>
+              <option value="EGP">EGP</option>
+              <option value="USD">USD</option>
+            </SearchableSelect>
+          </div>
+        </>
+      )}
+      <ErrorLine error={save.error} />
+    </Dialog>
+  )
+}
+
+function StatusBadge({ status }: { status: SlipView['status'] }) {
+  const tx = useCopy()
+  return status === 'paid' ? <Badge tone="ok" dot>{tx(P.paid)}</Badge> : status === 'approved' ? <Badge tone="info" dot>{tx(P.approved)}</Badge> : <Badge tone="waiting" dot>{tx(P.draft)}</Badge>
+}
+
+/**
+ * المرتبات: every department's payslips of a month. One department at a time (chips), one card per person: tap it to open the payslip.
+ * The department and the month live in the address, so a link or a refresh lands in the same place.
+ */
+export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
+  const tx = useCopy()
+  const [params, setParams] = useSearchParams()
+  const depts = access.departments.map((d) => d.dept)
+  const asked = params.get('dept') as PayDept | null
+  const dept: PayDept = asked && depts.includes(asked) ? asked : depts[0]!
+  const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month')! : currentMonth()
+  const set = (k: string, v: string) => {
+    const p = new URLSearchParams(params)
+    p.set(k, v)
+    setParams(p, { replace: true })
+  }
+  const list = useDeptSlips(dept, month)
+  const [adding, setAdding] = useState(false)
+  const [rates, setRates] = useState(false)
+  const monthId = useId()
+  const data = list.data
+  const canAdd = dept !== 'teaching' && (data?.candidates.length ?? 0) > 0
+  return (
+    <section className="fh-section" aria-label={tx(H.payrollTab)}>
+      <div className="fh-filters">
+        <div className="field fh-month">
+          <label className="field__label" htmlFor={monthId}>{tx(P.month)}</label>
+          <input id={monthId} className="input" type="month" dir="ltr" value={month} onChange={(e) => e.target.value && set('month', e.target.value)} />
+        </div>
+        {dept !== 'teaching' && (
+          <button type="button" className="btn btn--primary fh-add" disabled={!canAdd} onClick={() => setAdding(true)}>
+            {tx(P.addPerson)}
+          </button>
+        )}
+      </div>
+      {depts.length > 1 && (
+        <FilterChips<PayDept> variant="tabs" label={tx(P.depts)} value={dept} onChange={(v) => set('dept', v)} options={depts.map((d) => ({ value: d, label: tx(DEPT_LABEL[d]) }))} />
+      )}
+      <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
+        {data && (
+          <>
+            {data.locked && <p className="fh-note" role="status">{tx(P.locked)}</p>}
+            <p className="fh-counts" data-testid="fh-counts">
+              {tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
+            </p>
+            {data.slips.length === 0 ? (
+              <EmptyState title={tx(P.empty)} hint={dept === 'teaching' ? undefined : tx(P.emptyAdd)} />
+            ) : (
+              <ul className="fh-list">
+                {data.slips.map((s) => (
+                  <li key={s.key}>
+                    <Link className="fh-card" to={payslipPath(s.payee.kind, s.payee.id, month, dept)} aria-label={`${tx(P.open)}: ${s.payee.name}`}>
+                      <span className="fh-card__main">
+                        <span className="fh-card__name">{s.payee.name}</span>
+                        <span className="fh-card__meta">
+                          <StatusBadge status={s.status} />
+                          {s.blockers.length > 0 && <Badge tone="warn">{tx(P.blocked)}</Badge>}
+                        </span>
+                      </span>
+                      <span className="fh-card__net" aria-label={tx(P.net)}>
+                        {s.blockers.includes('no_base') ? '—' : <Money amountMinor={s.netMinor} currency={s.currency} />}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </QueryBoundary>
+      {access.isOwner && (
+        <nav className="fh-links" aria-label={tx(R.open)}>
+          <button type="button" className="btn" onClick={() => setRates(true)}>{tx(R.open)}</button>
+        </nav>
+      )}
+      {rates && <RatesDialog onClose={() => setRates(false)} />}
+      {depts.includes('teaching') && (
+        <nav className="fh-links" aria-label={tx(H.teacherTerms)}>
+          <Link className="btn" to={TEACHER_PAY_PATH}>{tx(H.teacherTerms)}</Link>
+          <Link className="btn" to={PAYROLL_SETTINGS_PATH}>{tx(H.deductionSettings)}</Link>
+        </nav>
+      )}
+      {adding && data && <PayeeDialog dept={dept} kind="staff" candidates={data.candidates} onClose={() => setAdding(false)} />}
+    </section>
+  )
+}

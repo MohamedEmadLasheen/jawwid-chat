@@ -146,6 +146,23 @@ class LockedChild {
   final DateTime? overdueDueDate;
 }
 
+/// PD-80: the lesson link pinned at the top of a family/lesson chat. [overridden] is true when
+/// staff set a link for this chat alone.
+class LessonLink {
+  const LessonLink({required this.url, required this.label, this.overridden = false});
+
+  final String url;
+  final String label;
+  final bool overridden;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LessonLink && other.url == url && other.label == label && other.overridden == overridden;
+
+  @override
+  int get hashCode => Object.hash(url, label, overridden);
+}
+
 class Conversation {
   const Conversation({
     required this.id,
@@ -168,13 +185,18 @@ class Conversation {
     this.memberCount,
     this.isTeacherSupervision = false,
     this.isTrialGroup = false,
+    this.isStaffGroup = false,
     this.namedByServer = false,
     this.themeKey,
     this.wallpaperUrl,
     this.cover,
     this.isMentioned = false,
+    this.counterpartVerified = false,
     this.paymentLock,
     this.packageClosure,
+    this.mayChangePhoto = false,
+    this.hasOwnPhoto = false,
+    this.lessonLink,
   });
 
   final String id;
@@ -234,6 +256,10 @@ class Conversation {
   /// Taken from the server's type, never inferred from a title.
   final bool isTrialGroup;
 
+  /// A staff group (type `staff_group`): staff and teachers only, created by a staff member. Taken from the server's type.
+  /// Listed only while the `staff_groups` flag is on for the viewer.
+  final bool isStaffGroup;
+
   /// PD-20: shown under the server's title even when it is a trial group. A teacher has
   /// one trial group and reads it as "Trial lessons"; Sales sees one per teacher, and
   /// only the server's title (the teacher's name) tells them apart.
@@ -252,11 +278,24 @@ class Conversation {
   /// PD-36: the viewer was @mentioned here and has not opened the chat since (server
   /// `viewerState.mention`, unseen). An "@" on the row until then.
   final bool isMentioned;
+
+  /// A 1:1 whose other person is staff or a teacher of the verified academy (the server's member `verified`).
+  final bool counterpartVerified;
   /// PD-30: the group is locked for payment (only `GET /conversations/:id` says so).
   final PaymentLock? paymentLock;
 
   /// PD-63 stage 4: the package has no lessons left (only `GET /conversations/:id` says so).
   final PackageClosure? packageClosure;
+
+  /// PD-71: this viewer may set or remove the group's own photo (only `GET /conversations/:id` says so, and only a supervisor,
+  /// manager or teacher in the group gets true). The server enforces it on every write; this only shows the control.
+  final bool mayChangePhoto;
+
+  /// PD-71: the group has a photo of its OWN (so "Remove" means something), as opposed to showing its one child's photo.
+  final bool hasOwnPhoto;
+
+  /// PD-80: the pinned lesson link; null when the server sends none (an older server, or no link).
+  final LessonLink? lessonLink;
 
   bool get hasUnread => unreadCount > 0;
 
@@ -276,6 +315,7 @@ class Conversation {
     String? themeKey,
     String? wallpaperUrl,
     bool? isMentioned,
+    LessonLink? Function()? lessonLink,
   }) {
     return Conversation(
       id: id,
@@ -298,13 +338,18 @@ class Conversation {
       memberCount: memberCount,
       isTeacherSupervision: isTeacherSupervision,
       isTrialGroup: isTrialGroup,
+      isStaffGroup: isStaffGroup,
       namedByServer: namedByServer,
       themeKey: themeKey ?? this.themeKey,
       wallpaperUrl: wallpaperUrl ?? this.wallpaperUrl,
       cover: cover,
       isMentioned: isMentioned ?? this.isMentioned,
+      counterpartVerified: counterpartVerified,
       paymentLock: paymentLock,
       packageClosure: packageClosure,
+      mayChangePhoto: mayChangePhoto,
+      hasOwnPhoto: hasOwnPhoto,
+      lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
     );
   }
 }

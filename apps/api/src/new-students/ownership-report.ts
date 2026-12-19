@@ -91,6 +91,7 @@ export async function ownershipReport(db: Db): Promise<OwnershipReport> {
         LEFT JOIN chat.learner l ON l.family_id = f.id
         LEFT JOIN chat.learner_supervision ls ON ls.learner_id = l.id
         LEFT JOIN chat.family_sales_owner o ON o.family_id = f.id
+       WHERE f.purged_at IS NULL
        GROUP BY f.id, f.organization_id, o.staff_id
        ORDER BY f.organization_id, f.created_at, f.id`;
   });

@@ -149,11 +149,8 @@ describe('1. an absence with no lesson', () => {
     expect(await code(discipline.recordAbsence(tsupId, s.teacherId, { occurredOn: plusDays(today, 2), note: 'x' }))).toBe(
       CommErrorCode.DISCIPLINE_STATE,
     );
-    // PD-26 amendment: an Operations supervisor works on the teachers of her own
-    // families only; admin_b has no charge over teacher_c (pd026-operations-access.spec).
-    expect(await code(discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'x' }))).toBe(
-      CommErrorCode.DISCIPLINE_NOT_FOUND,
-    );
+    // Owner 2026-12-17: an Operations account records an absence of any teacher (the clerk rule), without the ladder.
+    expect((await discipline.recordAbsence(s.otherAdminId, s.teacherId, { occurredOn: today, note: 'x' })).violation).toMatchObject({ kind: 'absence', step: null });
     expect(await code(discipline.recordAbsence(s.parentId, s.teacherId, { occurredOn: today, note: 'x' }))).toBe(
       CommErrorCode.DISCIPLINE_DENIED,
     );
@@ -164,9 +161,10 @@ describe('1. an absence with no lesson', () => {
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', recordedBy: tsupId } })).rejects.toThrow(/lesson_shape/);
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x' } })).rejects.toThrow(/lesson_shape/);
     await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'teacher_no_show', recordedBy: tsupId } })).rejects.toThrow(/lesson_shape/);
-    await expect(
-      g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.otherAdminId } }),
-    ).rejects.toThrow(/Teachers department/);
+    // Owner 2026-12-17: an Operations account records an absence for any teacher, the database too.
+    await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.otherAdminId } })).resolves.toBeDefined();
+    // A parent is no staff member at all: refused.
+    await expect(g.prisma.teacherViolation.create({ data: { ...base, kind: 'absence', note: 'x', recordedBy: s.parentId } })).rejects.toThrow();
   });
 });
 
@@ -332,12 +330,13 @@ describe('4. away', () => {
     expect([...(await g.conversations.teachersAway([s.teacherId], false)).values()]).toEqual([{ kind: 'leave', until: span.lastDay }]);
   });
 
-  it('a transfer to a teacher on leave is refused, naming the day they are back', async () => {
+  it('a transfer to a teacher on leave is allowed (leave is a note, never a block); the teacher list still says they are on leave', async () => {
     const span = await onLeave(2);
     const other = s.secondLearnerId;
-    const err = await lifecycle.transfer(tmgrId, other, { toTeacherId: s.teacherId, reason: 'schedule_fit' }).catch((e) => e);
-    expect(err).toBeInstanceOf(CommError);
-    expect([err.code, err.message]).toEqual([CommErrorCode.LESSON_STATE, `teacher_c is on leave until ${span.lastDay}; choose another teacher`]);
+    await expect(lifecycle.transfer(tmgrId, other, { toTeacherId: s.teacherId, reason: 'schedule_fit' })).resolves.toBeDefined();
+    const row = (await lifecycle.candidates(tmgrId)).teachers.find((t) => t.id === s.teacherId);
+    expect(row?.away).toEqual({ kind: 'leave', until: span.lastDay });
+    expect(row?.leaveDates).toEqual([...Array(span.days).keys()].map((i) => plusDays(span.firstDay, i)));
   });
 
   it('a suspension reads "suspended" to staff and "away" to a parent; a plain day off does not block a transfer', async () => {
@@ -351,6 +350,10 @@ describe('4. away', () => {
     });
     expect([...(await g.conversations.teachersAway([s.teacherId], true)).values()]).toEqual([{ kind: 'suspended', until: plusDays(today, 4) }]);
     expect([...(await g.conversations.teachersAway([s.teacherId], false)).values()]).toEqual([{ kind: 'away', until: plusDays(today, 4) }]);
+
+    // A suspended teacher is still refused a new student (only leave stopped being a block).
+    const refused = await lifecycle.transfer(tmgrId, s.learnerId, { toTeacherId: s.teacherId, reason: 'schedule_fit' }).catch((e) => e);
+    expect([refused.code, refused.message]).toEqual([CommErrorCode.LESSON_STATE, `teacher_c is suspended until ${plusDays(today, 4)}; choose another teacher`]);
 
     await scheduling.addDayOff(tmgrId, s.newTeacherId, { date: today, reason: 'errand' });
     expect([...(await g.conversations.teachersAway([s.newTeacherId], true)).values()]).toEqual([{ kind: 'day_off', until: today }]);

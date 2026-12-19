@@ -442,19 +442,21 @@ describe('PD-30 over HTTP', () => {
     expect(locked).toHaveLength(1);
     expect(locked[0]!.payload).toMatchObject({ learnerId: child.id, reasons: ['balance'] });
     expect(await g.prisma.notification.count({ where: { eventType: 'subscription_locked', familyId: f.id } })).toBeGreaterThan(0);
-    // The lock screen (Privacy Policy 4.12.4, Child Safety 4.4): what the push
-    // provider is given -- the delivery row's template, rendered as the
-    // dispatcher renders it -- names neither the child nor the reason, for the
-    // parent and the supervisor alike (names are off by default). The Center
-    // entry is the one it always was, with the row's variables.
+    // The lock screen (Privacy Policy 4.12.4, Child Safety 4.4): what the push provider is given -- the delivery row's template,
+    // rendered as the dispatcher renders it. Details are ON by default (owner, 2026-12-17), so for the parent and the supervisor
+    // alike, none of whom turned them off, the push names the child; with details turned off the generic template names nobody.
+    // The Center entry is the one it always was, with the row's variables.
     const templates = new TemplateService(g.prisma);
     const lockedPushes = await g.prisma.notification.findMany({ where: { eventType: 'subscription_locked', familyId: f.id } });
     expect(lockedPushes.map((n) => n.recipientId)).toContain(parent.id);
+    const plain = await templates.render('inbox.generic', 'ar', {});
+    expect(plain).not.toBeNull();
+    expect(`${plain!.title} ${plain!.body}`).not.toContain(child.name);
     for (const n of lockedPushes) {
       const shown = await templates.render(n.templateKey, n.locale, n.variables as Record<string, unknown>);
       expect(shown).not.toBeNull();
-      expect(`${shown!.title} ${shown!.body}`).not.toContain(child.name);
-      expect(`${shown!.title} ${shown!.body}`).not.toMatch(/used up|overdue|انتهت|متأخر|\{/);
+      expect(`${shown!.title} ${shown!.body}`).toContain(child.name);
+      expect(`${shown!.title} ${shown!.body}`).not.toMatch(/\{/);
       const entry = await g.prisma.notificationItem.findUniqueOrThrow({ where: { dedupeKey: n.dedupeKey } });
       expect(entry).toMatchObject({ eventType: 'subscription_locked', templateKey: 'inbox.generic' });
       expect(entry.variables).toMatchObject({ learner: child.name, reason: expect.any(String) });
@@ -501,7 +503,7 @@ describe('PD-30 over HTTP', () => {
     const page = await (await fetch(renewal.json.request.link.replace(/^.*\/api\/v1/, base) + '?lang=en')).text();
     expect(page).toContain('1 month — 8 lessons');
     const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
-      method: 'cash', amountMinor: 80000, paidOn: today(), requestId: renewal.json.request.id,
+      method: 'bank_transfer', amountMinor: 80000, paidOn: today(), requestId: renewal.json.request.id,
     });
     expect(paid.status).toBe(201);
     expect(await access(child.id)).toMatchObject({ state: 'open', balance: 6, reasons: [] });
@@ -573,7 +575,7 @@ describe('PD-30 over HTTP', () => {
     expect(await access(child.id)).toMatchObject({ state: 'locked', reasons: ['overdue'] });
 
     // Paying the instalment unlocks at once.
-    expect((await http(m.operationsManager.subject, 'POST', `/instalments/${due.id}/payment`, { paidOn: today(), method: 'cash' })).status).toBe(201);
+    expect((await http(m.operationsManager.subject, 'POST', `/instalments/${due.id}/payment`, { paidOn: today(), method: 'bank_transfer' })).status).toBe(201);
     expect(await access(child.id)).toMatchObject({ state: 'open', reasons: [] });
     expect((await book(child.id, 5)).status).toBe(201);
   });
@@ -623,7 +625,7 @@ describe('PD-30 over HTTP', () => {
 
     const [, paid] = await Promise.all([
       effects.sweep(),
-      http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' }),
+      http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' }),
       effects.sweep(),
       effects.applyEvents(),
     ]);
@@ -690,7 +692,7 @@ describe('PD-30 over HTTP', () => {
     expect(slotsHeld.find((x: any) => x.start === '21:00')?.nextStartsAt ?? null).toBeNull();
 
     // Paid: released and materialized again -- the new time's lessons appear, one per slot and start.
-    await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' });
+    await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' });
     await effects.sweep();
     await scheduling.materialize();
     await effects.sweep();
@@ -723,7 +725,7 @@ describe('PD-30 over HTTP', () => {
       expect((await http(parent.subject, 'GET', `/conversations/${groupId}`)).json.paymentLock).toBeNull();
       expect((await http(parent.subject, 'GET', '/me/billing')).json.subscriptions.find((s: any) => s.child.id === child.id).state).toBe('locked');
       expect((await book(child.id, 3)).status).toBe(201);
-      await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'cash' });
+      await http(m.operationsManager.subject, 'POST', `/instalments/${inst.id}/payment`, { paidOn: today(), method: 'bank_transfer' });
       await effects.sweep();
       expect(await cards(groupId, 'subscription_unlocked')).toHaveLength(0);
     } finally {
@@ -769,7 +771,7 @@ describe('PD-30 over HTTP', () => {
     const req = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payment-requests`, {
       purpose: 'renewal', label: 'Renewal', amountMinor: 1000, learnerId: child.id, lessonsIncluded: 8,
     });
-    await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'cash', amountMinor: 1000, paidOn: today(), requestId: req.json.request.id });
+    await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, { method: 'bank_transfer', amountMinor: 1000, paidOn: today(), requestId: req.json.request.id });
     const credit = await g.prisma.learnerSubscription.findFirstOrThrow({ where: { requestId: req.json.request.id } });
     // Staff void the credit (not the payment): the request stays paid.
     expect((await http(m.salesManager.subject, 'POST', `/subscriptions/${credit.id}/void`, { reason: 'Credited to the sibling instead' })).status).toBe(201);
@@ -789,10 +791,11 @@ describe('PD-30 over HTTP', () => {
     await packageInstalment(f.id, child.id, 'Stale', addDays(today(), -1));
     expect((await book(child.id, 12)).code).toBe(CommErrorCode.SUBSCRIPTION_LOCKED);
     // PD-31's move picker asks the same lock (SchedulingService.lockOf), and only while enforced.
-    expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json).toMatchObject({ locked: 'overdue', slots: [] });
+    expect((await http(m.teachersManager.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json).toMatchObject({ locked: 'overdue', slots: [] });
+    expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).status).toBe(403);
     process.env.SUBSCRIPTION_LOCK_ENFORCED = 'off';
     try {
-      expect((await http(parent.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json.locked).toBeNull();
+      expect((await http(m.teachersManager.subject, 'GET', `/lessons/${lesson.json.id}/move-slots`)).json.locked).toBeNull();
     } finally {
       process.env.SUBSCRIPTION_LOCK_ENFORCED = 'true';
     }

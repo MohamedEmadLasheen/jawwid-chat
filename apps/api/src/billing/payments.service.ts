@@ -24,6 +24,7 @@ import { closeUnconfirmedCheckout, errorCategory } from './checkout.service';
 import { WEBHOOK_REFUND_REASON, assertReplay, isLockTimeout, isoDay, lockIdempotencyKey, tryLockIdempotencyKey } from './idempotency';
 import { formatMajor, minorDigits } from './money';
 import { refuseReviewOrganizationStaff } from './review-mode';
+import { isCalendarDate, nthLessonDate } from './period-end';
 import type { TrialFormPayer } from '../new-students/new-students.service';
 import {
   dateOnly,
@@ -279,7 +280,8 @@ export class PaymentsService {
     const { actor, access } = await this.billing.requireRecorder(actorId);
     const family = await this.billing.requireFamily(actor, access, familyId);
     const method = body.method;
-    if (method !== 'cash' && method !== 'bank_transfer') throw invalid('method: cash | bank_transfer');
+    // PD-75 phase 3: a parent pays by Stripe (card, through the payment link) or by bank transfer; staff never record cash.
+    if (method !== 'bank_transfer') throw invalid('method: bank_transfer (a card payment is made through Stripe)');
     const amountMinor = requireAmount('amountMinor', body.amountMinor);
     const paidOn = requireDate('paidOn', body.paidOn);
     if (paidOn > todayIn(await this.billing.timeZone())) throw invalid('paidOn: a payment is recorded once it arrived, not ahead of time');
@@ -371,7 +373,7 @@ export class PaymentsService {
         recordedBy: actor.actorId,
         reference,
         auditActorId: actor.actorId,
-        auditReason: method === 'cash' ? 'cash received' : 'bank transfer confirmed',
+        auditReason: 'bank transfer confirmed',
       });
     }).catch((e) => { throw mapPaymentRefusal(e); });
     if (recorded) await this.ledger.afterRecorded(recorded);
@@ -810,6 +812,36 @@ export class PaymentsService {
   }
 
   // ------------------------------------------------------------------
+
+  /**
+   * "Period to" of a payment link, worked out for the form: the date of the Nth lesson from `from`, counted on
+   * the child's real weekly times, skipping pauses. `periodEnd: null` with `reason: 'no_times'` when the child has
+   * no weekly times yet (or none that reach N lessons); the form then leaves the field to be typed. Changes nothing.
+   */
+  async suggestPeriodEnd(actorId: string, familyId: string, learnerId: string, from?: string, lessons?: string) {
+    const { actor, access } = await this.billing.requireRecorder(actorId);
+    const family = await this.billing.requireFamily(actor, access, familyId);
+    if (!isUuid(learnerId)) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'that child is not in this family');
+    const child = await this.prisma.learner.findFirst({ where: { id: learnerId, familyId: family.id }, select: { id: true } });
+    if (!child) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'that child is not in this family');
+    const count = Number(lessons);
+    if (!from || !isCalendarDate(from)) throw invalid('from: a date, YYYY-MM-DD');
+    if (!Number.isInteger(count) || count < 1 || count > 1000) throw invalid('lessons: an integer from 1 to 1000');
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    const [slots, suspensions] = await Promise.all([
+      this.prisma.learnerScheduleSlot.findMany({ where: { learnerId: child.id, OR: [{ validTo: null }, { validTo: { gt: dateOnly(from) } }] } }),
+      this.prisma.learnerSuspension.findMany({ where: { learnerId: child.id, OR: [{ status: 'active' }, { returnOn: { gt: dateOnly(from) } }] } }),
+    ]);
+    const times = slots.map((s) => ({ weekday: s.weekday, validFrom: day(s.validFrom), validTo: s.validTo ? day(s.validTo) : null }));
+    // A pause that ended early stops at the day it ended; one with no return date has no end.
+    const pauses = suspensions.map((s) => {
+      const ended = s.endedAt ? day(s.endedAt) : null;
+      const back = s.returnOn ? day(s.returnOn) : null;
+      return { from: day(s.startsOn), to: ended && (!back || ended < back) ? ended : back };
+    });
+    const periodEnd = nthLessonDate({ from, lessons: count, times, pauses });
+    return { periodEnd, reason: periodEnd ? null : ('no_times' as const) };
+  }
 
   private requestTerms(body: Record<string, unknown>) {
     const purpose = body.purpose as RequestPurpose;

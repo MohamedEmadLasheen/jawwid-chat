@@ -1,0 +1,69 @@
+import type { SlipLine, SlipView } from '@/features/payroll-engine/api'
+import { A } from '@/features/payroll-engine/copy'
+import { S, type Pair } from './copy'
+
+type Tx = (pair: Pair, params?: Record<string, string | number>) => string
+/** minor units → "1,234.50 EGP" text. */
+export type MoneyText = (minor: number, currency: string) => string
+
+export interface SlipRow {
+  key: string
+  /** What the line is. */
+  label: string
+  /** Its arithmetic (rate × hours...), the number the manager would otherwise have to work out. */
+  calc: string | null
+  amountMinor: number
+  sign: 1 | -1
+  /** A manual bonus or deduction the manager entered: it can be removed before approval. */
+  removableId: string | null
+}
+
+const n = (v: unknown) => Number(v ?? 0)
+/** Minutes as hours with up to two decimals: 90 → "1.5". */
+export const hoursText = (minutes: number): string => String(Math.round((minutes / 60) * 100) / 100)
+
+/** One payslip line as words and numbers; the screen and the image both read this, so they cannot disagree. */
+export function describeLine(l: SlipLine, currency: string, tx: Tx, money: MoneyText): Omit<SlipRow, 'key'> {
+  const d = l.detail
+  const out = (label: string, calc: string | null = null, removableId: string | null = null) => ({ label, calc, amountMinor: l.amountMinor, sign: l.sign, removableId })
+  switch (l.key) {
+    case 'base':
+      return out(tx(S.base), tx(S.baseCalc))
+    case 'hours':
+      return out(
+        tx(S.hours),
+        tx(S.hoursCalc, {
+          rate: money(n(d.hourlyMinor), currency), hours: hoursText(n(d.minutes)), lessons: n(d.lessons),
+          trials: n(d.trialLessons) > 0 ? tx(S.hoursTrials, { n: n(d.trialLessons) }) : '',
+        }),
+      )
+    case 'kpi':
+      return out(
+        tx(S.kpi),
+        d.perHourMinor !== undefined
+          ? tx(S.kpiHourly, { rate: money(n(d.perHourMinor), currency), hours: hoursText(n(d.minutes)) })
+          : tx(d.timeKind === 'full' ? S.kpiFull : S.kpiPart),
+      )
+    case 'name_request':
+      return out(tx(S.nameRequest), tx(S.nameRequestCalc, { rate: money(n(d.perLessonMinor), currency), lessons: n(d.lessons) }))
+    case 'sales_commission':
+    case 'renewal_3m':
+    case 'renewal_6m':
+    case 'cross_sell': {
+      const label = tx({ sales_commission: S.salesCommission, renewal_3m: S.renewal3m, renewal_6m: S.renewal6m, cross_sell: S.crossSell }[l.key])
+      if (d.rateSet === false) return out(label, tx(S.awardUnset, { count: n(d.count) }))
+      return out(label, tx(S.awardCalcUsd, { count: n(d.count), rate: money(n(d.perMinor), currency), usd: money(n(d.usdMinor), 'USD') }))
+    }
+    case 'bonus':
+      return out(`${tx(S.bonus)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
+    case 'deduction':
+      return out(`${tx(S.deduction)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
+    case 'advance':
+      // "سلفة 5000، اتخصم 1000، باقي 4000"
+      return out(tx(S.advance), tx(A.summary, { amount: money(n(d.advanceMinor), currency), taken: money(n(d.takenMinor), currency), remaining: money(n(d.remainingMinor), currency) }))
+  }
+}
+
+export function slipRows(s: SlipView, tx: Tx, money: MoneyText): SlipRow[] {
+  return s.lines.map((l, i) => ({ key: `${l.key}-${i}`, ...describeLine(l, s.currency, tx, money) }))
+}

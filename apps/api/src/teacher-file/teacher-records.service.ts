@@ -4,6 +4,7 @@ import { ConversationService, isUuid } from '../communication/conversations/conv
 import { decisionForStep, Decision } from '../discipline/ladder';
 import type { AuditService } from '../platform/audit.service';
 import { CommError, CommErrorCode } from '../platform/errors';
+import { DELETED_AUTHOR } from '../platform/deleted-account';
 import { PermissionService } from '../platform/permissions/permission.service';
 import { PrismaService } from '../platform/prisma.service';
 import { decideTeacherRecordsAccess, type TeacherRecordsAccess } from '../platform/teacher-records-policy';
@@ -91,7 +92,7 @@ export class TeacherRecordsService {
         child: r.learnerId ? { id: r.learnerId, name: names.learner.get(r.learnerId) ?? '' } : null,
         familyId: r.familyId,
         prospect: r.trialProspectId ? { id: r.trialProspectId, name: names.prospect.get(r.trialProspectId) ?? '' } : null,
-        author: r.createdBy ? { id: r.createdBy, name: names.staff.get(r.createdBy) ?? '' } : null,
+        author: r.createdBy ? { id: r.createdBy, name: names.staff.get(r.createdBy) ?? '' } : r.authorErased ? { ...DELETED_AUTHOR } : null,
         parent: null,
         status: null,
         response: null,
@@ -298,7 +299,8 @@ export class TeacherRecordsService {
     const attendance = access.attendance.view;
     const grants = access.grants.view;
     // PD-52 PR-5: leave and the ladder are supervision matters -- never Sales'.
-    const supervises = attendance && access.basis !== 'sales';
+    // Owner 2026-12-17: for a teacher a clerk reaches only through the pickers, leave and the ladder stay out (a teacher-level row).
+    const supervises = attendance && access.basis !== 'sales' && pageRowVisible(page, teacher.id, null);
 
     const [away, ladder, openComplaints, grantCount, testimonialCount] = await Promise.all([
       supervises ? this.files.awayToday([teacher.id]).then((m) => m.get(teacher.id) ?? null) : null,
@@ -560,7 +562,7 @@ export function monthRange(month: string | undefined): { from?: Date; to?: Date 
 }
 
 function brief(e: Entry, staff: ReadonlyMap<string, string>) {
-  return { id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? { id: e.createdBy, name: staff.get(e.createdBy) ?? '' } : null };
+  return { id: e.id, body: e.body, createdAt: e.createdAt, author: e.createdBy ? { id: e.createdBy, name: staff.get(e.createdBy) ?? '' } : e.authorErased ? { ...DELETED_AUTHOR } : null };
 }
 
 function requireText(field: string, value: unknown, max: number): string {

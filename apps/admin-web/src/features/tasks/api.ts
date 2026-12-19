@@ -43,6 +43,7 @@ export type SourceType =
   | 'learner_needs_teacher'
   | 'erased_teacher_payroll'
   | 'group_admin_absent'
+  | 'contact_shield_hold'
 export type TaskActionName = 'complete' | 'acknowledge' | 'out_of_scope' | 'comment' | 'return' | 'remove' | 'reassign' | 'due' | 'priority'
 
 export interface Principal {

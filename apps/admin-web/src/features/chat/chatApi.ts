@@ -21,6 +21,8 @@ export interface ChatMember {
   canOpenDirect?: boolean
   /** Their profile photo: a signed link for this viewer in this conversation, or null. */
   avatarUrl?: string | null
+  /** Staff groups: this member administers the group (rename, add, remove). */
+  isGroupAdmin?: boolean
 }
 
 /** The viewer's own preferences for a conversation (POST /:id/preferences). */
@@ -116,7 +118,16 @@ export interface ChatLastMessage {
   createdAt: string
 }
 
+/** PD-80: the lesson link pinned in a family or lesson chat; `overridden` = this chat has its own. */
+export interface LessonLink {
+  url: string
+  label: string
+  overridden: boolean
+}
+
 export interface ChatConversation {
+  /** PD-80: the pinned lesson link, for every member; null / absent when the academy has none. */
+  lessonLink?: LessonLink | null
   id: string
   type: 'direct' | 'student_group' | 'class_group' | 'family_group' | string
   familyId: string | null
@@ -140,8 +151,14 @@ export interface ChatConversation {
    */
   viewerModerates?: string[]
   lastMessage?: ChatLastMessage | null
-  /** A group's picture: its one child's photo, signed for this viewer; null otherwise. */
+  /** A group's picture: its own photo, else its one child's, signed for this viewer; null otherwise. */
   avatarUrl?: string | null
+  /** PD-71, detail route, groups: this viewer may set or remove the group's own photo (the API decides again on every write). */
+  viewerMayChangePhoto?: boolean
+  /** A family group, for staff: this viewer manages it and may rename it (the server decides again on save). */
+  viewerMayRename?: boolean
+  /** PD-71: with `viewerMayChangePhoto`, the group has a photo of its OWN (so Remove means something). */
+  hasOwnPhoto?: boolean
   /** The viewer's OWN private labels on this chat (staff only). */
   labels?: ChatLabel[]
   /** PD-33: the supervisor here is away and this backup covers (no date); null when nobody covers. */
@@ -181,6 +198,23 @@ export interface QuickReply {
   /** 'team': the shared library anyone on staff may edit; 'mine': the viewer's own. */
   scope: 'team' | 'mine'
   updatedAt: string
+}
+
+/** WhatsApp-style type filters of a message search (the server's `kind`). */
+export type SearchKind = 'media' | 'files' | 'voice' | 'links'
+/** `day` is a local calendar day, YYYY-MM-DD. */
+export interface SearchFilter {
+  kind?: SearchKind
+  day?: string
+}
+
+/** The local day as two instants: the server compares them with message times. */
+export function dayParams(day?: string): { since?: string; until?: string } {
+  const m = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null
+  if (!m) return {}
+  const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const next = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1)
+  return { since: start.toISOString(), until: next.toISOString() }
 }
 
 export interface ChatAttachment {
@@ -239,6 +273,14 @@ export interface ChatMessage {
    * to no parent or teacher. The author fields name the covered supervisor.
    */
   sentBy?: { id: string; name: string | null } | null
+  /** DEC-26, staff only: who really wrote it and whether it went out under the supervisor's name. Never present for a parent. */
+  attribution?: {
+    sender: { id: string; name: string | null }
+    shownAs: { id: string; name: string | null } | null
+    viaCover: boolean
+    mine: boolean
+    underMyName: boolean
+  }
   /** PD-36: the "@..." chips in `body`. */
   mentions?: ChatMention[]
   /** PD-36: this viewer is one of the people mentioned. */
@@ -251,6 +293,16 @@ export interface ChatMessage {
    * a direct teacher<->parent chat. Who read it is Message info.
    */
   status?: 'sent' | 'delivered' | 'read' | null
+  /** PD-80: the contact shield's state on this message (the sender and staff only; absent otherwise). */
+  shield?: ShieldInfo
+}
+
+/** PD-80: what the contact shield says about a message. `spans` are offsets into `body` and reach staff only. */
+export interface ShieldInfo {
+  state: 'held' | 'rejected' | 'rejected_warned'
+  notice: string
+  holdId?: string
+  spans?: Array<{ kind: string; start: number; end: number }>
 }
 
 /** PD-37: one person in Message info. */
@@ -382,9 +434,24 @@ async function uploadWallpaper(conversationId: string, blob: Blob): Promise<{ wa
   return api.post<{ wallpaperUrl: string }>(`${conv(conversationId)}/wallpaper`, { objectKey: grant.objectKey })
 }
 
+export interface StaffGroupMember {
+  actorId: string
+  actorKind: 'staff' | 'teacher'
+}
+export interface StaffGroupPerson extends StaffGroupMember {
+  name: string
+  department: string | null
+  roleLabel: string | null
+}
+
 export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
+  /** PD-71: a group's own photo -- a signed PUT grant, then the commit once the bytes are stored; the server decides who may. */
+  authorizeGroupPhoto: (id: string, mimeType: string, byteSize: number) =>
+    api.post<{ objectKey: string; uploadUrl: string; method: string; headers: Record<string, string> }>(`${conv(id)}/avatar/upload`, { mimeType, byteSize }),
+  commitGroupPhoto: (id: string, objectKey: string) => api.post<{ avatarUrl: string | null }>(`${conv(id)}/avatar`, { objectKey }),
+  removeGroupPhoto: (id: string) => api.delete<{ avatarUrl: null }>(`${conv(id)}/avatar`),
   /** Get or create the 1:1 with another actor; the server decides whether the pair may talk. */
   /** PD-61: who a live substitute supervisor may start a private chat with; empty for everyone else. */
   directCandidates: () => api.get<{ people: Array<{ id: string; kind: 'staff' | 'teacher'; displayName: string; staffRole: string | null }> }>('/conversations/direct-candidates'),
@@ -446,6 +513,17 @@ export const chatApi = {
   updateQuickReply: (replyId: string, input: { shortcut?: string; body?: string }) =>
     api.patch<QuickReply>(`/quick-replies/${encodeURIComponent(replyId)}`, input),
   deleteQuickReply: (replyId: string) => api.delete<{ ok: boolean }>(`/quick-replies/${encodeURIComponent(replyId)}`),
+  /** PD-80: a staff decision on a held message; 409 COMM.SHIELD_DECIDED when someone decided first. */
+  shieldDecision: (id: string, messageId: string, decision: 'release' | 'reject' | 'reject_warn') =>
+    api.post<{ status: 'released' | 'rejected' | 'rejected_warned' }>(
+      `${conv(id)}/messages/${encodeURIComponent(messageId)}/shield-decision`,
+      { decision },
+    ),
+  /** PD-80: a held message and the 10 before it, read-only, for a deciding manager who is not in the chat. */
+  shieldView: (id: string, messageId: string) =>
+    api.get<{ holdId: string; messages: ChatMessage[] }>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/shield-view`),
+  /** PD-80: this chat's own lesson link; null returns to the academy's. */
+  setLessonLink: (id: string, url: string | null) => api.put<unknown>(`${conv(id)}/lesson-link`, { url }),
   star: (id: string, messageId: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/star`),
   unstar: (id: string, messageId: string) =>
@@ -469,8 +547,18 @@ export const chatApi = {
   uploadWallpaper,
   removeWallpaper: (id: string) => api.delete<{ wallpaperUrl: null }>(`${conv(id)}/wallpaper`),
   /** Search this chat's messages, newest first; only what this viewer may read. */
-  search: (id: string, q: string, before?: string) =>
-    api.get<{ hits: ChatMessage[]; nextBefore: string | null }>(`${conv(id)}/messages/search`, { q, before }),
+  search: (id: string, q: string, before?: string, filter: SearchFilter = {}) =>
+    api.get<{ hits: ChatMessage[]; nextBefore: string | null }>(`${conv(id)}/messages/search`, {
+      q: q || undefined,
+      before,
+      kind: filter.kind,
+      ...dayParams(filter.day),
+    }),
+  /** "Jump to a date": the first message this viewer may see from that local day on (null when none). */
+  firstFrom: (id: string, day: string) =>
+    api.get<{ message: { id: string; seq: string | null; createdAt: string } | null }>(`${conv(id)}/messages/first-from`, {
+      since: dayParams(day).since,
+    }),
   /** PD-35: take a visible seat ("joined to support"). The server decides who may. */
   joinSeat: (id: string, reason: string) => api.post<{ seatId: string }>(`${conv(id)}/join`, { reason }),
   /** PD-35: leave one's own seat. */
@@ -479,7 +567,12 @@ export const chatApi = {
   seatCandidates: (q?: string) =>
     api.get<{ groups: SeatCandidate[] }>('/seats/candidates', q ? { q } : undefined).then((r) => r.groups),
   /** Search message text across every chat in the viewer's list (newest matches). */
-  searchAll: (q: string) => api.get<{ hits: Array<{ conversationId: string; message: ChatMessage }> }>('/me/search', { q }),
+  searchAll: (q: string, filter: SearchFilter = {}) =>
+    api.get<{ hits: Array<{ conversationId: string; message: ChatMessage }> }>('/me/search', {
+      q: q || undefined,
+      kind: filter.kind,
+      ...dayParams(filter.day),
+    }),
   /** The chat as a .zip (transcript + media). Super admin only; the server logs it. */
   exportChat: (id: string) => download(`${conv(id)}/export`),
   react: (id: string, messageId: string, emoji: string) =>
@@ -503,6 +596,17 @@ export const chatApi = {
   /** Staff-only; every field is re-validated server-side and a reason is recorded. */
   addMember: (id: string, member: { actorId: string; actorKind: 'contact' | 'teacher'; memberRole: 'parent' | 'teacher' }, reason: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/members`, { action: 'add', ...member, reason }),
+  /** Staff groups (feature flag `staff_groups`): false hides every trace of the feature. */
+  staffGroupsAccess: () => api.get<{ enabled: boolean }>('/conversations/staff-groups/access'),
+  staffGroupCandidates: () =>
+    api.get<{ people: StaffGroupPerson[] }>('/conversations/staff-groups/candidates').then((r) => r.people),
+  createStaffGroup: (input: { title: string; members: StaffGroupMember[] }) =>
+    api.post<ChatConversation>('/conversations/staff-group', input),
+  renameStaffGroup: (id: string, title: string) => api.patch<{ ok: boolean }>(`${conv(id)}/title`, { title }),
+  /** Group admin or super admin; the server re-checks. */
+  changeStaffGroupMember: (id: string, action: 'add' | 'remove', m: StaffGroupMember) =>
+    api.post<{ ok: boolean }>(`${conv(id)}/staff-group-members`, { action, actorId: m.actorId, actorKind: m.actorKind }),
+  leaveStaffGroup: (id: string) => api.post<{ ok: boolean }>(`${conv(id)}/leave`),
   /** Step 1 of an attachment: the server checks membership, MIME and size, then signs. */
   authorizeAttachment: (
     id: string,
@@ -529,17 +633,21 @@ export const chatApi = {
       },
       input.clientMessageId,
     ),
+  /** The staff browser has the messages up to this seq: the author's ticks go to two grey. */
+  markDelivered: (id: string, upToSeq: string) =>
+    api.post<{ ok: boolean }>(`${conv(id)}/messages/delivered`, { upToSeq }),
   markRead: (id: string, upToSeq: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/read`, { upToSeq }),
   /** PD-37: Message info -- the author or staff only; the server decides. */
   messageInfo: (id: string, messageId: string) =>
     api.get<MessageInfo>(`${conv(id)}/messages/${encodeURIComponent(messageId)}/info`),
   /** PD-37: up to 100 people; anyone this viewer may not see is simply absent. */
-  presence: (people: { staff: readonly string[]; teachers: readonly string[] }) =>
+  presence: (people: { staff: readonly string[]; teachers: readonly string[]; contacts?: readonly string[] }) =>
     api
       .get<{ presence: PresenceEntry[] }>('/presence', {
         ...(people.staff.length ? { staff: people.staff.join(',') } : {}),
         ...(people.teachers.length ? { teachers: people.teachers.join(',') } : {}),
+        ...(people.contacts?.length ? { contacts: people.contacts.join(',') } : {}),
       })
       .then((r) => r.presence),
   presenceSettings: () => api.get<{ hideLastSeen: boolean }>('/me/presence'),
@@ -562,12 +670,13 @@ export const chatKeys = {
   list: ['chat', 'conversations'] as const,
   conversation: (id: string) => ['chat', 'conversation', id] as const,
   messages: (id: string) => ['chat', 'messages', id] as const,
+  shieldView: (id: string, messageId: string) => ['chat', 'shield-view', id, messageId] as const,
   pins: (id: string) => ['chat', 'pins', id] as const,
   starred: ['chat', 'starred'] as const,
   labels: ['chat', 'labels'] as const,
   quickReplies: ['chat', 'quick-replies'] as const,
-  search: (id: string, q: string) => ['chat', 'search', id, q] as const,
-  searchAll: (q: string) => ['chat', 'search-all', q] as const,
+  search: (id: string, q: string, kind?: string) => ['chat', 'search', id, q, kind ?? ''] as const,
+  searchAll: (q: string, kind?: string, day?: string) => ['chat', 'search-all', q, kind ?? '', day ?? ''] as const,
   people: (q: string) => ['chat', 'people', q] as const,
   mentionCandidates: (id: string, q: string) => ['chat', 'mention-candidates', id, q] as const,
   seatCandidates: (q: string) => ['chat', 'seat-candidates', q] as const,

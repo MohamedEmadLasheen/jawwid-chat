@@ -1,14 +1,17 @@
 import { ATTENDANCE_PATH, GRANTS_PATH } from '@/features/teacher-records/paths'
 import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
-import { isManager, isSuperAdmin, navAreas, type DepartmentAccess, type NavArea } from '@/core/permissions/capabilities'
+import { isSuperAdmin, navAreas, type DepartmentAccess, type NavArea } from '@/core/permissions/capabilities'
 import type { StaffRole } from '@/shared/types/domain'
 import {
   ADMIN_GROUPS,
   ADMIN_SECTIONS,
   adminSectionPath,
+  isUnfinishedAdminSection,
+  FINANCE_SETTINGS_PATH,
   type AdminSectionKey,
 } from '@/features/admin/sections'
 import type { Bilingual } from '@/features/admin/copy'
+import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import type { IconName } from '@/shared/components/Icon'
 
 /**
@@ -47,6 +50,8 @@ export interface NavEntry {
    * `/trials/new-students`): the link is current on its own page only.
    */
   exact?: boolean
+  /** Current on this exact address only, in the whole app's sense too: `/teachers/files` is not this page (it is Teachers). */
+  ownAddressOnly?: boolean
 }
 
 export interface NavEntryGroup {
@@ -70,11 +75,11 @@ export interface Destination {
  */
 export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label: Bilingual }[] = [
   { key: 'conversations', icon: 'conversations', label: { en: 'Conversations', ar: 'المحادثات' } },
-  // PD-44: a manager's Dashboard is one click from anywhere, beside the chats it counts.
-  { key: 'dashboard', icon: 'dashboard', label: { en: 'Dashboard', ar: 'لوحة المتابعة' } },
+  // No rail item since Today absorbed the Dashboard, Tasks and Escalations: the shell's own Today link (the logo and its first row) is the way in.
+  { key: 'dashboard', icon: 'home', label: { en: 'Today', ar: 'اليوم' } },
   { key: 'people', icon: 'people', label: { en: 'People & Organization', ar: 'الأشخاص والهيكل التنظيمي' } },
   { key: 'sales', icon: 'sales', label: { en: 'Sales', ar: 'المبيعات' } },
-  // The lessons' place: the calendars, and the follow-up of lessons (Needs action, Lesson audio) that
+  // The lessons' place: the calendars, and the follow-up of lessons that
   // was its own Operations icon. Fewer icons on the folded rail, each easier to tell apart.
   { key: 'scheduling', icon: 'calendar', label: { en: 'Schedule & lessons', ar: 'الجدولة والحصص' } },
   // What the academy hands out: certificates and the educational materials (once two icons). The
@@ -109,20 +114,20 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
   calls: 'communication',
   notifications: 'communication',
   whatsapp: 'communication',
-  reports: 'admin',
   quality: 'admin',
   academy: 'admin',
   forms: 'admin',
   approvals: 'admin',
   integrations: 'admin',
   audit: 'admin',
-  settings: 'admin',
+  settings: 'finance',
 }
 
 /** Operator areas. `settings` has no page, so it has no place (as before). */
 export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   chat: 'conversations',
-  moderation: 'conversations',
+  // Reports (البلاغات) are a tab of Attendance & complaints, not a rail entry; /moderation redirects there.
+  moderation: null,
   dashboard: 'dashboard',
   tasks: 'dashboard',
   organization: 'people',
@@ -133,22 +138,28 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   accounts: 'people',
   'teacher-attendance': 'people',
   'teacher-grants': 'people',
+  'money-in': 'finance',
+  expenses: 'finance',
+  'month-result': 'finance',
+  payroll: 'finance',
   'sales-pipeline': 'sales',
   trials: 'sales',
   'new-students': 'sales',
   schedule: 'scheduling',
-  'teacher-schedules': 'scheduling',
-  'student-schedules': 'scheduling',
-  'needs-action': 'scheduling',
+  // The two scheduling desks are the Students view of the Schedule now: pages of their own no more, no rail entry.
+  'teacher-schedules': null,
+  'student-schedules': null,
+  // Needs action: no menu entry for any role (hidden 2026-12); its page and links still work.
+  'needs-action': null,
   // Escalations are the Escalations tab of Tasks (PAGE_OF): a page, but no entry of its own in the rail.
   cases: null,
   certificates: 'certificates',
-  'lesson-audio': 'scheduling',
   materials: 'certificates',
   instalments: 'finance',
   payments: 'finance',
   calls: 'communication',
   stories: 'communication',
+  announcements: 'communication',
   settings: null,
 }
 
@@ -170,16 +181,20 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   tasks: '/tasks',
   dashboard: '/dashboard',
   stories: '/stories',
+  announcements: '/announcements',
   'teacher-profiles': '/teacher-profiles',
   accounts: '/accounts',
   materials: '/materials',
   schedule: '/schedule',
   cases: '/cases',
   certificates: '/certificates',
-  'lesson-audio': '/lesson-audio',
   moderation: '/moderation',
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
+  'money-in': '/money-in',
+  expenses: '/expenses',
+  'month-result': '/month-result',
+  payroll: '/payroll',
 }
 
 const AREA_ICON: Record<OperatorArea, IconName> = {
@@ -200,26 +215,21 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   tasks: 'tasks',
   dashboard: 'dashboard',
   stories: 'stories',
+  announcements: 'notifications',
   'teacher-profiles': 'credentials',
   accounts: 'accounts',
   materials: 'materials',
   schedule: 'calendar',
   cases: 'tasks',
   certificates: 'certificates',
-  'lesson-audio': 'lessonAudio',
   moderation: 'moderation',
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
+  'money-in': 'payments',
+  expenses: 'payments',
+  'month-result': 'payments',
+  payroll: 'payments',
 }
-
-/**
- * Team: the staff a manager (or the super admin) may list, each opening their
- * profile. Not an area: like /profile it has no gate of its own, and the
- * server's /staff-profiles answers decide what the page shows.
- */
-export const TEAM_PATH = '/team'
-export const TEAM_LABEL: Bilingual = { en: 'Team', ar: 'الفريق' }
-const TEAM_ENTRY: NavEntry = { key: 'team', path: TEAM_PATH, icon: 'staff', label: { text: TEAM_LABEL }, inDevelopment: false }
 
 /** The super admin's name for /chat, distinct from the read-only section's. */
 export const ADMIN_CHAT_LABEL: Bilingual = { en: 'Chat', ar: 'الدردشة' }
@@ -227,18 +237,23 @@ export const ADMIN_CHAT_LABEL: Bilingual = { en: 'Chat', ar: 'الدردشة' }
 /** PD-29: the educational materials library, a destination of its own. */
 export const ADMIN_MATERIALS_LABEL: Bilingual = { en: 'Educational materials', ar: 'المواد التعليمية' }
 
+/**
+ * PD-82 part B: الحسابات, the one light finance page (payroll, expenses & ads, month result) at /finance. It replaces the separate Payroll,
+ * Expenses and Month-result entries wherever the payroll feature is on for this person (GET /payroll-tabs/access); Money in is a tab of
+ * Payments for whoever opens Payments, so parent payments are one place. "الحسابات" here is finance, never the login-accounts page (/accounts).
+ */
+export const ADMIN_FINANCE_HUB_LABEL: Bilingual = { en: 'Accounting', ar: 'الحسابات' }
+export const FINANCE_HUB_PATH = '/finance'
+export const hubOn = (access: DepartmentAccess): boolean => access.payrollTabs === true
+
 /** PD-38: the academy's calendar, first page of Scheduling. */
 export const ADMIN_SCHEDULE_LABEL: Bilingual = { en: 'Academy calendar', ar: 'تقويم الأكاديمية' }
 
 /** PD-11 T4 / PD-16: trial lessons, first page of Sales. */
 export const ADMIN_TRIALS_LABEL: Bilingual = { en: 'Trial lessons', ar: 'الحصص التجريبية' }
 
-/** Teacher Profile V2: the credential review queue, under People -- not "Teacher profiles",
- *  whose Arabic is Teacher files' own name. */
-export const ADMIN_TEACHER_CREDENTIALS_LABEL: Bilingual = { en: 'Teacher credentials review', ar: 'مراجعة مؤهلات المعلمين' }
-
 /** PD-21: account administration, beside the read-only Users section. */
-export const ADMIN_ACCOUNTS_LABEL: Bilingual = { en: 'Accounts', ar: 'الحسابات' }
+export const ADMIN_ACCOUNTS_LABEL: Bilingual = { en: 'Access & permissions', ar: 'الدخول والصلاحيات' }
 
 /**
  * The pages the super admin holds beyond the Admin Portal's own sections: each
@@ -267,25 +282,27 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'students', destination: 'people' },
   // PD-38: the academy's schedule.
   { area: 'schedule', destination: 'scheduling', label: ADMIN_SCHEDULE_LABEL },
-  { area: 'teacher-schedules', destination: 'scheduling' },
-  { area: 'student-schedules', destination: 'scheduling' },
+  // The two scheduling desks are the Students view of the Schedule now (their addresses redirect there).
   // PD-11 T4 / PD-16: trial lessons and new students: Sales' workspace.
   // PD-59: the Sales pipeline leads Sales' workspace: a lead comes before its trial.
   { area: 'sales-pipeline', destination: 'sales' },
   { area: 'trials', destination: 'sales', label: ADMIN_TRIALS_LABEL },
   { area: 'new-students', destination: 'sales' },
-  // Teacher Profile V2: the credential review queue.
-  { area: 'teacher-profiles', destination: 'people', label: ADMIN_TEACHER_CREDENTIALS_LABEL },
-  // The supervisors' daily queue.
-  { area: 'needs-action', destination: 'scheduling' },
+  // Teacher credential review is a tab of the teacher's file, and a "Needs review" filter of the Teachers list (no entry of its own).
+  // Needs action has no menu entry (hidden 2026-12): its page stays reachable at /teachers/needs-action
+  // from the dashboard tiles, the task links, the Teachers statistics and the Teachers tab.
   // PD-29: the Materials library.
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
-  // PD-48: lesson voice-over review.
-  { area: 'lesson-audio', destination: 'scheduling' },
-  // PD-57: the moderation queue.
-  { area: 'moderation', destination: 'conversations' },
+  // Phase 3: Money in, on the server's word (GET /money-in/access).
+  { area: 'money-in', destination: 'finance' },
+  // Phase 4: Expenses, on the server's word (GET /money-out/access).
+  { area: 'expenses', destination: 'finance' },
+  // Phase 5: Month result, on the server's word (GET /month-result/access).
+  { area: 'month-result', destination: 'finance' },
+  // Teacher pay is finance, not login accounts: Payroll (المرتبات), first tab Teacher pay, then its settings.
+  { area: 'payroll', destination: 'finance' },
 ]
 
 const ADMIN_SUBGROUPS = {
@@ -293,12 +310,18 @@ const ADMIN_SUBGROUPS = {
   system: { key: 'system', label: { en: 'System', ar: 'النظام' } },
 } as const
 
-function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
+function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, NavEntryGroup[]> {
   const out = new Map<DestinationKey, NavEntryGroup[]>()
   // Sections keep their registry order; inside a destination that spans more
   // than one registry group (More), each group becomes a heading.
   for (const group of ADMIN_GROUPS) {
-    for (const section of ADMIN_SECTIONS.filter((s) => s.group === group.key)) {
+    // Users, folded into Accounts (its Directory tab); /admin/users redirects.
+    // 'conversations' (the read-only All conversations page) is gone from the menu: Chat is the one conversations page.
+    // Unfinished pages are hidden for everyone while the flag is off (core/featureFlags.ts).
+    // Finance settings is added after the Finance pages, below.
+    for (const section of ADMIN_SECTIONS.filter(
+      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && s.key !== 'conversations' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
+    )) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
       // One heading-less group per destination, except Admin & Settings, whose
@@ -321,11 +344,16 @@ function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
     }
   }
   for (const e of ADMIN_AREA_ENTRIES) {
+    // Offered only when the server confirms it (Money in).
+    if (e.area === 'money-in' && (access.moneyIn !== true || (hubOn(access) && access.billingReader === true))) continue
+    if (e.area === 'expenses' && (access.moneyOut !== true || hubOn(access))) continue
+    if (e.area === 'month-result' && (access.monthResult !== true || hubOn(access))) continue
+    const hub = e.area === 'payroll' && hubOn(access)
     const entry: NavEntry = {
       key: e.area,
-      path: AREA_PATH[e.area],
+      path: hub ? FINANCE_HUB_PATH : AREA_PATH[e.area],
       icon: AREA_ICON[e.area],
-      label: e.label ? { text: e.label } : { message: `nav.${e.area}` },
+      label: hub ? { text: ADMIN_FINANCE_HUB_LABEL } : e.label ? { text: e.label } : { message: `nav.${e.area}` },
       inDevelopment: false,
     }
     // A destination with no registry section of its own (Sales, Scheduling) starts here.
@@ -334,8 +362,20 @@ function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
     if (e.lead) first.entries.unshift(entry)
     else first.entries.push(entry)
   }
+  // Finance settings (once "Accounts settings" under Admin & Settings): the last page of Finance. Same permission (super admin).
+  const financeSettings = ADMIN_SECTIONS.find((s) => s.key === 'settings')!
+  const financeGroups = out.get('finance') ?? [{ key: 'finance', label: null, entries: [] }]
+  financeGroups[0]!.entries.push({
+    key: financeSettings.key,
+    path: FINANCE_SETTINGS_PATH,
+    icon: financeSettings.icon,
+    label: { text: financeSettings.navLabel ?? financeSettings.label },
+    inDevelopment: false,
+  })
+  out.set('finance', financeGroups)
   // PD-52: the two teacher-records pages (the super admin's own paths).
-  for (const area of ['teacher-attendance', 'teacher-grants'] as const) {
+  // Grants & testimonials are a tab of this page now (no entry of their own).
+  for (const area of ['teacher-attendance'] as const) {
     out.get('people')?.[0]?.entries.push({
       key: area,
       path: `/admin${AREA_PATH[area]}`,
@@ -344,7 +384,6 @@ function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
       inDevelopment: false,
     })
   }
-  out.get('people')?.[0]?.entries.push({ ...TEAM_ENTRY })
   organizePeople(out)
   // A destination with one group needs no heading.
   for (const groups of out.values()) {
@@ -360,16 +399,16 @@ function adminDestinations(): Map<DestinationKey, NavEntryGroup[]> {
  * pages alone).
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
-  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts', 'users', 'team'] },
-  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-profiles', 'teacher-attendance', 'teacher-grants'] },
+  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
+  { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization'] },
 ]
 
 /** Schedule & lessons: the calendars, then the follow-up of lessons (once the Operations icon). */
 export const SCHEDULING_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
-  { key: 'calendars', label: { en: 'Calendars', ar: 'التقاويم' }, members: ['schedule', 'teacher-schedules', 'student-schedules'] },
-  { key: 'lessons', label: { en: 'Lesson follow-up', ar: 'متابعة الحصص' }, members: ['needs-action', 'lesson-audio', 'trials'] },
+  { key: 'calendars', label: { en: 'Calendars', ar: 'التقاويم' }, members: ['schedule'] },
+  { key: 'lessons', label: { en: 'Lesson follow-up', ar: 'متابعة الحصص' }, members: ['trials'] },
 ]
 
 /** Certificates & materials: the certificates, then the library (once two icons). */
@@ -410,7 +449,14 @@ function organizePeople(out: Map<DestinationKey, NavEntryGroup[]>): void {
 function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<DestinationKey, NavEntryGroup[]> {
   const out = new Map<DestinationKey, NavEntryGroup[]>()
   // navAreas, not visibleAreas: some areas wait for the server to confirm them.
-  for (const area of navAreas(role, access)) {
+  let areas = navAreas(role, access)
+  if (hubOn(access)) {
+    // الحسابات takes the place of Payroll, Expenses and Month result (and of Money in, which is a tab of Payments when Payments is open).
+    const any = areas.some((a) => a === 'payroll' || a === 'expenses' || a === 'month-result')
+    areas = areas.filter((a) => a !== 'expenses' && a !== 'month-result' && !(a === 'money-in' && access.billingReader === true))
+    if (any && !areas.includes('payroll')) areas = [...areas, 'payroll']
+  }
+  for (const area of areas) {
     // A Teachers-department account (the server confirms `lessonManager` only: neither `sales` nor
     // `operations`) keeps its Trial lessons page, but it is listed with the lessons: the Sales icon is
     // for Sales, Operations and the super admin.
@@ -419,18 +465,13 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
     const groups = out.get(dest) ?? [{ key: dest, label: null, entries: [] }]
     groups[0]!.entries.push({
       key: area,
-      path: AREA_PATH[area],
+      // Operations and Sales open the Teachers area at its one tab for them, the Teacher files (owner 2026-12-17).
+      path: area === 'payroll' && hubOn(access) ? FINANCE_HUB_PATH : area === 'teachers' && access.lessonManager !== true ? '/teachers/files' : AREA_PATH[area],
       icon: AREA_ICON[area],
-      label: { message: `nav.${area}` },
+      label: area === 'payroll' && hubOn(access) ? { text: ADMIN_FINANCE_HUB_LABEL } : { message: `nav.${area}` },
       inDevelopment: false,
     })
     out.set(dest, groups)
-  }
-  // A manager lists their own team.
-  if (isManager(role)) {
-    const groups = out.get('people') ?? [{ key: 'people', label: null, entries: [] }]
-    groups[0]!.entries.push({ ...TEAM_ENTRY })
-    out.set('people', groups)
   }
   organizePeople(out)
   return out
@@ -442,7 +483,9 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
  * GET /instalments/access (PD-12 S3).
  */
 export function destinationsFor(role: StaffRole, opts: DepartmentAccess = {}): Destination[] {
-  const byKey = isSuperAdmin(role) ? adminDestinations() : operatorDestinations(role, opts)
+  const byKey = isSuperAdmin(role) ? adminDestinations(opts) : operatorDestinations(role, opts)
+  // The Dashboard and Tasks are tabs of the Today page, which the shell links to itself: no rail item of their own.
+  byKey.delete('dashboard')
   const all = [...byKey.values()].flatMap((gs) => gs.flatMap((g) => g.entries))
   for (const e of all) if (all.some((o) => o.path.startsWith(`${e.path}/`))) e.exact = true
   return DESTINATIONS.filter((d) => byKey.has(d.key)).map((d) => ({ ...d, groups: byKey.get(d.key)! }))
@@ -461,8 +504,8 @@ export function soleEntry(destination: Destination): NavEntry | null {
   return entries.length === 1 ? entries[0]! : null
 }
 
-/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. */
-const PAGE_OF: Readonly<Record<string, string>> = { '/cases': '/tasks' }
+/** Pages reached from another page's tab strip rather than from the rail: the rail item they belong to. None now: Escalations are a tab of /today. */
+const PAGE_OF: Readonly<Record<string, string>> = {}
 
 /**
  * The entry the current page belongs to: the entry whose path it sits under most
@@ -481,7 +524,7 @@ export function entryForPath(
     let length = -1
     for (const d of destinations) {
       for (const e of entriesOf(d)) {
-        if ((path === e.path || path.startsWith(`${e.path}/`)) && e.path.length > length) {
+        if ((path === e.path || (!e.ownAddressOnly && path.startsWith(`${e.path}/`))) && e.path.length > length) {
           found = { destination: d.key, entry: e.key }
           length = e.path.length
         }

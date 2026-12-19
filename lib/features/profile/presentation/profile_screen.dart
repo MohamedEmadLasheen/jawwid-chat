@@ -15,6 +15,7 @@ import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../design/widgets/trial_badge.dart';
+import '../../../design/widgets/verified_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/text_direction.dart';
@@ -31,6 +32,7 @@ import '../../moderation/presentation/report_sheet.dart';
 import '../../teacher_profile/presentation/teacher_profile_screen.dart';
 import '../application/profile_controller.dart';
 import '../domain/profile_view.dart';
+import 'group_photo_actions.dart';
 import 'my_profile_screen.dart';
 import 'profile_photos_section.dart';
 import 'profile_sections.dart';
@@ -178,6 +180,10 @@ class ProfileBody extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: Spacing.spacing9),
       children: [
         ProfileHeader(view: view, avatarUrl: headerAvatarUrl),
+
+        // PD-71: the group's own photo, for the people the server says may change it.
+        if (view.isGroup && view.mayChangePhoto)
+          GroupPhotoActions(groupId: view.subject.id, hasOwnPhoto: view.hasOwnPhoto),
 
         if (actions.isNotEmpty) ...[
           const ProfileDivider(),
@@ -365,12 +371,23 @@ class ProfileHeader extends StatelessWidget {
             size: Sizes.avatarXl,
           ),
           const SizedBox(height: Spacing.spacing5),
-          ContentText(
-            view.subject.displayName,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: ContentText(
+                  view.subject.displayName,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (view.subject.verified) ...[
+                const SizedBox(width: Spacing.spacing2),
+                const VerifiedBadge(size: 18),
+              ],
+            ],
           ),
           // PD-32: a trial group says so under its name.
           if (view.isTrialGroup) ...[
@@ -522,11 +539,21 @@ class MemberTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ContentText(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: ContentText(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      if (member.verified) ...[
+                        const SizedBox(width: Spacing.spacing1),
+                        const VerifiedBadge(),
+                      ],
+                    ],
                   ),
                   if (role != null)
                     Text(

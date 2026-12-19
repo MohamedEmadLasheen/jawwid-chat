@@ -38,6 +38,20 @@ export interface AttachmentDto {
   thumbnailUrl: string | null;
 }
 
+/**
+ * PD-80: a message held by the contact shield, as its sender and management see it. Never present for anyone else, and
+ * never says what was detected (`spans` are offsets into the body, for management only).
+ */
+export interface ShieldViewDto {
+  state: 'held' | 'rejected' | 'rejected_warned';
+  /** The fixed Arabic text to show under the message. */
+  notice: string;
+  /** Management only. */
+  holdId?: string;
+  /** Management only, on the held message itself: the body ranges to highlight. */
+  spans?: Array<{ kind: string; start: number; end: number }>;
+}
+
 export interface MessageDto {
   id: string;
   conversationId: string | null;
@@ -72,6 +86,13 @@ export interface MessageDto {
    */
   authorAvatarUrl: string | null;
 
+  /**
+   * The verified badge: true when the DISPLAYED author is staff or a teacher of an organization with its official academy
+   * account set. Absent otherwise (never `false`). It follows the displayed author, so a substituted message shows the
+   * badge of the supervisor it is shown under, exactly as the name does.
+   */
+  authorVerified?: true;
+
   onBehalfMode: string | null;
 
   /**
@@ -81,6 +102,18 @@ export interface MessageDto {
    * supervisor for everyone except the real sender, who sees herself.
    */
   sentBy?: { id: string; name: string | null } | null;
+  /**
+   * PD-70 / DEC-26, STAFF ONLY: who actually wrote the message and whether it went out under someone else's name. Present only for a
+   * viewer who is a staff member (the super admin, the operations manager, a supervisor, a coverage member); NEVER on anything a parent,
+   * a student or a teacher reads. A parent's responses carry no such key at all.
+   *   sender       the real author;
+   *   shownAs      the name the family sees when it is not the author's (the primary supervisor), else null;
+   *   viaCover     a colleague covering the supervisor shown (a handover substitute or a backup) wrote it -- not the primary herself, and not
+   *                management speaking as the supervisor;
+   *   mine         the viewer wrote it;
+   *   underMyName  the viewer is the supervisor shown, and someone covering for her wrote it.
+   */
+  attribution?: MessageAttributionDto;
   type: string;
   body: string | null;
   /** For `type: 'system'`: the parsed event (`{ kind, ...details }`); otherwise null. */
@@ -107,6 +140,8 @@ export interface MessageDto {
   sentBySupport: boolean;
   /** The VIEWER's private bookmark. Set on the message page and the starred list. */
   starred?: boolean;
+  /** PD-80: this message is held or was rejected by the contact shield. Sender and management only. */
+  shield?: ShieldViewDto;
   /** Pinned for everyone in this conversation (at most three). */
   pinned?: boolean;
   /**
@@ -168,6 +203,8 @@ export interface ConversationMemberDto {
   actorKind: string;
   memberRole: string;
   isSilent: boolean;
+  /** Staff groups only, and only when true. */
+  isGroupAdmin?: true;
 
   /**
    * PD-26: a teacher member who is away today, and the last day they are away
@@ -225,6 +262,9 @@ export interface ConversationMemberDto {
 
   /** The member's profile photo as this viewer sees it here, or null. See MessageDto.authorAvatarUrl. */
   avatarUrl: string | null;
+
+  /** The verified badge: staff or a teacher of an organization with its official academy account set. Absent otherwise. */
+  verified?: true;
 }
 
 /**
@@ -293,6 +333,12 @@ export interface ConversationDto {
   viewerRequiresApproval?: boolean;
 
   /**
+   * PD-80: the academy's lesson link, pinned at the top of every family / lesson chat for all its members (a staff
+   * override per chat wins). Computed, so chats that existed before it have it too. Null or absent: nothing to pin.
+   */
+  lessonLink?: { url: string; label: string; overridden: boolean } | null;
+
+  /**
    * PD-14: the author kinds ('teacher' | 'contact' | 'staff') whose messages
    * THIS viewer may edit or delete for everyone after sending -- a hint for the
    * menu; the edit and delete routes decide again. Empty for anyone who is not
@@ -333,10 +379,20 @@ export interface ConversationDto {
   /**
    * Staff viewers, on a private chat they are not a member of: may THIS viewer write in it? (A supervisor's chat with a
    * parent: the substitute, the PD-33 cover, a seated colleague, a department manager and the super admin: yes. A chat
-   * between two staff, or a teacher and staff: only its two members.) Absent = not computed, and the client keeps
+   * between two staff, or a teacher and staff: only its two members.) Also sent for every group and other non-private
+   * conversation: false only when it is archived (closed to everyone). Absent = not computed, and the client keeps
    * deciding from membership as before.
    */
   viewerMayWrite?: boolean;
+  /**
+   * Detail only, and only on a group: whether THIS viewer may set or remove the group's own photo (a supervisor, a manager or a
+   * teacher in it). The API enforces the rule on every write; this only tells the screens whether to show the control.
+   */
+  viewerMayChangePhoto?: boolean;
+  /** A family group only, for staff: this viewer manages the group and may rename it. */
+  viewerMayRename?: boolean;
+  /** Only with `viewerMayChangePhoto`: the group has a photo of its OWN (so Remove means something), as opposed to showing its child's. */
+  hasOwnPhoto?: boolean;
   /**
    * Staff viewers: whose chat this is -- the supervisor who runs the group, or who holds the private chat with the parent.
    * Null for a chat that is nobody's (a staff or teacher chat, a department room). The chat list groups by it.
@@ -394,11 +450,22 @@ export interface LastMessageDto {
   createdAt: string;
   /** PD-57: the viewer blocked its author; `text` is null. Present only then. */
   hiddenByBlock?: true;
+  /**
+   * PD-70 / DEC-26, STAFF ONLY (never on a parent's, a student's or a teacher's list): the real sender when the preview went out under
+   * another name. `senderId` is the author; `shownAsId` is the name the family sees (null when it is the author's own).
+   */
+  attribution?: { senderId: string; shownAsId: string | null; mine: boolean; underMyName: boolean };
 }
 
 /** A list-row preview of a message. Text is capped: a row shows a line, not a page. */
-export function toLastMessageDto(m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean }, viewerId?: string): LastMessageDto {
-  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }, viewerId), hiddenByBlock: true };
+export function toLastMessageDto(
+  m: Message & { card?: { kind: string } | null; hiddenByBlock?: boolean },
+  viewerId?: string,
+  /** PD-70: true only when the viewer is a STAFF member; it switches `attribution` on. */
+  staffViewer = false,
+): LastMessageDto {
+  if (m.hiddenByBlock) return { ...toLastMessageDto({ ...m, body: null, hiddenByBlock: false }, viewerId, staffViewer), hiddenByBlock: true };
+  const shownAsId = m.displayAuthorId && m.displayAuthorId !== m.authorId ? m.displayAuthorId : null;
   const deleted = m.deletedForAll;
   const system = m.type === 'system';
   return {
@@ -412,6 +479,9 @@ export function toLastMessageDto(m: Message & { card?: { kind: string } | null; 
     authorId: m.displayAuthorId && viewerId !== m.authorId ? m.displayAuthorId : m.authorId,
     deleted,
     createdAt: m.createdAt.toISOString(),
+    ...(staffViewer && m.authorId
+      ? { attribution: { senderId: m.authorId, shownAsId, mine: m.authorId === viewerId, underMyName: shownAsId !== null && shownAsId === viewerId && m.authorId !== viewerId } }
+      : {}),
   };
 }
 
@@ -476,6 +546,8 @@ export interface ResolvedMember {
   actorKind: string;
   memberRole: string;
   isSilent: boolean;
+  /** Staff groups: may rename the group and change its members. */
+  isGroupAdmin?: boolean;
   away?: MemberAwayDto;
   /** '' when the actor no longer resolves. Never an id. */
   displayName: string;
@@ -483,6 +555,8 @@ export interface ResolvedMember {
   canOpenDirect: boolean;
   /** Signed for the viewer in this conversation; null when none or unresolved. */
   avatarUrl?: string | null;
+  /** Staff or a teacher of an organization with its official academy account set. */
+  verified?: boolean;
 }
 
 export function toConversationDto(
@@ -496,7 +570,7 @@ export function toConversationDto(
     lastMessage?: LastMessageDto | null;
     /** The learner's photo link, signed by the caller for the viewer; omitted when unknown. */
     learnerAvatarUrl?: string | null;
-    /** The group's picture (its one child's photo), signed by the caller. */
+    /** The group's picture (its own photo, else its one child's), signed by the caller. */
     avatarUrl?: string | null;
     /** The VIEWER's own private labels (staff only). Omitted for anyone else. */
     labels?: Array<{ id: string; name: string; color: string }>;
@@ -504,9 +578,14 @@ export function toConversationDto(
     cover?: ConversationCoverDto | null;
     speakAs?: { supervisorId: string; supervisorName: string } | null;
     viewerMayWrite?: boolean;
+    viewerMayChangePhoto?: boolean;
+    viewerMayRename?: boolean;
+    hasOwnPhoto?: boolean;
     supervisor?: { id: string; name: string } | null;
     /** PD-36: non-members asked in (detail route). */
     summoned?: SummonedDto[];
+    /** PD-80: the pinned lesson link (computed by the caller). */
+    lessonLink?: { url: string; label: string; overridden: boolean } | null;
   },
 ): ConversationDto {
   return {
@@ -528,9 +607,11 @@ export function toConversationDto(
       actorKind: m.actorKind,
       memberRole: m.memberRole,
       isSilent: m.isSilent,
+      ...(m.isGroupAdmin ? { isGroupAdmin: true as const } : {}),
       displayName: m.displayName,
       canOpenDirect: m.canOpenDirect,
       avatarUrl: m.avatarUrl ?? null,
+      ...(m.verified ? { verified: true as const } : {}),
       ...(m.away ? { away: m.away } : {}),
     })),
     // Two fields enumerated by hand, like every other field here: the Learner
@@ -541,6 +622,7 @@ export function toConversationDto(
       : undefined,
     unreadCount: extra?.unreadCount,
     viewerRequiresApproval: extra?.viewerRequiresApproval,
+    ...(extra?.lessonLink !== undefined ? { lessonLink: extra.lessonLink } : {}),
     ...(extra?.viewerModerates ? { viewerModerates: extra.viewerModerates } : {}),
     viewerState: extra?.viewerState,
     lastMessage: extra?.lastMessage,
@@ -549,6 +631,9 @@ export function toConversationDto(
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
+    ...(extra?.viewerMayChangePhoto !== undefined ? { viewerMayChangePhoto: extra.viewerMayChangePhoto } : {}),
+    ...(extra?.viewerMayRename !== undefined ? { viewerMayRename: extra.viewerMayRename } : {}),
+    ...(extra?.hasOwnPhoto !== undefined ? { hasOwnPhoto: extra.hasOwnPhoto } : {}),
     ...(extra?.supervisor !== undefined ? { supervisor: extra.supervisor } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
   };
@@ -600,31 +685,61 @@ export type MessageStatus = 'sent' | 'delivered' | 'read';
 export interface ReceiptView {
   viewerId: string;
   /**
-   * The conversation's countable readers -- live members who are neither
-   * silent nor observers -- or null when the conversation shows no receipts
-   * at all (PD-7 direct teacher<->parent).
+   * The conversation's countable SEATED readers -- live members who are neither
+   * silent nor observers -- or null when the conversation is not known.
    */
   countableIn(conversationId: string): ReadonlySet<string> | null;
+  /** Of those, the staff. Absent = none (older callers). */
+  staffIn?(conversationId: string): ReadonlySet<string>;
+  /**
+   * Staff who read without a seat (PD-8 standing) and left a receipt row. They
+   * count as readers, always on the staff side. Absent = none.
+   */
+  standingStaffIn?(conversationId: string): ReadonlySet<string>;
 }
 
+const RECEIPT_RANK: Record<string, number> = { sent: 0, delivered: 1, read: 2 };
+
 /**
- * The WhatsApp group rule over countable readers only: `read` when every one
- * of them read it, `delivered` when every one has it, otherwise `sent`. A
- * recipient who has since left, or who reads without a seat (PD-8 standing,
- * which never gets a receipt row), or who sits silent or as an observer,
- * neither counts nor blocks.
+ * The ticks over the readers who count. Chat basics (owner, 2026-12-18):
+ *   - the author is NOT staff: every non-staff reader counts on their own, and
+ *     the whole staff side counts as ONE reader, as far along as any staff
+ *     member got (any staff reading it is enough);
+ *   - the author IS staff and non-staff readers exist: only they count;
+ *   - otherwise every countable reader counts (the WhatsApp group rule).
+ * `read` when every counted reader read it, `delivered` when every one has it,
+ * otherwise `sent`. A recipient who has left, or sits silent or as an observer,
+ * neither counts nor blocks. Staff who read without a seat count once they have
+ * a receipt row.
  */
 export function messageStatus(
-  m: Pick<Message, 'authorId' | 'conversationId' | 'deletedForAll'> & { receipts?: MessageReceipt[] },
+  m: Pick<Message, 'authorId' | 'conversationId' | 'deletedForAll'> & { authorType?: string; receipts?: MessageReceipt[] },
   view: ReceiptView | undefined,
 ): MessageStatus | null {
   if (!view || m.deletedForAll || !m.authorId || !m.conversationId) return null;
   if (m.authorId !== view.viewerId) return null;
   const countable = view.countableIn(m.conversationId);
   if (!countable) return null;
-  const counted = (m.receipts ?? []).filter((r) => r.actorId !== m.authorId && countable.has(r.actorId));
-  if (counted.length > 0 && counted.every((r) => r.state === ReceiptState.READ)) return ReceiptState.READ;
-  if (counted.length > 0 && counted.every((r) => r.state !== ReceiptState.SENT)) return ReceiptState.DELIVERED;
+  const staff = view.staffIn?.(m.conversationId);
+  const standing = view.standingStaffIn?.(m.conversationId);
+  const isStaff = (id: string) => !!staff?.has(id) || !!standing?.has(id);
+  const eligible = (m.receipts ?? []).filter(
+    (r) => r.actorId !== m.authorId && (countable.has(r.actorId) || !!standing?.has(r.actorId)),
+  );
+  const states = (rows: MessageReceipt[]) => rows.map((r) => r.state);
+  const non = eligible.filter((r) => !isStaff(r.actorId));
+  const staffRows = eligible.filter((r) => isStaff(r.actorId));
+  let counted: string[];
+  if (m.authorType !== 'staff') {
+    counted = states(non);
+    if (staffRows.length > 0) {
+      counted.push(states(staffRows).reduce((a, b) => (RECEIPT_RANK[b] > RECEIPT_RANK[a] ? b : a)));
+    }
+  } else {
+    counted = states(non.length > 0 ? non : eligible);
+  }
+  if (counted.length > 0 && counted.every((s) => s === ReceiptState.READ)) return ReceiptState.READ;
+  if (counted.length > 0 && counted.every((s) => s !== ReceiptState.SENT)) return ReceiptState.DELIVERED;
   return ReceiptState.SENT;
 }
 
@@ -697,6 +812,29 @@ function toMentionDtos(
  *   never a service: resolving an identity is a query, and a mapper must not
  *   make one.
  */
+function toAttribution(m: MessageWithRelations, realAuthor: ActorRef, authors: ResolvedActors, viewerId: string): MessageAttributionDto {
+  const real = authors.get(actorRefKey(realAuthor));
+  const shownId = m.displayAuthorId && m.displayAuthorId !== m.authorId ? m.displayAuthorId : null;
+  const shownRef = shownId ? ({ actorId: shownId, actorKind: 'staff' } as ActorRef) : null;
+  const supervisorSide = real?.staffRole === 'admin' || real?.staffRole === 'coverage';
+  return {
+    sender: { id: realAuthor.actorId, name: real?.displayName ?? null },
+    shownAs: shownRef ? { id: shownRef.actorId, name: authors.get(actorRefKey(shownRef))?.displayName ?? null } : null,
+    // A cover written before the stamp existed has no shown name, but the row still says it was a cover.
+    viaCover: supervisorSide && (shownId !== null || m.onBehalfMode === 'coverage'),
+    mine: m.authorId === viewerId,
+    underMyName: shownId === viewerId && m.authorId !== viewerId,
+  };
+}
+
+export interface MessageAttributionDto {
+  sender: { id: string; name: string | null };
+  shownAs: { id: string; name: string | null } | null;
+  viaCover: boolean;
+  mine: boolean;
+  underMyName: boolean;
+}
+
 export function toMessageDto(
   m: MessageWithRelations,
   signedUrls: Map<string, { url: string; thumbnailUrl: string | null }> = new Map(),
@@ -707,6 +845,8 @@ export function toMessageDto(
   receiptView?: ReceiptView,
   /** PD-61: everyone inside (staff, the teacher) is told who really sent a substituted message; only a parent is not. */
   viewerIsStaff = false,
+  /** PD-70: set only when the viewer is a STAFF member (not a teacher, parent or student); it switches `attribution` on. */
+  staffView?: { viewerId: string },
 ): MessageDto {
   const hidden = m.deletedForAll;
   const realAuthor = messageAuthorRef(m);
@@ -725,10 +865,12 @@ export function toMessageDto(
       const resolved = author ? authors.get(actorRefKey(author)) : undefined;
       return resolved && avatarFor ? avatarFor(resolved) : null;
     })(),
+    ...(author && authors.get(actorRefKey(author))?.verifiedOrganization ? { authorVerified: true as const } : {}),
     onBehalfMode: substituted ? 'owner' : m.onBehalfMode,
     sentBy: substituted && viewerIsStaff && realAuthor
       ? { id: realAuthor.actorId, name: authors.get(actorRefKey(realAuthor))?.displayName ?? null }
       : null,
+    ...(staffView && realAuthor ? { attribution: toAttribution(m, realAuthor, authors, staffView.viewerId) } : {}),
     type: m.type,
     // A message deleted for everyone keeps its row for auditability, but its
     // body is never served again.

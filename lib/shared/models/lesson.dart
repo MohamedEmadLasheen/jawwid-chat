@@ -16,42 +16,21 @@ enum LessonTicketKind {
   /// Teacher: no apology, and the lesson time has passed.
   absence,
 
-  /// Parent: the learner cannot attend, sent before the lesson starts.
-  apology,
-
-  /// Teacher: cannot teach this lesson, sent before it starts.
-  teacherApology,
-
-  /// Parent: an emergency apology after the start. A supervisor rules on it.
-  lateApology,
-
   /// "Book the make-up lesson" (PD-15, renamed by PD-31): after any apology, the time
   /// the family and the teacher agreed. A parent picks from the teacher's free times; a
   /// teacher may record another agreed time.
-  bookMakeup,
-
-  /// PD-31: "Change lesson time" -- about a child, not one lesson (no lessonId). Family
-  /// and teacher: move this lesson only, or ask for new weekly times.
-  changeLessonTime;
+  bookMakeup;
 
   /// The server's spelling, or null for a ticket this build does not know --
   /// which is then simply not offered.
   static LessonTicketKind? parse(String? raw) => switch (raw) {
         'report' => LessonTicketKind.report,
         'absence' => LessonTicketKind.absence,
-        'apology' => LessonTicketKind.apology,
-        'teacher_apology' => LessonTicketKind.teacherApology,
-        'late_apology' => LessonTicketKind.lateApology,
         'book_makeup' => LessonTicketKind.bookMakeup,
-        'change_lesson_time' => LessonTicketKind.changeLessonTime,
-        // PD-31: still emitted for old builds; "Change lesson time" replaces it here.
-        'request_schedule_change' => null,
+        // Owner, 2026-12-12: a parent and a teacher have no apology, no late apology and no "change lesson time". An older server
+        // that still names one is not believed: the ticket is simply not offered.
         _ => null,
       };
-
-  /// Whether the form asks for a reason (and refuses to submit without one).
-  bool get needsReason =>
-      this == apology || this == teacherApology || this == lateApology;
 }
 
 /// One ticket the server offers: for one lesson, or -- a regular-time change -- for a child.
@@ -65,15 +44,15 @@ class LessonTicket {
     this.learnerName = '',
     this.suggestedLessonNumber,
     this.suggestedLessonTotal,
-    this.apologyOutlook,
+    this.lengthLabelAr,
+    this.lengthLabelEn,
   });
 
   final LessonTicketKind kind;
 
-  /// PD-68, an apology ticket only: how many apologies the child has used this month, the
-  /// allowance, and whether this one would count -- so the sheet can say so before it is
-  /// sent. Null when the server does not say (an older server, or a lesson no package counts).
-  final ApologyOutlook? apologyOutlook;
+  /// PD-79: the label a merged or extended lesson's report carries, in both languages, as the server wrote it. Null for a normal lesson.
+  final String? lengthLabelAr;
+  final String? lengthLabelEn;
 
   /// PD-15, a report ticket only: the lesson number the form starts from.
   final int? suggestedLessonNumber;
@@ -115,6 +94,54 @@ class ApologyOutlook {
     final willCount = raw['willCount'];
     if (used is! num || allowance is! num || willCount is! bool) return null;
     return ApologyOutlook(used: used.toInt(), allowance: allowance.toInt(), willCount: willCount);
+  }
+}
+
+/// PD-70: where an apology request stands (`apologyRequest` of a lesson). A request only asks: it is `pending` until
+/// supervision answers, `approved` once the apology is recorded, `rejected` when the lesson stays as it was.
+enum ApologyRequestStatus { pending, approved, rejected }
+
+class ApologyRequestView {
+  const ApologyRequestView({
+    required this.id,
+    required this.status,
+    required this.side,
+    this.warning,
+    this.canDecide = false,
+    this.decisionNote,
+  });
+
+  final String id;
+  final ApologyRequestStatus status;
+
+  /// `student` (a parent asked) or `teacher` (the teacher asked).
+  final String side;
+
+  /// What the requester was shown when sending: [ApologyOutlook.willCount] is true when approval makes this the apology
+  /// that counts (the lesson is taken from the package, with no make-up). A teacher's request has none.
+  final ApologyOutlook? warning;
+
+  /// True for staff who may approve or reject it now.
+  final bool canDecide;
+  final String? decisionNote;
+
+  static ApologyRequestView? parse(Object? raw) {
+    if (raw is! Map || raw['id'] is! String) return null;
+    final status = switch (raw['status']) {
+      'approved' => ApologyRequestStatus.approved,
+      'rejected' => ApologyRequestStatus.rejected,
+      'pending' => ApologyRequestStatus.pending,
+      _ => null,
+    };
+    if (status == null) return null;
+    return ApologyRequestView(
+      id: raw['id'] as String,
+      status: status,
+      side: raw['side'] as String? ?? 'student',
+      warning: ApologyOutlook.parse(raw['warning']),
+      canDecide: raw['canDecide'] == true,
+      decisionNote: raw['decisionNote'] is String ? raw['decisionNote'] as String : null,
+    );
   }
 }
 
@@ -343,13 +370,17 @@ enum LessonNowStatus {
   upcoming,
   held,
   missed,
-  cancelled;
+  cancelled,
+
+  /// PD-79: a supervisor merged it into the lesson before it.
+  merged;
 
   static LessonNowStatus? parse(Object? raw) => switch (raw) {
         'upcoming' => upcoming,
         'held' => held,
         'missed' => missed,
         'cancelled' => cancelled,
+        'merged' => merged,
         _ => null,
       };
 }

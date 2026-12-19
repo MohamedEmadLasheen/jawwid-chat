@@ -110,6 +110,17 @@ async function trialAt(offsetMin: number, teacherId: string = s.teacherId): Prom
   return lesson.id;
 }
 
+/**
+ * A trial to come, `days` days ahead at 03:00 UTC (05:00-06:00 in Cairo). A fixed small hour, not "now + N hours":
+ * the subscribed trials above set a weekly 17:00 (Cairo) time for the same teacher, and a trial placed relative to
+ * the clock fell into it whenever the suite ran near 15:00 UTC (a double booking the database refuses).
+ */
+function futureTrial(days: number, teacherId: string = s.teacherId): Promise<string> {
+  const day = new Date();
+  day.setUTCHours(3, 0, 0, 0);
+  return trialAt((day.getTime() + days * 24 * 60 * MIN - Date.now()) / MIN, teacherId);
+}
+
 /** A past trial, each on its own hour. */
 const pastTrial = () => trialAt(-(60 + 60 * ++hour));
 
@@ -227,8 +238,8 @@ describe('GET /dashboard/enrolment -- trials and new students', () => {
     // Trials: one started with nothing recorded, one attended without a decision, two to come.
     await pastTrial();
     await held(await pastTrial());
-    await trialAt(24 * 60);
-    await trialAt(48 * 60);
+    await futureTrial(1);
+    await futureTrial(2);
   });
 
   it('equals the Trials tabs and the New Students filters for every persona', async () => {
@@ -250,8 +261,9 @@ describe('GET /dashboard/enrolment -- trials and new students', () => {
     expect(tileOf(mgr, 'trials.upcoming')?.count).toBe(2);
     expect(tileOf(mgr, 'new_students.unassigned')?.count).toBe(1);
     expect(tileOf(mgr, 'new_students.waiting')?.count).toBe(1);
-    // Sales sees only what is not yet assigned; admin_b none of admin_a's children.
-    expect(tileOf(await both(salesId), 'new_students.waiting')?.count).toBe(0);
+    // Sales sees what is not yet assigned and the families it owns (here: the one it recorded, whose parent has not
+    // signed up); admin_b none of admin_a's children.
+    expect(tileOf(await both(salesId), 'new_students.waiting')?.count).toBe(1);
     expect(tileOf(await both(salesId), 'new_students.unassigned')?.count).toBe(1);
     expect(tileOf(await both(s.otherAdminId), 'new_students.waiting')?.count).toBe(0);
     expect(tileOf(await both(s.ownerId), 'new_students.waiting')?.count).toBe(1);
@@ -266,7 +278,7 @@ describe('GET /dashboard/enrolment -- trials and new students', () => {
   });
 
   it('does not narrow a Teachers member to one of two trial teachers (a teacher has no single supervisor)', async () => {
-    await trialAt(72 * 60, s.newTeacherId);
+    await futureTrial(3, s.newTeacherId);
     await expectParity(tsupId, true, false);
     const mine = await both(tsupId);
     const all = await both(s.managerId);

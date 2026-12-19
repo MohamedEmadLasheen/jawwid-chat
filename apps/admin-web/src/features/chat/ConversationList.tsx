@@ -9,16 +9,20 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { Icon } from '@/shared/components/Icon'
 import { Menu } from '@/shared/components/Menu'
 import { SearchField } from '@/shared/components/SearchField'
+import { conversationMatches, useParentHits } from './conversationSearch'
 import { SUPERVISION_SEAT } from './SeatParts'
 import { useShiftHandovers } from './ShiftHandover'
-import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit } from './chatApi'
+import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit, type SearchKind } from './chatApi'
 import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced } from './search'
+import { SearchKindChips, todayLocal } from './SearchKindChips'
 import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
+import { useTypingByConversation, type Typer } from './useTyping'
+import { liveCopyFor, typingLine } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
-import { asksViewer, groupQueue, isUnseenSummons, waitTone, waitedFor } from './queue'
+import { waitTone, waitedFor, type QueueSection } from './queue'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
 
 export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'waiting'
@@ -53,7 +57,12 @@ export function ConversationList({
   const { locale, number } = useI18n()
   const copy = chatCopyFor(locale)
   const { staff } = useSession()
+  const typingIn = useTypingByConversation(staff?.id)
   const [search, setSearch] = useState('')
+  // Message filters for the search across chats: a type and/or one day.
+  const [kind, setKind] = useState<SearchKind | undefined>()
+  const [day, setDay] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [view, setView] = useState<View>(initialView)
   const [labelId, setLabelId] = useState<string | null>(null)
   const [labelling, setLabelling] = useState<string | null>(null)
@@ -86,27 +95,26 @@ export function ConversationList({
     return m
   }, [conversations])
 
+  const parentHits = useParentHits(search)
   const named = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     return conversations.filter(
       (c) =>
         (activeSup === 'all' || c.supervisor?.id === activeSup) &&
         (!activeLabel || (c.labels ?? []).some((l) => l.id === activeLabel)) &&
-        (!needle ||
-        [conversationName(c, staff?.id, copy), ...(c.members ?? []).map((m) => m.displayName)].some((t) =>
-          t.toLocaleLowerCase().includes(needle),
-        )),
+        conversationMatches(c, needle, conversationName(c, staff?.id, copy), parentHits),
     )
-  }, [conversations, search, staff?.id, copy, activeLabel, activeSup])
+  }, [conversations, search, staff?.id, copy, activeLabel, activeSup, parentHits])
 
   // The same box also searches message text across every chat in the list
   // (owner decision 2026-10-20); the server answers only from what this
   // viewer may read.
   const term = useDebounced(search.trim())
-  const textSearch = !!onOpenMessage && searchable(term, SEARCH_ACROSS_MIN)
+  const filtered = !!kind || !!day
+  const textSearch = !!onOpenMessage && (filtered || searchable(term, SEARCH_ACROSS_MIN))
   const found = useQuery({
-    queryKey: chatKeys.searchAll(term),
-    queryFn: () => chatApi.searchAll(term),
+    queryKey: chatKeys.searchAll(term, kind, day),
+    queryFn: () => chatApi.searchAll(term, { kind, day: day || undefined }),
     enabled: textSearch,
     staleTime: 30_000,
   })
@@ -146,18 +154,22 @@ export function ConversationList({
     : v === 'favorites' ? active.filter((c) => c.viewerState?.favorite)
     : v === 'groups' ? active.filter(isGroup)
     : active
-  // PD-36: a chat that has asked the viewer in, not yet opened, leads -- above
-  // pinned. Then pinned; otherwise the server's order (most recent activity first).
-  // Within "Needs a reply" a family owed an answer comes first (longest wait
-  // first), then a summons -- the same order as the empty pane's queue.
-  const rank = (c: ChatConversation) => (c.needsReply ? 3 : isUnseenSummons(c) ? 2 : c.viewerState?.pinned ? 1 : 0)
-  // A work queue, not a flat inbox: owed an answer (longest wait first), then
-  // unread, then the rest by recency. The tabs filter within this grouping.
-  // A summons asks this viewer to act, so it sits with what is owed an answer.
-  const sections = groupQueue(inView(view), rank, asksViewer)
-  const rows = [...sections.flatMap((s) => s.rows), ...(view === 'all' ? observed : [])]
-  // One quiet section alone needs no heading: it is simply the list.
-  const headed = sections.length > 1 || (sections.length === 1 && sections[0]!.key !== 'rest')
+  // Owner, 2026-12-12: ONE list, in every tab and for every role -- pinned chats first, then every chat by the time of its
+  // newest message, newest first. No grouping by chat type anywhere: a message in a group lifts only that group, a message in a
+  // private chat only that chat, and the private chats the viewer only reads (tagged "read only" on the row) sit in the same
+  // order. What is owed an answer, and an unseen summons, are marked on the row (badge, wait time) and filtered by their own tabs.
+  // The work queue still shows the longest wait first on the empty pane.
+  const rank = (c: ChatConversation) => (c.viewerState?.pinned ? 1 : 0)
+  const newestMessage = (c: ChatConversation) => new Date(c.lastMessage?.createdAt ?? c.lastActivityAt).getTime()
+  const byNewest = (a: ChatConversation, b: ChatConversation) =>
+    rank(b) - rank(a) || newestMessage(b) - newestMessage(a) || a.id.localeCompare(b.id)
+  const sections: QueueSection<ChatConversation>[] = (() => {
+    const all = [...inView(view), ...(view === 'all' ? observed : [])].sort(byNewest)
+    return all.length > 0 ? [{ key: 'rest', rows: all }] : []
+  })()
+  const rows = sections.flatMap((s) => s.rows)
+  // A single list needs no heading.
+  const headed: boolean = false
 
   const options = [
     { value: 'all' as const, label: copy.filterAll, count: inView('all').length },
@@ -182,7 +194,41 @@ export function ConversationList({
           <h1 className="workspace__title">{copy.title}</h1>
           <div className="cw-list__actions">{actions}</div>
         </div>
-        <SearchField value={search} onChange={setSearch} label={onOpenMessage ? copy.searchList : copy.search} clearLabel={copy.clearSearch} />
+        <div className="cw-list__searchrow">
+          <SearchField value={search} onChange={setSearch} label={onOpenMessage ? copy.searchList : copy.search} clearLabel={copy.clearSearch} />
+          {onOpenMessage && (
+            <button
+              type="button"
+              className={`btn btn--ghost btn--icon btn--sm${filtersOpen || filtered ? ' is-active' : ''}`}
+              aria-label={copy.searchFilters}
+              title={copy.searchFilters}
+              aria-pressed={filtersOpen || filtered}
+              onClick={() => {
+                if (filtersOpen) {
+                  setKind(undefined)
+                  setDay('')
+                }
+                setFiltersOpen(!filtersOpen)
+              }}
+            >
+              <Icon name="filter" size={16} />
+            </button>
+          )}
+        </div>
+        {onOpenMessage && (filtersOpen || filtered) && (
+          <div className="cw-list__filters">
+            <SearchKindChips value={kind} onChange={setKind} />
+            <label className="cw-list__date">
+              <span>{copy.searchOnDate}</span>
+              <input type="date" className="input" max={todayLocal()} value={day} onChange={(e) => setDay(e.target.value)} />
+            </label>
+            {day && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDay('')}>
+                {copy.clearDate}
+              </button>
+            )}
+          </div>
+        )}
         {supTabs.length > 0 && (
           <div className="cw-sup-tabs" role="tablist" aria-label={copy.supTabs} data-testid="sup-tabs">
             {[{ id: 'all', name: copy.filterAll }, ...supTabs].map((t) => {
@@ -233,7 +279,7 @@ export function ConversationList({
       <div className="workspace__scroll">
         {conversations.length === 0 ? (
           <EmptyState compact icon="conversations" title={copy.empty} />
-        ) : rows.length === 0 ? (
+        ) : filtered && textSearch ? null : rows.length === 0 ? (
           !textSearch && !peopleSearch && <EmptyState compact icon="search" title={copy.noMatches} />
         ) : (
           <>
@@ -257,32 +303,12 @@ export function ConversationList({
                     selfId={staff?.id}
                     locale={locale}
                     onLabel={() => setLabelling(c.id)}
+                    typers={typingIn.get(c.id)}
                   />
                 ))}
               </ul>
             </section>
           ))}
-          {view === 'all' && observed.length > 0 && (
-            <section className="cw-sec cw-sec--observed" data-testid="observed-section">
-              <h2 className="cw-sec__title">
-                {copy.section.observed}
-                <span className="count count--quiet">{number(observed.length)}</span>
-              </h2>
-              <ul className="conv-list" aria-label={copy.section.observed}>
-                {observed.map((c) => (
-                  <ConversationRow
-                    key={c.id}
-                    c={c}
-                    selected={c.id === selectedId}
-                    onSelect={() => onSelect(c.id)}
-                    selfId={staff?.id}
-                    locale={locale}
-                    onLabel={() => setLabelling(c.id)}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
           </>
         )}
         {peopleSearch && (
@@ -362,7 +388,7 @@ export function ConversationList({
                           </span>
                           <span className="cw-hit-row__body" dir="auto">
                             {who && <span className="cw-hit-row__who">{who}: </span>}
-                            <Highlighted text={snippetAround(m.body ?? '', term)} query={term} />
+                            {m.body ? <Highlighted text={snippetAround(m.body, term)} query={term} /> : (copy.preview[m.attachments[0]?.kind ?? m.type] ?? copy.attachment)}
                           </span>
                         </span>
                       </button>
@@ -395,6 +421,7 @@ function ConversationRow({
   selfId,
   locale,
   onLabel,
+  typers,
 }: {
   c: ChatConversation
   selected: boolean
@@ -403,8 +430,11 @@ function ConversationRow({
   locale: 'ar' | 'en'
   /** Opens this chat's labels (the viewer's own). */
   onLabel: () => void
+  /** Who is typing or recording here right now (any role). */
+  typers?: readonly Typer[]
 }) {
   const copy = chatCopyFor(locale)
+  const activityLine = typers && typers.length > 0 ? typingLine(typers, liveCopyFor(locale)) : null
   const { dateTime, number } = useI18n()
   const prefs = useConversationPreferences()
   const name = conversationName(c, selfId, copy)
@@ -460,12 +490,18 @@ function ConversationRow({
           <span className="conv-row__bottom">
             <span className="conv-row__sub">
               {/* Why it is here, in words: who said what last. "You" or the writer leads in the pane's direction; what was said follows in its own. */}
-              {said.who && (
-                <span className="cw-row__who">
-                  <bdi>{said.who}</bdi>:
-                </span>
+              {activityLine ? (
+                <bdi className="cw-line cw-row__activity" aria-live="polite">{activityLine}</bdi>
+              ) : (
+                <>
+                  {said.who && (
+                    <span className="cw-row__who">
+                      <bdi>{said.who}</bdi>:
+                    </span>
+                  )}
+                  <bdi className="cw-line">{preview}</bdi>
+                </>
               )}
-              <bdi className="cw-line">{preview}</bdi>
             </span>
             {/* Marks are quiet glyphs: what this viewer set on the chat, never its state. */}
             <span className="cw-row__marks">

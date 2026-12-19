@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
@@ -81,7 +81,7 @@ const WINDOW: CalendarWindow = {
       status: 'trial', colorKey: null, matches: true, outsideShift: false,
       learner: null, prospect: { name: 'Prospect P' }, outcome: null, suspendedFor: null, movedFrom: null,
     },
-    { id: 'l-3', teacherId: 't-2', startsAt: '2026-10-26T14:00:00Z', endsAt: '2026-10-26T15:00:00Z', kind: 'regular', status: 'paused', colorKey: 'red', matches: true, outsideShift: false, anonymous: true },
+    { id: 'l-3', teacherId: 't-2', startsAt: '2026-10-26T14:00:00Z', endsAt: '2026-10-26T15:00:00Z', kind: 'regular', status: 'paused', colorKey: 'purple', matches: true, outsideShift: false, anonymous: true },
   ],
 }
 
@@ -117,6 +117,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
   on('GET', /\/lessons\/access$/, () => json({ lessonManager: true, calendar: true }))
+  on('GET', /\/lessons\/roster$/, () => json({
+    teachers: [{ id: 't-1', name: 'Teacher One', isActive: true, timezone: 'Africa/Cairo' }],
+    learners: [{ id: 'k-1', name: 'Child Alpha', family: { id: 'f-1', displayName: 'Family One' }, teacherId: 't-1', slots: [], suspension: null }],
+  }))
   on('GET', /\/calendar\/options$/, () => json(OPTIONS))
   on('GET', /\/calendar\?/, () => json(WINDOW))
   on('GET', /\/calendar\/stats\?/, () => json(STATS))
@@ -139,10 +143,11 @@ describe('the academy schedule', () => {
     expect(within(row).getByRole('button', { name: /Prospect P.* Trial/ })).toHaveClass('sc-lesson--trial')
     // Two empty stretches, from the server's intervals; the shift band behind them.
     expect(row.querySelectorAll('.sc-empty')).toHaveLength(2)
-    expect(row.querySelectorAll('.sc-band--shift')).toHaveLength(1)
+    // Outside the shift (12-7 PM) is the existing grey: before it and after it.
+    expect(row.querySelectorAll('.sc-band--off')).toHaveLength(2)
     // Another supervisor's child: "Booked", time and color only.
     const other = within(screen.getByRole('row', { name: 'Teacher Two' })).getByRole('button', { name: /^Booked, 5:00 PM – 6:00 PM, Temporarily paused/ })
-    expect(other).toHaveClass('sc-c-red', 'sc-lesson--paused')
+    expect(other).toHaveClass('sc-c-purple', 'sc-lesson--paused')
   })
 
   it('the stats bar reads the same filters, and the legend names each supervisor\'s color', async () => {
@@ -164,9 +169,9 @@ describe('the academy schedule', () => {
   it('every filter combines into the one query the calendar and the stats share', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     await screen.findByRole('row', { name: 'Teacher One' })
-    const filters = screen.getByRole('group', { name: 'Filters' })
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const filters = await screen.findByRole('dialog', { name: 'Filters' })
     // Third pass: the teacher and supervisor stay in view; the rest open behind "More filters".
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
     await userEvent.click(within(filters).getByRole('button', { name: 'Category' }))
     await userEvent.click(within(filters).getByRole('checkbox', { name: 'Full shift' }))
     await userEvent.click(screen.getByRole('button', { name: 'What the shapes mean' }))
@@ -201,6 +206,261 @@ describe('the academy schedule', () => {
     expect(dialog).toHaveTextContent('Supervisor One')
   })
 
+  it('teacher hours: the by-teacher table opens on the viewed period and one tap shows the day, week or month, with the totals', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Figures by teacher' }))
+    const periods = await screen.findByRole('group', { name: 'Period' })
+    expect(within(periods).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(document.querySelector('.sc-byteacher')).not.toBeNull())
+    const table = document.querySelector('.sc-byteacher') as HTMLElement
+    expect(within(table).getByRole('row', { name: /Teacher One/ })).toBeInTheDocument()
+    expect(within(table).getByRole('row', { name: /All teachers/ })).toBeInTheDocument()
+    await userEvent.click(within(periods).getByRole('button', { name: 'Month' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\/stats\?/).get('from')).toBe('2026-10-01'))
+    expect(lastQuery(/\/calendar\/stats\?/).get('to')).toBe('2026-11-01')
+    await userEvent.click(within(periods).getByRole('button', { name: 'Day' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\/stats\?/).get('from')).toBe('2026-10-26'))
+    expect(lastQuery(/\/calendar\/stats\?/).get('to')).toBe('2026-10-27')
+  })
+
+  it('edit from the calendar: an upcoming lesson offers "Move this lesson only" (its free times) and weekly times; a past, trial or another supervisor\'s lesson offers none', async () => {
+    // The fixture's day is in the past: pin only the clock (timers stay real) to a week before it.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      on('GET', /\/lessons\/l-1\/move-slots$/, () =>
+        json({ lessonId: 'l-1', startsAt: '2026-10-26T10:00:00Z', durationMinutes: 60, timezone: 'Africa/Cairo', familyTimeZone: null, slots: [], locked: { dates: [], weekdays: [] }, refusal: 'too_late', familyMovesLeft: null }),
+      )
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(dialog).getByRole('button', { name: 'Change weekly times from now on' })).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Move this lesson only' }))
+      // The student's own Move step, straight on this lesson: the server's answer is shown as it is.
+      expect(await screen.findByText('Too close to the start to move.')).toBeInTheDocument()
+      expect(urls(/\/lessons\/l-1\/move-slots$/)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('edit from the calendar: no edit for a trial, a lesson already past, or another supervisor\'s child', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    // Past (the real clock is after the fixture's day): no move; the weekly change stays for a regular lesson.
+    await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+    const past = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(within(past).queryByRole('button', { name: 'Move this lesson only' })).not.toBeInTheDocument()
+    await userEvent.click(within(past).getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: /Prospect P.* Trial/ }))
+    const trial = await screen.findByRole('dialog', { name: 'Prospect P' })
+    expect(within(trial).queryByRole('button', { name: 'Change weekly times from now on' })).not.toBeInTheDocument()
+    expect(within(trial).queryByRole('button', { name: 'Move this lesson only' })).not.toBeInTheDocument()
+    await userEvent.click(within(trial).getByRole('button', { name: 'Close' }))
+    await userEvent.click(within(screen.getByRole('row', { name: 'Teacher Two' })).getByRole('button', { name: /^Booked, 5:00 PM/ }))
+    const other = await screen.findByRole('dialog', { name: /Another supervisor/ })
+    expect(within(other).queryByRole('button', { name: /Move this lesson only|Change weekly times/ })).not.toBeInTheDocument()
+  })
+
+  it('a viewer who may not change a lesson opens it read-only: no move, weekly, pause or trial buttons (owner, 2026-12-15)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: WINDOW.lessons.map((l) => ({ ...l, canEdit: false })) }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(dialog).queryByRole('button', { name: /Move this lesson only|Change weekly times|Pause student/ })).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('link', { name: /Open student/ })).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      await userEvent.click(screen.getByRole('button', { name: /Prospect P.* Trial/ }))
+      const trial = await screen.findByRole('dialog', { name: 'Prospect P' })
+      expect(within(trial).queryByRole('button', { name: /Move trial|Cancel trial/ })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a trial the viewer may change (Sales) offers Move trial and Cancel trial -- and still no paid-lesson edit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: WINDOW.lessons.map((l) => ({ ...l, canEdit: l.kind === 'trial' })) }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const paid = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(paid).queryByRole('button', { name: /Move this lesson only|Change weekly times/ })).not.toBeInTheDocument()
+      await userEvent.click(within(paid).getByRole('button', { name: 'Close' }))
+      await userEvent.click(screen.getByRole('button', { name: /Prospect P.* Trial/ }))
+      const trial = await screen.findByRole('dialog', { name: 'Prospect P' })
+      expect(within(trial).getByRole('button', { name: 'Move trial' })).toBeInTheDocument()
+      expect(within(trial).getByRole('button', { name: 'Cancel trial' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a paused lesson shows until when and the note it was given; the first lesson after the return says "Returning"', async () => {
+    const paused = {
+      id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,
+      status: 'paused' as const, colorKey: 'sky', matches: true, outsideShift: false,
+      learner: { id: 'k-1', name: 'Child Alpha' }, prospect: null, outcome: 'suspended', suspendedFor: null, movedFrom: null,
+      pause: { id: 'sp-1', active: true, returnOn: '2026-11-02', note: 'Family is travelling' }, returning: false,
+    }
+    const back = { ...paused, id: 'l-r', startsAt: '2026-10-26T15:00:00Z', endsAt: '2026-10-26T15:30:00Z', status: 'active' as const, outcome: null, pause: null, returning: true }
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: [paused, back] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 6:00 PM – 6:30 PM.*Returning/ }))
+    const returning = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(within(returning).getByText('First lesson after the pause')).toBeInTheDocument()
+    await userEvent.click(within(returning).getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: /Child Alpha, 3:00 PM – 4:00 PM/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(within(dialog).getByText('Paused until 2 November')).toBeInTheDocument()
+    expect(within(dialog).getByText('Family is travelling')).toBeInTheDocument()
+  })
+
+  it('pause from the calendar: "Pause student" on an upcoming lesson sends the same pause as the desk; a paused lesson says "Back 2 Nov" and offers "Return now"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-19T09:00:00Z') })
+    try {
+      const paused = {
+        id: 'l-p', teacherId: 't-1', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T13:00:00Z', kind: 'regular' as const,
+        status: 'paused' as const, colorKey: 'sky', matches: true, outsideShift: false,
+        learner: { id: 'k-2', name: 'Child Beta' }, prospect: null, outcome: 'suspended', suspendedFor: null, movedFrom: null,
+        pause: { id: 'sp-1', active: true, returnOn: '2026-11-02', note: null }, returning: false,
+      }
+      on('GET', /\/calendar\?/, () => json({ ...WINDOW, lessons: [...WINDOW.lessons.filter((l) => l.id === 'l-1'), paused] }))
+      on('POST', /\/learners\/k-1\/suspensions$/, () => json({ id: 'sp-9' }, 201))
+      on('POST', /\/suspensions\/sp-1\/end$/, () => json({ id: 'sp-1' }))
+      renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+      // The paused lesson names its return day, on the lesson itself.
+      await userEvent.click(await screen.findByRole('button', { name: /Child Beta, 3:00 PM – 4:00 PM.*Back 2 Nov/ }))
+      const back = await screen.findByRole('dialog', { name: 'Child Beta' })
+      expect(within(back).queryByRole('button', { name: 'Pause student' })).toBeNull()
+      await userEvent.click(within(back).getByRole('button', { name: 'Return now' }))
+      const confirm = await screen.findByRole('dialog', { name: 'Return now: Child Beta' })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Return now' }))
+      await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => /\/suspensions\/sp-1\/end$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toBe(true))
+
+      await userEvent.click(await screen.findByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+      expect(within(dialog).queryByRole('button', { name: 'Return now' })).toBeNull()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Pause student' }))
+      const form = await screen.findByRole('dialog', { name: 'Pause student: Child Alpha' })
+      fireEvent.change(within(form).getByLabelText(/^Return date/), { target: { value: '2026-11-09' } })
+      fireEvent.change(within(form).getByLabelText('Note (optional)'), { target: { value: 'Exams week' } })
+      await userEvent.click(within(form).getByRole('button', { name: 'Pause' }))
+      await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => /\/learners\/k-1\/suspensions$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toBe(true))
+      const [, init] = fetchMock.mock.calls.find(([u, i]) => /\/learners\/k-1\/suspensions$/.test(String(u)) && (i as RequestInit)?.method === 'POST')!
+      expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ kind: 'temporary', returnOn: '2026-11-09', startsOn: '2026-10-19', reason: 'other', note: 'Exams week' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a teacher with no working hours set carries a visible warning on their row: free time can\'t be shown until they are', async () => {
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, teachers: [...WINDOW.teachers, teacher('t-9', 'No Hours Teacher', { category: 'unset', lessons: 0, matching: 0 })] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    const row = await screen.findByRole('row', { name: 'No Hours Teacher' })
+    expect(within(row).getByRole('note')).toHaveTextContent("No working hours set: free time can't be shown until they are")
+    // A teacher whose hours are set has no such warning.
+    expect(within(screen.getByRole('row', { name: 'Teacher One' })).queryByRole('note')).toBeNull()
+  })
+
+  it('find a free teacher: days, a start time and a length are sent as one search; teachers free on all the days come first, each opens its calendar', async () => {
+    on('GET', /\/calendar\/find-free\?/, () =>
+      json({
+        zone: 'Africa/Cairo', start: '15:00', minutes: 30, weeks: 4, weekdays: [1, 4],
+        occurrences: { '1': ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'], '4': ['2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] },
+        teachers: [
+          { id: 't-1', name: 'Teacher One', category: 'full_shift', freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [] },
+          { id: 't-3', name: 'Teacher Three', category: 'hourly', freeAll: false, freeCount: 4, total: 8, freeWeekdays: [1], busyDates: ['2026-10-29'], leaveDates: ['2026-11-05'] },
+        ],
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Find free teacher' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Find a free teacher' })
+    const go = within(dialog).getByRole('button', { name: 'Find teachers' })
+    expect(go).toBeDisabled() // no day chosen yet
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Monday' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thursday' }))
+    await userEvent.click(go)
+    await waitFor(() => expect(urls(/\/calendar\/find-free\?/)).toHaveLength(1))
+    const asked = lastQuery(/\/calendar\/find-free\?/)
+    expect(asked.get('weekdays')).toBe('1,4')
+    expect(asked.get('start')).toBe('15:00')
+    expect(asked.get('minutes')).toBe('30')
+    const all = await within(dialog).findByRole('region', { name: 'Free on all the chosen days' })
+    expect(within(all).getByText('Teacher One')).toBeInTheDocument()
+    expect(all).toHaveTextContent('Mon, Thu · 3:00 PM – 3:30 PM')
+    const some = within(dialog).getByRole('region', { name: 'Free on some of the days' })
+    expect(some).toHaveTextContent('Teacher Three')
+    expect(some).toHaveTextContent('Not free: 29 Oct')
+    // Leave is a note beside the teacher, never why they are missing (owner, 2026-12-15).
+    expect(within(some).getByTestId('leave-note')).toHaveTextContent('On leave: 5 Nov')
+    expect(within(some).getByRole('link', { name: 'Open calendar' })).toHaveAttribute('href', '/schedule?view=week&date=2026-10-26&teacherIds=t-3')
+  })
+
+  it('the week shows the lessons themselves, student and time, each tappable, with the hours as a small total', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    const row = await screen.findByRole('row', { name: 'Teacher One' })
+    const chip = within(row).getByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM, Active/ })
+    expect(chip).toHaveTextContent('Child Alpha')
+    expect(chip).toHaveTextContent('1:00')
+    // The hours total is still there, and still opens the day.
+    expect(within(row).getByRole('button', { name: /Open Teacher One, Monday 26 October/ })).toBeInTheDocument()
+    await userEvent.click(chip)
+    expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
+  })
+
+  it('the two old scheduling pages are the Students view now: their addresses redirect and keep their filters', async () => {
+    for (const old of ['/teachers/schedules?teacher=t-1', '/schedule/students?teacher=t-1']) {
+      const r = renderWithProviders(<AppRoutes />, { staff: manager, route: old })
+      const view = await screen.findByRole('button', { name: 'Students' })
+      expect(view).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('table', { name: 'Schedule' })).toBeNull()
+      // The desk's own teacher filter came across.
+      expect(await screen.findByRole('combobox', { name: 'Teacher' })).toHaveAttribute('data-value', 't-1')
+      r.unmount()
+    }
+  })
+
+  it('the Students view is one tap from the calendar and back', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Students' }))
+    expect(await screen.findByRole('combobox', { name: 'Student' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Week' }))
+    expect(await screen.findByRole('row', { name: 'Teacher One' })).toBeInTheDocument()
+  })
+
+  it('one search box finds a teacher, a student or a family and narrows the calendar to them', async () => {
+    on('GET', /\/calendar\/options/, () => json({ ...OPTIONS, learners: [{ id: 'l-1', name: 'Child Alpha', teacherId: 't-1', familyName: 'Alpha Family' }, { id: 'l-2', name: 'Child Beta', teacherId: 't-1', familyName: 'Alpha Family' }] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    const box = screen.getByRole('combobox', { name: 'Search teacher, student or family' })
+    await userEvent.type(box, 'alpha')
+    const list = await screen.findByRole('listbox')
+    expect(within(list).getByText('Child Alpha')).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('button', { name: /Alpha Family/ }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('learnerIds')).toBe('l-1,l-2'))
+    await userEvent.type(box, 'teacher one')
+    await userEvent.click(within(await screen.findByRole('listbox')).getByRole('button', { name: /Teacher One/ }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('teacherIds')).toBe('t-1'))
+  })
+
+  it('saved views: a personal view is kept on this browser and brings its filters back', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26&categories=hourly' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name this filter' }), 'Hourly only')
+    await userEvent.click(screen.getByRole('button', { name: 'Save filter' }))
+    expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('jawwid.schedule.views.')) ?? '') ?? '[]')[0]).toMatchObject({ name: 'Hourly only', lists: { categories: ['hourly'] } })
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Everyone, today' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hourly only' }))
+    await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBe('hourly'))
+  })
+
   it('an Operations supervisor opens on their own students', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { staffId: 'staff_a', scope: 'supervisor', canEditShifts: false, canEditColors: false } }))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/schedule?view=day&date=2026-10-26' })
@@ -212,66 +472,37 @@ describe('the academy schedule', () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26', locale: 'ar' })
     const row = await screen.findByRole('row', { name: 'Teacher One' })
     expect(document.documentElement.dir).toBe('rtl')
-    const band = row.querySelector<HTMLElement>('.sc-band--shift')!
+    const box = row.querySelector<HTMLElement>('.sc-db__lesson')!
     // Logical, never left/right: under rtl it starts from the right.
-    expect(band.style.insetInlineStart).not.toBe('')
-    expect(band.style.left).toBe('')
+    expect(box.style.insetInlineStart).not.toBe('')
+    expect(box.style.left).toBe('')
+    expect(box.style.right).toBe('')
     expect(screen.getByRole('heading', { level: 1, name: 'الجدول' })).toBeInTheDocument()
   })
 })
 
 describe('owner 2026-10-28: filters, the 12-hour clock, a readable day', () => {
-  it('one filter is open at a time; outside and Escape close it, and focus goes back to its button', async () => {
-    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
-    await screen.findByRole('row', { name: 'Teacher One' })
-    const filters = screen.getByRole('group', { name: 'Filters' })
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
-    const category = within(filters).getByRole('button', { name: 'Category' })
-    const supervisor = within(filters).getByRole('button', { name: 'Supervisor' })
-
-    await userEvent.click(category)
-    expect(category).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    // The keyboard lands in the panel.
-    expect(screen.getByRole('dialog', { name: 'Category' })).toContainElement(document.activeElement as HTMLElement)
-
-    await userEvent.click(supervisor)
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(screen.getByRole('dialog', { name: 'Supervisor' })).toBeInTheDocument()
-    expect(category).toHaveAttribute('aria-expanded', 'false')
-
-    // A choice inside the panel keeps it open...
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Supervisor' })).getByRole('checkbox', { name: 'Supervisor One' }))
-    expect(screen.getByRole('dialog', { name: 'Supervisor' })).toBeInTheDocument()
-    // ...anywhere outside closes it.
-    await userEvent.click(screen.getByRole('heading', { level: 1 }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-
-    await userEvent.click(category)
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(category).toHaveFocus()
-  })
-
-  it('the day is on the 12-hour clock, an hour wide enough that labels never collide and a lesson shows its time', async () => {
+  it('the day is 24 hours of half-hour columns on the 12-hour clock, and a lesson says only the student', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     const row = await screen.findByRole('row', { name: 'Teacher One' })
-    const grid = screen.getByRole('table', { name: 'Schedule' })
-    // Third pass: from the earliest working hour (the 12 PM shift) to the latest end (the 8 PM
-    // working hours) plus half an hour, at least 96 px an hour: scrolled rather than squeezed.
-    expect(grid.style.getPropertyValue('--sc-day-w')).toBe('816px')
-    const axis = grid.querySelector('.sc-axis')!
-    const labels = [...axis.querySelectorAll('.sc-axis__tick')].map((t) => t.textContent)
-    expect(labels[0]).toBe('12 PM')
-    expect(labels).toContain('8 PM')
-    expect(labels.every((l) => !/\d{2}:\d{2}/.test(l ?? ''))).toBe(true)
-    // A one-hour lesson has room for its name and its time.
+    const grid = screen.getByRole('table', { name: 'Day board: teachers by time' })
+    const ticks = [...grid.querySelectorAll('.sc-db__tick')]
+    expect(ticks).toHaveLength(48)
+    const labels = ticks.map((t) => t.textContent ?? '')
+    expect(labels[0]).toBe('12 AM')
+    expect(labels).toContain('12 PM')
+    expect(labels).toContain('1 PM')
+    expect(labels).toContain('1:30')
+    // Never a 24-hour label: no 13, 14, 15 ... and no leading zero.
+    expect(labels.filter(Boolean).every((l) => /^(1[0-2]|[1-9])( AM| PM|:30)$/.test(l))).toBe(true)
+    // The block says the student; the time is in its spoken label.
     const block = within(row).getByRole('button', { name: /Child Alpha/ })
     expect(block).toHaveTextContent('Child Alpha')
-    expect(block).toHaveTextContent('1:00 PM – 2:00 PM')
+    expect(block).not.toHaveTextContent('1:00 PM')
+    expect(block).toHaveAccessibleName(/1:00 PM – 2:00 PM/)
     // The hours filter speaks the same clock; its values stay HH:MM for the API.
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'More filters' }))
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'Hours' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Filters' })).getByRole('button', { name: 'Hours' }))
     const from = within(screen.getByRole('dialog', { name: 'Hours' })).getByRole('combobox', { name: 'From' })
     expect(await optionsOf(userEvent, from)).toContainEqual({ value: '13:00', label: '1:00 PM', disabled: false })
   })
@@ -279,8 +510,8 @@ describe('owner 2026-10-28: filters, the 12-hour clock, a readable day', () => {
   it('a time in the Hours filter is picked with the mouse, and Escape closes the list before the filter', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
     await screen.findByRole('row', { name: 'Teacher One' })
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'More filters' }))
-    const hours = within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'Hours' })
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const hours = within(await screen.findByRole('dialog', { name: 'Filters' })).getByRole('button', { name: 'Hours' })
     await userEvent.click(hours)
     const panel = screen.getByRole('dialog', { name: 'Hours' })
     // The list is portalled out of the panel; a pointer on it is still "inside".
@@ -349,7 +580,7 @@ describe('third pass: what needs a person, the week board, the keys', () => {
       expect.stringContaining('The lesson of Child Gamma with Teacher Two at 4:00 PM is suspended until the family pays.'),
     ])
     // The leave: the desk where a student's teacher is changed (the manager opens it).
-    expect(within(items[1]!).getByRole('link', { name: 'Open Teachers\' schedules' })).toHaveAttribute('href', '/teachers/schedules?teacher=t-2')
+    expect(within(items[1]!).getByRole('link', { name: 'Open Teachers\' schedules' })).toHaveAttribute('href', '/schedule?students=1&teacher=t-2')
     expect(within(items[2]!).getByRole('link', { name: 'Open student profile' })).toHaveAttribute('href', '/students/k-10')
     // Pointing at an item lights its teacher's row and its lessons.
     await userEvent.hover(within(items[0]!).getByText(/has two lessons/))
@@ -387,8 +618,8 @@ describe('third pass: what needs a person, the week board, the keys', () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-28' })
     await screen.findByRole('row', { name: 'Teacher One' })
     expect(lastQuery(/\/calendar\?/).get('from')).toBe('2026-10-24')
-    const filters = screen.getByRole('group', { name: 'Filters' })
-    await userEvent.click(within(filters).getByRole('button', { name: 'More filters' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    const filters = await screen.findByRole('dialog', { name: 'Filters' })
     await userEvent.click(within(filters).getByRole('button', { name: /Week starts on/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Sunday' }))
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('from')).toBe('2026-10-25'))
@@ -404,36 +635,317 @@ describe('third pass: what needs a person, the week board, the keys', () => {
   })
 })
 
+describe('the day board', () => {
+  const FOUR: CalendarWindow = {
+    ...WINDOW,
+    teachers: [
+      teacher('t-4', 'Zara Unset', { category: 'unset', lessons: 0, matching: 0 }),
+      teacher('t-2', 'Teacher Two', { category: 'hourly', utilization: null }),
+      teacher('t-3', 'Pia Part', { category: 'part_shift', lessons: 0, matching: 0 }),
+      teacher('t-1', 'Teacher One'),
+    ],
+    days: [
+      ...WINDOW.days,
+      { teacherId: 't-3', day: '2026-10-26', shift: [['2026-10-26T11:00:00+00:00', '2026-10-26T15:00:00+00:00']], work: [], leave: [], empty: [['2026-10-26T11:00:00+00:00', '2026-10-26T15:00:00+00:00']], free: [] },
+    ],
+  }
+  const openBoard = async (route = '/schedule?view=day&date=2026-10-26', locale: 'en' | 'ar' = 'en') => {
+    on('GET', /\/calendar\?/, () => json(FOUR))
+    renderWithProviders(<AppRoutes />, { staff: manager, route, locale })
+    return screen.findByRole('table', { name: locale === 'ar' ? 'لوحة اليوم: المعلمون حسب الوقت' : 'Day board: teachers by time' })
+  }
+
+  it('is the schedule\'s front page: with no view in the address it opens one day, today', async () => {
+    on('GET', /\/calendar\?/, () => json(FOUR))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    const q = lastQuery(/\/calendar\?/)
+    expect(q.get('from')).toBe(academyToday())
+    expect(new Date(q.get('to')! + 'T00:00:00Z').getTime() - new Date(q.get('from')! + 'T00:00:00Z').getTime()).toBe(86_400_000)
+    // The week's seven days as buttons, today pressed.
+    const strip = screen.getByRole('group', { name: 'Days of the week' })
+    expect(within(strip).getAllByRole('button')).toHaveLength(7)
+  })
+
+  it('groups the rows full-time, part-time, hourly, unset, each on its own pale tint', async () => {
+    const grid = await openBoard()
+    const labels = [...grid.querySelectorAll('.sc-db__group-label')].map((l) => l.textContent)
+    expect(labels).toEqual(['Full-time1', 'Part-time1', 'Hourly1', 'No working hours set1'])
+    const rows = grid.querySelectorAll<HTMLElement>('.sc-db__group .sc-db__row')
+    expect([...rows].map((r) => r.dataset.category)).toEqual(['full_shift', 'part_shift', 'hourly', 'unset'])
+    expect([...rows].map((r) => [...r.classList].find((c) => c.startsWith('sc-db__tint--')))).toEqual([
+      'sc-db__tint--full_shift', 'sc-db__tint--part_shift', 'sc-db__tint--hourly', 'sc-db__tint--unset',
+    ])
+  })
+
+  it('draws free red by category: the shift for full and part time, the whole day for hourly, none for unset', async () => {
+    const grid = await openBoard()
+    const free = (name: string) => [...within(grid).getByRole('row', { name }).querySelectorAll<HTMLElement>('.sc-empty')]
+    expect(free('Teacher One')).toHaveLength(2) // the server's two empty stretches inside 12-7 PM
+    expect(free('Pia Part')).toHaveLength(1) // 2-6 PM, the part-time default
+    // Hourly: the whole day less the paused 5-6 PM lesson: before it, and after it.
+    expect(free('Teacher Two')).toHaveLength(2)
+    expect(free('Zara Unset')).toHaveLength(0)
+    // Outside the shift is the existing grey; an hourly teacher has none.
+    expect(within(grid).getByRole('row', { name: 'Pia Part' }).querySelectorAll('.sc-band--off')).toHaveLength(2)
+    expect(within(grid).getByRole('row', { name: 'Teacher Two' }).querySelectorAll('.sc-band--off')).toHaveLength(0)
+  })
+
+  it('puts a lesson at its exact minute: a quarter-past start and a 40-minute lesson are not snapped to a column', async () => {
+    const odd = { ...WINDOW.lessons[0]!, id: 'l-odd', startsAt: '2026-10-26T14:15:00Z', endsAt: '2026-10-26T14:55:00Z', learner: { id: 'k-7', name: 'Child Odd' } }
+    on('GET', /\/calendar\?/, () => json({ ...FOUR, lessons: [...WINDOW.lessons, odd] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    const box = await screen.findByRole('button', { name: /Child Odd/ })
+    // 17:15 of a 1440-minute day, 40 minutes long.
+    expect(parseFloat(box.style.insetInlineStart)).toBeCloseTo((17 * 60 + 15) / 1440 * 100, 5)
+    expect(parseFloat(box.style.inlineSize)).toBeCloseTo(40 / 1440 * 100, 5)
+  })
+
+  it('switches the clock\'s zone and redraws every label; nothing moves, and the lesson shows both clocks', async () => {
+    const grid = await openBoard()
+    const alpha = within(grid).getByRole('button', { name: /Child Alpha/ })
+    const before = alpha.style.insetInlineStart
+    const ticks = () => [...grid.querySelectorAll('.sc-db__tick')].map((t) => t.textContent)
+    expect(ticks()[0]).toBe('12 AM')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time zone' }), 'Asia/Dubai')
+    // Cairo is UTC+3 on this day, the UAE UTC+4: every label is an hour later; positions are unchanged.
+    expect(ticks()[0]).toBe('1 AM')
+    expect(ticks()).toContain('2 PM')
+    expect(within(grid).getByRole('button', { name: /Child Alpha/ }).style.insetInlineStart).toBe(before)
+    expect(within(grid).getByRole('button', { name: /Child Alpha.*2:00 PM – 3:00 PM UAE/ })).toBeInTheDocument()
+    await userEvent.click(within(grid).getByRole('button', { name: /Child Alpha/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Child Alpha' })
+    expect(dialog).toHaveTextContent('1:00 PM – 2:00 PM')
+    expect(dialog).toHaveTextContent('Cairo time')
+    expect(within(dialog).getByText('In UAE').nextElementSibling).toHaveTextContent('2:00 PM – 3:00 PM')
+    expect(localStorage.getItem('jawwid.schedule.zone')).toBe('Asia/Dubai')
+  })
+
+  it('offers the seven zones and Cairo, Cairo first', async () => {
+    await openBoard()
+    const options = within(screen.getByRole('combobox', { name: 'Time zone' })).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Cairo', 'UAE', 'Saudi Arabia', 'Qatar', 'UK', 'US Eastern', 'US Central', 'US Pacific'])
+  })
+
+  it('hides the teachers with no lessons, on request', async () => {
+    const grid = await openBoard()
+    expect(within(grid).getByRole('row', { name: 'Pia Part' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hide empty' }))
+    expect(within(grid).queryByRole('row', { name: 'Pia Part' })).toBeNull()
+    expect(within(grid).queryByRole('row', { name: 'Zara Unset' })).toBeNull()
+    expect(within(grid).getByRole('row', { name: 'Teacher One' })).toBeInTheDocument()
+  })
+
+  it('zooms between compact and detailed', async () => {
+    const grid = await openBoard()
+    const root = grid.closest('.sc-db')!
+    expect(root).toHaveClass('sc-db--detailed')
+    await userEvent.click(screen.getByRole('button', { name: 'Compact' }))
+    expect(root).toHaveClass('sc-db--compact')
+    // Half-hour labels go in the compact view; hours stay.
+    expect([...grid.querySelectorAll('.sc-db__tick')].map((t) => t.textContent)).not.toContain('1:30')
+  })
+
+  it('counts the lessons in each half hour; a tap lists them and opens one', async () => {
+    const grid = await openBoard()
+    const one = within(grid).getByRole('button', { name: 'Lessons at 1:00 PM: 1' })
+    await userEvent.click(one)
+    const list = await screen.findByRole('dialog', { name: 'Lessons at 1:00 PM' })
+    await userEvent.click(within(list).getByRole('button', { name: /Child Alpha/ }))
+    expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
+    // A quiet half hour has nothing to open.
+    expect(within(grid).getByRole('button', { name: 'No lessons at 3:00 AM' })).toBeDisabled()
+  })
+
+  it('the day summary takes the place of "Who is free" in the toolbar, and the page\'s own "Find free teacher" stays', async () => {
+    await openBoard()
+    expect(screen.queryByRole('button', { name: 'Who is free' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Find free teacher' })).toBeInTheDocument()
+    const tools = screen.getByRole('toolbar', { name: 'Board tools' })
+    const buttons = within(tools).getAllByRole('button')
+    expect(buttons.at(-1)).toHaveAccessibleName('Day summary')
+  })
+
+  it('the day summary: totals, states, who carries the load, and the extras, for the day on screen', async () => {
+    on('GET', /\/calendar\?/, () =>
+      json({
+        ...WINDOW,
+        lessons: [
+          ...WINDOW.lessons,
+          { ...WINDOW.lessons[0], id: 'l-4', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T12:30:00Z', outcome: 'student_apology' },
+        ],
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    await userEvent.click(screen.getByRole('button', { name: 'Day summary' }))
+    const panel = await screen.findByRole('dialog', { name: 'Day summary' })
+    // l-1 (1 h), l-2 (30 min trial), l-4 (30 min, student apologised); the paused l-3 is not counted.
+    expect(within(panel).getByTestId('sum-lessons')).toHaveTextContent('3')
+    expect(within(panel).getByTestId('sum-hours')).toHaveTextContent('2 h')
+    expect(within(panel).getByTestId('sum-delivered')).toHaveTextContent('1.5 h')
+    const states = within(panel).getByRole('region', { name: 'Lessons by state' })
+    expect(within(states).getByText('Student apologised').closest('li')).toHaveTextContent('1')
+    expect(within(states).getByText('Trial').closest('li')).toHaveTextContent('1')
+    const sups = within(panel).getByRole('region', { name: 'By supervisor' })
+    expect(within(sups).getAllByRole('listitem')[0]).toHaveTextContent('Supervisor One')
+    expect(within(sups).getAllByRole('listitem')[0]).toHaveTextContent('2')
+    expect(within(sups).getAllByRole('listitem')[1]).toHaveTextContent('No supervisor')
+    const people = within(panel).getByRole('region', { name: 'By teacher' })
+    expect(within(people).getAllByRole('listitem')[0]).toHaveTextContent('Teacher One')
+    expect(within(panel).getByRole('region', { name: 'Also today' })).toHaveTextContent('1 working, 1 with no lesson')
+  })
+
+  it('the day summary lists the top five teachers and "Show all" expands the rest', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => teacher(`m-${i}`, `Teacher M${i}`))
+    on('GET', /\/calendar\?/, () =>
+      json({
+        ...WINDOW,
+        teachers: many,
+        days: [],
+        lessons: many.map((t, i) => ({ ...WINDOW.lessons[0], id: `m-l-${i}`, teacherId: t.id, startsAt: `2026-10-26T${String(8 + i).padStart(2, '0')}:00:00Z`, endsAt: `2026-10-26T${String(9 + i).padStart(2, '0')}:00:00Z` })),
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    await userEvent.click(screen.getByRole('button', { name: 'Day summary' }))
+    const people = within(await screen.findByRole('dialog', { name: 'Day summary' })).getByRole('region', { name: 'By teacher' })
+    expect(within(people).getAllByRole('listitem')).toHaveLength(5)
+    await userEvent.click(within(people).getByRole('button', { name: 'Show all (7)' }))
+    expect(within(people).getAllByRole('listitem')).toHaveLength(7)
+  })
+
+  it('the day summary reads in Arabic', async () => {
+    on('GET', /\/calendar\?/, () => json(WINDOW))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26', locale: 'ar' })
+    await screen.findByRole('table', { name: 'لوحة اليوم: المعلمون حسب الوقت' })
+    await userEvent.click(screen.getByRole('button', { name: 'ملخص اليوم' }))
+    const panel = await screen.findByRole('dialog', { name: 'ملخص اليوم' })
+    expect(within(panel).getByText('الحصص')).toBeInTheDocument()
+    expect(within(panel).getByRole('region', { name: 'حسب المشرف' })).toBeInTheDocument()
+  })
+
+  it('on today it draws a red now line, labelled with the time on the board\'s clock', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-26T10:00:00Z') })
+    try {
+      const grid = await openBoard('/schedule')
+      const line = grid.querySelector<HTMLElement>('.sc-db__now')!
+      expect(line).not.toBeNull()
+      expect(parseFloat(line.style.getPropertyValue('--db-now'))).toBeCloseTo(13 / 24, 5)
+      expect(grid.querySelector('.sc-db__now-label')).toHaveTextContent('1:00 PM')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is mirrored in Arabic: the same grid, positions logical, the clock on AM/PM in Arabic', async () => {
+    const grid = await openBoard('/schedule?view=day&date=2026-10-26', 'ar')
+    expect(document.documentElement.dir).toBe('rtl')
+    const labels = [...grid.querySelectorAll('.sc-db__tick--hour')].map((t) => t.textContent ?? '')
+    expect(labels[0]).toMatch(/^12 ص$/)
+    expect(labels).toContain('1 م')
+    for (const el of grid.querySelectorAll<HTMLElement>('.sc-db__lesson, .sc-db__free')) {
+      expect(el.style.left).toBe('')
+      expect(el.style.right).toBe('')
+    }
+  })
+})
+
 describe('on a phone', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: /max-width:\s*720px/.test(query),
+      matches: /max-width:\s*767px/.test(query),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
     }))
   })
 
-  it('a day is an agenda: a date bar, each teacher\'s lessons and free shift time in order, as large rows', async () => {
+  it('a day is the same board, smaller: a grid of teachers by half-hours, never a list', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
-    const day = await screen.findByRole('region', { name: 'Monday 26 October' })
-    expect(screen.queryByRole('table', { name: 'Schedule' })).toBeNull()
-    const items = within(day).getAllByRole('listitem')
-    // Teacher One: empty 12-1, the 1 PM lesson, the 2 PM trial, empty 2:30-7 -- in time order.
-    expect(items.map((i) => i.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('12:00 PM – 1:00 PM'),
-      expect.stringContaining('1:00 PM – 2:00 PM'),
-    ]))
-    const lesson = within(day).getByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM, Active/ })
-    expect(lesson).toHaveClass('sc-agenda__item', 'sc-c-sky')
-    expect(within(day).getAllByText('Available, no student').length).toBeGreaterThan(0)
+    const grid = await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    expect(grid.closest('.sc-db')).not.toBeNull()
+    expect(screen.queryByRole('region', { name: 'Monday 26 October' })).toBeNull()
+    expect(document.querySelector('.sc-agenda')).toBeNull()
+    expect(within(grid).queryAllByRole('listitem')).toHaveLength(0)
+    expect(grid.querySelectorAll('.sc-db__tick')).toHaveLength(48)
+    // Teachers are rows, on the same sticky-name layout.
+    expect(within(grid).getByRole('row', { name: 'Teacher One' })).toBeInTheDocument()
+    const lesson = within(grid).getByRole('button', { name: /Child Alpha, 1:00 PM – 2:00 PM, Active/ })
+    expect(lesson).toHaveClass('sc-c-sky', 'sc-db__lesson')
     await userEvent.click(lesson)
     expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
   })
 
+  it('a week is a grid: days are rows, half-hours are columns, a lesson is a box as wide as it is long', async () => {
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02' }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    const grid = await screen.findByRole('table', { name: 'Days of the week' })
+    // Seven day rows, the week's first day first (the academy's week start), under one header row.
+    const days = within(grid).getAllByRole('rowheader')
+    expect(days).toHaveLength(7)
+    expect(days[0]).toHaveTextContent('Monday 26 October')
+    expect(days[6]).toHaveTextContent('Sunday 1 November')
+    // Times run across the top in half-hour columns from the earliest hour.
+    const heads = within(grid).getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    expect(heads.slice(1, 5).map((t) => t.replace(/\s?(AM|PM)$/, ''))).toEqual(['12:00', '12:30', '1:00', '1:30'])
+    // Child Alpha: 1:00-2:00 PM local is one hour after the grid starts at noon (2 columns of 48px) and 2 columns long.
+    const alpha = within(grid).getByRole('button', { name: /Child Alpha/ })
+    expect(alpha).toHaveClass('sc-lesson', 'sc-c-sky', 'sc-pwg__lesson')
+    expect(alpha.style.insetInlineStart).toBe('96px')
+    expect(alpha.style.inlineSize).toBe('96px')
+    expect(alpha).toHaveTextContent('Child Alpha')
+    expect(alpha).toHaveTextContent('1:00')
+    // The teacher's name is on the box too, even when the week has only one teacher.
+    expect(within(alpha).getByTestId('pwg-teacher')).toHaveTextContent('Teacher One')
+    // A half-hour trial is one column wide and keeps its shape.
+    const trial = within(grid).getByRole('button', { name: /Prospect P/ })
+    expect(trial.style.inlineSize).toBe('48px')
+    expect(trial).toHaveClass('sc-lesson--trial')
+    // The server's empty stretches are drawn as free time, and an empty day says so.
+    expect(grid.querySelectorAll('.sc-pwg__free').length).toBeGreaterThan(0)
+    expect(within(grid).getAllByText('No lessons').length).toBeGreaterThan(0)
+    await userEvent.click(alpha)
+    expect(await screen.findByRole('dialog', { name: 'Child Alpha' })).toBeInTheDocument()
+  })
+
+  it('stacks lessons that overlap in lanes inside the day, and marks a clash', async () => {
+    const clash = { ...WINDOW.lessons[0]!, id: 'l-9', startsAt: '2026-10-26T10:30:00Z', endsAt: '2026-10-26T11:30:00Z', learner: { id: 'k-9', name: 'Child Beta' } }
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02', lessons: [...WINDOW.lessons, clash] }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26' })
+    const grid = await screen.findByRole('table', { name: 'Days of the week' })
+    const alpha = within(grid).getByRole('button', { name: /Child Alpha/ })
+    const beta = within(grid).getByRole('button', { name: /Child Beta/ })
+    expect(alpha.style.insetBlockStart).not.toBe(beta.style.insetBlockStart)
+    expect(alpha).toHaveClass('sc-lesson--clash')
+    expect(beta).toHaveClass('sc-lesson--clash')
+  })
+
+  it('in Arabic the grid is mirrored: the day column and the time axis follow the page direction', async () => {
+    on('GET', /\/calendar\?/, () => json({ ...WINDOW, to: '2026-11-02' }))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=week&date=2026-10-26', locale: 'ar' })
+    const grid = await screen.findByRole('table', { name: 'أيام الأسبوع' })
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(within(grid).getAllByRole('rowheader')).toHaveLength(7)
+    // Positions are logical (inset-inline-start), never left/right, so rtl needs no second layout.
+    const box = grid.querySelector<HTMLElement>('.sc-pwg__lesson')!
+    expect(box.style.insetInlineStart).toBe('96px')
+    expect(box.style.left).toBe('')
+    expect(box.style.right).toBe('')
+  })
+
+  // Every button the desktop has is on the phone too: these two were left out below 720px.
+  it('keeps the legend and the figures-by-teacher toggle', async () => {
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    expect(screen.getByRole('button', { name: 'Figures by teacher' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'What the shapes mean' }))
+    expect(await screen.findByRole('region', { name: /shapes|legend/i })).toBeInTheDocument()
+  })
+
   it('the filters are in a bottom sheet, one open at a time there too', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
-    await screen.findByRole('region', { name: 'Monday 26 October' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
     expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
     const sheet = await screen.findByRole('dialog', { name: 'Filters' })
@@ -458,11 +970,13 @@ describe('on a phone', () => {
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('from')).toBe('2026-10-26'))
   })
 
-  it('in Arabic the agenda reads right to left on the 12-hour clock', async () => {
+  it('in Arabic the board reads right to left on the 12-hour clock', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26', locale: 'ar' })
-    const lesson = await screen.findByRole('button', { name: /Child Alpha، 1:00 م – 2:00 م|Child Alpha, 1:00 م – 2:00 م/ })
+    const lesson = await screen.findByRole('button', { name: /Child Alpha.*1:00 م – 2:00 م/ })
     expect(document.documentElement.dir).toBe('rtl')
-    expect(lesson).toHaveTextContent('1:00 م – 2:00 م')
+    expect(lesson.style.insetInlineStart).not.toBe('')
+    expect(lesson.style.left).toBe('')
+    expect(lesson.style.right).toBe('')
   })
 })
 
@@ -552,14 +1066,14 @@ describe('supervisor colors, on the Organization page', () => {
     await waitFor(() => expect(urls(/calendar-color/)).toHaveLength(1))
     const [, init] = fetchMock.mock.calls.find(([u]) => /calendar-color/.test(String(u)))!
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({ colorKey: 'green' })
-    expect(within(screen.getByRole('group', { name: 'Color for Supervisor One' })).getByRole('button', { name: 'Light blue' }))
+    expect(within(screen.getByRole('group', { name: 'Color for Supervisor One' })).getByRole('button', { name: 'Blue' }))
       .toHaveAttribute('aria-pressed', 'true')
   })
 
   it('anyone else reads the colors and cannot change them', async () => {
     on('GET', /\/calendar\/options$/, () => json({ ...OPTIONS, viewer: { ...OPTIONS.viewer, canEditColors: false } }))
     renderWithProviders(<SupervisorColors />, { staff: manager })
-    expect(await screen.findByText('Light blue')).toBeInTheDocument()
+    expect(await screen.findByText('Blue')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /Color for/ })).toBeNull()
   })
 

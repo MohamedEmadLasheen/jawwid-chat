@@ -116,7 +116,7 @@ describe('PD-52: GET /teacher-records/access', () => {
     const sa = admin('sa-1', StaffRole.SUPER_ADMIN);
     expect(decide(sa, 'super_admin', null, legacyBundle('super_admin', { kind: null, position: null }))).toEqual({
       basis: 'super_admin',
-      attendance: { view: true, record: true, decide: true },
+      attendance: { view: true, record: true, decide: true, excuse: false },
       grants: { view: true, record: true },
       leaveBalance: true,
       amounts: true,
@@ -128,7 +128,7 @@ describe('PD-52: GET /teacher-records/access', () => {
     const a = admin('t-1', StaffRole.ADMIN);
     expect(decide(a, 'teachers', ROLE.teachers, bundle(StaffRole.ADMIN, 'teachers', 'member'))).toEqual({
       basis: 'teachers',
-      attendance: { view: true, record: true, decide: true },
+      attendance: { view: true, record: true, decide: true, excuse: false },
       grants: { view: true, record: true },
       leaveBalance: true,
       amounts: false,
@@ -140,7 +140,7 @@ describe('PD-52: GET /teacher-records/access', () => {
     const a = admin('o-1', StaffRole.ADMIN);
     expect(decide(a, 'operations', null, bundle(StaffRole.ADMIN, 'operations', 'member'))).toEqual({
       basis: 'operations',
-      attendance: { view: true, record: true, decide: true },
+      attendance: { view: true, record: true, decide: true, excuse: false },
       grants: { view: true, record: true },
       leaveBalance: false,
       amounts: false,
@@ -156,7 +156,7 @@ describe('PD-52: GET /teacher-records/access', () => {
   it('a basis without the key: that page is not offered (a role that holds only page B)', () => {
     const a = admin('t-2', StaffRole.ADMIN);
     const got = decide(a, 'teachers', ROLE.teachers, ['teacher_grants.view', 'teacher_grants.record']);
-    expect(got.attendance).toEqual({ view: false, record: false, decide: false });
+    expect(got.attendance).toEqual({ view: false, record: false, decide: false, excuse: false });
     expect(got.grants).toEqual({ view: true, record: true });
     expect(got.leaveBalance).toBe(false);
   });
@@ -167,18 +167,20 @@ describe('PD-52: GET /teacher-records/access', () => {
       view: true,
       record: true,
       decide: false,
+      excuse: false,
     });
     expect(decide(a, 'teachers', ROLE.teachers, ['teacher_attendance.view', 'teacher_attendance.decide']).attendance).toEqual({
       view: true,
       record: false,
       decide: true,
+      excuse: false,
     });
   });
 
   it('the old keys still count, for one release', () => {
     const a = admin('t-4', StaffRole.ADMIN);
     const got = decide(a, 'teachers', ROLE.teachers, ['teacher_supervision.view', 'teacher_supervision.record']);
-    expect(got.attendance).toEqual({ view: true, record: true, decide: true });
+    expect(got.attendance).toEqual({ view: true, record: true, decide: true, excuse: false });
     expect(got.grants).toEqual({ view: true, record: true });
   });
 });

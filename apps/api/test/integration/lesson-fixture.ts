@@ -54,3 +54,16 @@ export async function addLesson(
   );
   return lessons.toDto(lesson, 'manager', new Date(), await lessons.escalationMs());
 }
+
+/**
+ * Owner, 2026-12-12: the apology is raised by supervision ONLY -- a parent and a teacher have none. A spec whose story needs
+ * the apology RECORDED (a lesson excused, a make-up owed, a month's count) has `decider` (a supervisor or the owner) raise it,
+ * as the product now does. `asker` -- the parent or the teacher the story is about -- is kept only so a call reads like the
+ * story it tells; it never acts.
+ */
+export function asked(lessons: LessonService, decider: string) {
+  return {
+    apology: async (_asker: string, lessonId: string, body: Record<string, unknown>) => lessons.apology(decider, lessonId, body),
+    teacherApology: async (_asker: string, lessonId: string, body: Record<string, unknown>) => lessons.teacherApology(decider, lessonId, body),
+  };
+}

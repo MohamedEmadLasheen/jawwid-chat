@@ -83,6 +83,8 @@
   "voicePermissionDeniedTitle": "Microphone access is off",
   "voicePermissionDeniedBody": "Allow microphone access in your device settings to record a voice message.",
   "voiceUnsupported": "This device cannot record voice messages.",
+  "voiceHoldToRecord": "Hold the microphone to record a voice message",
+  "voiceSlideToCancel": "Slide to cancel",
   "voiceTooShort": "Hold longer to record a voice message.",
   "voiceRecordingFailed": "The recording could not be completed. Please try again.",
   "messageStateSending": "Sending",
@@ -189,7 +191,6 @@
   "callAgain": "Call again",
   "callRecordVoice": "Record voice message",
   "callMessage": "Message",
-  "callVoiceTitle": "Jawwid voice call",
   "callIncomingVoice": "Incoming voice call",
   "@callIncomingVoice": {"description": "The state line of a ringing call, before the animated dots."},
   "callAcademyName": "Jawwid Academy",
@@ -213,7 +214,7 @@
   "settingsAppearanceDark": "Dark",
   "settingsLanguageArabic": "العربية",
   "settingsLanguageEnglish": "English",
-  "settingsLanguageSystem": "Follow device",
+  "settingsLanguageSystem": "Automatic (account language, then phone)",
   "settingsNotifications": "Notifications",
   "settingsDevices": "Devices & sessions",
   "devicesThisDevice": "This device",
@@ -503,6 +504,23 @@
   "@attachmentUploading": {
     "description": "Shown while an attachment is uploading."
   },
+  "unreadDividerLabel": "{count, plural, =1{1 new message} other{{count} new messages}}",
+  "@unreadDividerLabel": {
+    "description": "The bar above the first unread message when a chat is opened.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "replyOriginalDeleted": "This message was deleted",
+  "@replyOriginalDeleted": {
+    "description": "A reply's quoted original no longer exists."
+  },
+  "scrollToLatest": "Jump to the latest message",
+  "@scrollToLatest": {
+    "description": "Tooltip of the round button that returns to the newest message."
+  },
   "replyOriginalUnavailable": "Original message",
   "@replyOriginalUnavailable": {
     "description": "Stands in for a quoted message that has not been loaded yet."
@@ -789,9 +807,6 @@
   "scheduleLessonNoActions": "Nothing to do for this lesson now.",
   "scheduleLessonLoadFailed": "Couldn't load this lesson. Try again.",
   "ticketAbsence": "Student absent",
-  "ticketApology": "Apologise for the lesson",
-  "ticketTeacherApology": "I can't teach this lesson",
-  "ticketLateApology": "Late apology (emergency)",
   "ticketLessonAt": "Lesson of {when}",
   "@ticketLessonAt": {
     "description": "Subtitle naming which lesson a ticket is for.",
@@ -805,10 +820,7 @@
   "reportHomeworkLabel": "Homework (optional)",
   "reportRatingLabel": "Rating (optional)",
   "reportNoteLabel": "Note (optional)",
-  "ticketReasonLabel": "Reason",
   "ticketAbsenceHint": "No apology was received and the lesson time has passed.",
-  "ticketLateApologyHint": "A supervisor will review it. Until then the lesson counts as an absence.",
-  "ticketTeacherApologyHint": "A make-up lesson will be arranged with the family.",
   "ticketSubmit": "Send",
   "ticketSent": "Sent",
   "ticketFailed": "Couldn't send. Please try again.",
@@ -830,10 +842,6 @@
   "cardRating": "Rating",
   "cardNote": "Note",
   "cardReason": "Reason",
-  "ticketCategoryLabel": "Reason (shown in the group)",
-  "@ticketCategoryLabel": {"description": "PD-50: label above the excuse reason category chips; the category is shown on the group card, the note is not."},
-  "ticketCategoryStaffLabel": "Reason (staff and the teacher only)",
-  "@ticketCategoryStaffLabel": {"description": "PD-50: label above the reason category chips on the teacher's own apology; a teacher's reason, its category included, is never shown to the family."},
   "cardMakeupLesson": "Make-up lesson",
   "@cardMakeupLesson": {"description": "Lesson card row label: the booked make-up lesson's day, date and time follow (on the make-up card and on the excuse card it replaces)."},
   "cardMakeupInsteadOf": "Instead of the lesson on",
@@ -850,20 +858,7 @@
   "excuseCategoryExams": "Exams",
   "excuseCategoryEmergency": "An emergency",
   "excuseCategoryOther": "Other",
-  "ticketFamilyNoteOptional": "Note for the teacher and staff (optional)",
-  "@ticketFamilyNoteOptional": {"description": "PD-50: the optional free-text note on a family's apology before the lesson; only the teacher and staff read it, never the family group card."},
-  "ticketFamilyDetails": "Details for the teacher and staff",
-  "@ticketFamilyDetails": {"description": "PD-50: the required free-text details on a family's late apology; only the teacher and staff read them."},
   "ticketBookMakeup": "Book the make-up lesson",
-  "ticketFor": "For {name}",
-  "@ticketFor": {
-    "description": "Subtitle naming the child a ticket is about.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "makeupPickDay": "Choose a day",
   "makeupPickTime": "Choose a time",
   "makeupNoSlots": "No free times in the next two weeks. The supervision team will arrange the make-up.",
@@ -877,9 +872,7 @@
       }
     }
   },
-  "scheduleChangeHint": "The supervision team will confirm the change.",
   "scheduleChangeNoOptions": "There are no other free times right now.",
-  "scheduleChangeSend": "Send request",
   "ticketLoadFailed": "Couldn't load the free times. Please try again.",
   "cardMakeupBookedTitle": "Make-up lesson booked",
   "cardMakeupResolvedTitle": "Missed lesson resolved",
@@ -1369,6 +1362,50 @@
   "searchOlder": "Older match",
   "searchNewer": "Newer match",
   "searchNoMatches": "No matching messages",
+  "searchFilterAll": "All",
+  "@searchFilterAll": {
+    "description": "Search filter: no type filter."
+  },
+  "searchFilterMedia": "Photos & videos",
+  "@searchFilterMedia": {
+    "description": "Search filter and media tab: photos and videos."
+  },
+  "searchFilterFiles": "Files",
+  "@searchFilterFiles": {
+    "description": "Search filter and media tab: documents."
+  },
+  "searchFilterVoice": "Voice messages",
+  "@searchFilterVoice": {
+    "description": "Search filter and media tab: voice notes."
+  },
+  "searchFilterLinks": "Links",
+  "@searchFilterLinks": {
+    "description": "Search filter and media tab: messages containing a link."
+  },
+  "searchPickDate": "Jump to date",
+  "@searchPickDate": {
+    "description": "Tooltip of the calendar button in chat search."
+  },
+  "searchNoMessagesFromDate": "No messages from that date on",
+  "@searchNoMessagesFromDate": {
+    "description": "Shown when the chosen date is after the last message."
+  },
+  "searchClearDate": "Clear date",
+  "@searchClearDate": {
+    "description": "Tooltip to remove the chosen date."
+  },
+  "mediaMediaTab": "Photos & videos",
+  "@mediaMediaTab": {
+    "description": "Tab of shared photos and videos."
+  },
+  "mediaLinksTab": "Links",
+  "@mediaLinksTab": {
+    "description": "Tab of shared links."
+  },
+  "mediaOpenInChat": "Show in chat",
+  "@mediaOpenInChat": {
+    "description": "Tooltip: open the message in the chat."
+  },
   "searchTooShort": "Type at least 2 characters",
   "searchPosition": "{index} of {total}",
   "@searchPosition": {
@@ -1590,8 +1627,8 @@
       }
     }
   },
-  "signupOpen": "New parent? Create your account",
-  "signupTitle": "Create your parent account",
+  "signupOpen": "First time? Set up your account",
+  "signupTitle": "Set up your account",
   "signupEmailIntro": "Enter the e-mail address you gave the academy when you enrolled.",
   "signupEmailLabel": "E-mail",
   "signupEmailInvalid": "Enter a valid e-mail address.",
@@ -1602,7 +1639,7 @@
   "signupPasswordConfirmLabel": "Repeat the password",
   "signupPasswordTooShort": "Use at least 4 characters.",
   "signupPasswordsDiffer": "The passwords do not match.",
-  "signupFinish": "Create account",
+  "signupFinish": "Set up my account",
   "signupCodeInvalid": "That code is not valid or has expired. Ask for a new one.",
   "signupNewCode": "Send a new code",
   "signupTooMany": "Too many attempts. Try again in a few minutes.",
@@ -1615,9 +1652,7 @@
   "resetCodeLabel": "6-digit code",
   "resetCodeInvalid": "That code is not valid, has expired or was already used. Ask the academy for a new one.",
   "resetFinish": "Set password",
-  "recoveryOpen": "Parents: trouble signing in?",
-  "signInStaffResetHint": "Teachers and staff: ask your supervisor for a set-up or reset code.",
-  "@signInStaffResetHint": {"description": "TEACHER-023: under the parents' recovery link on the sign-in screen; self-service recovery is for parents only."},
+  "recoveryOpen": "Forgot your password?",
   "changePasswordTitle": "Change password",
   "@changePasswordTitle": {"description": "TEACHER-023: Settings row and screen title."},
   "changePasswordCurrentLabel": "Current password",
@@ -1630,7 +1665,7 @@
   "recoveryIntro": "Choose what you need help with. It only takes a minute.",
   "recoveryUnavailable": "To get back into your account, ask your supervisor for a one-time reset code, then enter it here.",
   "recoveryForgotPassword": "I forgot my password",
-  "recoveryForgotPasswordHint": "We'll e-mail a code to the address you sign in with.",
+  "recoveryForgotPasswordHint": "Parents: we'll e-mail a code to the address you sign in with.",
   "recoveryForgotEmail": "I forgot my e-mail",
   "recoveryForgotEmailHint": "We'll send a code on WhatsApp to the phone number the academy has for you.",
   "recoveryHaveCode": "I have a set-up or reset code",
@@ -1649,8 +1684,8 @@
   "recoveryCodeFormat": "Enter the 6 digits of the code.",
   "recoveryCodeInvalid": "That code is wrong or has expired. Check it, or send a new one.",
   "forgotPasswordTitle": "Reset your password",
-  "forgotPasswordIntro": "Enter the e-mail you sign in with. We'll send you a 6-digit code.",
-  "forgotPasswordCodeSent": "If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can't see it. Then choose a new password.",
+  "forgotPasswordIntro": "Parents: enter the e-mail you sign in with and we'll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.",
+  "forgotPasswordCodeSent": "If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can't see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.",
   "@forgotPasswordCodeSent": {"placeholders": {"email": {"type": "String"}, "minutes": {"type": "int"}}},
   "forgotEmailTitle": "Find your sign-in e-mail",
   "forgotEmailIntro": "Enter your phone number, the one the academy has for you. We'll send a 6-digit code to it on WhatsApp.",
@@ -2623,10 +2658,6 @@
   "@reportPickerEmpty": {
     "description": "PD-29 item picker."
   },
-  "ticketChangeLessonTime": "Change lesson time",
-  "@ticketChangeLessonTime": {
-    "description": "PD-31: the per-child ticket under + and the schedule button."
-  },
   "slotsMorning": "Morning",
   "@slotsMorning": {
     "description": "PD-31 slot picker: times before 12:00."
@@ -2665,39 +2696,6 @@
   "@slotsNone": {
     "description": "PD-31 slot picker: nothing to offer."
   },
-  "changeTimeOnce": "This lesson only",
-  "@changeTimeOnce": {
-    "description": "PD-31: first choice of Change lesson time."
-  },
-  "changeTimeOnceHint": "Move one lesson to another free time",
-  "@changeTimeOnceHint": {
-    "description": "PD-31: under This lesson only."
-  },
-  "changeTimeWeekly": "Every week",
-  "@changeTimeWeekly": {
-    "description": "PD-31: second choice of Change lesson time."
-  },
-  "changeTimeWeeklyHint": "Change the regular weekly times",
-  "@changeTimeWeeklyHint": {
-    "description": "PD-31: under Every week."
-  },
-  "changeTimePickLesson": "Which lesson?",
-  "@changeTimePickLesson": {
-    "description": "PD-31: above the child's upcoming lessons."
-  },
-  "changeTimeNoLessons": "No upcoming lessons in the next four weeks.",
-  "@changeTimeNoLessons": {
-    "description": "PD-31: nothing to move."
-  },
-  "changeTimeCurrent": "Now: {when}",
-  "@changeTimeCurrent": {
-    "description": "PD-31: the lesson being moved.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "changeTimeSummary": "{from} → {to}",
   "@changeTimeSummary": {
     "description": "PD-31: a time before and after a change.",
@@ -2710,132 +2708,9 @@
       }
     }
   },
-  "changeTimeConfirm": "Confirm",
-  "@changeTimeConfirm": {
-    "description": "PD-31: moves the lesson."
-  },
-  "changeTimeMovesLeft": "{count, plural, =0{No moves left this month} =1{1 move left this month} other{{count} moves left this month}}",
-  "@changeTimeMovesLeft": {
-    "description": "PD-31: how many lesson moves the family has left for this child this month.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "changeTimeTaken": "That time was just taken. Please choose another.",
-  "@changeTimeTaken": {
-    "description": "PD-31: a move refused because the time stopped being free."
-  },
-  "moveRefusedStarted": "This lesson has already started.",
-  "@moveRefusedStarted": {
-    "description": "PD-31 refusal: started."
-  },
-  "moveRefusedNotMovable": "This lesson can't be moved.",
-  "@moveRefusedNotMovable": {
-    "description": "PD-31 refusal: not_movable."
-  },
-  "moveRefusedAlreadyMoved": "This lesson has already been moved once.",
-  "@moveRefusedAlreadyMoved": {
-    "description": "PD-31 refusal: family_already_moved."
-  },
-  "moveRefusedMonthlyLimit": "This month's limit of moves for this child has been reached.",
-  "@moveRefusedMonthlyLimit": {
-    "description": "PD-31 refusal: family_monthly_limit."
-  },
-  "moveRefusedTooLate": "It's too close to the start to move this lesson.",
-  "@moveRefusedTooLate": {
-    "description": "PD-31 refusal: too_late."
-  },
-  "weeklyCurrentTitle": "Current weekly times",
-  "@weeklyCurrentTitle": {
-    "description": "PD-31: above the weekly time cards."
-  },
   "weeklyNoCurrent": "No weekly times yet.",
   "@weeklyNoCurrent": {
     "description": "PD-31: the child has no regular times."
-  },
-  "weeklyChange": "Change",
-  "@weeklyChange": {
-    "description": "PD-31: replace one weekly time."
-  },
-  "weeklyRemove": "Remove",
-  "@weeklyRemove": {
-    "description": "PD-31: stop one weekly time."
-  },
-  "weeklyUndo": "Undo",
-  "@weeklyUndo": {
-    "description": "PD-31: undo a change to one weekly time."
-  },
-  "weeklyAdd": "Add a time",
-  "@weeklyAdd": {
-    "description": "PD-31: add a weekly time."
-  },
-  "weeklyPickReplacement": "New time instead of {when}",
-  "@weeklyPickReplacement": {
-    "description": "PD-31: above the picker when replacing a weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklyPickAdded": "Choose a time to add",
-  "@weeklyPickAdded": {
-    "description": "PD-31: above the picker when adding a weekly time."
-  },
-  "weeklyWillStop": "Will stop",
-  "@weeklyWillStop": {
-    "description": "PD-31: a removed weekly time."
-  },
-  "weeklyFrom": "From",
-  "@weeklyFrom": {
-    "description": "PD-31: when the new weekly times start."
-  },
-  "weeklySummaryFrom": "From {date}",
-  "@weeklySummaryFrom": {
-    "description": "PD-31 summary: the first date of the change.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryAdded": "Add {when}",
-  "@weeklySummaryAdded": {
-    "description": "PD-31 summary: an added weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryRemoved": "Stop {when}",
-  "@weeklySummaryRemoved": {
-    "description": "PD-31 summary: a removed weekly time.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummaryUnchanged": "{when} unchanged",
-  "@weeklySummaryUnchanged": {
-    "description": "PD-31 summary: a weekly time kept.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "weeklySummarySkipped": "{date} will be skipped",
-  "@weeklySummarySkipped": {
-    "description": "PD-31 summary: a week the teacher already teaches at the new time.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
   },
   "childScheduleTitle": "Schedule",
   "@childScheduleTitle": {
@@ -2865,7 +2740,7 @@
   "@childScheduleLoadFailed": {
     "description": "PD-31: load failure."
   },
-  "childLessonMovedFrom": "Was {when}",
+  "childLessonMovedFrom": "Moved from {when}",
   "@childLessonMovedFrom": {
     "description": "PD-31: a lesson moved here, with the time it was moved from.",
     "placeholders": {
@@ -3582,6 +3457,10 @@
   "@cardNowCancelled": {
     "description": "CHATSCHED-002: footer of an old lesson card whose lesson was later cancelled (no reason given)."
   },
+  "cardNowMerged": "Merged into the previous lesson",
+  "@cardNowMerged": {
+    "description": "PD-79: footer of an old lesson card whose lesson a supervisor merged into the one before it."
+  },
   "cardNowMissed": "This lesson did not take place",
   "@cardNowMissed": {
     "description": "CHATSCHED-002: footer of an old lesson card whose lesson was missed (no one is named)."
@@ -3761,45 +3640,134 @@
   "@billingReviewModeNotice": {"description": "OA-12: top of the pay sheet for the App Review demo family (GET /me/billing reviewMode). The server makes card a demo page and refuses receipts."},
   "billingReviewModeTransferNotice": "App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.",
   "@billingReviewModeTransferNotice": {"description": "OA-12: top of the bank-transfer page for the App Review demo family (Send is off), and the text of the server's refusal (403 COMM.BILLING_DENIED, detail.reviewMode)."},
-  "myHoursTitle": "My working hours",
-  "myHoursIntro": "Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.",
-  "myHoursEmpty": "You have no working hours yet. Until you add some, no lesson or trial can be booked with you.",
-  "myHoursZone": "Times are in {zone}.",
-  "@myHoursZone": {"placeholders": {"zone": {"type": "String"}}},
-  "myHoursAdd": "Add hours",
-  "myHoursRemove": "Remove",
-  "myHoursPickStart": "From",
-  "myHoursPickEnd": "Until",
-  "myHoursSave": "Save my hours",
-  "myHoursSaved": "Your working hours are saved.",
-  "myHoursEndAfterStart": "The end must be after the start.",
-  "myHoursOverlap": "Two of your hours overlap on the same day.",
   "chatUnavailable": "That chat is no longer available.",
   "notificationSettingsLockedWhy": "Always on here: this carries things you need to act on. To silence it, use your phone's notification settings for Jawwid.",
   "notificationSettingsCallsHint": "Ring and missed-call notifications when Jawwid is closed. Calls still ring while the app is open.",
   "notificationSettingsOsNote": "Your phone has the last word: if notifications are off for Jawwid in your phone's Settings, none of these reach you, whatever is chosen here. Open Settings > Notifications > Jawwid on your phone.",
-  "signupOneScreenIntro": "Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.",
-  "signupCodeResent": "A new code is on its way to your e-mail. Your supervisor can also give it to you.",
+  "signupOneScreenIntro": "Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.",
+  "signupCodeResent": "If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.",
   "conversationObservedTag": "Read only · someone else's private chat",
   "conversationObservedBanner": "You are reading this private chat. It is not yours: only its two members can write in it.",
   "messageNotMember": "Not sent: only the members of this private chat can write in it",
   "reportNoneOwed": "No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).",
-  "groupChildRequestedWaiting": "Requested at registration. They are confirmed as soon as the teacher's working hours fit them.",
+  "groupChildRequestedWaiting": "Requested at registration. They are confirmed as soon as a time is free with the teacher.",
   "notificationSettingsOpenPhone": "Open this app's notification settings on your phone",
   "pushIssueNotificationsOff": "Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.",
   "pushIssueCallChannelMuted": "The Jawwid call ring is switched off in Settings, so calls will not ring.",
   "pushIssueCallChannelLowered": "The Jawwid call ring is turned down in Settings, so calls will arrive quietly.",
   "pushIssueOpenSettings": "Open settings",
-  "apologyOutlookPosition": "This would be apology {n} of {max} this month. The lesson can be made up.",
-  "@apologyOutlookPosition": {"description": "PD-68: on the family's apology sheet, before it is sent: which apology of the month this would be, and that the lesson can be made up.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
-  "apologyOutlookLast": "This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.",
-  "@apologyOutlookLast": {"description": "PD-68: the last apology of the month the allowance makes up; any later one counts the lesson.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
-  "apologyOutlookWillCount": "All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.",
-  "@apologyOutlookWillCount": {"description": "PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.", "placeholders": {"max": {"type": "String"}}},
+  "cardApologyRequestTitle": "Apology request",
+  "@cardApologyRequestTitle": {"description": "PD-70: apology request card / status / sheet wording."},
+  "cardApologyRequestTeacherTitle": "The teacher asked to be excused",
+  "@cardApologyRequestTeacherTitle": {"description": "PD-70: apology request card / status / sheet wording."},
+  "cardApologyRejectedTitle": "Apology request not accepted",
+  "@cardApologyRejectedTitle": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestStatusLabel": "Status",
+  "@apologyRequestStatusLabel": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestStatusPending": "Waiting for supervision",
+  "@apologyRequestStatusPending": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestStatusApproved": "Approved",
+  "@apologyRequestStatusApproved": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestStatusRejected": "Not accepted",
+  "@apologyRequestStatusRejected": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestApprove": "Approve",
+  "@apologyRequestApprove": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestReject": "Reject",
+  "@apologyRequestReject": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestApproved": "The request was approved",
+  "@apologyRequestApproved": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestRejected": "The request was rejected",
+  "@apologyRequestRejected": {"description": "PD-70: apology request card / status / sheet wording."},
+  "cardCountedNoMakeup": "This lesson counts toward the package and will not be made up.",
+  "@cardCountedNoMakeup": {"description": "PD-70: apology request card / status / sheet wording."},
+  "apologyRequestApproveWarning": "Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.",
+  "@apologyRequestApproveWarning": {"description": "PD-70: apology request warning.", "placeholders": {"n": {"type": "String"}, "max": {"type": "String"}}},
   "reasonsLoadFailed": "The reasons could not be loaded.",
   "@reasonsLoadFailed": {"description": "PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet."},
   "ticketAbsenceReasonOptional": "Reason (optional)",
   "@ticketAbsenceReasonOptional": {"description": "PD-68: label above the optional reason chips on an absence."},
   "cardApologyPositionLabel": "Apology this month",
-  "@cardApologyPositionLabel": {"description": "PD-68: staff only, under a student's apology card: the label of which apology of the month it was (the value reads \"2 of 2\")."}
+  "@cardApologyPositionLabel": {"description": "PD-68: staff only, under a student's apology card: the label of which apology of the month it was (the value reads \"2 of 2\")."},
+  "staffGroupNew": "New group",
+  "staffGroupNameLabel": "Group name",
+  "staffGroupNameRequired": "Enter a group name",
+  "staffGroupAddPeople": "Add people",
+  "staffGroupPickerTitle": "Choose a person",
+  "staffGroupTeachersHeading": "Teachers",
+  "staffGroupOtherStaff": "Other staff",
+  "staffGroupCreate": "Create group",
+  "staffGroupNeedMembers": "Add at least one person",
+  "staffGroupCreateFailed": "The group could not be created. Try again.",
+  "staffGroupInfoTitle": "Group info",
+  "staffGroupAdminBadge": "Group admin",
+  "staffGroupRename": "Rename group",
+  "staffGroupRemoveMember": "Remove from group",
+  "staffGroupLeave": "Leave group",
+  "staffGroupLeaveConfirm": "Leave this group? You will no longer see it in your chats.",
+  "staffGroupActionFailed": "That did not work. Try again.",
+  "staffGroupMembersHeading": "{count, plural, =1{1 member} other{{count} members}}",
+  "@staffGroupMembersHeading": {"placeholders": {"count": {"type": "int"}}},
+  "staffGroupRemoveConfirm": "Remove {name} from this group?",
+  "@staffGroupRemoveConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "shieldHeldFallback": "Your message is being reviewed before it is delivered",
+  "shieldRefusedFallback": "This message was not delivered",
+  "shieldStaffHeldLabel": "Held message: awaiting your decision",
+  "shieldActionSend": "Send",
+  "shieldActionReject": "Reject",
+  "shieldActionRejectWarn": "Reject with warning",
+  "shieldStatusReleased": "Sent",
+  "shieldStatusRejected": "Rejected",
+  "shieldStatusRejectedWarned": "Rejected with a warning",
+  "shieldDecideFailed": "The decision could not be saved. Try again.",
+  "shieldAlreadyDecided": "A colleague already decided this message.",
+  "lessonLinkCopied": "Link copied",
+  "lessonLinkOpenFailed": "The link could not be opened",
+  "lessonLinkOverrideAction": "Change lesson link",
+  "lessonLinkOverrideHint": "Lesson link",
+  "lessonLinkOverrideReset": "Use the academy link",
+  "lessonLinkSaveFailed": "The link could not be saved",
+  "chatRecordingBubble": "Recording…",
+  "chatTypingBubbleLabel": "typing…",
+  "chatTypingDirect": "typing…",
+  "chatRecordingDirect": "recording audio…",
+  "chatRecordingOne": "{name} is recording audio…",
+  "@chatRecordingOne": {"placeholders": {"name": {"type": "String"}}},
+  "chatRecordingMany": "{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}",
+  "@chatRecordingMany": {"placeholders": {"count": {"type": "int"}}},
+  "presenceOnline": "online",
+  "presenceLastSeenToday": "last seen today at {time}",
+  "@presenceLastSeenToday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenYesterday": "last seen yesterday at {time}",
+  "@presenceLastSeenYesterday": {"placeholders": {"time": {"type": "String"}}},
+  "presenceLastSeenOn": "last seen {date}",
+  "@presenceLastSeenOn": {"placeholders": {"date": {"type": "String"}}},
+  "editMessageAction": "Edit",
+  "editingMessageBanner": "Editing message",
+  "editingMessageCancel": "Cancel editing",
+  "editMessageFailed": "Could not save the edit. The 15 minutes may have passed.",
+  "scheduleSendLater": "Send later",
+  "@scheduleSendLater": {"description": "PD-81: the long-press on Send, and the title of its date and time sheet. Staff and teachers only."},
+  "scheduleSendLaterHint": "Hold Send to send later",
+  "scheduleTimeZoneNote": "Cairo time",
+  "@scheduleTimeZoneNote": {"description": "PD-81: the zone the date and time are read in."},
+  "scheduleRespectQuiet": "Respect quiet hours (wait until they end)",
+  "scheduleConfirm": "Schedule",
+  "scheduleDone": "Scheduled",
+  "scheduledListTitle": "Scheduled messages",
+  "@scheduledListTitle": {"description": "PD-81: this chat's list of messages held to be sent later."},
+  "scheduledListEmpty": "No scheduled messages in this chat.",
+  "scheduledSendNow": "Send now",
+  "scheduledSentNow": "Sent",
+  "scheduledEdit": "Edit",
+  "scheduledEditTitle": "Edit scheduled message",
+  "scheduledMessageLabel": "Message",
+  "scheduledCancel": "Cancel message",
+  "scheduledDismiss": "Dismiss",
+  "scheduledWaitsQuiet": "Waits for quiet hours to end",
+  "scheduledFailed": "Not sent: the chat or your access no longer allows sending.",
+  "scheduledMissed": "Not sent: the time passed while the service was unavailable.",
+  "scheduledAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
+  "@scheduledAttachments": {"placeholders": {"count": {"type": "int"}}},
+  "scheduledWhen": "{when} · Cairo time",
+  "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}}
 }

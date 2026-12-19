@@ -1,3 +1,4 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma.service';
 import { AuthorizationService } from '../../platform/authorization.service';
@@ -92,6 +93,8 @@ export class TeacherProfileService {
     // LD-12 / MG-3: parents read the profile and the name. Absent, the real
     // filter with the draft list -- never no filter.
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(new AppConfigService(prisma)),
+    // PD-80. Optional like the filter.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -130,6 +133,8 @@ export class TeacherProfileService {
       content.qualifications,
       content.experience,
     );
+    // PD-80: no contact details in a professional profile.
+    await this.shield?.assertProfileTextClean(actor, [content.bio, content.specialization, content.qualifications, content.experience]);
 
     const profile = await this.prisma.$transaction(async (tx) => {
       const before = await tx.teacherProfessionalProfile.findUnique({
@@ -179,6 +184,7 @@ export class TeacherProfileService {
     const actor = await this.requireTeacher(actorId);
     const name = this.validateName(rawName);
     await this.contentFilter.assertAllowed(actor.kind, name);
+    await this.shield?.assertProfileTextClean(actor, [name]);
 
     const teacher = await this.prisma.$transaction(async (tx) => {
       const before = await tx.teacher.findUnique({ where: { id: actor.actorId } });
@@ -389,6 +395,28 @@ export class TeacherProfileService {
 
     return profiles.map((profile) => ({
       profileId: profile.id,
+      teacherId: profile.teacherId,
+      teacherName: profile.teacher.name,
+      pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
+      certificates: profile.certificates.map((c) => this.toCertificateView(c)),
+    }));
+  }
+
+  /**
+   * One teacher's credentials for review: every certificate on their profile (the teacher file's Qualifications tab), under
+   * the same permission and the same teacher scope as the queue. A teacher outside the caller's scope, a teacher with no
+   * profile, and an unknown id all answer the same empty list: nothing to review is not a reason to find out who exists.
+   */
+  async certificateReviewFor(actorId: string, teacherId: string): Promise<CertificateReviewItem[]> {
+    const actor = await this.requireReviewer(actorId);
+    if (!isUuid(teacherId)) return [];
+    const profiles = await this.prisma.teacherProfessionalProfile.findMany({
+      where: { ...this.orgScope(actor), ...inScope(await this.teacherScope.scopeOf(actor)), teacherId },
+      include: { teacher: true, certificates: { orderBy: { createdAt: 'asc' } } },
+    });
+    return profiles.map((profile) => ({
+      profileId: profile.id,
+      teacherId: profile.teacherId,
       teacherName: profile.teacher.name,
       pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
       certificates: profile.certificates.map((c) => this.toCertificateView(c)),
@@ -487,6 +515,7 @@ export class TeacherProfileService {
 
       return {
         profileId: profile.id,
+        teacherId: profile.teacherId,
         teacherName: profile.teacher.name,
         pendingCertificates: profile.certificates.filter((c) => c.state === 'pending').length,
         certificates: profile.certificates.map((c) => this.toCertificateView(c)),
@@ -1028,6 +1057,7 @@ export interface TeacherIdentityView {
 /** One row of the certificate review queue. No revision, because there is none. */
 export interface CertificateReviewItem {
   profileId: string;
+  teacherId: string;
   teacherName: string;
   pendingCertificates: number;
   certificates: CertificateView[];

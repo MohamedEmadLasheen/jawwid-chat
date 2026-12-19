@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useEffect } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import type { MessageKey } from '@/core/i18n/messages'
@@ -58,16 +59,10 @@ export function RefreshAction({
   )
 }
 
-/** Case- and diacritic-insensitive match, so Arabic search ignores tashkeel. */
+/** The one search rule (shared/text/matchText.ts): Arabic folding, any word order, a phone in any format. */
 export function matches(haystack: string | null | undefined, needle: string): boolean {
-  if (!needle) return true
-  if (!haystack) return false
-  const norm = (s: string) =>
-    s
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, '')
-      .toLocaleLowerCase()
-  return norm(haystack).includes(norm(needle.trim()))
+  if (!needle.trim()) return true
+  return matchesQuery(needle, haystack)
 }
 
 /** A staff role's label; an unknown role shows as itself, never as a key. */

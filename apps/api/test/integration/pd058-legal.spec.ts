@@ -48,6 +48,7 @@ import { StaffAccountsModule } from '../../src/staff-accounts/staff-accounts.mod
 import { WhiteboardModule } from '../../src/whiteboards/whiteboard.module';
 import { BillingModule } from '../../src/billing/billing.module';
 import { ScheduledCallModule } from '../../src/scheduled-calls/scheduled-call.module';
+import { ScheduledMessageModule } from '../../src/scheduled-messages/scheduled-message.module';
 import { AccountDeletionModule } from '../../src/account-deletion/account-deletion.module';
 import { AccountAdminModule } from '../../src/account-admin/account-admin.module';
 import { LessonAudioModule } from '../../src/lesson-audio/lesson-audio.module';
@@ -55,6 +56,13 @@ import { ModerationModule } from '../../src/moderation/moderation.module';
 import { RewardModule } from '../../src/rewards/reward.module';
 import { CertificateModule } from '../../src/certificates/certificate.module';
 import { StaffProfileModule } from '../../src/staff-profile/staff-profile.module';
+import { OccasionsModule } from '../../src/occasions/occasions.module';
+import { FinanceModule } from '../../src/finance/finance.module';
+import { MoneyInModule } from '../../src/money-in/money-in.module';
+import { MoneyOutModule } from '../../src/money-out/money-out.module';
+import { MonthResultModule } from '../../src/month-result/month-result.module';
+import { PayrollTabsModule } from '../../src/payroll-tabs/payroll-tabs.module';
+import { PayrollEngineModule } from '../../src/payroll-engine/payroll-engine.module';
 import { PARENT_NOTICES } from '../../src/lesson-audio/parent-notices';
 import { FIRST_LOGIN_MAILER, type MailSender } from '../../src/account-recovery/recovery-delivery';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
@@ -223,8 +231,8 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [
       PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
-      WhiteboardModule, BillingModule, ScheduledCallModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
-      ModerationModule, RewardModule, CertificateModule, StaffProfileModule,
+      WhiteboardModule, BillingModule, ScheduledCallModule, ScheduledMessageModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
+      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule, MoneyInModule, MoneyOutModule, MonthResultModule, PayrollTabsModule, PayrollEngineModule,
     ],
   })
     .overrideProvider(FIRST_LOGIN_MAILER)

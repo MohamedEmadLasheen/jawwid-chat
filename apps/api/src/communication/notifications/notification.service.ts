@@ -13,8 +13,10 @@ import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, callerRoleLa
 import { DEFAULT_RING_WINDOW_SECONDS, callRingWindowPassed, retryWouldRingTooLate } from './call-ring-window';
 import { deviceStateColumns, type DeviceState } from './device-state';
 import { displayedAsPrimary } from '../conversations/display-identity';
-import { recipientShowsNames } from './lock-screen-names';
-import { ACADEMY_ZONE, canonicalZone, clockIn, dayIn, zoneLabel } from '../../platform/time-zone';
+import { recipientAllowsDetails, recipientShowsNames } from './lock-screen-names';
+import { PushDetailsService } from './push-details.service';
+import { ACADEMY_ZONE, canonicalZone, clockIn as clockInEn, dayIn as dayInEn, zoneLabel } from '../../platform/time-zone';
+import { clock12, day12 } from './push-details';
 
 export interface ScheduleInput {
   /**
@@ -60,10 +62,18 @@ export interface ScheduledDeliveryListener {
 /** An id from a URL that is not a uuid names no row; it is answered as one that does not exist. */
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+/** The language of a CALL push and its call card (owner, 2026-12-12). See `deliver`. */
+const PUSH_LOCALE = 'en' as const;
+/** The language of every other push (owner, 2026-12-17): Arabic, the academy's name «جَوِّد». */
+const NOTICE_LOCALE = 'ar' as const;
+
 @Injectable()
 export class NotificationService {
   private readonly log = new Logger(NotificationService.name);
   private listener: ScheduledDeliveryListener | null = null;
+
+  /** PUSH DETAILS: who and what, read at send time (push-details.service.ts). */
+  private readonly details: PushDetailsService;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -71,7 +81,9 @@ export class NotificationService {
     private readonly quietHours: QuietHoursService,
     private readonly config: AppConfigService,
     @Inject(PUSH_PROVIDER) private readonly push: PushProvider,
-  ) {}
+  ) {
+    this.details = new PushDetailsService(prisma);
+  }
 
   /**
    * The organization a notification is filed under, from server-owned rows.
@@ -204,11 +216,23 @@ export class NotificationService {
     const n = await this.prisma.notification.findUnique({ where: { id: notificationId } });
     if (!n) return false;
 
-    const rendered = await this.templates.render(
+    // A CALL push (and its call card) stays ENGLISH (owner, 2026-12-12). Every other push is ARABIC with its details -- who and
+    // what -- (owner, 2026-12-17): composed here at SEND time from what the push is about (push-details.ts), so nothing a person
+    // could later delete or hide is stored on the delivery row. The row's own `locale` still drives the in-app Center.
+    const callPush = isCallNotification(n.eventType);
+    const pushLocale = callPush ? PUSH_LOCALE : NOTICE_LOCALE;
+    let rendered = await this.templates.render(
       n.templateKey,
-      n.locale,
-      await this.inRecipientZone(n.recipientId, n.locale, (n.variables ?? {}) as Record<string, unknown>),
+      pushLocale,
+      await this.inRecipientZone(n.recipientId, pushLocale, (n.variables ?? {}) as Record<string, unknown>),
     );
+    if (!callPush && n.channel !== 'in_app' && (await recipientAllowsDetails(this.prisma, this.config, n.recipientId))) {
+      const item = n.itemId
+        ? await this.prisma.notificationItem.findFirst({ where: { id: n.itemId, recipientId: n.recipientId }, select: { refs: true } })
+        : null;
+      const detailed = await this.details.compose(n, (item?.refs ?? null) as Record<string, unknown> | null);
+      if (detailed) rendered = detailed;
+    }
     if (!rendered) {
       await this.fail(notificationId, 'TEMPLATE_MISSING');
       return false;
@@ -280,7 +304,8 @@ export class NotificationService {
       dedupeKey: n.dedupeKey,
       action: entry?.action,
       officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
-      ...(isCall ? { locale: n.locale, ...(await this.callerCard(n)) } : {}),
+      verified: isCall && (await this.callerIsVerified(n)),
+      ...(isCall ? { locale: PUSH_LOCALE, ...(await this.callerCard({ ...n, locale: PUSH_LOCALE })) } : {}),
     });
 
     let anyOk = false;
@@ -313,6 +338,29 @@ export class NotificationService {
     // delivery metrics lie. DELIVERED/OPENED are set only by markDelivered /
     // markOpened, driven by a real client or provider callback.
     return true;
+  }
+
+  /**
+   * Is the caller (as the recipient is SHOWN: the covered supervisor, never her substitute) staff or a teacher of the
+   * organization that has its official academy account? Read at send time from the one organization-level flag; a group
+   * call included. False on any failure: the call must still ring.
+   */
+  private async callerIsVerified(n: { dedupeKey: string }): Promise<boolean> {
+    try {
+      const callId = callIdFromDedupeKey(n.dedupeKey);
+      if (!callId) return false;
+      const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { conversationId: true, initiatorId: true, organizationId: true } });
+      if (!call) return false;
+      const shownId = (await displayedAsPrimary(this.prisma, call.conversationId, [call.initiatorId])).get(call.initiatorId) ?? call.initiatorId;
+      const staff = await this.prisma.staff.findUnique({ where: { id: shownId }, select: { organizationId: true } });
+      const teacher = staff ? null : await this.prisma.teacher.findUnique({ where: { id: shownId }, select: { organizationId: true } });
+      const org = staff?.organizationId ?? teacher?.organizationId;
+      if (!org || org !== call.organizationId) return false;
+      return (await this.prisma.staff.count({ where: { organizationId: org, isOfficialAcademy: true } })) > 0;
+    } catch (e) {
+      this.log.warn(`call card verified flag not resolved; none sent: ${(e as Error).name}`);
+      return false;
+    }
   }
 
   /**
@@ -369,6 +417,9 @@ export class NotificationService {
     const at = typeof variables.startsAt === 'string' ? new Date(variables.startsAt) : null;
     if (!at || Number.isNaN(at.getTime())) return variables;
     const lang = locale === 'en' ? 'en' : 'ar';
+    // Arabic pushes read 12-hour with Western digits ("3:00 م"), the same as the composed details (push-details.ts).
+    const clockIn = lang === 'ar' ? (d: Date, z: string, l: 'ar' | 'en') => clock12(d, z) : clockInEn;
+    const dayIn = lang === 'ar' ? (d: Date, z: string, l: 'ar' | 'en') => day12(d, z) : dayInEn;
     const own = await this.prisma.actorTimeZone.findUnique({ where: { actorId: recipientId }, select: { timeZone: true } });
     if (own) return { ...variables, time: clockIn(at, own.timeZone, lang), day: dayIn(at, own.timeZone, lang) };
     const row = await this.prisma.config.findUnique({ where: { key: 'schedule.timezone' } });

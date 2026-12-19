@@ -109,7 +109,7 @@ export class SubscriptionEffects {
     this.log.warn(`PD-30 payment lock enforced for the first time; go-live for overdue instalments = ${goLive}`);
     await this.prisma.learnerAccessEvent.updateMany({ where: { appliedAt: null }, data: { appliedAt: new Date() } });
     // PD-63 stage 4: package notices recorded while it was off are superseded the same way.
-    await this.prisma.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE applied_at IS NULL`;
+    await this.prisma.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE applied_at IS NULL AND kind <> 'two_left'`;
     await this.refreshAll();
     const current = await this.prisma.learnerAccess.findMany({
       where: { state: { in: ['grace', 'locked'] } },
@@ -204,9 +204,10 @@ export class SubscriptionEffects {
           if (claimed.length === 0) return null;
           const rows = await tx.$queryRaw<PackageEventRow[]>`
             SELECT id::text, learner_id::text AS "learnerId", kind, lessons_included AS "lessonsIncluded",
-                   to_char(renew_by, 'YYYY-MM-DD') AS "renewBy"
+                   lessons_left AS "lessonsLeft", to_char(renew_by, 'YYYY-MM-DD') AS "renewBy"
               FROM chat.package_event WHERE id = ${claimed[0]!.id}::uuid`;
-          const after = this.locks.enforced ? await this.announcePackage(tx, rows[0]!) : [];
+          // The renewal reminder is not a payment lock: it goes out whether or not the lock is enforced.
+          const after = this.locks.enforced || rows[0]!.kind === 'two_left' ? await this.announcePackage(tx, rows[0]!) : [];
           await tx.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE id = ${claimed[0]!.id}::uuid`;
           return after;
         });
@@ -235,6 +236,7 @@ export class SubscriptionEffects {
     if (!learner) return [];
     const lang = await this.familyLanguage(learner.familyId);
     const subject = { learnerId: learner.id, learnerName: learner.name, lessonsIncluded: ev.lessonsIncluded };
+    if (ev.kind === 'two_left') return [() => this.remindRenewal(ev, learner, lang)];
     if (ev.kind === 'closed' || ev.kind === 'reopened') {
       const kind = ev.kind === 'closed' ? CardKind.PACKAGE_CLOSED : CardKind.PACKAGE_REOPENED;
       for (const group of await this.groupsOf(tx, learner.id)) {
@@ -249,6 +251,39 @@ export class SubscriptionEffects {
       await this.lessons.postCardInto(tx, direct, null, null, CardKind.PACKAGE_LAST_LESSON, { ...subject, renewBy: ev.renewBy, renewByLabel }, lang);
     }
     return [() => this.pushFamily(`package:${ev.id}`, learner, 'package_last_lesson', { renew_by: renewByLabel })];
+  }
+
+  /**
+   * PD-72: ONE renewal reminder to every active parent of the family, once per package (the event row is unique per package).
+   * Two lessons left: the owner's text. A package already at 1 or 0 (the one-off catch-up) gets the "almost used up" text,
+   * because "2 lessons left" would be false. Quiet hours defer it, never drop it; the family's language; push and Center.
+   */
+  private async remindRenewal(
+    ev: PackageEventRow,
+    learner: { id: string; name: string; familyId: string },
+    lang: CardLanguage,
+  ): Promise<void> {
+    if (!this.pipeline) return;
+    const kind = (ev.lessonsLeft ?? 2) === 2 ? 'renewal_two_left' : 'renewal_low';
+    const parents = await this.prisma.contact.findMany({ where: { familyId: learner.familyId, isActive: true }, select: { id: true } });
+    for (const p of parents) {
+      await this.pipeline.emit({
+        dedupeKey: `${kind}:${ev.id}:${p.id}`,
+        ruleKey: null,
+        eventType: kind,
+        templateKey: kind,
+        recipientId: p.id,
+        locale: lang,
+        channel: 'push',
+        priority: 'normal',
+        respectQuietHours: true,
+        familyId: learner.familyId,
+        subject: { type: 'package_event', id: ev.id },
+        refs: { learnerId: learner.id, familyId: learner.familyId },
+        variables: { child: learner.name },
+        scheduledAt: new Date(),
+      });
+    }
   }
 
   /** held := locked AND enforced, for every child where that is not so yet. */
@@ -494,8 +529,9 @@ export class SubscriptionEffects {
 interface PackageEventRow {
   id: string;
   learnerId: string;
-  kind: 'closed' | 'reopened' | 'last_lesson';
+  kind: 'closed' | 'reopened' | 'last_lesson' | 'two_left';
   lessonsIncluded: number | null;
+  lessonsLeft: number | null;
   renewBy: string | null;
 }
 

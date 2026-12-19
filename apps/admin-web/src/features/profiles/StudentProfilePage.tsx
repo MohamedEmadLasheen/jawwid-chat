@@ -25,6 +25,9 @@ import { useCarriedOver } from '@/features/intake/hooks'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
+import { PauseStudentDialog, ReturnNowDialog, useActivePause } from '@/features/schedule/PauseActions'
+import { S as SCHED, dayLabel, useScheduleText } from '@/features/schedule/copy'
+import { StudentDatesDialog } from './StudentDatesDialog'
 import './profiles.css'
 
 const ACCESS_TONE: Record<AccessState, Tone> = { open: 'ok', grace: 'warn', locked: 'danger' }
@@ -82,6 +85,10 @@ function StudentFile({ s }: { s: StudentProfile }) {
   const mayChangeTeacher = useMayChangeTeacher()
   const [changing, setChanging] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  // "Pause student" / "Return now": the same actions and rules as the calendar's lesson panel (the server decides and audits).
+  const stx = useScheduleText()
+  const active = useActivePause(s.id)
+  const [pausing, setPausing] = useState<'pause' | 'return' | null>(null)
 
   // PD-30: lessons bought and used, the lock, exceptions -- billing readers only (the server decides).
   // PD-42: the package carried over from Jawwid Core -- when the server answers for this viewer.
@@ -136,22 +143,36 @@ function StudentFile({ s }: { s: StudentProfile }) {
         highlights={highlights}
         callout={callout}
         actions={
-          mayChangeTeacher &&
-          s.teacher && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setDone(null)
-                setChanging(true)
-              }}
-            >
-              {otx(O.changeTeacher)}
-            </button>
-          )
+          <>
+            {mayChangeTeacher && s.teacher && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setDone(null)
+                  setChanging(true)
+                }}
+              >
+                {otx(O.changeTeacher)}
+              </button>
+            )}
+            {s.viewer === 'staff' && active.pause && (
+              <>
+                <Badge tone="warn">
+                  {stx(SCHED.pausedNow, { date: active.pause.returnOn ? dayLabel(active.pause.returnOn, locale, { day: 'numeric', month: 'long' }) : '' })}
+                </Badge>
+                <button type="button" className="btn" onClick={() => setPausing('return')}>{stx(SCHED.returnNow)}</button>
+              </>
+            )}
+            {s.viewer === 'staff' && active.ready && !active.pause && (
+              <button type="button" className="btn" onClick={() => setPausing('pause')}>{stx(SCHED.pauseStudent)}</button>
+            )}
+          </>
         }
         tabs={<RecordTabs name="st" label={tx(P.fileIndex)} tabs={tabs} value={tab} onChange={openTab} />}
       />
+      {pausing === 'pause' && <PauseStudentDialog learner={{ id: s.id, name: s.name }} onClose={() => setPausing(null)} />}
+      {pausing === 'return' && active.pause && <ReturnNowDialog pauseId={active.pause.id} name={s.name} onClose={() => setPausing(null)} />}
       {changing && (
         <ChangeTeacherDialog
           target={{ kind: 'learner', id: s.id, name: s.name, currentTeacherId: s.teacher?.id ?? null }}
@@ -355,6 +376,7 @@ function StudentFacts({ s }: { s: StudentProfile }) {
   const tx = useCopy()
   const { locale } = useI18n()
   const notSet = <span className="rec-missing">{tx(P.notSet)}</span>
+  const [editing, setEditing] = useState(false)
   // Age, course and teacher are the head's highlights; the margin keeps what they do not say.
   if (s.birthDate === undefined) return null
   return (
@@ -363,12 +385,22 @@ function StudentFacts({ s }: { s: StudentProfile }) {
         <h2 id="st-info" className="aside-group__title">
           {tx(P.studentInfo)}
         </h2>
+        {s.canEditDates === true && (
+          <button type="button" className="btn btn--sm rec-group__edit" onClick={() => setEditing(true)}>
+            {tx(P.editDates)}
+          </button>
+        )}
       </div>
       <dl className="rec-facts">
         <Fact icon="calendar" label={tx(P.birthDate)}>
           {s.birthDate ? longDay(s.birthDate, locale) : notSet}
         </Fact>
+        <Fact icon="calendar" label={tx(P.joinedOn)}>
+          {s.joinedOn ? longDay(s.joinedOn, locale) : notSet}
+          {!s.joinedOn && <span className="rec-fact__note">{tx(P.joinedNote)}</span>}
+        </Fact>
       </dl>
+      {editing && <StudentDatesDialog s={s} onClose={() => setEditing(false)} />}
     </section>
   )
 }
@@ -380,6 +412,7 @@ function ScheduleSheet({ s }: { s: StudentProfile }) {
   const zones = [...new Set(s.schedule.map((x) => x.timezone))]
   // PD-45 §7: no app clock yet -> the clock the family's country implies, marked approximate.
   const estimated = !s.familyTimeZone && !!s.familyTimeZoneEstimate
+  const waiting = s.requestedTimes ?? []
   return (
     <div className="rec-narrow">
       <Sheet
@@ -390,7 +423,25 @@ function ScheduleSheet({ s }: { s: StudentProfile }) {
         action={zones.length === 1 && s.schedule.length > 0 ? <span className="rec-sheet__aside">{zoneLabel(zones[0]!, locale)}</span> : undefined}
       >
         {s.schedule.length === 0 ? (
-          <p className="rec-empty">{tx(P.noSchedule)}</p>
+          <>
+            <p className="rec-empty">{tx(P.noSchedule)}</p>
+            {waiting.length > 0 && (
+              <>
+                <p>{tx(P.timesWaiting)}</p>
+                <ul className="rec-list">
+                  {waiting.map((x, i) => (
+                    <li key={i} className="rec-slot-row">
+                      <strong className="rec-slot-row__day">{tx(WEEKDAY[x.weekday] ?? { en: String(x.weekday), ar: String(x.weekday) })}</strong>
+                      <span className="rec-slot-row__time">
+                        <bdi dir="ltr">{x.start}</bdi>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {waiting[0]?.reason && <p className="rec-empty">{waiting[0].reason}</p>}
+              </>
+            )}
+          </>
         ) : (
           <ul className="rec-list">
             {s.schedule.map((x, i) => {

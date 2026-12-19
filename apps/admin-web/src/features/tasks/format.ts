@@ -84,7 +84,7 @@ export function sourceLink(t: Pick<TaskSummary, 'source' | 'titleParams'>): stri
   const learner = typeof t.titleParams?.learnerId === 'string' ? t.titleParams.learnerId : null
   switch (t.source.type) {
     case 'case':
-      return `/cases?case=${encodeURIComponent(t.source.id)}`
+      return `/today?tab=cases&case=${encodeURIComponent(t.source.id)}`
     case 'leave_decision':
       return '/teachers/leave'
     case 'violation_decision':
@@ -140,6 +140,14 @@ export function sourceLink(t: Pick<TaskSummary, 'source' | 'titleParams'>): stri
     case 'group_admin_absent':
       // The source is the spell; its group comes with the title.
       return typeof t.titleParams?.conversationId === 'string' ? `/chat/${encodeURIComponent(t.titleParams.conversationId)}` : null
+    case 'contact_shield_hold': {
+      // PD-80: the held message itself, opened in the staff chat (?m= scrolls to it and highlights it).
+      const { conversationId: cid, messageId: mid } = t.titleParams ?? {}
+      if (typeof cid !== 'string' || !cid) return null
+      return typeof mid === 'string' && mid
+        ? `/chat/${encodeURIComponent(cid)}?m=${encodeURIComponent(mid)}`
+        : `/chat/${encodeURIComponent(cid)}`
+    }
     case 'teacher_unsupervised':
       // The source is the spell; its teacher comes with the title.
       return typeof t.titleParams?.teacherId === 'string' ? `/teachers/files/${encodeURIComponent(t.titleParams.teacherId)}` : null

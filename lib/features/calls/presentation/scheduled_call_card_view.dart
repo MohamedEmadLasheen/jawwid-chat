@@ -267,6 +267,6 @@ class _ScheduledCallCardState extends ConsumerState<ScheduledCallCard> {
     if (start == null) return null;
     final material = MaterialLocalizations.of(context);
     return '${material.formatMediumDate(start)} · '
-        '${formatClockTime(context, TimeOfDay.fromDateTime(start), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
+        '${formatClockTime(context, TimeOfDay.fromDateTime(start))}';
   }
 }

@@ -68,19 +68,26 @@ beforeEach(async () => {
   await g.notifications.registerDevice({ actorId: s.parentId, token: 'parent-voip', platform: 'ios', isVoip: true });
 });
 
-describe('names OFF (the default): the card carries the academy alone', () => {
-  it('no setting at all -> no name, no role; only the language the card needs', async () => {
+describe('names ON by DEFAULT (owner, 2026-12-17; privacy policy 4.12.4): someone who never chose gets the caller line', () => {
+  it('no setting at all -> name and role travel in the push, and the language the card needs', async () => {
     const m = await ringParent(s.ownerId);
-    expect(m.data).not.toHaveProperty('callerDisplayName');
-    expect(m.data).not.toHaveProperty('callerRole');
-    expect(JSON.stringify(m)).not.toContain('Maryam');
-    expect(m.data.locale).toBe('ar');
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'Supervisor', locale: 'en' });
   });
 
-  it('an explicit "off" -> the same', async () => {
+  it('an explicit null (reset to the academy default) -> the same', async () => {
+    await namesOn(s.parentId, null);
+    const m = await ringParent(s.ownerId);
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam' });
+  });
+});
+
+describe('names OFF on purpose: the card carries the academy alone, and the choice is kept', () => {
+  it('an explicit "off" -> no name, no role; only the language the card needs', async () => {
     await namesOn(s.parentId, false);
     const m = await ringParent(s.ownerId);
     expect(m.data).not.toHaveProperty('callerDisplayName');
+    expect(m.data).not.toHaveProperty('callerRole');
+    expect(m.data.locale).toBe('en');
     expect(JSON.stringify(m)).not.toContain('Maryam');
   });
 });
@@ -88,9 +95,9 @@ describe('names OFF (the default): the card carries the academy alone', () => {
 describe('names ON: the caller line travels in the push itself', () => {
   beforeEach(() => namesOn(s.parentId, true));
 
-  it('in Arabic: name and role in the family\'s language', async () => {
+  it('an Arabic-language family still gets the push in English (owner, 2026-12-12)', async () => {
     const m = await ringParent(s.ownerId);
-    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'مشرف', locale: 'ar' });
+    expect(m.data).toMatchObject({ callerDisplayName: 'Maryam', callerRole: 'Supervisor', locale: 'en' });
   });
 
   it('in English when the family\'s language is English', async () => {

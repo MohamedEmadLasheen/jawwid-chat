@@ -421,6 +421,18 @@ abstract class L10n {
   /// **'This device cannot record voice messages.'**
   String get voiceUnsupported;
 
+  /// No description provided for @voiceHoldToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the microphone to record a voice message'**
+  String get voiceHoldToRecord;
+
+  /// No description provided for @voiceSlideToCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get voiceSlideToCancel;
+
   /// No description provided for @voiceTooShort.
   ///
   /// In en, this message translates to:
@@ -805,12 +817,6 @@ abstract class L10n {
   /// **'Message'**
   String get callMessage;
 
-  /// No description provided for @callVoiceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Jawwid voice call'**
-  String get callVoiceTitle;
-
   /// The state line of a ringing call, before the animated dots.
   ///
   /// In en, this message translates to:
@@ -940,7 +946,7 @@ abstract class L10n {
   /// No description provided for @settingsLanguageSystem.
   ///
   /// In en, this message translates to:
-  /// **'Follow device'**
+  /// **'Automatic (account language, then phone)'**
   String get settingsLanguageSystem;
 
   /// No description provided for @settingsNotifications.
@@ -1699,6 +1705,24 @@ abstract class L10n {
   /// **'Sending…'**
   String get attachmentUploading;
 
+  /// The bar above the first unread message when a chat is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new message} other{{count} new messages}}'**
+  String unreadDividerLabel(int count);
+
+  /// A reply's quoted original no longer exists.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get replyOriginalDeleted;
+
+  /// Tooltip of the round button that returns to the newest message.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to the latest message'**
+  String get scrollToLatest;
+
   /// Stands in for a quoted message that has not been loaded yet.
   ///
   /// In en, this message translates to:
@@ -2173,24 +2197,6 @@ abstract class L10n {
   /// **'Student absent'**
   String get ticketAbsence;
 
-  /// No description provided for @ticketApology.
-  ///
-  /// In en, this message translates to:
-  /// **'Apologise for the lesson'**
-  String get ticketApology;
-
-  /// No description provided for @ticketTeacherApology.
-  ///
-  /// In en, this message translates to:
-  /// **'I can\'t teach this lesson'**
-  String get ticketTeacherApology;
-
-  /// No description provided for @ticketLateApology.
-  ///
-  /// In en, this message translates to:
-  /// **'Late apology (emergency)'**
-  String get ticketLateApology;
-
   /// Subtitle naming which lesson a ticket is for.
   ///
   /// In en, this message translates to:
@@ -2221,29 +2227,11 @@ abstract class L10n {
   /// **'Note (optional)'**
   String get reportNoteLabel;
 
-  /// No description provided for @ticketReasonLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reason'**
-  String get ticketReasonLabel;
-
   /// No description provided for @ticketAbsenceHint.
   ///
   /// In en, this message translates to:
   /// **'No apology was received and the lesson time has passed.'**
   String get ticketAbsenceHint;
-
-  /// No description provided for @ticketLateApologyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'A supervisor will review it. Until then the lesson counts as an absence.'**
-  String get ticketLateApologyHint;
-
-  /// No description provided for @ticketTeacherApologyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'A make-up lesson will be arranged with the family.'**
-  String get ticketTeacherApologyHint;
 
   /// No description provided for @ticketSubmit.
   ///
@@ -2371,18 +2359,6 @@ abstract class L10n {
   /// **'Reason'**
   String get cardReason;
 
-  /// PD-50: label above the excuse reason category chips; the category is shown on the group card, the note is not.
-  ///
-  /// In en, this message translates to:
-  /// **'Reason (shown in the group)'**
-  String get ticketCategoryLabel;
-
-  /// PD-50: label above the reason category chips on the teacher's own apology; a teacher's reason, its category included, is never shown to the family.
-  ///
-  /// In en, this message translates to:
-  /// **'Reason (staff and the teacher only)'**
-  String get ticketCategoryStaffLabel;
-
   /// Lesson card row label: the booked make-up lesson's day, date and time follow (on the make-up card and on the excuse card it replaces).
   ///
   /// In en, this message translates to:
@@ -2443,29 +2419,11 @@ abstract class L10n {
   /// **'Other'**
   String get excuseCategoryOther;
 
-  /// PD-50: the optional free-text note on a family's apology before the lesson; only the teacher and staff read it, never the family group card.
-  ///
-  /// In en, this message translates to:
-  /// **'Note for the teacher and staff (optional)'**
-  String get ticketFamilyNoteOptional;
-
-  /// PD-50: the required free-text details on a family's late apology; only the teacher and staff read them.
-  ///
-  /// In en, this message translates to:
-  /// **'Details for the teacher and staff'**
-  String get ticketFamilyDetails;
-
   /// No description provided for @ticketBookMakeup.
   ///
   /// In en, this message translates to:
   /// **'Book the make-up lesson'**
   String get ticketBookMakeup;
-
-  /// Subtitle naming the child a ticket is about.
-  ///
-  /// In en, this message translates to:
-  /// **'For {name}'**
-  String ticketFor(String name);
 
   /// No description provided for @makeupPickDay.
   ///
@@ -2497,23 +2455,11 @@ abstract class L10n {
   /// **'{minutes} minutes'**
   String makeupLength(int minutes);
 
-  /// No description provided for @scheduleChangeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'The supervision team will confirm the change.'**
-  String get scheduleChangeHint;
-
   /// No description provided for @scheduleChangeNoOptions.
   ///
   /// In en, this message translates to:
   /// **'There are no other free times right now.'**
   String get scheduleChangeNoOptions;
-
-  /// No description provided for @scheduleChangeSend.
-  ///
-  /// In en, this message translates to:
-  /// **'Send request'**
-  String get scheduleChangeSend;
 
   /// No description provided for @ticketLoadFailed.
   ///
@@ -4069,6 +4015,72 @@ abstract class L10n {
   /// **'No matching messages'**
   String get searchNoMatches;
 
+  /// Search filter: no type filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchFilterAll;
+
+  /// Search filter and media tab: photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get searchFilterMedia;
+
+  /// Search filter and media tab: documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchFilterFiles;
+
+  /// Search filter and media tab: voice notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice messages'**
+  String get searchFilterVoice;
+
+  /// Search filter and media tab: messages containing a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get searchFilterLinks;
+
+  /// Tooltip of the calendar button in chat search.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to date'**
+  String get searchPickDate;
+
+  /// Shown when the chosen date is after the last message.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages from that date on'**
+  String get searchNoMessagesFromDate;
+
+  /// Tooltip to remove the chosen date.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get searchClearDate;
+
+  /// Tab of shared photos and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get mediaMediaTab;
+
+  /// Tab of shared links.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get mediaLinksTab;
+
+  /// Tooltip: open the message in the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in chat'**
+  String get mediaOpenInChat;
+
   /// No description provided for @searchTooShort.
   ///
   /// In en, this message translates to:
@@ -5020,13 +5032,13 @@ abstract class L10n {
   /// No description provided for @signupOpen.
   ///
   /// In en, this message translates to:
-  /// **'New parent? Create your account'**
+  /// **'First time? Set up your account'**
   String get signupOpen;
 
   /// No description provided for @signupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your parent account'**
+  /// **'Set up your account'**
   String get signupTitle;
 
   /// No description provided for @signupEmailIntro.
@@ -5092,7 +5104,7 @@ abstract class L10n {
   /// No description provided for @signupFinish.
   ///
   /// In en, this message translates to:
-  /// **'Create account'**
+  /// **'Set up my account'**
   String get signupFinish;
 
   /// No description provided for @signupCodeInvalid.
@@ -5170,14 +5182,8 @@ abstract class L10n {
   /// No description provided for @recoveryOpen.
   ///
   /// In en, this message translates to:
-  /// **'Parents: trouble signing in?'**
+  /// **'Forgot your password?'**
   String get recoveryOpen;
-
-  /// TEACHER-023: under the parents' recovery link on the sign-in screen; self-service recovery is for parents only.
-  ///
-  /// In en, this message translates to:
-  /// **'Teachers and staff: ask your supervisor for a set-up or reset code.'**
-  String get signInStaffResetHint;
 
   /// TEACHER-023: Settings row and screen title.
   ///
@@ -5248,7 +5254,7 @@ abstract class L10n {
   /// No description provided for @recoveryForgotPasswordHint.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll e-mail a code to the address you sign in with.'**
+  /// **'Parents: we\'ll e-mail a code to the address you sign in with.'**
   String get recoveryForgotPasswordHint;
 
   /// No description provided for @recoveryForgotEmail.
@@ -5350,13 +5356,13 @@ abstract class L10n {
   /// No description provided for @forgotPasswordIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.'**
+  /// **'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.'**
   String get forgotPasswordIntro;
 
   /// No description provided for @forgotPasswordCodeSent.
   ///
   /// In en, this message translates to:
-  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password.'**
+  /// **'If {email} is a parent account, a 6-digit code is on its way. It works for {minutes, plural, =1{1 minute} other{{minutes} minutes}}; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.'**
   String forgotPasswordCodeSent(String email, int minutes);
 
   /// No description provided for @forgotEmailTitle.
@@ -6769,12 +6775,6 @@ abstract class L10n {
   /// **'No published items match.'**
   String get reportPickerEmpty;
 
-  /// PD-31: the per-child ticket under + and the schedule button.
-  ///
-  /// In en, this message translates to:
-  /// **'Change lesson time'**
-  String get ticketChangeLessonTime;
-
   /// PD-31 slot picker: times before 12:00.
   ///
   /// In en, this message translates to:
@@ -6817,191 +6817,17 @@ abstract class L10n {
   /// **'No free times right now.'**
   String get slotsNone;
 
-  /// PD-31: first choice of Change lesson time.
-  ///
-  /// In en, this message translates to:
-  /// **'This lesson only'**
-  String get changeTimeOnce;
-
-  /// PD-31: under This lesson only.
-  ///
-  /// In en, this message translates to:
-  /// **'Move one lesson to another free time'**
-  String get changeTimeOnceHint;
-
-  /// PD-31: second choice of Change lesson time.
-  ///
-  /// In en, this message translates to:
-  /// **'Every week'**
-  String get changeTimeWeekly;
-
-  /// PD-31: under Every week.
-  ///
-  /// In en, this message translates to:
-  /// **'Change the regular weekly times'**
-  String get changeTimeWeeklyHint;
-
-  /// PD-31: above the child's upcoming lessons.
-  ///
-  /// In en, this message translates to:
-  /// **'Which lesson?'**
-  String get changeTimePickLesson;
-
-  /// PD-31: nothing to move.
-  ///
-  /// In en, this message translates to:
-  /// **'No upcoming lessons in the next four weeks.'**
-  String get changeTimeNoLessons;
-
-  /// PD-31: the lesson being moved.
-  ///
-  /// In en, this message translates to:
-  /// **'Now: {when}'**
-  String changeTimeCurrent(String when);
-
   /// PD-31: a time before and after a change.
   ///
   /// In en, this message translates to:
   /// **'{from} → {to}'**
   String changeTimeSummary(String from, String to);
 
-  /// PD-31: moves the lesson.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm'**
-  String get changeTimeConfirm;
-
-  /// PD-31: how many lesson moves the family has left for this child this month.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{No moves left this month} =1{1 move left this month} other{{count} moves left this month}}'**
-  String changeTimeMovesLeft(int count);
-
-  /// PD-31: a move refused because the time stopped being free.
-  ///
-  /// In en, this message translates to:
-  /// **'That time was just taken. Please choose another.'**
-  String get changeTimeTaken;
-
-  /// PD-31 refusal: started.
-  ///
-  /// In en, this message translates to:
-  /// **'This lesson has already started.'**
-  String get moveRefusedStarted;
-
-  /// PD-31 refusal: not_movable.
-  ///
-  /// In en, this message translates to:
-  /// **'This lesson can\'t be moved.'**
-  String get moveRefusedNotMovable;
-
-  /// PD-31 refusal: family_already_moved.
-  ///
-  /// In en, this message translates to:
-  /// **'This lesson has already been moved once.'**
-  String get moveRefusedAlreadyMoved;
-
-  /// PD-31 refusal: family_monthly_limit.
-  ///
-  /// In en, this message translates to:
-  /// **'This month\'s limit of moves for this child has been reached.'**
-  String get moveRefusedMonthlyLimit;
-
-  /// PD-31 refusal: too_late.
-  ///
-  /// In en, this message translates to:
-  /// **'It\'s too close to the start to move this lesson.'**
-  String get moveRefusedTooLate;
-
-  /// PD-31: above the weekly time cards.
-  ///
-  /// In en, this message translates to:
-  /// **'Current weekly times'**
-  String get weeklyCurrentTitle;
-
   /// PD-31: the child has no regular times.
   ///
   /// In en, this message translates to:
   /// **'No weekly times yet.'**
   String get weeklyNoCurrent;
-
-  /// PD-31: replace one weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get weeklyChange;
-
-  /// PD-31: stop one weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get weeklyRemove;
-
-  /// PD-31: undo a change to one weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get weeklyUndo;
-
-  /// PD-31: add a weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a time'**
-  String get weeklyAdd;
-
-  /// PD-31: above the picker when replacing a weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'New time instead of {when}'**
-  String weeklyPickReplacement(String when);
-
-  /// PD-31: above the picker when adding a weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a time to add'**
-  String get weeklyPickAdded;
-
-  /// PD-31: a removed weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Will stop'**
-  String get weeklyWillStop;
-
-  /// PD-31: when the new weekly times start.
-  ///
-  /// In en, this message translates to:
-  /// **'From'**
-  String get weeklyFrom;
-
-  /// PD-31 summary: the first date of the change.
-  ///
-  /// In en, this message translates to:
-  /// **'From {date}'**
-  String weeklySummaryFrom(String date);
-
-  /// PD-31 summary: an added weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {when}'**
-  String weeklySummaryAdded(String when);
-
-  /// PD-31 summary: a removed weekly time.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop {when}'**
-  String weeklySummaryRemoved(String when);
-
-  /// PD-31 summary: a weekly time kept.
-  ///
-  /// In en, this message translates to:
-  /// **'{when} unchanged'**
-  String weeklySummaryUnchanged(String when);
-
-  /// PD-31 summary: a week the teacher already teaches at the new time.
-  ///
-  /// In en, this message translates to:
-  /// **'{date} will be skipped'**
-  String weeklySummarySkipped(String date);
 
   /// PD-31: a child's schedule (entry and screen title).
   ///
@@ -7048,7 +6874,7 @@ abstract class L10n {
   /// PD-31: a lesson moved here, with the time it was moved from.
   ///
   /// In en, this message translates to:
-  /// **'Was {when}'**
+  /// **'Moved from {when}'**
   String childLessonMovedFrom(String when);
 
   /// PD-31: the family apologised for this lesson.
@@ -9229,6 +9055,12 @@ abstract class L10n {
   /// **'This lesson was cancelled'**
   String get cardNowCancelled;
 
+  /// PD-79: footer of an old lesson card whose lesson a supervisor merged into the one before it.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged into the previous lesson'**
+  String get cardNowMerged;
+
   /// CHATSCHED-002: footer of an old lesson card whose lesson was missed (no one is named).
   ///
   /// In en, this message translates to:
@@ -9757,78 +9589,6 @@ abstract class L10n {
   /// **'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.'**
   String get billingReviewModeTransferNotice;
 
-  /// No description provided for @myHoursTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'My working hours'**
-  String get myHoursTitle;
-
-  /// No description provided for @myHoursIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.'**
-  String get myHoursIntro;
-
-  /// No description provided for @myHoursEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.'**
-  String get myHoursEmpty;
-
-  /// No description provided for @myHoursZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Times are in {zone}.'**
-  String myHoursZone(String zone);
-
-  /// No description provided for @myHoursAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add hours'**
-  String get myHoursAdd;
-
-  /// No description provided for @myHoursRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get myHoursRemove;
-
-  /// No description provided for @myHoursPickStart.
-  ///
-  /// In en, this message translates to:
-  /// **'From'**
-  String get myHoursPickStart;
-
-  /// No description provided for @myHoursPickEnd.
-  ///
-  /// In en, this message translates to:
-  /// **'Until'**
-  String get myHoursPickEnd;
-
-  /// No description provided for @myHoursSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save my hours'**
-  String get myHoursSave;
-
-  /// No description provided for @myHoursSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Your working hours are saved.'**
-  String get myHoursSaved;
-
-  /// No description provided for @myHoursEndAfterStart.
-  ///
-  /// In en, this message translates to:
-  /// **'The end must be after the start.'**
-  String get myHoursEndAfterStart;
-
-  /// No description provided for @myHoursOverlap.
-  ///
-  /// In en, this message translates to:
-  /// **'Two of your hours overlap on the same day.'**
-  String get myHoursOverlap;
-
   /// No description provided for @chatUnavailable.
   ///
   /// In en, this message translates to:
@@ -9856,13 +9616,13 @@ abstract class L10n {
   /// No description provided for @signupOneScreenIntro.
   ///
   /// In en, this message translates to:
-  /// **'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.'**
+  /// **'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.'**
   String get signupOneScreenIntro;
 
   /// No description provided for @signupCodeResent.
   ///
   /// In en, this message translates to:
-  /// **'A new code is on its way to your e-mail. Your supervisor can also give it to you.'**
+  /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
 
   /// No description provided for @conversationObservedTag.
@@ -9892,7 +9652,7 @@ abstract class L10n {
   /// No description provided for @groupChildRequestedWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.'**
+  /// **'Requested at registration. They are confirmed as soon as a time is free with the teacher.'**
   String get groupChildRequestedWaiting;
 
   /// No description provided for @notificationSettingsOpenPhone.
@@ -9925,23 +9685,83 @@ abstract class L10n {
   /// **'Open settings'**
   String get pushIssueOpenSettings;
 
-  /// PD-68: on the family's apology sheet, before it is sent: which apology of the month this would be, and that the lesson can be made up.
+  /// PD-70: apology request card / status / sheet wording.
   ///
   /// In en, this message translates to:
-  /// **'This would be apology {n} of {max} this month. The lesson can be made up.'**
-  String apologyOutlookPosition(String n, String max);
+  /// **'Apology request'**
+  String get cardApologyRequestTitle;
 
-  /// PD-68: the last apology of the month the allowance makes up; any later one counts the lesson.
+  /// PD-70: apology request card / status / sheet wording.
   ///
   /// In en, this message translates to:
-  /// **'This is the last apology this month that can be made up ({n} of {max}). A later one counts the lesson.'**
-  String apologyOutlookLast(String n, String max);
+  /// **'The teacher asked to be excused'**
+  String get cardApologyRequestTeacherTitle;
 
-  /// PD-68: the warning before an apology beyond the allowance: the lesson will be taken from the package and not made up.
+  /// PD-70: apology request card / status / sheet wording.
   ///
   /// In en, this message translates to:
-  /// **'All {max} apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.'**
-  String apologyOutlookWillCount(String max);
+  /// **'Apology request not accepted'**
+  String get cardApologyRejectedTitle;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get apologyRequestStatusLabel;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for supervision'**
+  String get apologyRequestStatusPending;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get apologyRequestStatusApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted'**
+  String get apologyRequestStatusRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get apologyRequestApprove;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get apologyRequestReject;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was approved'**
+  String get apologyRequestApproved;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was rejected'**
+  String get apologyRequestRejected;
+
+  /// PD-70: apology request card / status / sheet wording.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson counts toward the package and will not be made up.'**
+  String get cardCountedNoMakeup;
+
+  /// PD-70: apology request warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving this makes it apology {n} of {max}: the lesson counts toward the package and will not be made up.'**
+  String apologyRequestApproveWarning(String n, String max);
 
   /// PD-68: the reasons list (from the server) could not be loaded on an apology or absence sheet.
   ///
@@ -9960,6 +9780,426 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Apology this month'**
   String get cardApologyPositionLabel;
+
+  /// No description provided for @staffGroupNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get staffGroupNew;
+
+  /// No description provided for @staffGroupNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get staffGroupNameLabel;
+
+  /// No description provided for @staffGroupNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name'**
+  String get staffGroupNameRequired;
+
+  /// No description provided for @staffGroupAddPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people'**
+  String get staffGroupAddPeople;
+
+  /// No description provided for @staffGroupPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a person'**
+  String get staffGroupPickerTitle;
+
+  /// No description provided for @staffGroupTeachersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers'**
+  String get staffGroupTeachersHeading;
+
+  /// No description provided for @staffGroupOtherStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Other staff'**
+  String get staffGroupOtherStaff;
+
+  /// No description provided for @staffGroupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get staffGroupCreate;
+
+  /// No description provided for @staffGroupNeedMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one person'**
+  String get staffGroupNeedMembers;
+
+  /// No description provided for @staffGroupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The group could not be created. Try again.'**
+  String get staffGroupCreateFailed;
+
+  /// No description provided for @staffGroupInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group info'**
+  String get staffGroupInfoTitle;
+
+  /// No description provided for @staffGroupAdminBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Group admin'**
+  String get staffGroupAdminBadge;
+
+  /// No description provided for @staffGroupRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get staffGroupRename;
+
+  /// No description provided for @staffGroupRemoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get staffGroupRemoveMember;
+
+  /// No description provided for @staffGroupLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get staffGroupLeave;
+
+  /// No description provided for @staffGroupLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group? You will no longer see it in your chats.'**
+  String get staffGroupLeaveConfirm;
+
+  /// No description provided for @staffGroupActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get staffGroupActionFailed;
+
+  /// No description provided for @staffGroupMembersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String staffGroupMembersHeading(int count);
+
+  /// No description provided for @staffGroupRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this group?'**
+  String staffGroupRemoveConfirm(String name);
+
+  /// No description provided for @shieldHeldFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message is being reviewed before it is delivered'**
+  String get shieldHeldFallback;
+
+  /// No description provided for @shieldRefusedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was not delivered'**
+  String get shieldRefusedFallback;
+
+  /// No description provided for @shieldStaffHeldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Held message: awaiting your decision'**
+  String get shieldStaffHeldLabel;
+
+  /// No description provided for @shieldActionSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get shieldActionSend;
+
+  /// No description provided for @shieldActionReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get shieldActionReject;
+
+  /// No description provided for @shieldActionRejectWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject with warning'**
+  String get shieldActionRejectWarn;
+
+  /// No description provided for @shieldStatusReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get shieldStatusReleased;
+
+  /// No description provided for @shieldStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get shieldStatusRejected;
+
+  /// No description provided for @shieldStatusRejectedWarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected with a warning'**
+  String get shieldStatusRejectedWarned;
+
+  /// No description provided for @shieldDecideFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision could not be saved. Try again.'**
+  String get shieldDecideFailed;
+
+  /// No description provided for @shieldAlreadyDecided.
+  ///
+  /// In en, this message translates to:
+  /// **'A colleague already decided this message.'**
+  String get shieldAlreadyDecided;
+
+  /// No description provided for @lessonLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get lessonLinkCopied;
+
+  /// No description provided for @lessonLinkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be opened'**
+  String get lessonLinkOpenFailed;
+
+  /// No description provided for @lessonLinkOverrideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change lesson link'**
+  String get lessonLinkOverrideAction;
+
+  /// No description provided for @lessonLinkOverrideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson link'**
+  String get lessonLinkOverrideHint;
+
+  /// No description provided for @lessonLinkOverrideReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the academy link'**
+  String get lessonLinkOverrideReset;
+
+  /// No description provided for @lessonLinkSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be saved'**
+  String get lessonLinkSaveFailed;
+
+  /// No description provided for @chatRecordingBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording…'**
+  String get chatRecordingBubble;
+
+  /// No description provided for @chatTypingBubbleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTypingBubbleLabel;
+
+  /// No description provided for @chatTypingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTypingDirect;
+
+  /// No description provided for @chatRecordingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'recording audio…'**
+  String get chatRecordingDirect;
+
+  /// No description provided for @chatRecordingOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is recording audio…'**
+  String chatRecordingOne(String name);
+
+  /// No description provided for @chatRecordingMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person is recording audio…} other{{count} people are recording audio…}}'**
+  String chatRecordingMany(int count);
+
+  /// No description provided for @presenceOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'online'**
+  String get presenceOnline;
+
+  /// No description provided for @presenceLastSeenToday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen today at {time}'**
+  String presenceLastSeenToday(String time);
+
+  /// No description provided for @presenceLastSeenYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen yesterday at {time}'**
+  String presenceLastSeenYesterday(String time);
+
+  /// No description provided for @presenceLastSeenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'last seen {date}'**
+  String presenceLastSeenOn(String date);
+
+  /// No description provided for @editMessageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editMessageAction;
+
+  /// No description provided for @editingMessageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
+  String get editingMessageBanner;
+
+  /// No description provided for @editingMessageCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel editing'**
+  String get editingMessageCancel;
+
+  /// No description provided for @editMessageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the edit. The 15 minutes may have passed.'**
+  String get editMessageFailed;
+
+  /// PD-81: the long-press on Send, and the title of its date and time sheet. Staff and teachers only.
+  ///
+  /// In en, this message translates to:
+  /// **'Send later'**
+  String get scheduleSendLater;
+
+  /// No description provided for @scheduleSendLaterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Send to send later'**
+  String get scheduleSendLaterHint;
+
+  /// PD-81: the zone the date and time are read in.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo time'**
+  String get scheduleTimeZoneNote;
+
+  /// No description provided for @scheduleRespectQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Respect quiet hours (wait until they end)'**
+  String get scheduleRespectQuiet;
+
+  /// No description provided for @scheduleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get scheduleConfirm;
+
+  /// No description provided for @scheduleDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduleDone;
+
+  /// PD-81: this chat's list of messages held to be sent later.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages'**
+  String get scheduledListTitle;
+
+  /// No description provided for @scheduledListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled messages in this chat.'**
+  String get scheduledListEmpty;
+
+  /// No description provided for @scheduledSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get scheduledSendNow;
+
+  /// No description provided for @scheduledSentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get scheduledSentNow;
+
+  /// No description provided for @scheduledEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get scheduledEdit;
+
+  /// No description provided for @scheduledEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scheduled message'**
+  String get scheduledEditTitle;
+
+  /// No description provided for @scheduledMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get scheduledMessageLabel;
+
+  /// No description provided for @scheduledCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel message'**
+  String get scheduledCancel;
+
+  /// No description provided for @scheduledDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get scheduledDismiss;
+
+  /// No description provided for @scheduledWaitsQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for quiet hours to end'**
+  String get scheduledWaitsQuiet;
+
+  /// No description provided for @scheduledFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the chat or your access no longer allows sending.'**
+  String get scheduledFailed;
+
+  /// No description provided for @scheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the time passed while the service was unavailable.'**
+  String get scheduledMissed;
+
+  /// No description provided for @scheduledAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String scheduledAttachments(int count);
+
+  /// No description provided for @scheduledWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · Cairo time'**
+  String scheduledWhen(String when);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

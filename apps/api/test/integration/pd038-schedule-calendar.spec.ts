@@ -17,6 +17,7 @@ import { StatsService } from '../../src/lessons/stats.service';
 import { CalendarService } from '../../src/calendar/calendar.service';
 import { WorkPatternService } from '../../src/calendar/work-pattern.service';
 import { TeacherScopeService } from '@platform/teacher-scope';
+import { recordHours } from '../support/teacher-time';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
 
 jest.setTimeout(240_000);
@@ -340,30 +341,26 @@ describe('who sees what', () => {
     expect((await calendar.options(tmgrId)).viewer).toMatchObject({ scope: 'academy', canEditShifts: true, canEditColors: false });
   });
 
-  it('an Operations supervisor reads the capacity; another supervisor\'s child is an anonymous colored block', async () => {
+  it('an Operations supervisor reads the whole calendar, every child named; only their own are editable', async () => {
     const cal = await calendar.calendar(s.otherAdminId, w);
-    const mine = cal.lessons.find((l) => 'learner' in l && l.learner?.id === learnerN);
-    expect(mine).toBeDefined();
-    const other = cal.lessons.find((l) => 'anonymous' in l)!;
-    expect(other).toMatchObject({ anonymous: true, colorKey: 'sky' });
-    expect(JSON.stringify(other)).not.toContain(s.learnerId);
-    expect(JSON.stringify(cal)).not.toContain('learner_l');
+    expect(cal.lessons.every((l) => !('anonymous' in l))).toBe(true);
+    const other = cal.lessons.find((l) => 'learner' in l && l.learner?.id === s.learnerId)!;
+    expect(other).toMatchObject({ canEdit: false });
+    expect(cal.lessons.find((l) => 'learner' in l && l.learner?.id === learnerN)).toMatchObject({ canEdit: true });
     const opts = await calendar.options(s.otherAdminId);
-    expect(opts.viewer.scope).toBe('supervisor');
-    expect(opts.learners.map((l) => l.id)).toEqual([learnerN]);
-    // Filtering by a child outside the scope is "not found", not a probe.
-    expect(await code(calendar.calendar(s.otherAdminId, { ...w, learnerIds: s.learnerId }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(opts.viewer.scope).toBe('supervisor'); // only the default "my students" filter
+    expect(opts.learners.map((l) => l.id)).toEqual(expect.arrayContaining([learnerN, s.learnerId]));
   });
 
-  it('a teacher, a parent and Sales have no academy schedule', async () => {
+  it('a teacher and a parent have no academy schedule; Sales opens it (read-only)', async () => {
     expect(await code(calendar.calendar(s.teacherId, w))).toBe(CommErrorCode.LESSON_DENIED);
     expect(await code(calendar.stats(s.parentId, w))).toBe(CommErrorCode.LESSON_DENIED);
     const salesId = randomUUID();
     await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'sales_a', 'admin', true)`, salesId);
-    expect(await code(calendar.options(salesId))).toBe(CommErrorCode.LESSON_DENIED);
+    expect((await calendar.options(salesId)).viewer.scope).toBe('academy');
   });
 
-  it('the stats access flag offers the calendar to exactly those who may open it', async () => {
+  it('the stats access flag offers the calendar to every staff member, not to a teacher', async () => {
     expect((await stats.access(tsupId)).calendar).toBe(true);
     expect((await stats.access(s.otherAdminId)).calendar).toBe(true);
     expect((await stats.access(s.teacherId)).calendar).toBe(false);
@@ -399,9 +396,8 @@ describe('who counts, and history that stays put', () => {
   });
 
   it('a past month keeps the hours it was worked under after a new shift; the shift never changes the bookable hours', async () => {
-    await scheduling.setAvailability(tmgrId, s.teacherId, {
-      timezone: TZ, windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '10:00', end: '12:00' })),
-    });
+    // Old working-hours rows stay as REPORTING data (capacity); nothing books against them.
+    await recordHours(g.prisma, s.teacherId, tmgrId, TZ, [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: 600, end: 720 })));
     const week = { from: '2026-09-14', to: '2026-09-21', teacherIds: s.teacherId };
     const before = await calendar.summary(tsupId, week);
     const kpiBefore = (await stats.teacher(tsupId, s.teacherId, '2026-09')).workload;
@@ -641,10 +637,12 @@ describe('changing a shift and a color', () => {
   });
 
   it('colors are the Operations Manager\'s, for Operations staff only, and a palette key', async () => {
-    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_DENIED);
-    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'red' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(patterns.setColor(s.otherAdminId, s.ownerId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(await code(patterns.setColor(s.managerId, tsupId, { colorKey: 'green' }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
     expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: '#ff0000' }))).toBe(CommErrorCode.VALIDATION);
-    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'red' })).toMatchObject({ colorKey: 'red' });
+    // Red-like shades are retired (red is free time, orange a clash): still valid in the table, never given again.
+    for (const retired of ['red', 'peach', 'pink', 'brown']) expect(await code(patterns.setColor(s.managerId, s.ownerId, { colorKey: retired }))).toBe(CommErrorCode.VALIDATION);
+    expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: 'green' })).toMatchObject({ colorKey: 'green' });
     expect(await patterns.setColor(s.managerId, s.ownerId, { colorKey: null })).toMatchObject({ colorKey: null });
   });
 });
@@ -738,5 +736,147 @@ describe('a month of 100 teachers', () => {
     expect(sumMs).toBeLessThan(3_000);
     expect(statsMs).toBeLessThan(3_000);
     expect(weekMs).toBeLessThan(3_000);
+  });
+});
+
+describe('a pause on the calendar: its note, and the lesson that returns', () => {
+  // Monday 2026-09-14 is paused; the child returns on Monday 2026-09-21. Cairo is UTC+3 all September.
+  const w = { from: '2026-09-14', to: '2026-09-30', teacherIds: '' };
+  let paused: string;
+  let returning: string;
+  let later: string;
+
+  beforeEach(async () => {
+    w.teacherIds = s.teacherId;
+    await fullShift(s.teacherId, '2026-09-01');
+    paused = await lessonAt(learnerN, '2026-09-14 17:00', 60);
+    await pause(paused);
+    returning = await lessonAt(learnerN, '2026-09-21 17:00', 60);
+    later = await lessonAt(learnerN, '2026-09-28 17:00', 60);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.learner_suspension (organization_id, learner_id, kind, reason_code, note, starts_on, return_on, status, created_by)
+       values (chat.default_organization_id(), $1::uuid, 'temporary', 'travel', 'family travelling, back after the holiday', '2026-09-14', '2026-09-21', 'active', $2::uuid)`,
+      learnerN, tsupId,
+    );
+  });
+
+  const find = (cal: Awaited<ReturnType<typeof calendar.calendar>>, id: string) => cal.lessons.find((l) => l.id === id) as Record<string, any>;
+
+  it('the Teachers department and the child\'s own supervisor read the note; the first lesson after the return is marked, and only it', async () => {
+    for (const who of [tsupId, tmgrId, s.otherAdminId]) {
+      const cal = await calendar.calendar(who, w);
+      expect(find(cal, paused).pause).toEqual({ id: expect.any(String), active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+      expect(find(cal, paused).returning).toBe(false);
+      expect(find(cal, returning).returning).toBe(true);
+      expect(find(cal, returning).pause).toBeNull();
+      expect(find(cal, later).returning).toBe(false);
+    }
+  });
+
+  it('the Operations Manager reads the pause note too; so does every other staff member (the calendar is open to all)', async () => {
+    const asManager = find(await calendar.calendar(s.managerId, w), paused);
+    expect(asManager.pause).toEqual({ id: expect.any(String), active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+    const other = find(await calendar.calendar(s.ownerId, w), paused);
+    expect(other.anonymous).toBeUndefined();
+    expect(other.pause).toMatchObject({ active: true, returnOn: '2026-09-21', note: 'family travelling, back after the holiday' });
+  });
+
+  it('a payment hold is not a pause: no pause, no note', async () => {
+    const held = await lessonAt(s.learnerId, '2026-09-22 17:00', 60);
+    await g.prisma.$transaction([
+      g.prisma.$executeRawUnsafe(`set local session_replication_role = replica`),
+      g.prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'suspended', outcome_by_kind = 'system', outcome_by = null, outcome_at = starts_at - interval '1 day', outcome_note = 'subscription' where id = $1::uuid`, held),
+    ]);
+    const l = find(await calendar.calendar(tsupId, w), held);
+    expect(l.suspendedFor).toBe('payment');
+    expect(l.pause).toBeNull();
+  });
+});
+
+describe('find a free teacher: one start time on every chosen day, for the next four weeks', () => {
+  // Monday and Thursday at 15:00 for 30 minutes (Cairo). Dates come from the answer itself, never from today + N.
+  const q = { weekdays: '1,4', start: '15:00', minutes: '30' };
+  const find = (who: string, over: Record<string, string> = {}) => calendar.findFree(who, { ...q, ...over });
+  const mine = (r: Awaited<ReturnType<typeof find>>, id: string) => r.teachers.find((t) => t.id === id);
+
+  beforeEach(async () => {
+    await fullShift(s.teacherId, '2026-09-01'); // 12:00-19:00 Saturday to Thursday
+  });
+
+  it('a teacher whose shift holds the time and who has nothing there is free on all eight occurrences', async () => {
+    const r = await find(tsupId);
+    expect(r.weeks).toBe(4);
+    expect(r.occurrences['1']).toHaveLength(4);
+    expect(r.occurrences['4']).toHaveLength(4);
+    const t = mine(r, s.teacherId)!;
+    expect(t).toMatchObject({ freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [] });
+  });
+
+  it('a lesson overlapping the slot on one Monday makes Monday not free; the teacher is then free on Thursday only', async () => {
+    const mondays = (await find(tsupId)).occurrences['1'];
+    await lessonAt(learnerN, `${mondays[2]} 15:15`, 30); // 15:15-15:45 overlaps 15:00-15:30
+    const t = mine(await find(tsupId), s.teacherId)!;
+    expect(t.freeAll).toBe(false);
+    expect(t.freeWeekdays).toEqual([4]);
+    expect(t.busyDates).toEqual([mondays[2]]);
+  });
+
+  it('a lesson that ends exactly where the slot starts does not block it', async () => {
+    const mondays = (await find(tsupId)).occurrences['1'];
+    await lessonAt(learnerN, `${mondays[0]} 14:30`, 30); // 14:30-15:00
+    expect(mine(await find(tsupId), s.teacherId)!.freeAll).toBe(true);
+  });
+
+  it('a day off on one Thursday does not make the teacher busy; it is only noted. A paused lesson in the slot still does', async () => {
+    const r = await find(tsupId);
+    await scheduling.addDayOff(tmgrId, s.teacherId, { date: r.occurrences['4'][1], reason: 'leave' });
+    let t = mine(await find(tsupId), s.teacherId)!;
+    // Leave is a marker, never a block (owner, 2026-12-15): still free on all eight, with the leave date said beside them.
+    expect(t).toMatchObject({ freeAll: true, freeCount: 8, total: 8, freeWeekdays: [1, 4], busyDates: [], leaveDates: [r.occurrences['4'][1]] });
+    await pause(await lessonAt(learnerN, `${r.occurrences['1'][3]} 15:00`, 30)); // a pause still holds the slot
+    t = mine(await find(tsupId), s.teacherId)!;
+    expect(t.freeAll).toBe(false);
+    expect(t.freeWeekdays).toEqual([4]);
+    expect(t.freeCount).toBe(7);
+    expect(t.busyDates).toEqual([r.occurrences['1'][3]]);
+    expect(t.leaveDates).toEqual([r.occurrences['4'][1]]);
+  });
+
+  it('a lesson already booked on a leave day still makes that time busy: only the leave stopped counting', async () => {
+    const r = await find(tsupId);
+    await scheduling.addDayOff(tmgrId, s.teacherId, { date: r.occurrences['1'][2], reason: 'leave' });
+    await lessonAt(learnerN, `${r.occurrences['1'][2]} 15:15`, 30);
+    const t = mine(await find(tsupId), s.teacherId)!;
+    expect(t.busyDates).toEqual([r.occurrences['1'][2]]);
+    expect(t.leaveDates).toEqual([r.occurrences['1'][2]]);
+  });
+
+  it('a start time outside the shift finds nobody on a shift; an hourly teacher is free only inside the hours they gave', async () => {
+    expect((await find(tsupId, { start: '10:00' })).teachers.find((t) => t.id === s.teacherId)).toBeUndefined();
+    // newTeacher gives Monday 14:00-18:00 only (hourly, no shift pattern).
+    await recordHours(g.prisma, s.newTeacherId, tmgrId, TZ, [{ weekday: 1, start: 840, end: 1080 }]);
+    const t = mine(await find(tsupId), s.newTeacherId)!;
+    expect(t.freeWeekdays).toEqual([1]);
+    expect(t.freeAll).toBe(false);
+    expect(t.freeCount).toBe(4);
+    // Listed after the teacher who is free on every day.
+    const r = await find(tsupId);
+    expect(r.teachers.map((x) => x.id)).toEqual([s.teacherId, s.newTeacherId]);
+  });
+
+  it('a Friday (nobody works) finds nobody; a longer lesson that runs past the shift finds nobody', async () => {
+    expect((await find(tsupId, { weekdays: '5' })).teachers).toEqual([]);
+    expect((await find(tsupId, { start: '18:45', minutes: '30' })).teachers.find((t) => t.id === s.teacherId)).toBeUndefined();
+    expect(mine(await find(tsupId, { start: '18:30', minutes: '30' }), s.teacherId)!.freeAll).toBe(true);
+  });
+
+  it('refuses a malformed search; a supervisor of another team may search, a teacher may not', async () => {
+    expect(await code(find(tsupId, { weekdays: '' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { weekdays: '8' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { start: '3pm' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { minutes: '5' }))).toBe(CommErrorCode.VALIDATION);
+    expect(await code(find(tsupId, { weeks: '9' }))).toBe(CommErrorCode.VALIDATION);
+    expect(mine(await find(s.otherAdminId), s.teacherId)).toBeDefined();
+    expect(await code(find(s.teacherId))).toBe(CommErrorCode.LESSON_DENIED);
   });
 });

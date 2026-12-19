@@ -67,6 +67,8 @@ model Staff {
 }
 
 model Family {
+  /// PD-73: set when the family was deleted completely but records about a teacher still hang on it (an empty shell).
+  purgedAt               DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId         String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id                     String    @id @default(uuid()) @db.Uuid
@@ -105,6 +107,8 @@ model Family {
 }
 
 model Contact {
+  /// PD-73: an empty shell kept for records about a teacher after the parent was deleted completely.
+  purgedAt          DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId    String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id                String   @id @default(uuid()) @db.Uuid
@@ -136,6 +140,8 @@ model Contact {
 }
 
 model Learner {
+  /// PD-73: an empty shell kept for records about a teacher or a lesson after the family was deleted completely.
+  purgedAt        DateTime? @map("purged_at") @db.Timestamptz
   /// PRD 2.3 -- organization_id on every root entity. SQL owns the DDL.
   organizationId  String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   id              String    @id @default(uuid()) @db.Uuid
@@ -225,6 +231,10 @@ model Conversation {
   learner        Learner? @relation(fields: [learnerId], references: [id])
   title          String?
 
+  /// A group's own photo (20261212120000): avatars/conversation/<this id>/<uuid>, set by supervision or a teacher. NULL: the
+  /// group shows its one child's photo, if it has exactly one. SQL owns the format CHECK.
+  avatarObjectKey String? @map("avatar_object_key")
+
   /// Canonical id of a 1:1 channel; makes a duplicate direct conversation impossible.
   directKey String? @unique @map("direct_key")
 
@@ -276,6 +286,8 @@ model ConversationMember {
   actorId        String       @map("actor_id") @db.Uuid
   memberRole     String       @map("member_role")
   isSilent       Boolean      @default(false) @map("is_silent")
+  /// Staff groups: may rename the group and add or remove members.
+  isGroupAdmin   Boolean      @default(false) @map("is_group_admin")
   addedBy        String?      @map("added_by") @db.Uuid
   joinedAt       DateTime     @default(now()) @map("joined_at") @db.Timestamptz
   leftAt         DateTime?    @map("left_at") @db.Timestamptz
@@ -302,6 +314,8 @@ model Message {
   visibility String
   moderation String  @default("published")
   origin     String  @default("user")
+  /// PD-80: the contact-shield hold this message is part of (SQL owns chat.shield_hold).
+  shieldHoldId String? @map("shield_hold_id") @db.Uuid
 
   seq BigInt?
 
@@ -838,6 +852,38 @@ model ScheduledCall {
 
   @@index([conversationId, startsAt])
   @@map("scheduled_call")
+  @@schema("chat")
+}
+
+/// PD-81: a message held to be sent later by its author (staff or teacher). DDL: supabase/migrations/20261220100000_chat_scheduled_message.sql.
+model ScheduledMessage {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  conversationId    String    @map("conversation_id") @db.Uuid
+  authorId          String    @map("author_id") @db.Uuid
+  authorKind        String    @map("author_kind")
+  type              String    @default("text")
+  body              String?
+  visibility        String    @default("customer")
+  speakAs           String?   @map("speak_as")
+  replyToMessageId  String?   @map("reply_to_message_id") @db.Uuid
+  attachments       Json      @default("[]")
+  mentions          Json?
+  sendAt            DateTime  @map("send_at") @db.Timestamptz
+  respectQuietHours Boolean   @default(false) @map("respect_quiet_hours")
+  dueAt             DateTime  @map("due_at") @db.Timestamptz
+  status            String    @default("pending")
+  attempts          Int       @default(0)
+  claimedAt         DateTime? @map("claimed_at") @db.Timestamptz
+  failureCode       String?   @map("failure_code")
+  sentMessageId     String?   @unique @map("sent_message_id") @db.Uuid
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([conversationId, authorId, dueAt])
+  @@map("scheduled_message")
   @@schema("chat")
 }
 
@@ -1480,14 +1526,21 @@ model Lesson {
   /// PD-31: the lesson that replaced this one, when it was moved.
   movedToLesson        Lesson?        @relation("LessonMove")
   remindersScheduledAt DateTime?      @map("reminders_scheduled_at") @db.Timestamptz
+  /// PD-79: how many package lessons this lesson is (2 once merged with the next). Written only with a lesson_length_change.
+  weight               Int            @default(1) @db.SmallInt
+  /// PD-79: the length in minutes before an extension; null when never extended.
+  originalMinutes      Int?           @map("original_minutes")
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   report       LessonReport?
   rulings      LessonRuling[]
+  apologyRequests ApologyRequest[]
   trialOutcome TrialOutcome?
   corrections  LessonCorrection[]
   countDecisions LessonCountDecision[]
+  lengthChanges  LessonLengthChange[] @relation("LengthChangeLesson")
+  mergedInto     LessonLengthChange[] @relation("LengthChangeMerged")
 
   @@map("lesson")
   @@schema("chat")
@@ -1585,6 +1638,52 @@ model LessonCountDecision {
   @@schema("chat")
 }
 
+/// PD-79: a supervisor's merge or extension of one lesson. SQL owns the DDL and the guard; undone once.
+model LessonLengthChange {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  batchId            String    @map("batch_id") @db.Uuid
+  lessonId           String    @map("lesson_id") @db.Uuid
+  lesson             Lesson    @relation("LengthChangeLesson", fields: [lessonId], references: [id])
+  kind               String
+  scope              String?
+  mergedLessonId     String?   @map("merged_lesson_id") @db.Uuid
+  mergedLesson       Lesson?   @relation("LengthChangeMerged", fields: [mergedLessonId], references: [id])
+  oldEndsAt          DateTime  @map("old_ends_at") @db.Timestamptz
+  newEndsAt          DateTime  @map("new_ends_at") @db.Timestamptz
+  oldWeight          Int       @map("old_weight") @db.SmallInt
+  newWeight          Int       @map("new_weight") @db.SmallInt
+  oldOriginalMinutes Int?      @map("old_original_minutes")
+  reason             String?
+  changedBy          String    @map("changed_by") @db.Uuid
+  changedAt          DateTime  @default(now()) @map("changed_at") @db.Timestamptz
+  undoneBy           String?   @map("undone_by") @db.Uuid
+  undoneAt           DateTime? @map("undone_at") @db.Timestamptz
+  txid               BigInt    @default(dbgenerated("txid_current()"))
+  undoTxid           BigInt?   @map("undo_txid")
+
+  @@map("lesson_length_change")
+  @@schema("chat")
+}
+
+/// PD-79: "all remaining lessons" of a package keep their new length for the lessons the weekly job creates later.
+model LessonLengthRule {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  batchId        String    @unique @map("batch_id") @db.Uuid
+  learnerId      String    @map("learner_id") @db.Uuid
+  minutes        Int
+  lessonsLeft    Int       @map("lessons_left")
+  fromStartsAt   DateTime  @map("from_starts_at") @db.Timestamptz
+  changedBy      String    @map("changed_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+  endedReason    String?   @map("ended_reason")
+
+  @@map("lesson_length_rule")
+  @@schema("chat")
+}
+
 /// PD-63 stage 2: the fixed reasons (absence side student/teacher, counting side supervisor). Retired, never deleted.
 model LessonReason {
   id           String   @id @default(uuid()) @db.Uuid
@@ -1658,6 +1757,30 @@ model LessonRuling {
 
   @@unique([lessonId, kind])
   @@map("lesson_ruling")
+  @@schema("chat")
+}
+
+/// PD-70: a parent's or a teacher's apology is a request supervision performs; pending changes nothing.
+model ApologyRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  lessonId         String    @map("lesson_id") @db.Uuid
+  lesson           Lesson    @relation(fields: [lessonId], references: [id])
+  side             String
+  requestedByKind  String    @map("requested_by_kind")
+  requestedBy      String    @map("requested_by") @db.Uuid
+  requestedAt      DateTime  @default(now()) @map("requested_at") @db.Timestamptz
+  reasonCode       String?   @map("reason_code")
+  reasonNote       String?   @map("reason_note")
+  status           String    @default("pending")
+  warnedUsed       Int?      @map("warned_used")
+  warnedAllowance  Int?      @map("warned_allowance")
+  warnedWillCount  Boolean?  @map("warned_will_count")
+  decidedBy        String?   @map("decided_by") @db.Uuid
+  decidedAt        DateTime? @map("decided_at") @db.Timestamptz
+  decisionNote     String?   @map("decision_note")
+
+  @@map("apology_request")
   @@schema("chat")
 }
 
@@ -1837,6 +1960,8 @@ model LearnerSuspension {
 
 /// PD-10/PD-11: one entry on a teacher's supervision timeline. Append-only.
 model TeacherSupervisionEntry {
+  /// PD-73: the staff member who wrote this was deleted completely; created_by is gone, the author shows as a deleted account.
+  authorErased      Boolean   @default(false) @map("author_erased")
   id                String    @id @default(uuid()) @db.Uuid
   organizationId    String    @map("organization_id") @db.Uuid
   teacherId         String    @map("teacher_id") @db.Uuid
@@ -3446,5 +3571,103 @@ model ActorBlockManagerNotice {
   @@index([caseReportId])
   @@index([managerStaffId, notifiedAt])
   @@map("actor_block_manager_notice")
+  @@schema("chat")
+}
+
+/// PD-72: one staff announcement. Delivery counts are derived from chat.notification_item (refs.campaignId) and
+/// chat.notification (item_id), never stored. SQL owns the DDL (20261214120000).
+model AnnouncementCampaign {
+  organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  audience       Json
+  message        Json
+  linkKind       String    @default("none") @map("link_kind")
+  idempotencyKey String    @map("idempotency_key")
+  status         String    @default("sending")
+  targeted       Int       @default(0)
+  families       Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz
+  /// Phase 4 (20261214140000): 'now' | 'at' | 'local'; status also 'scheduled' | 'cancelled' | 'skipped'.
+  scheduleMode     String    @default("now") @map("schedule_mode")
+  sendAt           DateTime? @map("send_at") @db.Timestamptz
+  localDate        DateTime? @map("local_date") @db.Date
+  localTime        String?   @map("local_time")
+  acceptQuietShift Boolean   @default(false) @map("accept_quiet_shift")
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  firedAt          DateTime? @map("fired_at") @db.Timestamptz
+  cancelledAt      DateTime? @map("cancelled_at") @db.Timestamptz
+  cancelledBy      String?   @map("cancelled_by") @db.Uuid
+
+  @@unique([organizationId, idempotencyKey], map: "announcement_campaign_key_per_org")
+  @@map("announcement_campaign")
+  @@schema("chat")
+}
+
+/// PD-72 phase 2: a saved audience filter (never a recipient list or a count). SQL owns the DDL (20261214130000).
+model AnnouncementSegment {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  /// 'org' (super admin, shared with the super admins) | 'own' (a supervisor, private).
+  scope          String
+  name           String
+  audience       Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("announcement_segment")
+  @@schema("chat")
+}
+
+/// PD-72 phase 2: a saved announcement text (announcement category only; never a recipient). SQL owns the DDL (20261214130000).
+model AnnouncementTemplate {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  scope          String
+  name           String
+  message        Json
+  linkKind       String   @default("none") @map("link_kind")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("announcement_template")
+  @@schema("chat")
+}
+
+/// PD-74: a person's birthday (day + month, year optional), the day they joined and their own off switch. One foreign key
+/// per kind, exactly one set. SQL owns the DDL (20261215100000). A student's birth date stays in LearnerEnrollment.
+model PersonOccasion {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  staffId        String?  @unique @map("staff_id") @db.Uuid
+  teacherId      String?  @unique @map("teacher_id") @db.Uuid
+  contactId      String?  @unique @map("contact_id") @db.Uuid
+  learnerId      String?  @unique @map("learner_id") @db.Uuid
+  birthMonth     Int?     @map("birth_month") @db.SmallInt
+  birthDay       Int?     @map("birth_day") @db.SmallInt
+  birthYear      Int?     @map("birth_year") @db.SmallInt
+  joinedOn       DateTime? @map("joined_on") @db.Date
+  /// backfill | admin
+  joinedSource   String   @default("admin") @map("joined_source")
+  optedOut       Boolean  @default(false) @map("opted_out")
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("person_occasion")
+  @@schema("chat")
+}
+
+/// PD-74: a family's off switch for birthday and anniversary greetings (its parents and its children). SQL owns the DDL.
+model FamilyOccasionSetting {
+  organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  familyId       String   @id @map("family_id") @db.Uuid
+  optedOut       Boolean  @default(false) @map("opted_out")
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("family_occasion_setting")
   @@schema("chat")
 }

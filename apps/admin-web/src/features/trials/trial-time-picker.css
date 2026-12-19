@@ -1,0 +1,8 @@
+/* The trial desk's time picker (TrialTimePicker.tsx). Tokens only; the chips are the shared slot-picker's. */
+.ttp-other { display: flex; align-items: center; gap: var(--space-2); }
+.ttp-note { margin: 0; font-size: var(--fs-sm); }
+.ttp-busy { display: grid; gap: var(--space-1); }
+.ttp-busy__list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.ttp-busy__list li { padding: 2px var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-hover); }
+.sp-chip.ttp-closed { opacity: 0.6; }
+.ttp-exact { display: grid; gap: var(--space-1); max-inline-size: 14rem; }

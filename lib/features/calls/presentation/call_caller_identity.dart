@@ -1,16 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../conversations/application/conversations_controller.dart';
 import '../application/call_controller.dart';
 
 /// The wire role keys a parent is told about (the server's `Actor.staffRole`, or "teacher"). Anything else is not
 /// named: an unknown role shows no label rather than an internal key.
 String? callRoleLabel(L10n l10n, String? role) => switch (role) {
-  'admin' => l10n.callRoleSupervisor,
+  'admin' || 'coverage' => l10n.callRoleSupervisor,
   'manager' => l10n.callRoleManager,
   'teacher' => l10n.callRoleTeacher,
   _ => null,
@@ -18,13 +20,16 @@ String? callRoleLabel(L10n l10n, String? role) => switch (role) {
 
 /// Who is calling, on the incoming-call screen.
 ///
-/// TWO LAYOUTS, chosen by what the SERVER said, never by a name:
+/// ONE LAYOUT for every incoming call, on both phones, whether the app was open, in the background or closed (owner,
+/// 2026-12-12): the academy's circular logo, "Jawwid Academy", and under it a pill with the caller's initial, her name
+/// and her role once the server has told the app who is calling. Never a "?" avatar: a call that arrives before its
+/// identity (a cold start from the notification) still shows the logo and the academy's name.
 ///
-///  * the official academy account -- the academy's circular logo, "Jawwid Academy" with the verified check beside it,
-///    and under it a pill with the caller's initial, her name and her role;
-///  * anybody else (staff, a substitute, a teacher) -- her own avatar, her own name and her own role. No check. A
-///    substitute is shown as herself because her voice is audible: the PD-61 message mask does not apply to a call.
-class CallCallerIdentity extends StatelessWidget {
+/// The verified check is the SERVER's word, never the layout's: it is drawn only for the official academy account
+/// (`peerOfficialAcademy`, or `peerVerified` for any staff member or teacher of the verified organization). A caller who is
+/// neither appears as herself in the pill -- her voice is audible, so the PD-61 message mask does not apply to a call --
+/// under the academy's name, without the check.
+class CallCallerIdentity extends ConsumerWidget {
   const CallCallerIdentity({super.key, required this.state});
 
   final CallUiState state;
@@ -32,35 +37,10 @@ class CallCallerIdentity extends StatelessWidget {
   static const double _avatar = 128;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final name = state.peerLabel ?? '';
     final role = callRoleLabel(l10n, state.peerRole);
-
-    if (!state.peerOfficialAcademy) {
-      return Column(
-        children: [
-          JawwidAvatar(displayName: name, size: _avatar),
-          const SizedBox(height: Spacing.spacing6),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: CallPalette.foreground,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (role != null) ...[
-            const SizedBox(height: Spacing.spacing2),
-            Text(
-              role,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: CallPalette.muted),
-            ),
-          ],
-        ],
-      );
-    }
 
     return Column(
       children: [
@@ -90,8 +70,11 @@ class CallCallerIdentity extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: Spacing.spacing2),
-                const OfficialAcademyCheck(),
+                // The check is the server's word, never the layout's: only the official academy account carries it.
+                if (state.peerOfficialAcademy || state.peerVerified) ...[
+                  const SizedBox(width: Spacing.spacing2),
+                  const OfficialAcademyCheck(),
+                ],
               ],
             ),
           ),
@@ -100,7 +83,7 @@ class CallCallerIdentity extends StatelessWidget {
           const SizedBox(height: Spacing.spacing3),
           CallerPill(name: name, role: role),
         ],
-        if (state.isGroup) ...[
+        if (ref.watch(callWordingIsGroupProvider((conversationId: state.conversationId, serverIsGroup: state.isGroup)))) ...[
           const SizedBox(height: Spacing.spacing2),
           Text(l10n.callGroup, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: CallPalette.muted)),
         ],

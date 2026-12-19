@@ -33,19 +33,18 @@ class HttpLessonRepository implements LessonRepository {
       // A ticket this build does not know, or a malformed row, is not offered: a
       // lesson ticket needs its lesson, a child ticket its child.
       if (kind == null) continue;
-      if (kind == LessonTicketKind.changeLessonTime ? learnerId.isEmpty : (lessonId == null || startsAt == null)) {
-        continue;
-      }
+      if (lessonId == null || startsAt == null) continue;
       tickets.add(LessonTicket(
         kind: kind,
         lessonId: lessonId,
-        startsAt: startsAt == null ? null : AppClock.view(startsAt),
+        startsAt: AppClock.view(startsAt),
         endsAt: endsAt == null ? null : AppClock.view(endsAt),
         learnerId: learnerId,
         learnerName: learner['name'] as String? ?? '',
         suggestedLessonNumber: (row['suggestedLessonNumber'] as num?)?.toInt(),
         suggestedLessonTotal: (row['suggestedLessonTotal'] as num?)?.toInt(),
-        apologyOutlook: ApologyOutlook.parse(row['apologyOutlook']),
+        lengthLabelAr: row['lengthMarker'] is Map ? (row['lengthMarker'] as Map)['labelAr'] as String? : null,
+        lengthLabelEn: row['lengthMarker'] is Map ? (row['lengthMarker'] as Map)['labelEn'] as String? : null,
       ));
     }
     return tickets;
@@ -109,6 +108,20 @@ class HttpLessonRepository implements LessonRepository {
       apologyOrdinal: position is Map && position['ordinal'] is num ? (position['ordinal'] as num).toInt() : null,
       apologyAllowance: position is Map && position['allowance'] is num ? (position['allowance'] as num).toInt() : null,
     );
+  }
+
+  @override
+  Future<ApologyRequestView?> apologyRequest(String lessonId) async {
+    final d = (await _client.get<Map<String, Object?>>('/lessons/$lessonId')).data ?? const {};
+    return ApologyRequestView.parse(d['apologyRequest']);
+  }
+
+  @override
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note}) async {
+    await _client.post<Object?>('/apology-requests/$requestId/decide', data: {
+      'decision': approve ? 'approved' : 'rejected',
+      'note': ?note,
+    });
   }
 
   @override
@@ -190,20 +203,6 @@ class HttpLessonRepository implements LessonRepository {
   }
 
   @override
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category}) async {
-    final path = switch (kind) {
-      LessonTicketKind.apology => 'apology',
-      LessonTicketKind.teacherApology => 'teacher-apology',
-      LessonTicketKind.lateApology => 'late-apology',
-      _ => throw ArgumentError.value(kind, 'kind', 'not an apology'),
-    };
-    await _client.post<Object?>('/lessons/$lessonId/$path', data: {
-      'reason': ?reason,
-      'reasonCategory': ?category,
-    });
-  }
-
-  @override
   Future<MakeupOffer> makeupSlots(String lessonId) async {
     final data = (await _client.get<Map<String, Object?>>('/lessons/$lessonId/makeup-slots')).data ?? const {};
     return MakeupOffer(
@@ -227,27 +226,7 @@ class HttpLessonRepository implements LessonRepository {
         )
       : null;
 
-  @override
-  Future<MoveOffer> moveSlots(String lessonId) async {
-    final d = (await _client.get<Map<String, Object?>>('/lessons/$lessonId/move-slots')).data ?? const {};
-    return MoveOffer(
-      lessonId: d['lessonId'] as String? ?? lessonId,
-      startsAt: AppClock.parse(d['startsAt']) ?? AppClock.now(),
-      durationMinutes: (d['durationMinutes'] as num?)?.toInt() ?? 0,
-      timezone: d['timezone'] as String?,
-      slots: _instants(d['slots']),
-      locked: d['locked'] as String?,
-      refusal: d['refusal'] as String?,
-      familyMovesLeft: (d['familyMovesLeft'] as num?)?.toInt(),
-    );
-  }
-
   /// Sends the instant exactly as the server offered it (UTC), never a re-rendered local time.
-  @override
-  Future<void> moveLesson(String lessonId, DateTime startsAt) async {
-    await _client.post<Object?>('/lessons/$lessonId/move', data: {'startsAt': startsAt.toUtc().toIso8601String()});
-  }
-
   @override
   Future<ChildSchedule> childSchedule(String learnerId) async {
     final d = (await _client.get<Map<String, Object?>>('/learners/$learnerId/schedule')).data ?? const {};
@@ -273,36 +252,6 @@ class HttpLessonRepository implements LessonRepository {
   @override
   Future<void> bookMakeup(String lessonId, DateTime startsAt) async {
     await _client.post<Object?>('/lessons/$lessonId/makeup', data: {'startsAt': startsAt.toUtc().toIso8601String()});
-  }
-
-  @override
-  Future<ScheduleOptions> scheduleOptions(String learnerId) async {
-    final data = (await _client.get<Map<String, Object?>>('/learners/$learnerId/schedule-options')).data ?? const {};
-    return ScheduleOptions(
-      timezone: data['timezone'] as String?,
-      durationMinutes: (data['durationMinutes'] as num?)?.toInt() ?? 0,
-      locked: data['locked'] as String?,
-      current: [for (final s in (data['current'] as List?) ?? const []) ?_weeklySlot(s)],
-      options: [
-        for (final raw in (data['options'] as List?) ?? const [])
-          if (raw is Map && raw['weekday'] is num && raw['start'] is String && AppClock.parse(raw['nextStartsAt']) != null)
-            WeeklyOption(
-              weekday: (raw['weekday'] as num).toInt(),
-              start: raw['start'] as String,
-              nextStartsAt: AppClock.parse(raw['nextStartsAt'])!,
-              except: _instants(raw['except']),
-            ),
-      ],
-    );
-  }
-
-  @override
-  Future<void> requestScheduleChange(String learnerId, List<WeeklyKey> slots, {String? effectiveFrom, String? note}) async {
-    await _client.post<Object?>('/learners/$learnerId/schedule-change-requests', data: {
-      'slots': [for (final s in slots) {'weekday': s.weekday, 'start': s.start}],
-      'effectiveFrom': ?effectiveFrom,
-      'note': ?note,
-    });
   }
 
   @override
@@ -364,7 +313,8 @@ class HttpLessonRepository implements LessonRepository {
             learnerName: learner['name'] as String? ?? '',
             suggestedLessonNumber: kind == LessonTicketKind.report ? (d['suggestedLessonNumber'] as num?)?.toInt() : null,
             suggestedLessonTotal: kind == LessonTicketKind.report ? (d['suggestedLessonTotal'] as num?)?.toInt() : null,
-            apologyOutlook: kind == LessonTicketKind.apology || kind == LessonTicketKind.lateApology ? ApologyOutlook.parse(d['apologyOutlook']) : null,
+            lengthLabelAr: d['lengthMarker'] is Map ? (d['lengthMarker'] as Map)['labelAr'] as String? : null,
+            lengthLabelEn: d['lengthMarker'] is Map ? (d['lengthMarker'] as Map)['labelEn'] as String? : null,
           ),
     ];
   }

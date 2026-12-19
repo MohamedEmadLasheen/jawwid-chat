@@ -29,13 +29,26 @@ export class PaymentsController {
     return this.payments.createRequest(actorId, id, body ?? {});
   }
 
+  /** ?from=YYYY-MM-DD&lessons=N: the date the Nth lesson falls on (see period-end.ts). Reads only. */
+  @Requires('billing.record')
+  @Get('families/:id/learners/:learnerId/period-end')
+  periodEnd(
+    @ActorId() actorId: string,
+    @Param('id') id: string,
+    @Param('learnerId') learnerId: string,
+    @Query('from') from?: string,
+    @Query('lessons') lessons?: string,
+  ) {
+    return this.payments.suggestPeriodEnd(actorId, id, learnerId, from, lessons);
+  }
+
   @Requires('billing.record')
   @Post('payment-requests/:id/cancel')
   cancelRequest(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.payments.cancelRequest(actorId, id, body ?? {});
   }
 
-  /** { method: cash | bank_transfer, amountMinor, paidOn, requestId? | instalmentId?, learnerId?, reference? } */
+  /** { method: bank_transfer, amountMinor, paidOn, requestId? | instalmentId?, learnerId?, reference? } */
   @Requires('billing.record')
   @Post('families/:id/payments')
   recordManual(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

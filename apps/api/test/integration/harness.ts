@@ -21,6 +21,8 @@ import { NotificationInboxService } from '@communication/notifications/notificat
 import { LoggingPushProvider } from '@communication/notifications/push.provider';
 import { CallService } from '@communication/calls/call.service';
 import { StoryService } from '@communication/stories/story.service';
+import { TeacherPayTypesReader } from '../../src/teacher-file/teacher-pay-types.reader';
+import { AnnouncementService } from '@communication/announcements/announcement.service';
 import { TeacherProfileService } from '@communication/teacher-profile/teacher-profile.service';
 import { StoryAudienceResolver } from '@communication/stories/story-audience.resolver';
 import { StorySweeper } from '@communication/stories/story-sweeper.service';
@@ -28,6 +30,7 @@ import { OutboxWorker } from '@communication/outbox/outbox.worker';
 import { LiveKitTokenIssuer } from '@communication/calls/media-token';
 import { PrismaRelationshipService } from '@platform/relationship.service';
 import { SqlStaffScope } from '@platform/staff-scope';
+import { SqlStaffGroupFlag } from '@platform/staff-group-flag';
 import { ContentFilterService, type ContentFilterWordList } from '@platform/content-filter/content-filter.service';
 
 process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:55433/jawwid_chat_int';
@@ -61,7 +64,7 @@ export function buildGraph(
   const audit = new PrismaAuditService();
   // PD-8: the real SQL scope, against the same database -- the rule under test.
   const scope = new SqlStaffScope(prisma);
-  const authz = new AuthorizationService(coverage, scope);
+  const authz = new AuthorizationService(coverage, scope, undefined, new SqlStaffGroupFlag(prisma));
   const outbox = new OutboxService();
   const config = new AppConfigService(prisma);
   const storage = new SignedLocalObjectStorage();
@@ -110,7 +113,7 @@ export function buildGraph(
   // /stories/media would have recorded; a key Stories never issued (any other
   // prefix, or already granted to someone) is left to be refused.
   const createStory = stories.create.bind(stories);
-  stories.create = async (actorId, input) => {
+  stories.create = async (actorId, input, trusted) => {
     const key = input.mediaObjectKey;
     if (key && /^stories\/[^/]+$/.test(key)) {
       await prisma.$executeRaw`
@@ -118,9 +121,11 @@ export function buildGraph(
         SELECT ${key}, s.organization_id, s.id, ${input.mediaMime ?? 'image/png'}, 1 FROM chat.staff s WHERE s.id = ${actorId}::uuid
         ON CONFLICT (object_key) DO NOTHING`.catch(() => undefined);
     }
-    return createStory(actorId, input);
+    return createStory(actorId, input, trusted);
   };
   const storySweeper = new StorySweeper(prisma, config, outbox, storage);
+  // PD-72: the announcements service over the same pipeline, resolver and audit writer.
+  const announcements = new AnnouncementService(prisma, authz, storyAudience, pipeline, config, identity, audit, new TeacherPayTypesReader(prisma));
   const teacherProfiles = new TeacherProfileService(prisma, authz, identity, storage, audit, undefined, undefined, contentFilter);
 
   const outboxWorker = new OutboxWorker(prisma, notifications, silentRealtime as never, identity, pipeline);
@@ -128,7 +133,7 @@ export function buildGraph(
   return {
     prisma, coverage, scope, identity, authz, conversations, messages, approvals,
     attachments, notifications, reminders, templates, quietHours, calls, pipeline, inbox,
-    stories, storyAudience, storySweeper, storage, outboxWorker,
+    stories, storyAudience, storySweeper, storage, outboxWorker, announcements,
     teacherProfiles,
     relationships,
     // Exposed so a suite can drive the outbox itself: config for a worker it
@@ -139,6 +144,31 @@ export function buildGraph(
     // rather than against a stand-in that cannot roll back.
     audit,
   };
+}
+
+/**
+ * A super admin (the organization owner). Announcement / story broadcasts to teachers, to everyone and to class groups are
+ * the super admin's (owner 2026-12-14): the seeded Operations manager now reaches families only, so a suite that needs
+ * an organization-wide publisher uses this one.
+ */
+export async function seedSuperAdmin(prisma: PrismaService, name = 'sa_seed'): Promise<string> {
+  const id = randomUUID();
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`),
+    prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, $2, 'super_admin', true)`, id, name),
+  ]);
+  return id;
+}
+
+/**
+ * The manager of a department of the given kind ('sales' by default; 'teachers' when the Operations department is already
+ * the seed's). Managers of Sales (or any department other than Operations / Teachers) never send announcements.
+ */
+export async function seedManagerOf(prisma: PrismaService, kind: 'sales' | 'teachers' | 'operations' = 'sales', name = `manager_${kind}`): Promise<string> {
+  const id = randomUUID();
+  await prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, $2, 'manager', true)`, id, name);
+  await prisma.$executeRawUnsafe(`insert into chat.department (id, kind, display_name, manager_id) values (gen_random_uuid(), $1, $1, $2::uuid)`, kind, id);
+  return id;
 }
 
 export interface Scenario {

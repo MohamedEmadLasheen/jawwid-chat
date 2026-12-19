@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -19,6 +20,8 @@ import { useDay } from '@/features/devices/when'
 import { fill } from '@/features/profiles/RecordHead'
 import type { BackupLink, BackupStatus, Cover, Department, DepartmentKind, DepartmentMember, LearnerAssignment } from './api'
 import { CHILDREN_WAITING, DEPARTMENT_LABEL, departmentName, POSITION_LABEL, STATUS_LABEL, T, describeError, useCopy } from './copy'
+import { useOrganization, useStaffProfile } from '@/features/profile/hooks'
+import { summarize } from '@/features/profile/StaffTable'
 import { useCovers, useEndCover, useExtendCover, useLearners, useStructure } from './hooks'
 import type { BackupAction } from './hooks'
 import { AssignManagerDialog } from './AssignManagerDialog'
@@ -110,6 +113,7 @@ export function OrganizationPage() {
             )
           }
         />
+        <UnplacedBanner />
         <QueryBoundary isLoading={structure.isLoading} error={structure.error} onRetry={() => void structure.refetch()}>
           <div role="tabpanel" id={`org-panel-${shown}`} aria-labelledby={`org-tab-${shown}`} className="org-panel">
             {shown === 'children' && operations ? (
@@ -178,12 +182,12 @@ function ChildrenTab({ operations }: { operations: Department }) {
   const unplaced = (learners.data?.learners ?? []).filter((l) => !l.supervisor).length
   const day = useDay()
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     return (learners.data?.learners ?? []).filter((l) => {
       if (filter === 'unassigned' && l.supervisor) return false
       if (filter !== 'all' && filter !== 'unassigned' && l.supervisor?.id !== filter) return false
       if (!q) return true
-      return l.name.toLowerCase().includes(q) || l.family.displayName.toLowerCase().includes(q)
+      return matchesQuery(q, l.name, l.family.displayName)
     })
   }, [learners.data, query, filter])
 
@@ -753,5 +757,27 @@ function BackupRow({ link, canManage, onAct }: { link: BackupLink; canManage: bo
         />
       )}
     </li>
+  )
+}
+
+/**
+ * Staff nobody reports to yet, said where the structure is shaped: a count and
+ * a link to that list (Accounts > Staff accounts, by reporting manager, the
+ * "no manager" filter on). Only for whoever the server lets read the whole
+ * directory (the super admin); a manager sees no banner and nothing is asked.
+ */
+function UnplacedBanner() {
+  const tx = useCopy()
+  const { number } = useI18n()
+  const viewer = useStaffProfile('me').data?.viewer
+  const whole = viewer?.organizationOverview === true
+  const directory = useOrganization(whole).data?.directory
+  const n = directory ? summarize(directory).unplaced : 0
+  if (!whole || n === 0) return null
+  return (
+    <p className="notice org-unplaced" role="status">
+      <Badge tone="waiting">{tx(T.unplacedTag)}</Badge> {tx(T.unplacedBanner, { n: number(n) })}{' '}
+      <Link to="/accounts/staff?view=team&manager=none">{tx(T.unplacedOpen)}</Link>
+    </p>
   )
 }

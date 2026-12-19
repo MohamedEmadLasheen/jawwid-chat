@@ -51,13 +51,13 @@ describe('PARENT-003: the composer', () => {
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ body: 'a'.repeat(4000) }))
   })
 
-  it('past 4000: Send waits, Enter sends nothing, and it says why', () => {
+  it('past 4000: Send waits, Ctrl+Enter sends nothing, and it says why', () => {
     const { onSend, box, send } = open()
     fireEvent.change(box, { target: { value: 'a'.repeat(4001) } })
     expect(screen.getByText('4001 / 4000')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('A message can be at most 4000 characters. Shorten it or split it in two.')
     expect(send).toBeDisabled()
-    fireEvent.keyDown(box, { key: 'Enter' })
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true })
     expect(onSend).not.toHaveBeenCalled()
   })
 })

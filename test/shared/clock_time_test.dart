@@ -15,14 +15,14 @@ import 'package:jawwid_chat/shared/utils/clock_time.dart';
 void main() {
   setUpAll(() async => initializeDateFormatting());
 
-  Future<String> clock(WidgetTester tester, String language, TimeOfDay time, {bool h24 = false}) async {
+  Future<String> clock(WidgetTester tester, String language, TimeOfDay time) async {
     late String out;
     await tester.pumpWidget(
       Localizations(
         locale: Locale(language),
         delegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
         child: Builder(builder: (context) {
-          out = formatClockTime(context, time, alwaysUse24HourFormat: h24);
+          out = formatClockTime(context, time);
           return const SizedBox.shrink();
         }),
       ),
@@ -49,21 +49,22 @@ void main() {
 
   testWidgets('Arabic writes a time in the digits of its dates: 0-9 (DD-09)', (tester) async {
     expect(await clock(tester, 'ar', four), '4:00 م');
-    expect(await clock(tester, 'ar', const TimeOfDay(hour: 14, minute: 26), h24: true), '14:26');
+    expect(await clock(tester, 'ar', const TimeOfDay(hour: 14, minute: 26)), '2:26 م');
     // The same digits as the chat timestamp and the date on the same card.
-    expect(await clock(tester, 'ar', const TimeOfDay(hour: 14, minute: 26), h24: true),
-        DateFormat.Hm('ar').format(DateTime(2026, 10, 27, 14, 26)));
+    expect(await clock(tester, 'ar', const TimeOfDay(hour: 14, minute: 26)),
+        DateFormat.jm('ar').format(DateTime(2026, 10, 27, 14, 26)).replaceAll('\u202F', ' '));
   });
 
   testWidgets('English is unchanged: the 12-hour clock with Latin digits', (tester) async {
     expect(await clock(tester, 'en', four), '4:00 PM');
-    expect(await clock(tester, 'en', four, h24: true), '16:00');
+    expect(await clock(tester, 'en', const TimeOfDay(hour: 0, minute: 5)), '12:05 AM');
+    expect(await clock(tester, 'en', const TimeOfDay(hour: 12, minute: 0)), '12:00 PM');
   });
 
   test('no screen formats a time through MaterialLocalizations (it writes Latin digits in Arabic)', () {
     final offenders = <String>[];
     for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith('.dart')) continue;
+      if (!file.path.endsWith('.dart') || file.path.startsWith('lib/l10n/') || file.path == 'lib/shared/utils/clock_time.dart') continue;
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
@@ -90,19 +91,19 @@ void main() {
     expect(await inLocale(tester, 'en', (c) => formatWallClock(c, 'soon')), 'soon');
   });
 
-  test('no lesson or schedule screen writes a 24-hour time', () {
+  test('no screen of the app writes a 24-hour time (owner, 2026-12-12)', () {
     final offenders = <String>[];
-    for (final file in Directory('lib/features/lessons').listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith('.dart')) continue;
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart') || file.path.startsWith('lib/l10n/') || file.path == 'lib/shared/utils/clock_time.dart') continue;
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         if (line.trimLeft().startsWith('//')) continue;
-        if (line.contains('alwaysUse24HourFormat: true') || line.contains('DateFormat.Hm(') || line.contains('DateFormat.H(')) {
+        if (line.contains('alwaysUse24HourFormat: true') || line.contains('DateFormat.Hm(') || line.contains('DateFormat.H(') || line.contains('showTimePicker(')) {
           offenders.add('${file.path}:${i + 1}');
         }
       }
     }
-    expect(offenders, isEmpty, reason: 'the Schedule is 12-hour (formatClockTime / formatClockHour):\n${offenders.join('\n')}');
+    expect(offenders, isEmpty, reason: 'every time is 12-hour (formatClockTime / formatClockHour / showTime12):\n${offenders.join('\n')}');
   });
 }

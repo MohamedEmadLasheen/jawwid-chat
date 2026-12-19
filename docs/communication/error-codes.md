@@ -97,6 +97,32 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.STORY_CTA_INVALID` | 400 | The button is malformed: an unknown kind, a link that is not https, a WhatsApp number that is not international, or a label over 40 characters. |
 | `COMM.STORY_NO_CTA` | 409 | The story has no button to tap (or replies are not available for it). |
 | `COMM.STORY_AUDIENCE_DATA_DENIED` | 403 | Family country / plan data is for the super admin and managers. Never retry. |
+| `COMM.ANNOUNCEMENT_FORBIDDEN` | 403 | PD-72: only the super admin, the Operations or Teachers department manager, or a supervisor (a staff member with at least one learner in `chat.learner_supervision`) sends an announcement; reads are the super admin's, a department manager's (his own sends and his department's) and a supervisor's (her own). Never retry. |
+| `COMM.ANNOUNCEMENT_AUDIENCE_INVALID` | 400 | The announcement audience filter is malformed (the Stories segment rules: unknown field, bad plan/children/country, narrowing for anyone but families). |
+| `COMM.ANNOUNCEMENT_AUDIENCE_EMPTY` | 400 | The audience reaches nobody; nothing was created or sent. |
+| `COMM.ANNOUNCEMENT_MESSAGE_INVALID` | 400 | A title or body is missing in Arabic or English, over 80 / 300 characters, or the link kind is unknown (a link is a typed kind, never a URL); also a malformed list cursor. |
+| `COMM.ANNOUNCEMENT_KEY_INVALID` | 400 | `idempotencyKey` must be 8 to 128 characters of letters, digits, `. _ : -`. |
+| `COMM.ANNOUNCEMENT_NOT_FOUND` | 404 | No such announcement in your organization or outside your read scope (another organization's, another department's, another supervisor's are answered identically); also a log `senderId` outside your scope. |
+| `COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN` | 403 | A supervisor or the Operations manager asked for an audience beyond families (`who: teachers` / `everyone`), the Teachers manager for anything but `who: teachers`, any non-super-admin for the teachers `payType` filter, or for the recipients list (super admin only). |
+| `COMM.ANNOUNCEMENT_RATE_LIMITED` | 429 | Every family the supervisor's announcement reaches already received its limit in the rolling window (default 3 per 24 h); nothing was created. `error.detail.skippedRateLimited` = families at the limit. Try later. |
+| `COMM.ANNOUNCEMENT_SAVED_INVALID` | 400 | PD-72 phase 2: a saved segment / template body is malformed (name must be 1 to 60 characters, unknown field, nothing to change on PATCH). A bad filter is `COMM.ANNOUNCEMENT_AUDIENCE_INVALID` and a bad message `COMM.ANNOUNCEMENT_MESSAGE_INVALID`, as for a send. |
+| `COMM.ANNOUNCEMENT_SAVED_NOT_FOUND` | 404 | No such saved segment / template among the ones you may see (another owner's private one, the super admin's list for a supervisor, another organization's: all read the same). |
+| `COMM.ANNOUNCEMENT_SAVED_DUPLICATE` | 409 | You already have a saved segment / template with this name (case-insensitive). |
+| `COMM.ANNOUNCEMENT_SAVED_LIMIT` | 409 | At most 50 saved segments and 50 saved templates per owner (the super admin's shared list counts as one owner). Delete one first. |
+| `COMM.ANNOUNCEMENT_SCHEDULE_INVALID` | 400 | PD-72 phase 4: the `schedule` object is malformed (unknown mode / field, bad date or time, an `at` without its offset), or the time is under 5 minutes ahead, in the past, or beyond 180 days. |
+| `COMM.ANNOUNCEMENT_QUIET_HOURS` | 400 | Local-time mode with a chosen time between 00:00 and 07:59: announcements are never delivered then. Choose 08:00 or later. Nothing saved. |
+| `COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED` | 409 | Single-moment mode where some recipients' local time is 00:00-07:59; they would get 08:00. `error.detail` = `{ quietShifted, recipients, fallbackToCairo, zones }`. Resend with `schedule.acceptQuietShift: true` or pick another time. |
+| `COMM.ANNOUNCEMENT_NOT_SCHEDULED` | 409 | Edit or cancel of an announcement that is no longer scheduled (already sent, cancelled or skipped). `error.detail.status` = its status. |
+| `COMM.OCCASION_FORBIDDEN` | 403 | PD-74: the caller is not the super admin or a manager. Birth and join dates are theirs (and the person's own, in the app). |
+| `COMM.OCCASION_INVALID` | 400 | PD-74: a birth day and month (both or neither, a real date; Feb 29 allowed), a year (1900 to 2100, only with a date), a join day (not in the future) or a switch is malformed. |
+| `COMM.OCCASION_NOT_FOUND` | 404 | PD-74: no such person or family in your organization. |
+| `COMM.OCCASION_BIRTH_IN_ENROLMENT` | 409 | PD-74: this student's birth date is recorded in the student's details; edit it there. |
+| `COMM.OCCASION_TEMPLATE_INVALID` | 400 | PD-74: a greeting template field is empty or too long, uses a placeholder the template does not have, or spells the academy's Arabic name other than "جَوِّد". |
+| `COMM.FINANCE_FORBIDDEN` | 403 | PD-75: the books are the super admin's; a department manager sees only their own department's money, and nobody sees the pay of someone above or beside them. |
+| `COMM.FINANCE_INVALID` | 400 | PD-75: an amount, currency, date, money line or body is malformed. |
+| `COMM.FINANCE_NOT_FOUND` | 404 | PD-75: no such entry, money line or person in your organization. |
+| `COMM.FINANCE_CLOSED` | 409 | PD-75: the month is locked, the day is before the books start date, the books have not started, or the entry is already reversed. |
+| `COMM.FINANCE_NO_RATE` | 409 | PD-75: no exchange rate is known for that currency on that day. |
 | `COMM.STORY_FAMILY_NOT_FOUND` | 404 | No such family in your organization. |
 
 ## Admin Portal
@@ -171,6 +197,7 @@ Source of truth: `apps/api/src/platform/errors.ts`.
 | `COMM.SUBSCRIPTION_LOCKED` | 403 | PD-30: the child's lessons are paused for payment (lessons used up after the grace lessons, or an instalment of a lesson package overdue): a lesson or make-up booked for the child, a move, or new weekly times. Since 2026-11-06 (PD-30 amendment, chat stays open) never a message, a reaction or a call. Show where to pay; retry after paying. |
 | `COMM.SUBSCRIPTION_DENIED` | 403 | PD-30: exceptions are granted and revoked only by the super admin, the Operations Manager and the Sales Manager. Never retry. |
 | `COMM.SUBSCRIPTION_STATE` | 409 | PD-30: the subscription is already voided, the exception already revoked, or a renewal was already requested today. Reload. |
+| `COMM.SEARCH_DENIED` | 403 | PD-76: detailed search is the administration's; a parent or a teacher is refused. Never retry. |
 | `COMM.PARENT_PROFILE_DENIED` | 403 | PD-17: Parent Profiles are the administration's (Operations in scope, the Operations Manager, Sales, the super admin) — never a teacher or a parent — and their contact record is edited by Operations and the super admin only (Sales gets this on an edit). Answered before any parent is looked up. Never retry. |
 | `COMM.PARENT_PROFILE_NOT_FOUND` | 404 | PD-17: no such parent in the caller's organization, or one this caller does not reach. Indistinguishable on purpose. |
 | `COMM.ACCOUNT_ADMIN_DENIED` | 403 | PD-21 as narrowed by PD-40: this caller may not reset, suspend, reactivate, sign out or impersonate this account. Parent accounts are administered by the super admin and the Operations department (Sales: reset and sign out only); teacher accounts by the super admin and the Teachers department; another staff account only by the super admin; nobody acts on the super admin's account or their own; a staff account is never impersonated. Never retry. |

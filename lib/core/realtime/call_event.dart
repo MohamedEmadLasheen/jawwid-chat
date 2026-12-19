@@ -45,6 +45,7 @@ final class CallIncoming extends CallEvent {
     required this.initiatorName,
     this.initiatorRole,
     this.initiatorOfficialAcademy = false,
+    this.initiatorVerified = false,
   });
 
   final bool isGroup;
@@ -60,6 +61,10 @@ final class CallIncoming extends CallEvent {
   /// True ONLY when the server says this is the official academy account. The sole source of the verified check: it is
   /// never derived from a name, a role or a locale, and a payload without the field (an older server) means false.
   final bool initiatorOfficialAcademy;
+
+  /// True when the server says the caller is the official academy account or any staff member or teacher of the verified
+  /// organization. Draws the same check; absent (an older server) means false.
+  final bool initiatorVerified;
 }
 
 /// `call.accepted` — a participant answered at the application level.
@@ -223,6 +228,7 @@ CallEvent? decodeCallEvent(String name, Object? payload) {
         },
         // Strictly `true`: a string "true", 1 or anything else is not the server saying so.
         initiatorOfficialAcademy: map['initiatorOfficialAcademy'] == true,
+        initiatorVerified: map['initiatorVerified'] == true,
       );
 
     case CallEventNames.accepted:

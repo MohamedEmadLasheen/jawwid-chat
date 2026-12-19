@@ -123,6 +123,8 @@ export function NewStudentsPage() {
 
   const mayEdit = (s: NewStudentDto) => access.sales && !s.enrolment // PD-16: a form that became a family is frozen.
   const more = (s: NewStudentDto): MenuItem[] => [
+    // The step this card is waiting on is also behind its "⋯": a family nobody supervises yet, for whoever assigns.
+    ...(canAssign && !s.enrolment ? [{ key: 'assign', label: tx(NS.assignSupervisor), icon: 'user' as const, onSelect: () => openWith(s, 'assign') }] : []),
     ...(mayRequestPayment ? [{ key: 'pay', label: tx(PAY.trialAction), icon: 'card' as const, onSelect: () => setPaying(s) }] : []),
     ...(mayEdit(s) ? [{ key: 'edit', label: tx(TR.editForm), icon: 'pencil' as const, onSelect: () => setEditing(s) }] : []),
   ]
@@ -283,7 +285,7 @@ export function NewStudentsPage() {
                     <span className="sr-only">{tx(NS.search)}</span>
                     <input
                       className="input"
-                      type="search"
+                      type="search" dir="auto"
                       value={search}
                       placeholder={tx(NS.search)}
                       onChange={(e) => setSearch(e.target.value)}

@@ -1,5 +1,4 @@
 import '../../features/lessons/domain/lesson_reason.dart';
-import '../../features/lessons/domain/working_hours.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
 import '../../shared/models/legal.dart';
@@ -56,10 +55,18 @@ class GroupMember {
     this.canOpenDirect = false,
     this.away,
     this.actorKind,
+    this.verified = false,
+    this.isGroupAdmin = false,
   });
 
   final String id;
   final String displayName;
+
+  /// Staff groups: the member's `isGroupAdmin` (may rename, add and remove). Advisory; the server enforces it.
+  final bool isGroupAdmin;
+
+  /// The server's member `verified`: staff or a teacher of the verified academy.
+  final bool verified;
 
   /// For DISPLAY (a role word, the 1:1 policy). Read from `memberRole`, a label on the
   /// membership row -- never an identity (a teacher can carry `admin`, RT-025 C5).
@@ -801,6 +808,14 @@ abstract interface class MessageRepository {
   });
 
   Future<void> setTyping(String conversationId, {required bool isTyping});
+
+  /// Change the text of the caller's OWN text message (`PATCH /conversations/:id/messages/:messageId { body }`).
+  /// The server allows the author only, text only, within 15 minutes; a refusal is presented, never pre-empted.
+  Future<void> editMessage({
+    required String conversationId,
+    required String messageId,
+    required String body,
+  });
 }
 
 /// The signed-in teacher's own professional profile.
@@ -884,6 +899,34 @@ abstract interface class StoryRepository {
   /// The reader tapped the story's button. The server records the tap and answers where to
   /// go: a URL to open, or -- for "message the publisher" -- the conversation to open.
   Future<StoryCtaTap> tapCta(String storyId);
+}
+
+/// What a staff member decides about a held message (PD-80 Contact Shield).
+enum ShieldDecision {
+  release('release'),
+  reject('reject'),
+  rejectWarn('reject_warn');
+
+  const ShieldDecision(this.wire);
+  final String wire;
+}
+
+/// The outcome the server reports: `released`, `rejected` or `rejected_warned`.
+enum ShieldOutcome { released, rejected, rejectedWarned }
+
+/// Contact Shield staff actions. Kept apart from [MessageRepository] so a build or a test
+/// double that predates it keeps compiling. The server decides who may; this only sends.
+abstract interface class ShieldRepository {
+  /// `POST /conversations/:cid/messages/:mid/shield-decision`. First decision wins: a later one
+  /// is `409 COMM.SHIELD_DECIDED`, which the caller answers by reloading the thread.
+  Future<ShieldOutcome> decide({
+    required String conversationId,
+    required String messageId,
+    required ShieldDecision decision,
+  });
+
+  /// `PUT /conversations/:cid/lesson-link`. A null [url] returns the chat to the organization's link.
+  Future<void> setLessonLink({required String conversationId, required String? url});
 }
 
 abstract interface class GroupRepository {
@@ -1022,26 +1065,12 @@ abstract interface class LessonRepository {
   /// (`reasonCategory`, see excuse_category.dart); [reason] is the free-text note only
   /// staff and the lesson's teacher read. A family's apology before the start may omit
   /// [reason] when it names a [category]; the server decides.
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category});
 
   /// `GET /lessons/:id/makeup-slots`
   Future<MakeupOffer> makeupSlots(String lessonId);
 
   /// `POST /lessons/:id/makeup`
   Future<void> bookMakeup(String lessonId, DateTime startsAt);
-
-  /// `GET /learners/:id/schedule-options` -- PD-31: the current weekly times too.
-  Future<ScheduleOptions> scheduleOptions(String learnerId);
-
-  /// `POST /learners/:id/schedule-change-requests` -- PD-31: [slots] is the FULL new
-  /// weekly set; [effectiveFrom] is 'YYYY-MM-DD' in the teacher's zone.
-  Future<void> requestScheduleChange(String learnerId, List<WeeklyKey> slots, {String? effectiveFrom, String? note});
-
-  /// PD-31: `GET /lessons/:id/move-slots` -- where one lesson may move, or why it cannot.
-  Future<MoveOffer> moveSlots(String lessonId);
-
-  /// PD-31: `POST /lessons/:id/move` -- [startsAt] exactly as offered.
-  Future<void> moveLesson(String lessonId, DateTime startsAt);
 
   /// PD-31: `GET /learners/:id/schedule` -- a child's weekly times.
   Future<ChildSchedule> childSchedule(String learnerId);
@@ -1076,6 +1105,14 @@ abstract interface class LessonRepository {
   /// The server decides who reads each; a withheld or blank field is null. A parent's
   /// client never asks.
   Future<LessonStaffDetails> staffDetails(String lessonId);
+
+  /// PD-70: `GET /lessons/:id` read for its `apologyRequest` -- where a parent's or a teacher's apology request stands.
+  /// Null when the lesson has none.
+  Future<ApologyRequestView?> apologyRequest(String lessonId);
+
+  /// PD-70: `POST /apology-requests/:id/decide` -- supervision approves (the apology is recorded and counted by the usual rule)
+  /// or rejects (the lesson stays as it was).
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note});
 
   /// PD-15: `POST /lessons/:id/report/edit` -- the whole report again; its card is
   /// rewritten in place and the previous version is kept.
@@ -1160,30 +1197,11 @@ class NoLessonRepository implements LessonRepository {
       throw UnsupportedError('no lesson server in this build');
 
   @override
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category}) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
   Future<MakeupOffer> makeupSlots(String lessonId) =>
       throw UnsupportedError('no lesson server in this build');
 
   @override
   Future<void> bookMakeup(String lessonId, DateTime startsAt) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<ScheduleOptions> scheduleOptions(String learnerId) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<void> requestScheduleChange(String learnerId, List<WeeklyKey> slots, {String? effectiveFrom, String? note}) =>
-      throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<MoveOffer> moveSlots(String lessonId) => throw UnsupportedError('no lesson server in this build');
-
-  @override
-  Future<void> moveLesson(String lessonId, DateTime startsAt) =>
       throw UnsupportedError('no lesson server in this build');
 
   @override
@@ -1200,6 +1218,13 @@ class NoLessonRepository implements LessonRepository {
 
   @override
   Future<LessonStaffDetails> staffDetails(String lessonId) async => const LessonStaffDetails();
+
+  @override
+  Future<ApologyRequestView?> apologyRequest(String lessonId) async => null;
+
+  @override
+  Future<void> decideApologyRequest(String requestId, {required bool approve, String? note}) =>
+      throw UnsupportedError('no lesson server in this build');
 
   @override
   Future<ChildProgress> progress(String learnerId) =>
@@ -1455,24 +1480,4 @@ class NoTaskRepository implements TaskRepository {
 
   @override
   Future<void> comment(String id, String body) => throw UnsupportedError('no task server in this build');
-}
-
-/// A teacher's OWN working hours: read them, and replace them as a whole. Every method is one endpoint; the server
-/// decides who may write and tells the caller why it refused.
-abstract interface class TeacherHoursRepository {
-  Future<WorkingHours> mine();
-  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows});
-}
-
-/// A build without the server: no hours to show, and nothing can be saved, so a fixture schedule can never be mistaken
-/// for the teacher's real one.
-class NoTeacherHoursRepository implements TeacherHoursRepository {
-  const NoTeacherHoursRepository();
-
-  @override
-  Future<WorkingHours> mine() async => const WorkingHours(timezone: null, windows: []);
-
-  @override
-  Future<WorkingHours> save({required String timezone, required List<HoursWindow> windows}) =>
-      throw UnsupportedError('no teacher-hours server in this build');
 }

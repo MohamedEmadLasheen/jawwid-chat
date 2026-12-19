@@ -19,6 +19,8 @@ import {
 } from './api'
 import { AudienceBuilder, EMPTY_AUDIENCE, toClauses, type AudienceDraft } from './AudienceBuilder'
 import { BACKGROUND_LABEL, COUNT, CTA_DEFAULT_TEXT, CTA_LABEL, KIND_LABEL, S } from './copy'
+import { ApiError } from '@/core/api/errors'
+import { useStoryAudienceMode } from '@/features/announcements/hooks'
 import { useAudienceEstimate, useAudienceFacts, useCanManageAudienceData, useCreateStory } from './hooks'
 import { StoryPreview } from './StoryPreview'
 import { VoiceRecorder } from './VoiceRecorder'
@@ -63,7 +65,29 @@ export function StoryComposer({ basePath }: { basePath: string }) {
   const [ctaLabel, setCtaLabel] = useState('')
   const [ctaPhone, setCtaPhone] = useState('')
   const [ctaUrl, setCtaUrl] = useState('')
-  const [audience, setAudience] = useState<AudienceDraft>(EMPTY_AUDIENCE)
+  const [audienceDraft, setAudience] = useState<AudienceDraft>(EMPTY_AUDIENCE)
+  // A supervisor's stories go to her own students' families only (the server clamps and refuses the rest
+  // with STORY_AUDIENCE_INVALID). Who is a supervisor is the server's word (announcements facts `scope`).
+  // The Operations manager is locked to families, the Teachers manager to teachers, and an admin with no
+  // learners has no broadcast audience at all ('limited'); supervisors unchanged, super admin unchanged.
+  const mode = useStoryAudienceMode()
+  const supervisor = mode === 'supervisor'
+  const fixedWho = mode === 'supervisor' || mode === 'operations_manager' ? 'families' : mode === 'teachers_manager' ? 'teachers' : null
+  const limited = mode === 'limited'
+  const audience = useMemo<AudienceDraft>(
+    () => (fixedWho ? { ...audienceDraft, who: fixedWho } : limited ? { ...audienceDraft, who: null } : audienceDraft),
+    [fixedWho, limited, audienceDraft],
+  )
+  const lockedNote =
+    mode === 'supervisor' ? { label: tx(S.lockedFamilies), hint: tx(S.lockedFamiliesHint) }
+    : mode === 'operations_manager' ? { label: tx(S.lockedAllFamilies), hint: tx(S.lockedAllFamiliesHint) }
+    : mode === 'teachers_manager' ? { label: tx(S.lockedAllTeachers), hint: tx(S.lockedAllTeachersHint) }
+    : limited ? { label: tx(S.limitedAudience), hint: tx(S.limitedAudienceHint) }
+    : undefined
+  const refusedText = (e: Error) =>
+    e instanceof ApiError && e.code.endsWith('STORY_AUDIENCE_INVALID')
+      ? tx(supervisor ? S.supervisorAudienceRefused : limited ? S.limitedAudienceRefused : fixedWho ? S.managerAudienceRefused : S.limitedAudienceRefused)
+      : e.message
   const [internalName, setInternalName] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [attempted, setAttempted] = useState(false)
@@ -295,9 +319,10 @@ export function StoryComposer({ basePath }: { basePath: string }) {
             <Step n={3} title={tx(S.stepAudience)}>
               <AudienceBuilder
                 value={audience}
-                onChange={setAudience}
+                onChange={(next) => setAudience(fixedWho ? { ...next, who: fixedWho } : limited ? { ...next, who: null } : next)}
                 facts={facts.data}
                 dataPath={canManageData ? `${basePath}?tab=audience` : null}
+                locked={lockedNote}
               />
               {attempted && !audienceReady && <p className="field__error">{tx(S.needAudience)}</p>}
             </Step>
@@ -331,7 +356,7 @@ export function StoryComposer({ basePath }: { basePath: string }) {
               preview in the document, so a phone reads the form, the preview, then the action. */}
           <div className="composer__foot">
             {create.error && (
-              <p className="field__error composer__error" role="alert">{(create.error as Error).message}</p>
+              <p className="field__error composer__error" role="alert">{refusedText(create.error as Error)}</p>
             )}
             <button type="button" className="btn" onClick={() => submit(false)} disabled={create.isPending}>
               {tx(S.saveDraft)}

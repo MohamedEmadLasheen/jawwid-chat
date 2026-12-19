@@ -24,6 +24,8 @@ import {
 
 import { ConversationService } from './conversations/conversation.service';
 import { MessageService } from './messages/message.service';
+import { ShieldService } from '../contact-shield/shield.service';
+import { ShieldController } from '../contact-shield/shield.controller';
 import { ApprovalService } from './approvals/approval.service';
 import { CallService } from './calls/call.service';
 import { LiveKitTokenIssuer } from './calls/media-token';
@@ -40,6 +42,7 @@ import { ReminderService } from './notifications/reminder.service';
 import { TemplateService } from './notifications/template.service';
 import { QuietHoursService } from './notifications/quiet-hours.service';
 import { NotificationPipeline } from './notifications/notification-pipeline.service';
+import { LessonNotices } from './notifications/lesson-notices.service';
 import { NotificationInboxService } from './notifications/notification-inbox.service';
 import { selectPushProvider } from './notifications/push.provider.selector';
 import { RealtimeGateway } from './realtime/realtime.gateway';
@@ -65,6 +68,9 @@ import { NotificationInboxController } from './api/notification-inbox.controller
 import { StorageController } from './api/storage.controller';
 import { MediaController } from './api/media.controller';
 import { StoryController } from './api/story.controller';
+import { TeacherPayTypesModule } from '../teacher-file/teacher-pay-types.module';
+import { AnnouncementController } from './api/announcement.controller';
+import { AnnouncementService } from './announcements/announcement.service';
 import { TeacherProfileController } from './api/teacher-profile.controller';
 import { TeacherMediaController } from './api/teacher-media.controller';
 import { TeacherProfileService } from './teacher-profile/teacher-profile.service';
@@ -78,11 +84,12 @@ import { SeatController } from './seats/seat.controller';
   // AuthModule exports AuthService, which RealtimeGateway uses to verify the
   // handshake token. The dependency runs one way only -- platform never imports
   // communication -- so there is no cycle.
-  imports: [PlatformModule, AuthModule],
+  imports: [PlatformModule, AuthModule, TeacherPayTypesModule],
   controllers: [
     ConversationController,
     MentionController,
     MessageController,
+    ShieldController,
     ApprovalController,
     CallController,
     LiveKitWebhookController,
@@ -97,6 +104,7 @@ import { SeatController } from './seats/seat.controller';
     ExportController,
     ChatThemeController,
     StoryController,
+    AnnouncementController,
     TeacherProfileController,
     TeacherMediaController,
     ParentProfileController,
@@ -114,6 +122,7 @@ import { SeatController } from './seats/seat.controller';
     TeacherProfileService,
     MentionService,
     MessageService,
+    ShieldService,
     ApprovalService,
     CallService,
     MediaPresenceService,
@@ -121,6 +130,7 @@ import { SeatController } from './seats/seat.controller';
     AttachmentService,
     ParentProfileService,
     StoryService,
+    AnnouncementService,
     AvatarService,
     StaffToolsService,
     ConversationExportService,
@@ -134,6 +144,7 @@ import { SeatController } from './seats/seat.controller';
     TemplateService,
     QuietHoursService,
     NotificationPipeline,
+    LessonNotices,
     NotificationInboxService,
     TypingService,
     PresenceService,
@@ -171,6 +182,9 @@ import { SeatController } from './seats/seat.controller';
     ConversationSeatService,
     OutboxService,
     MessageService,
+    ShieldService,
+    // PD-79: "send later" validates attachments as a send does.
+    AttachmentService,
     ApprovalService,
     CallService,
     StoryService,
@@ -178,6 +192,7 @@ import { SeatController } from './seats/seat.controller';
     NotificationService,
     ReminderService,
     NotificationPipeline,
+    LessonNotices,
     OutboxWorker,
     RealtimeRelay,
     // PD-17: the Parent and Student Profiles show and (for a parent) change photos.

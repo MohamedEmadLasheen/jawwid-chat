@@ -11,7 +11,7 @@ export { useCopy, type Pair } from '@/features/organization/copy'
  * over a one-time code, and the person chooses.
  */
 export const A = {
-  title: { en: 'Accounts', ar: 'الحسابات' },
+  title: { en: 'Access & permissions', ar: 'الدخول والصلاحيات' },
   search: { en: 'Search a person, a family or a student', ar: 'ابحث عن شخص أو أسرة أو طالب' },
   show: { en: 'Show', ar: 'عرض' },
   all: { en: 'All', ar: 'الكل' },
@@ -54,8 +54,8 @@ export const A = {
     ar: 'أعطِ هذا الرمز إلى {name} الآن. يعمل مرة واحدة ولمدة {minutes} دقائق، ولن يظهر مرة أخرى.',
   },
   codeHow: {
-    en: 'In the app: "Forgot password? I have a code", then the login, this code and a new password.',
-    ar: 'في التطبيق: «نسيت كلمة المرور؟ لديّ رمز»، ثم بيانات الدخول وهذا الرمز وكلمة مرور جديدة.',
+    en: 'In the app: "Forgot your password?", then "I have a set-up or reset code", then the login, this code and a new password.',
+    ar: 'في التطبيق: «نسيت كلمة المرور؟» ثم «لديّ رمز الدخول الأول أو رمز إعادة التعيين»، ثم بيانات الدخول وهذا الرمز وكلمة مرور جديدة.',
   },
   signedOut: { en: 'Signed out of {n} session(s).', ar: 'تم تسجيل الخروج من {n} جلسة.' },
   // PD-40 PR-3: a manager's code for a staff account goes by e-mail only.

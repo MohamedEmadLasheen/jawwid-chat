@@ -261,13 +261,14 @@ describe('the sweep drains: more than one batch in one tick', () => {
 });
 
 describe('the worker fans lesson.changed out to exactly who may see the lesson', () => {
-  it('the teacher, the PD-8 supervisor and the Operations manager (actor rooms) and the family\'s group -- not another supervisor', async () => {
+  it('the teacher, the PD-8 supervisor and the Operations manager (actor rooms) and the family\'s group; since 2026-12-15 every staff member who opens the calendar, another supervisor too', async () => {
     const id = await lessonAt(5 * HOUR);
     await g.prisma.$transaction((tx) => events.record(tx, [id], 'created'));
     await worker.drain();
     const toUsers = sent.find((x) => x.via === 'users' && x.event === CommEvent.LESSON_CHANGED)!;
     expect(toUsers.to).toEqual(expect.arrayContaining([s.teacherId, s.ownerId, s.managerId]));
-    expect(toUsers.to).not.toContain(s.otherAdminId);
+    // The whole calendar is open to every staff member (owner, 2026-12-15): another supervisor's page refreshes too.
+    expect(toUsers.to).toContain(s.otherAdminId);
     expect(toUsers.to).not.toContain(s.unrelatedTeacherId);
     expect(toUsers.payload).toMatchObject({ lessonId: id, change: 'created' });
     const room = sent.filter((x) => x.via === 'thread' && x.event === CommEvent.LESSON_CHANGED);
@@ -302,7 +303,7 @@ describe('the worker fans lesson.changed out to exactly who may see the lesson',
     for (const p of [s.teacherId, s.ownerId, s.managerId]) expect(room[0]!.except).toContain(p);
   });
 
-  it('schedule.refreshed reaches the teacher and the staff in scope of the teacher or the learner', async () => {
+  it('schedule.refreshed reaches the teacher and every staff member who opens the calendar', async () => {
     const { organizationId } = await g.prisma.learner.findUniqueOrThrow({ where: { id: s.learnerId }, select: { organizationId: true } });
     await g.prisma.outboxEvent.create({
       data: { type: CommEvent.SCHEDULE_REFRESHED, payload: { organizationId, teacherIds: [s.teacherId], learnerIds: [s.learnerId] } },
@@ -310,7 +311,8 @@ describe('the worker fans lesson.changed out to exactly who may see the lesson',
     await worker.drain();
     const refresh = sent.find((x) => x.event === CommEvent.SCHEDULE_REFRESHED)!;
     expect(refresh.to).toEqual(expect.arrayContaining([s.teacherId, s.ownerId]));
-    expect(refresh.to).not.toContain(s.otherAdminId);
+    // ... and any other staff member, who opens the whole calendar.
+    expect(refresh.to).toContain(s.otherAdminId);
   });
 });
 

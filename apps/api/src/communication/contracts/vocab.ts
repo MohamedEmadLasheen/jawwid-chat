@@ -40,6 +40,15 @@ export const StaffRole = {
 export type StaffRole = (typeof StaffRole)[keyof typeof StaffRole];
 
 /**
+ * PD-83: the staff roles that ARE a supervisor of the Operations / Teachers / Sales departments: the main supervisor
+ * (`admin`) and her backup, the substitute (`coverage`). A backup has exactly the rights of the main supervisor, so
+ * every supervisor-only check asks THIS, never `StaffRole.ADMIN` alone (test/unit/authorization/backup-supervisor-parity.spec.ts
+ * fails on a check that names admin without the backup).
+ */
+export const SUPERVISOR_STAFF_ROLES: ReadonlySet<string> = new Set([StaffRole.ADMIN, StaffRole.COVERAGE]);
+export const isSupervisorRole = (role: string | null | undefined): boolean => SUPERVISOR_STAFF_ROLES.has(role ?? '');
+
+/**
  * Staff roles that may take part in family communication at all.
  * finance / technical / academic staff complete tasks; they never message
  * families.
@@ -87,6 +96,11 @@ export const ConversationType = {
    * the department's manager and its members. Never a contact or a teacher.
    */
   DEPARTMENT_ROOM: 'department_room',
+  /**
+   * Staff groups (owner, 2026-12-17): a WhatsApp-style group of staff and teachers that a staff member opens and names.
+   * Never a contact, never a parent. Behind the `feature.staff_groups` flag.
+   */
+  STAFF_GROUP: 'staff_group',
 } as const;
 
 /** Group conversations: BR-1 admin presence (C-4) applies. */
@@ -109,6 +123,7 @@ export const GROUP_CALL_CONVERSATION_TYPES: ReadonlySet<string> = new Set([
   ConversationType.TEACHER_SUPERVISION,
   // Owner, 2026-12-09: a department room has calls too, and it seats several people.
   ConversationType.DEPARTMENT_ROOM,
+  ConversationType.STAFF_GROUP,
 ]);
 export type ConversationType = (typeof ConversationType)[keyof typeof ConversationType];
 
@@ -342,9 +357,15 @@ export const CardKind = {
   LESSON_CORRECTED: 'lesson_corrected',
   /** PD-63: a supervisor decided the lesson counts / does not count, and says why. */
   LESSON_COUNT_CHANGED: 'lesson_count_changed',
+  /** PD-79: a supervisor merged the lesson with the next one, extended it, or undid either. */
+  LESSON_LENGTH_CHANGED: 'lesson_length_changed',
   LESSON_ABSENCE: 'lesson_absence',
   LESSON_APOLOGY: 'lesson_apology',
   LESSON_TEACHER_APOLOGY: 'lesson_teacher_apology',
+  /** PD-70: a parent's or a teacher's apology REQUEST -- it changes nothing until supervision approves it. */
+  LESSON_APOLOGY_REQUESTED: 'lesson_apology_requested',
+  /** PD-70: supervision turned an apology request down; the lesson stays as it was. */
+  LESSON_APOLOGY_REJECTED: 'lesson_apology_rejected',
   /** An admin cancellation or a teacher absence: the lesson will not happen. */
   LESSON_CANCELLED: 'lesson_cancelled',
   LESSON_LATE_APOLOGY: 'lesson_late_apology',

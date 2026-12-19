@@ -369,7 +369,7 @@ describe('10. security review', () => {
     expect(await access(s.otherAdminId, official)).toBe('backup');
     await seats.join(await actor(s.otherAdminId), official, { reason: SeatReason.MANUAL });
 
-    await g.prisma.$executeRaw`UPDATE chat.supervisor_backup SET deactivated_at = now() WHERE id = ${link}::uuid`;
+    await g.prisma.$executeRaw`UPDATE chat.supervisor_backup SET ended_at = now() WHERE id = ${link}::uuid`; // PD-83: a standing link ends only by ending it
     expect(await access(s.otherAdminId, official)).toBeNull();
     expect(await seats.sweep()).toBe(1);
     expect((await seatRow(official, s.otherAdminId)).left_kind).toBe('ineligible');

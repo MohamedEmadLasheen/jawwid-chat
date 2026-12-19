@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-633 routes.
+753 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -23,6 +23,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/admin/accounts` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.list` |
 | GET | `/api/v1/admin/accounts/:accountId` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.get` |
 | POST | `/api/v1/admin/accounts/:accountId/password-reset` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.passwordReset` |
+| POST | `/api/v1/admin/accounts/:accountId/purge` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.purge` |
+| GET | `/api/v1/admin/accounts/:accountId/purge-preview` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.purgePreview` |
 | POST | `/api/v1/admin/accounts/:accountId/reactivate` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.reactivate` |
 | GET | `/api/v1/admin/accounts/:accountId/sessions` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.sessions` |
 | POST | `/api/v1/admin/accounts/:accountId/sessions/:sessionId/revoke` | accounts.administer | `account-admin/account-admin.controller.ts#AccountAdminController.revokeSession` |
@@ -54,6 +56,26 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/admin/staff-accounts/:staffId/setup-code` | staff_accounts.manage | `staff-accounts/staff-accounts.controller.ts#StaffAccountsController.setupCode` |
 | GET | `/api/v1/admin/stories` | admin.inspect | `admin/admin.controller.ts#AdminController.stories` |
 | GET | `/api/v1/admin/users` | admin.inspect | `admin/admin.controller.ts#AdminController.users` |
+| GET | `/api/v1/announcements` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.list` |
+| POST | `/api/v1/announcements` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.create` |
+| GET | `/api/v1/announcements/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.one` |
+| PATCH | `/api/v1/announcements/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.update` |
+| POST | `/api/v1/announcements/:id/cancel` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.cancel` |
+| POST | `/api/v1/announcements/audience/estimate` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.estimate` |
+| GET | `/api/v1/announcements/audience/facts` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.facts` |
+| POST | `/api/v1/announcements/audience/recipients` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.recipients` |
+| GET | `/api/v1/announcements/log` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.log` |
+| GET | `/api/v1/announcements/log/senders` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.logSenders` |
+| GET | `/api/v1/announcements/segments` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.listSegments` |
+| POST | `/api/v1/announcements/segments` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.createSegment` |
+| DELETE | `/api/v1/announcements/segments/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.deleteSegment` |
+| PATCH | `/api/v1/announcements/segments/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.updateSegment` |
+| GET | `/api/v1/announcements/templates` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.listTemplates` |
+| POST | `/api/v1/announcements/templates` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.createTemplate` |
+| DELETE | `/api/v1/announcements/templates/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.deleteTemplate` |
+| PATCH | `/api/v1/announcements/templates/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.updateTemplate` |
+| POST | `/api/v1/announcements/test` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.test` |
+| POST | `/api/v1/apology-requests/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decideApologyRequest` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |
 | POST | `/api/v1/approvals/:id/reject` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.reject` |
 | GET | `/api/v1/approvals/history/:conversationId` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.history` |
@@ -73,10 +95,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/auth/signup/verify` | public | `platform/auth/parent-signup.controller.ts#ParentSignupController.verify` |
 | GET | `/api/v1/billing/settings` | billing.view | `billing/payments.controller.ts#PaymentsController.settings` |
 | POST | `/api/v1/billing/settings` | billing.verify | `billing/payments.controller.ts#PaymentsController.setSettings` |
-| GET | `/api/v1/calendar` | schedule.view | `calendar/calendar.controller.ts#CalendarController.window` |
+| GET | `/api/v1/calendar` | self-service | `calendar/calendar.controller.ts#CalendarController.window` |
+| GET | `/api/v1/calendar/find-free` | self-service | `calendar/calendar.controller.ts#CalendarController.findFree` |
 | GET | `/api/v1/calendar/options` | self-service | `calendar/calendar.controller.ts#CalendarController.options` |
-| GET | `/api/v1/calendar/stats` | schedule.view | `calendar/calendar.controller.ts#CalendarController.stats` |
-| GET | `/api/v1/calendar/summary` | schedule.view | `calendar/calendar.controller.ts#CalendarController.summary` |
+| GET | `/api/v1/calendar/stats` | self-service | `calendar/calendar.controller.ts#CalendarController.stats` |
+| GET | `/api/v1/calendar/summary` | self-service | `calendar/calendar.controller.ts#CalendarController.summary` |
 | POST | `/api/v1/calls` | calls.use | `communication/api/call.controller.ts#CallController.start` |
 | POST | `/api/v1/calls/:id/accept` | calls.use | `communication/api/call.controller.ts#CallController.accept` |
 | POST | `/api/v1/calls/:id/decline` | calls.use | `communication/api/call.controller.ts#CallController.decline` |
@@ -120,6 +143,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/certificates/types/:id` | certificates.types | `certificates/certificates.controller.ts#CertificatesController.updateType` |
 | GET | `/api/v1/conversations` | chat.use | `communication/api/conversation.controller.ts#ConversationController.list` |
 | GET | `/api/v1/conversations/:conversationId/export` | chat.export | `communication/api/export.controller.ts#ExportController.export` |
+| PUT | `/api/v1/conversations/:conversationId/lesson-link` | chat.use | `contact-shield/shield.controller.ts#ShieldController.setLessonLink` |
 | GET | `/api/v1/conversations/:conversationId/messages` | chat.use | `communication/api/message.controller.ts#MessageController.list` |
 | POST | `/api/v1/conversations/:conversationId/messages` | chat.use | `communication/api/message.controller.ts#MessageController.send` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId` | chat.use | `communication/api/message.controller.ts#MessageController.deleteForEveryone` |
@@ -131,10 +155,13 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/pin` | chat.use | `communication/api/message.controller.ts#MessageController.pin` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.unreact` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/reactions` | chat.use | `communication/api/message.controller.ts#MessageController.react` |
+| POST | `/api/v1/conversations/:conversationId/messages/:messageId/shield-decision` | chat.use | `contact-shield/shield.controller.ts#ShieldController.decide` |
+| GET | `/api/v1/conversations/:conversationId/messages/:messageId/shield-view` | chat.use | `contact-shield/shield.controller.ts#ShieldController.view` |
 | DELETE | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.unstar` |
 | POST | `/api/v1/conversations/:conversationId/messages/:messageId/star` | chat.use | `communication/api/message.controller.ts#MessageController.star` |
 | POST | `/api/v1/conversations/:conversationId/messages/attachments/authorize` | chat.use | `communication/api/message.controller.ts#MessageController.authorizeUpload` |
 | POST | `/api/v1/conversations/:conversationId/messages/delivered` | chat.use | `communication/api/message.controller.ts#MessageController.markDelivered` |
+| GET | `/api/v1/conversations/:conversationId/messages/first-from` | chat.use | `communication/api/message.controller.ts#MessageController.firstFrom` |
 | POST | `/api/v1/conversations/:conversationId/messages/forward` | chat.use | `communication/api/message.controller.ts#MessageController.forward` |
 | GET | `/api/v1/conversations/:conversationId/messages/pins` | chat.use | `communication/api/message.controller.ts#MessageController.pins` |
 | POST | `/api/v1/conversations/:conversationId/messages/read` | chat.use | `communication/api/message.controller.ts#MessageController.markRead` |
@@ -146,10 +173,14 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:conversationId/wallpaper` | chat.use | `communication/api/chat-theme.controller.ts#ChatThemeController.commit` |
 | POST | `/api/v1/conversations/:conversationId/wallpaper/upload` | chat.use | `communication/api/chat-theme.controller.ts#ChatThemeController.upload` |
 | GET | `/api/v1/conversations/:id` | chat.use | `communication/api/conversation.controller.ts#ConversationController.get` |
+| DELETE | `/api/v1/conversations/:id/avatar` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoRemove` |
+| POST | `/api/v1/conversations/:id/avatar` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoCommit` |
+| POST | `/api/v1/conversations/:id/avatar/upload` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoUpload` |
 | GET | `/api/v1/conversations/:id/call-capability` | calls.use | `communication/api/conversation.controller.ts#ConversationController.callCapability` |
 | POST | `/api/v1/conversations/:id/join` | chat.use | `communication/seats/seat.controller.ts#SeatController.join` |
 | PUT | `/api/v1/conversations/:id/labels` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.setLabels` |
 | GET | `/api/v1/conversations/:id/learners` | chat.use | `lessons/journey.controller.ts#JourneyController.groupLearners` |
+| POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/api/conversation.controller.ts#ConversationController.leaveStaffGroup` |
 | POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/seats/seat.controller.ts#SeatController.leave` |
 | GET | `/api/v1/conversations/:id/lesson-now` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonNow` |
 | GET | `/api/v1/conversations/:id/lesson-panel` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanel` |
@@ -158,14 +189,19 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/mention-candidates` | chat.use | `communication/api/mention.controller.ts#MentionController.candidates` |
 | POST | `/api/v1/conversations/:id/mentions/seen` | chat.use | `communication/api/mention.controller.ts#MentionController.seen` |
 | POST | `/api/v1/conversations/:id/preferences` | chat.use | `communication/api/conversation.controller.ts#ConversationController.preferences` |
+| POST | `/api/v1/conversations/:id/staff-group-members` | chat.use | `communication/api/conversation.controller.ts#ConversationController.setStaffGroupMember` |
 | GET | `/api/v1/conversations/:id/supervision-tickets` | chat.use | `supervision/supervision.controller.ts#SupervisionController.tickets` |
 | POST | `/api/v1/conversations/:id/teacher` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.transferGroup` |
 | GET | `/api/v1/conversations/:id/teacher-preview` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.groupPreview` |
+| PATCH | `/api/v1/conversations/:id/title` | chat.use | `communication/api/conversation.controller.ts#ConversationController.renameGroup` |
 | GET | `/api/v1/conversations/:id/trial-tickets` | chat.use | `lessons/trial.controller.ts#TrialTicketsController.tickets` |
 | POST | `/api/v1/conversations/direct` | chat.use | `communication/api/conversation.controller.ts#ConversationController.direct` |
 | GET | `/api/v1/conversations/direct-candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.directCandidates` |
 | POST | `/api/v1/conversations/family-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.familyGroup` |
 | GET | `/api/v1/conversations/people-search` | chat.use | `communication/api/conversation.controller.ts#ConversationController.peopleSearch` |
+| POST | `/api/v1/conversations/staff-group` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroup` |
+| GET | `/api/v1/conversations/staff-groups/access` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroupsAccess` |
+| GET | `/api/v1/conversations/staff-groups/candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.staffGroupCandidates` |
 | POST | `/api/v1/conversations/student-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.studentGroup` |
 | POST | `/api/v1/conversations/student-group/:learnerId/sync` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.sync` |
 | GET | `/api/v1/correction-requests` | lessons.view | `lessons/report-correction.controller.ts#ReportCorrectionController.list` |
@@ -183,7 +219,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/dashboard/teachers` | teacher_supervision.view | teacher_profiles.review | `dashboard/dashboard.controller.ts#DashboardController.teachersSection` |
 | POST | `/api/v1/discipline/complaints/:id/uphold` | teacher_supervision.record | teacher_attendance.decide | `discipline/discipline.controller.ts#DisciplineController.uphold` |
 | GET | `/api/v1/discipline/violations` | teacher_supervision.view | teacher_attendance.view | `discipline/discipline.controller.ts#DisciplineController.list` |
-| POST | `/api/v1/discipline/violations/:id/decide` | teacher_supervision.record | teacher_attendance.decide | `discipline/discipline.controller.ts#DisciplineController.decide` |
+| POST | `/api/v1/discipline/violations/:id/decide` | teacher_supervision.record | teacher_attendance.decide | teacher_attendance.excuse | `discipline/discipline.controller.ts#DisciplineController.decide` |
 | GET | `/api/v1/evaluation-criteria` | teacher_files.view | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.criteria` |
 | POST | `/api/v1/evaluation-criteria` | teacher_files.edit | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.addCriterion` |
 | POST | `/api/v1/evaluation-criteria/:id` | teacher_files.edit | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.updateCriterion` |
@@ -194,6 +230,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/families/:id/billing-supervisor` | billing.view | `billing/billing.controller.ts#BillingController.billingSupervisor` |
 | POST | `/api/v1/families/:id/billing-supervisor` | billing.assign | `billing/billing.controller.ts#BillingController.setBillingSupervisor` |
 | POST | `/api/v1/families/:id/instalments` | billing.record | `billing/billing.controller.ts#BillingController.createInstalments` |
+| GET | `/api/v1/families/:id/learners/:learnerId/period-end` | billing.record | `billing/payments.controller.ts#PaymentsController.periodEnd` |
 | POST | `/api/v1/families/:id/payment-requests` | billing.record | `billing/payments.controller.ts#PaymentsController.createRequest` |
 | POST | `/api/v1/families/:id/payments` | billing.record | `billing/payments.controller.ts#PaymentsController.recordManual` |
 | POST | `/api/v1/family-intake` | new_students.manage | `new-students/intake.controller.ts#FamilyIntakeController.enter` |
@@ -209,6 +246,18 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/family-intake/learners/:learnerId/carried-over` | subscriptions.carry_over | `new-students/intake.controller.ts#FamilyIntakeController.carryOver` |
 | POST | `/api/v1/family-intake/learners/:learnerId/carried-over/void` | subscriptions.carry_over | `new-students/intake.controller.ts#FamilyIntakeController.voidCarryOver` |
 | GET | `/api/v1/family-intake/options` | new_students.manage | `new-students/intake.controller.ts#FamilyIntakeController.options` |
+| PUT | `/api/v1/finance/books-start` | org.view | `finance/finance.controller.ts#FinanceController.booksStart` |
+| GET | `/api/v1/finance/entries` | org.view | `finance/finance.controller.ts#FinanceController.list` |
+| POST | `/api/v1/finance/entries` | org.view | `finance/finance.controller.ts#FinanceController.post` |
+| POST | `/api/v1/finance/entries/:id/reverse` | org.view | `finance/finance.controller.ts#FinanceController.reverse` |
+| GET | `/api/v1/finance/export.csv` | org.view | `finance/finance.controller.ts#FinanceController.export` |
+| POST | `/api/v1/finance/locks` | org.view | `finance/finance.controller.ts#FinanceController.lock` |
+| POST | `/api/v1/finance/money-lines` | org.view | `finance/finance.controller.ts#FinanceController.createLine` |
+| PATCH | `/api/v1/finance/money-lines/:key` | org.view | `finance/finance.controller.ts#FinanceController.updateLine` |
+| GET | `/api/v1/finance/overview` | org.view | `finance/finance.controller.ts#FinanceController.overview` |
+| GET | `/api/v1/finance/people/:staffId/pay` | org.view | `finance/finance.controller.ts#FinanceController.pay` |
+| POST | `/api/v1/finance/rates` | org.view | `finance/finance.controller.ts#FinanceController.rate` |
+| GET | `/api/v1/finance/view-log` | org.view | `finance/finance.controller.ts#FinanceController.viewLog` |
 | GET | `/api/v1/geo/countries` | self-service | `geo/geo.controller.ts#GeoController.countries` |
 | GET | `/api/v1/geo/countries/:country/subdivisions` | self-service | `geo/geo.controller.ts#GeoController.subdivisions` |
 | GET | `/api/v1/health` | public | `infra/health/health.controller.ts#HealthController.detail` |
@@ -249,13 +298,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/learners/:learnerId/rewards` | not for staff | `rewards/reward.controller.ts#RewardController.give` |
 | POST | `/api/v1/learners/:learnerId/rewards/:eventId/undo` | not for staff | `rewards/reward.controller.ts#RewardController.undo` |
 | GET | `/api/v1/lesson-audio/:lesson` | self-service | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.learner` |
-| GET | `/api/v1/lesson-audio/access` | lesson_audio.view | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.access` |
-| POST | `/api/v1/lesson-audio/clips/:clipId/approve` | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.approve` |
-| POST | `/api/v1/lesson-audio/clips/:clipId/reject` | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.reject` |
-| POST | `/api/v1/lesson-audio/clips/:clipId/withdraw` | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.withdraw` |
-| GET | `/api/v1/lesson-audio/review/:lesson` | lesson_audio.view | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.summary` |
-| GET | `/api/v1/lesson-audio/review/:lesson/units/:unit` | lesson_audio.view | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.unit` |
-| POST | `/api/v1/lesson-audio/strings/:lesson/:stringId/decision` | lesson_audio.review | `lesson-audio/lesson-audio.controller.ts#LessonAudioController.decide` |
 | GET | `/api/v1/lesson-content/access` | lesson_content.view | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.access` |
 | GET | `/api/v1/lesson-content/approvals/:scope` | lesson_content.view | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.export` |
 | GET | `/api/v1/lesson-content/review/:scope` | lesson_content.view | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.list` |
@@ -278,6 +320,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/:id/late-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.lateApology` |
 | POST | `/api/v1/lessons/:id/late-excuse` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lateExcuse` |
 | POST | `/api/v1/lessons/:id/lateness` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.lateness` |
+| GET | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lengthOptions` |
+| POST | `/api/v1/lessons/:id/length` | lessons.manage | `lessons/journey.controller.ts#JourneyController.changeLength` |
+| POST | `/api/v1/lessons/:id/length/undo` | lessons.manage | `lessons/journey.controller.ts#JourneyController.undoLength` |
 | POST | `/api/v1/lessons/:id/makeup` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.bookMakeup` |
 | POST | `/api/v1/lessons/:id/makeup-resolution` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.resolveMakeup` |
 | GET | `/api/v1/lessons/:id/makeup-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.makeupSlots` |
@@ -294,7 +339,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/blocked/:id/schedule` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.scheduleBlocked` |
 | GET | `/api/v1/lessons/blocked/:id/slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.blockedSlots` |
 | GET | `/api/v1/lessons/needs-action` | lessons.view | `lessons/lesson.controller.ts#LessonController.needsAction` |
-| GET | `/api/v1/lessons/roster` | lessons.view | `lessons/scheduling.controller.ts#SchedulingController.roster` |
+| GET | `/api/v1/lessons/roster` | self-service | `lessons/scheduling.controller.ts#SchedulingController.roster` |
 | POST | `/api/v1/livekit/webhook` | public | `communication/api/livekit-webhook.controller.ts#LiveKitWebhookController.webhook` |
 | GET | `/api/v1/materials/admin/access` | self-service | `materials/materials.controller.ts#MaterialsController.access` |
 | POST | `/api/v1/materials/admin/import` | materials.manage | `materials/materials.controller.ts#MaterialsController.import` |
@@ -398,11 +443,47 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/moderation/reports/:id/attachments/:index/url` | moderation.view | `moderation/moderation.controller.ts#ModerationController.attachmentUrl` |
 | POST | `/api/v1/moderation/reports/:id/resolve` | moderation.act | `moderation/moderation.controller.ts#ModerationController.resolve` |
 | POST | `/api/v1/moderation/reports/:id/take` | moderation.act | `moderation/moderation.controller.ts#ModerationController.take` |
+| GET | `/api/v1/money-in` | org.view | `money-in/money-in.controller.ts#MoneyInController.list` |
+| POST | `/api/v1/money-in/:source/:id/tag` | org.view | `money-in/money-in.controller.ts#MoneyInController.tag` |
+| GET | `/api/v1/money-in/access` | org.view | `money-in/money-in.controller.ts#MoneyInController.access` |
+| PUT | `/api/v1/money-in/bands` | org.view | `money-in/money-in.controller.ts#MoneyInController.bands` |
+| GET | `/api/v1/money-in/customer-breakdown` | org.view | `money-in/money-in.controller.ts#MoneyInController.breakdown` |
+| GET | `/api/v1/money-in/families` | org.view | `money-in/money-in.controller.ts#MoneyInController.families` |
+| GET | `/api/v1/money-in/unmatched` | org.view | `money-in/money-in.controller.ts#MoneyInController.unmatched` |
+| POST | `/api/v1/money-in/unmatched/:id/ignore` | org.view | `money-in/money-in.controller.ts#MoneyInController.ignore` |
+| POST | `/api/v1/money-in/unmatched/:id/match` | org.view | `money-in/money-in.controller.ts#MoneyInController.match` |
+| GET | `/api/v1/money-out` | org.view | `money-out/money-out.controller.ts#MoneyOutController.list` |
+| POST | `/api/v1/money-out` | org.view | `money-out/money-out.controller.ts#MoneyOutController.create` |
+| GET | `/api/v1/money-out/:id/receipt` | org.view | `money-out/money-out.controller.ts#MoneyOutController.receiptUrl` |
+| POST | `/api/v1/money-out/:id/reverse` | org.view | `money-out/money-out.controller.ts#MoneyOutController.reverse` |
+| GET | `/api/v1/money-out/access` | org.view | `money-out/money-out.controller.ts#MoneyOutController.access` |
+| POST | `/api/v1/money-out/ads` | org.view | `money-out/money-out.controller.ts#MoneyOutController.ads` |
+| POST | `/api/v1/money-out/drafts/:id/confirm` | org.view | `money-out/money-out.controller.ts#MoneyOutController.confirm` |
+| POST | `/api/v1/money-out/drafts/:id/skip` | org.view | `money-out/money-out.controller.ts#MoneyOutController.skip` |
+| GET | `/api/v1/money-out/options` | org.view | `money-out/money-out.controller.ts#MoneyOutController.options` |
+| POST | `/api/v1/money-out/receipt` | org.view | `money-out/money-out.controller.ts#MoneyOutController.receipt` |
+| GET | `/api/v1/money-out/recurring` | org.view | `money-out/money-out.controller.ts#MoneyOutController.recurring` |
+| POST | `/api/v1/money-out/recurring` | org.view | `money-out/money-out.controller.ts#MoneyOutController.createRecurring` |
+| POST | `/api/v1/money-out/recurring/:id/stop` | org.view | `money-out/money-out.controller.ts#MoneyOutController.stopRecurring` |
+| GET | `/api/v1/month-result` | org.view | `month-result/month-result.controller.ts#MonthResultController.result` |
+| GET | `/api/v1/month-result/access` | org.view | `month-result/month-result.controller.ts#MonthResultController.access` |
+| POST | `/api/v1/month-result/close` | org.view | `month-result/month-result.controller.ts#MonthResultController.close` |
+| GET | `/api/v1/month-result/salaries` | org.view | `month-result/month-result.controller.ts#MonthResultController.salaries` |
+| POST | `/api/v1/month-result/salaries` | org.view | `month-result/month-result.controller.ts#MonthResultController.setSalaries` |
 | POST | `/api/v1/notifications/:id/delivered` | self-service | `communication/api/notification.controller.ts#NotificationController.delivered` |
 | POST | `/api/v1/notifications/:id/opened` | self-service | `communication/api/notification.controller.ts#NotificationController.opened` |
 | POST | `/api/v1/notifications/call-ring-reports` | self-service | `communication/api/notification.controller.ts#NotificationController.ringReport` |
 | POST | `/api/v1/notifications/devices` | self-service | `communication/api/notification.controller.ts#NotificationController.register` |
 | DELETE | `/api/v1/notifications/devices/:token` | self-service | `communication/api/notification.controller.ts#NotificationController.unregister` |
+| PATCH | `/api/v1/occasions/families/:familyId` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.family` |
+| GET | `/api/v1/occasions/people` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.list` |
+| GET | `/api/v1/occasions/people/:kind/:id` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.one` |
+| PATCH | `/api/v1/occasions/people/:kind/:id` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.update` |
+| GET | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.getSettings` |
+| PATCH | `/api/v1/occasions/settings` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.setSwitch` |
+| PUT | `/api/v1/occasions/templates/:key/:locale` | stories.publish | `occasions/occasions.controller.ts#OccasionsController.saveTemplate` |
+| GET | `/api/v1/org-settings/contact-shield` | chat.use | `contact-shield/shield.controller.ts#ShieldController.settings` |
+| PUT | `/api/v1/org-settings/contact-shield` | chat.use | `contact-shield/shield.controller.ts#ShieldController.save` |
 | POST | `/api/v1/org/backups` | org.manage | `org/org-structure.controller.ts#OrgStructureController.createBackup` |
 | POST | `/api/v1/org/backups/:id/activate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.activateBackup` |
 | POST | `/api/v1/org/backups/:id/deactivate` | org.manage | `org/org-structure.controller.ts#OrgStructureController.deactivateBackup` |
@@ -454,6 +535,36 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/payments/:id/reconcile` | billing.verify | `billing/transactions.controller.ts#TransactionsController.reconcilePayment` |
 | POST | `/api/v1/payments/:id/refunds` | billing.verify | `billing/payments.controller.ts#PaymentsController.refund` |
 | POST | `/api/v1/payments/:id/void` | billing.record | `billing/payments.controller.ts#PaymentsController.voidPayment` |
+| GET | `/api/v1/payroll-engine/access` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.access` |
+| GET | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listAdvances` |
+| POST | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addAdvance` |
+| DELETE | `/api/v1/payroll-engine/advances/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeAdvance` |
+| GET | `/api/v1/payroll-engine/cross-sell` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listCrossSell` |
+| PUT | `/api/v1/payroll-engine/cross-sell` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setCrossSell` |
+| GET | `/api/v1/payroll-engine/departments/:dept` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.list` |
+| DELETE | `/api/v1/payroll-engine/lines/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeLine` |
+| GET | `/api/v1/payroll-engine/name-requests` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listNameRequests` |
+| PUT | `/api/v1/payroll-engine/name-requests` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setNameRequest` |
+| PUT | `/api/v1/payroll-engine/payees` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setPayee` |
+| GET | `/api/v1/payroll-engine/settings` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.settings` |
+| PUT | `/api/v1/payroll-engine/settings` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setSettings` |
+| GET | `/api/v1/payroll-engine/slips/:kind/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.slip` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/approve` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.approve` |
+| PUT | `/api/v1/payroll-engine/slips/:kind/:id/kpi` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setKpi` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/lines` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addLine` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/paid` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.markPaid` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/send` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.send` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/send/open` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.openSend` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |
+| GET | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.list` |
+| POST | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.create` |
+| GET | `/api/v1/payroll-tabs/access` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.access` |
+| GET | `/api/v1/payroll-tabs/other/expenses` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.listOther` |
+| POST | `/api/v1/payroll-tabs/other/expenses` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.createOther` |
+| DELETE | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.remove` |
+| PATCH | `/api/v1/payroll-tabs/salaries/:id` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.update` |
+| POST | `/api/v1/payroll-tabs/salaries/:id/approve` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.approve` |
+| POST | `/api/v1/payroll-tabs/salaries/:id/unapprove` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.unapprove` |
 | GET | `/api/v1/presence` | chat.use | `communication/api/presence.controller.ts#PresenceController.read` |
 | GET | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.quickReplies` |
 | POST | `/api/v1/quick-replies` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.createQuickReply` |
@@ -477,6 +588,12 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/scheduled-calls/:id` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.get` |
 | POST | `/api/v1/scheduled-calls/:id/cancel` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.cancel` |
 | POST | `/api/v1/scheduled-calls/:id/join` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.join` |
+| GET | `/api/v1/scheduled-messages` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.list` |
+| POST | `/api/v1/scheduled-messages` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.create` |
+| DELETE | `/api/v1/scheduled-messages/:id` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.cancel` |
+| PATCH | `/api/v1/scheduled-messages/:id` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.edit` |
+| POST | `/api/v1/scheduled-messages/:id/send-now` | chat.use | `scheduled-messages/scheduled-message.controller.ts#ScheduledMessageController.sendNow` |
+| GET | `/api/v1/search` | self-service | `search/search.controller.ts#SearchController.find` |
 | GET | `/api/v1/seats/candidates` | chat.use | `teacher-supervisors/teacher-supervisor.controller.ts#TeacherSupervisorController.candidates` |
 | GET | `/api/v1/staff-profiles/:staffId` | self-service | `staff-profile/staff-profile.controller.ts#StaffProfileController.profile` |
 | PATCH | `/api/v1/staff-profiles/:staffId` | self-service | `staff-profile/staff-profile.controller.ts#StaffProfileController.update` |
@@ -558,6 +675,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/teacher-files/finance/deduction-defaults` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.deductionDefaults` |
 | POST | `/api/v1/teacher-files/finance/deduction-defaults` | teacher_files.finance | `teacher-file/teacher-file.controller.ts#TeacherFileController.setDeductionDefault` |
 | GET | `/api/v1/teacher-files/rewards` | teacher_supervision.view | teacher_grants.view | `teacher-file/teacher-file.controller.ts#TeacherFileController.rewards` |
+| GET | `/api/v1/teacher-followup/access` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.access` |
+| GET | `/api/v1/teacher-followup/month` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.month` |
+| GET | `/api/v1/teacher-followup/teachers/:teacherId` | self-service | `teacher-file/teacher-followup.controller.ts#TeacherFollowupController.teacher` |
 | GET | `/api/v1/teacher-leave-overview` | teacher_supervision.view | teacher_attendance.view | `leave/leave.controller.ts#LeaveController.overview` |
 | GET | `/api/v1/teacher-leave-requests` | teacher_supervision.view | teacher_attendance.view | `leave/leave.controller.ts#LeaveController.list` |
 | POST | `/api/v1/teacher-leave-requests/:id/approve` | teacher_supervision.record | teacher_attendance.decide | `leave/leave.controller.ts#LeaveController.approve` |
@@ -566,6 +686,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teacher-profiles/certificates/:id/decide` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.decideCertificate` |
 | GET | `/api/v1/teacher-profiles/certificates/:id/download` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.certificateUrl` |
 | GET | `/api/v1/teacher-profiles/review` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.reviewQueue` |
+| GET | `/api/v1/teacher-profiles/review/teacher/:teacherId` | teacher_profiles.review | `communication/api/teacher-profile.controller.ts#TeacherProfileController.reviewForTeacher` |
 | GET | `/api/v1/teacher-records/access` | self-service | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.access` |
 | POST | `/api/v1/teacher-records/entries/:id/void` | teacher_supervision.record | teacher_attendance.decide | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.voidEntry` |
 | POST | `/api/v1/teacher-records/praise/:id/share` | teacher_supervision.record | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.sharePraise` |
@@ -578,7 +699,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teachers` | teachers.create | `teacher-file/teacher-onboarding.controller.ts#TeacherOnboardingController.add` |
 | POST | `/api/v1/teachers/:id/absences` | teacher_supervision.record | teacher_attendance.record | `discipline/discipline.controller.ts#DisciplineController.absence` |
 | GET | `/api/v1/teachers/:id/availability` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.availability` |
-| POST | `/api/v1/teachers/:id/availability` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setAvailability` |
 | POST | `/api/v1/teachers/:id/bonus` | teacher_supervision.record | teacher_grants.record | `lessons/lifecycle.controller.ts#LifecycleController.bonus` |
 | POST | `/api/v1/teachers/:id/days-off` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.addDayOff` |
 | POST | `/api/v1/teachers/:id/days-off/:date/remove` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.removeDayOff` |
@@ -587,7 +707,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teachers/:id/supervision` | teacher_files.supervise | `lessons/lifecycle.controller.ts#LifecycleController.addEntry` |
 | GET | `/api/v1/teachers/:id/supervision-chat` | supervision.chats | `lessons/lifecycle.controller.ts#LifecycleController.supervisionChat` |
 | POST | `/api/v1/teachers/:id/testimonials` | teacher_supervision.record | teacher_grants.record | `teacher-file/teacher-records.controller.ts#TeacherRecordsController.recordTestimonial` |
-| GET | `/api/v1/teachers/:id/work-pattern` | schedule.view | `calendar/calendar.controller.ts#CalendarController.pattern` |
+| GET | `/api/v1/teachers/:id/work-pattern` | self-service | `calendar/calendar.controller.ts#CalendarController.pattern` |
 | POST | `/api/v1/teachers/:id/work-pattern` | schedule.manage | `calendar/calendar.controller.ts#CalendarController.setPattern` |
 | GET | `/api/v1/teachers/:teacherId/evaluations` | teacher_files.view | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.forTeacher` |
 | POST | `/api/v1/teachers/:teacherId/evaluations` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.evaluate` |

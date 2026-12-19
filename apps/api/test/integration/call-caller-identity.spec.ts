@@ -24,6 +24,7 @@ type Incoming = {
   initiatorName: string;
   initiatorRole: string | null;
   initiatorOfficialAcademy: boolean;
+  initiatorVerified: boolean;
 };
 
 /** The call.incoming payload the outbox holds for a call. */
@@ -88,9 +89,40 @@ describe('the verified check on an incoming call', () => {
   it('a call carries exactly the identity fields and no contact channel', async () => {
     const p = await incomingFor(await callFrom(s.ownerId));
     expect(Object.keys(p).sort()).toEqual([
-      'callId', 'conversationId', 'initiatorId', 'initiatorName', 'initiatorOfficialAcademy', 'initiatorRole', 'type',
+      'callId', 'conversationId', 'initiatorId', 'initiatorName', 'initiatorOfficialAcademy', 'initiatorRole', 'initiatorVerified', 'type',
     ]);
     expect(JSON.stringify(p)).not.toMatch(/@|\+\d{6,}/);
+  });
+});
+
+describe('the verified check for any staff member or teacher of the verified organization', () => {
+  it('a 1:1 call from a NON-flagged staff member of an organization that has a flagged academy row carries initiatorVerified', async () => {
+    await prisma.$executeRawUnsafe(`update chat.staff set is_official_academy = true where id = '${s.managerId}'::uuid`);
+    const p = await incomingFor(await callFrom(s.ownerId));
+    expect(p.initiatorId).toBe(s.ownerId);
+    expect(p.initiatorOfficialAcademy).toBe(false);
+    expect(p.initiatorVerified).toBe(true);
+  });
+
+  it('a GROUP call started by a non-flagged staff member carries it too', async () => {
+    await prisma.$executeRawUnsafe(`update chat.staff set is_official_academy = true where id = '${s.managerId}'::uuid`);
+    const conv = await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId);
+    const { callId } = await g.calls.start(conv.id, s.ownerId);
+    const p = await incomingFor(callId);
+    expect(p.initiatorOfficialAcademy).toBe(false);
+    expect(p.initiatorVerified).toBe(true);
+  });
+
+  it('is absent when the organization has no flagged academy row', async () => {
+    const p = await incomingFor(await callFrom(s.ownerId));
+    expect(p.initiatorVerified).toBe(false);
+  });
+
+  it('the academy account itself keeps both flags', async () => {
+    await prisma.$executeRawUnsafe(`update chat.staff set is_official_academy = true where id = '${s.ownerId}'::uuid`);
+    const p = await incomingFor(await callFrom(s.ownerId));
+    expect(p.initiatorOfficialAcademy).toBe(true);
+    expect(p.initiatorVerified).toBe(true);
   });
 });
 

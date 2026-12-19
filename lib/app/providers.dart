@@ -65,6 +65,12 @@ final messageRepositoryProvider = Provider<MessageRepository>((ref) {
   throw UnimplementedError('messageRepositoryProvider must be overridden');
 });
 
+/// PD-80 Contact Shield staff actions. A build that does not override it offers none: the
+/// default refuses, and nothing reads it until a staff member taps a button.
+final shieldRepositoryProvider = Provider<ShieldRepository>((ref) {
+  throw UnimplementedError('shieldRepositoryProvider must be overridden');
+});
+
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
   throw UnimplementedError('groupRepositoryProvider must be overridden');
 });
@@ -125,11 +131,6 @@ final taskRepositoryProvider = Provider<TaskRepository>((ref) {
 /// supervision server offers no supervision ticket.
 final supervisionRepositoryProvider = Provider<SupervisionRepository>((ref) {
   return const NoSupervisionRepository();
-});
-
-/// A teacher's own working hours. A harmless default: a build without the server shows none and saves nothing.
-final teacherHoursRepositoryProvider = Provider<TeacherHoursRepository>((ref) {
-  return const NoTeacherHoursRepository();
 });
 
 /// PD-37: Message info and the delivery cursor. A harmless default: a build

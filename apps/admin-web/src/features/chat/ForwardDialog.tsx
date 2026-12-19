@@ -1,3 +1,4 @@
+import { conversationMatches, useParentHits } from './conversationSearch'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -36,13 +37,14 @@ export function ForwardDialog({
   const [chosen, setChosen] = useState<string[]>([])
   const list = useQuery({ queryKey: chatKeys.list, queryFn: chatApi.list })
 
+  const parentHits = useParentHits(search)
   const rows = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase()
+    const needle = search.trim()
     return (list.data ?? [])
       .filter((c) => !c.viewerState?.archived || chosen.includes(c.id))
       .map((c) => ({ c, name: conversationName(c, staff?.id, copy) }))
-      .filter(({ name }) => !needle || name.toLocaleLowerCase().includes(needle))
-  }, [list.data, search, staff?.id, copy, chosen])
+      .filter(({ c, name }) => conversationMatches(c, needle, name, parentHits))
+  }, [list.data, search, staff?.id, copy, chosen, parentHits])
 
   const send = useMutation({
     mutationFn: () => chatApi.forward(conversationId, messageIds, chosen),

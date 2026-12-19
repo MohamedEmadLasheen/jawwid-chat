@@ -31,6 +31,10 @@ import 'fake_voice_devices.dart';
 
 /// The server side of the socket: frames in, nothing out.
 class _Socket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final _frames = StreamController<RealtimeFrame>.broadcast();
   final _states = StreamController<RealtimeSocketState>.broadcast();
 
@@ -84,7 +88,10 @@ class _TypingOut implements TypingRepository {
   @override
   bool get isAvailable => true;
   @override
-  Future<void> typing(String conversationId, bool typing) async => said.add((conversationId, typing));
+  Future<void> typing(String conversationId, bool typing, {ChatActivity activity = ChatActivity.typing}) async =>
+      said.add((conversationId, typing));
+  @override
+  Future<void> setRecording(String conversationId, bool recording) async {}
 }
 
 Message _message({ApprovalState approval = ApprovalState.notRequired, bool mine = true}) => Message(

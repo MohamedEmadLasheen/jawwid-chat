@@ -26,7 +26,12 @@ export type RecordsBasis = PageBasis | 'sales';
 
 export interface TeacherRecordsAccess {
   basis: RecordsBasis | null;
-  attendance: { view: boolean; record: boolean; decide: boolean };
+  /**
+   * `excuse` (owner 2026-12-17): excuse a lateness or an absence of ANY teacher -- Operations and Sales
+   * (the clerks), who record lateness and absences for every teacher too. It is the one decision they
+   * take: the ladder, deductions and suspensions stay `decide`'s.
+   */
+  attendance: { view: boolean; record: boolean; decide: boolean; excuse: boolean };
   grants: { view: boolean; record: boolean };
   /** A teacher's leave allowance, used days and balance (PD-26: never for Operations). */
   leaveBalance: boolean;
@@ -38,7 +43,7 @@ export interface TeacherRecordsAccess {
 
 export const NO_TEACHER_RECORDS_ACCESS: TeacherRecordsAccess = Object.freeze({
   basis: null,
-  attendance: Object.freeze({ view: false, record: false, decide: false }),
+  attendance: Object.freeze({ view: false, record: false, decide: false, excuse: false }),
   grants: Object.freeze({ view: false, record: false }),
   leaveBalance: false,
   amounts: false,
@@ -53,6 +58,8 @@ export interface TeacherRecordsInput {
   file: TeacherFileAccess;
   /** The caller's PD-40 keys (chat.staff_access_profile). */
   keys: ReadonlySet<string>;
+  /** chat.is_teacher_records_clerk: a manager or a member of Operations or Sales (the role re-checked). Absent: no. */
+  clerk?: boolean;
 }
 
 export function decideTeacherRecordsAccess(input: TeacherRecordsInput): TeacherRecordsAccess {
@@ -68,11 +75,17 @@ export function decideTeacherRecordsAccess(input: TeacherRecordsInput): TeacherR
     const grantsView = holdsKey('teacher_grants.view');
     return {
       basis,
-      attendance: { view: attendanceView, record: attendanceView && holdsKey('teacher_attendance.record'), decide: false },
+      attendance: {
+        view: attendanceView,
+        record: attendanceView && holdsKey('teacher_attendance.record'),
+        decide: false,
+        excuse: attendanceView && input.clerk === true && holdsKey('teacher_attendance.excuse'),
+      },
       grants: { view: grantsView, record: grantsView && holdsKey('teacher_grants.record') },
       leaveBalance: false,
       amounts: false,
-      opensFile: false,
+      // Owner 2026-12-17: Sales opens a teacher's file (never its pay).
+      opensFile: input.file.recordsReader && holdsKey('teacher_files.view'),
     };
   }
   const pd012 = decidePd012PageAccess(input.pd012, basis);
@@ -88,6 +101,7 @@ export function decideTeacherRecordsAccess(input: TeacherRecordsInput): TeacherR
       view: attendanceView,
       record: attendanceView && writes && holds('teacher_supervision.record', 'teacher_attendance.record'),
       decide: attendanceView && writes && holds('teacher_supervision.record', 'teacher_attendance.decide'),
+      excuse: attendanceView && input.clerk === true && holds('teacher_attendance.excuse'),
     },
     grants: {
       view: grantsView,
@@ -95,7 +109,8 @@ export function decideTeacherRecordsAccess(input: TeacherRecordsInput): TeacherR
     },
     leaveBalance: attendanceView && basis !== 'operations',
     amounts: grantsView && file.canViewFinance && holds('teacher_files.finance'),
-    opensFile: file.canView && holds('teacher_files.view'),
+    // Operations opens the file too (owner 2026-12-17): `recordsReader` -- the file without its pay.
+    opensFile: (file.canView || input.file.recordsReader) && holds('teacher_files.view'),
   };
 }
 

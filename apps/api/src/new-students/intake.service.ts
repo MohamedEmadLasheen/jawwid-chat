@@ -9,9 +9,11 @@ import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { ActorKind } from '../communication/contracts/vocab';
+import { standingPrincipalIds } from '../platform/standing-backup';
 import { LessonService } from '../lessons/lesson.service';
 import { SchedulingService } from '../lessons/scheduling.service';
 import { recordSignInEmail, seedFromEnrolment } from '../parent-profile/parent-record.service';
+import { occasionDatesOf, writeOccasionDates } from '../occasions/occasion-dates';
 import { contactKeyHash } from './contact-key';
 import { courseNamed, minuteOf } from './enrolment.service';
 import {
@@ -35,6 +37,13 @@ interface Standing {
   standing: IntakeStanding;
   /** May decide completed lessons above a package (F1) and corrections after 14 days: PD-30's three roles. */
   manager: boolean;
+  /**
+   * PD-83: the main supervisors a BACKUP supervisor stands in for. A backup enters a family for one of them (it belongs
+   * to that supervisor, as if the supervisor had entered it); empty for a main supervisor and everyone else.
+   */
+  principals: string[];
+  /** PD-83: an Operations supervisor who is a backup (position backup_supervisor), not a main supervisor. */
+  isBackup: boolean;
 }
 
 /** Who the new family belongs to. */
@@ -45,6 +54,8 @@ interface Ownership {
   salesOwnerId: string | null;
   /** Set when a manager entered it for a supervisor (D5). */
   onBehalfOf: string | null;
+  /** PD-83: set when a backup supervisor entered it for the supervisor she stands in for; the family's owner follows. */
+  ownerFor?: string | null;
 }
 
 /**
@@ -92,7 +103,8 @@ export class FamilyIntakeService {
   /** What the form needs: who the caller enters as, who they may enter for, the teachers. */
   async options(actorId: string) {
     const s = await this.standing(actorId);
-    const onBehalfOf = isManager(s) ? await this.enterableFor(s) : [];
+    const backup = s.standing === 'operations_supervisor' && s.principals.length > 0;
+    const onBehalfOf = isManager(s) ? await this.enterableFor(s) : backup ? await this.principalChoices(s) : [];
     const teachers = await this.prisma.teacher.findMany({
       where: { organizationId: s.org, isActive: true, leftAt: null },
       select: { id: true, name: true },
@@ -102,6 +114,16 @@ export class FamilyIntakeService {
     // instead of a form that cannot be saved. They never own it themself.
     const noTeam = isManager(s) && onBehalfOf.length === 0;
     return { standing: s.standing, manager: s.manager, ready: await this.ready(), onBehalfOf, noTeam, teachers };
+  }
+
+  /** PD-83: the supervisors a backup may enter a family for: the ones she stands in for. */
+  private async principalChoices(s: Standing) {
+    if (s.principals.length === 0) return [];
+    return this.prisma.$queryRaw<Array<{ id: string; name: string; kind: 'operations' | 'sales' }>>`
+      SELECT st.id::text AS id, st.name, 'operations'::text AS kind
+        FROM chat.staff st
+       WHERE st.id = ANY(${s.principals}::uuid[]) AND st.organization_id = ${s.org}::uuid AND st.is_active AND st.left_at IS NULL
+       ORDER BY st.name, st.id`;
   }
 
   /** The supervisors a manager may enter a family for (D5): their department's. */
@@ -177,7 +199,18 @@ export class FamilyIntakeService {
         await tx.$executeRaw`SELECT chat.transfer_ownership(${familyId}::uuid, ${owner.onBehalfOf}::uuid,
           'entered by their manager on their behalf (PD-42)', ${s.actor.actorId}::uuid)`;
       }
+      // Owner 2026-12-17: the parent's optional birthday and joining day.
+      await writeOccasionDates(tx, {
+        organizationId: s.org, kind: 'contact', id: contact.id, actorId: s.actor.actorId, reason: 'entered by hand (PD-42)',
+        dates: occasionDatesOf(input.parent),
+      });
       const learners = await this.createChildren(tx, s, familyId, owner.supervisorId, input.children);
+      if (owner.ownerFor) {
+        // PD-83: the family belongs to the main supervisor the backup entered it for (family.owner_id is the current
+        // supervisor assignment). Moved AFTER the first child, which the entering backup enrols while the family is still
+        // hers; chat.set_intake_family_owner accepts only a family entered in this transaction by a backup of that owner.
+        await tx.$executeRaw`SELECT chat.set_intake_family_owner(${familyId}::uuid, ${owner.ownerFor}::uuid, ${s.actor.actorId}::uuid)`;
+      }
       await tx.studentEnrolment.create({
         data: {
           id: input.intakeId, organizationId: s.org, familyId, contactId: contact.id, accountId: account?.id ?? null,
@@ -249,7 +282,7 @@ export class FamilyIntakeService {
           FROM chat.learner_supervision ls JOIN chat.learner l ON l.id = ls.learner_id
          WHERE l.family_id = ${family.id}::uuid`;
       const only = supervisors.length === 1 ? supervisors[0]!.supervisor_id : null;
-      const supervisorId = only && (only === s.actor.actorId || s.standing === 'operations_manager' || s.standing === 'super_admin') ? only : null;
+      const supervisorId = only && (only === s.actor.actorId || s.principals.includes(only) || s.standing === 'operations_manager' || s.standing === 'super_admin') ? only : null;
       if (!input.confirmDuplicate) {
         // The same child: the same name (folded), and the same date of birth when both are known.
         const existing = await tx.$queryRaw<Array<{ name: string; birth: string | null }>>`
@@ -406,11 +439,11 @@ export class FamilyIntakeService {
       canAssignSupervisor: everyFamily,
       families: rows.map((r) => {
         const o = owners.get(r.family_id)!;
-        // Who relays the sign-up code (review of #214, as PD-16): the super
-        // admin and the Operations manager; the children's supervisor; while
-        // no child has one yet, the Sales owner and the Sales manager.
-        const responsible = everyFamily || o.supervisorIds.includes(s.actor.actorId)
-          || (o.supervisorIds.length === 0 && (o.salesOwner?.id === s.actor.actorId || s.standing === 'sales_manager'));
+        // Who sees the sign-up code (review of #214, as PD-16): the super admin and the Operations manager; the
+        // children's supervisor; and, always (Sales follows the parent up until they are in the app), the family's
+        // Sales owner and the Sales manager.
+        const responsible = everyFamily || o.supervisorIds.includes(s.actor.actorId) || o.supervisorIds.some((id) => s.principals.includes(id))
+          || o.salesOwner?.id === s.actor.actorId || s.standing === 'sales_manager';
         const signupState = r.account_id ? (signup.get(r.account_id) ?? { state: 'not_started' as const }) : { state: 'no_email' as const };
         return {
           enrolmentId: r.id,
@@ -827,7 +860,7 @@ export class FamilyIntakeService {
       throw new CommError(CommErrorCode.INTAKE_DENIED, 'families are entered by Sales and Operations supervisors and their managers');
     }
     const [row] = await this.prisma.$queryRaw<Array<{
-      role: string; may: boolean; ops_manager: boolean; sales: string | null; ops_supervisor: boolean; grantor: boolean;
+      role: string; may: boolean; ops_manager: boolean; sales: string | null; ops_supervisor: boolean; ops_primary: boolean; grantor: boolean;
     }>>`
       SELECT s.role,
              chat.staff_has_permission(s.id, 'new_students.manage') AS may,
@@ -835,6 +868,8 @@ export class FamilyIntakeService {
              chat.sales_department_role(s.id) AS sales,
              EXISTS (SELECT 1 FROM chat.department_member m JOIN chat.department d ON d.id = m.department_id
                       WHERE m.staff_id = s.id AND d.kind = 'operations' AND m.position IN ('supervisor', 'backup_supervisor')) AS ops_supervisor,
+             EXISTS (SELECT 1 FROM chat.department_member m JOIN chat.department d ON d.id = m.department_id
+                      WHERE m.staff_id = s.id AND d.kind = 'operations' AND m.position = 'supervisor') AS ops_primary,
              chat.can_grant_subscription_exception(s.id) AS grantor
         FROM chat.staff s
        WHERE s.id = ${actor.actorId}::uuid AND s.organization_id = ${actor.organizationId}::uuid
@@ -847,11 +882,21 @@ export class FamilyIntakeService {
       : row.sales === 'member' ? 'sales_member'
       : null;
     if (!standing) throw new CommError(CommErrorCode.INTAKE_DENIED, 'families are entered by Sales and Operations supervisors and their managers');
-    return { actor, org: actor.organizationId, standing, manager: row!.grantor };
+    // PD-83: a backup supervisor does the main supervisor's job: she enters families FOR the supervisor she stands in for.
+    const isBackup = standing === 'operations_supervisor' && !row!.ops_primary;
+    const principals = isBackup ? await standingPrincipalIds(this.prisma, actor.actorId) : [];
+    return { actor, org: actor.organizationId, standing, manager: row!.grantor, principals, isBackup };
   }
 
   private async ownership(s: Standing, onBehalfOf: string | null): Promise<Ownership> {
     const self = s.actor.actorId;
+    // A backup with no standing link yet enters as herself (as before); with a link she enters for the supervisor she stands in for.
+    if (s.standing === 'operations_supervisor' && s.isBackup && s.principals.length > 0) {
+      const target = onBehalfOf ?? (s.principals.length === 1 ? s.principals[0]! : null);
+      if (!target) throw new CommError(CommErrorCode.INTAKE_INVALID, 'onBehalfOf: the supervisor the family belongs to', 400);
+      if (!s.principals.includes(target)) throw new CommError(CommErrorCode.INTAKE_INVALID, 'onBehalfOf: a supervisor you stand in for', 400);
+      return { supervisorId: target, salesOwnerId: null, onBehalfOf: null, ownerFor: target };
+    }
     if (s.standing === 'operations_supervisor' || s.standing === 'sales_member') {
       if (onBehalfOf && onBehalfOf !== self) throw new CommError(CommErrorCode.INTAKE_DENIED, 'a supervisor enters their own families; their manager enters for them');
       return s.standing === 'operations_supervisor'
@@ -923,6 +968,13 @@ export class FamilyIntakeService {
             ...(child.age !== null && !child.birthDate ? { statedAge: child.age, statedAgeOn: todayUtc() } : {}),
             updatedBy: s.actor.actorId,
           },
+        });
+      }
+      // Owner 2026-12-17: the child's optional joining day (the birth date above lives in the enrolment).
+      if (child.joinedOn) {
+        await writeOccasionDates(tx, {
+          organizationId: s.org, kind: 'learner', id, actorId: s.actor.actorId, reason: 'entered by hand (PD-42)',
+          dates: { joinedOn: child.joinedOn },
         });
       }
       out.push({ id, child });

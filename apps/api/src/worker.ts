@@ -4,11 +4,16 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { OutboxWorker } from './communication/outbox/outbox.worker';
 import { ReportDigestService } from './lessons/report-digest.service';
+import { OccasionGreetingService } from './occasions/occasion-greeting.service';
+import { FinanceService } from './finance/finance.service';
+import { MoneyOutService } from './money-out/money-out.service';
 import { StorySweeper } from './communication/stories/story-sweeper.service';
+import { AnnouncementService } from './communication/announcements/announcement.service';
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
 import { LifecycleService } from './lessons/lifecycle.service';
 import { ScheduledCallService } from './scheduled-calls/scheduled-call.service';
+import { ScheduledMessageService } from './scheduled-messages/scheduled-message.service';
 import { NotificationService } from './communication/notifications/notification.service';
 import { NotificationPipeline } from './communication/notifications/notification-pipeline.service';
 import { readBuildInfo } from './infra/build-info';
@@ -27,6 +32,7 @@ import { DepartmentRoomService } from './org/department-room.service';
 import { WhiteboardService } from './whiteboards/whiteboard.service';
 import { SalesLeadRetentionService } from './sales-pipeline/lead-retention.service';
 import { ReportEscalationService } from './moderation/report-escalation.service';
+import { ShieldService } from './contact-shield/shield.service';
 import { TeacherDeletionRequestService } from './account-deletion/teacher-deletion-request.service';
 import { PrismaService } from './platform/prisma.service';
 import { JsonLogger } from './infra/observability/json-logger';
@@ -98,6 +104,16 @@ const PAYMENT_REMINDER_SWEEP_MS = 60 * 60_000;
 /** PD-67: how often the end-of-day report digest is looked at. The hour is each teacher's own; the day is once (a row). */
 const REPORT_DIGEST_SWEEP_MS = Number(process.env.REPORT_DIGEST_SWEEP_MS ?? 600_000);
 /**
+ * PD-74: how often birthday and join-anniversary greetings are looked at. Does nothing at all while the super admin's switch
+ * (chat.config occasions.greetings_enabled) is off, which is how it ships. Each greeting is once (the notification's dedupe key),
+ * so every replica may run it; this bounds only how late a person's morning greeting can be.
+ */
+const OCCASION_SWEEP_MS = Number(process.env.OCCASION_SWEEP_MS ?? 600_000);
+// PD-75: today's EGP rate. The job stores one automatic rate a day, so a check every 30 minutes retries a failed fetch without hammering.
+const FX_RATE_SWEEP_MS = Number(process.env.FX_RATE_SWEEP_MS ?? 1_800_000);
+// PD-75 phase 4: this month's drafts of the recurring expenses, and expenses waiting for the books. Idempotent (one draft per month).
+const MONEY_OUT_SWEEP_MS = Number(process.env.MONEY_OUT_SWEEP_MS ?? 3_600_000);
+/**
  * PD-27 completion: how often card attempts are reconciled with Stripe (a paid
  * checkout whose webhook never came is recorded; refunds that arrived before
  * their payment are synced). Its own loop: it waits on Stripe's network, which
@@ -115,6 +131,12 @@ const NOTIFICATION_PURGE_MS = 24 * 60 * 60_000;
  * active_until does that to the second -- only how late the return line and
  * the "welcome back" push can be. Idempotent claims, so every replica may run it.
  */
+/**
+ * PD-72 phase 4: how often scheduled announcements that are due are fired. Exactly-once per campaign (one conditional
+ * UPDATE ... FOR UPDATE SKIP LOCKED claims it; items carry dedupe keys), so every replica may run it. It bounds only how
+ * late a scheduled announcement can fire; each recipient's push still goes at its own planned instant.
+ */
+const ANNOUNCEMENT_SCHEDULE_MS = Number(process.env.ANNOUNCEMENT_SCHEDULE_MS ?? 30_000);
 const COVER_SWEEP_MS = Number(process.env.COVER_SWEEP_MS ?? 60_000);
 
 /**
@@ -208,6 +230,8 @@ const DEPARTMENT_ROOM_SWEEP_MS = 5 * 60_000;
 const WHITEBOARD_SWEEP_MS = 60 * 60_000;
 /** A scheduled call rings within this of its start time. */
 const SCHEDULED_CALL_RING_MS = 15_000;
+/** PD-81: a scheduled message is sent within this of its time. */
+const SCHEDULED_MESSAGE_SWEEP_MS = 15_000;
 
 /**
  * PD-59: the Sales lead retention purge (12 months after the last meaningful activity). OFF unless
@@ -265,18 +289,23 @@ async function bootstrap(): Promise<void> {
   });
   const outbox = app.get(OutboxWorker);
   const stories = app.get(StorySweeper);
+  const announcements = app.get(AnnouncementService);
   const calls = app.get(CallService);
   const notifications = app.get(NotificationService);
   const scheduling = app.get(SchedulingService);
   const lifecycle = app.get(LifecycleService);
   const paymentReminders = app.get(PaymentReminders);
   const reportDigest = app.get(ReportDigestService);
+  const occasionGreetings = app.get(OccasionGreetingService);
+  const finance = app.get(FinanceService);
+  const moneyOut = app.get(MoneyOutService);
   const stripeReconciler = app.get(StripeReconciler);
   const pipeline = app.get(NotificationPipeline);
   const covers = app.get(SupervisorCoverService);
   const familyAccess = app.get(FamilyAccessService);
   const mentions = app.get(MentionService);
   const scheduledCalls = app.get(ScheduledCallService);
+  const scheduledMessages = app.get(ScheduledMessageService);
   const subscriptions = app.get(SubscriptionEffects);
   const seats = app.get(ConversationSeatService);
   const cases = app.get(SupervisionCaseService);
@@ -286,6 +315,7 @@ async function bootstrap(): Promise<void> {
   const whiteboards = app.get(WhiteboardService);
   const leadRetention = app.get(SalesLeadRetentionService);
   const reportEscalation = app.get(ReportEscalationService);
+  const shield = app.get(ShieldService);
   const deletionRequests = app.get(TeacherDeletionRequestService);
   const prisma = app.get(PrismaService);
 
@@ -329,7 +359,11 @@ async function bootstrap(): Promise<void> {
   let nextLessonSweep = 0;
   let nextPaymentReminderSweep = 0;
   let nextReportDigestSweep = 0;
+  let nextOccasionSweep = 0;
+  let nextFxRateSweep = 0;
+  let nextMoneyOutSweep = 0;
   let nextCoverSweep = 0;
+  let nextAnnouncementSchedule = 0;
   let nextFamilyAccessSweep = 0;
   let nextMentionSweep = 0;
   let nextSignupFailurePurge = 0;
@@ -339,6 +373,7 @@ async function bootstrap(): Promise<void> {
   let nextSeatSweep = 0;
   let nextCaseDueSweep = 0;
   let nextReportEscalationSweep = 0;
+  let nextShieldRedaction = 0;
   let nextDeletionRequestSweep = 0;
   let nextTaskSweep = 0;
   let nextLessonAnnounceSweep = 0;
@@ -346,6 +381,7 @@ async function bootstrap(): Promise<void> {
   let nextRoomSweep = 0;
   let nextWhiteboardSweep = 0;
   let nextScheduledCallRing = 0;
+  let nextScheduledMessageSweep = 0;
   let nextLeadRetention = 0;
 
   // PD-30: the subscription sweep's own loop (see SUBSCRIPTION_SWEEP_MS).
@@ -482,6 +518,19 @@ async function bootstrap(): Promise<void> {
       }
     }
 
+    // PD-72 phase 4: scheduled announcements that are due. Its own try: a failure never stops event delivery.
+    if (Date.now() >= nextAnnouncementSchedule) {
+      draining = true;
+      try {
+        await announcements.runDueScheduled();
+      } catch (e) {
+        report(log, 'announcement schedule', 'announcements.runDueScheduled', e);
+      } finally {
+        draining = false;
+        nextAnnouncementSchedule = Date.now() + ANNOUNCEMENT_SCHEDULE_MS;
+      }
+    }
+
     // PD-33: covers that began or ended -- their lines and pushes. Before
     // dispatch, so a "welcome back" push queued now goes out on this pass.
     if (Date.now() >= nextCoverSweep) {
@@ -534,6 +583,46 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextPaymentReminderSweep = Date.now() + PAYMENT_REMINDER_SWEEP_MS;
+      }
+    }
+
+    // PD-74: birthday and join-anniversary greetings (a no-op while the super admin's switch is off).
+    if (Date.now() >= nextOccasionSweep) {
+      draining = true;
+      try {
+        await occasionGreetings.sweep();
+      } catch (e) {
+        report(log, 'occasion greeting sweep', 'occasions.greeting', e);
+      } finally {
+        draining = false;
+        nextOccasionSweep = Date.now() + OCCASION_SWEEP_MS;
+      }
+    }
+
+    // PD-75: today's EGP rate, once a day, history kept (a no-op once today's automatic rate is stored).
+    if (Date.now() >= nextFxRateSweep) {
+      draining = true;
+      try {
+        const r = await finance.refreshRates();
+        if (r.failures.length) log.warn(`fx rates: ${r.failures.join('; ')}`);
+      } catch (e) {
+        report(log, 'fx rate sweep', 'finance.fx_rates', e);
+      } finally {
+        draining = false;
+        nextFxRateSweep = Date.now() + FX_RATE_SWEEP_MS;
+      }
+    }
+
+    // PD-75 phase 4: the month's recurring-expense drafts and any expense waiting for the books.
+    if (Date.now() >= nextMoneyOutSweep) {
+      draining = true;
+      try {
+        await moneyOut.sweep();
+      } catch (e) {
+        report(log, 'money out sweep', 'finance.money_out', e);
+      } finally {
+        draining = false;
+        nextMoneyOutSweep = Date.now() + MONEY_OUT_SWEEP_MS;
       }
     }
 
@@ -618,6 +707,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextReportEscalationSweep = Date.now() + REPORT_ESCALATION_SWEEP_MS;
+      }
+    }
+
+    // PD-80: a rejected held message has its detected spans blanked after 90 days (once an hour is plenty).
+    if (Date.now() >= nextShieldRedaction) {
+      draining = true;
+      try {
+        await shield.redactRejected();
+      } catch (e) {
+        report(log, 'contact shield redaction', 'shield.redact', e);
+      } finally {
+        draining = false;
+        nextShieldRedaction = Date.now() + 3_600_000;
       }
     }
 
@@ -721,6 +823,17 @@ async function bootstrap(): Promise<void> {
         report(log, 'scheduled call ring', 'scheduledCalls.ringDue', e);
       } finally {
         nextScheduledCallRing = Date.now() + SCHEDULED_CALL_RING_MS;
+      }
+    }
+
+    // PD-81: a scheduled message is sent at its time, through the ordinary send path, as its author.
+    if (Date.now() >= nextScheduledMessageSweep) {
+      try {
+        await scheduledMessages.sendDue();
+      } catch (e) {
+        report(log, 'scheduled message send', 'scheduledMessages.sendDue', e);
+      } finally {
+        nextScheduledMessageSweep = Date.now() + SCHEDULED_MESSAGE_SWEEP_MS;
       }
     }
 

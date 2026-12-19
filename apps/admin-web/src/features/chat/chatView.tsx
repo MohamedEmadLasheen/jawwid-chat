@@ -96,6 +96,7 @@ const TYPE_GLYPH: Record<string, IconName | undefined> = {
   teacher_supervision: 'teams',
   trial_group: 'calendar',
   department_room: 'teams',
+  staff_group: 'teams',
 }
 
 /**
@@ -130,7 +131,7 @@ export function conversationTone(
 ): WhoTone {
   if (c.type === 'trial_group') return 'lead'
   if (c.type === 'teacher_supervision') return 'teacher'
-  if (c.type === 'department_room' || c.type === 'official') return 'staff'
+  if (c.type === 'department_room' || c.type === 'staff_group' || c.type === 'official') return 'staff'
   if (c.type === 'direct') {
     const kinds = (c.members ?? []).filter((m) => m.actorId !== selfId).map((m) => m.actorKind)
     if (kinds.includes('contact')) return 'parent'

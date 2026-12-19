@@ -49,6 +49,7 @@ export const TEXT = {
     en: 'Showing the first 200. Narrow the list with search or filters.',
     ar: 'تُعرض أول 200 فقط. ضيّق القائمة بالبحث أو التصفية.',
   },
+  unavailable: { en: 'This page is not available right now.', ar: 'هذه الصفحة غير متاحة حاليًا.' },
   notFound: { en: 'There is no such section.', ar: 'لا يوجد قسم بهذا الاسم.' },
   viewAll: { en: 'View all', ar: 'عرض الكل' },
   details: { en: 'Details', ar: 'التفاصيل' },

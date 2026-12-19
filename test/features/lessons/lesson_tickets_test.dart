@@ -201,10 +201,9 @@ void main() {
     // teacher: a real report when a lesson is owed one, otherwise itself, saying why nothing can be written yet.
     testWidgets('a teacher\'s menu ALWAYS has the lesson report entry; with nothing owed it says why', (tester) async {
       ComposerChoice? picked;
-      final changeTime = LessonTicket(kind: LessonTicketKind.changeLessonTime, learnerId: 'k1', learnerName: 'learner_k1');
       await tester.pumpWidget(app(Builder(
         builder: (context) => TextButton(
-          onPressed: () async => picked = await showComposerMenu(context, tickets: [changeTime], offerReportEntry: true),
+          onPressed: () async => picked = await showComposerMenu(context, tickets: const [], offerReportEntry: true),
           child: const Text('+'),
         ),
       )));
@@ -254,7 +253,7 @@ void main() {
     });
 
     testWidgets('later lessons are one "Other lessons" entry, and each can still be picked', (tester) async {
-      final later = LessonTicket(kind: LessonTicketKind.apology, lessonId: 'l9', learnerName: 'Adam', startsAt: DateTime(2026, 11, 3, 17));
+      final later = LessonTicket(kind: LessonTicketKind.bookMakeup, lessonId: 'l9', learnerName: 'Adam', startsAt: DateTime(2026, 11, 3, 17));
       ComposerChoice? picked;
       LessonTicket? chosen;
       await tester.pumpWidget(app(Builder(
@@ -272,8 +271,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Other lessons (1)'));
       await tester.pumpAndSettle();
-      expect(find.text('Apologise for the lesson'), findsOneWidget);
-      await tester.tap(find.text('Apologise for the lesson'));
+      expect(find.text('Book the make-up lesson'), findsOneWidget);
+      await tester.tap(find.text('Book the make-up lesson'));
       await tester.pumpAndSettle();
       expect(chosen?.lessonId, 'l9');
     });
@@ -372,14 +371,13 @@ void main() {
     testWidgets('a ticket the server no longer allows says so, and keeps what was typed', (tester) async {
       final repo = _RecordingLessons(refuseWith: 'COMM.LESSON_STATE');
       final apology = LessonTicket(
-        kind: LessonTicketKind.apology,
+        kind: LessonTicketKind.absence,
         lessonId: 'l2',
         startsAt: DateTime(2026, 10, 19, 17),
         endsAt: DateTime(2026, 10, 19, 17, 30),
       );
       await tester.pumpWidget(app(LessonTicketForm(ticket: apology), lessons: repo));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('excuse-category-illness')));
       await tester.enterText(find.byKey(const ValueKey('lesson-ticket-main')), 'fever');
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('lesson-ticket-submit')));
@@ -388,7 +386,7 @@ void main() {
       expect(find.text('fever'), findsOneWidget);
     });
 
-    group('PD-50: every apology names a category the family sees', () {
+    group('an absence and its reason', () {
       LessonTicket ticket(LessonTicketKind kind) => LessonTicket(
             kind: kind,
             lessonId: 'l2',
@@ -400,100 +398,6 @@ void main() {
       Future<void> send(WidgetTester tester) async {
         await tester.tap(find.byKey(const ValueKey('lesson-ticket-submit')));
         await tester.pumpAndSettle();
-      }
-
-      for (final lang in ['en', 'ar']) {
-        testWidgets('a family before the start: a category alone is enough; the note is optional ($lang)', (tester) async {
-          final repo = _RecordingLessons();
-          await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: repo, locale: Locale(lang)));
-          await tester.pumpAndSettle();
-          final l10n = L10n.of(tester.element(find.byType(LessonTicketForm)));
-          expect(find.text(l10n.ticketCategoryLabel), findsOneWidget, reason: 'the picker is labelled');
-          // PD-68: the chips are the server's student-side list, in its words for the reader's language.
-          for (final r in _studentReasons) {
-            expect(find.text(r.label(lang)), findsOneWidget);
-          }
-          expect(find.byKey(const ValueKey('excuse-category-emergency')), findsNothing, reason: 'a teacher-side reason');
-          expect(find.text(l10n.ticketFamilyNoteOptional), findsOneWidget);
-          if (lang == 'ar') {
-            expect(find.text('ملاحظة للمعلم والإدارة (اختياري)'), findsOneWidget);
-          }
-
-          expect(canSend(tester), isFalse, reason: 'nothing picked yet');
-          await send(tester);
-          expect(repo.apologies, isEmpty);
-
-          await tester.tap(find.byKey(const ValueKey('excuse-category-travel')));
-          await tester.pump();
-          expect(canSend(tester), isTrue, reason: 'a category, no text');
-          await send(tester);
-          expect(repo.apologies.single, (LessonTicketKind.apology, null, 'travel'));
-        });
-      }
-
-      testWidgets('a family before the start may add a note, sent beside the category', (tester) async {
-        final repo = _RecordingLessons();
-        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: repo));
-        await tester.enterText(find.byKey(const ValueKey('lesson-ticket-main')), 'A fever since last night');
-        await tester.pump();
-        expect(canSend(tester), isFalse, reason: 'text alone is not enough');
-        await tester.tap(find.byKey(const ValueKey('excuse-category-illness')));
-        await tester.pump();
-        await send(tester);
-        expect(repo.apologies.single, (LessonTicketKind.apology, 'A fever since last night', 'illness'));
-      });
-
-      for (final (kind, lang) in [
-        (LessonTicketKind.lateApology, 'en'),
-        (LessonTicketKind.lateApology, 'ar'),
-        (LessonTicketKind.teacherApology, 'en'),
-        (LessonTicketKind.teacherApology, 'ar'),
-      ]) {
-        testWidgets('${kind.name}: needs both a category and the note, and sends both ($lang)', (tester) async {
-          final repo = _RecordingLessons();
-          await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(kind)), lessons: repo, locale: Locale(lang)));
-          await tester.pumpAndSettle();
-          final l10n = L10n.of(tester.element(find.byType(LessonTicketForm)));
-          final noteLabel = kind == LessonTicketKind.teacherApology ? l10n.cardStaffNote : l10n.ticketFamilyDetails;
-          expect(find.text(noteLabel), findsOneWidget, reason: 'the note says who reads it');
-          // The category says who reads it too: a teacher's reason never reaches the family.
-          if (kind == LessonTicketKind.teacherApology) {
-            expect(find.text(l10n.ticketCategoryStaffLabel), findsOneWidget);
-            expect(find.text(l10n.ticketCategoryLabel), findsNothing);
-            if (lang == 'en') expect(find.text('Reason (staff and the teacher only)'), findsOneWidget);
-            if (lang == 'ar') expect(find.text('السبب (للإدارة والمعلم فقط)'), findsOneWidget);
-          } else {
-            expect(find.text(l10n.ticketCategoryLabel), findsOneWidget);
-            expect(find.text(l10n.ticketCategoryStaffLabel), findsNothing);
-            if (lang == 'en') expect(find.text('Reason (shown in the group)'), findsOneWidget);
-            if (lang == 'ar') expect(find.text('السبب (يظهر في المجموعة)'), findsOneWidget);
-          }
-          if (lang == 'en' && kind == LessonTicketKind.teacherApology) {
-            expect(find.text('Note (staff and the teacher only)'), findsOneWidget);
-          }
-          if (lang == 'ar' && kind == LessonTicketKind.teacherApology) {
-            expect(find.text('ملاحظة (للإدارة والمعلم فقط)'), findsOneWidget);
-          }
-
-          await tester.enterText(find.byKey(const ValueKey('lesson-ticket-main')), 'Out of town');
-          await tester.pump();
-          expect(canSend(tester), isFalse, reason: 'no category yet');
-          await send(tester);
-          expect(repo.apologies, isEmpty);
-
-          // The teacher files under HER side's list (has `emergency`); a family's late apology under the student's.
-          final code = kind == LessonTicketKind.teacherApology ? 'emergency' : 'family';
-          await tester.tap(find.byKey(ValueKey('excuse-category-$code')));
-          await tester.enterText(find.byKey(const ValueKey('lesson-ticket-main')), '');
-          await tester.pump();
-          expect(canSend(tester), isFalse, reason: 'the note is still required here');
-
-          await tester.enterText(find.byKey(const ValueKey('lesson-ticket-main')), 'Out of town');
-          await tester.pump();
-          expect(canSend(tester), isTrue);
-          await send(tester);
-          expect(repo.apologies.single, (kind, 'Out of town', code));
-        });
       }
 
       testWidgets('PD-68: an absence offers the student-side reasons, optional: it sends with none, and with one', (tester) async {
@@ -512,7 +416,7 @@ void main() {
 
       testWidgets('PD-68: a reason that needs words (other) holds the sheet until some are written', (tester) async {
         final repo = _RecordingLessons();
-        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: repo));
+        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.absence)), lessons: repo));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('excuse-category-other')));
         await tester.pump();
@@ -521,7 +425,7 @@ void main() {
         await tester.pump();
         expect(canSend(tester), isTrue);
         await send(tester);
-        expect(repo.apologies.single, (LessonTicketKind.apology, 'A wedding', 'other'));
+        expect(repo.absenceReasons, ['other']);
       });
 
       testWidgets('PD-68: a reason the server retired or added shows up without a release', (tester) async {
@@ -529,99 +433,31 @@ void main() {
         const list = _Reasons(student: [
           LessonReason(code: 'quarantine', labelAr: 'حجر صحي', labelEn: 'Quarantine', requiresText: false),
         ]);
-        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: repo, reasons: list));
+        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.absence)), lessons: repo, reasons: list));
         await tester.pumpAndSettle();
         expect(find.text('Quarantine'), findsOneWidget);
         expect(find.byKey(const ValueKey('excuse-category-illness')), findsNothing);
         await tester.tap(find.byKey(const ValueKey('excuse-category-quarantine')));
         await tester.pump();
         await send(tester);
-        expect(repo.apologies.single, (LessonTicketKind.apology, null, 'quarantine'));
+        expect(repo.absenceReasons, ['quarantine']);
       });
 
-      testWidgets('PD-68: when the reasons cannot be loaded the sheet says so and retries; nothing is sent without one', (tester) async {
+      testWidgets('PD-68: when the reasons cannot be loaded the sheet says so and retries; the absence does not wait for it', (tester) async {
         final repo = _RecordingLessons();
         final failing = _FailsOnce();
-        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: repo, reasons: failing));
+        await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.absence)), lessons: repo, reasons: failing));
         await tester.pumpAndSettle();
         expect(find.text('The reasons could not be loaded.'), findsOneWidget);
-        expect(canSend(tester), isFalse);
+        expect(canSend(tester), isTrue, reason: 'an absence\'s reason is optional');
         await tester.tap(find.byKey(const ValueKey('excuse-reasons-retry')));
         await tester.pumpAndSettle();
         expect(find.text('The reasons could not be loaded.'), findsNothing);
         expect(find.byKey(const ValueKey('excuse-category-illness')), findsOneWidget);
       });
-
-      group('PD-68: before the apology is sent, the sheet says which one it would be', () {
-        LessonTicket withOutlook(ApologyOutlook o, [LessonTicketKind kind = LessonTicketKind.apology]) => LessonTicket(
-              kind: kind,
-              lessonId: 'l2',
-              startsAt: DateTime(2026, 10, 19, 17),
-              endsAt: DateTime(2026, 10, 19, 17, 30),
-              apologyOutlook: o,
-            );
-
-        testWidgets('the first of two: "apology 1 of 2", no warning', (tester) async {
-          await tester.pumpWidget(app(LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 0, allowance: 2, willCount: false))), lessons: _RecordingLessons()));
-          await tester.pumpAndSettle();
-          expect(find.text('This would be apology 1 of 2 this month. The lesson can be made up.'), findsOneWidget);
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsNothing);
-        });
-
-        testWidgets('"2 of 2": the last one that can be made up, said so', (tester) async {
-          await tester.pumpWidget(app(LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 1, allowance: 2, willCount: false))), lessons: _RecordingLessons()));
-          await tester.pumpAndSettle();
-          expect(find.textContaining('the last apology this month that can be made up (2 of 2)'), findsOneWidget);
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsNothing);
-        });
-
-        testWidgets('the third: the warning says the lesson will be taken from the package and not made up; it can still be sent', (tester) async {
-          final repo = _RecordingLessons();
-          await tester.pumpWidget(app(LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 2, allowance: 2, willCount: true))), lessons: repo));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsOneWidget);
-          expect(find.textContaining('All 2 apologies this month are used'), findsOneWidget);
-          expect(find.textContaining('taken from the package and will not be made up'), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('excuse-category-illness')));
-          await tester.pump();
-          await send(tester);
-          expect(repo.apologies.single, (LessonTicketKind.apology, null, 'illness'));
-        });
-
-        testWidgets('in Arabic, with Western digits', (tester) async {
-          await tester.pumpWidget(app(
-            LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 2, allowance: 2, willCount: true))),
-            lessons: _RecordingLessons(), locale: const Locale('ar'),
-          ));
-          await tester.pumpAndSettle();
-          expect(find.textContaining('استُخدمت اعتذارات هذا الشهر كلها (2)'), findsOneWidget);
-          expect(find.textContaining('ولن تُعوَّض'), findsOneWidget);
-        });
-
-        testWidgets('a late apology carries it too; a teacher\'s own apology and an absence never do', (tester) async {
-          await tester.pumpWidget(app(
-            LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 2, allowance: 2, willCount: true), LessonTicketKind.lateApology)),
-            lessons: _RecordingLessons(),
-          ));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsOneWidget);
-          await tester.pumpWidget(app(
-            LessonTicketForm(ticket: withOutlook(const ApologyOutlook(used: 2, allowance: 2, willCount: true), LessonTicketKind.teacherApology)),
-            lessons: _RecordingLessons(),
-          ));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsNothing);
-        });
-
-        testWidgets('a server that does not say (older, or no package) shows nothing', (tester) async {
-          await tester.pumpWidget(app(LessonTicketForm(ticket: ticket(LessonTicketKind.apology)), lessons: _RecordingLessons()));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('apology-outlook')), findsNothing);
-          expect(find.byKey(const ValueKey('apology-outlook-warning')), findsNothing);
-        });
-      });
     });
   });
+
   group('T2: make-ups, regular times and the Schedule', () {
     testWidgets('a make-up is picked day first, then time, in the reader\'s clock, and booked as offered', (tester) async {
       final day1 = DateTime(2026, 10, 20, 17);
@@ -665,7 +501,8 @@ void main() {
     });
 
     Widget scheduleApp(_RecordingLessons repo) => ProviderScope(
-          overrides: [lessonRepositoryProvider.overrideWithValue(repo)],
+          // PD-70: the sheet asks who is filing (a teacher's apology is a request); this is the teacher's Schedule.
+          overrides: [lessonRepositoryProvider.overrideWithValue(repo), currentRoleProvider.overrideWithValue(UserRole.teacher)],
           child: MaterialApp(
             locale: const Locale('en'),
             theme: JawwidTheme.light(isArabic: false),
@@ -739,7 +576,7 @@ void main() {
         ..mine = [owed, next, held]
         ..perLesson = {
           'owed': [ticket(owed, LessonTicketKind.report), ticket(owed, LessonTicketKind.absence)],
-          'next': [ticket(next, LessonTicketKind.teacherApology)],
+          'next': const <LessonTicket>[],
         };
       await tester.pumpWidget(scheduleApp(repo));
       await tester.pumpAndSettle();
@@ -756,7 +593,8 @@ void main() {
       // An upcoming lesson: "I can't teach this lesson".
       await tester.tap(find.byKey(const ValueKey('schedule-next')));
       await tester.pumpAndSettle();
-      expect(find.text("I can't teach this lesson"), findsOneWidget);
+      expect(find.text("I can't teach this lesson"), findsNothing, reason: 'a teacher has no apology (owner, 2026-12-12)');
+      expect(find.text('Nothing to do for this lesson now.'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
@@ -1040,15 +878,6 @@ class _RecordingLessons implements LessonRepository {
 
   @override
   Future<List<GroupChild>> groupChildren(String conversationId) async => children;
-
-  /// PD-50: what each apology sent -- (kind, reason, category).
-  final apologies = <(LessonTicketKind, String?, String?)>[];
-
-  @override
-  Future<void> apologise(String lessonId, LessonTicketKind kind, {String? reason, String? category}) async {
-    _maybeRefuse();
-    apologies.add((kind, reason, category));
-  }
 
   /// What makeupSlots answers; and what was booked / requested.
   MakeupOffer offer = const MakeupOffer(durationMinutes: 30, slots: []);

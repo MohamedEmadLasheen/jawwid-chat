@@ -49,6 +49,9 @@ Before any heavy run, check `uptime` and wait while the 1-minute load is over 60
 - Flutter: `flutter test --concurrency=2` (Flutter lives in `~/development/flutter/bin`, not on PATH).
 - Typecheck: `npm run typecheck` in the app's folder. Release guards: `bash scripts/qa/guards.sh <name>`.
 
+## Glossary (words that must not drift)
+- **الحسابات / accounts** means **login accounts** (who can sign in, roles and permissions; in Admin Web: People > الدخول والصلاحيات, route `/accounts`). Finance features never go under `/accounts`: money in, expenses and teacher pay live under المالية (Finance), and teacher pay is المرتبات (`/payroll`).
+
 ## Reporting
 Report what you changed (files), what you ran (exact commands) and what happened (counts, first failure).
 Never say a test passed unless you ran it and saw it pass. Say what you could not do, and why.

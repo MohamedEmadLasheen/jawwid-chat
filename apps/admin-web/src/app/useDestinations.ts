@@ -5,9 +5,13 @@ import { useLessonAccess } from '@/features/teachers/hooks'
 import { useInstalmentAccess } from '@/features/instalments/hooks'
 import { useMaterialsAccess } from '@/features/materials/hooks'
 import { useCertificateAccess } from '@/features/certificates/hooks'
-import { useLessonAudioAccess } from '@/features/lesson-audio/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
-import { holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
+import { useMoneyInAccess } from '@/features/money-in/hooks'
+import { useMoneyOutAccess } from '@/features/money-out/hooks'
+import { usePayrollTabsAccess } from '@/features/payroll-tabs/hooks'
+import { useMonthResultAccess } from '@/features/month-result/hooks'
+import { useAnnouncementAccess } from '@/features/announcements/hooks'
+import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
 import { destinationsFor, type Destination, type NavEntry } from './navigation'
 
@@ -24,27 +28,41 @@ export function useDestinations(): Destination[] {
   const operations = access.data?.operations === true
   const calendar = access.data?.calendar === true
   const supervisionPage = access.data?.supervisionPage === true
+  const teacherFiles = access.data?.teacherFiles === true
   // Educational materials: the library's managers, its authors and its reviewers (the super admin's entry is a section).
   const materialsAccess = useMaterialsAccess(operator)
   const materialsWorkspace = materialsAccess.data?.canOpen === true
   // PD-41: the Certificates page, for whoever holds a certificates key (the Designer included).
   const certificateAccess = useCertificateAccess(operator)
   const certificates = certificateAccess.data?.canOpen === true
-  // PD-48: the Lesson audio page, for whoever may listen (the Pronunciation reviewer included).
-  const lessonAudioAccess = useLessonAudioAccess(operator)
-  const lessonAudio = lessonAudioAccess.data?.view === true
+  // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all). It is the Reports tab of Attendance & complaints, so it also opens that page.
+  const moderation = holdsAny(staff, ['moderation.view'])
   // PD-52: the teacher-records pages, on the server's basis-and-key answer.
   const recordsAccess = useTeacherRecordsAccess(operator)
-  const teacherAttendance = recordsAccess.data?.attendance.view === true
+  // Attendance & Complaints also carries the grants and testimonials tabs: offered to whoever holds either.
+  const teacherAttendance = recordsAccess.data?.attendance.view === true || recordsAccess.data?.grants.view === true || moderation
   const teacherGrants = recordsAccess.data?.grants.view === true
-  // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all).
-  const moderation = holdsAny(staff, ['moderation.view'])
+  // Announcements: a supervisor is data, not a role, so the entry waits for GET /announcements/log/senders (200).
+  const announcementAccess = useAnnouncementAccess(staff !== null && operator && canOpenArea(staff.role, 'announcements'))
+  const announcements = announcementAccess.data !== undefined
+  // Phase 3: Money in -- shown only when GET /money-in/access says enabled.
+  const moneyInAccess = useMoneyInAccess(staff !== null)
+  const moneyIn = moneyInAccess.data?.enabled === true
+  // Phase 4: Expenses -- shown only when GET /money-out/access says enabled.
+  const moneyOutAccess = useMoneyOutAccess(staff !== null)
+  const moneyOut = moneyOutAccess.data?.enabled === true
+  // Phase 5: Month result -- shown only when GET /month-result/access says enabled.
+  const monthResultAccess = useMonthResultAccess(staff !== null)
+  const monthResult = monthResultAccess.data?.enabled === true
+  // Payroll tabs -- the department tabs of Payroll, shown only when GET /payroll-tabs/access says enabled.
+  const payrollTabsAccess = usePayrollTabsAccess(staff !== null)
+  const payrollTabs = payrollTabsAccess.data?.enabled === true
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, certificates, lessonAudio, teacherAttendance, teacherGrants],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs],
   )
 }
 

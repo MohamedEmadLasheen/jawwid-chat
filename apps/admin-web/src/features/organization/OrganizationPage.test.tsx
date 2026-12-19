@@ -204,7 +204,7 @@ describe('who reaches the page', () => {
 
   it('a supervisor is not offered the page (and the server would refuse it anyway)', async () => {
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 'sup-1', role: 'admin' }), route: '/organization' })
-    expect(await screen.findByText(/not available|permission|forbidden/i)).toBeInTheDocument()
+    expect(await screen.findByText(/not available|don't have permission|forbidden/i)).toBeInTheDocument()
     expect(calls('GET', /\/org\//)).toHaveLength(0)
   })
 

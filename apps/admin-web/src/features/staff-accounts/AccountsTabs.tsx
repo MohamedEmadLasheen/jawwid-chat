@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
-import { holdsAny } from '@/core/permissions/capabilities'
+import { holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
+import { useStaffProfile } from '@/features/profile/hooks'
 import { SA, useCopy, type Pair } from './copy'
 import './staff-accounts.css'
 
@@ -20,12 +21,18 @@ interface AccountsTab {
   path: string
   label: Pair
   keys: readonly string[] | null
+  /** The tab is the super admin's alone (the directory read is refused to everyone else). */
+  superAdmin?: boolean
+  /** Also offered to whoever the server lets list a team (a manager) or the directory: the by-manager view. */
+  orTeam?: boolean
 }
 
 const TABS: AccountsTab[] = [
   { key: 'accounts', path: '/accounts', label: SA.tabAccounts, keys: null },
-  { key: 'staff', path: '/accounts/staff', label: SA.tabStaff, keys: STAFF_ACCOUNT_KEYS },
+  { key: 'staff', path: '/accounts/staff', label: SA.tabStaff, keys: STAFF_ACCOUNT_KEYS, orTeam: true },
   { key: 'roles', path: '/accounts/roles', label: SA.tabRoles, keys: ROLE_PAGE_KEYS },
+  // Users, folded in: staff, teachers and family contacts, read-only.
+  { key: 'directory', path: '/accounts/directory', label: SA.tabDirectory, keys: null, superAdmin: true },
 ]
 
 /**
@@ -35,7 +42,13 @@ const TABS: AccountsTab[] = [
 export function useAccountsTabs(): ReactNode | null {
   const tx = useCopy()
   const { staff } = useSession()
-  const tabs = TABS.filter((t) => t.keys === null || holdsAny(staff, t.keys))
+  const viewer = useStaffProfile('me').data?.viewer
+  const listsTeam = viewer?.team === true || viewer?.organizationOverview === true
+  const tabs = TABS.filter((t) => {
+    if (t.superAdmin) return staff ? isSuperAdmin(staff.role) : false
+    if (t.orTeam && listsTeam) return true
+    return t.keys === null || holdsAny(staff, t.keys)
+  })
   if (tabs.length < 2) return null
   return (
     <nav className="sa-tabs" aria-label={tx(SA.tabsLabel)}>

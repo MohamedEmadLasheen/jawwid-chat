@@ -120,6 +120,9 @@ export const TS = {
   figNoShow: { en: 'Teacher no‑shows', ar: 'غياب المعلمين' },
   figNoShowNote: { en: 'missed lessons, across {teachers}', ar: 'غياب دون إشعار، عند {teachers}' },
   figNoShowNone: { en: 'none this month', ar: 'لا غياب هذا الشهر' },
+  figTrials: { en: 'Trial lessons', ar: 'الحصص التجريبية' },
+  figTrialsNote: { en: '{subscribed} subscribed, {not} did not (academy total, {total})', ar: 'اشتركوا {subscribed}، ولم يشتركوا {not} (إجمالي الأكاديمية {total})' },
+  rowTrials: { en: 'Trials: {subscribed} of {total} subscribed', ar: 'تجريبية: اشترك {subscribed} من {total}' },
 
   // The list.
   colTeacher: { en: 'Teacher, by priority', ar: 'المعلم، حسب الأولوية' },
@@ -161,6 +164,7 @@ export const TS = {
   // Actions.
   messageTeacher: { en: 'Message teacher', ar: 'مراسلة المعلم' },
   opening: { en: 'Opening…', ar: 'جارٍ الفتح…' },
+  hoursByTeacher: { en: 'Figures by teacher (Schedule)', ar: 'أرقام كل معلم (الجدولة)' },
   openFile: { en: 'Open teacher file', ar: 'فتح ملف المعلم' },
   fullStats: { en: 'Full month statistics', ar: 'إحصائيات الشهر كاملة' },
   exportList: { en: 'Export', ar: 'تصدير' },

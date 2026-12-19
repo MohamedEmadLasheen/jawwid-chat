@@ -23,10 +23,10 @@ import '../core/data/http/http_password_change_repository.dart';
 import '../core/data/http/http_password_reset_repository.dart';
 import '../core/data/http/http_profile_repository.dart';
 import '../core/data/http/http_sales_payments_repository.dart';
+import '../core/data/http/http_shield_repository.dart';
 import '../core/data/http/http_story_repository.dart';
 import '../core/data/http/http_supervision_repository.dart';
 import '../core/data/http/http_task_repository.dart';
-import '../core/data/http/http_teacher_hours_repository.dart';
 import '../core/data/http/http_teacher_profile_repository.dart';
 import '../core/data/http/http_trial_repository.dart';
 import '../core/errors/app_error.dart';
@@ -60,14 +60,19 @@ import '../features/messages/data/message_marks_repository.dart';
 import '../features/messages/data/message_search_repository.dart';
 import '../features/messages/data/pending_message_store.dart';
 import '../features/messages/data/receipt_repository.dart';
+import '../features/messages/data/scheduled_message_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
+import '../features/presence/application/presence.dart';
+import '../features/presence/data/presence_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
 import '../features/rewards/data/rewards_repository.dart';
 import '../features/sales_payments/data/sales_payments_repository.dart';
 import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
 import '../features/settings/data/parent_notice_repository.dart';
+import '../features/staff_groups/application/staff_groups_providers.dart';
+import '../features/staff_groups/data/staff_group_repository.dart';
 import '../features/tasks/application/task_signal_channel.dart';
 import '../features/whiteboards/data/board_draft_files.dart';
 import '../features/whiteboards/data/quran_text_repository.dart';
@@ -228,8 +233,16 @@ List<Override> _httpOverrides() {
     messageRepositoryProvider.overrideWithValue(
       HttpMessageRepository(client: client, viewerActorId: session.actorId),
     ),
+    shieldRepositoryProvider.overrideWithValue(HttpShieldRepository(client: client)),
     groupRepositoryProvider.overrideWithValue(
       HttpGroupRepository(client: client),
+    ),
+    staffGroupRepositoryProvider.overrideWithValue(
+      HttpStaffGroupRepository(
+        client: client,
+        viewerRole: session.role,
+        viewerActorId: session.actorId,
+      ),
     ),
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),
@@ -242,9 +255,6 @@ List<Override> _httpOverrides() {
     ),
     supervisionRepositoryProvider.overrideWithValue(
       HttpSupervisionRepository(client: client),
-    ),
-    teacherHoursRepositoryProvider.overrideWithValue(
-      HttpTeacherHoursRepository(client: client),
     ),
     messageMarksRepositoryProvider.overrideWithValue(
       HttpMessageMarksRepository(client: client, viewerActorId: session.actorId),
@@ -267,6 +277,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-36: the @ list and "seen".
     mentionRepositoryProvider.overrideWithValue(HttpMentionRepository(client: client)),
+    // PD-81: "Send later" (staff and teachers; the server refuses everyone else).
+    scheduledMessageRepositoryProvider.overrideWithValue(HttpScheduledMessageRepository(client: client)),
     trialRepositoryProvider.overrideWithValue(
       HttpTrialRepository(client: client),
     ),
@@ -376,6 +388,13 @@ List<Override> _httpOverrides() {
       ref.onDispose(channel.dispose);
       return channel;
     }),
+    // Chat basics: presence (heartbeat + presence.changed) on the same socket, and the GET /presence read.
+    presenceRepositoryProvider.overrideWithValue(HttpPresenceRepository(client: client)),
+    presenceChannelProvider.overrideWith((ref) {
+      final channel = PresenceChannel(ref.watch(realtimeSocketProvider));
+      ref.onDispose(channel.dispose);
+      return channel;
+    }),
     // PD-47 PR-4: task.changed, decoded from the same socket (listen only).
     taskSignalChannelProvider.overrideWith((ref) {
       final channel = TaskSignalChannel(ref.watch(realtimeSocketProvider));
@@ -434,6 +453,7 @@ List<Override> _fakeOverrides(UserRole developmentRole) {
     conversationRepositoryProvider
         .overrideWithValue(FakeConversationRepository(backend)),
     messageRepositoryProvider.overrideWithValue(FakeMessageRepository(backend)),
+    shieldRepositoryProvider.overrideWithValue(FakeShieldRepository()),
     groupRepositoryProvider.overrideWithValue(FakeGroupRepository(backend)),
     callRepositoryProvider.overrideWithValue(calls),
     // In memory; a Join starts its call through the fixture call repository.

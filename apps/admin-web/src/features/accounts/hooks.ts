@@ -26,3 +26,14 @@ export function useSuspend() {
 export function useReactivate() {
   return useInvalidating((v: { id: string; reason: string }) => accountsApi.reactivate(v.id, v.reason))
 }
+
+/** PD-73: the preview is read when the dialog opens, never cached across openings. */
+export function usePurgePreview(id: string) {
+  return useQuery({ queryKey: accountKeys.purge(id), queryFn: () => accountsApi.purgePreview(id), gcTime: 0, staleTime: 0, retry: false })
+}
+
+export function usePurge() {
+  return useInvalidating((v: { id: string; reason: string; confirmName: string }) =>
+    accountsApi.purge(v.id, { reason: v.reason, confirmName: v.confirmName }),
+  )
+}

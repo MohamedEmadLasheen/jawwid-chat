@@ -1,10 +1,11 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { CURRENCIES } from '@/features/trials/copy'
 import { formatDay, formatMoney } from '@/features/instalments/copy'
 import type { Payment, PaymentRequest, PlanMonths, RequestPurpose } from '@/features/payments/api'
 import { METHOD, PAY, PURPOSE_LABEL, fromMinor, owed } from '@/features/payments/copy'
+import { usePeriodEndSuggestion } from '@/features/payments/hooks'
 import { LinkPanel, ReasonDialog, ServerError as PaymentError } from '@/features/payments/PaymentParts'
 import { S as SUB, monthsLabel } from '@/features/subscriptions/copy'
 import { useSubscription } from '@/features/subscriptions/hooks'
@@ -475,7 +476,8 @@ export function NewInstalmentsDialog({
   )
 }
 
-const INSTALMENT_METHODS: readonly InstalmentPaymentMethod[] = ['invoice', 'bank_transfer', 'cash']
+/** Staff no longer choose cash (Phase 3). */
+const INSTALMENT_METHODS: readonly InstalmentPaymentMethod[] = ['invoice', 'bank_transfer']
 
 /** A payment for the whole remaining amount: the day it arrived, how, and an optional reference. */
 export function RecordPaymentDialog({ billing, instalment, onClose }: { billing: FamilyBilling; instalment: TimelineInstalment; onClose: () => void }) {
@@ -582,14 +584,28 @@ export function RequestPaymentDialog({
   const [label, setLabel] = useState('')
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState(billing.currency ?? 'AED')
-  const [learnerId, setLearnerId] = useState('')
+  // A family with one child needs no choosing: the child is picked, so the lesson dates can be worked out.
+  const [learnerId, setLearnerId] = useState(children.length === 1 ? children[0]!.id : '')
   const [plan, setPlan] = useState(billing.planMonths && (PLAN_MONTHS as readonly number[]).includes(billing.planMonths) ? String(billing.planMonths) : '')
   const [periodStart, setPeriodStart] = useState('')
   const [periodEnd, setPeriodEnd] = useState('')
   const [days, setDays] = useState('14')
   const [lessons, setLessons] = useState('')
   const [packageId, setPackageId] = useState('')
+  // Period to is filled in from the child's weekly times until the supervisor types a date of her own.
+  const [endByHand, setEndByHand] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const wantedLessons = lessons.trim() === '' ? null : Number(lessons)
+  const suggest = usePeriodEndSuggestion(
+    billing.familyId,
+    takesPackage(purpose) ? learnerId : '',
+    periodStart,
+    wantedLessons !== null && Number.isInteger(wantedLessons) && wantedLessons >= 1 && wantedLessons <= 1000 ? wantedLessons : null,
+  )
+  const suggested = suggest.data
+  useEffect(() => {
+    if (!endByHand && suggested) setPeriodEnd(suggested.periodEnd ?? '')
+  }, [suggested, endByHand])
 
   if (created) {
     return (
@@ -615,6 +631,7 @@ export function RequestPaymentDialog({
     if (amountMinor === null) next.amount = tx(PAY.invalidAmount)
     if (expiresInDays === null) next.days = tx(PAY.invalidDays)
     if (periodStart && periodEnd && periodEnd < periodStart) next.period = tx(PAY.periodOrder)
+    if (takesPackage(purpose) && periodEnd === '') next.periodEnd = tx(PAY.required)
     const lessonCount = lessons.trim() === '' ? null : Number(lessons)
     if (lessonCount !== null && !(Number.isInteger(lessonCount) && lessonCount >= 1 && lessonCount <= 1000)) next.lessons = tx(SUB.invalidLessons)
     setErrors(next)
@@ -705,8 +722,37 @@ export function RequestPaymentDialog({
             <Field label={tx(PAY.periodStart)} error={errors.period}>
               {(id) => <input id={id} className="input" type="date" dir="ltr" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />}
             </Field>
-            <Field label={tx(PAY.periodEnd)}>
-              {(id) => <input id={id} className="input" type="date" dir="ltr" min={periodStart || undefined} value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />}
+            <Field
+              label={tx(PAY.periodEnd)}
+              error={errors.periodEnd}
+              hint={
+                endByHand
+                  ? undefined
+                  : suggested
+                    ? suggested.periodEnd
+                      ? tx(PAY.periodEndAuto)
+                      : tx(PAY.periodEndNoTimes)
+                    : children.length > 0 && learnerId === ''
+                      ? tx(PAY.periodEndPickChild)
+                      : undefined
+              }
+            >
+              {(id, d) => (
+                <input
+                  id={id}
+                  className="input"
+                  type="date"
+                  dir="ltr"
+                  min={periodStart || undefined}
+                  value={periodEnd}
+                  aria-describedby={d}
+                  onChange={(e) => {
+                    setPeriodEnd(e.target.value)
+                    // Typing a date takes the field over; clearing it hands it back to the calculation.
+                    setEndByHand(e.target.value !== '')
+                  }}
+                />
+              )}
             </Field>
           </div>
         </>
@@ -802,7 +848,7 @@ export function CancelRequestDialog({ billing, request, onClose }: { billing: Fa
 }
 
 /**
- * PD-27: money already received -- cash or a bank transfer, by any payment
+ * PD-27: money already received -- a bank transfer (cash is no longer offered), by any payment
  * recorder (PD-17 / PD-20). Optionally towards an open request or
  * instalment, whose remaining amount it prefills.
  */
@@ -820,7 +866,7 @@ export function RecordFamilyPaymentDialog({
   const record = useRecordFamilyPayment(billing.familyId)
   // ADMIN-001: one key for this form, resent on every retry of it.
   const [paymentId] = useState(newSubmitKey)
-  const [method, setMethod] = useState<NewFamilyPayment['method']>('cash')
+  const [method, setMethod] = useState<NewFamilyPayment['method']>('bank_transfer')
   const [towards, setTowards] = useState('')
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState(billing.currency ?? 'AED')
@@ -874,7 +920,6 @@ export function RecordFamilyPaymentDialog({
       <Field label={tx(PAY.method)}>
         {(id) => (
           <SearchableSelect id={id} className="select" value={method} onValueChange={(v) => setMethod(v as NewFamilyPayment['method'])}>
-            <option value="cash">{tx(METHOD.cash)}</option>
             <option value="bank_transfer">{tx(METHOD.bank_transfer)}</option>
           </SearchableSelect>
         )}

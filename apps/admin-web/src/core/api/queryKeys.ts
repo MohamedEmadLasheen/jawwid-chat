@@ -20,6 +20,26 @@ export const qk = {
 
   coverageAll: ['coverage'] as const,
 
+  // Accounts settings (the Finance API): everything under ['finance'].
+  financeAll: ['finance'] as const,
+  financeOverview: ['finance', 'overview'] as const,
+  // Occasions (birthdays and joining days): everything under ['occasions'].
+  occasionsAll: ['occasions'] as const,
+  occasionPerson: (kind: string, id: string) => ['occasions', 'person', kind, id] as const,
+
+  // Announcements (notifications center, phase 1): everything under ['announcements'].
+  announcementsAll: ['announcements'] as const,
+  announcementList: ['announcements', 'list'] as const,
+  announcementScheduled: ['announcements', 'scheduled'] as const,
+  announcement: (id: string) => ['announcements', 'one', id] as const,
+  announcementFacts: ['announcements', 'audience', 'facts'] as const,
+  announcementSenders: ['announcements', 'log', 'senders'] as const,
+  announcementLogAll: ['announcements', 'log'] as const,
+  announcementLog: (senderId: string, kind: string) => ['announcements', 'log', 'entries', senderId, kind] as const,
+  announcementSegments: ['announcements', 'saved', 'segments'] as const,
+  announcementTemplates: ['announcements', 'saved', 'templates'] as const,
+  announcementEstimate: (key: string) => ['announcements', 'audience', 'estimate', key] as const,
+
   // Stories studio: everything under ['stories'], so one invalidation of
   // studioAll refreshes the list, a story, its numbers and its viewers.
   studioAll: ['stories'] as const,

@@ -59,6 +59,8 @@ interface LessonBase {
   colorKey: string | null
   matches: boolean
   outsideShift: boolean
+  /** Whether THIS viewer may change the lesson (a trial: move or cancel it). Everyone else reads it only. */
+  canEdit?: boolean
 }
 
 /** A lesson the viewer may name -- or, for an Operations supervisor, another supervisor's child: time and color only. */
@@ -70,6 +72,10 @@ export type CalendarLesson =
       outcome: string | null
       suspendedFor: 'payment' | null
       movedFrom: string | null
+      /** The first open lesson after a pause ends. */
+      returning?: boolean
+      /** A paused lesson's pause (not a payment hold); `note` only for who may read it. */
+      pause?: { id: string | null; active: boolean; returnOn: string | null; note: string | null } | null
     })
   | (LessonBase & { anonymous: true })
 
@@ -135,7 +141,7 @@ export interface CalendarOptions {
   palette: string[]
   teachers: Array<{ id: string; name: string; isActive: boolean; category: Category; timezone: string | null }>
   supervisors: Supervisor[]
-  learners: Array<{ id: string; name: string; teacherId: string | null }>
+  learners: Array<{ id: string; name: string; teacherId: string | null; familyName?: string | null }>
 }
 
 export interface ShiftWindow {
@@ -180,7 +186,34 @@ export interface SetWorkPattern {
 /** The query string every read takes: from/to days plus the filters (calendar-filters.ts). */
 export type CalendarQuery = Record<string, string>
 
+export interface FoundTeacher {
+  id: string
+  name: string
+  category: Category
+  /** Free on every occurrence of every chosen day. */
+  freeAll: boolean
+  freeCount: number
+  total: number
+  /** The chosen weekdays (ISO) on which the teacher is free every week. */
+  freeWeekdays: number[]
+  busyDates: string[]
+  /** The searched dates on which the teacher is on leave: a note, never a reason to leave them out. Optional: older servers omit it. */
+  leaveDates?: string[]
+}
+
+export interface FindFreeResult {
+  zone: string
+  start: string
+  minutes: number
+  weeks: number
+  weekdays: number[]
+  /** ISO weekday -> its dates searched. */
+  occurrences: Record<string, string[]>
+  teachers: FoundTeacher[]
+}
+
 export const calendarApi = {
+  findFree: (q: CalendarQuery) => api.get<FindFreeResult>('/calendar/find-free', q),
   options: () => api.get<CalendarOptions>('/calendar/options'),
   window: (q: CalendarQuery) => api.get<CalendarWindow>('/calendar', q),
   summary: (q: CalendarQuery) => api.get<CalendarSummary>('/calendar/summary', q),

@@ -10,11 +10,11 @@ import '../../../core/data/repositories.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/media/media_picker.dart';
-import '../../../core/realtime/chat_signal.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../design/widgets/trial_badge.dart';
+import '../../../design/widgets/verified_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/models/lesson.dart';
@@ -40,16 +40,21 @@ import '../../moderation/application/blocks_controller.dart';
 import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/block_actions.dart';
 import '../../moderation/presentation/report_sheet.dart';
+import '../../presence/application/presence.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
 import '../../trials/presentation/trial_report_sheet.dart';
+import '../application/chat_activity.dart';
 import '../application/drafts_controller.dart';
 import '../application/marks_providers.dart';
 import '../application/messages_controller.dart';
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/message_search_repository.dart';
+import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
+import 'chat_activity_bubble.dart';
+import 'chat_status_line.dart';
 import 'chat_theme_sheet.dart';
 import 'chat_video_screen.dart';
 import 'forward_sheet.dart';
@@ -61,6 +66,10 @@ import 'message_info_sheet.dart';
 import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
+import 'schedule_send_sheet.dart';
+import 'scheduled_messages_sheet.dart';
+import 'search_filter_bar.dart';
+import 'shield_widgets.dart';
 import 'swipe_to_reply.dart';
 import 'teacher_away_banner.dart';
 
@@ -153,6 +162,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   ReplyPreview? _replyingTo;
 
+  /// Edit mode: the own message whose text is in the composer.
+  EditTarget? _editing;
+
   /// The message currently tinted after being jumped to, and the timer that
   /// clears it. §6 and §9 both ask for a highlight that is *temporary*: a
   /// permanent one becomes part of the message.
@@ -171,21 +183,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
   Timer? _highlightTimer;
 
-  // PD-37: who else is typing here. The server sends typing only between
-  // seated members; an indicator not renewed within [_typingShowFor] lapses,
-  // so a lost "stopped" cannot leave it up.
-  StreamSubscription<TypingSignal>? _typingSub;
-  // And what this person says: "typing" while the draft changes (HTTP).
+  // Who else is typing or recording here comes from [chatActivityProvider] (one source for the header, the chat list
+  // and this screen). And what this person says: "typing" while the draft changes (HTTP).
   TypingSender? _typingSender;
-  final Map<String, ({String name, DateTime until})> _typers = {};
-  Timer? _typersLapse;
-  static const _typingShowFor = Duration(seconds: 8);
 
   /// True when the user has scrolled away from the newest message. While true, arrivals must
   /// not auto-scroll (cross-platform §3).
   bool _isAwayFromBottom = false;
   int _unseenWhileAway = 0;
-  int _lastSeenLength = 0;
+  int? _lastNewestSeq;
+
+  /// What was unread when this chat was opened, fixed for the visit. The route's
+  /// conversation is read before anything is reported read, so it is the truth.
+  late final int _unreadAtOpen = widget.conversation?.unreadCount ?? 0;
+
+  /// The log key of the first unread message (the bar sits above it), once known;
+  /// [_openDecided] says the open position (first unread, or the newest) is settled.
+  /// Nothing is reported read before that: opening at the bar must not clear it.
+  String? _unreadBarKey;
+  bool _openDecided = false;
+  final _barKey = GlobalKey();
 
   /// The highest sequence already reported as read, so the same watermark is
   /// not sent on every rebuild.
@@ -196,6 +213,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   final _searchText = TextEditingController();
   Timer? _searchDebounce;
   String _searchedFor = '';
+  SearchKind? _searchKind;
   List<Message> _hits = const [];
   bool _hitsMore = false;
   String? _hitsNextBefore;
@@ -216,7 +234,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
-    _typingSub = ref.read(chatTypingChannelProvider)?.signals.listen(_onTyping);
     final typingOut = ref.read(typingRepositoryProvider);
     if (typingOut.isAvailable && !widget.isReadOnly) {
       _typingSender = TypingSender(
@@ -234,7 +251,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final voice = voiceComposerProvider(widget.conversationId);
-        unawaited(ref.read(voice.notifier).start());
+        unawaited(ref.read(voice.notifier).start(locked: true));
       });
     }
   }
@@ -248,7 +265,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// through history has not read what arrived above them, and clearing the
   /// badge there would hide the very message they came back for.
   void _reportRead(MessagesState state) {
-    if (_isAwayFromBottom) return;
+    if (!_openDecided || _isAwayFromBottom) return;
     // PD-37: and only while the app is in front. A chat left open on a phone in
     // a pocket has not "read" what arrives -- it would turn the author's ticks
     // blue. Coming back to the app re-reports (didChangeAppLifecycleState).
@@ -275,43 +292,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
   }
 
-  void _onTyping(TypingSignal signal) {
-    if (!mounted || signal.conversationId != widget.conversationId) return;
-    // Another device of this same account, typing: not "someone else".
-    if (signal.actorId == ref.read(viewerActorIdProvider)?.call()) return;
-    setState(() {
-      if (signal.typing) {
-        _typers[signal.actorId] = (name: signal.displayName, until: AppClock.now().add(_typingShowFor));
-      } else {
-        _typers.remove(signal.actorId);
-      }
-    });
-    _scheduleTypersLapse();
-  }
-
-  void _scheduleTypersLapse() {
-    _typersLapse?.cancel();
-    if (_typers.isEmpty) return;
-    final soonest = _typers.values.map((t) => t.until).reduce((a, b) => a.isBefore(b) ? a : b);
-    final wait = soonest.difference(AppClock.now());
-    _typersLapse = Timer(wait.isNegative ? Duration.zero : wait, () {
-      if (!mounted) return;
-      final now = AppClock.now();
-      setState(() => _typers.removeWhere((_, t) => !t.until.isAfter(now)));
-      _scheduleTypersLapse();
-    });
-  }
-
-  /// "Omar is typing…", "Omar and Noura are typing…", "3 people are typing…".
-  String _typingLine(L10n l10n) {
-    final names = _typers.values.map((t) => t.name).toList();
-    return switch (names.length) {
-      1 => l10n.typingOne(names[0]),
-      2 => l10n.typingTwo(names[0], names[1]),
-      _ => l10n.typingMany(names.length),
-    };
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in front: rebuild, so the newest message on screen is reported read.
@@ -322,10 +302,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _typingSender?.dispose();
-    // Not awaited: on a broadcast stream a cancel can wait for the stream to close.
-    final typingSub = _typingSub;
-    if (typingSub != null) unawaited(typingSub.cancel());
-    _typersLapse?.cancel();
     _highlightTimer?.cancel();
     _searchDebounce?.cancel();
     _searchText.dispose();
@@ -435,8 +411,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // nothing is said.
     if (picked == null || !mounted) return;
 
-    final draft = await showAttachmentPreview(context, attachment: picked);
+    final draft = await showAttachmentPreview(context, attachment: picked, canSendLater: _canSendLater);
     if (draft == null || !mounted) return;
+
+    if (draft.sendLater) {
+      await _scheduleAttachment(draft);
+      return;
+    }
 
     ref.read(messagesControllerProvider(widget.conversationId).notifier)
         .sendAttachment(
@@ -447,6 +428,73 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     setState(() => _replyingTo = null);
     if (_isAwayFromBottom) _jumpToNewest();
+  }
+
+  /// PD-81 "Send later": staff and teachers only (the server refuses everyone else), and only where this
+  /// build has the routes.
+  bool get _canSendLater {
+    // The build's capability first: a build (or a test) without the routes never reads the session.
+    if (!ref.read(scheduledMessageRepositoryProvider).isAvailable) return false;
+    final role = ref.read(currentRoleProvider);
+    return role != null && role != UserRole.parent;
+  }
+
+  void _say(String text) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Hold Send on a typed message: ask for the time, then have the server keep it.
+  Future<bool> _scheduleText(String body, List<MessageMention> mentions) async {
+    final choice = await showScheduleSendSheet(context, preview: body);
+    if (choice == null || !mounted) return false;
+    final l10n = L10n.of(context);
+    try {
+      await ref.read(scheduledMessageRepositoryProvider).create(
+            conversationId: widget.conversationId,
+            sendAt: choice.sendAt,
+            respectQuietHours: choice.respectQuietHours,
+            body: body,
+            mentions: [for (final m in mentions) m.toWire()],
+            replyToMessageId: _replyingTo?.messageId,
+          );
+      if (!mounted) return true;
+      setState(() => _replyingTo = null);
+      ref.invalidate(scheduledMessagesProvider(widget.conversationId));
+      _say(l10n.scheduleDone);
+      return true;
+    } catch (error) {
+      if (mounted) _say(scheduledErrorMessage(l10n, error));
+      return false;
+    }
+  }
+
+  /// Hold Send on an attachment: upload it now, have the server keep the message for its time.
+  Future<void> _scheduleAttachment(AttachmentDraft draft) async {
+    final choice = await showScheduleSendSheet(context, preview: draft.caption);
+    if (choice == null || !mounted) return;
+    final l10n = L10n.of(context);
+    try {
+      final uploaded = await ref.read(messageRepositoryProvider).uploadAttachment(
+            conversationId: widget.conversationId,
+            attachment: draft.attachment,
+          );
+      await ref.read(scheduledMessageRepositoryProvider).create(
+            conversationId: widget.conversationId,
+            sendAt: choice.sendAt,
+            respectQuietHours: choice.respectQuietHours,
+            body: draft.caption,
+            attachments: [uploaded],
+            replyToMessageId: _replyingTo?.messageId,
+          );
+      if (!mounted) return;
+      setState(() => _replyingTo = null);
+      ref.invalidate(scheduledMessagesProvider(widget.conversationId));
+      _say(l10n.scheduleDone);
+    } catch (error) {
+      if (mounted) _say(scheduledErrorMessage(l10n, error));
+    }
   }
 
   /// Open a lesson ticket's form. Its card arrives through the ordinary message path;
@@ -551,6 +599,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         await _guard(() => _mark(message, star: false));
       case MessageAction.copy:
         await _copy(message);
+      case MessageAction.edit:
+        final id = message.id;
+        if (id != null) setState(() => _editing = EditTarget(messageId: id, body: message.body));
       case MessageAction.open:
         _openFirstAttachment(message);
       case MessageAction.info:
@@ -758,6 +809,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         excerpt: '',
       );
     }
+    if (original.isDeleted) {
+      return ReplyPreview(messageId: targetId, authorName: original.authorName, excerpt: l10n.replyOriginalDeleted);
+    }
     return _previewOf(original);
   }
 
@@ -769,7 +823,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   Future<void> _runSearch(String query) async {
     if (!mounted) return;
-    if (!isSearchable(query)) {
+    // A type filter needs no text: it lists every message of that kind.
+    if (_searchKind == null && !isSearchable(query)) {
       setState(() {
         _searchedFor = query;
         _hits = const [];
@@ -781,7 +836,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     setState(() => _searchLoading = true);
     MessageSearchPage? page;
     await _guard(() async {
-      page = await ref.read(messageSearchRepositoryProvider).searchIn(widget.conversationId, query);
+      page = await ref
+          .read(messageSearchRepositoryProvider)
+          .searchIn(widget.conversationId, query, kind: _searchKind);
     });
     if (!mounted) return;
     setState(() => _searchLoading = false);
@@ -809,7 +866,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       await _guard(() async {
         page = await ref
             .read(messageSearchRepositoryProvider)
-            .searchIn(widget.conversationId, query, before: _hitsNextBefore);
+            .searchIn(widget.conversationId, query, before: _hitsNextBefore, kind: _searchKind);
       });
       if (!mounted) return;
       setState(() => _searchLoading = false);
@@ -833,6 +890,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _searchText.clear();
     setState(() {
       _searching = false;
+      _searchKind = null;
       _searchedFor = '';
       _hits = const [];
       _hitsMore = false;
@@ -888,7 +946,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// Bring a message onto the screen for a search hit, paging back through
   /// older history until it is loaded. Bounded, and only for a hit the user
   /// asked to see -- unlike a reply's original (see [_jumpToMessage]).
-  Future<void> _revealMessage(String messageId) async {
+  Future<bool> _revealMessage(String messageId) async {
     final provider = messagesControllerProvider(widget.conversationId);
     final controller = ref.read(provider.notifier);
     // Bounded twice: pages loaded, and time spent waiting on a load already in
@@ -897,40 +955,59 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     for (var page = 0; page < 40 && mounted; page++) {
       final state = ref.read(provider);
       if (state.log.byServerId(messageId) != null) break;
-      if (!state.log.hasMoreOlder) return;
+      if (!state.log.hasMoreOlder) return false;
       if (state.isLoadingOlder) {
-        if (++waits > 200) return; // 10 s
+        if (++waits > 200) return false; // 10 s
         await Future<void>.delayed(const Duration(milliseconds: 50));
         page--;
         continue;
       }
       await controller.loadOlder();
-      if (ref.read(provider).olderError != null) return;
+      if (ref.read(provider).olderError != null) return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     final target = ref.read(provider).log.byServerId(messageId);
-    if (target == null) return;
+    if (target == null) return false;
     // The list builds lazily: walk towards older messages until the target's
     // widget exists, then let [_jumpToMessage] centre and highlight it.
     for (var step = 0; step < 80 && mounted; step++) {
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!mounted) return false;
       if (_messageKeys[_keyOf(target)]?.currentContext != null) break;
-      if (!_scrollController.hasClients) return;
+      if (!_scrollController.hasClients) return false;
       final position = _scrollController.position;
       if (position.pixels >= position.maxScrollExtent) break;
       _scrollController.jumpTo(
         (position.pixels + position.viewportDimension * 0.8).clamp(0.0, position.maxScrollExtent),
       );
     }
-    if (mounted) _jumpToMessage(messageId, ref.read(provider));
+    if (!mounted) return false;
+    _jumpToMessage(messageId, ref.read(provider));
+    return true;
+  }
+
+  /// "Jump to date": pick a day and scroll to the first message from then on.
+  Future<void> _jumpToDate() async {
+    final day = await pickSearchDay(context);
+    if (day == null || !mounted) return;
+    String? id;
+    await _guard(() async {
+      id = await ref.read(messageSearchRepositoryProvider).firstMessageIdFrom(widget.conversationId, day);
+    });
+    if (!mounted) return;
+    final target = id;
+    if (target == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).searchNoMessagesFromDate)));
+      return;
+    }
+    await _revealMessage(target);
   }
 
   PreferredSizeWidget _searchBar(L10n l10n) {
     final typed = _searchText.text.trim();
-    final status = typed.isEmpty
+    final status = typed.isEmpty && _searchKind == null
         ? ''
-        : !isSearchable(typed)
+        : _searchKind == null && !isSearchable(typed)
             ? l10n.searchTooShort
             : _searchLoading && _hits.isEmpty
                 ? '…'
@@ -944,6 +1021,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         onPressed: _closeSearch,
       ),
       titleSpacing: 0,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: SearchFilterBar(
+          kind: _searchKind,
+          onKind: (kind) {
+            setState(() {
+              _searchKind = kind;
+              _hits = const [];
+              _hitIndex = 0;
+            });
+            unawaited(_runSearch(_searchText.text.trim()));
+          },
+          onPickDate: _jumpToDate,
+        ),
+      ),
       title: TextField(
         controller: _searchText,
         autofocus: true,
@@ -970,6 +1062,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           onPressed: _hitIndex > 0 ? () => _stepHit(-1) : null,
         ),
       ],
+    );
+  }
+
+  /// Tapping a quote: bring the original on screen -- paging back through older
+  /// history if it is not loaded -- and tint it. An original that is deleted, or
+  /// nowhere in the history, says so instead of moving anything.
+  Future<void> _goToOriginal(String messageId) async {
+    final loaded = ref.read(messagesControllerProvider(widget.conversationId)).log.byServerId(messageId);
+    if (loaded != null && loaded.isDeleted) return _tellDeleted();
+    final found = await _revealMessage(messageId);
+    if (!found && mounted) _tellDeleted();
+  }
+
+  void _tellDeleted() {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(content: Text(L10n.of(context).replyOriginalDeleted), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -1064,6 +1174,54 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       ? message.clientMessageId
       : (message.id ?? '');
 
+  /// Once the first page is in: with unread messages, show the bar above the first
+  /// one and open the chat there, not at the bottom (WhatsApp). Decided once.
+  void _decideOpenPosition(MessagesState state) {
+    if (_openDecided || state.isLoadingInitial || state.initialError != null) return;
+    if (state.log.isEmpty) return;
+    final needed = _unreadAtOpen;
+    Message? first;
+    if (needed > 0) {
+      // The unread are the newest messages from other people; mine and the
+      // system's were never counted.
+      final others = state.log.messages.where((m) => !m.isMine && !m.isSystem).toList();
+      if (others.isNotEmpty) first = others[(others.length - needed).clamp(0, others.length - 1)];
+    }
+    _openDecided = true;
+    if (first == null) return;
+    _unreadBarKey = _keyOf(first);
+    // A search hit or a notification names where to land; the bar still shows.
+    if (widget.focusMessageId != null) return;
+    _unseenWhileAway = needed;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_scrollToBar());
+    });
+  }
+
+  /// Walk towards older messages until the bar's widget exists, then put it near the top.
+  Future<void> _scrollToBar() async {
+    for (var step = 0; step < 80 && mounted; step++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_scrollController.hasClients) return;
+      final barContext = _barKey.currentContext;
+      if (barContext != null && barContext.mounted) {
+        await Scrollable.ensureVisible(barContext, alignment: 0.1, duration: Duration.zero);
+        if (mounted) setState(() => _isAwayFromBottom = _scrollController.offset > 120);
+        return;
+      }
+      final position = _scrollController.position;
+      if (position.pixels >= position.maxScrollExtent) {
+        // The bar's message is older than what is loaded: page back, bounded.
+        if (!ref.read(messagesControllerProvider(widget.conversationId)).log.hasMoreOlder) return;
+        await ref.read(messagesControllerProvider(widget.conversationId).notifier).loadOlder();
+        continue;
+      }
+      _scrollController.jumpTo(
+        (position.pixels + position.viewportDimension * 0.8).clamp(0.0, position.maxScrollExtent),
+      );
+    }
+  }
+
   void _jumpToNewest() {
     setState(() {
       _unseenWhileAway = 0;
@@ -1112,6 +1270,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         ref.read(messagesControllerProvider(widget.conversationId).notifier);
     final state = ref.watch(messagesControllerProvider(widget.conversationId));
 
+    // The line under the title: "typing…" / "recording audio…" while someone is, else online / last seen
+    // (direct chats), else the chat's own subtitle.
+    final isDirectChat = widget.conversation?.kind.isDirect ?? false;
+    final activity = summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[widget.conversationId])));
+    final presence = ref.watch(chatPresenceProvider((conversationId: widget.conversationId, direct: isDirectChat)));
+    final isActive = activity != null;
+    final headerLine = activity != null
+        ? activityLine(l10n, activity, direct: isDirectChat)
+        : presenceLine(l10n, presence,
+                locale: Localizations.localeOf(context).toLanguageTag(), now: AppClock.now()) ??
+            widget.subtitle;
+
     // PD-57: a block or an unblock made anywhere (the profile, a placeholder, Settings)
     // re-reads this thread, so the placeholders appear, or the history comes back, at once.
     ref.listen(blocksProvider, (previous, next) {
@@ -1137,12 +1307,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     // Count arrivals while the user is reading history, so the pill can say there is
     // something new without ever moving the viewport under them.
-    final length = state.log.length;
-    if (_isAwayFromBottom && length > _lastSeenLength) {
-      _unseenWhileAway += length - _lastSeenLength;
+    // Counted by sequence, not by length: loading OLDER history lengthens the log too.
+    final newestSeq = state.log.highestSequence;
+    if (_isAwayFromBottom && newestSeq != null && _lastNewestSeq != null && newestSeq > _lastNewestSeq!) {
+      _unseenWhileAway += state.log.messages
+          .where((m) => !m.isMine && m.sequence != null && m.sequence! > _lastNewestSeq!)
+          .length;
     }
-    _lastSeenLength = length;
+    if (newestSeq != null && newestSeq != _lastNewestSeq) {
+      final newest = state.log.messages.where((m) => m.sequence == newestSeq).firstOrNull;
+      final author = newest?.authorId;
+      if (newest != null && !newest.isMine && author != null) {
+        // After the frame: a provider may not change while the widget tree is building.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(chatActivityProvider.notifier).clear(widget.conversationId, author);
+        });
+      }
+    }
+    _lastNewestSeq = newestSeq;
 
+    _decideOpenPosition(state);
     _reportRead(state);
 
     // Opened at a message (a search hit): once the first page is in, go to it.
@@ -1198,6 +1382,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                           ),
+                          if (widget.conversation?.counterpartVerified ?? false) ...[
+                            const SizedBox(width: Spacing.spacing1),
+                            const VerifiedBadge(),
+                          ],
                           // PD-32: a trial group says so beside its name.
                           if (widget.isTrialGroup) ...[
                             const SizedBox(width: Spacing.spacing2),
@@ -1205,15 +1393,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           ],
                         ],
                       ),
-                      if (widget.subtitle != null)
-                        ContentText(
-                          widget.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
-                              ?.copyWith(color: tokens.colorTextSecondary),
+                      if (headerLine != null)
+                        Semantics(
+                          liveRegion: true,
+                          child: ContentText(
+                            headerLine,
+                            key: const ValueKey('chat-header-status'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: isActive ? Theme.of(context).colorScheme.primary : tokens.colorTextSecondary,
+                                  fontStyle: isActive ? FontStyle.italic : null,
+                                ),
+                          ),
                         ),
                     ],
                   ),
@@ -1247,6 +1439,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             _ChatMoreMenu(
               conversation: widget.conversation!,
               onOpenTheme: ref.watch(chatThemeRepositoryProvider).isAvailable ? () => _openTheme() : null,
+              // PD-81: this chat's scheduled messages (staff and teachers only).
+              onOpenScheduled: _canSendLater
+                  ? () => unawaited(showScheduledMessagesSheet(context, conversationId: widget.conversationId))
+                  : null,
             ),
         ],
       ),
@@ -1261,6 +1457,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             ),
           ?widget.banner,
           TeacherAwayBanner(conversationId: widget.conversationId),
+          // PD-80: the lesson link sits above the pinned messages; absent when the server sends none.
+          LessonLinkBar(link: widget.conversation?.lessonLink),
           PinnedBanner(
             conversationId: widget.conversationId,
             onJump: (messageId) => _jumpToMessage(messageId, state),
@@ -1272,8 +1470,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               child: _body(state, controller, l10n),
             ),
           ),
-          // PD-37: who else is typing here, just above where this person types.
-          if (_typers.isNotEmpty) TypingRow(text: _typingLine(L10n.of(context))),
           // PD-30 (D-3): new lessons paused -- an informational strip above the composer,
           // never in its place. A teacher reads nothing financial.
           if (paymentLock != null)
@@ -1301,6 +1497,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             mentionCandidates: ref.read(mentionRepositoryProvider).isAvailable
                 ? (query) => ref.read(mentionRepositoryProvider).candidates(widget.conversationId, query)
                 : null,
+            // PD-81: hold Send -> "Send later" (staff and teachers).
+            onScheduleSend: _canSendLater ? _scheduleText : null,
             onSendWithMentions: (body, mentions) {
               controller.send(body, replyTo: _replyingTo, mentions: mentions);
               setState(() => _replyingTo = null);
@@ -1308,6 +1506,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             },
             replyingTo: _replyingTo,
             onCancelReply: () => setState(() => _replyingTo = null),
+            editing: _editing,
+            onCancelEdit: () => setState(() => _editing = null),
+            onSaveEdit: (target, body) {
+              final original = state.log.byServerId(target.messageId);
+              setState(() => _editing = null);
+              if (original != null) unawaited(_guard(() => controller.editMessage(original, body)));
+            },
             // PD-37: "typing…" (a read-only chat says nothing), and the unsent
             // text kept as this chat's draft.
             // Keyed by the account: a switch with this chat open starts an
@@ -1323,6 +1528,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             voice: voice,
             onStartRecording: voiceController.start,
             onStopRecording: voiceController.stop,
+            onLockRecording: voiceController.lock,
+            // Hold-release: stop and send in one go; too short sets a failure notice instead.
+            onRecordingActivity: (r) => unawaited(ref.read(typingRepositoryProvider).setRecording(widget.conversationId, r).catchError((Object _) {})),
+            onReleaseRecording: () async {
+              final draft = await voiceController.releaseToSend();
+              if (draft == null || !mounted) return;
+              controller.sendVoice(draft, replyTo: _replyingTo);
+              setState(() => _replyingTo = null);
+              if (_isAwayFromBottom) _jumpToNewest();
+            },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
             onSendRecording: () {
@@ -1349,6 +1564,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     MessagesController controller,
     L10n l10n,
   ) {
+    final tokens = JawwidTokens.of(context);
     if (state.isLoadingInitial) {
       return JawwidLoadingView(label: l10n.tabChats);
     }
@@ -1400,6 +1616,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           .length,
     );
 
+    final isDirectChat = widget.conversation?.kind.isDirect ?? false;
+    final activity = summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[widget.conversationId])));
     return Stack(
       children: [
         ListView.builder(
@@ -1407,8 +1625,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           reverse: true,
           padding: const EdgeInsets.symmetric(vertical: Spacing.spacing3),
           // Virtualised: only what is on screen is built (handoff §9).
-          itemCount: ordered.length + (state.isLoadingOlder ? 1 : 0),
-          itemBuilder: (context, index) {
+          itemCount: ordered.length + (state.isLoadingOlder ? 1 : 0) + (activity != null ? 1 : 0),
+          itemBuilder: (context, rawIndex) {
+            // The list is reversed: row 0 is the bottom, where the typing / recording bubble sits.
+            if (activity != null && rawIndex == 0) {
+              return ChatActivityBubble(summary: activity, showName: !isDirectChat);
+            }
+            final index = activity != null ? rawIndex - 1 : rawIndex;
             if (index >= ordered.length) {
               return const Padding(
                 padding: EdgeInsets.all(Spacing.spacing5),
@@ -1466,6 +1689,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             return Column(
               children: [
                 if (showDaySeparator) _DaySeparator(when: message.createdAt),
+                if (_unreadBarKey == key)
+                  _UnreadBar(key: _barKey, label: l10n.unreadDividerLabel(_unreadAtOpen)),
                 // PD-37: swipe toward the trailing side to reply, as on WhatsApp
                 // -- never from the leading edge, which is the back gesture's.
                 SwipeToReply(
@@ -1497,7 +1722,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                     onTap: _selecting ? () => _toggleSelected(message) : null,
                     onTapReply: reply == null
                         ? null
-                        : () => _jumpToMessage(reply.messageId, state),
+                        : () => unawaited(_goToOriginal(reply.messageId)),
                     onToggleReaction: message.id == null
                         ? null
                         : (emoji) =>
@@ -1526,6 +1751,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 onTap: _jumpToNewest,
               ),
             ),
+          )
+        else if (_isAwayFromBottom)
+          PositionedDirectional(
+            bottom: Spacing.spacing5,
+            end: Spacing.spacing5,
+            child: Semantics(
+              button: true,
+              label: l10n.scrollToLatest,
+              child: Material(
+                color: tokens.colorBrandPrimary,
+                shape: const CircleBorder(),
+                elevation: 2,
+                child: InkWell(
+                  key: const ValueKey('scroll-to-latest'),
+                  customBorder: const CircleBorder(),
+                  onTap: _jumpToNewest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Spacing.spacing3),
+                    child: Icon(Icons.arrow_downward, size: 20, color: tokens.colorBrandOnPrimary),
+                  ),
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -1533,6 +1781,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+/// The bar above the first unread message: "رسائل جديدة (N)".
+class _UnreadBar extends StatelessWidget {
+  const _UnreadBar({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = JawwidTokens.of(context);
+    return Semantics(
+      container: true,
+      label: label,
+      child: Container(
+        key: const ValueKey('unread-bar'),
+        margin: const EdgeInsets.symmetric(vertical: Spacing.spacing3),
+        padding: const EdgeInsets.symmetric(vertical: Spacing.spacing2, horizontal: Spacing.spacing4),
+        color: tokens.colorMessageSystemBg,
+        child: Center(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: tokens.colorMessageSystemText),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// "New messages ↓" — the user is never scrolled without asking.
@@ -1627,10 +1903,22 @@ class _DaySeparator extends StatelessWidget {
 /// latter is offered under the SAME server answer that draws the call button --
 /// absent, not disabled, when the viewer may not start a call here (PD-7,
 /// non-members). The menu itself is absent when it would be empty.
+/// Staff (the Sales seat, which the super admin also uses). False when the session has no role yet.
+bool _viewerIsStaff(WidgetRef ref) {
+  try {
+    return ref.watch(currentRoleProvider) == UserRole.sales;
+  } on Object {
+    return false;
+  }
+}
+
 class _ChatMoreMenu extends ConsumerWidget {
-  const _ChatMoreMenu({required this.conversation, this.onOpenTheme});
+  const _ChatMoreMenu({required this.conversation, this.onOpenTheme, this.onOpenScheduled});
 
   final Conversation conversation;
+
+  /// PD-81: "Scheduled messages"; null for anyone who cannot schedule (parents) or in a build without the routes.
+  final VoidCallback? onOpenScheduled;
 
   /// Chat theme (the viewer's own background); null when this build has no theme server.
   final VoidCallback? onOpenTheme;
@@ -1638,7 +1926,10 @@ class _ChatMoreMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canSchedule = ref.watch(canCallProvider(conversation.id));
-    if (!canSchedule && onOpenTheme == null) return const SizedBox.shrink();
+    // PD-80: staff may set this chat's own lesson link (the server decides who really may).
+    final canSetLink = _viewerIsStaff(ref) &&
+        (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
+    if (!canSchedule && onOpenTheme == null && !canSetLink && onOpenScheduled == null) return const SizedBox.shrink();
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -1647,6 +1938,8 @@ class _ChatMoreMenu extends ConsumerWidget {
         // the card was posted in this chat.
         if (choice == 'schedule') unawaited(scheduleFlow(context, ref, conversation: conversation));
         if (choice == 'theme') onOpenTheme?.call();
+        if (choice == 'lessonLink') unawaited(editLessonLink(context, ref, conversation));
+        if (choice == 'scheduled') onOpenScheduled?.call();
       },
       itemBuilder: (context) => [
         if (onOpenTheme != null)
@@ -1656,6 +1949,24 @@ class _ChatMoreMenu extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.palette_outlined),
               title: Text(l10n.chatThemeAction),
+            ),
+          ),
+        if (canSetLink)
+          PopupMenuItem<String>(
+            value: 'lessonLink',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.link),
+              title: Text(l10n.lessonLinkOverrideAction),
+            ),
+          ),
+        if (onOpenScheduled != null)
+          PopupMenuItem<String>(
+            value: 'scheduled',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_send_outlined),
+              title: Text(l10n.scheduledListTitle),
             ),
           ),
         if (canSchedule)

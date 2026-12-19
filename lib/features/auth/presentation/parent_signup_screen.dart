@@ -141,6 +141,28 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
     }
   }
 
+  /// One door for everyone who has never signed in. A teacher's or staff member's code is a
+  /// supervisor's set-up code (the existing reset), not a parent's sign-up code, and the app
+  /// cannot tell which person this is before they sign in. So the very same e-mail, code and
+  /// password are tried as a supervisor's code when the server does not take them as a
+  /// parent's. Nothing new is asked of the person and no request or rule changes.
+  /// Returns true when it worked and the screen has handed back the credentials.
+  Future<bool> _trySupervisorCode() async {
+    final email = _email.text.trim();
+    try {
+      await ref.read(passwordResetRepositoryProvider).complete(
+            username: email,
+            code: _code.text.trim(),
+            password: _password.text,
+          );
+    } catch (_) {
+      return false;
+    }
+    if (!mounted) return true;
+    Navigator.of(context).pop<ParentSignupResult>((email: email, password: _password.text));
+    return true;
+  }
+
   Future<void> _finish() async {
     final l10n = L10n.of(context);
     setState(() => _tried = true);
@@ -166,6 +188,9 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
       await _legalLoad;
       if (!mounted) return;
       if (_legalFailed) {
+        // A supervisor's code needs no family documents, so it must not wait on them.
+        if (await _trySupervisorCode()) return;
+        if (!mounted) return;
         setState(() {
           _busy = false;
           _error = l10n.signupLegalUnavailable;
@@ -176,7 +201,10 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
     final legal = _legal;
     final client = ref.read(legalClientProvider);
     if (!_legalAllTicked) {
-      // The unticked boxes say so themselves.
+      // A teacher or staff member leaves the family boxes empty and uses a supervisor's code.
+      if (await _trySupervisorCode()) return;
+      if (!mounted) return;
+      // Otherwise the unticked boxes say so themselves.
       setState(() => _busy = false);
       return;
     }
@@ -205,6 +233,9 @@ class _ParentSignupScreenState extends ConsumerState<ParentSignupScreen> {
     } catch (e) {
       if (!mounted) return;
       final code = e is AppError ? e.code : null;
+      // Not taken as a parent's code: it may be a supervisor's set-up code.
+      if ((code == 'AUTH.SIGNUP_CODE_INVALID' || code == 'AUTH.SIGNUP_LOCKED') && await _trySupervisorCode()) return;
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = _errorText(l10n, e);

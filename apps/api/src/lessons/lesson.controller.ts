@@ -164,6 +164,13 @@ export class LessonController {
     return this.lessons.lateApology(actorId, id, body ?? {});
   }
 
+  /** PD-70: supervision approves or rejects a parent's or a teacher's apology request. */
+  @Requires('lessons.manage')
+  @Post('apology-requests/:id/decide')
+  decideApologyRequest(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.lessons.decideApologyRequest(actorId, id, body ?? {});
+  }
+
   @Requires('lessons.manage')
   @Post('lesson-rulings/:id/decide')
   decide(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

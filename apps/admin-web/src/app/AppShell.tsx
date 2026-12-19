@@ -26,7 +26,8 @@ import { Avatar } from '@/shared/components/Avatar'
 import { BrandLogo, BrandMark } from '@/shared/components/BrandLogo'
 import { Icon } from '@/shared/components/Icon'
 import { Menu } from '@/shared/components/Menu'
-import { ThemeSwitch } from '@/shared/components/ThemeSwitch'
+import { ThemeToggle } from '@/shared/components/ThemeToggle'
+import { LanguageButton } from '@/shared/components/LanguageToggle'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import {
   AREA_PATH,
@@ -620,6 +621,16 @@ function Sidebar({
           </button>
           {/* PD-34: the staff member's own Notification Center. */}
           <NotificationBell />
+          <LanguageButton />
+          <ThemeToggle />
+        </div>
+      )}
+      {/* The drawer (phones, tablets): the same two buttons, one row under the head. */}
+      {staff && !rail && (
+        <div className="side__searchrow side__searchrow--drawer">
+          <NotificationBell />
+          <LanguageButton />
+          <ThemeToggle />
         </div>
       )}
       {staff && (
@@ -647,7 +658,7 @@ function Sidebar({
 
 /** The foot of the sidebar: who is signed in, the language, the notifications, and the way out. */
 function AccountBlock({ folded }: { folded: boolean }) {
-  const { t, locale, setLocale } = useI18n()
+  const { t } = useI18n()
   const tx = useText()
   const navigate = useNavigate()
   const { staff, signOut } = useSession()
@@ -679,12 +690,10 @@ function AccountBlock({ folded }: { folded: boolean }) {
                 <span className="menu__who-role">{superAdmin ? t('role.super_admin') : tx(TEXT.operations)}</span>
               </p>
             )}
-            <ThemeSwitch />
           </>
         )}
         items={[
           { key: 'profile', label: t('nav.profile'), icon: 'staff', onSelect: () => navigate('/profile') },
-          { key: 'language', label: t('shell.switchLanguage'), icon: 'language', onSelect: () => setLocale(locale === 'ar' ? 'en' : 'ar') },
           { key: 'signOut', label: t('common.signOut'), icon: 'signOut', onSelect: () => void signOut() },
         ]}
       />
@@ -791,7 +800,7 @@ function Topbar({
   menuRef: RefObject<HTMLButtonElement>
   destinations: Destination[]
 }) {
-  const { t, locale, setLocale } = useI18n()
+  const { t } = useI18n()
   const tx = useText()
   const navigate = useNavigate()
   const { staff, signOut } = useSession()
@@ -831,6 +840,8 @@ function Topbar({
       )}
       {/* PD-34: the staff member's own Notification Center. */}
       {staff && <NotificationBell />}
+      {staff && <LanguageButton />}
+      {staff && <ThemeToggle />}
       {staff && (
         // One's own profile, the language and the way out live behind one's own face.
         <Menu
@@ -843,14 +854,12 @@ function Topbar({
                 <bdi className="menu__who-name">{staff.name}</bdi>
                 <span className="menu__who-role">{isSuperAdmin(staff.role) ? t('role.super_admin') : tx(TEXT.operations)}</span>
               </p>
-              <ThemeSwitch />
-            </>
+              </>
           )}
           triggerClassName="btn btn--ghost btn--icon topbar__me"
           items={[
             { key: 'profile', label: t('nav.profile'), icon: 'staff', onSelect: () => navigate('/profile') },
-            { key: 'language', label: t('shell.switchLanguage'), icon: 'language', onSelect: () => setLocale(locale === 'ar' ? 'en' : 'ar') },
-            { key: 'signOut', label: t('common.signOut'), icon: 'signOut', onSelect: () => void signOut() },
+              { key: 'signOut', label: t('common.signOut'), icon: 'signOut', onSelect: () => void signOut() },
           ]}
         />
       )}

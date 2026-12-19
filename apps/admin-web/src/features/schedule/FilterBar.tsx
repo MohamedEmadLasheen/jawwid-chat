@@ -1,3 +1,4 @@
+import { matchesQuery } from '@/shared/text/matchText'
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { wallClock12 } from '@/core/time/academyTime'
@@ -123,7 +124,7 @@ function Checklist({
   const tx = useScheduleText()
   const [q, setQ] = useState('')
   const shown = useMemo(
-    () => (q ? choices.filter((c) => c.label.toLocaleLowerCase().includes(q.toLocaleLowerCase())) : choices),
+    () => (q ? choices.filter((c) => matchesQuery(q, c.label)) : choices),
     [choices, q],
   )
   const on = new Set(selected)
@@ -132,7 +133,7 @@ function Checklist({
       <legend className="sr-only">{name}</legend>
       {searchable && (
         <input
-          type="search"
+          type="search" dir="auto"
           className="input"
           placeholder={tx(S.search)}
           aria-label={`${tx(S.search)}: ${name}`}

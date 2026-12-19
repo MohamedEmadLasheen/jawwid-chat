@@ -42,8 +42,14 @@ export class TrialController {
 
   @Requires('trials.view')
   @Get('slots')
-  slots(@ActorId() actorId: string, @Query('teacherId') teacherId: string, @Query('durationMinutes') durationMinutes?: string) {
-    return this.trials.slots(actorId, teacherId, durationMinutes);
+  slots(
+    @ActorId() actorId: string,
+    @Query('teacherId') teacherId: string,
+    @Query('durationMinutes') durationMinutes?: string,
+    @Query('from') from?: string,
+    @Query('days') days?: string,
+  ) {
+    return this.trials.slots(actorId, teacherId, durationMinutes, from, days);
   }
 
   /** Open (create if needed) a teacher's trial group. Sales or the Teachers department. */

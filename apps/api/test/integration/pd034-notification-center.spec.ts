@@ -22,6 +22,7 @@ import { ReminderService } from '@communication/notifications/reminder.service';
 import { LessonService, cancelReminders } from '../../src/lessons/lesson.service';
 import { SchedulingService } from '../../src/lessons/scheduling.service';
 import { buildGraph, seed, truncate, Scenario } from './harness';
+import { asked } from './lesson-fixture';
 
 jest.setTimeout(60_000);
 
@@ -135,7 +136,14 @@ beforeEach(async () => {
   // defer what these cases assert is "now".
   await setConfig('notification.quiet_hours.default_enabled', false);
   await setConfig('notification.chat.quiet_hours.default_enabled', false);
+  // The mechanism cases below run on fixed night clocks (22:00-23:30); the real default window (00:00-08:00, owner
+  // 2026-12-13) is asserted in 'DECIDED' and in the default-window case, which remove this pin.
+  await setConfig('notification.chat.quiet_hours.default_start_minute', 22 * 60);
   await setConfig('notification.chat.pushes_per_hour', 0);
+  // The mechanisms below (the coalescing window, the cap) are exercised on their generic numbers. A person-to-person chat
+  // has its OWN, prompt numbers (section 4c): 5 seconds and no cap.
+  await setConfig('notification.chat.prompt_coalesce_seconds', 60);
+  await setConfig('notification.chat.prompt_pushes_per_hour', 0);
   told.length = 0;
   s = await seed(g.prisma);
   g.coverage.onDutyId = s.ownerId;
@@ -168,9 +176,9 @@ describe('1. reminders become Center entries, keyed like their deliveries', () =
     // Shown at its moment, not when it was planned.
     expect(parentItem.visibleAt.getTime()).toBeGreaterThan(Date.now());
     expect((await g.inbox.list(await actor(s.parentId), {})).entries).toEqual([]);
-    // The lock screen keeps the generic template; the name is the Center's.
+    // Details are ON by default (owner, 2026-12-17): someone who never chose gets the named text.
     const parentPush = deliveries.find((d) => d.recipientId === s.parentId)!;
-    expect(parentPush.templateKey).toBe('lesson_reminder_soon');
+    expect(parentPush.templateKey).toBe('lesson_reminder_soon_named');
   });
 
   it('a delivery the old code already scheduled converges: no second push, and it is linked to the entry', async () => {
@@ -204,7 +212,7 @@ describe('2. the reason gone: withdrawn; a lifecycle re-emit: revived', () => {
   it('a lesson apology cancels the delivery and the entry with it (trigger)', async () => {
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: new Date(Date.now() + 3 * HOUR).toISOString(), endsAt: new Date(Date.now() + 3.5 * HOUR).toISOString() })).id;
     await scheduling.scheduleDueReminders();
-    await lessons.apology(s.parentId, id, { reason: 'travel' });
+    await asked(lessons, s.ownerId).apology(s.parentId, id, { reason: 'travel' });
     const items = await g.prisma.notificationItem.findMany({ where: { subjectId: id } });
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.cancelledAt !== null)).toBe(true);
@@ -462,13 +470,20 @@ describe('3b. review of #133: deferred pushes, reads, races, cost', () => {
     await g.prisma.$executeRawUnsafe(`delete from chat.config where key like 'notification.%'`);
     g.config.invalidate();
     expect(await g.config.get('notification.chat.quiet_hours.default_enabled')).toBe(true);
+    expect(await g.config.get('notification.chat.quiet_hours.default_start_minute')).toBe(0);
+    expect(await g.config.get('notification.chat.quiet_hours.default_end_minute')).toBe(480);
     expect(await g.config.get('notification.chat.pushes_per_hour')).toBe(6);
+    expect(await g.config.get('notification.chat.prompt_coalesce_seconds')).toBe(5);
+    expect(await g.config.get('notification.chat.prompt_pushes_per_hour')).toBe(0);
     // ...and the generic default that lessons and payments read stays off.
     expect(await g.config.get('notification.quiet_hours.default_enabled')).toBe(false);
     await g.prisma.actorTimeZone.create({ data: { actorId: s.parentId, organizationId: (await actor(s.parentId)).organizationId!, timeZone: 'UTC' } });
-    const night = new Date('2030-01-10T23:00:00Z');
     const conv = await directWithParent();
-    await messageAt(conv, 1, night);
+    // 23:00 is no longer quiet (the window starts at 00:00); 01:00 waits for 08:00.
+    await messageAt(conv, 1, new Date('2030-01-10T23:00:00Z'));
+    expect((await deliveriesTo(s.parentId, conv))[0]!.scheduledAt.toISOString()).toBe('2030-01-10T23:00:00.000Z');
+    await g.prisma.notification.deleteMany({ where: { recipientId: s.parentId } });
+    await messageAt(conv, 2, new Date('2030-01-11T01:00:00Z'));
     expect((await deliveriesTo(s.parentId, conv))[0]!.scheduledAt.toISOString()).toBe('2030-01-11T08:00:00.000Z');
   });
 });
@@ -503,6 +518,7 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
 
   it('past the chat cap nothing is dropped: the excess is held into a summary; a reminder is untouched', async () => {
     await setConfig('notification.chat.pushes_per_hour', 2);
+    await setConfig('notification.chat.prompt_pushes_per_hour', 2);
     const now = new Date();
     for (const learner of [s.learnerId, s.secondLearnerId]) {
       await messageAt((await g.conversations.ensureStudentGroup(learner, s.ownerId)).id, 1, now);
@@ -518,11 +534,13 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
     expect((await g.prisma.notificationItem.findUniqueOrThrow({ where: { id: itemId! } })).pushState).toBe('scheduled');
   });
 
-  it('default quiet hours (22:00-08:00 local) defer a chat push at night; the person\'s own setting wins', async () => {
+  it('default quiet hours (00:00-08:00 local) defer a chat push at night; the person\'s own setting wins', async () => {
     await setConfig('notification.chat.quiet_hours.default_enabled', true);
+    await g.prisma.config.deleteMany({ where: { key: 'notification.chat.quiet_hours.default_start_minute' } });
+    g.config.invalidate();
     await g.prisma.actorTimeZone.create({ data: { actorId: s.parentId, organizationId: (await actor(s.parentId)).organizationId!, timeZone: 'UTC' } });
     const conv = await directWithParent();
-    const night = new Date('2030-01-10T23:00:00Z');
+    const night = new Date('2030-01-11T01:00:00Z');
     await messageAt(conv, 1, night);
     const [push] = await deliveriesTo(s.parentId, conv);
     expect(push.scheduledAt.toISOString()).toBe('2030-01-11T08:00:00.000Z');
@@ -539,11 +557,13 @@ describe('4. preferences, locked categories, rate limit, quiet hours, names', ()
     expect(pending[0]!.variables).toMatchObject({ count: 2 });
   });
 
-  it('names on the lock screen only for someone who turned them on', async () => {
-    await g.inbox.setSettings(await actor(s.parentId), { showPreviews: true });
+  it('names on the lock screen by default; an explicit off is kept (owner, 2026-12-17)', async () => {
+    // Never chose -> the academy default, which is ON.
     const itemId = await lessonReminder(s.parentId);
     const [push] = await g.prisma.notification.findMany({ where: { itemId: itemId! } });
     expect(push.templateKey).toBe('lesson_reminder_soon_named');
+    // Turned it off on purpose -> the plain text.
+    await g.inbox.setSettings(await actor(s.otherParentId), { showPreviews: false });
     const plain = await lessonReminder(s.otherParentId);
     const [push2] = await g.prisma.notification.findMany({ where: { itemId: plain! } });
     expect(push2.templateKey).toBe('lesson_reminder_soon');
@@ -582,6 +602,7 @@ describe('4b. the chat push policy (owner, 2026-10-27): quiet hours ON, 6 an hou
   beforeEach(async () => {
     await setConfig('notification.chat.quiet_hours.default_enabled', true);
     await setConfig('notification.chat.pushes_per_hour', 6);
+    await setConfig('notification.chat.prompt_pushes_per_hour', 6);
     await g.prisma.actorTimeZone.create({ data: { actorId: s.parentId, organizationId: (await actor(s.parentId)).organizationId!, timeZone: 'UTC' } });
     chats = [
       await directWithParent(),
@@ -614,6 +635,7 @@ describe('4b. the chat push policy (owner, 2026-10-27): quiet hours ON, 6 an hou
     for (const ago of [40, 30, 20, 10]) await sentPush(chats[0]!, ago);
     await sentPush(chats[1]!, 5, { held: true, capSummary: true, chats: {}, count: 4 });
     await setConfig('notification.chat.pushes_per_hour', 5);
+    await setConfig('notification.chat.prompt_pushes_per_hour', 5);
     await messageAt(chats[2]!, 2, T);
     const [p] = await chatPushes();
     expect(p!.variables).toMatchObject({ held: true, capSummary: true });
@@ -1003,5 +1025,49 @@ describe('6. legacy adoption and announcement', () => {
     const purged = await pipeline.purge();
     expect(purged).toEqual({ deliveries: 1, items: 1 });
     expect(await g.prisma.notification.count({ where: { itemId: waiting! } })).toBe(1);
+  });
+});
+
+describe('4c. a person-to-person chat notifies promptly (owner, 2026-12-12)', () => {
+  const T0 = new Date('2030-03-05T10:00:00Z');
+  beforeEach(async () => {
+    // The defaults, as production has them: no rows for these keys.
+    await g.prisma.$executeRawUnsafe(`delete from chat.config where key in ('notification.chat.prompt_coalesce_seconds', 'notification.chat.prompt_pushes_per_hour', 'notification.message_coalesce_seconds')`);
+    g.config.invalidate();
+  });
+
+  it('three quick messages from a teacher: the first goes NOW, the other two go together 5 seconds after it, not a minute', async () => {
+    const conv = await directWithParent();
+    await messageAt(conv, 1, T0);
+    await g.prisma.notification.updateMany({ where: { recipientId: s.parentId, conversationId: conv }, data: { status: 'sent', sentAt: T0 } });
+    await messageAt(conv, 2, new Date(T0.getTime() + 1000));
+    await messageAt(conv, 3, new Date(T0.getTime() + 2000));
+    const pushes = await deliveriesTo(s.parentId, conv);
+    expect(pushes).toHaveLength(2);
+    expect(pushes[0].scheduledAt.getTime()).toBe(T0.getTime());
+    expect(pushes[1].scheduledAt.getTime()).toBe(T0.getTime() + 5_000);
+  });
+
+  it('a message more than 5 seconds after the last push goes straight away', async () => {
+    const conv = await directWithParent();
+    await messageAt(conv, 1, T0);
+    await g.prisma.notification.updateMany({ where: { recipientId: s.parentId, conversationId: conv }, data: { status: 'sent', sentAt: T0 } });
+    const later = new Date(T0.getTime() + 6_000);
+    await messageAt(conv, 2, later);
+    const pushes = await deliveriesTo(s.parentId, conv);
+    expect(pushes[1].scheduledAt.getTime()).toBe(later.getTime());
+  });
+
+  it('there is no hourly cap on a direct chat: the 9th push in the hour is not held', async () => {
+    const conv = await directWithParent();
+    for (let i = 1; i <= 9; i++) {
+      const at = new Date(T0.getTime() + i * 60_000);
+      await messageAt(conv, i, at);
+      await g.prisma.notification.updateMany({ where: { recipientId: s.parentId, conversationId: conv, status: 'scheduled' }, data: { status: 'sent', sentAt: at } });
+    }
+    const pushes = await deliveriesTo(s.parentId, conv);
+    expect(pushes).toHaveLength(9);
+    for (const p of pushes) expect(p.variables).not.toMatchObject({ held: true });
+    for (const [i, p] of pushes.entries()) expect(p.scheduledAt.getTime()).toBe(T0.getTime() + (i + 1) * 60_000);
   });
 });

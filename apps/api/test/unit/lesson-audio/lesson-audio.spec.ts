@@ -15,7 +15,7 @@ import type { UploadAuthorization } from '../../../src/communication/attachments
 import { NO_LESSON_AUDIO, lessonAudioAllowed, parseLessonAudience, parseLessonAudioTesters, type LessonAudioGate } from '../../../src/lesson-audio/lesson-audio-gate';
 import { APPROVALS_REQUIRED, TRIES_PER_ROUND, lessonAudioKey, parseLessonAudioKey } from '../../../src/lesson-audio/lesson-audio-key';
 import { parseManifest, planLessonIngest, runLessonIngest, type ClipRowWriter, type GenerationManifest } from '../../../src/lesson-audio/lesson-audio-ingest';
-import { LessonAudioService, refusal, servedClip, stringStatus, unitOf } from '../../../src/lesson-audio/lesson-audio.service';
+import { LessonAudioService, servedClip } from '../../../src/lesson-audio/lesson-audio.service';
 import type { ClipRow, DecisionRow, LessonAudioStore, ReviewRow } from '../../../src/lesson-audio/lesson-audio.store';
 import { lessonText, parseLessonText, type LessonText } from '../../../src/lesson-audio/lesson-texts';
 import { canonicalJson, parseRecipe, rateFactor, renderSha256, type RenderRecipe } from '../../../src/lesson-audio/recipe';
@@ -99,15 +99,13 @@ const storage = {
     return `https://media.example/${key}?sig=1`;
   },
 };
-const permissions = (keys: string[]) => ({ profileOf: async () => ({ tier: 'x', departmentKind: null, placement: null, permissions: new Set(keys) }) });
 
 const HAMED = 'azure:ar-SA-HamedNeural';
-function service(store: FakeStore, opts: { approved?: boolean; voices?: ReadonlyMap<string, VoiceSource>; keys?: string[]; pin?: string | null } = {}) {
+function service(store: FakeStore, opts: { approved?: boolean; voices?: ReadonlyMap<string, VoiceSource>; pin?: string | null } = {}) {
   const text = textOf(opts.approved ?? true);
   const pin = opts.pin === undefined ? HAMED : opts.pin;
   return new LessonAudioService(
     store,
-    permissions(opts.keys ?? []) as never,
     storage,
     opts.voices ?? VOICE_SOURCES,
     (l) => (l === 'arabic-001' ? text : null),
@@ -290,62 +288,7 @@ describe('what a learner hears (GET /lesson-audio/:lesson)', () => {
   });
 });
 
-describe('the review page', () => {
-  it('listening needs lesson_audio.view (or review); approving needs lesson_audio.review', async () => {
-    const store = new FakeStore();
-    await expect(service(store).unit('arabic-001', 'ba', manager())).rejects.toBeInstanceOf(CommError);
-    const view = await service(store, { keys: ['lesson_audio.view'] }).unit('arabic-001', 'ba', manager());
-    expect(view.strings.map((s) => s.id)).toEqual(['ba-001']);
-    await expect(service(store, { keys: ['lesson_audio.view'] }).reviewClip(clip().id, 'approve', { textSha256: sha(BAB), audioSha256: AUDIO }, manager())).rejects.toMatchObject({
-      status: 403,
-    });
-  });
-
-  it('a pending clip carries a URL and canReview; my own approval removes canReview', async () => {
-    const store = new FakeStore();
-    store.clipRows = [clip({ state: 'pending' })];
-    store.reviewRows = [{ clipId: clip().id, action: 'approve', staffId: 'manager-1', staffName: 'M', category: null, reason: null, at: new Date() }];
-    const mine = await service(store, { keys: ['lesson_audio.review'] }).unit('arabic-001', 'ba', manager());
-    expect(mine.strings[0]!.clips[0]).toMatchObject({ state: 'pending', approvedByMe: true, canReview: false });
-    expect(mine.strings[0]!.clips[0]!.url).toMatch(/^https:/);
-    const other = await service(store, { keys: ['lesson_audio.review'] }).unit('arabic-001', 'ba', admin('reviewer-2', 'admin'));
-    expect(other.strings[0]!.clips[0]).toMatchObject({ approvedByMe: false, canReview: true });
-  });
-
-  it('a review names the hashes the browser heard; a reject or withdraw needs a category and a reason', async () => {
-    const store = new FakeStore();
-    const svc = service(store, { keys: ['lesson_audio.review'] });
-    await expect(svc.reviewClip(clip().id, 'approve', { textSha256: 'x', audioSha256: AUDIO }, manager())).rejects.toMatchObject({ status: 422 });
-    await expect(svc.reviewClip(clip().id, 'reject', { textSha256: sha(BAB), audioSha256: AUDIO, category: 'vowel' }, manager())).rejects.toMatchObject({ status: 422 });
-    await expect(svc.reviewClip(clip().id, 'reject', { textSha256: sha(BAB), audioSha256: AUDIO, category: 'mood', reason: 'x' }, manager())).rejects.toMatchObject({ status: 422 });
-    await svc.reviewClip(clip().id, 'reject', { textSha256: sha(BAB), audioSha256: AUDIO, category: 'final_sukun', reason: ' no sukun ' }, manager());
-    expect(store.reviewed[0]).toEqual([clip().id, 'reject', sha(BAB), AUDIO, 'final_sukun', 'no sukun', 'manager-1']);
-  });
-
-  it("the database's refusals become answers: a second approval by the same person, a wrong hash, a closed clip", () => {
-    const pg = (code: string, message: string) => Object.assign(new (require('@prisma/client').Prisma.PrismaClientKnownRequestError)('x', { code: 'P2010', clientVersion: 'x' }), { meta: { code, message } });
-    expect(refusal(pg('23505', 'duplicate key value violates unique constraint "lesson_audio_one_approval_each"'))).toMatchObject({ status: 403 });
-    expect(refusal(pg('23514', 'ERROR: what was heard is not this clip (the hashes differ): nothing is recorded'))).toMatchObject({ status: 409 });
-    expect(refusal(pg('42501', 'ERROR: only an active reviewer holding lesson_audio.review reviews lesson audio'))).toMatchObject({ status: 403 });
-    expect(refusal(pg('P0002', 'ERROR: no such lesson audio clip'))).toMatchObject({ status: 404 });
-  });
-
-  it("a string's standing: approved, no audio, pending, needs a decision after three failures per round", () => {
-    const t = sha(BAB);
-    const failed = (n: number) => Array.from({ length: n }, () => ({ textSha256: t, state: 'rejected' }));
-    expect(stringStatus(t, [], [])).toBe('none');
-    expect(stringStatus(t, [{ textSha256: t, state: 'pending' }], [])).toBe('pending');
-    expect(stringStatus(t, failed(2), [])).toBe('none');
-    expect(stringStatus(t, failed(3), [])).toBe('needsDecision');
-    expect(stringStatus(t, failed(3), [{ textSha256: t, decision: 'one_more_round' }])).toBe('none');
-    expect(stringStatus(t, failed(6), [{ textSha256: t, decision: 'one_more_round' }])).toBe('needsDecision');
-    expect(stringStatus(t, failed(3), [{ textSha256: t, decision: 'no_audio' }])).toBe('noAudio');
-    // A changed text starts again: the old text's clips and decisions do not count.
-    expect(stringStatus(sha(DAR), failed(3), [{ textSha256: t, decision: 'no_audio' }])).toBe('none');
-    expect(unitOf('lam_alif-012')).toBe('lam_alif');
-    expect(unitOf('ba.name')).toBe('ba');
-  });
-});
+// The reviewers' page (unit, approve, reject, withdraw, decision) was removed with the Lesson audio admin page (2026-12).
 
 describe('PD-40: who listens and who approves', () => {
   it('the Teachers manager both; a Teachers supervisor listens; nobody else by role', () => {
@@ -448,7 +391,6 @@ describe('review of #254: "no audio" is final, one voice per lesson, the rate, t
   it('"no audio" wins over an approved clip: it is not served, and the string stands as no audio', async () => {
     expect(servedClip([clip()], t, HAMED, true)).toBeNull();
     expect(servedClip([clip()], t, HAMED, false)?.id).toBe(clip().id);
-    expect(stringStatus(t, [{ textSha256: t, state: 'approved' }], [{ textSha256: t, decision: 'no_audio' }])).toBe('noAudio');
     const store = new FakeStore();
     store.gateValue = { audience: 'staff_test', testStaffIds: [] };
     store.clipRows = [clip()];

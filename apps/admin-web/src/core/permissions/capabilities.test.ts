@@ -47,10 +47,10 @@ describe('role → navigation', () => {
     }
   })
 
-  it('gives departments tasks and, PD-21, account administration -- nothing else', () => {
+  it('gives departments tasks, PD-21 account administration, the Academy calendar (every staff member opens it) and Money in (on the server word) -- nothing else', () => {
     for (const role of ['finance', 'technical', 'academic'] as const) {
       expect(isDepartment(role)).toBe(true)
-      expect(visibleAreas(role)).toEqual(['tasks', 'accounts'])
+      expect(visibleAreas(role)).toEqual(['tasks', 'accounts', 'schedule', 'money-in', 'expenses', 'month-result'])
       // Departments must never reach a family record (AI #5 matrix §1).
       expect(canOpenArea(role, 'chat')).toBe(false)
     }
@@ -84,19 +84,28 @@ describe('navigation lists what a role may open', () => {
     }
   })
 
+  it('Announcements is offered to admin, coverage and manager only on the server word, never to the super admin (own section), teachers, specialists or departments', () => {
+    for (const role of ROLES) {
+      const offered = visibleAreas(role).includes('announcements')
+      expect(offered, role).toBe(role === 'admin' || role === 'coverage' || role === 'manager')
+      expect(navAreas(role).includes('announcements'), role).toBe(false)
+      expect(navAreas(role, { announcements: true }).includes('announcements'), role).toBe(offered)
+    }
+  })
+
   /** PD-59: the Sales pipeline waits for `sales`, which none of the steps below confirm until the last. */
-  const withoutPipeline = (role: Parameters<typeof visibleAreas>[0]) => visibleAreas(role).filter((a) => a !== 'sales-pipeline')
+  /** Announcements waits for `announcements` (GET /announcements/log/senders: a supervisor is data, not a role), confirmed only in the last step. */
+  const withoutPipeline = (role: Parameters<typeof visibleAreas>[0]) => visibleAreas(role).filter((a) => a !== 'sales-pipeline' && a !== 'announcements' && a !== 'money-in' && a !== 'expenses' && a !== 'month-result')
 
   it('nothing else is hidden: navigation is the openable areas minus Teacher statistics, Teacher credentials (ADMIN-006), Instalments, Parents, Payments, Materials, the Schedule and the Scheduling and Sales pages until the server confirms the department', () => {
     const money = (a: string) => a === 'instalments' || a === 'parents' || a === 'payments'
     for (const role of ROLES) {
       // PD-41: Certificates waits for GET /certificates/access.
-      // PD-48: Lesson audio waits for GET /lesson-audio/access.
       // PD-52: Attendance & complaints waits for GET /teacher-records/access.
-      const certs = (a: string) => a === 'certificates' || a === 'lesson-audio' || a === 'teacher-attendance' || a === 'teacher-grants' || a === 'moderation'
+      const certs = (a: string) => a === 'certificates' || a === 'teacher-attendance' || a === 'teacher-grants' || a === 'moderation'
       expect(navAreas(role)).toEqual(
         withoutPipeline(role).filter(
-          (a) => a !== 'teachers' && a !== 'trials' && a !== 'new-students' && a !== 'needs-action' && a !== 'teacher-schedules' && a !== 'student-schedules' && a !== 'students' && a !== 'teacher-profiles' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a),
+          (a) => a !== 'teachers' && a !== 'trials' && a !== 'new-students' && a !== 'needs-action' && a !== 'teacher-schedules' && a !== 'student-schedules' && a !== 'students' && a !== 'teacher-profiles' && a !== 'payroll' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a),
         ),
       )
       expect(navAreas(role, { lessonManager: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a)))
@@ -104,11 +113,11 @@ describe('navigation lists what a role may open', () => {
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && a !== 'schedule' && !certs(a)))
       // PD-38: the Schedule on GET /lessons/access's `calendar`.
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && !certs(a)))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'lesson-audio' && a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, lessonAudio: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true })).toEqual(visibleAreas(role))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true, teacherGrants: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true, announcements: true, moneyIn: true, moneyOut: true, monthResult: true })).toEqual(visibleAreas(role))
     }
   })
 
@@ -124,10 +133,11 @@ describe('navigation lists what a role may open', () => {
     }
   })
 
-  it('ADMIN-006: Teacher credentials is offered only to the Teachers department and the super admin -- never to Sales or Operations', () => {
-    for (const role of ['admin', 'coverage', 'manager', 'super_admin'] as const) {
-      expect(navAreas(role, { lessonManager: true })).toContain('teacher-profiles')
-      expect(navAreas(role, { sales: true, operations: true, billingReader: true, supervisionPage: true })).not.toContain('teacher-profiles')
+  it('credential review and grants are tabs now: no role is offered a menu entry of their own for either', () => {
+    for (const role of ['admin', 'coverage', 'manager', 'super_admin', 'finance', 'technical', 'academic'] as const) {
+      const areas = navAreas(role, { lessonManager: true, teacherAttendance: true, teacherGrants: true, sales: true, operations: true })
+      expect(areas, role).not.toContain('teacher-profiles')
+      expect(areas, role).not.toContain('teacher-grants')
     }
   })
 
@@ -172,10 +182,10 @@ describe('permission keys → pages', () => {
     expect(holdsAny(null, ['staff_accounts.view'])).toBe(false)
   })
 
-  it("gives a specialist PD-41's Certificates area, their Tasks and PD-48's Lesson audio -- never Accounts, so no staff-account tabs", () => {
+  it("gives a specialist PD-41's Certificates area, their Tasks -- never Accounts, so no staff-account tabs", () => {
     // PD-47 plan §3.12: Tasks is in every staff role's navigation -- a Designer
     // may be given a task too. PD-48: Lesson audio, on the server's word. Still never Accounts.
     // Educational materials: a designated Content author is a specialist, on the server's word.
-    expect(visibleAreas('specialist')).toEqual(['certificates', 'tasks', 'lesson-audio', 'materials'])
+    expect(visibleAreas('specialist')).toEqual(['certificates', 'tasks', 'materials', 'schedule'])
   })
 })

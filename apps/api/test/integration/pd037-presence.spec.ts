@@ -3,9 +3,10 @@
  *
  *   staff -> staff     online always; last seen unless EITHER side hides it;
  *   staff -> teacher   the super admin and the Teachers department only;
- *   anyone else        nothing -- families and teachers see nobody, nobody
- *                      sees a family; inactive or other-organization people
- *                      are never in an answer.
+ *   anyone else        only people they SHARE A LIVE CONVERSATION with (chat
+ *                      basics, owner 2026-12-18: parents and teachers see
+ *                      presence too, any role, either direction); inactive or
+ *                      other-organization people are never in an answer.
  *
  * Also: the Redis store reports transitions (not heartbeats), the gateway
  * announces only to PresencePolicy's audience and holds "offline" for a grace
@@ -139,11 +140,11 @@ describe("PD-37 PresencePolicy: who may see a teacher, a parent", () => {
     }
   });
 
-  it("a parent: nobody", async () => {
+  it("a parent with no conversation: nobody", async () => {
     expect(await policy.audienceOf(await actor(s.parentId))).toEqual({ withLastSeen: [], withoutLastSeen: [] });
   });
 
-  it('a family or a teacher sees nobody at all', async () => {
+  it('a family or a teacher with no shared conversation sees nobody', async () => {
     const ask = { staffIds: [s.ownerId, s.otherAdminId], teacherIds: [s.newTeacherId] };
     expect((await policy.visibleTo(await actor(s.parentId), ask)).size).toBe(0);
     expect((await policy.visibleTo(await actor(s.teacherId), ask)).size).toBe(0);
@@ -158,6 +159,72 @@ describe("PD-37 PresencePolicy: who may see a teacher, a parent", () => {
     // Asking about a teacher id as staff (or the reverse) finds nobody.
     const swapped = await policy.visibleTo(await actor(x.teachersMember), { staffIds: [s.teacherId], teacherIds: [s.otherAdminId] });
     expect(swapped.size).toBe(0);
+  });
+});
+
+describe('chat basics: presence between people who share a live conversation', () => {
+  let groupId: string;
+  beforeEach(async () => {
+    g.coverage.onDutyId = s.ownerId;
+    groupId = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
+  });
+
+  it('a parent is seen by the teacher, the supervisor and the other parent; and a teacher by the parent', async () => {
+    const a = await policy.audienceOf(await actor(s.parentId));
+    const all = [...a.withLastSeen, ...a.withoutLastSeen];
+    for (const id of [s.teacherId, s.ownerId, s.otherParentId]) expect(all).toContain(id);
+    expect(all).not.toContain(s.parentId);
+    expect(all).not.toContain(s.newTeacherId); // not in the group
+    const t = await policy.audienceOf(await actor(s.teacherId));
+    expect([...t.withLastSeen, ...t.withoutLastSeen]).toContain(s.parentId);
+  });
+
+  it('the read direction agrees: a parent sees the teacher and the supervisor (with last seen), via `contacts`', async () => {
+    const seen = await policy.visibleTo(await actor(s.parentId), {
+      staffIds: [], teacherIds: [], contactIds: [s.teacherId, s.ownerId, s.newTeacherId, s.otherAdminId],
+    });
+    expect(seen.get(s.teacherId)).toEqual({ lastSeen: true });
+    expect(seen.get(s.ownerId)).toEqual({ lastSeen: true });
+    // Not in this chat: absent, not "offline".
+    expect(seen.has(s.newTeacherId)).toBe(false);
+    expect(seen.has(s.otherAdminId)).toBe(false);
+    const teacherSees = await policy.visibleTo(await actor(s.teacherId), { staffIds: [], teacherIds: [], contactIds: [s.parentId, s.ownerId] });
+    expect([...teacherSees.keys()].sort()).toEqual([s.parentId, s.ownerId].sort());
+  });
+
+  it('staff with standing (the manager, no seat) are seen by, and see, the people of the conversation they reach', async () => {
+    const a = await policy.audienceOf(await actor(s.managerId));
+    expect([...a.withLastSeen, ...a.withoutLastSeen]).toEqual(expect.arrayContaining([s.parentId, s.teacherId]));
+    const seen = await policy.visibleTo(await actor(s.parentId), { staffIds: [], teacherIds: [], contactIds: [s.managerId] });
+    expect(seen.has(s.managerId)).toBe(true);
+    const mine = await policy.visibleTo(await actor(s.managerId), { staffIds: [], teacherIds: [], contactIds: [s.parentId] });
+    expect(mine.has(s.parentId)).toBe(true);
+  });
+
+  it('hideLastSeen survives: a hiding staff member is seen online, never with a last seen, by a parent', async () => {
+    await g.prisma.$executeRawUnsafe(`update chat.staff set hide_last_seen = true where id = '${s.ownerId}'::uuid`);
+    const seen = await policy.visibleTo(await actor(s.parentId), { staffIds: [], teacherIds: [], contactIds: [s.ownerId, s.teacherId] });
+    expect(seen.get(s.ownerId)).toEqual({ lastSeen: false });
+    expect(seen.get(s.teacherId)).toEqual({ lastSeen: true });
+    const a = await policy.audienceOf(await actor(s.ownerId));
+    expect(a.withLastSeen).toEqual([]);
+    expect(a.withoutLastSeen).toContain(s.parentId);
+  });
+
+  it('a person who left the conversation is no longer seen', async () => {
+    await g.conversations.setMembership(
+      groupId, s.ownerId, { actorId: s.otherParentId, actorKind: 'contact', memberRole: 'parent' }, 'remove', 'presence test',
+    );
+    const seen = await policy.visibleTo(await actor(s.parentId), { staffIds: [], teacherIds: [], contactIds: [s.otherParentId] });
+    expect(seen.has(s.otherParentId)).toBe(false);
+  });
+
+  it('GET /presence?contacts= answers for them, with online state', async () => {
+    const controller = new PresenceController(g.conversations, presence, policy, g.prisma);
+    await presence.online(s.teacherId, 'phone');
+    const res = await controller.read(s.parentId, undefined, undefined, `${s.teacherId},${s.newTeacherId}`);
+    expect(res.presence.map((p) => p.actorId)).toEqual([s.teacherId]);
+    expect(res.presence[0].online).toBe(true);
   });
 });
 

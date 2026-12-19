@@ -106,11 +106,11 @@ afterEach(() => {
 })
 
 describe('Admin Portal registry and navigation', () => {
-  it('registers exactly the twenty-one planned sections, each in a group', () => {
+  it('registers exactly the twenty planned sections, each in a group', () => {
     expect(ADMIN_SECTIONS.map((s) => s.key).sort()).toEqual(
       [
         'academy', 'approvals', 'audit', 'calls', 'conversations', 'dashboard', 'forms', 'instalments', 'integrations',
-        'notifications', 'parents', 'payments', 'quality', 'reports', 'settings', 'stories', 'tasks', 'teachers', 'teams', 'users', 'whatsapp',
+        'notifications', 'parents', 'payments', 'quality', 'settings', 'stories', 'tasks', 'teachers', 'teams', 'users', 'whatsapp',
       ].sort(),
     )
     // Every one has both languages, a purpose and a stated backend status.
@@ -120,7 +120,7 @@ describe('Admin Portal registry and navigation', () => {
         expect(b.ar.length).toBeGreaterThan(0)
       }
     }
-    expect(ADMIN_GROUPS.flatMap((g) => sectionsInGroup(g.key))).toHaveLength(21)
+    expect(ADMIN_GROUPS.flatMap((g) => sectionsInGroup(g.key))).toHaveLength(20)
     // Only the sections with a real endpoint claim to be built: five read-only
     // views -- Reports is the PD-11 teacher statistics (2026-10-19), Instalments
     // lists the instalments recorded in Chat (PD-12 S3, PD-17) -- and those
@@ -129,44 +129,45 @@ describe('Admin Portal registry and navigation', () => {
     // Parents (PD-17: contact information and payments) and Payments (PD-27:
     // receipts to verify, payment settings).
     expect(ADMIN_SECTIONS.filter((s) => s.status === 'read_only').map((s) => s.key).sort()).toEqual(
-      ['conversations', 'dashboard', 'instalments', 'reports', 'users'],
+      ['conversations', 'dashboard', 'instalments', 'users'],
     )
-    expect(ADMIN_SECTIONS.filter((s) => s.status === 'managed').map((s) => s.key).sort()).toEqual(['calls', 'parents', 'payments', 'stories', 'tasks', 'teachers', 'teams'])
+    expect(ADMIN_SECTIONS.filter((s) => s.status === 'managed').map((s) => s.key).sort()).toEqual(['calls', 'notifications', 'parents', 'payments', 'settings', 'stories', 'tasks', 'teachers', 'teams'])
   })
 
-  it('every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+  it('with the flag on, every section is reachable from the navigation, and the unbuilt ones are marked', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/teams' })
     const nav = await screen.findByRole('navigation')
 
-    // Five destinations hold all twenty-one sections plus Chat, (PD-21)
+    // Five destinations hold all twenty sections plus Chat, (PD-21)
     // Accounts, (PD-29) Materials, (PD-38) the Schedule, (PD-11 T4, PD-16)
     // Trials & new students, Teacher credentials review and (PD-35 B5)
     // Escalations. Below desktop width the drawer lists every one of them, none
     // behind a toggle. (The desktop rail's menus are covered in
     // app/Navigation.test.tsx.)
     // PD-41: plus Certificates under People; PD-48: Lesson audio under More;
-    // PD-52: the two teacher-records pages, their own group under People.
+    // PD-52: the teacher-records page (Grants & testimonials are its tabs now), under People.
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
-    // Plus Team (the staff directory) under People.
-    expect(within(nav).getAllByRole('link')).toHaveLength(39)
-    // PD-57: plus the moderation queue (Reports) under More.
+    // Plus Team (the staff directory) under People. PD-74: Occasions had an entry under People; it is gone (owner 2026-12-17).
+    expect(within(nav).getAllByRole('link')).toHaveLength(27)
+    // Reports (the moderation queue) is a tab of Attendance & complaints, and Statistics a tab of Teachers: no entry of their own.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length
     expect(within(nav).getAllByText('In development')).toHaveLength(inDevelopment)
   })
 
-  it('gives the Dashboard its own destination, beside Tasks', async () => {
+  it('has no Dashboard or Tasks in the rail (they are tabs of Today); the academy overview keeps its address', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
     const nav = await screen.findByRole('navigation')
-    // Its URL still opens it, and the navigation still marks where you are.
+    // Its URL still opens the overview; the rail has one Today entry and no Dashboard or Tasks.
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    const group = within(nav).getByRole('group', { name: 'Dashboard' })
-    expect(within(group).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(group).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Tasks' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('an unbuilt section is an explicit placeholder that requests no data', async () => {
+  it('with the flag on, an unbuilt section is an explicit placeholder that requests no data', async () => {
+    vi.stubEnv('VITE_SHOW_UNFINISHED_ADMIN_PAGES', 'true')
     const fetchMock = routeFetch({})
     vi.stubGlobal('fetch', fetchMock)
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/whatsapp' })
@@ -178,16 +179,10 @@ describe('Admin Portal registry and navigation', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/admin/'))).toBe(false)
   })
 
-  it('lands the super admin on Conversations', async () => {
-    vi.stubGlobal('fetch', routeFetch({}))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Conversations' })).toBeInTheDocument()
-  })
-
   it('no longer claims the account is read-only: it writes since PD-8, and publishes stories', async () => {
     vi.stubGlobal('fetch', routeFetch({}))
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/users' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Directory' })).toBeInTheDocument()
     expect(screen.queryByText('Read-only access')).not.toBeInTheDocument()
   })
 
@@ -220,14 +215,16 @@ describe('Dashboard', () => {
 
     const attention = screen.getByRole('region', { name: 'Conversations and stories' })
     const waiting = await within(attention).findByRole('link', { name: /waiting on a reply from us/ })
-    expect(waiting).toHaveAttribute('href', '/admin/conversations?state=waiting_on_jawwid')
+    expect(waiting).toHaveAttribute('href', '/chat?view=waiting')
+    // A recent conversation opens in Chat at /chat/<id> (a ?c= on /chat would open nothing).
+    expect(screen.getAllByRole('link').map((l) => l.getAttribute('href'))).toContain('/chat/11111111-1111-4111-8111-111111111111')
     expect(within(attention).getByRole('link', { name: /still in draft/ })).toHaveAttribute(
       'href',
       '/admin/stories?state=draft',
     )
   })
 
-  it("shows the manager Dashboard's sections above the inventory, each tile a link (PD-44 PR-8)", async () => {
+  it("shows the manager Dashboard's sections on the Today page, each tile a link, and the inventory stays on its own page (PD-44 PR-8)", async () => {
     vi.stubGlobal(
       'fetch',
       routeFetch({
@@ -236,12 +233,14 @@ describe('Dashboard', () => {
         '/dashboard/chats': { generatedAt: '2026-10-31T09:00:00.000Z', tiles: [{ key: 'chats.waiting', count: 5, oldestAt: null, capped: false }] },
       }),
     )
-    renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/admin/dashboard' })
+    const today = renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/today' })
     const chats = await screen.findByRole('region', { name: 'Chats' })
     expect(await within(chats).findByRole('link', { name: /Chats waiting for our reply/ })).toHaveAttribute('href', '/chat?view=waiting')
-    const attention = await screen.findByRole('region', { name: 'Conversations and stories' })
-    // The sections come first; the inventory stays below them.
-    expect(chats.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    today.unmount()
+    // The overview page no longer repeats them: it is the inventory alone.
+    renderWithProviders(<AppRoutes />, { staff: { ...superAdmin, permissions: ['chat.use'] }, route: '/admin/dashboard' })
+    expect(await screen.findByRole('region', { name: 'Conversations and stories' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Chats' })).not.toBeInTheDocument()
     expect(screen.getByText('QA Academy')).toBeInTheDocument()
   })
 
@@ -255,142 +254,6 @@ describe('Dashboard', () => {
     )
     renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard' })
     expect(await screen.findByText('Nothing needs attention right now.')).toBeInTheDocument()
-  })
-})
-
-describe('Conversations', () => {
-  it('lists conversations with localized type and state, never raw enum values', async () => {
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    expect(await screen.findByText('Family Two')).toBeInTheDocument()
-    expect(screen.getAllByText('Waiting on us').length).toBeGreaterThan(0)
-    expect(screen.getByText('Student group, 5 members')).toBeInTheDocument()
-    expect(screen.queryByText('waiting_on_jawwid')).not.toBeInTheDocument()
-    expect(screen.queryByText('direct')).not.toBeInTheDocument()
-  })
-
-  it('filters by status from the URL, as the dashboard links to it', async () => {
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, {
-      staff: superAdmin,
-      route: '/admin/conversations?state=waiting_on_jawwid',
-    })
-    expect(await screen.findByText('Family Two')).toBeInTheDocument()
-    expect(screen.queryByText('Family One')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Waiting on us/, pressed: true })).toBeInTheDocument()
-  })
-
-  it('searches by name', async () => {
-    vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations' })
-    await screen.findByText('Family One')
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'group')
-    expect(screen.getByText('Group Three')).toBeInTheDocument()
-    expect(screen.queryByText('Family One')).not.toBeInTheDocument()
-  })
-
-  it('opens a conversation read-only: messages, no composer, and a way to reply in Chat', async () => {
-    const id = CONVERSATIONS.conversations[0]!.id
-    const fetchMock = routeFetch({
-      '/admin/conversations': CONVERSATIONS,
-      [`/admin/conversations/${id}/messages`]: {
-        messages: [
-          {
-            id: 'm1', seq: '1', authorKind: 'contact', authorName: 'Parent P', type: 'text',
-            visibility: 'customer', moderation: 'published', body: 'Hello from the family',
-            deleted: false, attachments: 0, createdAt: NOW,
-          },
-          {
-            id: 'm2', seq: '2', authorKind: 'teacher', authorName: 'Teacher T', type: 'voice',
-            visibility: 'customer', moderation: 'pending', body: null,
-            deleted: false, attachments: 1, createdAt: NOW,
-          },
-          {
-            id: 'm3', seq: '3', authorKind: 'staff', authorName: 'Admin A', type: 'text',
-            visibility: 'customer', moderation: 'published', body: null,
-            deleted: true, attachments: 0, createdAt: NOW,
-          },
-        ],
-      },
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${id}` })
-
-    expect(await screen.findByText('Hello from the family')).toBeInTheDocument()
-    expect(screen.getByText('Voice message')).toBeInTheDocument()
-    expect(screen.getByText('Awaiting approval')).toBeInTheDocument()
-    expect(screen.getByText('This message was deleted.')).toBeInTheDocument()
-    expect(screen.getByText('This view is read-only.')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    // PD-8: the reply happens in the Chat workspace, on the same conversation.
-    expect(screen.getByRole('link', { name: 'Reply in Chat' })).toHaveAttribute('href', `/chat/${id}`)
-    expect(fetchMock.mock.calls.every(([, init]) => !init || !init.method || init.method === 'GET')).toBe(true)
-  })
-
-  it('PD-68: a student group shows each child\'s package and lessons in its details, read-only; a direct chat shows none', async () => {
-    const group = CONVERSATIONS.conversations.find((c) => c.type === 'student_group')!
-    const direct = CONVERSATIONS.conversations[0]!
-    const panel = {
-      canAct: true,
-      children: [{
-        learner: { id: 'k-1', name: 'Child Alpha' },
-        package: { lessonsIncluded: 8, lessonsUsed: 3, lessonsLeft: 5, startsOn: '2026-12-01', endsAt: null, endsOn: '2027-01-01', planMonths: 1, state: 'open' },
-        apologies: { used: 1, allowance: 2, month: '2026-12' },
-        lessons: [],
-      }],
-    }
-    const fetchMock = routeFetch({
-      '/admin/conversations': CONVERSATIONS,
-      [`/admin/conversations/${group.id}/messages`]: { messages: [] },
-      [`/admin/conversations/${direct.id}/messages`]: { messages: [] },
-      [`/conversations/${group.id}/lesson-panel`]: panel,
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    const view = renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${group.id}` })
-    await userEvent.click(await screen.findByRole('button', { name: 'Conversation details' }))
-    expect(await screen.findByTestId('lesson-panel')).toBeInTheDocument()
-    expect(screen.getByText('You can read this, but not change it.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Pause|Count it|Do not count it/ })).toBeNull()
-    view.unmount()
-    vi.stubGlobal('fetch', fetchMock)
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${direct.id}` })
-    await userEvent.click(await screen.findByRole('button', { name: 'Conversation details' }))
-    await screen.findAllByText('Conversation')
-    expect(screen.queryByTestId('lesson-panel')).toBeNull()
-    expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`${direct.id}/lesson-panel`))).toBe(false)
-  })
-
-  it('renders a system message from its { kind, ...facts } body, never the raw JSON', async () => {
-    const id = CONVERSATIONS.conversations[0]!.id
-    vi.stubGlobal('fetch', routeFetch({
-      '/admin/conversations': CONVERSATIONS,
-      [`/admin/conversations/${id}/messages`]: {
-        messages: [
-          {
-            id: 's1', seq: '1', authorKind: 'system', authorName: null, type: 'system',
-            visibility: 'customer', moderation: 'published', body: '{"kind":"group.created","learner":"Learner L"}',
-            deleted: false, attachments: 0, createdAt: NOW,
-          },
-          {
-            id: 's2', seq: '2', authorKind: 'system', authorName: null, type: 'system',
-            visibility: 'customer', moderation: 'published', body: '{"kind":"some.future.kind"}',
-            deleted: false, attachments: 0, createdAt: NOW,
-          },
-          // PD-30: a card the system posted carries its own words.
-          {
-            id: 's3', seq: '3', authorKind: 'system', authorName: null, type: 'card',
-            visibility: 'customer', moderation: 'published', body: "⏸️ New lessons for Adam are paused for now. Lessons already booked go ahead, and this chat stays open.",
-            deleted: false, attachments: 0, createdAt: NOW,
-          },
-        ],
-      },
-    }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: `/admin/conversations?c=${id}` })
-
-    expect(await screen.findByText('Student Group created for Learner L')).toBeInTheDocument()
-    expect(screen.getByText('System update')).toBeInTheDocument()
-    expect(screen.getByText("⏸️ New lessons for Adam are paused for now. Lessons already booked go ahead, and this chat stays open.")).toBeInTheDocument()
-    expect(screen.queryByText(/"kind"/)).not.toBeInTheDocument()
   })
 })
 
@@ -480,11 +343,9 @@ describe('Stories', () => {
 describe('Arabic', () => {
   it('is the portal in Arabic, right to left, with Arabic plural forms', async () => {
     vi.stubGlobal('fetch', routeFetch({ '/admin/conversations': CONVERSATIONS }))
-    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/conversations', locale: 'ar' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'المحادثات' })).toBeInTheDocument()
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/admin/dashboard', locale: 'ar' })
+    expect(await screen.findAllByText('بوابة الإدارة')).not.toHaveLength(0)
     expect(document.documentElement.dir).toBe('rtl')
-    // Two members is the Arabic dual, not "٢ عضو".
-    expect((await screen.findAllByText('مباشرة، عضوان')).length).toBeGreaterThan(0)
     // The top bar speaks Arabic too (its read-only chip is gone since 2026-10-17).
     expect(screen.getAllByText('بوابة الإدارة').length).toBeGreaterThan(0)
     expect(screen.queryByText('وصول للقراءة فقط')).not.toBeInTheDocument()

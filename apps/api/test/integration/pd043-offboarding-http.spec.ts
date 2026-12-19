@@ -175,10 +175,6 @@ async function signedInTeacher(label: string) {
 
 /** A trial booked with the teacher (Sales books it), so the teacher has an open lesson and no student. */
 async function bookTrial(teacherId: string) {
-  await app.get(SchedulingService).setAvailability(m.teachersManager.id, teacherId, {
-    timezone: 'Africa/Cairo',
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
   const trials = app.get(TrialService);
   const prospect = await trials.createProspect(m.salesManager.id, { displayName: 'prospect_off', level: 'beginner' });
   const { slots } = await trials.slots(m.salesManager.id, teacherId, '30');
@@ -318,13 +314,13 @@ describe('5. the set-up checklist', () => {
       payoutAccount: false,
       leaveAllowance: false,
       shift: false,
-      availability: false,
+      availability: true, // always: no working hours are needed to be bookable (2026-12-12)
       profile: false,
       payMatchesShift: true,
-      missing: 7,
+      missing: 6,
     });
     const list = await http(m.teachersManager.subject, 'GET', '/teacher-files');
-    expect(list.json.teachers.find((t: { id: string }) => t.id === id)).toMatchObject({ setupMissing: 7 });
+    expect(list.json.teachers.find((t: { id: string }) => t.id === id)).toMatchObject({ setupMissing: 6 });
   });
 });
 

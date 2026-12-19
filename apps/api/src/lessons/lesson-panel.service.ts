@@ -1,3 +1,4 @@
+import { lengthMarker } from './length-marker';
 import { Injectable, Optional } from '@nestjs/common';
 import { subscriptionLockEnforced } from '../platform/subscription-lock';
 import { PermissionService } from '../platform/permissions/permission.service';
@@ -11,6 +12,7 @@ import { ActorKind } from '../communication/contracts/vocab';
 import { childSubscriptions, academyToday } from '../billing/subscription-reads';
 import { NOT_LIVE_MAKEUP_OUTCOMES } from '../communication/messages/owed-makeup';
 import { LessonService, MAKEUP_CAUSES } from './lesson.service';
+import { NOT_A_MOVED_ORIGINAL, supersededSuspended } from './lesson-listing';
 import { LessonReasonService, type ReasonRef } from './lesson-reason.service';
 
 /** What a lesson is, for the supervisor's panel -- one plain state per lesson, derived here and nowhere on screen. */
@@ -100,9 +102,19 @@ export class LessonPanelService {
     const [sub] = await childSubscriptions(this.prisma, l.familyId, [l.id]);
     const from = new Date(Date.now() - PANEL_FROM_DAYS * 86_400_000);
     const to = new Date(Date.now() + PANEL_AHEAD_DAYS * 86_400_000);
+    // Real lessons only: a moved original is hidden (the new lesson says where it came from), and a pause row whose
+    // slot a live lesson holds again is history. Counting is untouched: it reads the database, not this list.
+    const org = await this.prisma.learner.findUnique({ where: { id: l.id }, select: { organizationId: true } });
+    const superseded = org ? await supersededSuspended(this.prisma, { organizationId: org.organizationId, learnerId: l.id, from, to }) : [];
     const rows = await this.prisma.lesson.findMany({
-      where: { learnerId: l.id, kind: { not: 'trial' }, startsAt: { gte: from, lt: to } },
-      include: { report: { select: { deletedAt: true } }, teacher: { select: { id: true, name: true } } },
+      where: {
+        learnerId: l.id, kind: { not: 'trial' }, startsAt: { gte: from, lt: to },
+        AND: [NOT_A_MOVED_ORIGINAL], ...(superseded.length > 0 ? { id: { notIn: superseded } } : {}),
+      },
+      include: {
+        report: { select: { deletedAt: true, lessonNumber: true, lessonTotal: true } }, teacher: { select: { id: true, name: true } },
+        movedFromLesson: { select: { startsAt: true } },
+      },
       orderBy: { startsAt: 'desc' },
       take: MAX_LESSONS,
     });
@@ -132,6 +144,12 @@ export class LessonPanelService {
     const countingReasons = await this.reasons.findMany('counting', 'supervisor', [...new Set([...decisionOf.values()].map((d) => d.reasonCode))]);
     const studentReasons = await this.reasons.findMany('absence', 'student', rows.map((r) => r.excuseCategory));
     const teacherReasons = await this.reasons.findMany('absence', 'teacher', rows.map((r) => r.excuseCategory));
+    // PD-79: the length change in force on each lesson (a merge names the lesson it removed from the list).
+    const liveChanges = ids.length === 0 ? [] : await this.prisma.lessonLengthChange.findMany({
+      where: { lessonId: { in: ids }, undoneAt: null },
+      include: { mergedLesson: { select: { id: true, startsAt: true, endsAt: true } } },
+    });
+    const changeOf = new Map(liveChanges.map((c) => [c.lessonId, c]));
     const now = Date.now();
     const lessons = rows.map((r) => {
       const raw = rawOf.get(r.id)!;
@@ -149,6 +167,22 @@ export class LessonPanelService {
         kind: r.kind,
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
+        // PD-79: package lessons this lesson is (2 when merged), its minutes, and the label a report of it carries.
+        weight: r.weight,
+        minutes: Math.round((r.endsAt.getTime() - r.startsAt.getTime()) / 60_000),
+        originalMinutes: r.originalMinutes,
+        lengthMarker: lengthMarker(r, r.report ? { n: r.report.lessonNumber, m: r.report.lessonTotal } : null),
+        lengthChange: (() => {
+          const c = changeOf.get(r.id);
+          return c
+            ? {
+                kind: c.kind, scope: c.scope, batchId: c.batchId, changedAt: c.changedAt.toISOString(),
+                mergedLesson: c.mergedLesson ? { id: c.mergedLesson.id, startsAt: c.mergedLesson.startsAt.toISOString() } : null,
+              }
+            : null;
+        })(),
+        // Where a moved lesson was before (its original is hidden from the list); null for a lesson never moved.
+        movedFromStartsAt: r.movedFromLesson?.startsAt.toISOString() ?? null,
         teacher: { id: r.teacher.id, name: r.teacher.name },
         outcome: r.outcome,
         state,
@@ -169,6 +203,9 @@ export class LessonPanelService {
           count: canAct && countable && !raw.counts,
           notCount: canAct && countable && raw.counts,
           rewrite: canAct && (r.outcome === 'held' || (r.outcome === null && r.endsAt.getTime() < now)),
+          // PD-79: "تغيير مدة الحصة" (merge / extend) and its undo. The server decides again, by the person's standing.
+          changeLength: canAct && (r.kind === 'regular' || r.kind === 'makeup') && (r.outcome === null || r.outcome === 'held' || r.outcome === 'student_no_show') && !changeOf.has(r.id),
+          undoLength: canAct && changeOf.has(r.id),
         },
       };
     });

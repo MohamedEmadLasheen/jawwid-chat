@@ -251,15 +251,6 @@ describe('Schedules › Lessons (move one lesson)', () => {
 })
 
 describe('Schedules › a picker is never silently empty (teacher working hours)', () => {
-  it('adding a lesson for a teacher with no working hours says so, and where to set them', async () => {
-    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
-      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
-    )
-    const dialog = await openRow('Add a lesson')
-    expect(await within(dialog).findByText(/no working hours recorded/i)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
-  })
-
   it('a fully booked teacher lists the next real free times', async () => {
     on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
       json({ durationMinutes: 30, timezone: 'Africa/Cairo', slots: [], locked: null, reason: 'booked_up', later: ['2026-11-20T16:00:00Z'] }),
@@ -295,17 +286,24 @@ describe('Schedules › a picker is never silently empty (teacher working hours)
     expect(why.textContent?.match(/no working hours yet/g)).toHaveLength(1)
   })
 
-  it('names both ways out when there are no hours at all: a work pattern or working hours', async () => {
-    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
-      json({ durationMinutes: 30, timezone: null, slots: [], locked: null, reason: 'no_hours', later: [] }),
-    )
-    const dialog = await openRow('Add a lesson')
-    expect(await within(dialog).findByText(/no work pattern in force/i)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Give her a work pattern/i)).toBeInTheDocument()
-  })
 })
 
 describe('Schedules › Add a lesson', () => {
+  it('a time on a leave day is offered like any other: a short note appears when it is chosen, and the lesson is added', async () => {
+    on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
+      json({ durationMinutes: 30, timezone: 'Africa/Cairo', slots: ['2026-11-04T16:30:00Z', '2026-11-05T16:30:00Z'], leaveSlots: ['2026-11-05T16:30:00Z'], locked: null }),
+    )
+    on('POST', /\/lessons$/, () => json(lesson('l-new'), 201))
+    const dialog = await openRow('Add a lesson')
+    await userEvent.click(await within(dialog).findByRole('radio', { name: '18:30' }))
+    expect(within(dialog).queryByTestId('leave-note')).toBeNull()
+    await userEvent.click(within(within(dialog).getByRole('radiogroup', { name: 'Day' })).getAllByRole('radio')[1]!)
+    await userEvent.click(within(dialog).getByRole('radio', { name: '18:30' }))
+    expect(within(dialog).getByTestId('leave-note')).toHaveTextContent('The teacher is on leave this day.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add the lesson' }))
+    await waitFor(() => expect(sent('POST', /\/lessons$/)).toHaveLength(1))
+  })
+
   it('books one extra lesson at a free chip, with the length kept from the weekly times', async () => {
     on('GET', /\/learners\/k-1\/free-slots\?durationMinutes=30$/, () =>
       json({ durationMinutes: 30, timezone: 'Africa/Cairo', slots: ['2026-11-04T16:30:00Z'], locked: null }),
@@ -322,7 +320,7 @@ describe('Schedules › Add a lesson', () => {
 })
 
 const PREVIEW: TransferPreview = {
-  toTeacher: { id: 't-2', name: 'Teacher Two', away: null },
+  toTeacher: { id: 't-2', name: 'Teacher Two', away: null, leaveDates: ['2026-11-10', '2026-11-17'] },
   locked: null,
   learners: [
     {
@@ -343,6 +341,7 @@ const CANDIDATES = {
     { id: 't-1', name: 'Teacher One', isActive: true, away: null },
     { id: 't-2', name: 'Teacher Two', isActive: true, away: null },
     { id: 't-3', name: 'Teacher Three', isActive: true, away: { kind: 'leave', until: '2026-11-20' } },
+    { id: 't-7', name: 'Teacher Seven', isActive: true, away: { kind: 'suspended', until: '2026-11-22' } },
     { id: 't-4', name: 'Teacher Four', isActive: false, away: null },
   ],
 }
@@ -368,7 +367,7 @@ describe('Change teacher', () => {
     expect(screen.getByRole('radio', { name: 'Teacher Six' })).toBeEnabled()
   })
 
-  it('greys out away and inactive teachers, and will not confirm until the busy weekly time has a free replacement', async () => {
+  it('greys out suspended and inactive teachers (leave is only a note), and will not confirm until the busy weekly time has a free replacement', async () => {
     on('GET', /\/teachers\/candidates$/, () => json(CANDIDATES))
     on('GET', /\/learners\/k-1\/transfer-preview\?toTeacherId=t-2$/, () => json(PREVIEW))
     on('GET', /\/learners\/k-1\/schedule-options\?teacherId=t-2$/, () =>
@@ -377,7 +376,9 @@ describe('Change teacher', () => {
     on('POST', /\/learners\/k-1\/transfer$/, () => json({ transferId: 'x', toTeacherId: 't-2', lessonsMoved: 6, lessonsRescheduled: 1, scheduleKept: true }, 201))
     const dialog = await openRow('Change teacher')
     expect(dialog).toHaveAccessibleName('Change teacher — Child Alpha')
-    expect(await within(dialog).findByRole('radio', { name: /Teacher Three · on leave until Nov 20, 2026/ })).toBeDisabled()
+    // Leave is a note, never a block (owner, 2026-12-15); a suspension still greys the teacher out.
+    expect(await within(dialog).findByRole('radio', { name: /Teacher Three · on leave until Nov 20, 2026/ })).toBeEnabled()
+    expect(within(dialog).getByRole('radio', { name: /Teacher Seven · suspended until Nov 22, 2026/ })).toBeDisabled()
     expect(within(dialog).getByRole('radio', { name: /Teacher Four · inactive/ })).toBeDisabled()
     expect(within(dialog).getByRole('radio', { name: /Teacher One · current teacher/ })).toBeDisabled()
     const confirm = within(dialog).getByRole('button', { name: 'Change teacher' })
@@ -385,6 +386,7 @@ describe('Change teacher', () => {
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Teacher Two' }))
     const child = await within(dialog).findByRole('group', { name: 'Child Alpha' })
+    expect(within(dialog).getByTestId('leave-note')).toHaveTextContent('The teacher is on leave on')
     expect(within(child).getByText(/Mon 17:00 — free/)).toBeInTheDocument()
     expect(within(child).getByText(/Thu 17:00 — busy — pick another time/)).toBeInTheDocument()
     expect(within(child).getByRole('note')).toHaveTextContent('Sat 7 Nov 17:00 · Make-up')

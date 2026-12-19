@@ -11,15 +11,20 @@ import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
+import '../../../shared/models/message.dart';
 import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/relative_time.dart';
 import '../../../shared/utils/search_fold.dart';
 import '../../../shared/utils/text_direction.dart';
+import '../../messages/application/chat_activity.dart';
 import '../../messages/application/drafts_controller.dart';
 import '../../messages/application/search_providers.dart';
+import '../../messages/data/message_search_repository.dart';
+import '../../messages/presentation/search_filter_bar.dart';
 import '../../messages/presentation/starred_messages_screen.dart';
 import '../../notifications/presentation/notification_center_screen.dart';
+import '../../staff_groups/application/staff_groups_providers.dart';
 import '../../stories/application/stories_controller.dart';
 import '../../stories/presentation/stories_rail.dart';
 import '../application/conversations_controller.dart';
@@ -71,6 +76,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   final _searchController = TextEditingController();
   late ChatFilter _filter = widget.initialFilter;
   String _query = '';
+  // Message filters (photos, files, voice, links, one day) for the search across chats.
+  SearchKind? _kind;
+  DateTime? _day;
+  bool _showFilters = false;
 
   @override
   void dispose() {
@@ -128,7 +137,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               fontWeight: FontWeight.w700,
             ),
         // PD-34: the Notification Center, with the unread count.
-        actions: const [NotificationBell(), _OverflowMenu()],
+        actions: const [_NewStaffGroupButton(), NotificationBell(), _OverflowMenu()],
       ),
       body: Column(
         children: [
@@ -147,7 +156,28 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                     setState(() => _query = '');
                     FocusScope.of(context).unfocus();
                   },
+                  onFilters: ref.watch(messageSearchRepositoryProvider).isAvailable
+                      ? () => setState(() {
+                            _showFilters = !_showFilters;
+                            if (!_showFilters) {
+                              _kind = null;
+                              _day = null;
+                            }
+                          })
+                      : null,
+                  filtersActive: _showFilters || _kind != null || _day != null,
                 ),
+                if (_showFilters || _kind != null || _day != null)
+                  SearchFilterBar(
+                    kind: _kind,
+                    day: _day,
+                    onKind: (kind) => setState(() => _kind = kind),
+                    onPickDate: () async {
+                      final day = await pickSearchDay(context, initial: _day);
+                      if (day != null && mounted) setState(() => _day = day);
+                    },
+                    onClearDate: () => setState(() => _day = null),
+                  ),
                 ChatFilterBar(
                   selected: filter,
                   unreadCount: unreadChats,
@@ -172,6 +202,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                     filter: filter,
                     query: _query,
                   ),
+                  messageKind: _kind,
+                  messageDay: _day,
                   all: [for (final section in value) ...section.conversations],
                   filter: filter,
                   query: _query,
@@ -199,7 +231,13 @@ class _Feed extends ConsumerWidget {
     required this.role,
     required this.onOpen,
     required this.onOpenStory,
+    this.messageKind,
+    this.messageDay,
   });
+
+  /// A message filter in force (type and/or day): the feed shows only matching messages.
+  final SearchKind? messageKind;
+  final DateTime? messageDay;
 
   final List<Conversation> conversations;
 
@@ -220,7 +258,11 @@ class _Feed extends ConsumerWidget {
     // The same box searches message text across every chat (owner decision
     // 2026-10-20) once there is a term worth sending.
     final term = query.trim();
-    final searchMessages = isSearchable(term, min: searchAcrossMin) && ref.watch(messageSearchRepositoryProvider).isAvailable;
+    final filtered = messageKind != null || messageDay != null;
+    final searchMessages =
+        (filtered || isSearchable(term, min: searchAcrossMin)) && ref.watch(messageSearchRepositoryProvider).isAvailable;
+    // With a message filter the chat rows step aside: the list is the matching messages.
+    final conversations = filtered && searchMessages ? const <Conversation>[] : this.conversations;
 
     return RefreshIndicator(
       // Both, together. The rail has no refresh control of its own precisely because this
@@ -246,7 +288,9 @@ class _Feed extends ConsumerWidget {
               onOpenStory: (story) => onOpenStory(story.id),
             ),
           ),
-          if (conversations.isEmpty && searchMessages)
+          if (filtered && searchMessages)
+            const SliverToBoxAdapter(child: SizedBox.shrink())
+          else if (conversations.isEmpty && searchMessages)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: Spacing.spacing6),
@@ -283,19 +327,24 @@ class _Feed extends ConsumerWidget {
               separatorBuilder: (context, index) => const _RowSeparator(),
               itemBuilder: (context, index) {
                 final conversation = conversations[index];
-                return ConversationTile(
-                  conversation: conversation,
-                  now: now,
-                  draft: drafts[conversation.id]?.text,
-                  onTap: () => onOpen(conversation.id),
-                  onLongPress: () =>
-                      _showActions(context, ref, conversation),
+                // Only THIS row rebuilds when someone starts or stops typing / recording in this chat.
+                return Consumer(
+                  builder: (context, ref, _) => ConversationTile(
+                    conversation: conversation,
+                    now: now,
+                    draft: drafts[conversation.id]?.text,
+                    activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
+                    onTap: () => onOpen(conversation.id),
+                    onLongPress: () => _showActions(context, ref, conversation),
+                  ),
                 );
               },
             ),
           if (searchMessages)
             _MessageHits(
               query: term,
+              kind: messageKind,
+              day: messageDay,
               conversations: all,
               now: now,
               onOpen: onOpenMessage,
@@ -317,9 +366,13 @@ class _MessageHits extends ConsumerWidget {
     required this.conversations,
     required this.now,
     required this.onOpen,
+    this.kind,
+    this.day,
   });
 
   final String query;
+  final SearchKind? kind;
+  final DateTime? day;
   final List<Conversation> conversations;
   final DateTime now;
   final void Function(String conversationId, String messageId) onOpen;
@@ -329,7 +382,7 @@ class _MessageHits extends ConsumerWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final tokens = JawwidTokens.of(context);
-    final hits = ref.watch(messageSearchAllProvider(query));
+    final hits = ref.watch(messageSearchAllProvider((query: query, kind: kind, day: day)));
     final byId = {for (final c in conversations) c.id: c};
 
     final header = Padding(
@@ -387,7 +440,9 @@ class _MessageHits extends ConsumerWidget {
                   ],
                 ),
                 subtitle: ContentText(
-                  snippetAround(hit.message.body, query),
+                  hit.message.body.trim().isEmpty
+                      ? _kindLabel(l10n, hit.message.kind)
+                      : snippetAround(hit.message.body, query),
                   highlight: query,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -558,6 +613,23 @@ Future<void> _run(
   }
 }
 
+/// "جروب جديد": shown only to staff, and only while the `staff_groups` flag is on for them.
+class _NewStaffGroupButton extends ConsumerWidget {
+  const _NewStaffGroupButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canCreateStaffGroupProvider)) return const SizedBox.shrink();
+    final l10n = L10n.of(context);
+    return IconButton(
+      key: const ValueKey('new-staff-group'),
+      tooltip: l10n.staffGroupNew,
+      icon: const Icon(Icons.group_add_outlined),
+      onPressed: () => context.push(Routes.newStaffGroup),
+    );
+  }
+}
+
 /// The archived toggle.
 ///
 /// The only header action there is, because it is the only one backed by something real.
@@ -688,3 +760,10 @@ class _ErrorState extends ConsumerWidget {
     );
   }
 }
+
+String _kindLabel(L10n l10n, MessageKind kind) => switch (kind) {
+      MessageKind.image || MessageKind.video => l10n.searchFilterMedia,
+      MessageKind.voice => l10n.searchFilterVoice,
+      MessageKind.file => l10n.searchFilterFiles,
+      _ => '',
+    };

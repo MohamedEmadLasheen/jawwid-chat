@@ -112,7 +112,6 @@ export function RewardsSection({
         </QueryBoundary>
       )}
       </section>
-      {canViewAmounts && <DeductionDefaults />}
       {recording && <RewardDialog withAmount={canViewAmounts && !requireAbout} requireAbout={requireAbout} onClose={() => setRecording(false)} />}
     </>
   )
@@ -207,8 +206,8 @@ function RewardDialog({ withAmount, requireAbout, onClose }: { withAmount: boole
   )
 }
 
-/** The super admin's default deduction amounts, per currency (PD-26). */
-function DeductionDefaults() {
+/** The super admin's default deduction amounts, per currency (PD-26). Shown on the Teacher pay page (Accounts); same route, same permission. */
+export function DeductionDefaults() {
   const tx = useCopy()
   const { locale } = useI18n()
   const defaults = useDeductionDefaults(true)
@@ -222,7 +221,8 @@ function DeductionDefaults() {
   }
   const [draft, setDraft] = useState<Record<string, string>>({})
   const currencies = [...new Set([...(defaults.data?.currencies ?? []), ...(/^[A-Z]{3}$/.test(extra) ? [extra] : [])])]
-  if (defaults.error) return null
+  // Nothing until the server has answered: a refusal (anyone but the finance tier) leaves no section, not a flash of one.
+  if (defaults.error || !defaults.data) return null
   const current = (kind: 'deduction_1' | 'deduction_2', currency: string) =>
     defaults.data?.defaults.find((d) => d.kind === kind && d.currency === currency) ?? null
 

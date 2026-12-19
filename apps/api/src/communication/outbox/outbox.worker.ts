@@ -11,6 +11,7 @@ import { displayedAsPrimary } from '../conversations/display-identity';
 import { statusUpdatesByAuthor } from '../messages/receipt-status';
 import { mentionRuleFor } from '../mentions/mention-policy';
 import { NotificationPipeline } from '../notifications/notification-pipeline.service';
+import { LessonNotices } from '../notifications/lesson-notices.service';
 import { messageAudience } from './message-audience';
 import { blockersOf, hasBlocked, hideableByBlock } from '../../platform/blocks';
 import { ActorKind, CallOutcome, CallType, StoryState, Visibility } from '../contracts/vocab';
@@ -42,6 +43,8 @@ export class OutboxWorker {
     // PD-34. Optional so a suite that builds a worker by hand (the call and
     // revocation suites) gets exactly the delivery it always had.
     @Optional() private readonly pipeline?: NotificationPipeline,
+    // PD-72 phase 5: a lesson cancelled by staff, or marked absent, tells the family. Optional for the same reason.
+    @Optional() private readonly lessonNotices?: LessonNotices,
   ) {}
 
   /** PD-46: who besides the teacher hears of a lesson change (CalendarModule registers it at start). */
@@ -352,6 +355,12 @@ export class OutboxWorker {
 
       // PD-34: a person's own Notification Center and read state, to their own
       // actor room and nobody else's -- never the conversation room.
+      // PD-72 phase 5: a lesson cancelled by staff or marked absent tells its family (and the teacher). Nothing else here.
+      case CommEvent.LESSON_CLOSED: {
+        await this.lessonNotices?.onLessonClosed(payload as unknown as { lessonId: string; outcome: string; correction?: boolean });
+        return;
+      }
+
       case CommEvent.LESSON_CHANGED: {
         // PD-46 §3.3: a signal to the teacher, the staff whose scope covers the
         // lesson (decided now), and the family's conversations -- each socket
@@ -634,6 +643,7 @@ export class OutboxWorker {
             initiatorName: primary.displayName,
             initiatorRole: primary.kind === 'staff' ? (primary.staffRole ?? null) : null,
             initiatorOfficialAcademy: primary.kind === 'staff' && primary.officialAcademy === true,
+            initiatorVerified: primary.verifiedOrganization === true,
           }
         : { ...payload, actorId: primary.actorId };
     const rest = participantIds.filter((id) => !family.has(id));

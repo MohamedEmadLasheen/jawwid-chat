@@ -82,38 +82,25 @@ async function viaMenu(dialog: HTMLElement, name: string) {
 }
 
 describe('the supervisor\'s Student excuse card', () => {
-  it('after the start: a category and the note are required and sent to late-excuse; before the start: the category only', async () => {
-    on('POST', /\/lessons\/l-2\/late-excuse$/, () => json(record({ id: 'l-2', outcome: 'student_apology', apologyTiming: 'after_start' })))
+  it('only the excuse before the lesson exists (2026-12-17): no after-start option, the category only, sent to apology', async () => {
     on('POST', /\/lessons\/l-1\/apology$/, () => json(record({ id: 'l-1', outcome: 'student_apology', apologyTiming: 'before_start' })))
+    // A lesson that has started offers no excuse card at all: only a lesson with the `apology` ticket is a choice.
     const tickets = [ticket('apology', 'l-1', 'Child Alpha', '2026-10-22T15:00:00Z'), ticket('late_excuse', 'l-2', 'Child Beta')]
-    const { unmount } = renderWithProviders(<LessonCardDialog conversationId="c-1" kind="student_excuse" tickets={tickets} onClose={() => {}} />, { staff })
-    const dialog = await screen.findByRole('dialog', { name: 'Student excuse' })
-    await chooseOption(userEvent, within(dialog).getByLabelText('Lesson'), 'l-2')
-    expect(within(dialog).getByRole('radio', { name: /Excuse before the lesson starts/ })).toBeDisabled()
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Excuse after the lesson started/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
-    // PD-50: the category (which the family reads) and the note (which it does not) are both required.
-    expect(within(dialog).getAllByText('Required')).toHaveLength(2)
-    expect(sent('POST', /late-excuse$/)).toEqual([])
-    expect(within(dialog).getByRole('radiogroup', { name: 'Reason (the family sees this)' })).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'An emergency' }))
-    await userEvent.type(within(dialog).getByLabelText('Note (staff and the teacher only)'), 'family emergency')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(sent('POST', /\/lessons\/l-2\/late-excuse$/)).toEqual([{ reason: 'family emergency', reasonCategory: 'emergency' }]))
-    unmount()
-
     renderWithProviders(<LessonCardDialog conversationId="c-1" kind="student_excuse" tickets={tickets} onClose={() => {}} />, { staff })
-    const again = await screen.findByRole('dialog', { name: 'Student excuse' })
-    await chooseOption(userEvent, within(again).getByLabelText('Lesson'), 'l-1')
-    await userEvent.click(within(again).getByRole('radio', { name: /Excuse before the lesson starts/ }))
-    expect(within(again).queryByLabelText('Note (staff and the teacher only)')).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Student excuse' })
+    // Even a stale `late_excuse` ticket from an older server is not a lesson to choose.
+    expect(within(dialog).queryByText(/Child Beta/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: /after the lesson started/ })).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/after the lesson started/i)).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Note (staff and the teacher only)')).not.toBeInTheDocument()
     // Before the start the note is optional (staff and the teacher read it, never the family).
-    expect(within(again).getByLabelText('Note (staff and the teacher only, optional)')).toBeInTheDocument()
-    await userEvent.click(within(again).getByRole('button', { name: 'Send' }))
+    expect(within(dialog).getByLabelText('Note (staff and the teacher only, optional)')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
     expect(sent('POST', /\/lessons\/l-1\/apology$/)).toEqual([])
-    await userEvent.click(within(again).getByRole('radio', { name: 'Travel' }))
-    await userEvent.click(within(again).getByRole('button', { name: 'Send' }))
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Travel' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(sent('POST', /\/lessons\/l-1\/apology$/)).toEqual([{ reasonCategory: 'travel' }]))
+    expect(sent('POST', /late-excuse$/)).toEqual([])
   })
 
   it('before the start: an optional note, when typed, is sent with the category', async () => {
@@ -122,7 +109,6 @@ describe('the supervisor\'s Student excuse card', () => {
     renderWithProviders(<LessonCardDialog conversationId="c-1" kind="student_excuse" tickets={tickets} onClose={() => {}} />, { staff })
     const dialog = await screen.findByRole('dialog', { name: 'Student excuse' })
     await chooseOption(userEvent, within(dialog).getByLabelText('Lesson'), 'l-1')
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Excuse before the lesson starts/ }))
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Exams' }))
     await userEvent.type(within(dialog).getByLabelText('Note (staff and the teacher only, optional)'), 'school exams')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
@@ -160,6 +146,24 @@ describe('Reschedule a make-up class', () => {
     // PD-22: 17:30 on the academy's clock (Cairo, still UTC+3 on 25 October), whatever the
     // browser's zone -- not the browser's 17:30.
     expect(sent('POST', /\/lessons\/l-3\/makeup$/)[0]!.startsAt).toBe('2026-10-25T14:30:00.000Z')
+  })
+})
+
+describe('a make-up over the teacher\'s other lesson (2026-12-17)', () => {
+  it('is saved, and the dialog says "المعلم عنده حصة في نفس الوقت" instead of refusing', async () => {
+    on('GET', /\/lessons\/l-3\/makeup-slots$/, () => json({ lessonId: 'l-3', durationMinutes: 30, timezone: 'Africa/Cairo', slots: [] }))
+    on('POST', /\/lessons\/l-3\/makeup$/, () => json({ ...record({ id: 'l-30', kind: 'makeup', outcome: null }), teacherBusy: true, teacherBusyNote: 'المعلم عنده حصة في نفس الوقت' }))
+    const onClose = vi.fn()
+    renderWithProviders(<LessonCardDialog conversationId="c-1" kind="makeup" tickets={[ticket('book_makeup', 'l-3')]} onClose={onClose} />, { staff })
+    const dialog = await screen.findByRole('dialog', { name: 'Reschedule a make-up class' })
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2026-10-25')
+    await userEvent.type(within(dialog).getByLabelText('Time (Cairo time)'), '17:30')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    expect(await within(dialog).findByText('المعلم عنده حصة في نفس الوقت')).toBeInTheDocument()
+    expect(sent('POST', /\/lessons\/l-3\/makeup$/)).toHaveLength(1)
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(onClose).toHaveBeenCalled()
   })
 })
 
@@ -215,23 +219,23 @@ describe('the lesson record', () => {
     expect(sent('POST', /report\/edit$/)[0]).toMatchObject({ lessonNumber: 7, coveredTopics: ['revision', 'tajweed'], rating: 5, note: 'tired' })
   })
 
-  it('correcting to a student excuse needs its timing and a reason', async () => {
+  it('correcting to a student excuse needs a reason; there is no timing to choose, it is the excuse before the lesson', async () => {
     on('GET', /\/lessons\/l-9$/, () => json(record({ outcome: 'student_no_show', report: null })))
-    on('POST', /\/lessons\/l-9\/correction$/, () => json(record({ outcome: 'student_apology', apologyTiming: 'after_start' })))
+    on('POST', /\/lessons\/l-9\/correction$/, () => json(record({ outcome: 'student_apology', apologyTiming: 'before_start' })))
     renderWithProviders(<LessonRecordDialog lessonId="l-9" conversationId="c-1" onClose={() => {}} />, { staff })
     const view = await screen.findByRole('dialog', { name: /Lesson record — Child Alpha/ })
     expect(within(view).queryByRole('button', { name: 'Delete report' })).not.toBeInTheDocument()
     await userEvent.click(within(view).getByRole('button', { name: 'Correct outcome' }))
     const form = await screen.findByRole('dialog', { name: /Correct outcome/ })
     await chooseOption(userEvent, within(form).getByLabelText('Correct to'), 'student_apology')
-    await userEvent.type(within(form).getByLabelText('Reason (staff only)'), 'parent called the supervisor')
+    expect(within(form).queryByLabelText('When was the student excused?')).not.toBeInTheDocument()
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(sent('POST', /correction$/)).toEqual([])
-    await chooseOption(userEvent, within(form).getByLabelText('When was the student excused?'), 'after_start')
+    await userEvent.type(within(form).getByLabelText('Reason (staff only)'), 'parent called the supervisor')
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(sent('POST', /\/lessons\/l-9\/correction$/)).toEqual([
-        { outcome: 'student_apology', reason: 'parent called the supervisor', apologyTiming: 'after_start' },
+        { outcome: 'student_apology', reason: 'parent called the supervisor', apologyTiming: 'before_start' },
       ]),
     )
   })

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { foldedIds } from '../../search/search-query';
 import { Prisma } from '@prisma/client';
 import { MediaUrlSigner } from '../../platform/media-url';
 import { PrismaService } from '../../platform/prisma.service';
@@ -30,6 +31,7 @@ import {
   CHILDREN_FOUR_OR_MORE,
   StoryAudienceResolver,
   type AudienceClause,
+  type StoryAudienceFacts,
   type ResolvedRecipient,
 } from './story-audience.resolver';
 
@@ -160,19 +162,7 @@ export interface StoryAudienceEstimate {
   excludedByReplyScope: number;
 }
 
-/** The shape of the organization's families, for the targeting controls. Counts only. */
-export interface StoryAudienceFacts {
-  families: number;
-  contacts: number;
-  teachers: number;
-  countries: Array<{ code: string; families: number }>;
-  plans: Array<{ months: number; families: number }>;
-  /** Bucket 4 means four or more. */
-  children: Array<{ bucket: number; families: number }>;
-  unknownCountry: number;
-  unknownPlan: number;
-  noChildren: number;
-}
+export type { StoryAudienceFacts };
 
 export interface FamilyAudienceRow {
   id: string;
@@ -230,6 +220,14 @@ export interface StoryAnalytics {
  * media retention; if it never ran, no story would outlive its expiry by a
  * single request. That is the difference between expiration and cleanup.
  */
+/**
+ * Set only by server code, never from a request body: the certificate flow publishes a Story whose audience its CATEGORY
+ * fixes (for example all teachers), whoever the requester is (see StoryAudienceResolver `certificateStory`).
+ */
+export interface TrustedStoryCaller {
+  certificate?: boolean;
+}
+
 @Injectable()
 export class StoryService {
   constructor(
@@ -332,7 +330,7 @@ export class StoryService {
    * would mean a story drafted on Monday and published on Thursday goes to
    * Monday's families.
    */
-  async create(actorId: string, input: CreateStoryInput): Promise<StoryAdminItem> {
+  async create(actorId: string, input: CreateStoryInput, trusted: TrustedStoryCaller = {}): Promise<StoryAdminItem> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
 
@@ -397,7 +395,7 @@ export class StoryService {
 
     // Resolved here purely to VALIDATE the clauses against the author's scope.
     // The result is discarded; publish() resolves again for real.
-    await this.audience.resolve(actor, input.audiences);
+    await this.audience.resolve(actor, input.audiences, trusted.certificate ? { certificateStory: true } : {});
 
     // The media key is a NAME, not a capability (design R7): only a `stories/`
     // key Stories itself issued to this publisher, not yet used by a story.
@@ -501,7 +499,7 @@ export class StoryService {
    * A story published now has NO expiry (owner rule, 2026-10-17): it is
    * readable until a publisher deletes it.
    */
-  async publish(storyId: string, actorId: string): Promise<StoryAdminItem> {
+  async publish(storyId: string, actorId: string, trusted: TrustedStoryCaller = {}): Promise<StoryAdminItem> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
 
@@ -535,6 +533,7 @@ export class StoryService {
     const resolved = await this.audience.resolve(
       actor,
       story.audiences.map((a) => ({ kind: a.kind, refId: a.refId, filter: a.filter })),
+      trusted.certificate ? { certificateStory: true } : {},
     );
     const { kept: recipients } = await this.applyReplyScope(actor, resolved.recipients, story.ctaKind);
     if (recipients.length === 0) {
@@ -725,6 +724,7 @@ export class StoryService {
           ? { not: StoryState.DELETED }
           : { in: [StoryState.PUBLISHED, StoryState.EXPIRED] },
         ...this.orgScope(actor),
+        ...(await this.authoredOnly(actor)),
       },
       orderBy: { createdAt: 'desc' },
       take: 200,
@@ -852,7 +852,7 @@ export class StoryService {
     // Scoped lookup first: a publisher in another academy gets "not found"
     // rather than an empty list, which would confirm the id exists.
     const story = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(await this.authoredOnly(actor)) },
       select: { id: true },
     });
     if (!story) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -907,7 +907,7 @@ export class StoryService {
     const tz = validTimeZone(timeZone);
 
     const story = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(await this.authoredOnly(actor)) },
       select: { id: true, state: true, publishedAt: true, ctaKind: true },
     });
     if (!story) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -1029,48 +1029,12 @@ export class StoryService {
   async audienceFacts(actorId: string): Promise<StoryAudienceFacts> {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
-    const org = actor.organizationId!;
-
-    const [families, contacts, teachers] = await Promise.all([
-      this.prisma.family.findMany({
-        where: { organizationId: org },
-        select: { countryCode: true, subscriptionPlanMonths: true, _count: { select: { learners: true } } },
-      }),
-      this.prisma.contact.count({ where: { organizationId: org, isActive: true, canMessage: true } }),
-      this.prisma.teacher.count({ where: { organizationId: org, isActive: true, leftAt: null } }),
-    ]);
-
-    const countries = new Map<string, number>();
-    const plans = new Map<number, number>();
-    const children = new Map<number, number>();
-    let unknownCountry = 0;
-    let unknownPlan = 0;
-    let noChildren = 0;
-    for (const f of families) {
-      if (f.countryCode) countries.set(f.countryCode, (countries.get(f.countryCode) ?? 0) + 1);
-      else unknownCountry += 1;
-      if (f.subscriptionPlanMonths) plans.set(f.subscriptionPlanMonths, (plans.get(f.subscriptionPlanMonths) ?? 0) + 1);
-      else unknownPlan += 1;
-      const n = f._count.learners;
-      if (n === 0) noChildren += 1;
-      else {
-        const bucket = Math.min(n, CHILDREN_FOUR_OR_MORE);
-        children.set(bucket, (children.get(bucket) ?? 0) + 1);
-      }
-    }
-    return {
-      families: families.length,
-      contacts,
-      teachers,
-      countries: [...countries.entries()]
-        .map(([code, n]) => ({ code, families: n }))
-        .sort((a, b) => b.families - a.families || a.code.localeCompare(b.code)),
-      plans: SUBSCRIPTION_PLAN_MONTHS.map((months) => ({ months, families: plans.get(months) ?? 0 })),
-      children: [1, 2, 3, CHILDREN_FOUR_OR_MORE].map((bucket) => ({ bucket, families: children.get(bucket) ?? 0 })),
-      unknownCountry,
-      unknownPlan,
-      noChildren,
-    };
+    // A supervisor sees the shape of HER families only (the same clamp the resolver applies to her audience).
+    const reach = await this.audience.reachOf(actor);
+    if (reach === 'teachers') return this.audience.facts(actor.organizationId!, undefined, 'teachers');
+    if (reach === 'operations') return this.audience.facts(actor.organizationId!, undefined, 'families');
+    const mine = reach === 'supervisor' ? await this.audience.supervisorScopeOf(actor, true) : null;
+    return this.audience.facts(actor.organizationId!, mine ? [...mine] : undefined);
   }
 
   /**
@@ -1088,7 +1052,8 @@ export class StoryService {
     const rows = await this.prisma.family.findMany({
       where: {
         organizationId: actor.organizationId!,
-        ...(search ? { displayName: { contains: search, mode: 'insensitive' as const } } : {}),
+        purgedAt: null,
+        ...(search ? { id: { in: await foldedIds(this.prisma, 'family', actor.organizationId!, search) } } : {}),
         ...(params.missing ? { OR: [{ countryCode: null }, { subscriptionPlanMonths: null }] } : {}),
       },
       orderBy: { displayName: 'asc' },
@@ -1425,9 +1390,18 @@ export class StoryService {
     return { objectKey: story.mediaObjectKey };
   }
 
-  private async adminItem(storyId: string, actor: Actor): Promise<StoryAdminItem> {
+  /**
+   * A SUPERVISOR (non-super-admin with learners in chat.learner_supervision) reads only the stories she authored:
+   * list, one, analytics, viewers. Others (404, never 403). Super admin and every non-supervisor: unchanged.
+   */
+  private async authoredOnly(actor: Actor): Promise<{ createdBy?: string }> {
+    const mine = await this.audience.supervisorScopeOf(actor);
+    return mine ? { createdBy: actor.actorId } : {};
+  }
+
+  private async adminItem(storyId: string, actor: Actor, authoredOnly = false): Promise<StoryAdminItem> {
     const s = await this.prisma.story.findFirst({
-      where: { id: storyId, ...this.orgScope(actor) },
+      where: { id: storyId, ...this.orgScope(actor), ...(authoredOnly ? await this.authoredOnly(actor) : {}) },
       include: ADMIN_INCLUDE,
     });
     if (!s) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
@@ -1440,7 +1414,7 @@ export class StoryService {
     const actor = await this.requireActor(actorId);
     this.requirePublisher(actor);
     if (!isUuid(storyId)) throw new CommError(CommErrorCode.STORY_NOT_FOUND, 'story not found', 404);
-    return this.adminItem(storyId, actor);
+    return this.adminItem(storyId, actor, true);
   }
 
   private async toAdminItem(

@@ -74,6 +74,8 @@ abstract final class WireMappers {
         Wire.conversationTrialGroup => ConversationKind.studentGroup,
         // PD-35 B6: a department room is a staff GROUP too, titled by the server.
         Wire.conversationDepartmentRoom => ConversationKind.studentGroup,
+        // A staff group is a staff-only GROUP too (several members, no learner); `Conversation.isStaffGroup` tells it apart.
+        Wire.conversationStaffGroup => ConversationKind.studentGroup,
         Wire.conversationDirect => _directKind(members),
         // An unknown type is not a direct conversation this client understands.
         // adminDirect remains the pre-PD-6 default for backward compatibility;
@@ -306,6 +308,7 @@ abstract final class WireMappers {
       kind: kind,
       // WhatsApp-style: a 1:1 shows the other person's photo, a group about a
       // child shows the child's. Signed links, straight from the server.
+      counterpartVerified: kind.isDirect && _counterpartVerified(json['members'], viewerActorId),
       avatarUrl: kind.isDirect
           ? _counterpartAvatar(json['members'], viewerActorId)
           // The group's picture: its one child's photo -- family groups too,
@@ -351,11 +354,15 @@ abstract final class WireMappers {
       memberCount: (json['memberCount'] as num?)?.toInt(),
       isTeacherSupervision: json['type'] == Wire.conversationTeacherSupervision,
       isTrialGroup: json['type'] == Wire.conversationTrialGroup,
+      isStaffGroup: json['type'] == Wire.conversationStaffGroup,
       // Sales sees every teacher's trial group; the server's title (the teacher's name)
       // is what tells them apart, so it is not replaced by "Trial lessons".
       namedByServer: viewerRole == UserRole.sales,
       paymentLock: paymentLock(json['paymentLock']),
       packageClosure: packageClosure(json['packageClosure']),
+      mayChangePhoto: json['viewerMayChangePhoto'] == true,
+      hasOwnPhoto: json['hasOwnPhoto'] == true,
+      lessonLink: lessonLink(json['lessonLink']),
     );
   }
 
@@ -422,6 +429,16 @@ abstract final class WireMappers {
     final cover = _nonEmpty(raw['coverName']);
     if (supervisor == null || cover == null) return null;
     return ConversationCover(supervisorName: supervisor, coverName: cover);
+  }
+
+  /// Whether the one other member of a 1:1 is flagged `verified` by the server.
+  static bool _counterpartVerified(Object? members, String viewerActorId) {
+    if (members is! List) return false;
+    final others = [
+      for (final m in members)
+        if (m is Map && m['actorId'] != viewerActorId) m,
+    ];
+    return others.length == 1 && others.single['verified'] == true;
   }
 
   /// The one other member's photo in a 1:1; null when there is not exactly one.
@@ -502,6 +519,7 @@ abstract final class WireMappers {
       authorId: authorId,
       authorName: _nonEmpty(json['authorDisplayName']) ?? '',
       authorAvatarUrl: _nonEmpty(json['authorAvatarUrl']),
+      authorVerified: json['authorVerified'] == true,
       authorRole: authorRole(json['authorKind'] as String?),
       kind: messageKind(json['type'] as String?),
       body: (json['body'] as String?) ?? '',
@@ -539,6 +557,43 @@ abstract final class WireMappers {
       isDeleted: json['deletedAt'] != null || json['deletedForAll'] == true,
       // PD-57: only a literal true hides; an absent field (an older server) never does.
       isHiddenByBlock: json['hiddenByBlock'] == true,
+      shield: shield(json['shield']),
+    );
+  }
+
+  /// PD-80: `MessageDto.shield`. Anything unreadable is null, which is today's behaviour.
+  static MessageShield? shield(Object? raw) {
+    if (raw is! Map) return null;
+    final state = ShieldState.parse(raw['state']);
+    if (state == null) return null;
+    final notice = raw['notice'];
+    final holdId = raw['holdId'];
+    final spans = <ShieldSpan>[];
+    for (final s in (raw['spans'] is List ? raw['spans'] as List : const [])) {
+      if (s is! Map) continue;
+      final start = (s['start'] as num?)?.toInt();
+      final end = (s['end'] as num?)?.toInt();
+      if (start == null || end == null || start < 0 || end <= start) continue;
+      spans.add(ShieldSpan(kind: (s['kind'] as String?) ?? '', start: start, end: end));
+    }
+    return MessageShield(
+      state: state,
+      notice: notice is String ? notice.trim() : '',
+      holdId: holdId is String && holdId.isNotEmpty ? holdId : null,
+      spans: spans,
+    );
+  }
+
+  /// PD-80: `ConversationDto.lessonLink`. Null, absent or without a url reads as no link.
+  static LessonLink? lessonLink(Object? raw) {
+    if (raw is! Map) return null;
+    final url = raw['url'];
+    if (url is! String || url.trim().isEmpty) return null;
+    final label = raw['label'];
+    return LessonLink(
+      url: url.trim(),
+      label: label is String && label.trim().isNotEmpty ? label.trim() : url.trim(),
+      overridden: raw['overridden'] == true,
     );
   }
 
@@ -712,6 +767,8 @@ abstract final class WireMappers {
       // "you may" would offer actions the server then refuses.
       canOpenDirect: json['canOpenDirect'] == true,
       avatarUrl: _nonEmpty(json['avatarUrl']),
+      verified: json['verified'] == true,
+      isGroupAdmin: json['isGroupAdmin'] == true,
       away: memberAway(json['away']),
     );
   }

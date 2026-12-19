@@ -5,6 +5,13 @@ import { CommunicationModule } from './communication/communication.module';
 import { HealthModule } from './infra/health/health.module';
 import { AdminModule } from './admin/admin.module';
 import { StaffProfileModule } from './staff-profile/staff-profile.module';
+import { OccasionsModule } from './occasions/occasions.module';
+import { FinanceModule } from './finance/finance.module';
+import { MoneyInModule } from './money-in/money-in.module';
+import { MoneyOutModule } from './money-out/money-out.module';
+import { MonthResultModule } from './month-result/month-result.module';
+import { PayrollTabsModule } from './payroll-tabs/payroll-tabs.module';
+import { PayrollEngineModule } from './payroll-engine/payroll-engine.module';
 import { OrgStructureModule } from './org/org-structure.module';
 import { LessonModule } from './lessons/lesson.module';
 import { SalesPipelineModule } from './sales-pipeline/sales-pipeline.module';
@@ -16,8 +23,10 @@ import { LeaveModule } from './leave/leave.module';
 import { DisciplineModule } from './discipline/discipline.module';
 import { BillingModule } from './billing/billing.module';
 import { ParentRecordModule } from './parent-profile/parent-record.module';
+import { SearchModule } from './search/search.module';
 import { CoreBoundaryModule } from './core-boundary/core-boundary.module';
 import { ScheduledCallModule } from './scheduled-calls/scheduled-call.module';
+import { ScheduledMessageModule } from './scheduled-messages/scheduled-message.module';
 import { AccountAdminModule } from './account-admin/account-admin.module';
 import { AccountDeletionModule } from './account-deletion/account-deletion.module';
 import { StaffAccountsModule } from './staff-accounts/staff-accounts.module';
@@ -64,6 +73,13 @@ import { ModerationModule } from './moderation/moderation.module';
     HealthModule,
     AdminModule,
     StaffProfileModule,
+    OccasionsModule,
+    FinanceModule,
+    MoneyInModule,
+    MoneyOutModule,
+    MonthResultModule,
+    PayrollTabsModule,
+    PayrollEngineModule,
     OrgStructureModule,
     LessonModule,
     SalesPipelineModule,
@@ -75,8 +91,10 @@ import { ModerationModule } from './moderation/moderation.module';
     DisciplineModule,
     BillingModule,
     ParentRecordModule,
+    SearchModule,
     CoreBoundaryModule,
     ScheduledCallModule,
+    ScheduledMessageModule,
     AccountAdminModule,
     // PD-56: a parent or teacher deletes their own account (store compliance).
     AccountDeletionModule,

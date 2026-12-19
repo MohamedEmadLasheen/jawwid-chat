@@ -527,10 +527,10 @@ describe('5. their own family, and the Sales switch', () => {
     expect(updated).toBe(1);
   });
 
-  it('a covering backup reaches the family but does not own it (review P2)', async () => {
+  it('PD-83: a backup reaches the family and owns it for entry, exactly as the main supervisor (supersedes review P2)', async () => {
     await activateBackup(g.prisma, s.ownerId, s.otherAdminId);
     expect((await one<{ basis: string | null }>(`select chat.staff_reaches_family($1::uuid, $2::uuid) as basis`, s.otherAdminId, s.familyId)).basis).toBe('backup');
-    expect((await one<{ ok: boolean }>(`select chat.staff_owns_family($1::uuid, $2::uuid) as ok`, s.otherAdminId, s.familyId)).ok).toBe(false);
+    expect((await one<{ ok: boolean }>(`select chat.staff_owns_family($1::uuid, $2::uuid) as ok`, s.otherAdminId, s.familyId)).ok).toBe(true);
     expect((await one<{ ok: boolean }>(`select chat.staff_owns_family($1::uuid, $2::uuid) as ok`, s.ownerId, s.familyId)).ok).toBe(true);
   });
 });

@@ -248,6 +248,10 @@ class ScriptedAuth extends AuthController {
 /// `decodeCallEvent`, so a payload W7 could not handle fails here rather than in
 /// production.
 class SpySocket implements RealtimeSocket {
+  final sentToServer = <(String, Object?)>[];
+  @override
+  void emitToServer(String event, [Object? payload]) => sentToServer.add((event, payload));
+
   final _frames = StreamController<RealtimeFrame>.broadcast();
   final _states = StreamController<RealtimeSocketState>.broadcast();
 
@@ -309,6 +313,7 @@ abstract final class Frames {
     String initiatorName = 'Mr. Ahmed',
     String? initiatorRole,
     Object? officialAcademy,
+    Object? verified,
   }) =>
       {
         'callId': callId,
@@ -318,6 +323,7 @@ abstract final class Frames {
         'initiatorName': initiatorName,
         'initiatorRole': ?initiatorRole,
         'initiatorOfficialAcademy': ?officialAcademy,
+        'initiatorVerified': ?verified,
       };
 
   static Map<String, Object?> participant({

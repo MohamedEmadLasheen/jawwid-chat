@@ -264,7 +264,7 @@ describe('1a. review of #214', () => {
     await intake.suggestSupervisor(salesA, r.familyId, { supervisorId: s.ownerId });
   });
 
-  it('the sign-up code is shown only to whoever is responsible now', async () => {
+  it('the sign-up code is shown to its relayer and to Sales (the family\'s owner, the Sales manager), never to another salesperson', async () => {
     const withEmail = () => ({ parent: { name: 'parent_code', phone: phone(), email: email() } });
     const code6 = async (familyId: string) => {
       const contact = await g.prisma.contact.findFirstOrThrow({ where: { familyId } });
@@ -276,23 +276,27 @@ describe('1a. review of #214', () => {
       const e = await entry(viewer, familyId);
       return e?.parentSignup.state === 'code_waiting' ? (e.parentSignup as { code?: string | null }).code ?? null : 'no entry or no code';
     };
-    // Supervised by its entrant: the supervisor, the Operations manager, the super admin -- not its Sales owner.
+    // Supervised by its entrant: the supervisor, the Operations manager, the super admin -- and Sales follows the
+    // parent up: the family's Sales owner and the Sales manager see it too; another salesperson never.
     const ops = await intake.enter(s.ownerId, form(withEmail()));
     await intake.changeSalesOwner(salesManager, ops.familyId, { staffId: salesA, reason: 'renewals' });
     await code6(ops.familyId);
     expect(await shown(s.ownerId, ops.familyId)).toBe('246810');
     expect(await shown(s.managerId, ops.familyId)).toBe('246810');
     expect(await shown(superId, ops.familyId)).toBe('246810');
-    expect(await shown(salesA, ops.familyId)).toBeNull();
-    expect(await shown(salesManager, ops.familyId)).toBeNull();
-    // Waiting for its Operations supervisor: the Sales owner and the Sales manager relay it -- until it is placed.
+    expect(await shown(salesA, ops.familyId)).toBe('246810');
+    expect(await shown(salesManager, ops.familyId)).toBe('246810');
+    expect(await entry(salesB, ops.familyId)).toBeUndefined();
+    // Waiting for its Operations supervisor: the Sales owner and the Sales manager relay it -- and keep seeing it once it is placed.
     const sales = await intake.enter(salesA, form(withEmail()));
     await code6(sales.familyId);
     expect(await shown(salesA, sales.familyId)).toBe('246810');
     expect(await shown(salesManager, sales.familyId)).toBe('246810');
     expect(await shown(s.managerId, sales.familyId)).toBe('246810');
     await intake.assignOperationsSupervisor(s.managerId, sales.familyId, { supervisorId: s.otherAdminId });
-    expect(await shown(salesA, sales.familyId)).toBeNull();
+    expect(await shown(salesA, sales.familyId)).toBe('246810');
+    expect(await shown(salesManager, sales.familyId)).toBe('246810');
+    expect(await entry(salesB, sales.familyId)).toBeUndefined();
     expect(await shown(s.otherAdminId, sales.familyId)).toBe('246810');
   });
 
@@ -362,26 +366,82 @@ describe('2. New Students lists the families entered by hand', () => {
   });
 });
 
-describe('3. a child added to a family with a live group joins it', () => {
-  it('added by the group\'s supervisor: anchored, their teacher seated, one system line, audited', async () => {
+describe('3. a child added to a family with a live group: one group per teacher (2026-12-17)', () => {
+  const familyGroups = (familyId: string) =>
+    g.prisma.conversation.findMany({ where: { familyId, type: 'family_group', archivedAt: null }, orderBy: { createdAt: 'asc' } });
+  const live = (conversationId: string, kind: string) =>
+    g.prisma.conversationMember.findMany({ where: { conversationId, actorKind: kind, leftAt: null }, select: { actorId: true } }).then((r) => r.map((m) => m.actorId).sort());
+
+  it('a sibling with the SAME teacher joins that teacher\'s group: anchored, one system line, audited, no new group', async () => {
     const r = await intake.enter(s.ownerId, form());
-    const contactId = r.contactId!;
-    const group = await g.conversations.createFamilyGroup(s.ownerId, { learnerIds: r.learnerIds, contactIds: [contactId], teacherIds: [s.teacherId] });
+    const group = await g.conversations.createFamilyGroup(s.ownerId, { learnerIds: r.learnerIds, contactIds: [r.contactId!], teacherIds: [s.teacherId] });
     const before = await g.prisma.message.count({ where: { conversationId: group.id } });
+
+    const added = await intake.addChildren(s.ownerId, r.familyId, {
+      intakeId: randomUUID(), children: [{ name: 'child_same', teacherId: s.teacherId }],
+    });
+    expect(added.group).toBe('joined');
+    const child = added.learnerIds[0]!;
+    expect(await familyGroups(r.familyId)).toHaveLength(1);
+    expect(await g.prisma.conversationLearner.count({ where: { conversationId: group.id, learnerId: child } })).toBe(1);
+    const messages = await g.prisma.message.findMany({ where: { conversationId: group.id }, orderBy: { seq: 'asc' } });
+    expect(messages).toHaveLength(before + 1);
+    expect(JSON.parse(messages.at(-1)!.body!)).toEqual({ kind: 'group.learner_added', learner: 'child_same' });
+    expect(await g.prisma.auditLog.findFirstOrThrow({ where: { action: 'family_group.learners_added', entityId: group.id } }))
+      .toMatchObject({ actorId: s.ownerId, after: expect.objectContaining({ learnerIds: [child] }) });
+    expect((await g.prisma.studentEnrolment.findUniqueOrThrow({ where: { id: added.enrolmentId } })).groupConversationId).toBe(group.id);
+  });
+
+  it('a sibling with a DIFFERENT teacher gets a NEW group (parent + that teacher + the supervisor); the first group is untouched', async () => {
+    const r = await intake.enter(s.ownerId, form());
+    const first = await g.conversations.createFamilyGroup(s.ownerId, { learnerIds: r.learnerIds, contactIds: [r.contactId!], teacherIds: [s.teacherId] });
+    const firstMembers = await live(first.id, 'teacher');
+    const firstMessages = await g.prisma.message.count({ where: { conversationId: first.id } });
 
     const added = await intake.addChildren(s.ownerId, r.familyId, {
       intakeId: randomUUID(), children: [{ name: 'child_sib', teacherId: s.newTeacherId }],
     });
     expect(added.group).toBe('joined');
     const child = added.learnerIds[0]!;
-    expect(await g.prisma.conversationLearner.count({ where: { conversationId: group.id, learnerId: child } })).toBe(1);
-    expect(await g.prisma.conversationMember.count({ where: { conversationId: group.id, actorId: s.newTeacherId, leftAt: null } })).toBe(1);
-    const messages = await g.prisma.message.findMany({ where: { conversationId: group.id }, orderBy: { seq: 'asc' } });
-    expect(messages).toHaveLength(before + 1);
-    expect(JSON.parse(messages.at(-1)!.body!)).toEqual({ kind: 'group.learner_added', learner: 'child_sib' });
-    expect(await g.prisma.auditLog.findFirstOrThrow({ where: { action: 'family_group.learners_added', entityId: group.id } }))
-      .toMatchObject({ actorId: s.ownerId, after: expect.objectContaining({ learnerIds: [child], teacherIds: [s.newTeacherId] }) });
-    expect((await g.prisma.studentEnrolment.findUniqueOrThrow({ where: { id: added.enrolmentId } })).groupConversationId).toBe(group.id);
+    const groups = await familyGroups(r.familyId);
+    expect(groups).toHaveLength(2);
+    const second = groups.find((x) => x.id !== first.id)!;
+    // The usual name: "Teacher — Child".
+    expect(second.title).toBe('teacher_d — child_sib');
+    expect(await live(second.id, 'teacher')).toEqual([s.newTeacherId]);
+    expect(await live(second.id, 'contact')).toEqual([r.contactId!]);
+    expect(await live(second.id, 'staff')).toEqual([s.ownerId]);
+    expect(await g.prisma.conversationLearner.findMany({ where: { conversationId: second.id }, select: { learnerId: true } })).toEqual([{ learnerId: child }]);
+    // The first group never sees the new child or the new teacher.
+    expect(await live(first.id, 'teacher')).toEqual(firstMembers);
+    expect(await g.prisma.conversationLearner.count({ where: { conversationId: first.id, learnerId: child } })).toBe(0);
+    expect(await g.prisma.message.count({ where: { conversationId: first.id } })).toBe(firstMessages);
+    // The enrolment names the group its child is in.
+    expect((await g.prisma.studentEnrolment.findUniqueOrThrow({ where: { id: added.enrolmentId } })).groupConversationId).toBe(second.id);
+  });
+
+  it('a later sibling of that second teacher joins the second group, not a third', async () => {
+    const r = await intake.enter(s.ownerId, form());
+    await g.conversations.createFamilyGroup(s.ownerId, { learnerIds: r.learnerIds, contactIds: [r.contactId!], teacherIds: [s.teacherId] });
+    await intake.addChildren(s.ownerId, r.familyId, { intakeId: randomUUID(), children: [{ name: 'child_d1', teacherId: s.newTeacherId }] });
+    const [, second] = await familyGroups(r.familyId);
+    const again = await intake.addChildren(s.ownerId, r.familyId, { intakeId: randomUUID(), children: [{ name: 'child_d2', teacherId: s.newTeacherId }] });
+    expect(again.group).toBe('joined');
+    expect(await familyGroups(r.familyId)).toHaveLength(2);
+    expect(await g.prisma.conversationLearner.count({ where: { conversationId: second!.id, learnerId: again.learnerIds[0]! } })).toBe(1);
+  });
+
+  it('two children with two teachers added together: one new group for each new teacher', async () => {
+    const r = await intake.enter(s.ownerId, form());
+    await g.conversations.createFamilyGroup(s.ownerId, { learnerIds: r.learnerIds, contactIds: [r.contactId!], teacherIds: [s.teacherId] });
+    const added = await intake.addChildren(s.ownerId, r.familyId, {
+      intakeId: randomUUID(), children: [{ name: 'child_one', teacherId: s.newTeacherId }, { name: 'child_two', teacherId: s.teacherId }],
+    });
+    expect(added.group).toBe('joined');
+    const groups = await familyGroups(r.familyId);
+    expect(groups).toHaveLength(2); // child_two joined the first group (same teacher); child_one got the new one
+    const teachersPerGroup = await Promise.all(groups.map((x) => live(x.id, 'teacher')));
+    expect(teachersPerGroup.every((t) => t.length === 1)).toBe(true);
   });
 
   it('a child waiting for its supervisor joins when the Operations manager places it', async () => {

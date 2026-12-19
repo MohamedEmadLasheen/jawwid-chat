@@ -133,7 +133,9 @@ async function at(iso: string): Promise<string> {
   return l.id;
 }
 const outlook = (id: string) => app.get(LessonService).apologyOutlook(id);
-const apologise = (id: string, code = 'illness') => http(parentSubject, 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
+const apologise = async (id: string, code = 'illness') =>
+  // Owner, 2026-12-12: the apology is raised by supervision only; the parent has none to raise.
+  http(owner(), 'POST', `/lessons/${id}/apology`, { reasonCategory: code });
 const setAllowance = (n: number) => g.prisma.$executeRawUnsafe(`update chat.config set value = to_jsonb(${n}::int) where key = 'lessons.apology_allowance_per_month'`);
 const MAY = (day: number, hourUtc = 10) => `2027-05-${String(day).padStart(2, '0')}T${String(hourUtc).padStart(2, '0')}:00:00Z`;
 const JUNE = (day: number, hourUtc = 10) => `2027-06-${String(day).padStart(2, '0')}T${String(hourUtc).padStart(2, '0')}:00:00Z`;
@@ -178,27 +180,24 @@ describe('the outlook: what an apology filed now would be', () => {
   });
 });
 
-describe('the family\'s ticket carries the outlook before the apology is sent', () => {
-  it('an apology ticket for a coming lesson says used, allowance and whether it will count; a report ticket never does', async () => {
+describe('the outlook is supervision\'s, never the family\'s', () => {
+  it('the family is offered no apology ticket and reads no outlook; supervision reads it on the lesson, beside its position', async () => {
     const soon = await at(new Date(Date.now() + 26 * 60 * MIN).toISOString());
     const group = m.families.flatMap((f) => f.groups).find((x) => x.learnerIds.includes(learnerId))!;
     const conv = [{ id: group.conversationId }];
     const r = await http(parentSubject, 'GET', `/conversations/${conv[0]!.id}/lesson-tickets`);
     expect(r.status).toBe(200);
-    const apology = r.json.tickets.find((t: any) => t.lessonId === soon && t.ticket === 'apology');
-    expect(apology).toBeDefined();
-    expect(apology.apologyOutlook).toMatchObject({ allowance: 2, willCount: expect.any(Boolean) });
-    expect(apology.apologyOutlook.used).toBeLessThanOrEqual(2);
-    for (const t of r.json.tickets.filter((x: any) => x.ticket !== 'apology' && x.ticket !== 'late_apology')) expect(t.apologyOutlook).toBeUndefined();
-    // The same answer on the lesson itself (the schedule's own tap): the family sees it, staff see it beside their position.
+    expect(r.json.tickets.filter((t: any) => t.lessonId === soon)).toEqual([]);
+    for (const t of r.json.tickets) expect(t.apologyOutlook).toBeUndefined();
+    // On the lesson itself the family reads no outlook; supervision reads it.
     const one = await http(parentSubject, 'GET', `/lessons/${soon}`);
-    expect(one.json.apologyOutlook).toMatchObject({ allowance: 2 });
+    expect(one.json.apologyOutlook).toBeUndefined();
     expect(one.json.apologyAllowance).toBeUndefined();
-    // At an allowance of 0 the same ticket warns.
+    expect((await http(owner(), 'GET', `/lessons/${soon}`)).json.apologyOutlook).toMatchObject({ allowance: 2 });
+    // At an allowance of 0 supervision's outlook warns.
     try {
       await setAllowance(0);
-      const again = await http(parentSubject, 'GET', `/conversations/${conv[0]!.id}/lesson-tickets`);
-      expect(again.json.tickets.find((t: any) => t.lessonId === soon && t.ticket === 'apology').apologyOutlook).toMatchObject({ allowance: 0, willCount: true });
+      expect((await http(owner(), 'GET', `/lessons/${soon}`)).json.apologyOutlook).toMatchObject({ allowance: 0, willCount: true });
     } finally {
       await setAllowance(2);
     }

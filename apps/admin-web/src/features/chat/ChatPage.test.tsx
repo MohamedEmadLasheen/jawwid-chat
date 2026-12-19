@@ -132,7 +132,7 @@ function stubApi(state: {
         const found = state.info?.[decodeURIComponent(info[1]!)]
         return found ? json(found) : json({ error: { code: 'COMM.NOT_MESSAGE_AUTHOR', message: 'no' } }, 403)
       }
-      const m = path.match(/^\/conversations\/([^/]+)(\/messages(\/read)?)?$/)
+      const m = path.match(/^\/conversations\/([^/]+)(\/messages(\/read|\/delivered)?)?$/)
       if (m) {
         const id = decodeURIComponent(m[1]!)
         if (!m[2]) return json(state.conversations.find((c) => c.id === id) ?? {}, 200)
@@ -576,6 +576,58 @@ describe('Chat workspace: message, chat and group actions', () => {
     expect(screen.queryByText('Replying to Parent One')).not.toBeInTheDocument()
   })
 
+  it('unread: a "New messages (N)" bar sits above the first unread message, and the chat is not marked read until the bottom is reached', async () => {
+    const calls = stubActions({
+      conversations: [conv('c1', { unreadCount: 2 })],
+      messages: { c1: [msg('m1', 1), msg('m2', 2), msg('m3', 3)] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m3')
+    const bar = await screen.findByRole('separator', { name: 'New messages (2)' })
+    // Directly above the first unread one (m2), not above the read one.
+    expect(bar.nextElementSibling).toHaveTextContent('body m2')
+    expect(calls.some((c) => c.path.endsWith('/messages/read'))).toBe(false)
+  })
+
+  it('a chat with nothing unread has no bar', async () => {
+    stubActions({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1), msg('m2', 2)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m2')
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  })
+
+  it('a reply whose original was deleted says so, and tapping a live quote highlights the original', async () => {
+    stubActions({
+      conversations: [conv('c1')],
+      messages: {
+        c1: [
+          msg('m1', 1),
+          msg('m2', 2, { deletedForAll: true, body: null }),
+          msg('m3', 3, { replyToMessageId: 'm1', body: 'to the first' }),
+          msg('m4', 4, { replyToMessageId: 'm2', body: 'to the deleted' }),
+        ],
+      },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('to the deleted')
+    expect(screen.getByText('This message was deleted', { selector: '.cw-quote__text' })).toBeInTheDocument()
+
+    const quote = screen.getAllByRole('button').find((b) => b.classList.contains('cw-quote'))!
+    fireEvent.click(quote)
+    await waitFor(() => expect(document.querySelector('[data-msg-id="m1"]')?.classList.contains('cw-msg--flash')).toBe(true))
+  })
+
+  it('a quote whose original is nowhere in the history becomes "This message was deleted" when tapped', async () => {
+    stubActions({
+      conversations: [conv('c1')],
+      messages: { c1: [msg('m5', 5, { replyToMessageId: 'ghost', body: 'orphan reply' })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('orphan reply')
+    fireEvent.click(screen.getByText('An earlier message'))
+    expect(await screen.findByText('This message was deleted', { selector: '.cw-quote__text' })).toBeInTheDocument()
+  })
+
   it('reacts from the menu, and tapping your own reaction takes it back', async () => {
     const calls = stubActions({
       conversations: [conv('c1')],
@@ -824,6 +876,46 @@ describe('Who wrote it (WhatsApp layout)', () => {
     const row = screen.getByText('body m1').closest('li')!
     expect(row.querySelector('.cw-msg__avatar')).toBeNull()
     expect(within(row).queryByText('Teacher One')).not.toBeInTheDocument()
+  })
+
+  // DEC-26: the staff side says who really wrote a message sent under the supervisor's name.
+  const covered = (o: Record<string, unknown>) => ({ authorKind: 'staff', authorId: 'sup-1', authorDisplayName: 'Maryam', ...o })
+  it('DEC-26: a manager sees "Rehab, covering for Maryam" on the substitute\'s message and nothing on the primary\'s own', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [
+        msg('m1', 1, covered({ attribution: { sender: { id: 'sub-1', name: 'Rehab' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: false, underMyName: false } })),
+        msg('m2', 2, covered({ attribution: { sender: { id: 'sup-1', name: 'Maryam' }, shownAs: null, viaCover: false, mine: false, underMyName: false } })),
+      ] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Rehab, covering for Maryam')).toBeInTheDocument()
+    expect(within(screen.getByText('body m2').closest('li')!).queryByText(/covering for|Sent by/)).not.toBeInTheDocument()
+  })
+
+  it('DEC-26: the primary sees which messages were written under her name by her substitute', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [msg('m1', 1, covered({ attribution: { sender: { id: 'sub-1', name: 'Rehab' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: false, underMyName: true } }))] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('Sent by Rehab for you')).toBeInTheDocument()
+  })
+
+  it('DEC-26: the substitute sees her own covering messages as hers, and a parent-side message carries no covering word', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [
+        msg('m1', 1, covered({ authorId: 'sup-1', attribution: { sender: { id: ADMIN.id, name: 'Admin A' }, shownAs: { id: 'sup-1', name: 'Maryam' }, viaCover: true, mine: true, underMyName: false } })),
+        msg('m2', 2, { authorKind: 'contact', authorId: 'parent-1', authorDisplayName: 'Parent One' }),
+      ] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    expect(within(screen.getByText('body m1').closest('li')!).getByText('You, covering for Maryam')).toBeInTheDocument()
+    expect(within(screen.getByText('body m2').closest('li')!).queryByText(/covering/)).not.toBeInTheDocument()
   })
 
   it('DEC-25: someone only reading a private chat of two others still sees who spoke', async () => {
@@ -1825,13 +1917,21 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     await screen.findByText('body m1')
 
     act(() => fakeSocket.serverEmits('message.created', { conversationId: 'c1', messageId: 'm2', seq: '2' }))
-    expect(fakeSocket.emitted).toContainEqual({ event: 'message.delivered', payload: { conversationId: 'c1', upToSeq: '2' } })
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/conversations/c1/messages/delivered', body: { upToSeq: '2' } }))
 
     const reads = () => calls.filter((c) => c.method === 'GET' && c.path === '/conversations/c1/messages').length
     await waitFor(() => expect(reads()).toBeGreaterThan(1))
     const before = reads()
     act(() => fakeSocket.serverEmits('message.status', { conversationId: 'c1', items: [] }))
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
+  it('a message arriving in a chat that is NOT open is still acknowledged as delivered', async () => {
+    const calls = stubApi({ conversations: [conv('c1'), conv('c2')], messages: { c1: [msg('m1', 1)], c2: [msg('x1', 1, { conversationId: 'c2' })] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('message.created', { conversationId: 'c2', messageId: 'x2', seq: '5' }))
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/conversations/c2/messages/delivered', body: { upToSeq: '5' } }))
   })
 
   it('Message info lists who read it, who has it, and that nobody is still pending', async () => {
@@ -1858,7 +1958,7 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(within(dialog).getByText('Nobody')).toBeInTheDocument()
   })
 
-  it("someone else's typing shows in the header; the viewer's own and another chat's never do", async () => {
+  it("someone else's typing shows as a dots bubble in the thread; the viewer's own and another chat's never do", async () => {
     stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
     renderChat('/chat/c1')
     await screen.findByText('body m1')
@@ -1868,18 +1968,42 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(screen.queryByText(/is typing/)).not.toBeInTheDocument()
 
     act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
-    expect(await screen.findByText('Teacher Omar is typing…')).toBeInTheDocument()
+    const bubble = await screen.findByTestId('live-bubble')
+    expect(bubble).toHaveAttribute('data-activity', 'typing')
+    expect(within(bubble).getByRole('status', { name: 'Typing' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText(/is typing/)).not.toBeInTheDocument() // no sentence in the header
     act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
-    await waitFor(() => expect(screen.queryByText('Teacher Omar is typing…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument())
+  })
+
+  it('recording a voice note shows a mic bubble in the thread and the list row', async () => {
+    stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda', activity: 'recording' }))
+    const bubble = await screen.findByTestId('live-bubble')
+    expect(bubble).toHaveAttribute('data-activity', 'recording')
+    expect(within(bubble).getByText('Recording...')).toBeInTheDocument()
+    expect(await screen.findByText('Parent Huda is recording audio…')).toBeInTheDocument() // list row
+    act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda' }))
+    await waitFor(() => expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument())
+  })
+
+  it('typing shows in the list row of a chat that is not open', async () => {
+    stubApi({ conversations: [conv('c1'), conv('c2')], messages: { c1: [msg('m1', 1)] } })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c2', actorId: 't9', displayName: 'Teacher Sara' }))
+    expect(await screen.findByText('Teacher Sara is typing…')).toBeInTheDocument()
   })
 
   it('typing a message says so (throttled); an internal note never does -- the family would hear it', async () => {
     stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
     renderChat('/chat/c1')
-    const box = await screen.findByPlaceholderText('Write a message… (Enter to send)')
+    const box = await screen.findByPlaceholderText('Write a message…')
     const starts = () => fakeSocket.emitted.filter((e) => e.event === 'typing.start')
     fireEvent.change(box, { target: { value: 'hel' } })
-    expect(starts()).toEqual([{ event: 'typing.start', payload: { conversationId: 'c1' } }])
+    expect(starts()).toEqual([{ event: 'typing.start', payload: { conversationId: 'c1', activity: 'typing' } }])
     fireEvent.change(box, { target: { value: 'hello' } }) // inside the ping interval: no second start
     expect(starts()).toHaveLength(1)
 
@@ -1911,6 +2035,33 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(fetches.length).toBeGreaterThan(0)
     expect(fetches.every((u) => !u.includes(ADMIN.id))).toBe(true)
     expect(calls.some((c) => c.path === '/presence')).toBe(true)
+  })
+})
+
+describe('Chat basics: presence of a parent in a direct chat', () => {
+  beforeEach(() => fakeSocket.reset())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks for parents under contacts= and shows their last seen', async () => {
+    const direct = conv('d2', {
+      type: 'direct',
+      title: null,
+      familyId: null,
+      learnerId: null,
+      members: [
+        { actorId: ADMIN.id, actorKind: 'staff', memberRole: 'admin', isSilent: false, displayName: 'Me' },
+        { actorId: 'p1', actorKind: 'contact', memberRole: 'parent', isSilent: false, displayName: 'Parent One' },
+      ],
+    })
+    stubApi({
+      conversations: [direct],
+      messages: { d2: [msg('m1', 1, { conversationId: 'd2' })] },
+      presence: [{ actorId: 'p1', online: false, lastSeenAt: '2026-10-14T08:05:00.000Z' }],
+    })
+    renderChat('/chat/d2')
+    expect(await screen.findByText(/^Last seen /)).toBeInTheDocument()
+    const urls = (vi.mocked(fetch).mock.calls as Array<[string]>).map(([u]) => String(u)).filter((u) => u.includes('/presence'))
+    expect(urls.some((u) => u.includes('contacts=p1'))).toBe(true)
   })
 })
 
@@ -1962,5 +2113,97 @@ describe('A card far up the thread (owner report 2026-10-29)', () => {
     act(() => fakeSocket.serverEmits('message.updated', { conversationId: 'c1', messageId: 'm5', seq: '5' }))
     await waitFor(() => expect(screen.getByRole('group', { name: /Child Alpha has an excuse/ })).toHaveTextContent('Make-up lessonWed 4 Nov 18:30'))
     expect(gets).toContain('?before=6&limit=1')
+  })
+})
+
+describe('Search filters, date jump and the media screen', () => {
+  const json = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+  function stub(extra: (path: string, query: Record<string, string>) => Response | null) {
+    const calls: Array<{ path: string; query: Record<string, string> }> = []
+    const c1 = [msg('m1', 1, { body: 'hello there' }), msg('m2', 2, { body: 'the trip is on Thursday' })]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(String(input), 'http://localhost')
+        const path = url.pathname.replace(/^\/api\/v1/, '')
+        const query = Object.fromEntries(url.searchParams)
+        calls.push({ path, query })
+        if (path === '/me') return json(ADMIN)
+        if (path === '/conversations') return json({ conversations: [conv('c1', { title: 'Kid group' }), conv('c2', { title: 'Second group' })] })
+        if (path === '/conversations/c1') return json(conv('c1', { title: 'Kid group' }))
+        if (path.endsWith('/messages/pins')) return json({ pins: [] })
+        if (path.endsWith('/messages/read')) return json({ ok: true })
+        if (path === '/conversations/c1/messages') return json({ messages: c1.slice().reverse(), nextBefore: null })
+        const mine = extra(path, query)
+        if (mine) return mine
+        return json({ error: { code: 'NOT_FOUND', message: 'nope' } }, 404)
+      }),
+    )
+    return calls
+  }
+  beforeEach(() => fakeSocket.reset())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('a type chip searches that kind without any text, and the date button jumps to the first message of the day', async () => {
+    const photo = msg('p1', 3, { type: 'image', body: null, attachments: [{ id: 'a1', kind: 'image', mimeType: 'image/jpeg', url: 'https://x/p.jpg' }] })
+    const calls = stub((path, q) => {
+      if (path === '/conversations/c1/messages/search') return json({ hits: q.kind === 'media' ? [photo] : [], nextBefore: null })
+      if (path === '/conversations/c1/messages/first-from') return json({ message: { id: 'm1', seq: '1', createdAt: '2026-10-14T08:00:00.000Z' } })
+      return null
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('the trip is on Thursday')
+    fireEvent.click(screen.getByRole('button', { name: 'Chat options' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Search in chat' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Photos & videos' }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/conversations/c1/messages/search')?.query).toEqual({ kind: 'media' }))
+
+    fireEvent.change(screen.getByLabelText('Jump to date', { selector: 'input' }), { target: { value: '2026-10-14' } })
+    await waitFor(() => expect(calls.some((c) => c.path === '/conversations/c1/messages/first-from')).toBe(true))
+    const jump = calls.find((c) => c.path === '/conversations/c1/messages/first-from')!
+    // The start of that LOCAL day, as an instant.
+    expect(new Date(jump.query.since!).getTime()).toBe(new Date(2026, 9, 14).getTime())
+  })
+
+  it('the list filters search across chats by kind and by day, with no text', async () => {
+    const t1 = msg('t1', 1, { conversationId: 'c2', type: 'file', body: null, attachments: [{ id: 'f1', kind: 'file', mimeType: 'application/pdf', url: 'https://x/f.pdf', originalName: 'sheet.pdf' }] })
+    const calls = stub((path) => (path === '/me/search' ? json({ hits: [{ conversationId: 'c2', message: t1 }] }) : null))
+    renderChat('/chat')
+    await screen.findByText('Kid group')
+    fireEvent.click(screen.getByRole('button', { name: 'Filter search results' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
+    const section = await screen.findByRole('region', { name: 'Messages' })
+    expect(await within(section).findByText('File')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/me/search')?.query).toEqual({ kind: 'files' })
+    // The chat rows step aside: only matching messages are listed.
+    expect(screen.queryByText('Second group', { selector: '.cw-row__title *' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('On day'), { target: { value: '2026-10-14' } })
+    await waitFor(() => expect(calls.some((c) => c.path === '/me/search' && c.query.until)).toBe(true))
+    const withDay = calls.filter((c) => c.path === '/me/search').at(-1)!
+    expect(new Date(withDay.query.since!).getTime()).toBe(new Date(2026, 9, 14).getTime())
+    expect(new Date(withDay.query.until!).getTime()).toBe(new Date(2026, 9, 15).getTime())
+  })
+
+  it('the media screen opens from the chat info, lists a kind grouped by month, and shows a message in the chat', async () => {
+    const f = (id: string, createdAt: string, name: string) =>
+      msg(id, 5, { type: 'file', body: null, createdAt, attachments: [{ id: `a-${id}`, kind: 'file', mimeType: 'application/pdf', url: `https://x/${name}`, originalName: name, byteSize: 2048 }] })
+    const calls = stub((path, q) =>
+      path === '/conversations/c1/messages/search'
+        ? json({ hits: q.kind === 'files' ? [f('f1', '2026-12-03T10:00:00.000Z', 'worksheet.pdf'), f('f2', '2026-10-09T10:00:00.000Z', 'older.pdf')] : [], nextBefore: null })
+        : null,
+    )
+    renderChat('/chat/c1')
+    await screen.findByText('the trip is on Thursday')
+    fireEvent.click(screen.getByRole('button', { name: 'Group info' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Media, files and links' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Media, files and links' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Files' }))
+    expect(await within(dialog).findByText('worksheet.pdf')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('media-month-2026-12')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('media-month-2026-10')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/conversations/c1/messages/search').map((c) => c.query.kind)).toEqual(expect.arrayContaining(['media', 'files']))
   })
 })

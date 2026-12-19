@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { caseloadPrincipalIds } from '../platform/standing-backup';
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, type FamilyInstalment } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -42,7 +43,8 @@ type Responsible = (typeof RESPONSIBLE)[number];
 export const FAMILY_PAYMENT_METHODS = ['invoice', 'bank_transfer'] as const;
 export type FamilyPaymentMethod = (typeof FAMILY_PAYMENT_METHODS)[number];
 /** What staff may name when marking an instalment paid in one go (PD-17 route). */
-const INSTALMENT_PAYMENT_METHODS = ['invoice', 'bank_transfer', 'cash'] as const;
+// PD-75 phase 3: staff mark an instalment paid by invoice or bank transfer; cash is no longer offered (existing cash rows stay).
+const INSTALMENT_PAYMENT_METHODS = ['invoice', 'bank_transfer'] as const;
 const MAX_PLAN = 24;
 
 type FamilyRow = {
@@ -246,13 +248,9 @@ export class BillingService {
       if (!r.responsibleSupervisor && r.status !== 'paid') counts.unassigned += 1;
       if (r.beforeGoLive) counts.beforeGoLive += 1;
     }
-    // PD-33: "mine" is also the rows of every supervisor I cover for right now.
+    // PD-33/PD-83: "mine" is also the rows of every supervisor I stand in for (a backup does the main supervisor's job).
     const mine = new Set([actor.actorId]);
-    if (responsible === 'me') {
-      const covered = await this.prisma.$queryRaw<Array<{ primary_id: string }>>`
-        SELECT primary_id::text AS primary_id FROM chat.live_covers(now()) WHERE backup_id = ${actor.actorId}::uuid`;
-      for (const c of covered) mine.add(c.primary_id);
-    }
+    if (responsible === 'me') for (const id of await caseloadPrincipalIds(this.prisma, actor.actorId)) mine.add(id);
     const items = rows
       .filter((r) => !beforeGoLive || r.beforeGoLive)
       .filter((r) =>
@@ -480,7 +478,7 @@ export class BillingService {
 
   /**
    * PD-17's "this instalment is paid": { paidOn: YYYY-MM-DD (not after today),
-   * method?: invoice | bank_transfer | cash, reference? }. Since PD-27 it records
+   * method?: invoice | bank_transfer, reference? }. Since PD-27 it records
    * a payment for everything the instalment still owes (through the ledger, so
    * an invoice is issued); a part payment is POST /families/:id/payments.
    */
@@ -495,7 +493,7 @@ export class BillingService {
       method = (await this.prisma.familyBilling.findUnique({ where: { familyId: inv.familyId } }))?.paymentMethod ?? undefined;
     }
     if (!method || !(INSTALMENT_PAYMENT_METHODS as readonly string[]).includes(method)) {
-      throw invalid('method: invoice | bank_transfer | cash');
+      throw invalid('method: invoice | bank_transfer');
     }
     const reference = body.reference === undefined || body.reference === null || body.reference === ''
       ? null
@@ -907,6 +905,7 @@ export class BillingService {
         LEFT JOIN chat.contact pc ON pc.id = f.primary_contact_id AND pc.family_id = f.id
         LEFT JOIN chat.family_billing_supervision b ON b.family_id = f.id
        WHERE f.organization_id = ${org}::uuid
+         AND f.purged_at IS NULL
          AND ${familyInScopeSql(actor.actorId, access.scope, Prisma.sql`f.id`)}`;
   }
 

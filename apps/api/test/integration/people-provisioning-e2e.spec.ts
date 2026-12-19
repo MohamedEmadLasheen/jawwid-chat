@@ -281,8 +281,8 @@ describe('B. each manager adds a supervisor and a substitute for their own depar
     teachersSup = await addStaff(teachersMgr, { tier: 'admin', departmentId: dept.teachers }, 'teachers-supervisor');
     expect((await permsOf(salesMember)).permissions).toEqual(expect.arrayContaining(['new_students.manage', 'trials.manage', 'billing.record']));
     expect((await permsOf(teachersSup)).permissions).toEqual(expect.arrayContaining(['teachers.create', 'teacher_files.view']));
-    // A Sales member has no powers of another department.
-    expect((await permsOf(salesMember)).permissions).not.toContain('teachers.create');
+    // A Sales member has no powers of another department -- except, owner 2026-12-17, adding a teacher (no pay, no sign-in management).
+    expect((await permsOf(salesMember)).permissions).not.toContain('teachers.offboard');
   });
 
   it('a manager adds specialists too, and the staff list shows each manager only their own team', async () => {
@@ -344,12 +344,12 @@ describe('C. teachers', () => {
     expect((await as(teacher, 'GET', '/admin/staff-accounts')).status).toBe(403);
   });
 
-  it('a Teachers supervisor adds a teacher for themself; the Operations and Sales members cannot add teachers', async () => {
+  it('a Teachers supervisor adds a teacher for themself; the Operations and Sales members add one too (owner 2026-12-17)', async () => {
     const mine = await as(teachersSup, 'POST', '/teachers', { id: randomUUID(), name: 'QA Teacher Two', email: email('teacher-two'), supervisorId: 'self' });
     expect(mine.status).toBe(201);
     for (const who of [opsSup, salesMember, ops, sales]) {
-      const r = await as(who, 'POST', '/teachers', { id: randomUUID(), name: 'x', email: email('no-teacher'), supervisorId: null });
-      expect({ who: who.label, status: r.status }).toEqual({ who: who.label, status: 403 });
+      const r = await as(who, 'POST', '/teachers', { id: randomUUID(), name: `QA Clerk ${who.label}`, email: email(`clerk-${who.label}`), supervisorId: null });
+      expect({ who: who.label, status: r.status, why: r.status === 201 ? null : (r.json as { error?: { message?: string } })?.error?.message }).toEqual({ who: who.label, status: 201, why: null });
     }
   });
 });
@@ -406,6 +406,45 @@ describe('D. families, children and parents', () => {
     expect(add.status).toBe(201);
     const refused = await as(teachersSup, 'POST', '/family-intake', { intakeId: randomUUID(), parent: { name: 'x', email: email('p-y') }, children: [{ name: 'x' }] });
     expect({ status: refused.status, code: refused.code }).toEqual({ status: 403, code: CommErrorCode.INTAKE_DENIED });
+  });
+});
+
+describe('D2. PD-83: a backup supervisor does the main supervisor\'s job, with no cover and no activation', () => {
+  it('she sees the Parents page, enters a family for the supervisor she stands in for, adds a child to that supervisor\'s family, and reads the same lists', async () => {
+    const link = await as(ops, 'POST', '/org/backups', { primaryId: opsSup.staffId, backupId: opsBackup.staffId, reason: 'people e2e parity' });
+    expect(link.status).toBe(201);
+    try {
+      // The pages: the same server answers as for the main supervisor.
+      for (const path of ['/instalments/access', '/lessons/access', '/family-intake/options']) {
+        const main = await as(opsSup, 'GET', path);
+        const sub = await as(opsBackup, 'GET', path);
+        expect({ path, status: sub.status }).toEqual({ path, status: 200 });
+        if (path === '/instalments/access') expect(sub.json).toEqual(main.json);
+        if (path === '/lessons/access') expect({ operations: sub.json.operations, teacherFiles: sub.json.teacherFiles, supervisionPage: sub.json.supervisionPage }).toEqual({ operations: main.json.operations, teacherFiles: main.json.teacherFiles, supervisionPage: main.json.supervisionPage });
+      }
+      const options = await as(opsBackup, 'GET', '/family-intake/options');
+      expect({ standing: options.json.standing, noTeam: options.json.noTeam, onBehalfOf: (options.json.onBehalfOf as Array<{ id: string }>).map((x) => x.id) })
+        .toEqual({ standing: 'operations_supervisor', noTeam: false, onBehalfOf: [opsSup.staffId] });
+      // The Parents page (parents.view) is a permission key, identical for her; the unit parity spec asserts the bundle.
+
+      // Entering a family: it belongs to the main supervisor, as if she had entered it herself.
+      const r = await as(opsBackup, 'POST', '/family-intake', {
+        intakeId: randomUUID(), parent: { name: 'QA Parent Backup', email: email('parent-backup') }, children: [{ name: 'QA Child Backup' }],
+      });
+      expect({ status: r.status, code: r.code }).toEqual({ status: 201, code: undefined });
+      expect(r.json.supervision).toBe('placed');
+      expect((await g.prisma.family.findUniqueOrThrow({ where: { id: r.json.familyId } })).ownerId).toBe(opsSup.staffId);
+      expect((await g.prisma.learnerSupervision.findFirstOrThrow({ where: { learnerId: r.json.learnerIds[0] } })).supervisorId).toBe(opsSup.staffId);
+      const seenByMain = await as(opsSup, 'GET', '/family-intake/entered');
+      expect((seenByMain.json.families as any[]).some((f) => f.familyId === r.json.familyId)).toBe(true);
+
+      // Adding a child (a renewal's sibling) to a family of the main supervisor.
+      const add = await as(opsBackup, 'POST', `/family-intake/families/${family.familyId}/children`, { intakeId: randomUUID(), children: [{ name: 'QA Child Six' }] });
+      expect({ status: add.status, code: add.code }).toEqual({ status: 201, code: undefined });
+      expect(add.json.supervision).toBe('placed');
+    } finally {
+      expect((await as(ops, 'POST', `/org/backups/${link.json.id}/end`, { reason: 'people e2e parity done' })).status).toBe(201);
+    }
   });
 });
 

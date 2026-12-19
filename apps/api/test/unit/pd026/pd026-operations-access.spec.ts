@@ -127,19 +127,20 @@ describe('what an Operations supervisor may do there', () => {
   });
 
   it('Teacher File: writes on the page, never opens a file, never edits one, never sees money', () => {
-    const refused = { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false };
+    const refused = { canView: false, canEditPersonal: false, canWriteSupervision: false, canViewFinance: false, recordsReader: false };
     expect(teacherFilePageAccess(refused, 'operations')).toEqual({
       canView: false,
       canEditPersonal: false,
       canWriteSupervision: true,
       canViewFinance: false,
+      recordsReader: false,
       onPage: true,
     });
     expect(teacherFilePageAccess(refused, null)).toEqual({ ...refused, onPage: false });
     // The Teachers department (and the super admin's finance) is unchanged.
-    const teachers = { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false };
+    const teachers = { canView: true, canEditPersonal: false, canWriteSupervision: true, canViewFinance: false, recordsReader: false };
     expect(teacherFilePageAccess(teachers, 'teachers')).toEqual({ ...teachers, onPage: true });
-    const root = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true };
+    const root = { canView: true, canEditPersonal: true, canWriteSupervision: true, canViewFinance: true, recordsReader: false };
     expect(teacherFilePageAccess(root, 'super_admin')).toEqual({ ...root, onPage: true });
   });
 

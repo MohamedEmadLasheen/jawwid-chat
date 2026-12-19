@@ -1,0 +1,343 @@
+import { invalid } from '../finance/finance-rules';
+
+/**
+ * PD-82 payroll engine: the pure rules (no database), so every number of a payslip is unit-testable.
+ *
+ * All amounts are integers in minor units of the slip's currency (piastres, cents). A rate that is multiplied by minutes is
+ * rounded ONCE, half up, at the end. The manager enters inputs; this module computes everything else.
+ */
+
+export const PAY_DEPTS = ['teaching', 'sales', 'operations', 'supervision', 'marketing'] as const;
+export type PayDept = (typeof PAY_DEPTS)[number];
+export type PayeeKind = 'teacher' | 'staff';
+export type TimeKind = 'full' | 'part';
+
+export const isPayDept = (v: unknown): v is PayDept => typeof v === 'string' && (PAY_DEPTS as readonly string[]).includes(v);
+export function parsePayDept(v: unknown): PayDept {
+  if (isPayDept(v)) return v;
+  throw invalid('department must be teaching, sales, operations, supervision or marketing');
+}
+export function parsePayeeKind(v: unknown): PayeeKind {
+  if (v === 'teacher' || v === 'staff') return v;
+  throw invalid('kind must be teacher or staff');
+}
+export function parseTimeKind(v: unknown): TimeKind | null {
+  if (v === undefined || v === null || v === '') return null;
+  if (v === 'full' || v === 'part') return v;
+  throw invalid('timeKind must be full or part');
+}
+
+/** The finance department an approved slip counts under in نتيجة الشهر. */
+export const FINANCE_DEPT: Readonly<Record<PayDept, string>> = {
+  teaching: 'teaching', sales: 'sales', operations: 'operations', supervision: 'supervision', marketing: 'marketing',
+};
+
+// ---------------------------------------------------------------- settings
+
+/** Owner-editable rates (chat.config 'payroll.rates'), integer minor units. */
+export interface PayRates {
+  kpiFullUsdMinor: number;
+  kpiPartUsdMinor: number;
+  hourlyKpiEgpMinor: number;
+  nameRequestEgpMinor: number;
+  // Phase 7 (PD-84): USD per paid event. No amount is stated in the code or the docs, so none is invented: null = the owner has not set it yet.
+  salesCommissionUsdMinor: number | null;
+  renewal3mUsdMinor: number | null;
+  renewal6mUsdMinor: number | null;
+  crossSellUsdMinor: number | null;
+}
+export const DEFAULT_RATES: PayRates = {
+  kpiFullUsdMinor: 2000, kpiPartUsdMinor: 1000, hourlyKpiEgpMinor: 1000, nameRequestEgpMinor: 1000,
+  salesCommissionUsdMinor: null, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null,
+};
+/** The rates the owner may leave unset (phase 7). */
+const OPTIONAL_RATES: readonly (keyof PayRates)[] = ['salesCommissionUsdMinor', 'renewal3mUsdMinor', 'renewal6mUsdMinor', 'crossSellUsdMinor'];
+
+const RATE_KEYS: Readonly<Record<keyof PayRates, string>> = {
+  kpiFullUsdMinor: 'kpi_full_usd_minor', kpiPartUsdMinor: 'kpi_part_usd_minor',
+  hourlyKpiEgpMinor: 'hourly_kpi_egp_minor', nameRequestEgpMinor: 'name_request_egp_minor',
+  salesCommissionUsdMinor: 'sales_commission_usd_minor', renewal3mUsdMinor: 'renewal_3m_usd_minor',
+  renewal6mUsdMinor: 'renewal_6m_usd_minor', crossSellUsdMinor: 'cross_sell_usd_minor',
+};
+
+export function ratesFromConfig(value: unknown): PayRates {
+  const v = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const out = { ...DEFAULT_RATES };
+  for (const k of Object.keys(RATE_KEYS) as (keyof PayRates)[]) {
+    const raw = v[RATE_KEYS[k]];
+    if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0) out[k] = raw;
+  }
+  return out;
+}
+export function ratesToConfig(r: PayRates): Record<string, number> {
+  const entries: [string, number][] = [];
+  for (const k of Object.keys(RATE_KEYS) as (keyof PayRates)[]) {
+    const v = r[k];
+    if (v !== null) entries.push([RATE_KEYS[k], v]); // an unset phase-7 rate is simply absent
+  }
+  return Object.fromEntries(entries);
+}
+/** A partial update: each given field is a whole number of minor units, 0 or more, at most 100000000 (one million). A phase-7 rate may be sent as null to unset it. */
+export function parseRatesPatch(body: Record<string, unknown>, current: PayRates): PayRates {
+  const next = { ...current };
+  for (const k of Object.keys(RATE_KEYS) as (keyof PayRates)[]) {
+    if (body[k] === undefined) continue;
+    const n = body[k];
+    if (n === null && OPTIONAL_RATES.includes(k)) { next[k] = null as never; continue; }
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 100_000_000) throw invalid(`${k} must be a whole number of minor units, 0 or more`);
+    next[k] = n;
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------- the slip
+
+export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKind;
+
+// ---------------------------------------------------------------- phase 7 (PD-84): bonuses computed from paid subscriptions
+
+/** What a paid subscription can earn its owner: Sales gets a commission per NEW paid subscriber; Operations on a 3- or 6-month renewal and on a cross-sale. */
+export const AWARD_KINDS = ['sales_commission', 'renewal_3m', 'renewal_6m', 'cross_sell'] as const;
+export type AwardKind = (typeof AWARD_KINDS)[number];
+export const AWARD_DEPT: Readonly<Record<AwardKind, PayDept>> = { sales_commission: 'sales', renewal_3m: 'operations', renewal_6m: 'operations', cross_sell: 'operations' };
+export const AWARD_RATE: Readonly<Record<AwardKind, keyof PayRates>> = {
+  sales_commission: 'salesCommissionUsdMinor', renewal_3m: 'renewal3mUsdMinor', renewal_6m: 'renewal6mUsdMinor', cross_sell: 'crossSellUsdMinor',
+};
+export type AwardCounts = Partial<Record<AwardKind, number>>;
+
+/** One paid subscription as the rules see it. `priorPaid`: the child already had an earlier paid (or carried-over) subscription. */
+export interface SubFact { id: string; planMonths: number | null; priorPaid: boolean; crossSell: boolean }
+
+/**
+ * The award a paid subscription earns, or null.
+ *  - the child's FIRST paid subscription: a new paid subscriber (Sales commission);
+ *  - marked as a cross-sale (Operations marks it): the cross-sale bonus, and only that;
+ *  - a later subscription of 3 or 6 months: a renewal bonus (1- and 12-month plans pay nothing).
+ */
+export function awardOf(f: SubFact): AwardKind | null {
+  if (!f.priorPaid) return 'sales_commission';
+  if (f.crossSell) return 'cross_sell';
+  if (f.planMonths === 3) return 'renewal_3m';
+  if (f.planMonths === 6) return 'renewal_6m';
+  return null;
+}
+
+/** The lines of a payee's awards: count x rate (USD, shown in the slip currency); an unset rate gives a 0 line flagged `rateSet: false`. */
+export function awardLines(counts: AwardCounts, rates: PayRates, currency: string, c: Conversion): { lines: SlipLine[]; noRate: boolean; unsetCount: number } {
+  const lines: SlipLine[] = [];
+  let noRate = false;
+  let unsetCount = 0;
+  for (const kind of AWARD_KINDS) {
+    const count = counts[kind] ?? 0;
+    if (count <= 0) continue;
+    const usd = rates[AWARD_RATE[kind]];
+    if (usd === null) {
+      unsetCount += count;
+      lines.push({ key: kind, sign: 1, amountMinor: 0, detail: { count, usdMinor: null, perMinor: null, rateSet: false } });
+      continue;
+    }
+    const each = usd === 0 ? 0 : usdToSlip(usd, c);
+    if (each === null) { noRate = true; continue; }
+    lines.push({ key: kind, sign: 1, amountMinor: each * count, detail: { count, usdMinor: usd, perMinor: each, rateSet: true } });
+  }
+  return { lines, noRate, unsetCount };
+}
+export interface SlipLine {
+  key: LineKey;
+  /** +1 adds to the net, -1 takes from it. */
+  sign: 1 | -1;
+  amountMinor: number;
+  /** Everything the screen needs to show the line's arithmetic. Numbers and codes only. */
+  detail: Record<string, string | number | boolean | null>;
+}
+
+export interface PaidLesson {
+  minutes: number;
+  /** The student asked for this teacher by name. */
+  nameRequested: boolean;
+  trial: boolean;
+}
+export interface InputLine {
+  id: string; amountMinor: number; reason: string; source: 'manual' | 'file' | 'discipline';
+  /** Codes the screen turns into words (for a decided deduction: its step and what it was for). */
+  meta?: Record<string, string | number | null>;
+}
+export interface AdvanceState {
+  id: string; amountMinor: number; installmentMinor: number; startMonth: string; remainingMinor: number; note: string | null;
+}
+/** Units of the slip currency per 1 USD, and EGP per 1 USD; null where no rate is known. */
+export interface Conversion { slipPerUsd: number | null; egpPerUsd: number | null }
+
+export type Base = { type: 'fixed'; monthlyMinor: number } | { type: 'hourly'; hourlyMinor: number } | null;
+
+export interface SlipInput {
+  /** YYYY-MM */
+  month: string;
+  currency: string;
+  timeKind: TimeKind | null;
+  base: Base;
+  /** Paid lessons only (a report is written and the lesson counts). Used by an hourly base. */
+  lessons: PaidLesson[];
+  /** Counted lessons that have no written report yet: not paid. */
+  lessonsWithoutReport: number;
+  kpiHit: boolean;
+  rates: PayRates;
+  conversion: Conversion;
+  bonuses: InputLine[];
+  deductions: InputLine[];
+  advances: AdvanceState[];
+  /** Decided deductions nobody priced (no default amount): shown as a warning. */
+  unpricedDeductions: number;
+  /** Lines other modules add (the phase-7 supervisor and sales bonuses). */
+  extraLines?: SlipLine[];
+  /** Phase 7: how many paid subscriptions of each kind this person earns for the month (counted from the data, never typed). */
+  awards?: AwardCounts;
+}
+
+export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net';
+export interface Warning { code: 'unpriced_deductions' | 'lessons_without_report' | 'rate_not_set'; count: number }
+
+export interface Slip {
+  lines: SlipLine[];
+  earningsMinor: number;
+  deductionsMinor: number;
+  netMinor: number;
+  blockers: Blocker[];
+  warnings: Warning[];
+}
+
+/** n / d rounded half up, for non-negative integers. */
+export const roundDiv = (n: number, d: number): number => Math.floor((2 * n + d) / (2 * d));
+
+/** An amount in USD minor units, in the slip currency; null without a rate. */
+export function usdToSlip(usdMinor: number, c: Conversion): number | null {
+  if (c.slipPerUsd === null) return null;
+  return Math.round(usdMinor * c.slipPerUsd);
+}
+/** An amount in EGP minor units, in the slip currency; null without a rate. */
+export function egpToSlip(egpMinor: number, currency: string, c: Conversion): number | null {
+  if (currency === 'EGP') return egpMinor;
+  if (c.slipPerUsd === null || c.egpPerUsd === null) return null;
+  return Math.round((egpMinor / c.egpPerUsd) * c.slipPerUsd);
+}
+
+export function buildSlip(i: SlipInput): Slip {
+  const lines: SlipLine[] = [];
+  const blockers = new Set<Blocker>();
+  const warnings: Warning[] = [];
+
+  // Base: a fixed salary regardless of lessons, or the hourly rate x the minutes of lessons with a report.
+  if (i.base === null) {
+    blockers.add('no_base');
+  } else if (i.base.type === 'fixed') {
+    lines.push({ key: 'base', sign: 1, amountMinor: i.base.monthlyMinor, detail: { monthlyMinor: i.base.monthlyMinor } });
+  } else {
+    const minutes = i.lessons.reduce((n, l) => n + l.minutes, 0);
+    const trialLessons = i.lessons.filter((l) => l.trial).length;
+    lines.push({
+      key: 'hours', sign: 1, amountMinor: roundDiv(i.base.hourlyMinor * minutes, 60),
+      detail: { hourlyMinor: i.base.hourlyMinor, minutes, lessons: i.lessons.length, trialLessons },
+    });
+  }
+  if (i.lessonsWithoutReport > 0) warnings.push({ code: 'lessons_without_report', count: i.lessonsWithoutReport });
+
+  const hourly = i.base?.type === 'hourly';
+  const nameRequested = hourly ? i.lessons.filter((l) => l.nameRequested) : [];
+
+  // Name request: +10 EGP on each paid lesson of a student who asked for the teacher by name.
+  if (hourly && nameRequested.length > 0) {
+    const each = egpToSlip(i.rates.nameRequestEgpMinor, i.currency, i.conversion);
+    if (each === null) blockers.add('no_rate');
+    else if (each > 0) {
+      lines.push({
+        key: 'name_request', sign: 1, amountMinor: each * nameRequested.length,
+        detail: { perLessonMinor: each, lessons: nameRequested.length },
+      });
+    }
+  }
+
+  // KPI: a fixed salary gets USD 20 (full-time) / USD 10 (part-time); an hourly teacher +10 EGP per paid hour, except on a lesson that
+  // already got the name-request amount (max +10 EGP per lesson, never stacked).
+  if (i.kpiHit && i.base !== null) {
+    if (!hourly) {
+      if (i.timeKind === null) blockers.add('time_kind_missing');
+      else {
+        const usd = i.timeKind === 'full' ? i.rates.kpiFullUsdMinor : i.rates.kpiPartUsdMinor;
+        const amount = usdToSlip(usd, i.conversion);
+        if (amount === null) blockers.add('no_rate');
+        else if (amount > 0) lines.push({ key: 'kpi', sign: 1, amountMinor: amount, detail: { timeKind: i.timeKind, usdMinor: usd } });
+      }
+    } else {
+      const perHour = egpToSlip(i.rates.hourlyKpiEgpMinor, i.currency, i.conversion);
+      if (perHour === null) blockers.add('no_rate');
+      else {
+        const minutes = i.lessons.filter((l) => !l.nameRequested).reduce((n, l) => n + l.minutes, 0);
+        const amount = roundDiv(perHour * minutes, 60);
+        if (amount > 0) lines.push({ key: 'kpi', sign: 1, amountMinor: amount, detail: { perHourMinor: perHour, minutes } });
+      }
+    }
+  }
+
+  for (const b of i.bonuses) lines.push({ key: 'bonus', sign: 1, amountMinor: b.amountMinor, detail: { id: b.id, reason: b.reason, source: b.source, ...b.meta } });
+  for (const x of i.extraLines ?? []) lines.push(x);
+  if (i.awards) {
+    const a = awardLines(i.awards, i.rates, i.currency, i.conversion);
+    if (a.noRate) blockers.add('no_rate');
+    lines.push(...a.lines);
+    if (a.unsetCount > 0) warnings.push({ code: 'rate_not_set', count: a.unsetCount });
+  }
+  for (const d of i.deductions) lines.push({ key: 'deduction', sign: -1, amountMinor: d.amountMinor, detail: { id: d.id, reason: d.reason, source: d.source, ...d.meta } });
+  if (i.unpricedDeductions > 0) warnings.push({ code: 'unpriced_deductions', count: i.unpricedDeductions });
+
+  // Advances: the installment is min(installment, remaining); nothing before the first month or once it is paid off.
+  for (const a of [...i.advances].sort((x, y) => x.startMonth.localeCompare(y.startMonth) || x.id.localeCompare(y.id))) {
+    if (a.startMonth.slice(0, 7) > i.month || a.remainingMinor <= 0) continue;
+    const taken = Math.min(a.installmentMinor, a.remainingMinor);
+    lines.push({
+      key: 'advance', sign: -1, amountMinor: taken,
+      detail: { advanceId: a.id, advanceMinor: a.amountMinor, takenMinor: taken, remainingMinor: a.remainingMinor - taken, note: a.note },
+    });
+  }
+
+  const earningsMinor = lines.filter((l) => l.sign === 1).reduce((n, l) => n + l.amountMinor, 0);
+  const deductionsMinor = lines.filter((l) => l.sign === -1).reduce((n, l) => n + l.amountMinor, 0);
+  const netMinor = earningsMinor - deductionsMinor;
+  if (netMinor < 0) blockers.add('negative_net');
+  return { lines, earningsMinor, deductionsMinor, netMinor, blockers: [...blockers], warnings };
+}
+
+/** The day to read the rate on: today, or the month's last day if it is over. */
+export { rateDayFor } from '../payroll-tabs/payroll-tabs-rules';
+
+/** What approving the slip records of each advance: the lines named 'advance'. */
+export const advanceInstallments = (s: Slip): { advanceId: string; amountMinor: number }[] =>
+  s.lines.filter((l) => l.key === 'advance').map((l) => ({ advanceId: String(l.detail.advanceId), amountMinor: l.amountMinor }));
+
+// ---------------------------------------------------------------- who may do what
+
+export interface EngineViewer { staffId: string; role: string; managedKinds: ReadonlySet<string> }
+
+/** The organization department kind whose manager runs a payroll department; null: the owner alone (marketing). */
+export const DEPT_KIND: Readonly<Record<PayDept, 'sales' | 'operations' | 'teachers' | null>> = {
+  teaching: 'teachers', sales: 'sales', operations: 'operations', supervision: 'teachers', marketing: null,
+};
+
+export const isOwner = (v: EngineViewer) => v.role === 'super_admin';
+
+/** Owner: every department. A manager: the departments of the kind they manage. Everyone else: none. */
+export function deptsFor(v: EngineViewer): PayDept[] {
+  if (isOwner(v)) return [...PAY_DEPTS];
+  if (v.role !== 'manager') return [];
+  return PAY_DEPTS.filter((d) => {
+    const k = DEPT_KIND[d];
+    return k !== null && v.managedKinds.has(k);
+  });
+}
+export const canSeeDept = (v: EngineViewer, d: PayDept) => deptsFor(v).includes(d);
+/** Inputs (KPI tick, bonuses, deductions, advances, settings of a payee): the owner, or the manager of the department. */
+export const canInput = canSeeDept;
+/** Approve, mark paid, un-approve: the owner alone; never one's own pay. */
+export const canApprove = (v: EngineViewer, payeeStaffId: string | null) => isOwner(v) && v.staffId !== payeeStaffId;
+/** A manager never records inputs for their own pay, nor for another manager or the owner (the owner does). A teacher (no staff id) is the department's to input. */
+export const canInputFor = (v: EngineViewer, d: PayDept, payee: { staffId: string | null; role: string | null }) =>
+  canInput(v, d) && (isOwner(v) || payee.staffId === null || (payee.staffId !== v.staffId && payee.role !== 'manager' && payee.role !== 'super_admin'));

@@ -13,8 +13,9 @@ import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { ActionDialog, type FieldSpec, type FieldValue } from './ActionDialog'
 import { TeachersAreaTabs } from './area'
 import type { Pair } from './copy'
-import { opsApi, type BlockedOccurrence, type LessonDto, type MakeupAction, type ScheduleRequestDto } from './opsApi'
+import { opsApi, type ApologyRequestDto, type BlockedOccurrence, type LessonDto, type MakeupAction, type ScheduleRequestDto } from './opsApi'
 import { O, WEEKDAY, fill, formatDay, formatMinutes } from './opsCopy'
+import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import { ACADEMY_ZONE, clockIn, whenIn } from '@/core/time/academyTime'
 import { BlockedScheduleDialog } from './LessonDialogs'
 import { dayLabel, weeklyLabel } from './WeeklyChangeDialog'
@@ -22,7 +23,7 @@ import { useNeedsAction, useOp } from './opsHooks'
 import './teachers.css'
 import './rows.css'
 
-type QueueKey = 'overdue' | 'awaiting' | 'rulings' | 'makeups' | 'requests' | 'blocked' | 'corrections' | 'returning'
+type QueueKey = 'overdue' | 'awaiting' | 'rulings' | 'apologyRequests' | 'makeups' | 'requests' | 'blocked' | 'corrections' | 'returning'
 type Pending = { title: string; intro?: string; fields: FieldSpec[]; submit: (v: FieldValue) => Promise<unknown> } | null
 
 /**
@@ -41,6 +42,9 @@ export function NeedsActionPage() {
   const tx = useTx()
   const { locale, number } = useI18n()
   const q = useNeedsAction()
+  const reasonWords = useAnyReasonLookup()
+  // PD-70: the category (the server's table, in the reader's language) and the requester's own words, when there are any.
+  const reasonText = (r: ApologyRequestDto) => [reasonWords(r.reasonCode), r.reason].filter(Boolean).join(' — ')
   const [dialog, setDialog] = useState<Pending>(null)
   const op = useOp((f: () => Promise<unknown>) => f())
   const run = (title: string, fields: FieldSpec[], submit: (v: FieldValue) => Promise<unknown>, intro?: string) =>
@@ -59,13 +63,14 @@ export function NeedsActionPage() {
   const blocked = d?.blockedOccurrences ?? []
   const empty =
     d &&
-    d.overdue.length + d.awaitingClose.length + d.rulings.length + d.makeupsOverdue.length + d.scheduleRequests.length + d.returningSoon.length + blocked.length + openCorrections === 0
+    d.overdue.length + d.awaitingClose.length + d.rulings.length + (d.apologyRequests?.length ?? 0) + d.makeupsOverdue.length + d.scheduleRequests.length + d.returningSoon.length + blocked.length + openCorrections === 0
 
   // The queues that hold something; the masthead shows the first four and filters to one.
   const [only, setOnly] = useState<QueueKey | null>(null)
   const queues: Array<{ key: QueueKey; label: string; count: number; late?: boolean }> = d
     ? [
         { key: 'overdue' as const, label: tx(O.overdue), count: d.overdue.length, late: true },
+        { key: 'apologyRequests' as const, label: tx(O.apologyRequests), count: d.apologyRequests?.length ?? 0 },
         { key: 'rulings' as const, label: tx(O.rulings), count: d.rulings.length },
         { key: 'makeups' as const, label: tx(O.makeups), count: d.makeupsOverdue.length },
         { key: 'requests' as const, label: tx(O.requests), count: d.scheduleRequests.length },
@@ -130,6 +135,32 @@ export function NeedsActionPage() {
               <Section show={show('overdue')} late title={tx(O.overdue)} hint={tx(O.overdueHint)} count={d.overdue.length}>
                 {d.overdue.map((l) => (
                   <LessonRow key={l.id} lesson={l} late why={O.whyOverdue} {...lessonActions(l, true)} label={moreFor(l.learner.name)} />
+                ))}
+              </Section>
+              <Section show={show('apologyRequests')} title={tx(O.apologyRequests)} hint={tx(O.apologyRequestsHint)} count={d.apologyRequests?.length ?? 0}>
+                {(d.apologyRequests ?? []).map((r) => (
+                  <LessonRow
+                    key={r.id}
+                    lesson={r.lesson}
+                    why={r.side === 'teacher' ? O.whyApologyTeacher : O.whyApologyStudent}
+                    reason={reasonText(r)}
+                    note={
+                      r.warning ? (
+                        <span className={r.warning.willCount ? 'rw-warn' : 'rw-sub'} data-warning={r.warning.willCount ? 'counts' : 'ok'} role={r.warning.willCount ? 'alert' : undefined}>
+                          {fill(tx(r.warning.willCount ? O.approveWarning : O.approveOutlook), { n: number(r.warning.used + 1), max: number(r.warning.allowance) })}
+                        </span>
+                      ) : undefined
+                    }
+                    primary={
+                      <button type="button" className="btn btn--sm" onClick={() => run(tx(O.approve), [noteField(false)], (v) => opsApi.decideApologyRequest(r.id, { decision: 'approved', note: v('note') || undefined }))}>
+                        {tx(O.approve)}
+                      </button>
+                    }
+                    more={[
+                      { key: 'reject', label: tx(O.rejectRequest), icon: 'xCircle', danger: true, onSelect: () => run(tx(O.rejectRequest), [noteField(false)], (v) => opsApi.decideApologyRequest(r.id, { decision: 'rejected', note: v('note') || undefined })) },
+                    ]}
+                    label={moreFor(r.lesson.learner.name)}
+                  />
                 ))}
               </Section>
               <Section show={show('rulings')} title={tx(O.rulings)} hint={tx(O.rulingsHint)} count={d.rulings.length}>
@@ -476,7 +507,7 @@ function Section({ title, hint, count, late, show = true, children }: { title: s
 }
 
 /** A lesson waiting on a decision: whose, with whom and when, how long ago, and the one thing to do. */
-function LessonRow({ lesson: l, why, reason, late, primary, more, label }: { lesson: LessonDto; why: Pair; reason?: string; late?: boolean; primary: ReactNode; more?: MenuItem[]; label: string }) {
+function LessonRow({ lesson: l, why, reason, note, late, primary, more, label }: { lesson: LessonDto; why: Pair; reason?: string; note?: ReactNode; late?: boolean; primary: ReactNode; more?: MenuItem[]; label: string }) {
   const { locale } = useI18n()
   const tx = useTx()
   return (
@@ -494,6 +525,7 @@ function LessonRow({ lesson: l, why, reason, late, primary, more, label }: { les
             })}
             <span className="rw-sub"> ({formatMinutes(l.durationMinutes, locale)})</span>.
           </span>
+          {note && <span className="rw-reason">{note}</span>}
         </span>
       </div>
       <div className={late ? 'rw-age rw-age--late' : 'rw-age'}>{relativeTime(l.startsAt, locale)}</div>

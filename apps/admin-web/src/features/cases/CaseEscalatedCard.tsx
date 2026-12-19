@@ -37,7 +37,7 @@ export function CaseEscalatedCard({ payload }: { payload: CaseEscalatedPayload }
           {tx(C.ownerIs, { name: payload.ownerName })}
         </span>
       )}{' '}
-      <Link className="case-card__link" to={`/cases?case=${encodeURIComponent(payload.caseId)}`}>
+      <Link className="case-card__link" to={`/today?tab=cases&case=${encodeURIComponent(payload.caseId)}`}>
         {tx(C.openInEscalations)}
       </Link>
     </span>

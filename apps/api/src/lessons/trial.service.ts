@@ -12,6 +12,7 @@ import { ConversationService, isUuid } from '../communication/conversations/conv
 import { LessonService, cancelReminders, dateField, invalid, stateError, textField } from './lesson.service';
 import { SchedulingService } from './scheduling.service';
 import { TrialGroupService } from './trial-group.service';
+import { academyToday, checkTrialTime, teacherBusyFields, trialDays } from './trial-times';
 import { NewStudentsService } from '../new-students/new-students.service';
 import { bookingLocationOf, parseBookingLocation, recordBookingLocation } from '../new-students/booking-location';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
@@ -145,20 +146,34 @@ export class TrialService {
     return { teachers: rows.map((r) => ({ ...r, readiness: readiness.get(r.id) ?? null })) };
   }
 
-  /** A teacher's free start times for a trial of `durationMinutes` (default 30). */
-  async slots(actorId: string, teacherId: string, durationMinutes?: string) {
+  /**
+   * The teacher's times for a trial of `durationMinutes` (default 30), `days` calendar days from `from`
+   * (default: today, 14 days; no limit on how far ahead). Every day is returned, a day with no lessons fully
+   * open. A start is closed only when the teacher has another lesson overlapping it (trial-times.ts): the
+   * lessons that close it are listed per day, and the teacher's usual hours and days off are reported, not applied.
+   */
+  async slots(actorId: string, teacherId: string, durationMinutes?: string, fromDay?: string, days?: string) {
     const actor = await this.conversations.requireActor(actorId);
     await this.requireSalesOrManager(actor);
     const teacher = await this.orgTeacher(actor, teacherId);
     const duration = durationMinutes === undefined ? 30 : Number(durationMinutes);
     if (!Number.isInteger(duration) || duration < 15 || duration > 120) throw invalid('durationMinutes: 15 to 120');
-    const slots = await this.scheduling.freeSlots(teacher.id, duration);
-    if (slots.length > 0) {
-      return { teacherId: teacher.id, durationMinutes: duration, slots: slots.map((d) => d.toISOString()), reason: null, later: [] as string[] };
-    }
-    // Nothing in the coming weeks: say exactly why, and show the next real times beyond the window.
-    const why = await this.scheduling.explainNoFreeTime(teacher.id, duration);
-    return { teacherId: teacher.id, durationMinutes: duration, slots: [] as string[], reason: why.reason, later: why.later };
+    const count = days === undefined ? 14 : Number(days);
+    if (!Number.isInteger(count) || count < 1 || count > 31) throw invalid('days: 1 to 31');
+    if (fromDay !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(fromDay)) throw invalid('from: a day, YYYY-MM-DD');
+    if (fromDay !== undefined && new Date(`${fromDay}T12:00:00Z`).toISOString().slice(0, 10) !== fromDay) throw invalid('from: a real day, YYYY-MM-DD');
+    const from = fromDay ?? (await academyToday(this.prisma));
+    const step = await this.scheduling.slotStepMinutes();
+    const grid = await trialDays(this.prisma, teacher.id, from, count, duration, step);
+    return {
+      teacherId: teacher.id,
+      durationMinutes: duration,
+      stepMinutes: step,
+      zone: grid.zone,
+      from,
+      days: grid.days,
+      slots: grid.days.flatMap((d) => d.times.filter((t) => t.free).map((t) => t.startsAt)),
+    };
   }
 
   /**
@@ -185,12 +200,22 @@ export class TrialService {
         })
       : null;
     if (prospectId && !existing) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'prospect not found');
-    const free = await this.scheduling.freeSlots(teacher.id, duration);
-    if (!free.some((d) => d.getTime() === startsAt.getTime())) {
-      throw stateError('that time is not free for this teacher; choose one of the offered times');
+    // A trial booked twice: a recorded prospect that still has a trial waiting is moved or cancelled, not booked again.
+    if (existing) {
+      const waiting = await this.prisma.lesson.findFirst({
+        where: { prospectId: existing.id, kind: LessonKind.TRIAL, outcome: null, startsAt: { gt: new Date() } },
+        select: { id: true, startsAt: true },
+      });
+      if (waiting) {
+        throw new CommError(CommErrorCode.LESSON_STATE, 'this prospect already has a trial booked; move or cancel it instead of booking another', 409, {
+          trialId: waiting.id, startsAt: waiting.startsAt.toISOString(),
+        });
+      }
     }
+    let busy = false;
     const trial = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
+        busy = (await checkTrialTime(tx, teacher.id, startsAt, duration)).busy;
         const prospect = existing ?? (await this.recordParty(tx, actor, students as BookingStudent[]));
         await recordBookingLocation(tx, { prospectId: prospect.id, organizationId: prospect.organizationId, location, by: actor.actorId });
         const created = await this.lessons.writer.create(tx, 'trial', {
@@ -213,7 +238,7 @@ export class TrialService {
         return created;
       }),
     );
-    return this.dto(trial);
+    return { ...this.dto(trial), ...teacherBusyFields(busy) };
   }
 
   /**
@@ -376,14 +401,12 @@ export class TrialService {
     }
     const previousWhen = await this.groups.when(trial.startsAt, 'ar');
 
+    let busy = false;
     const moved = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
         await this.lessons.writer.update(tx, 'trial', trial.id, { outcome: LessonOutcome.RESCHEDULED, outcomeNote: 'trial moved', outcomeByKind: ActorKind.STAFF, outcomeBy: actor.actorId, outcomeAt: new Date() });
         await cancelReminders(tx, trial.id);
-        const free = await this.scheduling.freeSlots(teacher.id, duration, tx);
-        if (!free.some((d) => d.getTime() === startsAt.getTime())) {
-          throw stateError('that time is not free for this teacher; choose one of the offered times');
-        }
+        busy = (await checkTrialTime(tx, teacher.id, startsAt, duration)).busy;
         const created = await this.lessons.writer.create(tx, 'trial', {
           organizationId: trial.organizationId,
           kind: LessonKind.TRIAL,
@@ -411,10 +434,10 @@ export class TrialService {
         return created;
       }),
     );
-    return this.dto(moved, standing);
+    return { ...this.dto(moved, standing), ...teacherBusyFields(busy) };
   }
 
-  /** Jawwid cancels a trial before it happens (or one nobody held). Reason required. */
+  /** Jawwid cancels a trial before it happens (or one nobody held). Reason required. A teacher never cancels or apologises for one. */
   async cancel(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
     const { trial, standing } = await this.load(actor, lessonId);

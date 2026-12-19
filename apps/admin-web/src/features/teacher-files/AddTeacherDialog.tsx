@@ -8,6 +8,8 @@ import type { AddedTeacher, FirstLogin } from './api'
 import { T, describeError, useCopy } from './copy'
 import { Field } from '@/shared/components/Field'
 import { useAddTeacher, useGiveSignIn } from './hooks'
+import { OccasionDatesFields, datesBody, datesErrors } from '@/features/occasions/OccasionDatesFields'
+import { useText } from '@/features/admin/copy'
 
 /**
  * PD-43: add a teacher. A teacher has no single supervisor: the whole Teachers
@@ -26,7 +28,9 @@ export function AddTeacherDialog({
   const add = useAddTeacher()
   // One id per form: a double submit replays the same teacher (chat.create_teacher).
   const [teacherId] = useState(() => crypto.randomUUID())
-  const [form, setForm] = useState({ name: '', email: '', phone: '', joinedOn: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', joinedOn: '', birthDate: '' })
+  const txText = useText()
+  const dateErrors = datesErrors({ birthDate: form.birthDate, joinedOn: form.joinedOn }, txText)
   const [touched, setTouched] = useState(false)
   const [added, setAdded] = useState<AddedTeacher | null>(null)
   // TEACHER-002: `disabled` lands only after a re-render, so a double click sent two
@@ -51,6 +55,7 @@ export function AddTeacherDialog({
   const submit = (confirmSimilarName = false) => {
     setTouched(true)
     if (!form.name.trim() || !looksLikeEmail(form.email)) return
+    if (dateErrors.birthDate || dateErrors.joinedOn) return
     if (inFlight.current) return
     inFlight.current = true
     add.mutate(
@@ -59,7 +64,7 @@ export function AddTeacherDialog({
         name: form.name.trim(),
         email: form.email.trim(),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
-        ...(form.joinedOn ? { joinedOn: form.joinedOn } : {}),
+        ...datesBody({ birthDate: form.birthDate, joinedOn: form.joinedOn }),
         ...(confirmSimilarName ? { confirmSimilarName: true } : {}),
       },
       {
@@ -88,7 +93,12 @@ export function AddTeacherDialog({
       <Field label={tx(T.signInEmail)} type="email" value={form.email} onChange={set('email')} error={emailError} />
       <p className="field__hint">{tx(T.signInHint)}</p>
       <Field label={tx(T.phoneOptional)} type="tel" value={form.phone} onChange={set('phone')} />
-      <Field label={tx(T.joinedOnOptional)} type="date" value={form.joinedOn} onChange={set('joinedOn')} />
+      <OccasionDatesFields
+        value={{ birthDate: form.birthDate, joinedOn: form.joinedOn }}
+        onChange={(v) => setForm((f) => ({ ...f, ...v }))}
+        errors={touched ? dateErrors : undefined}
+        idPrefix="teacher"
+      />
 
       {isSimilarName(add.error) ? (
         <SimilarNameWarning error={add.error} basePath={basePath} pending={add.isPending} onAddAnyway={() => submit(true)} />

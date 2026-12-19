@@ -129,7 +129,16 @@ exclusive; the window is at most 42 days). They also take the filters
 - **Navigation:** offered under People when `GET /lessons/access` says
   `calendar`. The super admin has it beside the portal's sections.
 - **Views:**
-  - Day: teacher rows × hours.
+  - Day (the front page, `/schedule` with no view; owner, 2026-12-19): the **day board**, on desktop and phone alike (a phone
+    gets the same grid, smaller; never a list). Seven day buttons (Sat–Fri, opens on today) and the prev/next arrows pick the
+    day. Teachers are thin rows grouped full-time, part-time, hourly, unset (each group a very pale tint); time runs across
+    for 24 hours in 30-minute columns (lessons sit at their exact minute, so `:15` starts and 40/45-minute lessons are
+    exact), on the 12-hour clock. One scroller holds both axes; the names and the time header stay put. It opens at the
+    current time with a red now line. A strip above the rows counts lessons per half hour (tap lists them). Free red: hourly
+    = the whole day, full/part time = inside the shift (work pattern; default 12–7 PM / 2–6 PM), unset = none; outside the
+    shift is grey. Tools: hide teachers with no lessons, compact/detailed zoom, a display zone (Cairo, UAE, KSA, Qatar, UK,
+    US Eastern/Central/Pacific; display only), and "who is free" (`/calendar/find-free`). A lesson tap shows Cairo and the
+    chosen zone.
   - Week: Saturday–Friday, each cell a strip of that day.
   - Month: teacher × day heat cells from `/calendar/summary`; clicking a
     cell opens that day.

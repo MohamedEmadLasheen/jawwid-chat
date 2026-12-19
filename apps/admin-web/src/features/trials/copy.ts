@@ -70,22 +70,6 @@ export const TR = {
   lengthHint: { en: 'From 15 to 120 minutes.', ar: 'من ١٥ إلى ١٢٠ دقيقة.' },
   missingLength: { en: 'Enter a length from 15 to 120 minutes.', ar: 'اكتب مدة من ١٥ إلى ١٢٠ دقيقة.' },
   time: { en: 'Free time', ar: 'الوقت المتاح' },
-  noSlots: {
-    en: 'This teacher has no free time in the coming weeks (or no working hours recorded).',
-    ar: 'لا يوجد وقت فارغ لدى هذا المعلم في الأسابيع القادمة (أو لم تُسجّل ساعات عمله).',
-  },
-  noSlotsNoHours: {
-    en: "This teacher has no working hours recorded and no work pattern in force, so there is nothing to book. Give her a work pattern or set her working hours under Teachers > Schedules, then come back.",
-    ar: 'لم تُسجَّل ساعات عمل لهذا المعلم ولا يوجد نمط عمل ساري، فلا وقت متاح للحجز. حدّد له نمط عمل أو ساعات عمل من المعلمون > الجداول ثم عُد.',
-  },
-  noSlotsBookedUp: {
-    en: 'This teacher is fully booked for the next two weeks. Next free times: {times}.',
-    ar: 'هذا المعلم محجوز بالكامل خلال الأسبوعين القادمين. أقرب أوقات متاحة: {times}.',
-  },
-  noSlotsOther: {
-    en: 'This teacher has working hours but no free time in the next three months (days off or a lesson length too long for any gap).',
-    ar: 'لدى المعلم ساعات عمل لكن لا وقت متاح خلال ثلاثة أشهر (إجازات أو مدة أطول من أي فترة فارغة).',
-  },
   chooseTeacherFirst: { en: 'Choose the teacher first', ar: 'اختر المعلم أولًا' },
   enterLengthFirst: { en: 'Enter the length first', ar: 'اكتب المدة أولًا' },
   students: { en: 'Students', ar: 'الطلاب' },

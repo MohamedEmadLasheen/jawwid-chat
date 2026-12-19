@@ -483,12 +483,13 @@ void main() {
       Object? official,
       Locale? locale,
       bool isGroup = false,
+      Object? verified,
     }) async {
       await tester.pumpWidget(locale == null ? harness() : harness(locale: locale));
       await tester.pump();
       socket.emit(
         CallEventNames.incoming,
-        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official, isGroup: isGroup),
+        Frames.incoming(initiatorName: name, initiatorRole: role, officialAcademy: official, verified: verified, isGroup: isGroup),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -526,13 +527,50 @@ void main() {
       expect(find.text(l10n.callIncomingVoice), findsOneWidget);
     });
 
-    testWidgets('a group call from anybody else is unchanged: the plain avatar and name, "Group call", no check', (tester) async {
+    testWidgets('a teacher of the verified organization ringing 1:1 shows the check, though she is not the flagged row', (tester) async {
+      await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: true);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Teacher Tala')), findsOneWidget);
+    });
+
+    testWidgets('a teacher of the verified organization starting a GROUP call shows the check and still says group call', (tester) async {
+      await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: true, isGroup: true);
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.byKey(const ValueKey('call-academy-check')), findsOneWidget);
+      expect(find.text(l10n.callGroup), findsOneWidget);
+    });
+
+    testWidgets('only the server saying `true` draws it: "true", 1 and absent do not', (tester) async {
+      for (final wrong in <Object?>['true', 1, null, false]) {
+        await ring(tester, name: 'Teacher Tala', role: 'teacher', verified: wrong);
+        expect(find.byKey(const ValueKey('call-academy-check')), findsNothing, reason: '$wrong');
+      }
+    });
+
+    testWidgets('the header of the call screen reads "Jawwid", not "Jawwid voice call" or "Jawwid Chat Audio"', (tester) async {
+      await ring(tester, name: 'Maryam', role: 'admin');
+      final l10n = await L10n.delegate.load(const Locale('en'));
+      expect(find.text(l10n.appName), findsWidgets);
+      expect(l10n.appName, 'Jawwid');
+      expect(find.text('Jawwid voice call'), findsNothing);
+      expect(find.textContaining('Chat Audio'), findsNothing);
+    });
+
+    testWidgets('a group call from anybody else shows the same academy face, the caller in the pill, "Group call", no check', (tester) async {
       await ring(tester, name: 'Jawwid Management', role: 'super_admin', isGroup: true);
       final l10n = await L10n.delegate.load(const Locale('en'));
-      expect(find.text('Jawwid Management'), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('call-caller-pill')), matching: find.text('Jawwid Management')), findsOneWidget);
       expect(find.text(l10n.callGroup), findsOneWidget);
       expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
-      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
+    });
+
+    testWidgets('a call that arrives before its identity (a cold start) shows the logo and the academy name, never a "?"', (tester) async {
+      await ring(tester, name: '', role: null);
+      expect(find.byKey(const ValueKey('call-academy-logo')), findsOneWidget);
+      expect(find.text('Jawwid Academy'), findsOneWidget);
+      expect(find.text('?'), findsNothing);
+      expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
     });
 
     testWidgets('the logo is a true circle: a circular clip, never a rounded rectangle', (tester) async {
@@ -547,7 +585,6 @@ void main() {
     testWidgets('an unflagged staff caller never shows the check, even named "Jawwid Academy"', (tester) async {
       await ring(tester, name: 'Jawwid Academy', role: 'admin');
       expect(find.byKey(const ValueKey('call-academy-check')), findsNothing);
-      expect(find.byKey(const ValueKey('call-academy-logo')), findsNothing);
       expect(find.byType(OfficialAcademyCheck), findsNothing);
     });
 

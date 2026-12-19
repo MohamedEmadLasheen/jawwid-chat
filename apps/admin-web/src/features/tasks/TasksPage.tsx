@@ -35,7 +35,7 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { CASES_ACCESS_KEYS, TasksAreaTabs } from './TasksAreaTabs'
 import './tasks.css'
 
-type Tab = TaskView | 'closed'
+export type Tab = TaskView | 'closed'
 const LEVELS: Level[] = ['high', 'medium', 'low']
 /** The window before a task is due in which its time turns amber. */
 const SOON_MS = 24 * 60 * 60 * 1000
@@ -61,7 +61,7 @@ function useTitle() {
 }
 
 /** Which tabs a person has: their own, then what their keys open (the server decides each list). */
-function useTabs(): { tabs: Tab[]; closedViews: TaskView[] } {
+export function useTaskTabs(): { tabs: Tab[]; closedViews: TaskView[] } {
   const { staff } = useSession()
   const sa = !!staff && isSuperAdmin(staff.role)
   const team = !sa && holdsAny(staff, ['tasks.team', 'tasks.manage'])
@@ -95,14 +95,17 @@ function groupOf(t: Pick<TaskSummary, 'overdue' | 'dueAt'>, today: string): Grou
  *
  * Deep links: ?tab=, ?task=<id>, ?overdue=true, ?level=, ?category=.
  */
-export function TasksPage({ eyebrow }: { eyebrow?: string }) {
+export function TasksPage({ eyebrow, embeddedTab }: { eyebrow?: string; embeddedTab?: Tab }) {
   const tx = useCopy()
   const { staff } = useSession()
   const { number } = useI18n()
   const [params, setParams] = useSearchParams()
-  const { tabs, closedViews } = useTabs()
+  const { tabs, closedViews } = useTaskTabs()
   const asked = params.get('tab') as Tab | null
-  const [tab, setTab] = useState<Tab>(asked && tabs.includes(asked) ? asked : 'mine')
+  // Inside the Today page (embeddedTab) that page owns the tabs and the heading; this is only the list.
+  const embedded = embeddedTab !== undefined
+  const [ownTab, setTab] = useState<Tab>(asked && tabs.includes(asked) ? asked : 'mine')
+  const tab: Tab = embeddedTab ?? ownTab
   const [closedView, setClosedView] = useState<TaskView>('mine')
   const askedLevel = params.get('level') as Level | null
   const [level, setLevel] = useState<Level | ''>(askedLevel && LEVELS.includes(askedLevel) ? askedLevel : '')
@@ -122,16 +125,18 @@ export function TasksPage({ eyebrow }: { eyebrow?: string }) {
   // The tab, the filters and the open task live in the URL, so a view can be
   // shared, reloaded, or returned to with Back.
   useEffect(() => {
-    const next = new URLSearchParams()
-    if (tab !== 'mine') next.set('tab', tab)
-    if (level) next.set('level', level)
-    if (category) next.set('category', category)
-    if (overdue && tab !== 'closed') next.set('overdue', 'true')
-    if (gone) next.set('gone', 'true')
-    if (unmanaged) next.set('unmanaged', 'true')
-    if (openId) next.set('task', openId)
+    // Embedded, the host's own keys (its tab) stay; this list only sets and clears its own.
+    const next = embedded ? new URLSearchParams(params) : new URLSearchParams()
+    if (!embedded && tab !== 'mine') next.set('tab', tab)
+    const put = (key: string, value: string | false | undefined | '') => (value ? next.set(key, value) : next.delete(key))
+    put('level', level)
+    put('category', category)
+    put('overdue', overdue && tab !== 'closed' && 'true')
+    put('gone', gone && 'true')
+    put('unmanaged', unmanaged && 'true')
+    put('task', openId || '')
     if (next.toString() !== params.toString()) setParams(next, { replace: true })
-  }, [tab, level, category, overdue, gone, unmanaged, openId, params, setParams])
+  }, [tab, embedded, level, category, overdue, gone, unmanaged, openId, params, setParams])
 
   const pick = (t: Tab) => {
     setTab(t)
@@ -180,26 +185,22 @@ export function TasksPage({ eyebrow }: { eyebrow?: string }) {
     <TaskRow key={t.id} task={t} showAssignee={query.view !== 'mine'} selected={t.id === openId} onOpen={() => setOpenId(t.id)} />
   )
 
+  const newTask = canCreate ? (
+    // Not the page's primary: the next thing to do is in the queue (and, with a task open, its own action).
+    <button type="button" className="btn" onClick={() => setCreating(true)}>
+      <Icon name="plus" size={16} />
+      {tx(C.newTask)}
+    </button>
+  ) : undefined
+
   return (
-    <div className="page tasks">
-      <div className="page__inner">
-        <PageHeader
-          eyebrow={eyebrow}
-          title={tx(C.title)}
-          actions={
-            canCreate ? (
-              // Not the page's primary: the next thing to do is in the queue (and, with a task open, its own action).
-              <button type="button" className="btn" onClick={() => setCreating(true)}>
-                <Icon name="plus" size={16} />
-                {tx(C.newTask)}
-              </button>
-            ) : undefined
-          }
-          tabs={hasCases ? <TasksAreaTabs /> : undefined}
-        />
+    <div className={embedded ? 'tasks tasks--embedded' : 'page tasks'}>
+      <div className={embedded ? undefined : 'page__inner'}>
+        {!embedded && <PageHeader eyebrow={eyebrow} title={tx(C.title)} actions={newTask} tabs={hasCases ? <TasksAreaTabs /> : undefined} />}
         <div className={openId ? 'tq tq--open' : 'tq'}>
           <div className="sheet tq__sheet">
             <div className="sheet-bar">
+              {!embedded && (
               <div role="tablist" className="tasks__tabs" aria-label={tx(C.title)}>
                 {tabs.map((t, i) => (
                   <button
@@ -221,7 +222,9 @@ export function TasksPage({ eyebrow }: { eyebrow?: string }) {
                   </button>
                 ))}
               </div>
+              )}
               <div className="sheet-bar__end">
+                {embedded && newTask}
                 <span className="tq__sort">
                   {tx(tab === 'closed' ? C.sortClosed : C.sortDue)}
                 </span>

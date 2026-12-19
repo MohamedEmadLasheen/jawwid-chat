@@ -18,7 +18,7 @@
  * during this pass or is one edit away from breaking silently.
  */
 import { randomUUID } from 'node:crypto';
-import { buildGraph, seed, truncate, type Scenario } from './harness';
+import { buildGraph, seed, seedSuperAdmin, truncate, type Scenario } from './harness';
 import { CommErrorCode } from '@platform/errors';
 import { StoryAudienceKind, StoryState } from '@communication/contracts/vocab';
 import { CommEvent } from '@communication/contracts/events';
@@ -89,10 +89,15 @@ async function makeTenant(slug: string): Promise<Tenant> {
     `insert into chat.organization (id, slug, display_name)
      values ('${t.orgId}'::uuid, '${slug}', 'Org ${slug}')`,
   );
-  await prisma.$executeRawUnsafe(
-    `insert into chat.staff (id, name, role, is_active, organization_id)
-     values ('${t.staffId}'::uuid, 'admin_${slug}', 'admin', true, '${t.orgId}'::uuid)`,
-  );
+  // Owner 2026-12-14: a plain admin with no learners can no longer broadcast to all families / all teachers, so the
+  // tenant's publisher is its super admin (the organization owner), who keeps the broadcast clauses.
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`select set_config('chat.provisioning_super_admin', 'on', true)`),
+    prisma.$executeRawUnsafe(
+      `insert into chat.staff (id, name, role, is_active, organization_id)
+       values ('${t.staffId}'::uuid, 'admin_${slug}', 'super_admin', true, '${t.orgId}'::uuid)`,
+    ),
+  ]);
   await prisma.$executeRawUnsafe(
     `insert into chat.family (id, display_name, owner_id, language, organization_id)
      values ('${t.familyId}'::uuid, 'family_${slug}', '${t.staffId}'::uuid, 'ar', '${t.orgId}'::uuid)`,
@@ -150,11 +155,11 @@ beforeEach(async () => {
 
 describe('§A a story past access cannot mint media', () => {
   it('an EXPIRED story hands out no media URL, not even to its publisher', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     // Live: the publisher sees a URL.
-    expect((await stories.list(s.ownerId)).find((x) => x.id === id)!.mediaUrl).toMatch(STORY_MEDIA_LINK);
+    expect((await stories.list(s.managerId)).find((x) => x.id === id)!.mediaUrl).toMatch(STORY_MEDIA_LINK);
 
     await prisma.story.update({
       where: { id },
@@ -162,30 +167,30 @@ describe('§A a story past access cannot mint media', () => {
     });
 
     // Past expiry, and BEFORE any sweep has relabelled it: no URL.
-    const listed = (await stories.list(s.ownerId)).find((x) => x.id === id)!;
+    const listed = (await stories.list(s.managerId)).find((x) => x.id === id)!;
     expect(listed.mediaUrl).toBeNull();
   });
 
   it('a DELETED story is absent from every surface, so there is nothing to sign', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
-    await stories.remove(id, s.ownerId, 'wrong picture');
+    await stories.remove(id, s.managerId, 'wrong picture');
 
     // Not merely "no URL" -- the story is not returned at all, to anyone.
-    expect((await stories.list(s.ownerId)).map((x) => x.id)).not.toContain(id);
-    expect((await stories.list(s.ownerId, false)).map((x) => x.id)).not.toContain(id);
+    expect((await stories.list(s.managerId)).map((x) => x.id)).not.toContain(id);
+    expect((await stories.list(s.managerId, false)).map((x) => x.id)).not.toContain(id);
     expect(await stories.feed(s.parentId)).toEqual([]);
 
     // The bytes are still there during retention, which is exactly why no surface
     // may hand out a key for them.
     const row = await prisma.story.findUniqueOrThrow({ where: { id } });
     expect(row.mediaObjectKey).not.toBeNull();
-    expect(JSON.stringify(await stories.list(s.ownerId))).not.toContain(row.mediaObjectKey!);
+    expect(JSON.stringify(await stories.list(s.managerId))).not.toContain(row.mediaObjectKey!);
   });
 
   it('a DRAFT does hand one out — the author has to see what they attached', async () => {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       mediaObjectKey: `stories/${randomUUID()}`,
       mediaKind: 'image',
       mediaMime: 'image/png',
@@ -195,7 +200,7 @@ describe('§A a story past access cannot mint media', () => {
   });
 
   it('a recipient gets no media URL once the story expires', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     expect((await stories.feed(s.parentId))[0].mediaUrl).toMatch(STORY_MEDIA_LINK);
@@ -215,7 +220,7 @@ describe('§A a story past access cannot mint media', () => {
 
 describe('§B media is purged on every path, and never orphaned forever', () => {
   async function draftWithMedia(bodyless = false): Promise<string> {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       mediaObjectKey: `stories/${randomUUID()}`,
       mediaKind: 'image',
       mediaMime: 'image/png',
@@ -243,7 +248,7 @@ describe('§B media is purged on every path, and never orphaned forever', () => 
     // a picture-only publication. Every earlier retention test happened to set a
     // body, which is how it hid.
     const id = await draftWithMedia(true);
-    await stories.publish(id, s.ownerId);
+    await stories.publish(id, s.managerId);
     await giveLegacyExpiry(id);
     await ageStory(id, RETENTION_PAST);
 
@@ -279,22 +284,22 @@ describe('§B media is purged on every path, and never orphaned forever', () => 
     const drafted = await draftWithMedia();
 
     const expired = await draftWithMedia();
-    await stories.publish(expired, s.ownerId);
+    await stories.publish(expired, s.managerId);
     await giveLegacyExpiry(expired);
 
     const deleted = await draftWithMedia();
-    await stories.publish(deleted, s.ownerId);
-    await stories.remove(deleted, s.ownerId, 'removed');
+    await stories.publish(deleted, s.managerId);
+    await stories.remove(deleted, s.managerId, 'removed');
 
     // Published with an expiry the sweep has not relabelled yet.
     const stillPublished = await draftWithMedia();
-    await stories.publish(stillPublished, s.ownerId);
+    await stories.publish(stillPublished, s.managerId);
     await giveLegacyExpiry(stillPublished);
 
     // Published since 2026-10-17: no expiry, so its access has not ended and
     // its media is not "past the window" -- it is the publication.
     const permanent = await draftWithMedia();
-    await stories.publish(permanent, s.ownerId);
+    await stories.publish(permanent, s.managerId);
 
     for (const id of [drafted, expired, deleted, stillPublished, permanent]) {
       await ageStory(id, RETENTION_PAST);
@@ -314,7 +319,7 @@ describe('§B media is purged on every path, and never orphaned forever', () => 
 
   it('a story that does not expire keeps its media however old it is', async () => {
     const id = await draftWithMedia(true);
-    await stories.publish(id, s.ownerId);
+    await stories.publish(id, s.managerId);
     await ageStory(id, RETENTION_PAST * 10);
 
     expect(await storySweeper.sweep()).toEqual({ expired: 0, purged: 0 });
@@ -340,7 +345,7 @@ describe('§C two organizations cannot reach each other', () => {
   let bStory: string;
 
   beforeEach(async () => {
-    aStory = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    aStory = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     bStory = await publishedStory(orgB.staffId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
@@ -349,7 +354,7 @@ describe('§C two organizations cannot reach each other', () => {
   });
 
   it('each publisher’s list contains only their own organization’s stories', async () => {
-    const a = (await stories.list(s.ownerId)).map((x) => x.id);
+    const a = (await stories.list(s.managerId)).map((x) => x.id);
     const b = (await stories.list(orgB.staffId)).map((x) => x.id);
 
     expect(a).toContain(aStory);
@@ -361,7 +366,7 @@ describe('§C two organizations cannot reach each other', () => {
   it('a publisher cannot read the other tenant’s VIEWERS', async () => {
     await stories.markViewed(bStory, orgB.contactId);
 
-    await expect(stories.viewers(bStory, s.ownerId)).rejects.toMatchObject({
+    await expect(stories.viewers(bStory, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_NOT_FOUND,
     });
     await expect(stories.viewers(aStory, orgB.staffId)).rejects.toMatchObject({
@@ -372,10 +377,10 @@ describe('§C two organizations cannot reach each other', () => {
   });
 
   it('a publisher cannot publish or delete the other tenant’s story', async () => {
-    await expect(stories.remove(bStory, s.ownerId, 'not mine')).rejects.toMatchObject({
+    await expect(stories.remove(bStory, s.managerId, 'not mine')).rejects.toMatchObject({
       code: CommErrorCode.STORY_NOT_FOUND,
     });
-    await expect(stories.publish(bStory, s.ownerId)).rejects.toMatchObject({
+    await expect(stories.publish(bStory, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_NOT_FOUND,
     });
   });
@@ -404,7 +409,7 @@ describe('§C two organizations cannot reach each other', () => {
       [StoryAudienceKind.CONTACT, orgB.contactId],
     ] as const) {
       await expect(
-        stories.create(s.ownerId, { body: 'x', audiences: [{ kind, refId }] }),
+        stories.create(s.managerId, { body: 'x', audiences: [{ kind, refId }] }),
       ).rejects.toMatchObject({ code: CommErrorCode.STORY_AUDIENCE_INVALID });
     }
   });
@@ -446,11 +451,11 @@ describe('§C2 viewer-list access at the edges', () => {
     // in the owning organization can see it. If this should ever become "deletion
     // also hides the viewer list", it is one state check in
     // StoryService.viewers() and this is the test to change.
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await stories.markViewed(id, s.parentId);
-    await stories.remove(id, s.ownerId, 'removed after being seen');
+    await stories.remove(id, s.managerId, 'removed after being seen');
 
-    const viewers = await stories.viewers(id, s.ownerId);
+    const viewers = await stories.viewers(id, s.managerId);
     expect(viewers.map((v) => v.actorId)).toEqual([s.parentId]);
 
     // A recipient still cannot, deleted or not.
@@ -460,7 +465,7 @@ describe('§C2 viewer-list access at the edges', () => {
   });
 
   it('an unknown caller gets 401, never an empty viewer list', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     // An empty list would tell an unauthenticated caller the story exists.
     await expect(stories.viewers(id, randomUUID())).rejects.toMatchObject({
       code: CommErrorCode.UNKNOWN_ACTOR,
@@ -468,7 +473,7 @@ describe('§C2 viewer-list access at the edges', () => {
   });
 
   it('every story route refuses an unknown caller the same way', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const ghost = randomUUID();
     const calls: Array<Promise<unknown>> = [
       stories.feed(ghost),
@@ -509,7 +514,7 @@ describe('§D expiry holds with the sweeper never running', () => {
   } as unknown as StorySweeper;
 
   it('before expiry: visible, openable, viewable, media signed', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     const feed = await stories.feed(s.parentId);
@@ -520,7 +525,7 @@ describe('§D expiry holds with the sweeper never running', () => {
   });
 
   it('after expiry: invisible, unopenable, unviewable, no media — with NO sweep', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     await prisma.story.update({
@@ -537,11 +542,11 @@ describe('§D expiry holds with the sweeper never running', () => {
     await expect(stories.markViewed(id, s.parentId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_EXPIRED,
     });
-    expect((await stories.list(s.ownerId)).find((x) => x.id === id)!.mediaUrl).toBeNull();
+    expect((await stories.list(s.managerId)).find((x) => x.id === id)!.mediaUrl).toBeNull();
   });
 
   it('the exact boundary: one millisecond past expires_at is already gone', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await prisma.story.update({
       where: { id },
       data: { expiresAt: new Date(Date.now() - 1) },
@@ -556,20 +561,20 @@ describe('§D expiry holds with the sweeper never running', () => {
 
 describe('§E an empty audience is never everyone', () => {
   it('create with no clauses is refused', async () => {
-    await expect(stories.create(s.ownerId, { body: 'x', audiences: [] })).rejects.toMatchObject({
+    await expect(stories.create(s.managerId, { body: 'x', audiences: [] })).rejects.toMatchObject({
       code: CommErrorCode.STORY_AUDIENCE_EMPTY,
     });
   });
 
   it('a story whose audience rows were removed publishes to NOBODY, not everybody', async () => {
-    const draft = await stories.create(s.ownerId, {
+    const draft = await stories.create(s.managerId, {
       body: 'x',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
     // Simulate the rows going missing between draft and publish.
     await prisma.storyAudience.deleteMany({ where: { storyId: draft.id } });
 
-    await expect(stories.publish(draft.id, s.ownerId)).rejects.toMatchObject({
+    await expect(stories.publish(draft.id, s.managerId)).rejects.toMatchObject({
       code: CommErrorCode.STORY_AUDIENCE_EMPTY,
     });
     expect(await prisma.storyRecipient.count({ where: { storyId: draft.id } })).toBe(0);
@@ -596,11 +601,11 @@ describe('§E an empty audience is never everyone', () => {
        values ('${child}'::uuid, chat.default_organization_id(), '${s.ownerId}'::uuid, '${s.managerId}'::uuid)`,
     );
     try {
-      const draft = await stories.create(s.ownerId, {
+      const draft = await stories.create(s.managerId, {
         body: 'x',
         audiences: [{ kind: StoryAudienceKind.FAMILY, refId: emptyFamily }],
       });
-      await expect(stories.publish(draft.id, s.ownerId)).rejects.toMatchObject({
+      await expect(stories.publish(draft.id, s.managerId)).rejects.toMatchObject({
         code: CommErrorCode.STORY_AUDIENCE_EMPTY,
       });
     } finally {
@@ -617,7 +622,7 @@ describe('§E an empty audience is never everyone', () => {
 
 describe('§F all_families / all_teachers mean THIS academy', () => {
   it('all_families never reaches another organization’s contacts', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } })).map(
       (r) => r.actorId,
     );
@@ -632,7 +637,8 @@ describe('§F all_families / all_teachers mean THIS academy', () => {
        values ('${bTeacher}'::uuid, 'teacher_b', true, '${orgB.orgId}'::uuid)`,
     );
     try {
-      const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
+      // Owner 2026-12-14: all_teachers is the super admin's (the Operations manager addresses families only).
+      const id = await publishedStory(await seedSuperAdmin(prisma, 'sa_hard'), [{ kind: StoryAudienceKind.ALL_TEACHERS }]);
       const ids = (await prisma.storyRecipient.findMany({ where: { storyId: id } })).map(
         (r) => r.actorId,
       );
@@ -651,7 +657,7 @@ describe('§F all_families / all_teachers mean THIS academy', () => {
 
 describe('§G the fan-out cannot exceed the audience', () => {
   it('a DRAFT produces no outbox event at all', async () => {
-    await stories.create(s.ownerId, {
+    await stories.create(s.managerId, {
       body: 'x',
       audiences: [{ kind: StoryAudienceKind.ALL_FAMILIES }],
     });
@@ -659,17 +665,17 @@ describe('§G the fan-out cannot exceed the audience', () => {
   });
 
   it('publishing enqueues exactly one event, and deleting enqueues a retirement not a publication', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     expect(await prisma.outboxEvent.count({ where: { type: CommEvent.STORY_PUBLISHED } })).toBe(1);
 
-    await stories.remove(id, s.ownerId, 'gone');
+    await stories.remove(id, s.managerId, 'gone');
     // Still exactly one publication event: deletion must never re-announce.
     expect(await prisma.outboxEvent.count({ where: { type: CommEvent.STORY_PUBLISHED } })).toBe(1);
     expect(await prisma.outboxEvent.count({ where: { type: CommEvent.STORY_RETIRED } })).toBe(1);
   });
 
   it('the dedupe key is deterministic per story per recipient', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     const recipients = await prisma.storyRecipient.findMany({ where: { storyId: id } });
 
     await g.outboxWorker.drain(50);
@@ -688,7 +694,7 @@ describe('§G the fan-out cannot exceed the audience', () => {
   });
 
   it('notifies only the resolved audience — never a non-recipient', async () => {
-    const id = await publishedStory(s.ownerId, [
+    const id = await publishedStory(s.managerId, [
       { kind: StoryAudienceKind.FAMILY, refId: s.familyId },
     ]);
     await g.outboxWorker.drain(50);
@@ -706,15 +712,15 @@ describe('§G the fan-out cannot exceed the audience', () => {
   });
 
   it('a story retired before the drain is never announced', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
-    await stories.remove(id, s.ownerId, 'pulled before the worker ran');
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await stories.remove(id, s.managerId, 'pulled before the worker ran');
 
     await g.outboxWorker.drain(50);
     expect(await prisma.notification.count({ where: { eventType: 'story_published' } })).toBe(0);
   });
 
   it('the notification body carries no story content', async () => {
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await g.outboxWorker.drain(50);
     const n = await prisma.notification.findFirst({ where: { eventType: 'story_published' } });
     const vars = n!.variables as Record<string, unknown>;
@@ -730,7 +736,7 @@ describe('§G the fan-out cannot exceed the audience', () => {
 
 describe('§H failure isolation', () => {
   it('a failing media purge does not stop expiry, and reports the rest of the batch', async () => {
-    const id = await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
+    const id = await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }], {
       media: true,
     });
     // A pre-2026-10-17 expiring story: only those expire and purge.
@@ -760,7 +766,7 @@ describe('§H failure isolation', () => {
 
   it('the story sweep touches no call row', async () => {
     const before = await prisma.call.count();
-    await publishedStory(s.ownerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
+    await publishedStory(s.managerId, [{ kind: StoryAudienceKind.ALL_FAMILIES }]);
     await storySweeper.sweep();
     expect(await prisma.call.count()).toBe(before);
   });

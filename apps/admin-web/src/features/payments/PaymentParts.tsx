@@ -275,7 +275,7 @@ function RequestItem({ request: r, canCancel, onCancel }: { request: PaymentRequ
       </div>
       {r.cancelled && (
         <p className="pf-entry__meta" dir="auto">
-          {tx(PAY.cancelledBy, { name: r.cancelled.by.name, reason: r.cancelled.reason })}
+          {r.cancelled.by ? tx(PAY.cancelledBy, { name: r.cancelled.by.name, reason: r.cancelled.reason }) : tx(PAY.cancelledAuto, { reason: r.cancelled.reason })}
         </p>
       )}
       {open && (r.link || canCancel) && (
@@ -398,7 +398,7 @@ function PaymentItem({ payment: p, onVoid, onRefund }: { payment: Payment; onVoi
       ))}
       {p.voided && (
         <p className="pf-entry__meta" dir="auto">
-          {tx(PAY.voidedLine, { name: p.voided.by.name, reason: p.voided.reason })}
+          {p.voided.by ? tx(PAY.voidedLine, { name: p.voided.by.name, reason: p.voided.reason }) : tx(PAY.voidedAuto, { reason: p.voided.reason })}
         </p>
       )}
       {(onVoid || onRefund) && (

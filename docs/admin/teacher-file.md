@@ -16,7 +16,7 @@ arrive with PD-9 through their own routes, never through this one.
 | Complaints, with their resolution | `chat.teacher_supervision_entry` | built |
 | Monthly performance comment, versioned per month | `chat.teacher_supervision_entry` | built |
 | Extra days off, with cancellation | `chat.teacher_supervision_entry` | built |
-| Schedule: working hours and the next 14 days' lessons | `GET /teachers/:id/availability`, `GET /lessons?teacherId=` (PD-11) | built (2026-10-21), read-only; edits stay on the Schedules tab |
+| Schedule: working hours and the next 14 days' lessons | `GET /teachers/:id/availability`, `GET /lessons?teacherId=` (PD-11) | built (2026-10-21), read-only; working hours are record-only since 2026-12-12 (nothing books against them) |
 | Monthly performance: the month's KPIs beside the supervisor's comment | `GET /stats/teachers/:id?month=` (PD-11 T5) | built (2026-10-21) |
 | Teaching market, current students | `chat.teacher_file.teaching_market`, `chat.learner.teacher_id` | built (PD-18, 2026-10-21) |
 | Salary type, currency, monthly salary or hourly rate | `chat.teacher_pay_terms`, versioned by effective month | built (PD-18); super admin and Teachers manager (PD-43) |

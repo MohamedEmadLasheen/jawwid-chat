@@ -182,20 +182,20 @@ describe('PD-36 in the chat workspace', () => {
   beforeEach(() => fakeSocket.handlers.clear())
   afterEach(() => vi.unstubAllGlobals())
 
-  it('a chat that asked me in, unopened, leads the list -- above a pinned one -- with "Mentioned"', async () => {
+  it('DEC-26: a chat that asked me in is marked "Mentioned" and sits where its newest activity puts it (a pinned chat stays above)', async () => {
     stubApi({
       conversations: [
-        conv('pinned', { title: 'Pinned chat', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
-        conv('asked', { title: 'Asked chat', viewerState: { pinned: false, archived: false, mutedUntil: null, mention: summons() } }),
+        conv('pinned', { title: 'Pinned chat', lastActivityAt: '2026-10-01T00:00:00.000Z', viewerState: { pinned: true, archived: false, mutedUntil: null } }),
+        conv('asked', { title: 'Asked chat', lastActivityAt: '2026-10-14T09:00:00.000Z', viewerState: { pinned: false, archived: false, mutedUntil: null, mention: summons() } }),
+        conv('newer', { title: 'Newer chat', lastActivityAt: '2026-10-14T10:00:00.000Z' }),
       ],
       messages: {},
     })
     renderChat()
-    // The summons also leads the empty pane's queue now (it asks this viewer to act), so the list is read on its own.
     await screen.findByText('Asked chat', { selector: '.conv-row__name bdi' })
     const list = document.getElementById('chat-list') as HTMLElement
     const rows = [...list.querySelectorAll('.conv-row__name')].map((n) => n.textContent)
-    expect(rows).toEqual(['Asked chat', 'Pinned chat'])
+    expect(rows).toEqual(['Pinned chat', 'Newer chat', 'Asked chat'])
     expect(within(list).getByText('Mentioned')).toBeInTheDocument()
   })
 

@@ -23,6 +23,7 @@ export type NavArea =
   | 'tasks'
   | 'dashboard'
   | 'stories'
+  | 'announcements'
   | 'organization'
   | 'teachers'
   | 'instalments'
@@ -42,10 +43,13 @@ export type NavArea =
   | 'schedule'
   | 'cases'
   | 'certificates'
-  | 'lesson-audio'
   | 'moderation'
   | 'teacher-attendance'
   | 'teacher-grants'
+  | 'money-in'
+  | 'expenses'
+  | 'month-result'
+  | 'payroll'
   | 'settings'
 
 /** Roles that operate the customer relationship. */
@@ -98,8 +102,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    // `lesson-audio` (PD-48): the voice-over review page, under More.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'teacher-profiles', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -112,8 +115,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    // PD-48: Lesson audio -- offered when GET /lesson-audio/access opens it (the Teachers manager).
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'moderation', 'teacher-attendance', 'teacher-grants', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -130,21 +132,20 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // teacher-profiles: admin and coverage pass the reviewer role check, but
     // only the Teachers department reviews (ADMIN-006), so the entry waits for
     // the server's word (SERVER_CONFIRMED_AREAS).
-    // PD-48: Lesson audio, for a Teachers supervisor (listens) -- on the server's word.
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'teacher-profiles', 'accounts', 'materials', 'cases', 'certificates', 'lesson-audio', 'teacher-attendance', 'teacher-grants']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
-    // tasks given to them, as every staff member has; PD-48: the Pronunciation
-    // reviewer -- the Lesson audio page, on the server's word.
+    // tasks given to them, as every staff member has.
     // Educational materials: a designated Content author is a specialist, on the server's word.
-    return ['certificates', 'tasks', 'lesson-audio', 'materials']
+    // The Academy calendar is every staff member's to open (owner, 2026-12-15), read-only unless the server says otherwise.
+    return ['certificates', 'tasks', 'materials', 'schedule']
   }
   if (isDepartment(role)) {
     // Departments get tasks — they may not open family records — and, PD-21
     // (owner decision: every staff role), account administration.
-    return ['tasks', 'accounts']
+    return ['tasks', 'accounts', 'schedule', 'money-in', 'expenses', 'month-result']
   }
   return []
 }
@@ -193,16 +194,32 @@ export interface DepartmentAccess {
    * Operations supervisor (the teachers of their families).
    */
   supervisionPage?: boolean
+  /**
+   * Owner 2026-12-17: GET /lessons/access -- the Teachers area's Teacher files tab, for the Teachers department and, without
+   * pay, for Operations and Sales.
+   */
+  teacherFiles?: boolean
   /** PD-41: GET /certificates/access -- the account holds a certificates key. */
   certificates?: boolean
-  /** PD-48: GET /lesson-audio/access -- the account holds lesson_audio.view or .review. */
-  lessonAudio?: boolean
   /** PD-52: GET /teacher-records/access -- attendance.view, the Attendance & Complaints page. */
   teacherAttendance?: boolean
   /** PD-52: GET /teacher-records/access -- grants.view, the Grants & Testimonials page. */
   teacherGrants?: boolean
   /** PD-57: GET /me reports `moderation.view` -- the moderation queue. */
   moderation?: boolean
+  /**
+   * GET /announcements/log/senders answers 200: the account is a supervisor (sends to her own students'
+   * families) or a department manager (reads his department's sent log). Supervisor is data, not a role.
+   */
+  announcements?: boolean
+  /** Phase 3: GET /money-in/access answers enabled -- the Money in page. */
+  moneyIn?: boolean
+  /** Phase 4: GET /money-out/access answers enabled -- the Expenses page. */
+  moneyOut?: boolean
+  /** Phase 5: GET /month-result/access answers enabled -- the Month result page. */
+  monthResult?: boolean
+  /** Payroll tabs: GET /payroll-tabs/access answers enabled -- the department tabs of Payroll (المرتبات). */
+  payrollTabs?: boolean
 }
 
 /**
@@ -213,7 +230,7 @@ export interface DepartmentAccess {
 const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => boolean>> = {
   // The Teachers department's area. Operations, offered its Supervision page here
   // until PD-52, has the two teacher-records pages instead.
-  teachers: (a) => a.lessonManager === true,
+  teachers: (a) => a.lessonManager === true || a.teacherFiles === true,
   trials: (a) => a.lessonManager === true || a.sales === true || a.operations === true,
   // PD-59: the Sales pipeline is Sales' and the super admin's -- exactly what GET /lessons/access calls `sales`.
   'sales-pipeline': (a) => a.sales === true,
@@ -236,8 +253,6 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   schedule: (a) => a.calendar === true,
   // PD-41: the Certificates page, for whoever holds a certificates key.
   certificates: (a) => a.certificates === true,
-  // PD-48: the Lesson audio review page, for whoever may listen.
-  'lesson-audio': (a) => a.lessonAudio === true,
   // ADMIN-006: credential review is the Teachers department's and the super
   // admin's -- the same people GET /lessons/access calls lessonManager.
   'teacher-profiles': (a) => a.lessonManager === true,
@@ -246,6 +261,17 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   'teacher-grants': (a) => a.teacherGrants === true,
   // PD-57: the moderation queue, for whoever holds moderation.view (managers and the super admin by template).
   moderation: (a) => a.moderation === true,
+  // Announcements: a supervisor is a fact in the database, not a role; the server's log/senders answer decides.
+  announcements: (a) => a.announcements === true,
+  // Phase 3: Money in, on GET /money-in/access (the feature flag and the viewer's right to see money).
+  'money-in': (a) => a.moneyIn === true,
+  // Phase 4: Expenses, on GET /money-out/access.
+  expenses: (a) => a.moneyOut === true,
+  // Phase 5: Month result, on GET /month-result/access.
+  'month-result': (a) => a.monthResult === true,
+  // Payroll (Finance): the teacher pay screens keep the teacher file's own gate -- the super admin and the Teachers department.
+  // ...and the department tabs, on GET /payroll-tabs/access (a Sales or Operations manager has no teacher-file gate).
+  payroll: (a) => a.lessonManager === true || a.payrollTabs === true,
 }
 
 /** What navigation shows: the areas this role may open, minus those the server has not confirmed. */

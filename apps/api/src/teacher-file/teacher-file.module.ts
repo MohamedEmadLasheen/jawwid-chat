@@ -15,8 +15,11 @@ import { AuthModule } from '../platform/auth/auth.module';
 import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
 import { TeacherOnboardingController } from './teacher-onboarding.controller';
 import { TeacherOnboardingService } from './teacher-onboarding.service';
+import { TeacherSearchSource } from './teacher-search.source';
 import { TeacherRecordsController } from './teacher-records.controller';
 import { TeacherRecordsService } from './teacher-records.service';
+import { TeacherFollowupController } from './teacher-followup.controller';
+import { TeacherFollowupService } from './teacher-followup.service';
 import { AccountDeletionModule } from '../account-deletion/account-deletion.module';
 import { TeacherDeletionRequestController } from './teacher-deletion-request.controller';
 
@@ -39,9 +42,10 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
   imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
-  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController],
+  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController],
   providers: [
     TeacherFileService,
+    TeacherSearchSource,
     TeacherPayrollService,
     TeacherLessonReportsService,
     ParentFeedbackService,
@@ -49,9 +53,11 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
     TeacherOnboardingService,
     // PD-52: the teacher-records pages' access answer.
     TeacherRecordsService,
+    // Teachers department monthly follow-up (read-only, behind chat.config feature.teachers_followup).
+    TeacherFollowupService,
     { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
   ],
   // PD-35 B5: escalation cases ask who a piece of feedback is about (ids only).
-  exports: [ParentFeedbackService],
+  exports: [ParentFeedbackService, TeacherSearchSource],
 })
 export class TeacherFileModule {}

@@ -29,7 +29,7 @@
 .sc-mast__actions { gap: var(--space-3); }
 .sc-zone { font-size: var(--fs-xs); color: var(--ink-muted); }
 /* Under 1366 px the header keeps to one row: the zone moves into the range's tooltip. */
-@media (max-width: 1365px) and (min-width: 721px) {
+@media (max-width: 1365px) and (min-width: 768px) {
   .sc-zone { display: none; }
 }
 
@@ -124,11 +124,11 @@
 .sc-sample--struck { background: var(--surface-2) linear-gradient(var(--ink-muted), var(--ink-muted)) center / 60% 1px no-repeat; border: 0; }
 .sc-sample--off { background: var(--sc-off); border: 0; box-shadow: inset 0 0 0 1px var(--line); }
 .sc-sample--pair { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; padding: 0; background: none; border: 0; }
-.sc-sample--pair > span { border-radius: 2px; background: var(--sc-fill); box-shadow: 0 0 0 1.5px var(--urgent); }
-.sc-sample--held { border-inline-start: 4px solid var(--urgent); }
+.sc-sample--pair > span { border-radius: 2px; background: var(--sc-fill); box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-sample--held { border-inline-start: 4px solid var(--sc-alert); }
 .sc-sample--past { background: var(--surface-2); border-color: var(--line); border-inline-start-color: var(--line-strong); }
 .sc-sample--outside::after { content: ''; position: absolute; inset-block-start: 2px; inset-inline-end: 2px; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
-.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
+.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
 .sc-sample--ghost { background: var(--surface); border: 1.5px dashed var(--ink-muted); }
 .sc-sample--plain { --sc-fill: var(--surface); --sc-border: var(--teal); }
 .sc-sample--band { background: var(--sc-band); border: 0; box-shadow: inset 0 0 0 1px var(--line); }
@@ -380,7 +380,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-lesson__name .icon { flex: none; }
 .sc-lesson__line { display: flex; align-items: center; gap: 3px; min-inline-size: 0; }
 .sc-lesson__marks { display: inline-flex; flex: none; gap: 2px; color: currentColor; }
-.sc-lesson--held .sc-lesson__marks { color: var(--urgent); }
+.sc-lesson--held .sc-lesson__marks { color: var(--sc-alert); }
 .sc-lesson__time { font-size: 13px; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: clip; font-variant-numeric: tabular-nums; unicode-bidi: isolate; text-align: start; }
 /* How much fits: the whole time, its start, or only the name (the tooltip says it all). */
 .sc-lesson__time--range { display: none; }
@@ -403,15 +403,14 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-lesson--anon .sc-lesson__time { font-weight: 600; }
 
 .sc-lesson--trial { border: 1.5px dashed var(--sc-border); border-inline-start-width: 3px; }
-.sc-lesson.sc-c-none.sc-lesson--trial { --sc-fill: var(--teal-tint); }
 .sc-lesson--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
 .sc-lesson--moved, .sc-lesson--not-taught { background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: var(--ink-muted); border: 0; }
 .sc-lesson--moved .sc-lesson__time, .sc-lesson--not-taught .sc-lesson__time { text-decoration: line-through; }
-.sc-lesson.sc-lesson--past { --sc-fill: var(--surface-2); color: var(--ink-muted); }
-.sc-lesson--held { border-inline-start: 4px solid var(--urgent); }
+.sc-lesson.sc-lesson--past { opacity: 0.6; }
+.sc-lesson--held { border-inline-start: 4px solid var(--sc-alert); }
 .sc-lesson--outside::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-end: 3px; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
-.sc-lesson--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
-.sc-lesson--clash:hover { box-shadow: 0 0 0 1.5px var(--urgent), var(--shadow-lift); }
+.sc-lesson--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-lesson--clash:hover { box-shadow: 0 0 0 1.5px var(--sc-alert), var(--shadow-lift); }
 /* Needs a substitute: a hollow block over the hatched leave; the red is the one count on the teacher. */
 .sc-lesson--ghost { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--ink-muted); }
 .sc-lesson.sc-lesson--other { --sc-fill: var(--surface-2); --sc-border: var(--line-strong); --sc-text: var(--ink-muted); }
@@ -446,7 +445,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 }
 .sc-dayhead--today .sc-dayhead__name { color: var(--ink); font-weight: 600; }
 
-.sc-cellwrap { display: flex; min-inline-size: 0; padding: 4px 3px; border-inline-start: 1px solid var(--line-2); }
+.sc-cellwrap { display: flex; flex-direction: column; gap: 3px; min-inline-size: 0; padding: 4px 3px; border-inline-start: 1px solid var(--line-2); }
 .sc-cell {
   flex: 1;
   display: flex;
@@ -475,7 +474,7 @@ html[lang='ar'] .sc-row__name { font-size: 15px; }
 .sc-cell__bar > span { display: block; block-size: 100%; border-radius: 2px; background: color-mix(in srgb, var(--teal) 55%, var(--surface)); }
 /* A mark: the word in ink, its dot in the state's colour (red is the dot, never the reason). */
 .sc-mark { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; line-height: 1; color: var(--ink-2); white-space: nowrap; }
-.sc-mark::before { content: ''; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--urgent-solid); }
+.sc-mark::before { content: ''; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--sc-alert); }
 .sc-mark--outside::before { background: var(--waiting); }
 .sc-row__sub .sc-mark { font-weight: 500; }
 
@@ -516,7 +515,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-heat--leave { background: var(--sc-hatch); background-color: var(--surface); color: var(--ink); }
 .sc-heat--outside::after { content: ''; inline-size: 8px; block-size: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--waiting); background: var(--surface); }
 .sc-heat--4.sc-heat--outside::after { box-shadow: 0 0 0 1.5px var(--surface); }
-.sc-heat--uncovered::after { content: ''; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--urgent-solid); box-shadow: 0 0 0 1.5px var(--surface); }
+.sc-heat--uncovered::after { content: ''; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--sc-alert); box-shadow: 0 0 0 1.5px var(--surface); }
 .sc-heat--match { box-shadow: inset 0 0 0 2px var(--teal); }
 
 /* ------------------------------------------------- needs your attention */
@@ -530,7 +529,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-attn__item:last-child { border-block-end: 0; }
 .sc-attn__item:hover, .sc-attn__item:focus-within { background: var(--surface-hover); }
 /* What kind: urgent red, or amber for a lesson outside working hours. */
-.sc-attn__item::before { content: ''; position: absolute; inset-inline-start: 12px; inset-block-start: 23px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--urgent-solid); }
+.sc-attn__item::before { content: ''; position: absolute; inset-inline-start: 12px; inset-block-start: 23px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--sc-alert); }
 .sc-attn__item--outside::before { background: var(--waiting); }
 .sc-attn__text { display: grid; gap: 2px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .sc-attn__day { margin: 0; padding: 10px var(--space-4) 2px; font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
@@ -563,7 +562,7 @@ button.sc-heat--off { cursor: pointer; }
 .sc-details__notes .sc-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); font-size: var(--fs-sm); }
 .sc-details__notes .sc-note::before { content: ''; flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--waiting); }
 .sc-details__notes .sc-note--urgent { font-weight: 600; }
-.sc-details__notes .sc-note--urgent::before { background: var(--urgent-solid); }
+.sc-details__notes .sc-note--urgent::before { background: var(--sc-alert); }
 
 /* Supervisor dots (filters, legend). */
 .sc-legend__sup {
@@ -613,8 +612,14 @@ button.sc-heat--off { cursor: pointer; }
 .sc-page--narrow .sc-range { font-size: var(--fs-lg); }
 .sc-page--narrow .sc-mast__actions { inline-size: 100%; justify-content: space-between; }
 .sc-page--narrow .sc-step { block-size: 44px; }
+/* The desktop's other controls, kept on the phone: figures by teacher and the legend. */
+.sc-page--narrow .sc-mast__actions { flex-wrap: wrap; gap: var(--space-2); }
+.sc-page--narrow .sc-byteacher-toggle { min-block-size: 44px; }
+.sc-page--narrow .sc-help > .btn { min-block-size: 44px; min-inline-size: 44px; }
+.sc-page--narrow .sc-help__panel { position: fixed; inset-inline: var(--space-3); inset-block-start: auto; inset-block-end: 76px; inline-size: auto; max-block-size: 70dvh; }
+.sc-page--narrow .sc-toolbar__end { order: 3; inline-size: 100%; margin-inline-start: 0; padding-inline-start: 0; }
 .sc-page--narrow .sc-step__arrow { inline-size: 44px; }
-.sc-page--narrow .sc-views > button { min-block-size: 38px; }
+.sc-page--narrow .switch.sc-views > .sc-view { min-block-size: 44px; }
 .sc-page--narrow .sc-sheet { overflow: visible; }
 .sc-page--narrow .sc-attn--inline { margin: var(--space-3); border-radius: 10px; }
 .sc-page--narrow .sc-attn--inline .sc-attn__list { max-block-size: 50vh; }
@@ -690,10 +695,10 @@ button.sc-heat--off { cursor: pointer; }
 .sc-agenda__item--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
 .sc-agenda__item--moved, .sc-agenda__item--not-taught { background: var(--surface-2); color: var(--ink-muted); border: 0; }
 .sc-agenda__item--moved .sc-agenda__time, .sc-agenda__item--not-taught .sc-agenda__time { text-decoration: line-through; }
-.sc-agenda__item.sc-agenda__item--past { --sc-fill: var(--surface-2); color: var(--ink-muted); }
-.sc-agenda__item--held { border-inline-start-color: var(--urgent); }
+.sc-agenda__item.sc-agenda__item--past { opacity: 0.6; }
+.sc-agenda__item--held { border-inline-start-color: var(--sc-alert); }
 .sc-agenda__item--outside::after { content: ''; position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--waiting); }
-.sc-agenda__item--clash { box-shadow: 0 0 0 1.5px var(--urgent); }
+.sc-agenda__item--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
 .sc-agenda__item--ghost { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--ink-muted); }
 .sc-agenda__time { grid-row: span 2; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; unicode-bidi: isolate; }
 .sc-agenda__name { display: flex; align-items: center; gap: 4px; min-inline-size: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -779,4 +784,459 @@ button.sc-heat--off { cursor: pointer; }
   /* The teacher's line ends in an ellipsis rather than mid-word. */
   .sc-grid--week .sc-row__sub { display: block; text-overflow: ellipsis; }
   .sc-grid--week .sc-dayhead__name { font-size: var(--fs-xs); }
+}
+
+/* Teacher hours: the period switch, and on a phone only shift, booked and empty (used and outside stay on wider screens). */
+.sc-hours__periods { margin: var(--space-2) var(--space-3); inline-size: fit-content; }
+.sc-byteacher .num { white-space: nowrap; }
+.sc-byteacher tfoot th, .sc-byteacher tfoot td { font-weight: 600; border-block-start: 1px solid var(--line-strong); }
+@media (max-width: 767px) {
+  .sc-byteacher .sc-col--opt { display: none; }
+}
+
+/* A lesson's details can offer three actions (move, weekly times, the student): they wrap, and on a phone each is a full-width target. */
+.dialog:has(.sc-details) .dialog__actions { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { flex: 1 1 100%; min-block-size: 44px; justify-content: center; text-align: center; }
+}
+
+/* Find a free teacher. */
+.sc-find { display: grid; gap: var(--space-3); }
+.sc-find__days { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.sc-find__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-find__day, .sc-find__len {
+  min-inline-size: 48px; min-block-size: 44px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+}
+.sc-find__day[aria-pressed='true'], .sc-find__len[aria-pressed='true'] { background: var(--teal-tint); border-color: var(--teal); font-weight: 600; }
+.sc-find__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.sc-find__row .input { inline-size: 100%; min-block-size: 44px; }
+.sc-find__go { min-block-size: 44px; justify-self: stretch; }
+.sc-find__results { margin-block-start: var(--space-4); display: grid; gap: var(--space-3); }
+.sc-find__title { margin: 0 0 var(--space-2); font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; }
+.sc-find__count { font-weight: 400; color: var(--ink-muted); }
+.sc-find__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.sc-find__item { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--space-3); align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sc-find__who { display: grid; min-inline-size: 0; }
+.sc-find__who strong { overflow: hidden; text-overflow: ellipsis; }
+.sc-find__cat { font-size: var(--fs-xs); color: var(--ink-muted); }
+.sc-find__slot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--fs-sm); }
+.sc-find__free { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.sc-find__busy { color: var(--ink-muted); }
+.sc-find__item .btn { grid-row: 1; grid-column: 2; min-block-size: 40px; }
+@media (max-width: 767px) { .sc-find-toggle { min-block-size: 44px; } }
+/* The week: each day's lessons as small tappable chips (time, then the student), the hours a small total under them. */
+.sc-grid--week { --sc-row-h: 96px; }
+.sc-wk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sc-chip {
+  inline-size: 100%;
+  display: flex; align-items: baseline; gap: 5px; min-inline-size: 0;
+  padding: 2px 5px; padding-inline-start: 4px;
+  background: var(--sc-fill); color: var(--sc-text);
+  border: 1px solid color-mix(in srgb, var(--sc-border) 32%, transparent);
+  border-inline-start: 3px solid var(--sc-border);
+  border-radius: 5px; font: inherit; font-size: 12.5px; line-height: 1.35; text-align: start; cursor: pointer;
+}
+.sc-chip:hover { box-shadow: var(--shadow-lift); }
+.sc-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.sc-chip.sc-c-none { --sc-fill: var(--surface); --sc-border: var(--teal); --sc-text: var(--ink); }
+.sc-chip__time { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; unicode-bidi: isolate; }
+.sc-chip__name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-chip--trial { border: 1.5px dashed var(--sc-border); border-inline-start-width: 3px; }
+.sc-chip--paused { background: var(--surface-2); color: var(--ink-muted); border-color: var(--line-strong); }
+.sc-chip--moved { background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: var(--ink-muted); border: 0; }
+.sc-chip--moved .sc-chip__time { text-decoration: line-through; }
+.sc-chip--other { opacity: 0.55; }
+/* The hours total under the chips: small, still the way into the day. */
+.sc-grid--week .sc-cell { flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 5px; font-size: var(--fs-xs); color: var(--ink-muted); }
+.sc-grid--week .sc-cell .sc-cell__bar { flex: 1; min-inline-size: 16px; }
+.sc-grid--week .sc-cell .sc-cell__n { font-size: var(--fs-xs); font-weight: 600; }
+.sc-grid--week .sc-cell--empty { display: none; }
+.sc-grid--week .sc-cellwrap:not(:has(.sc-wk)) .sc-cell--empty { display: flex; min-block-size: 24px; }
+
+/* A lesson's details: the actions stack, each one whole, at every width (owner, 2026-12-14). */
+.dialog:has(.sc-details) .dialog__actions { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.dialog:has(.sc-details) .dialog__actions > :is(.btn, a) { inline-size: 100%; max-inline-size: 100%; min-block-size: 40px; justify-content: center; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------- the Students view */
+.ss-embedded { display: flex; flex-direction: column; gap: var(--space-3); }
+.ss-figures { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-figure { min-block-size: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.ss-figure--urgent strong { color: var(--danger, #b42318); }
+@media (max-width: 767px) { .sc-views { flex-wrap: wrap; } }
+/* ------------------------------------------------------------- search box and saved views */
+.sc-toolbar > .sc-search { flex: 1 1 220px; max-inline-size: 420px; }
+.sc-search { position: relative; display: flex; align-items: center; min-inline-size: 0; }
+.sc-search > svg { position: absolute; inset-inline-start: 12px; color: var(--ink-3, #6b7280); pointer-events: none; }
+.sc-search__input { inline-size: 100%; min-block-size: 44px; padding-inline-start: 36px; }
+.sc-search__list { position: absolute; z-index: 30; inset-block-start: calc(100% + 4px); inset-inline: 0; margin: 0; padding: 4px; list-style: none; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); border-radius: var(--radius-md, 10px); box-shadow: 0 8px 24px rgba(0,0,0,.14); max-block-size: 50vh; overflow-y: auto; }
+.sc-search__hit { display: flex; flex-direction: column; align-items: flex-start; inline-size: 100%; min-block-size: 44px; padding: 6px 10px; border: 0; background: none; border-radius: 8px; text-align: start; cursor: pointer; font: inherit; color: inherit; }
+.sc-search__hit:hover, .sc-search__hit:focus-visible { background: var(--surface-2, #f3f4f6); }
+.sc-search__kind { font-size: .8em; color: var(--ink-3, #6b7280); }
+.sc-search__none { padding: 10px; color: var(--ink-3, #6b7280); }
+.sc-saved { position: relative; }
+.sc-saved__button { min-block-size: 44px; display: inline-flex; align-items: center; gap: var(--space-2); }
+.sc-saved__menu { position: absolute; z-index: 30; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-inline-size: 240px; max-inline-size: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); border-radius: var(--radius-md, 10px); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.sc-saved__item { min-block-size: 44px; padding: 6px 10px; border: 0; background: none; border-radius: 8px; text-align: start; cursor: pointer; font: inherit; color: inherit; flex: 1; }
+.sc-saved__item:hover, .sc-saved__item:focus-visible { background: var(--surface-2, #f3f4f6); }
+.sc-saved__row { display: flex; align-items: center; }
+.sc-saved__del { min-inline-size: 44px; min-block-size: 44px; border: 0; background: none; cursor: pointer; font-size: 1.2em; color: var(--ink-3, #6b7280); }
+.sc-saved__save { display: flex; gap: 6px; padding: 6px; border-block-start: 1px solid var(--line, #ddd); margin-block-start: 4px; }
+.sc-saved__save .input { flex: 1; min-inline-size: 0; }
+@media (max-width: 767px) {
+  .sc-toolbar > .sc-search { flex: 1 1 100%; max-inline-size: none; order: -1; }
+  .sc-toolbar { position: relative; }
+  .sc-saved { position: static; }
+  .sc-saved__menu { inset-inline: 0; max-inline-size: none; }
+}
+
+.sc-saved__hint { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-xs); color: var(--ink-muted); border-block-start: 1px solid var(--line-2); }
+/* The phone's scroller has no top padding of its own: a sticky bar then sits flush at its top, with nothing scrolling past above it. */
+.sc-page--narrow { padding-block-start: 0; }
+.sc-page--narrow > .page__inner { padding-block-start: 18px; }
+
+/* "Back 22 Dec" on a paused lesson: the return day, said on the lesson itself. */
+.sc-chip__back, .sc-lesson__back { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0.9; }
+.sc-lesson__back { display: block; line-height: 1.2; }
+
+/* =====================================================================================================
+   Colours (owner, 2026-12-15). Red means free time inside working hours, and only that. A lesson is filled with
+   its supervisor's colour; orange is a clash or a lesson that needs a substitute; grey with a pause icon is a
+   paused student; blue is "returning"; plain neutral is outside working hours. Status is also a shape or a word,
+   never colour alone.
+   ===================================================================================================== */
+.sc-page, .sc-colors {
+  --sc-free: #d92d20;
+  --sc-band: #ffffff;
+  --sc-off: #dddbd3;
+  --sc-alert: #e56a00;
+  --sc-alert-fill: #ffe0bd;
+  --sc-alert-text: #4a2200;
+  --sc-pause-fill: #cdd2d6;
+  --sc-pause-text: #1f272c;
+  --sc-pause-border: #59636a;
+  --sc-return: #1565c0;
+  --sc-none-fill: #455a64;
+  --sc-none-border: #263238;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+  :root:not([data-theme='light']) .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+}
+:root[data-theme='dark'] .sc-page { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+:root[data-theme='dark'] .sc-colors { --sc-free: #e8483b; --sc-band: var(--surface); --sc-off: #2b3438; --sc-alert: #ff9a3d; --sc-alert-fill: #4d2b05; --sc-alert-text: #ffe2c2; --sc-pause-fill: #4a5258; --sc-pause-text: #e8ecee; --sc-pause-border: #9aa4ab; --sc-return: #3b82e0; --sc-none-fill: #546e7a; --sc-none-border: #9fb4bc; }
+
+/* Time: outside working hours is plain neutral; working hours are white; free time is solid red. */
+.sc-track { background-color: var(--sc-off); }
+.sc-band--shift, .sc-band--work { background: var(--sc-band); }
+.sc-empty { container-type: inline-size; display: flex; align-items: center; justify-content: center; background: var(--sc-free); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+.sc-empty__word { color: #fff; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; }
+@container (max-width: 46px) { .sc-empty__word { display: none; } }
+
+/* Lessons: solid fill in the supervisor's colour, a darker edge, white name. */
+.sc-lesson, .sc-chip, .sc-agenda__item {
+  background: var(--sc-fill);
+  color: var(--sc-text);
+  border: 1px solid var(--sc-border);
+  border-inline-start-width: 4px;
+}
+.sc-lesson { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.sc-lesson.sc-c-none, .sc-chip.sc-c-none, .sc-agenda__item.sc-c-none, .sc-sample--plain {
+  --sc-fill: var(--sc-none-fill); --sc-border: var(--sc-none-border); --sc-text: #fff;
+}
+/* Trial keeps its own mark: a dashed white edge inside the fill, and the word. */
+.sc-lesson--trial, .sc-chip--trial, .sc-agenda__item--trial {
+  border: 1px solid var(--sc-border); border-inline-start-width: 4px; outline: 2px dashed rgba(255, 255, 255, 0.92); outline-offset: -5px;
+}
+.sc-lesson--trial:focus-visible, .sc-chip--trial:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* Paused: grey, with a pause icon (the lesson also says "Back 22 Dec"). */
+.sc-lesson--paused, .sc-chip--paused, .sc-agenda__item--paused {
+  background: var(--sc-pause-fill); color: var(--sc-pause-text);
+  border: 1.5px solid var(--sc-pause-border); border-inline-start: 4px solid var(--sc-pause-border); outline: 0;
+}
+/* Returning: a clear blue badge. */
+.sc-return { display: inline-grid; place-items: center; inline-size: 17px; block-size: 17px; border-radius: 50%; background: var(--sc-return); color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.sc-lesson__marks { align-items: center; }
+/* Orange: a clash (ringed, with a mark) and a lesson that needs a substitute (dashed, orange-filled). */
+.sc-lesson--clash, .sc-agenda__item--clash { box-shadow: 0 0 0 3px var(--sc-alert); }
+.sc-lesson--clash:hover { box-shadow: 0 0 0 3px var(--sc-alert), var(--shadow-lift); }
+.sc-lesson--clash::before, .sc-agenda__item--clash::before {
+  content: '!'; position: absolute; z-index: 2; inset-block-start: 2px; inset-inline-end: 3px; display: grid; place-items: center;
+  inline-size: 15px; block-size: 15px; border-radius: 50%; background: var(--sc-alert); color: #fff; font-size: 11px; font-weight: 800; line-height: 1;
+}
+.sc-lesson--ghost, .sc-agenda__item--ghost, .sc-sample--ghost {
+  background: var(--sc-alert-fill); color: var(--sc-alert-text); border: 2px dashed var(--sc-alert); outline: 0;
+}
+.sc-lesson--held, .sc-agenda__item--held { border-inline-start: 4px solid var(--sc-alert); }
+/* Outside working hours (a lesson placed there): a plain dark dot with a white ring, no hue. */
+.sc-lesson--outside::after, .sc-agenda__item--outside::after, .sc-sample--outside::after { background: var(--ink); border: 2px solid #fff; }
+.sc-lesson--outside::after { box-sizing: border-box; }
+.sc-count--urgent, .sc-page .sc-row__head .count--urgent { background: var(--sc-alert); color: #fff; box-shadow: none; }
+
+/* The week: each working day as a bar, booked in teal, the rest solid red; the free hours in red words. */
+.sc-cell--off { background: var(--sc-off); }
+.sc-cell__bar { display: flex; block-size: 8px; border-radius: 4px; background: var(--sc-off); overflow: hidden; }
+.sc-cell__bar > span { display: block; block-size: 100%; border-radius: 0; background: none; }
+.sc-cell__bar > .sc-cell__booked { background: var(--teal-solid); }
+.sc-cell__bar > .sc-cell__free { background: var(--sc-free); }
+.sc-cell__freeword { color: var(--sc-free); font-weight: 700; white-space: nowrap; }
+.sc-grid--week .sc-cell__bar { flex: 1 1 36px; }
+.sc-grid--week .sc-cell { flex-wrap: wrap; }
+
+/* The month: red steps by how much of the working day is free. */
+.sc-heat--none, .sc-heat--off { background: var(--sc-off); }
+.sc-heat--0 { background: var(--surface); }
+.sc-heat--1 { background: color-mix(in srgb, var(--sc-free) 18%, var(--surface)); }
+.sc-heat--2 { background: color-mix(in srgb, var(--sc-free) 38%, var(--surface)); }
+.sc-heat--3 { background: color-mix(in srgb, var(--sc-free) 62%, var(--surface)); color: var(--ink); font-weight: 600; }
+.sc-heat--4 { background: var(--sc-free); color: #fff; font-weight: 700; }
+.sc-agenda__month--empty .sc-agenda__status { color: var(--sc-free); font-weight: 700; }
+
+/* A phone's free time: a solid red bar with white words. */
+.sc-agenda__empty { background: var(--sc-free); color: #fff; font-weight: 600; }
+.sc-agenda__empty .sc-agenda__free-label, .sc-agenda__empty .sc-agenda__free { color: #fff; }
+
+/* Legend samples. */
+.sc-sample--free { background: var(--sc-free); border: 0; }
+.sc-sample--band { background: var(--sc-band); border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sc-sample--off { background: var(--sc-off); border: 0; box-shadow: none; }
+.sc-sample--paused { background: var(--sc-pause-fill); border: 1.5px solid var(--sc-pause-border); border-inline-start-width: 3px; color: var(--sc-pause-text); }
+.sc-sample--icon { color: #fff; }
+.sc-sample--paused.sc-sample--icon { color: var(--sc-pause-text); }
+.sc-sample.sc-sample--past { background: var(--sc-fill); border-color: var(--sc-border); opacity: 0.55; }
+.sc-sample--trial { border: 1px solid var(--sc-border); border-inline-start-width: 3px; outline: 2px dashed rgba(255, 255, 255, 0.92); outline-offset: -4px; }
+.sc-sample--clash { box-shadow: 0 0 0 1.5px var(--sc-alert); }
+.sc-sample .sc-return { inline-size: 14px; block-size: 14px; box-shadow: none; }
+
+/* A teacher with no working hours set: free time can't be shown until they are. */
+.sc-nohours {
+  grid-area: 3 / 1 / 4 / -1; display: flex; align-items: flex-start; gap: 5px; margin: 4px 0 0; padding: 3px 7px;
+  border: 1px solid var(--sc-alert); border-radius: 6px; background: var(--sc-alert-fill); color: var(--sc-alert-text);
+  font-size: 11.5px; font-weight: 600; line-height: 1.3;
+}
+.sc-nohours svg { flex: none; margin-block-start: 1px; }
+.sc-agenda__teacher > .sc-nohours { margin-block-end: var(--space-2); font-size: var(--fs-sm); padding: 6px 10px; }
+.sc-colors__retired { font-size: var(--fs-xs); color: var(--sc-alert-text); background: var(--sc-alert-fill); border: 1px solid var(--sc-alert); border-radius: 6px; padding: 1px 6px; }
+
+/* Phone week rows and chips on a solid fill. */
+.sc-chip .sc-chip__time { color: inherit; }
+/* Secondary text on a solid lesson fill stays readable: it inherits the fill's own text colour. */
+.sc-agenda__item .sc-agenda__status { color: inherit; opacity: 0.85; }
+
+/* The week on a phone: days are rows, half-hours are columns (the desktop day on its side). One scroller holds
+   both axes, so the day column sticks while the grid scrolls sideways and the time header sticks while it scrolls
+   down. Everything is placed with logical properties, so dir="rtl" mirrors it. */
+.sc-pwg { max-block-size: calc(100dvh - 150px); min-block-size: 280px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; background: var(--surface); }
+.sc-pwg__grid { --pwg-line: var(--line); inline-size: calc(var(--pwg-head) + var(--pwg-w)); }
+.sc-pwg__row { display: grid; grid-template-columns: var(--pwg-head) var(--pwg-w); border-block-end: 1px solid var(--line-2); }
+.sc-pwg__row--axis { position: sticky; inset-block-start: 0; z-index: 4; background: var(--surface); border-block-end: 1px solid var(--line); }
+.sc-pwg__corner, .sc-pwg__day { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--surface); border-inline-end: 1px solid var(--line); }
+.sc-pwg__corner { z-index: 5; }
+.sc-pwg__axis { display: grid; grid-auto-flow: column; grid-auto-columns: var(--pwg-slot); }
+.sc-pwg__tick { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-block-size: 40px; padding-inline-start: 4px; border-inline-start: 1px solid var(--pwg-line); font-size: 12px; line-height: 1.25; color: var(--ink-2); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.sc-pwg__tick--hour { border-inline-start-color: var(--line-strong); color: var(--ink); font-weight: 600; }
+.sc-pwg__period { font-size: 10.5px; font-weight: 400; color: var(--ink-muted); }
+.sc-pwg__day { display: grid; align-content: center; justify-items: center; gap: 0; padding: 4px 2px; font-size: 12px; color: var(--ink-muted); }
+.sc-pwg__daynum { font-family: var(--font-head); font-size: var(--fs-md); font-weight: 600; color: var(--ink); font-variant-numeric: lining-nums; }
+.sc-pwg__row--today .sc-pwg__day { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold-text); }
+.sc-pwg__row--today .sc-pwg__daynum { color: var(--gold-text); }
+.sc-pwg__track { position: relative; min-inline-size: 0; background-image: repeating-linear-gradient(to right, var(--pwg-line) 0 1px, transparent 1px var(--pwg-slot)); background-color: var(--sc-off, var(--surface)); }
+[dir='rtl'] .sc-pwg__track { background-image: repeating-linear-gradient(to left, var(--pwg-line) 0 1px, transparent 1px var(--pwg-slot)); }
+.sc-pwg__free { position: absolute; inset-block: 0; }
+.sc-pwg__free .sc-empty__word { display: none; }
+.sc-pwg__none { position: sticky; inset-inline-start: calc(var(--pwg-head) + 10px); display: inline-block; padding-block: 12px; font-size: var(--fs-xs); color: var(--ink-muted); }
+.sc-pwg__lesson { min-block-size: 0; }
+/* A box is only as wide as the lesson is long: its first name and its start, marks beside the start. */
+.sc-pwg__lesson .sc-lesson__marks { display: inline-flex; }
+.sc-pwg__lesson .sc-lesson__line { gap: 2px; }
+.sc-pwg__lesson .sc-lesson__time { font-size: 12px; }
+.sc-pwg__lesson .sc-lesson__teacher { display: flex; min-inline-size: 0; font-size: 11px; line-height: 1.3; white-space: nowrap; opacity: 0.85; }
+.sc-pwg__lesson .sc-lesson__teacher bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.sc-pwg__lesson.sc-lesson--half { flex-direction: column; }
+/* A one-column box has no room for marks beside the time: they sit in its corner and the name leaves them room. */
+@container (max-width: 62px) {
+  .sc-pwg__lesson .sc-lesson__marks { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; }
+  .sc-pwg__lesson:has(.sc-lesson__marks) .sc-lesson__name { padding-inline-end: 16px; }
+}
+
+/* =====================================================================================================
+   The day board (owner, 2026-12-19): teachers as thin rows, 24 hours across in half-hour columns, one scroller
+   for both axes. Names stay at the start, the time header and the lesson counts stay on top. Logical properties
+   only, so dir="rtl" mirrors it. The same grid on a phone, only smaller (one breakpoint, 767px).
+   ===================================================================================================== */
+.sc-page {
+  /* Each group's own very pale tint: it sits under the supervisors' colours, free red, grey and clash orange without competing. */
+  --db-tint-full_shift: color-mix(in srgb, #3b6fb0 6%, var(--surface));
+  --db-tint-part_shift: color-mix(in srgb, #b08a3b 8%, var(--surface));
+  --db-tint-hourly: color-mix(in srgb, #3ba070 6%, var(--surface));
+  --db-tint-unset: color-mix(in srgb, #8a5fb0 6%, var(--surface));
+  --sc-now-red: #c62828;
+}
+:root[data-theme='dark'] .sc-page { --sc-now-red: #ff6b5e; }
+.sc-db__tint--full_shift { --db-tint: var(--db-tint-full_shift); }
+.sc-db__tint--part_shift { --db-tint: var(--db-tint-part_shift); }
+.sc-db__tint--hourly { --db-tint: var(--db-tint-hourly); }
+.sc-db__tint--unset { --db-tint: var(--db-tint-unset); }
+
+.sc-db-wrap { min-inline-size: 0; }
+.sc-db {
+  --db-slot: 64px;
+  --db-head: 168px;
+  --db-row-h: 30px;
+  --db-axis-h: 42px;
+  --db-count-h: 26px;
+  --db-w: calc(var(--db-slot) * 48);
+  position: relative;
+  max-block-size: calc(100dvh - 300px);
+  min-block-size: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--surface);
+}
+.sc-db--compact { --db-slot: 40px; }
+@media (max-width: 767px) {
+  .sc-db { --db-slot: 44px; --db-head: 96px; --db-row-h: 28px; --db-axis-h: 40px; max-block-size: calc(100dvh - 230px); }
+  .sc-db--compact { --db-slot: 28px; }
+}
+.sc-db__grid { position: relative; inline-size: calc(var(--db-head) + var(--db-w)); }
+.sc-db__row { display: grid; grid-template-columns: var(--db-head) var(--db-w); border-block-end: 1px solid var(--line-2); }
+.sc-db__group .sc-db__row { block-size: calc(var(--db-row-h) * var(--db-lanes, 1)); }
+.sc-db__head {
+  position: sticky; inset-inline-start: 0; z-index: 4; display: flex; align-items: center; gap: 4px; min-inline-size: 0; overflow: hidden;
+  padding-inline: 8px 4px; border-inline-end: 1px solid var(--line); background: var(--db-tint, var(--surface)); font-size: 12.5px;
+}
+.sc-db__name { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sc-db__head .badge { flex: none; font-size: 10.5px; padding-block: 0; }
+.sc-db__head .count { flex: none; }
+.sc-db__row.is-hl .sc-db__head { box-shadow: inset 3px 0 0 var(--teal); }
+[dir='rtl'] .sc-db__row.is-hl .sc-db__head { box-shadow: inset -3px 0 0 var(--teal); }
+.sc-db__row.is-hl .sc-db__track { box-shadow: inset 0 0 0 2px var(--teal); }
+
+/* The two sticky bands on top: the time header, then the lesson counts. */
+.sc-db__row--axis, .sc-db__row--counts { position: sticky; z-index: 5; background: var(--surface); }
+.sc-db__row--axis { inset-block-start: 0; block-size: var(--db-axis-h); border-block-end: 1px solid var(--line); }
+.sc-db__row--counts { inset-block-start: var(--db-axis-h); block-size: var(--db-count-h); border-block-end: 1px solid var(--line); }
+.sc-db__row--axis .sc-db__head, .sc-db__row--counts .sc-db__head { z-index: 2; background: var(--surface); font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+.sc-db__axis, .sc-db__counts { position: relative; display: grid; grid-template-columns: repeat(48, minmax(0, 1fr)); }
+.sc-db__tick {
+  display: flex; align-items: flex-start; padding-block-start: 5px; min-inline-size: 0; overflow: visible; padding-inline-start: 3px;
+  border-inline-start: 1px solid var(--line-2); font-size: 11px; line-height: 1; color: var(--ink-muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums; unicode-bidi: isolate;
+}
+.sc-db__tick--hour { border-inline-start-color: var(--line-strong); color: var(--ink); font-weight: 600; }
+.sc-db__tick--midnight { border-inline-start: 2px solid var(--ink-2); }
+.sc-db__tick bdi { position: relative; z-index: 1; }
+.sc-db__anchor { position: absolute; inset-block: 0; inline-size: 1px; pointer-events: none; }
+.sc-db__now-label {
+  position: absolute; z-index: 3; inset-block-end: 0; transform: translateX(-50%); padding: 1px 5px; border-radius: 4px 4px 0 0;
+  background: var(--sc-now-red); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+[dir='rtl'] .sc-db__now-label { transform: translateX(50%); }
+.sc-db__count {
+  display: grid; place-items: center; min-inline-size: 0; padding: 0; border: 0; border-inline-start: 1px solid var(--line-2); border-radius: 0;
+  background: color-mix(in srgb, var(--teal) calc(var(--db-heat, 0) * 45%), var(--surface)); color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums; cursor: pointer;
+}
+.sc-db__count:disabled { cursor: default; color: var(--ink-muted); }
+.sc-db__count:not(:disabled):hover { outline: 2px solid var(--teal); outline-offset: -2px; }
+.sc-db__count:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+/* A group: its heading is a thin sticky label on the group's tint. */
+.sc-db__group { background: var(--db-tint); }
+.sc-db__group-row { display: block; background: var(--db-tint); border-block-end: 1px solid var(--line-2); }
+.sc-db__group-label {
+  position: sticky; inset-inline-start: 0; z-index: 4; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; inline-size: var(--db-head);
+  padding: 2px 8px; background: var(--db-tint); font-size: 11px; font-weight: 700; letter-spacing: 0.01em; color: var(--ink-2);
+}
+.sc-db__group-n { padding: 0 6px; border-radius: 8px; background: var(--surface); color: var(--ink-muted); font-weight: 600; }
+
+.sc-db__track {
+  position: relative; min-inline-size: 0; background: var(--db-tint, var(--surface));
+}
+/* Half-hour lines, hour lines stronger, drawn over the bands and under the lessons. */
+.sc-db__track::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px calc(var(--db-slot) * 2)),
+    repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--db-slot));
+}
+[dir='rtl'] .sc-db__track::after {
+  background-image:
+    repeating-linear-gradient(to left, var(--line-strong) 0 1px, transparent 1px calc(var(--db-slot) * 2)),
+    repeating-linear-gradient(to left, var(--line-2) 0 1px, transparent 1px var(--db-slot));
+}
+.sc-band--off { background: var(--sc-off); }
+.sc-db__free { z-index: 0; }
+.sc-db__lesson {
+  z-index: 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 3px; padding-block: 0; padding-inline: 4px 2px; border-radius: 4px;
+}
+.sc-db__lesson .sc-lesson__name { flex: 1 1 auto; font-size: 12px; line-height: 1.2; }
+.sc-db__lesson .sc-lesson__marks { flex: none; }
+.sc-db__lesson:hover { z-index: 3; }
+.sc-db__lesson.sc-lesson--clash::before { inset-block-start: -3px; inset-inline-end: -3px; }
+.sc-db--compact .sc-db__lesson { padding-inline: 2px 1px; }
+.sc-db--compact .sc-db__lesson .sc-lesson__name { font-size: 11px; }
+/* Now: a red line down every row, its time on the header. */
+.sc-db__now {
+  position: absolute; z-index: 3; inset-block: 0; inline-size: 2px; margin-inline-start: -1px; background: var(--sc-now-red); pointer-events: none;
+  inset-inline-start: calc(var(--db-head) + var(--db-w) * var(--db-now, 0));
+}
+.sc-db__none { padding: var(--space-5); }
+
+/* The slot's lessons, from a tap on a count. */
+.sc-db__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sc-db__list-item { display: grid; inline-size: 100%; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.sc-db__list-item:hover { border-color: var(--teal); }
+.sc-db__list-time { font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+
+/* The tools above the board. */
+.sc-db-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 6px var(--space-3); border-block-end: 1px solid var(--line-2); }
+.sc-db-tool[aria-pressed='true'] { background: var(--teal-tint); border-color: var(--teal); }
+.sc-db-zone { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+.sc-db-zone__select { min-block-size: 32px; inline-size: auto; padding-block: 0; }
+.sc-db-tools .sc-db-tool:last-child { margin-inline-start: auto; }
+@media (max-width: 767px) {
+  .sc-db-zone__select { min-block-size: 44px; }
+  .sc-db-tools .sc-db-tool:last-child { margin-inline-start: 0; }
+}
+@media (min-width: 768px) { .sc-strip { max-inline-size: 640px; } }
+.sc-db__nohours { display: inline-flex; flex: none; color: var(--sc-alert); }
+
+/* A phone's day: the board is the point, so the page's own chrome stays short above it. */
+.sc-page--narrow.sc-page--board .sc-toolbar__end,
+.sc-page--narrow.sc-page--board .sc-zone { display: none; }
+.sc-page--narrow.sc-page--board .sc-mast__actions { gap: var(--space-2); }
+.sc-db__group-label > span:first-child { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  /* The hatching already says "on leave"; the name keeps the room. */
+  .sc-db__head .badge { display: none; }
+}
+
+/* The day summary (owner, 2026-12-19): a side panel on a desktop, the full-width sheet on a phone. */
+.sc-db-tools--week { border-block-end: 0; padding-block: 0 var(--space-2); }
+.sc-sum { display: flex; flex-direction: column; gap: var(--space-4); }
+.sc-sum__totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.sc-sum__totals > div { background: var(--surface-2, var(--teal-tint)); border: 1px solid var(--line-2); border-radius: var(--radius-md, 10px); padding: var(--space-2) var(--space-3); min-inline-size: 0; }
+.sc-sum__totals dt { font-size: var(--fs-xs, 12px); color: var(--text-2, inherit); }
+.sc-sum__totals dd { margin: 0; font-size: var(--fs-xl, 22px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc-sum__sec { display: flex; flex-direction: column; gap: var(--space-2); }
+.sc-sum__h { margin: 0; font-size: var(--fs-md, 15px); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.sc-sum__sub { font-size: var(--fs-xs, 12px); font-weight: 400; color: var(--text-2, inherit); }
+.sc-sum__states, .sc-sum__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sc-sum__state { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: 4px; border-block-end: 1px solid var(--line-2); }
+.sc-sum__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center; }
+.sc-sum__who { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.sc-sum__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-sum__nums { display: flex; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+.sc-sum__nums span { color: var(--text-2, inherit); min-inline-size: 3.2em; text-align: end; }
+.sc-sum__bar { grid-column: 1 / -1; block-size: 4px; background: var(--line-2); border-radius: 2px; overflow: hidden; }
+.sc-sum__bar > span { display: block; block-size: 100%; background: var(--teal); border-radius: 2px; }
+.sc-sum__more { align-self: flex-start; }
+.sc-sum__facts { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sc-sum__facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); }
+.sc-sum__facts dt { color: var(--text-2, inherit); }
+.sc-sum__facts dd { margin: 0; font-weight: 600; }
+@media (max-width: 767px) {
+  .sc-sum__totals dd { font-size: var(--fs-lg, 18px); }
 }

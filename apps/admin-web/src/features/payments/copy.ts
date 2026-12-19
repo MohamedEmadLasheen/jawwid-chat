@@ -188,6 +188,9 @@ export const PAY = {
   noPlan: { en: 'None', ar: 'بدون' },
   periodStart: { en: 'Period from', ar: 'الفترة من' },
   periodEnd: { en: 'Period to', ar: 'الفترة إلى' },
+  periodEndAuto: { en: 'Calculated automatically from the child’s lesson times', ar: 'محسوبة تلقائيًا من مواعيد الطفل' },
+  periodEndPickChild: { en: 'Choose the child above and it is calculated from their lesson times, or enter it by hand.', ar: 'اختر الطفل أعلاه لتُحسب من مواعيده، أو أدخلها يدويًا.' },
+  periodEndNoTimes: { en: 'The child has no weekly lesson times yet: enter the date by hand.', ar: 'لا توجد مواعيد أسبوعية للطفل بعد: أدخل التاريخ يدويًا.' },
   expiresIn: { en: 'Link valid for (days)', ar: 'صلاحية الرابط (أيام)' },
   expiresInHint: { en: 'Between 1 and 90 days.', ar: 'من 1 إلى 90 يومًا.' },
   createLink: { en: 'Create link', ar: 'إنشاء الرابط' },
@@ -212,6 +215,8 @@ export const PAY = {
   expires: { en: 'Link expires {date}', ar: 'ينتهي الرابط {date}' },
   createdBy: { en: 'Created by {name}', ar: 'أنشأه {name}' },
   cancelledBy: { en: 'Cancelled by {name}: {reason}', ar: 'ألغاه {name}: {reason}' },
+  /** The system cancels a pay link itself (for example when its instalment is paid by hand): nobody is named. */
+  cancelledAuto: { en: 'Cancelled automatically: {reason}', ar: 'أُلغي تلقائيًا: {reason}' },
   period: { en: '{from} – {to}', ar: '{from} – {to}' },
   cancelRequest: { en: 'Cancel', ar: 'إلغاء' },
   cancelRequestNamed: { en: 'Cancel the request: {label}', ar: 'إلغاء الطلب: {label}' },
@@ -255,6 +260,7 @@ export const PAY = {
   },
   invoiceNo: { en: 'Invoice {number}', ar: 'فاتورة {number}' },
   voidedLine: { en: 'Voided by {name}: {reason}', ar: 'ألغاه {name}: {reason}' },
+  voidedAuto: { en: 'Voided automatically: {reason}', ar: 'أُلغي تلقائيًا: {reason}' },
   refundLine: { en: 'Refund {amount}, {date} ({source}): {reason}', ar: 'استرداد {amount}، {date} ({source}): {reason}' },
   refundStripe: { en: 'through Stripe', ar: 'عبر Stripe' },
   refundStaff: { en: 'recorded by staff', ar: 'سجّله الموظفون' },
@@ -358,7 +364,7 @@ export const REQUEST_STATUS: Record<RequestStatus, Pair> = {
 }
 
 export const METHOD: Record<PaymentMethod, Pair> = {
-  card: { en: 'Card', ar: 'بطاقة' },
+  card: { en: 'Stripe', ar: 'Stripe' },
   bank_transfer: { en: 'Bank transfer', ar: 'تحويل بنكي' },
   cash: { en: 'Cash', ar: 'نقدًا' },
   invoice: { en: 'Invoice', ar: 'فاتورة' },

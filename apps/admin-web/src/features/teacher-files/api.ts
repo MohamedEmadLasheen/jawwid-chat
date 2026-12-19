@@ -12,6 +12,11 @@ export interface TeacherFileAccessFlags {
   canWriteSupervision: boolean
   /** PD-18: offer the payroll sections (super admin, Teachers manager since PD-43). Optional: older servers omit it. */
   canViewFinance?: boolean
+  /**
+   * Operations and Sales read the file without its pay, statistics or evaluations: the page offers the read-only record.
+   * Optional: older servers omit it.
+   */
+  payHidden?: boolean
 }
 
 /** PD-26: away today, and the last day (YYYY-MM-DD). Computed from the days off on every read. */
@@ -178,6 +183,8 @@ export interface NewTeacher {
   email: string
   phone?: string
   joinedOn?: string
+  /** Owner 2026-12-17: optional, YYYY-MM-DD. */
+  birthDate?: string
   /** PD-43 §3.4: add even though an active teacher has the same name (after COMM.TEACHER_SIMILAR_NAME). */
   confirmSimilarName?: boolean
 }

@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
-import { PageHeader } from '@/shared/components/PageHeader'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { O } from './opsCopy'
@@ -29,7 +28,7 @@ const NONE = '__none'
  * decides anything of its own -- every change is the shared desk's, checked by
  * the server against the same roster, availability and calendar.
  */
-export function StudentSchedulesPage() {
+export function StudentsDesk() {
   const tx = useTx()
   const roster = useRoster()
   const [params, setParams] = useSearchParams()
@@ -61,26 +60,31 @@ export function StudentSchedulesPage() {
     setParams(next)
   }
 
+  const figures =
+    /* What waits on this desk: children with no teacher (the one thing it must not let slip), and
+       children with no regular times. Each figure narrows the list to its students. */
+    roster.data && learners.length > 0
+      ? [
+          { key: 'none', label: tx(COPY.noTeacher), value: number(unassigned), urgent: unassigned > 0, onClick: () => set('teacher', teacherId === NONE ? '' : NONE), pressed: teacherId === NONE },
+          { key: 'times', label: tx(COPY.noTimes), value: number(waiting), urgent: false, onClick: () => set('times', gapsOnly ? '' : 'none'), pressed: gapsOnly },
+        ]
+      : []
+
   return (
-    <div className="page ss-page">
-      <div className="page__inner">
-        <PageHeader
-          title={tx(COPY.title)}
-          figures={
-            /* What waits on this desk: children with no teacher (the one thing it must not let slip), and
-               children with no regular times. Each figure narrows the list to its students. */
-            roster.data && learners.length > 0
-              ? [
-                  { key: 'none', label: tx(COPY.noTeacher), value: number(unassigned), tone: unassigned > 0 ? 'urgent' : 'quiet', onClick: () => set('teacher', teacherId === NONE ? '' : NONE), pressed: teacherId === NONE },
-                  { key: 'times', label: tx(COPY.noTimes), value: number(waiting), note: tx(COPY.noTimesNote), tone: waiting > 0 ? 'key' : 'quiet', onClick: () => set('times', gapsOnly ? '' : 'none'), pressed: gapsOnly },
-                ]
-              : undefined
-          }
-        />
-        <QueryBoundary isLoading={roster.isLoading} error={roster.error} onRetry={() => void roster.refetch()}>
-          {/* The two pickers are a toolbar on the canvas, not a card of their own. */}
-          <div className="ts-pick ss-bar">
-            <div className="sheet-bar">
+    <div className="ss-page ss-embedded">
+      <QueryBoundary isLoading={roster.isLoading} error={roster.error} onRetry={() => void roster.refetch()}>
+        {figures.length > 0 && (
+          <div className="ss-figures" role="group" aria-label={tx(COPY.title)}>
+            {figures.map((f) => (
+              <button key={f.key} type="button" className={`chip ss-figure${f.urgent ? ' ss-figure--urgent' : ''}`} aria-pressed={f.pressed} onClick={f.onClick}>
+                <span>{f.label}</span>
+                <strong>{f.value}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ts-pick ss-bar">
+          <div className="sheet-bar">
             <label className="ts-pick__field">
               <span className="field__label">{tx(COPY.chooseStudent)}</span>
               <SearchableSelect className="select" value={studentId} onValueChange={(v) => set('student', v)} aria-label={tx(COPY.chooseStudent)}>
@@ -100,11 +104,10 @@ export function StudentSchedulesPage() {
                 ))}
               </SearchableSelect>
             </label>
-            </div>
           </div>
-          {learners.length === 0 ? <EmptyState title={tx(O.noStudents)} /> : <StudentScheduleDesk students={shown} teachers={teachers} />}
-        </QueryBoundary>
-      </div>
+        </div>
+        {learners.length === 0 ? <EmptyState title={tx(O.noStudents)} /> : <StudentScheduleDesk students={shown} teachers={teachers} />}
+      </QueryBoundary>
     </div>
   )
 }

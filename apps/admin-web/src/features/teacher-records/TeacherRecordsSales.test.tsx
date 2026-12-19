@@ -39,7 +39,7 @@ const bodyOf = (call: unknown[] | undefined) => {
 const salesStaff = makeStaff({ id: 'sa-1', name: 'Sales One', role: 'admin' })
 const SALES: TeacherRecordsAccess = {
   basis: 'sales',
-  attendance: { view: true, record: true, decide: false },
+  attendance: { view: true, record: true, decide: false, excuse: true },
   grants: { view: true, record: true },
   leaveBalance: false,
   amounts: false,
@@ -118,23 +118,26 @@ afterEach(() => {
 })
 
 describe('PD-52 PR-5: Sales on Attendance & complaints', () => {
-  it('is offered Lateness and Complaints only -- no leave, no excuses -- and a leave link lands on Lateness', async () => {
+  it('is offered Lateness, Excuses & absences and Complaints -- no leave -- and a leave link lands on Lateness', async () => {
     renderWithProviders(<AppRoutes />, { staff: salesStaff, route: '/teacher-attendance?section=leave' })
     expect(await screen.findByRole('button', { name: 'Lateness', pressed: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Complaints' })).toBeInTheDocument()
+    // Owner 2026-12-17: Sales records lateness and absences, and excuses them, for every teacher.
+    expect(screen.getByRole('button', { name: 'Excuses & absences' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Excuses & absences' })).not.toBeInTheDocument()
     expect(calls('GET', /\/teacher-leave/)).toHaveLength(0)
   })
 
-  it('reads trial lateness without a step or a Decide button, and only trials', async () => {
+  it('reads lateness without a step or a ladder Decide button; it may only Excuse', async () => {
     renderWithProviders(<AppRoutes />, { staff: salesStaff, route: '/teacher-attendance?section=lateness' })
+    // Regular lessons are the default; this row is a trial's.
+    await userEvent.click(await screen.findByRole('button', { name: 'Trial lessons' }))
     const row = (await screen.findByText('Teacher One', { selector: 'td' })).closest('tr')!
     expect(within(row).getByText('20 min')).toBeInTheDocument()
     expect(within(row).queryByText(/^Step/)).not.toBeInTheDocument()
     expect(within(row).queryByText(/Suggested/)).not.toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: 'Decide' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Regular lessons' })).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Excuse' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Record lateness' })).toBeInTheDocument()
   })
 
@@ -216,8 +219,9 @@ describe('PD-52 PR-5: Sales on Grants & testimonials', () => {
     expect(screen.queryByText('Available')).not.toBeInTheDocument()
   })
 
-  it('both pages are in Sales\' navigation on the server\'s answer', () => {
+  it('the page (with the grants tabs) is in Sales\' navigation on the server\'s answer, and Grants has no entry of its own', () => {
     const paths = destinationsFor('admin', { sales: true, teacherAttendance: true, teacherGrants: true }).flatMap(entriesOf).map((e) => e.path)
-    expect(paths).toEqual(expect.arrayContaining(['/teacher-attendance', '/teacher-grants']))
+    expect(paths).toContain('/teacher-attendance')
+    expect(paths).not.toContain('/teacher-grants')
   })
 })

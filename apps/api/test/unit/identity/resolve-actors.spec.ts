@@ -26,6 +26,7 @@ interface StaffRow {
   isActive: boolean;
   leftAt: Date | null;
   organizationId: string;
+  isOfficialAcademy?: boolean;
 }
 interface ContactRow {
   id: string;
@@ -62,9 +63,14 @@ class CountingDb {
   }
 
   readonly staff = {
-    findMany: async (args: { where: { id: { in: string[] } } }) => {
+    findMany: async (args: { where: { id?: { in: string[] }; organizationId?: { in: string[] } } }) => {
+      if (args.where.organizationId) {
+        // The verified-organization read: the one org-level flag, one query for the whole list.
+        this.calls.push('staff.verifiedOrganizations');
+        return this.staffRows.filter((r) => r.isOfficialAcademy && args.where.organizationId!.in.includes(r.organizationId));
+      }
       this.calls.push('staff.findMany');
-      return this.staffRows.filter((r) => args.where.id.in.includes(r.id));
+      return this.staffRows.filter((r) => args.where.id!.in.includes(r.id));
     },
     findUnique: async () => {
       throw new Error('resolveActors must never use a single-row lookup');
@@ -138,8 +144,8 @@ describe('resolveActors — query cost', () => {
 
     await identity.resolveActors([{ actorId: 's1', actorKind: ActorKind.STAFF }]);
 
-    // One kind present, one query. Not three.
-    expect(db.calls).toEqual(['staff.findMany']);
+    // One kind present, one query -- plus the single organization-flag read (the verified badge). Not three.
+    expect(db.calls).toEqual(['staff.findMany', 'staff.verifiedOrganizations']);
   });
 
   it('two kinds present cost exactly two queries', async () => {
@@ -151,8 +157,8 @@ describe('resolveActors — query cost', () => {
       { actorId: 'c1', actorKind: ActorKind.CONTACT },
     ]);
 
-    expect(db.queryCount).toBe(2);
-    expect(db.calls.sort()).toEqual(['contact.findMany', 'staff.findMany']);
+    expect(db.queryCount).toBe(3);
+    expect(db.calls.sort()).toEqual(['contact.findMany', 'staff.findMany', 'staff.verifiedOrganizations']);
   });
 
   it('all supported kinds cost one query each, and no more', async () => {
@@ -171,7 +177,8 @@ describe('resolveActors — query cost', () => {
       { actorId: '00000000-0000-0000-0000-000000000000', actorKind: ActorKind.SYSTEM },
     ]);
 
-    expect(db.queryCount).toBe(3);
+    // Three kinds, plus ONE organization-flag read for all staff and teachers together.
+    expect(db.queryCount).toBe(4);
   });
 
   it('a page of eighty rows by one author is still one query', async () => {
@@ -186,7 +193,8 @@ describe('resolveActors — query cost', () => {
     }));
     const resolved = await identity.resolveActors(refs);
 
-    expect(db.queryCount).toBe(1);
+    // The staff read plus the one organization-flag read: still independent of the row count.
+    expect(db.queryCount).toBe(2);
     expect(resolved.size).toBe(1);
   });
 
@@ -201,7 +209,7 @@ describe('resolveActors — query cost', () => {
       rows.map((r) => ({ actorId: r.id, actorKind: ActorKind.STAFF })),
     );
 
-    expect(db.queryCount).toBe(1);
+    expect(db.queryCount).toBe(2);
     expect(resolved.size).toBe(100);
   });
 });
@@ -217,7 +225,7 @@ describe('resolveActors — the reference key is (actorKind, actorId)', () => {
       { actorId: 's1', actorKind: ActorKind.STAFF },
     ]);
 
-    expect(db.calls).toEqual(['staff.findMany']);
+    expect(db.calls).toEqual(['staff.findMany', 'staff.verifiedOrganizations']);
   });
 
   it('keeps the same id under two kinds as two different actors', async () => {

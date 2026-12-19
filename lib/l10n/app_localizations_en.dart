@@ -196,6 +196,13 @@ class L10nEn extends L10n {
   String get voiceUnsupported => 'This device cannot record voice messages.';
 
   @override
+  String get voiceHoldToRecord =>
+      'Hold the microphone to record a voice message';
+
+  @override
+  String get voiceSlideToCancel => 'Slide to cancel';
+
+  @override
   String get voiceTooShort => 'Hold longer to record a voice message.';
 
   @override
@@ -412,9 +419,6 @@ class L10nEn extends L10n {
   String get callMessage => 'Message';
 
   @override
-  String get callVoiceTitle => 'Jawwid voice call';
-
-  @override
   String get callIncomingVoice => 'Incoming voice call';
 
   @override
@@ -480,7 +484,8 @@ class L10nEn extends L10n {
   String get settingsLanguageEnglish => 'English';
 
   @override
-  String get settingsLanguageSystem => 'Follow device';
+  String get settingsLanguageSystem =>
+      'Automatic (account language, then phone)';
 
   @override
   String get settingsNotifications => 'Notifications';
@@ -936,6 +941,23 @@ class L10nEn extends L10n {
   String get attachmentUploading => 'Sending…';
 
   @override
+  String unreadDividerLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get replyOriginalDeleted => 'This message was deleted';
+
+  @override
+  String get scrollToLatest => 'Jump to the latest message';
+
+  @override
   String get replyOriginalUnavailable => 'Original message';
 
   @override
@@ -1225,15 +1247,6 @@ class L10nEn extends L10n {
   String get ticketAbsence => 'Student absent';
 
   @override
-  String get ticketApology => 'Apologise for the lesson';
-
-  @override
-  String get ticketTeacherApology => 'I can\'t teach this lesson';
-
-  @override
-  String get ticketLateApology => 'Late apology (emergency)';
-
-  @override
   String ticketLessonAt(String when) {
     return 'Lesson of $when';
   }
@@ -1251,19 +1264,8 @@ class L10nEn extends L10n {
   String get reportNoteLabel => 'Note (optional)';
 
   @override
-  String get ticketReasonLabel => 'Reason';
-
-  @override
   String get ticketAbsenceHint =>
       'No apology was received and the lesson time has passed.';
-
-  @override
-  String get ticketLateApologyHint =>
-      'A supervisor will review it. Until then the lesson counts as an absence.';
-
-  @override
-  String get ticketTeacherApologyHint =>
-      'A make-up lesson will be arranged with the family.';
 
   @override
   String get ticketSubmit => 'Send';
@@ -1332,12 +1334,6 @@ class L10nEn extends L10n {
   String get cardReason => 'Reason';
 
   @override
-  String get ticketCategoryLabel => 'Reason (shown in the group)';
-
-  @override
-  String get ticketCategoryStaffLabel => 'Reason (staff and the teacher only)';
-
-  @override
   String get cardMakeupLesson => 'Make-up lesson';
 
   @override
@@ -1369,19 +1365,7 @@ class L10nEn extends L10n {
   String get excuseCategoryOther => 'Other';
 
   @override
-  String get ticketFamilyNoteOptional =>
-      'Note for the teacher and staff (optional)';
-
-  @override
-  String get ticketFamilyDetails => 'Details for the teacher and staff';
-
-  @override
   String get ticketBookMakeup => 'Book the make-up lesson';
-
-  @override
-  String ticketFor(String name) {
-    return 'For $name';
-  }
 
   @override
   String get makeupPickDay => 'Choose a day';
@@ -1402,15 +1386,8 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get scheduleChangeHint =>
-      'The supervision team will confirm the change.';
-
-  @override
   String get scheduleChangeNoOptions =>
       'There are no other free times right now.';
-
-  @override
-  String get scheduleChangeSend => 'Send request';
 
   @override
   String get ticketLoadFailed =>
@@ -2342,6 +2319,39 @@ class L10nEn extends L10n {
   String get searchNoMatches => 'No matching messages';
 
   @override
+  String get searchFilterAll => 'All';
+
+  @override
+  String get searchFilterMedia => 'Photos & videos';
+
+  @override
+  String get searchFilterFiles => 'Files';
+
+  @override
+  String get searchFilterVoice => 'Voice messages';
+
+  @override
+  String get searchFilterLinks => 'Links';
+
+  @override
+  String get searchPickDate => 'Jump to date';
+
+  @override
+  String get searchNoMessagesFromDate => 'No messages from that date on';
+
+  @override
+  String get searchClearDate => 'Clear date';
+
+  @override
+  String get mediaMediaTab => 'Photos & videos';
+
+  @override
+  String get mediaLinksTab => 'Links';
+
+  @override
+  String get mediaOpenInChat => 'Show in chat';
+
+  @override
   String get searchTooShort => 'Type at least 2 characters';
 
   @override
@@ -2865,10 +2875,10 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get signupOpen => 'New parent? Create your account';
+  String get signupOpen => 'First time? Set up your account';
 
   @override
-  String get signupTitle => 'Create your parent account';
+  String get signupTitle => 'Set up your account';
 
   @override
   String get signupEmailIntro =>
@@ -2903,7 +2913,7 @@ class L10nEn extends L10n {
   String get signupPasswordsDiffer => 'The passwords do not match.';
 
   @override
-  String get signupFinish => 'Create account';
+  String get signupFinish => 'Set up my account';
 
   @override
   String get signupCodeInvalid =>
@@ -2945,11 +2955,7 @@ class L10nEn extends L10n {
   String get resetFinish => 'Set password';
 
   @override
-  String get recoveryOpen => 'Parents: trouble signing in?';
-
-  @override
-  String get signInStaffResetHint =>
-      'Teachers and staff: ask your supervisor for a set-up or reset code.';
+  String get recoveryOpen => 'Forgot your password?';
 
   @override
   String get changePasswordTitle => 'Change password';
@@ -2990,7 +2996,7 @@ class L10nEn extends L10n {
 
   @override
   String get recoveryForgotPasswordHint =>
-      'We\'ll e-mail a code to the address you sign in with.';
+      'Parents: we\'ll e-mail a code to the address you sign in with.';
 
   @override
   String get recoveryForgotEmail => 'I forgot my e-mail';
@@ -3051,7 +3057,7 @@ class L10nEn extends L10n {
 
   @override
   String get forgotPasswordIntro =>
-      'Enter the e-mail you sign in with. We\'ll send you a 6-digit code.';
+      'Parents: enter the e-mail you sign in with and we\'ll send you a 6-digit code. Teachers and staff: nothing is sent from here. Your code comes from your supervisor; go back and choose “I have a set-up or reset code”.';
 
   @override
   String forgotPasswordCodeSent(String email, int minutes) {
@@ -3061,7 +3067,7 @@ class L10nEn extends L10n {
       other: '$minutes minutes',
       one: '1 minute',
     );
-    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password.';
+    return 'If $email is a parent account, a 6-digit code is on its way. It works for $_temp0; check your spam folder if you can\'t see it. Then choose a new password. Teachers and staff: nothing is sent from here; your code comes from your supervisor.';
   }
 
   @override
@@ -3968,9 +3974,6 @@ class L10nEn extends L10n {
   String get reportPickerEmpty => 'No published items match.';
 
   @override
-  String get ticketChangeLessonTime => 'Change lesson time';
-
-  @override
   String get slotsMorning => 'Morning';
 
   @override
@@ -4002,127 +4005,12 @@ class L10nEn extends L10n {
   String get slotsNone => 'No free times right now.';
 
   @override
-  String get changeTimeOnce => 'This lesson only';
-
-  @override
-  String get changeTimeOnceHint => 'Move one lesson to another free time';
-
-  @override
-  String get changeTimeWeekly => 'Every week';
-
-  @override
-  String get changeTimeWeeklyHint => 'Change the regular weekly times';
-
-  @override
-  String get changeTimePickLesson => 'Which lesson?';
-
-  @override
-  String get changeTimeNoLessons =>
-      'No upcoming lessons in the next four weeks.';
-
-  @override
-  String changeTimeCurrent(String when) {
-    return 'Now: $when';
-  }
-
-  @override
   String changeTimeSummary(String from, String to) {
     return '$from → $to';
   }
 
   @override
-  String get changeTimeConfirm => 'Confirm';
-
-  @override
-  String changeTimeMovesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count moves left this month',
-      one: '1 move left this month',
-      zero: 'No moves left this month',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get changeTimeTaken =>
-      'That time was just taken. Please choose another.';
-
-  @override
-  String get moveRefusedStarted => 'This lesson has already started.';
-
-  @override
-  String get moveRefusedNotMovable => 'This lesson can\'t be moved.';
-
-  @override
-  String get moveRefusedAlreadyMoved =>
-      'This lesson has already been moved once.';
-
-  @override
-  String get moveRefusedMonthlyLimit =>
-      'This month\'s limit of moves for this child has been reached.';
-
-  @override
-  String get moveRefusedTooLate =>
-      'It\'s too close to the start to move this lesson.';
-
-  @override
-  String get weeklyCurrentTitle => 'Current weekly times';
-
-  @override
   String get weeklyNoCurrent => 'No weekly times yet.';
-
-  @override
-  String get weeklyChange => 'Change';
-
-  @override
-  String get weeklyRemove => 'Remove';
-
-  @override
-  String get weeklyUndo => 'Undo';
-
-  @override
-  String get weeklyAdd => 'Add a time';
-
-  @override
-  String weeklyPickReplacement(String when) {
-    return 'New time instead of $when';
-  }
-
-  @override
-  String get weeklyPickAdded => 'Choose a time to add';
-
-  @override
-  String get weeklyWillStop => 'Will stop';
-
-  @override
-  String get weeklyFrom => 'From';
-
-  @override
-  String weeklySummaryFrom(String date) {
-    return 'From $date';
-  }
-
-  @override
-  String weeklySummaryAdded(String when) {
-    return 'Add $when';
-  }
-
-  @override
-  String weeklySummaryRemoved(String when) {
-    return 'Stop $when';
-  }
-
-  @override
-  String weeklySummaryUnchanged(String when) {
-    return '$when unchanged';
-  }
-
-  @override
-  String weeklySummarySkipped(String date) {
-    return '$date will be skipped';
-  }
 
   @override
   String get childScheduleTitle => 'Schedule';
@@ -4148,7 +4036,7 @@ class L10nEn extends L10n {
 
   @override
   String childLessonMovedFrom(String when) {
-    return 'Was $when';
+    return 'Moved from $when';
   }
 
   @override
@@ -5386,6 +5274,9 @@ class L10nEn extends L10n {
   String get cardNowCancelled => 'This lesson was cancelled';
 
   @override
+  String get cardNowMerged => 'Merged into the previous lesson';
+
+  @override
   String get cardNowMissed => 'This lesson did not take place';
 
   @override
@@ -5702,46 +5593,6 @@ class L10nEn extends L10n {
       'App Review demo account: these bank details are not real. No transfer can be made and no receipt can be sent from this account.';
 
   @override
-  String get myHoursTitle => 'My working hours';
-
-  @override
-  String get myHoursIntro =>
-      'Tell us when you can teach. Lessons and trial lessons are booked only inside these hours.';
-
-  @override
-  String get myHoursEmpty =>
-      'You have no working hours yet. Until you add some, no lesson or trial can be booked with you.';
-
-  @override
-  String myHoursZone(String zone) {
-    return 'Times are in $zone.';
-  }
-
-  @override
-  String get myHoursAdd => 'Add hours';
-
-  @override
-  String get myHoursRemove => 'Remove';
-
-  @override
-  String get myHoursPickStart => 'From';
-
-  @override
-  String get myHoursPickEnd => 'Until';
-
-  @override
-  String get myHoursSave => 'Save my hours';
-
-  @override
-  String get myHoursSaved => 'Your working hours are saved.';
-
-  @override
-  String get myHoursEndAfterStart => 'The end must be after the start.';
-
-  @override
-  String get myHoursOverlap => 'Two of your hours overlap on the same day.';
-
-  @override
   String get chatUnavailable => 'That chat is no longer available.';
 
   @override
@@ -5758,11 +5609,11 @@ class L10nEn extends L10n {
 
   @override
   String get signupOneScreenIntro =>
-      'Enter the e-mail address you gave the academy and the 6-digit code we sent to it, choose a password, and you are in.';
+      'Enter your e-mail and the 6-digit code the academy or your supervisor sent you, then choose a password. You are signed in straight away.';
 
   @override
   String get signupCodeResent =>
-      'A new code is on its way to your e-mail. Your supervisor can also give it to you.';
+      'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
 
   @override
   String get conversationObservedTag =>
@@ -5782,7 +5633,7 @@ class L10nEn extends L10n {
 
   @override
   String get groupChildRequestedWaiting =>
-      'Requested at registration. They are confirmed as soon as the teacher\'s working hours fit them.';
+      'Requested at registration. They are confirmed as soon as a time is free with the teacher.';
 
   @override
   String get notificationSettingsOpenPhone =>
@@ -5804,18 +5655,46 @@ class L10nEn extends L10n {
   String get pushIssueOpenSettings => 'Open settings';
 
   @override
-  String apologyOutlookPosition(String n, String max) {
-    return 'This would be apology $n of $max this month. The lesson can be made up.';
-  }
+  String get cardApologyRequestTitle => 'Apology request';
 
   @override
-  String apologyOutlookLast(String n, String max) {
-    return 'This is the last apology this month that can be made up ($n of $max). A later one counts the lesson.';
-  }
+  String get cardApologyRequestTeacherTitle =>
+      'The teacher asked to be excused';
 
   @override
-  String apologyOutlookWillCount(String max) {
-    return 'All $max apologies this month are used. If you send this one, the lesson is taken from the package and will not be made up.';
+  String get cardApologyRejectedTitle => 'Apology request not accepted';
+
+  @override
+  String get apologyRequestStatusLabel => 'Status';
+
+  @override
+  String get apologyRequestStatusPending => 'Waiting for supervision';
+
+  @override
+  String get apologyRequestStatusApproved => 'Approved';
+
+  @override
+  String get apologyRequestStatusRejected => 'Not accepted';
+
+  @override
+  String get apologyRequestApprove => 'Approve';
+
+  @override
+  String get apologyRequestReject => 'Reject';
+
+  @override
+  String get apologyRequestApproved => 'The request was approved';
+
+  @override
+  String get apologyRequestRejected => 'The request was rejected';
+
+  @override
+  String get cardCountedNoMakeup =>
+      'This lesson counts toward the package and will not be made up.';
+
+  @override
+  String apologyRequestApproveWarning(String n, String max) {
+    return 'Approving this makes it apology $n of $max: the lesson counts toward the package and will not be made up.';
   }
 
   @override
@@ -5826,4 +5705,259 @@ class L10nEn extends L10n {
 
   @override
   String get cardApologyPositionLabel => 'Apology this month';
+
+  @override
+  String get staffGroupNew => 'New group';
+
+  @override
+  String get staffGroupNameLabel => 'Group name';
+
+  @override
+  String get staffGroupNameRequired => 'Enter a group name';
+
+  @override
+  String get staffGroupAddPeople => 'Add people';
+
+  @override
+  String get staffGroupPickerTitle => 'Choose a person';
+
+  @override
+  String get staffGroupTeachersHeading => 'Teachers';
+
+  @override
+  String get staffGroupOtherStaff => 'Other staff';
+
+  @override
+  String get staffGroupCreate => 'Create group';
+
+  @override
+  String get staffGroupNeedMembers => 'Add at least one person';
+
+  @override
+  String get staffGroupCreateFailed =>
+      'The group could not be created. Try again.';
+
+  @override
+  String get staffGroupInfoTitle => 'Group info';
+
+  @override
+  String get staffGroupAdminBadge => 'Group admin';
+
+  @override
+  String get staffGroupRename => 'Rename group';
+
+  @override
+  String get staffGroupRemoveMember => 'Remove from group';
+
+  @override
+  String get staffGroupLeave => 'Leave group';
+
+  @override
+  String get staffGroupLeaveConfirm =>
+      'Leave this group? You will no longer see it in your chats.';
+
+  @override
+  String get staffGroupActionFailed => 'That did not work. Try again.';
+
+  @override
+  String staffGroupMembersHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffGroupRemoveConfirm(String name) {
+    return 'Remove $name from this group?';
+  }
+
+  @override
+  String get shieldHeldFallback =>
+      'Your message is being reviewed before it is delivered';
+
+  @override
+  String get shieldRefusedFallback => 'This message was not delivered';
+
+  @override
+  String get shieldStaffHeldLabel => 'Held message: awaiting your decision';
+
+  @override
+  String get shieldActionSend => 'Send';
+
+  @override
+  String get shieldActionReject => 'Reject';
+
+  @override
+  String get shieldActionRejectWarn => 'Reject with warning';
+
+  @override
+  String get shieldStatusReleased => 'Sent';
+
+  @override
+  String get shieldStatusRejected => 'Rejected';
+
+  @override
+  String get shieldStatusRejectedWarned => 'Rejected with a warning';
+
+  @override
+  String get shieldDecideFailed =>
+      'The decision could not be saved. Try again.';
+
+  @override
+  String get shieldAlreadyDecided =>
+      'A colleague already decided this message.';
+
+  @override
+  String get lessonLinkCopied => 'Link copied';
+
+  @override
+  String get lessonLinkOpenFailed => 'The link could not be opened';
+
+  @override
+  String get lessonLinkOverrideAction => 'Change lesson link';
+
+  @override
+  String get lessonLinkOverrideHint => 'Lesson link';
+
+  @override
+  String get lessonLinkOverrideReset => 'Use the academy link';
+
+  @override
+  String get lessonLinkSaveFailed => 'The link could not be saved';
+
+  @override
+  String get chatRecordingBubble => 'Recording…';
+
+  @override
+  String get chatTypingBubbleLabel => 'typing…';
+
+  @override
+  String get chatTypingDirect => 'typing…';
+
+  @override
+  String get chatRecordingDirect => 'recording audio…';
+
+  @override
+  String chatRecordingOne(String name) {
+    return '$name is recording audio…';
+  }
+
+  @override
+  String chatRecordingMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people are recording audio…',
+      one: '1 person is recording audio…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get presenceOnline => 'online';
+
+  @override
+  String presenceLastSeenToday(String time) {
+    return 'last seen today at $time';
+  }
+
+  @override
+  String presenceLastSeenYesterday(String time) {
+    return 'last seen yesterday at $time';
+  }
+
+  @override
+  String presenceLastSeenOn(String date) {
+    return 'last seen $date';
+  }
+
+  @override
+  String get editMessageAction => 'Edit';
+
+  @override
+  String get editingMessageBanner => 'Editing message';
+
+  @override
+  String get editingMessageCancel => 'Cancel editing';
+
+  @override
+  String get editMessageFailed =>
+      'Could not save the edit. The 15 minutes may have passed.';
+
+  @override
+  String get scheduleSendLater => 'Send later';
+
+  @override
+  String get scheduleSendLaterHint => 'Hold Send to send later';
+
+  @override
+  String get scheduleTimeZoneNote => 'Cairo time';
+
+  @override
+  String get scheduleRespectQuiet =>
+      'Respect quiet hours (wait until they end)';
+
+  @override
+  String get scheduleConfirm => 'Schedule';
+
+  @override
+  String get scheduleDone => 'Scheduled';
+
+  @override
+  String get scheduledListTitle => 'Scheduled messages';
+
+  @override
+  String get scheduledListEmpty => 'No scheduled messages in this chat.';
+
+  @override
+  String get scheduledSendNow => 'Send now';
+
+  @override
+  String get scheduledSentNow => 'Sent';
+
+  @override
+  String get scheduledEdit => 'Edit';
+
+  @override
+  String get scheduledEditTitle => 'Edit scheduled message';
+
+  @override
+  String get scheduledMessageLabel => 'Message';
+
+  @override
+  String get scheduledCancel => 'Cancel message';
+
+  @override
+  String get scheduledDismiss => 'Dismiss';
+
+  @override
+  String get scheduledWaitsQuiet => 'Waits for quiet hours to end';
+
+  @override
+  String get scheduledFailed =>
+      'Not sent: the chat or your access no longer allows sending.';
+
+  @override
+  String get scheduledMissed =>
+      'Not sent: the time passed while the service was unavailable.';
+
+  @override
+  String scheduledAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scheduledWhen(String when) {
+    return '$when · Cairo time';
+  }
 }

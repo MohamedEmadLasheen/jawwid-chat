@@ -60,7 +60,8 @@ void main() {
       () async {
         final ar = await L10n.delegate.load(const Locale('ar'));
 
-        expect(ar.appName, canonical);
+        // 2026-12-12 (owner): the app's NAME is "Jawwid" in every language; the Arabic SENTENCES below keep the Arabic spelling.
+        expect(ar.appName, 'Jawwid');
         expect(ar.groupMemberRoleAdmin, canonical);
 
         // Every Arabic string that names the product names it correctly.

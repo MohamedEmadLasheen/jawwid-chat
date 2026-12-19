@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { calendarApi, calendarKeys, type CalendarQuery, type SetWorkPattern } from './api'
+import { ACADEMY_ZONE, isDisplayZone } from '@/core/time/academyTime'
 import { SCHEDULE_WEEK_START, isWeekStart, type WeekStart } from './viewState'
 
 function read(key: string): string | null {
@@ -51,6 +52,22 @@ export function useWeekStart(): [WeekStart, (start: WeekStart) => void] {
     write(WEEK_START_KEY, String(next))
   }, [])
   return [start, set]
+}
+
+const ZONE_KEY = 'jawwid.schedule.zone'
+
+/** The zone the day board's clock is drawn in (display only): Cairo until the person picks another, kept on this browser. */
+export function useStoredZone(): [string, (zone: string) => void] {
+  const [zone, setZone] = useState<string>(() => {
+    const v = read(ZONE_KEY)
+    return isDisplayZone(v) ? v : ACADEMY_ZONE
+  })
+  const set = useCallback((next: string) => {
+    if (!isDisplayZone(next)) return
+    setZone(next)
+    write(ZONE_KEY, next)
+  }, [])
+  return [zone, set]
 }
 
 /** The instant now, moved on every half minute (the now line and what is over). */

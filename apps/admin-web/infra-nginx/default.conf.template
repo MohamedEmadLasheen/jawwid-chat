@@ -59,7 +59,8 @@ map $uri $jawwid_cache_control {
 #                            allow-forms"> (it keeps its OWN origin, never ours)
 # The teacher portal needs it too: there a package or a lesson plays in an
 # iframe, never in a top-level tab. Any other link opens in the browser.
-# Admin Web's policy also names the store in `img-src` (an image item's signed
+# Admin Web's policy also names the API in `img-src` (every profile photo is a signed
+# /media/avatars link on the API's host) and the store (an image item's signed
 # URL). frame-ancestors stays 'none': nothing may frame the console.
 #
 # LR-04: the public legal pages under /legal/ (docs/release/legal-pages-hosting.md,
@@ -69,7 +70,7 @@ map $uri $jawwid_cache_control {
 map $uri $jawwid_csp {
     ~^/legal(/|$)    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     ~^/teacher(/|$)  "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data: ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
-    default          "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
+    default          "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
 }
 
 server {

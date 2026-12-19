@@ -850,9 +850,7 @@ describe('2. over HTTP, as a store reviewer', () => {
         ['GET', '/admin/accounts', undefined],
         ['POST', `/admin/accounts/${other}/password-reset`, { reason: 'review spec' }],
         ['GET', '/admin/family-access-grants', undefined],
-        // A teacher enters their OWN working hours (2026-12-04), so the review teacher may write this one; the parents
-        // may not. Nobody but the Teachers department writes another teacher's.
-        ...(who === 'teacher' ? [] : [['POST', `/teachers/${m.teacher.teacherId}/availability`, { timezone: 'Africa/Cairo', windows: [] }] as const]),
+        // (There is no working-hours route any more, 2026-12-12.)
         ['POST', `/learners/${m.learnerId}/schedule`, { slots: [] }],
       ] as const;
       // The disposable parent has no tie to the review teacher or child, so

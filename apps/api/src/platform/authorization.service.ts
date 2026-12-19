@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember } from '@prisma/client';
-import { COVERAGE_SERVICE, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { COVERAGE_SERVICE, STAFF_GROUP_FLAG_TOKEN, STAFF_SCOPE, SUBSCRIPTION_LOCK } from './tokens';
+import { NO_STAFF_GROUP_FLAG, type StaffGroupFlag } from './staff-group-flag';
 import { NO_SUBSCRIPTION_LOCK, type SubscriptionLockReader } from './subscription-lock';
 import type { CoverageService } from './coverage.service';
 import { NO_STAFF_SCOPE, StaffAccessBasis, type ActsFor, type StaffScope } from './staff-scope';
@@ -14,7 +15,7 @@ import {
   type StaffProfileAccess,
   type StaffProfileTarget,
 } from './staff-profile-policy';
-import { decideTeacherFileAccess, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
+import { decideTeacherFileAccess, type RecordsDepartmentRole, type TeacherFileAccess, type TeachersDepartmentRole } from './teacher-file-policy';
 import { accountAdminActs, type AccountAdminAct, type AccountAdminStanding } from './account-admin-policy';
 import {
   ActorKind,
@@ -26,6 +27,7 @@ import {
   OnBehalfMode,
   StaffRole,
   Visibility,
+  isSupervisorRole,
 } from '../communication/contracts/vocab';
 
 /**
@@ -52,10 +54,14 @@ export interface AccountAdminTarget {
   managedByActor?: boolean;
 }
 
+export type AnnouncementScope = 'org' | 'supervisor' | 'operations_manager' | 'teachers_manager';
+export type AnnouncementReadScope = 'org' | 'department' | 'own';
+
 export type Decision =
   | { allowed: true; onBehalfMode: string | null; moderation: string }
   | { allowed: false; code: CommErrorCode; reason: string };
 
+const refuse = (code: CommErrorCode, reason: string): Extract<Decision, { allowed: false }> => ({ allowed: false, code, reason });
 const deny = (code: CommErrorCode, reason: string): Decision => ({ allowed: false, code, reason });
 const allow = (onBehalfMode: string | null = null, moderation: string = Moderation.PUBLISHED): Decision => ({
   allowed: true,
@@ -80,10 +86,12 @@ export type LessonAct =
   | 'cancel'
   | 'teacher_no_show'
   | 'late_apology'
+  | 'decide_apology_request'
   | 'decide_ruling'
   | 'book_makeup'
   | 'request_schedule_change'
   | 'move_lesson'
+  | 'change_length'
   | 'decide_schedule_change'
   | 'resolve_makeup'
   | 'read_schedule'
@@ -113,26 +121,39 @@ export type LessonAct =
 const LESSON_ACTS: Readonly<Record<LessonAct, readonly LessonStanding[]>> = {
   report: ['teacher'],
   absence: ['teacher', 'manager'],
-  apology: ['family', 'manager', 'supervisor'],
-  teacher_apology: ['teacher', 'manager', 'supervisor'],
-  late_excuse: ['manager', 'supervisor'],
+  // Owner, 2026-12-12: the apology -- the student's and the teacher's -- is raised by supervision only. A parent or a teacher
+  // has no apology and no late apology to raise; supervision records a late one as an excuse (`late_excuse`).
+  apology: ['manager', 'supervisor'],
+  teacher_apology: ['manager', 'supervisor'],
+  // Owner, 2026-12-17: no excuse after the start for anyone (the route answers with a refusal).
+  late_excuse: [],
   correct_outcome: ['manager', 'supervisor'],
   edit_report: ['teacher', 'manager', 'supervisor'],
   delete_report: ['manager', 'supervisor'],
   manage_enrollment: ['manager', 'supervisor'],
   cancel: ['manager'],
   teacher_no_show: ['manager'],
-  late_apology: ['family'],
+  late_apology: [],
+  // PD-70: a parent's or a teacher's apology is a request; supervision (the child's supervisor, the Teachers department, the
+  // super admin) approves or rejects it.
+  decide_apology_request: ['manager', 'supervisor'],
   decide_ruling: ['manager'],
   // PD-11 T2: a family books the make-up it is owed itself, instantly; a
   // regular-time change it may only ask for. PD-15: the teacher and the
   // child's supervisor record the make-up time the family and teacher agreed.
-  book_makeup: ['family', 'manager', 'supervisor', 'teacher'],
+  // Owner, 2026-12-17: excuses and make-up booking are supervision's only -- a parent and a teacher are refused here even
+  // while an older app build still shows the button. `supervisor` includes the child's active backup; `manager` stays.
+  book_makeup: ['manager', 'supervisor'],
   // PD-31: a teacher may ask for new weekly times too; the Teachers department
   // still decides. Moving ONE lesson is instant for everyone who takes part in
   // it -- the family within its limits (SchedulingService), never a violation.
-  request_schedule_change: ['family', 'teacher'],
-  move_lesson: ['family', 'teacher', 'manager', 'supervisor'],
+  // Owner, 2026-12-12: a parent and a teacher have no "change lesson time" -- neither asking for new weekly times nor moving one
+  // lesson. The Teachers department and the child's supervisor move a lesson; the Teachers department decides schedules.
+  request_schedule_change: [],
+  move_lesson: ['manager', 'supervisor'],
+  // PD-79: merge a lesson with the next one, or extend it -- the child's supervisor, their active backup, the managers above them.
+  // A parent and a teacher never; the server refuses them (standing 'family' / 'teacher').
+  change_length: ['manager', 'supervisor'],
   decide_schedule_change: ['manager'],
   resolve_makeup: ['manager'],
   read_schedule: ['manager', 'supervisor', 'teacher', 'family'],
@@ -244,7 +265,19 @@ export class AuthorizationService {
     @Optional() @Inject(STAFF_SCOPE) private readonly scope: StaffScope = NO_STAFF_SCOPE,
     // PD-63 stage 4: a closed package (no lessons left) keeps the parent from posting. Defaults to no locks at all.
     @Optional() @Inject(SUBSCRIPTION_LOCK) private readonly packageLocks: SubscriptionLockReader = NO_SUBSCRIPTION_LOCK,
+    // Staff groups: who has the feature. Defaults to nobody, so a construction that forgets it hides the feature.
+    @Optional() @Inject(STAFF_GROUP_FLAG_TOKEN) private readonly staffGroupFlag: StaffGroupFlag = NO_STAFF_GROUP_FLAG,
   ) {}
+
+  /** Staff groups: may this actor see anything of the feature at all? (`feature.staff_groups`). */
+  staffGroupsEnabled(actorId: string): Promise<boolean> {
+    return this.staffGroupFlag.enabled(actorId);
+  }
+
+  /** A staff group is a not-found for whoever does not have the feature; every other conversation passes. */
+  private async staffGroupHidden(actor: Actor, conv: { type: string }): Promise<boolean> {
+    return conv.type === ConversationType.STAFF_GROUP && !(await this.staffGroupFlag.enabled(actor.actorId));
+  }
 
   // ------------------------------------------------------------------
   // Opening a 1:1 channel
@@ -508,6 +541,7 @@ export class AuthorizationService {
      *  admin-presence check. When empty the check cannot run and says so. */
     liveMembers: LiveMember[] = [],
   ): Promise<Decision> {
+    if (await this.staffGroupHidden(actor, conv)) return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
     const basis = await this.staffAccess(actor, conv, now);
     const readable = this.canRead(actor, conv, membership, basis !== null);
     if (!readable.allowed) return readable;
@@ -858,12 +892,19 @@ export class AuthorizationService {
       actorBasis: StaffAccessBasis | null;
       /** The actor's own live member_role in this conversation, or null. */
       actorMemberRole: string | null;
+      /** Staff groups: the actor is a live member who is a group admin. */
+      actorIsGroupAdmin?: boolean;
     },
   ): Decision {
     const gate = this.canManageMembership(actor);
     if (!gate.allowed) return gate;
     if (conv.organizationId !== actor.organizationId) {
       return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
+    }
+    // Staff groups: the group's own admins and the super admin; supervisor, backup and manager scope means nothing here.
+    if (conv.type === ConversationType.STAFF_GROUP) {
+      if (conv.actorBasis === StaffAccessBasis.SUPER_ADMIN || conv.actorIsGroupAdmin === true) return allow();
+      return deny(CommErrorCode.CANNOT_MANAGE_MEMBERSHIP, "only the group's admins or the super admin may change this group");
     }
     if (conv.type === ConversationType.DIRECT) {
       return deny(
@@ -940,6 +981,22 @@ export class AuthorizationService {
     const ineligible = (reason: string) => deny(CommErrorCode.INVALID_PARTICIPANTS, reason);
     if (!candidate || candidate.organizationId !== conv.organizationId) {
       return ineligible('no such member can join this conversation');
+    }
+    // Staff groups: active staff and active teachers of the organization, never a family contact.
+    if (conv.type === ConversationType.STAFF_GROUP) {
+      switch (candidate.kind) {
+        case 'contact':
+          return ineligible('a staff group never admits a family contact');
+        case 'teacher':
+          if (requestedRole !== MemberRole.TEACHER) return ineligible('a teacher joins as teacher');
+          if (!candidate.isActive || candidate.leftAt !== null) return ineligible('this teacher is not active');
+          return allow();
+        case 'staff':
+          if (requestedRole !== MemberRole.ADMIN) return ineligible('staff join a staff group as admin');
+          if (!candidate.isActive || candidate.leftAt !== null) return ineligible('this staff member is not active');
+          if (!CONVERSATION_STAFF_ROLES.has(candidate.staffRole)) return ineligible('this staff role does not take part in conversations');
+          return allow();
+      }
     }
     switch (candidate.kind) {
       case 'contact':
@@ -1175,6 +1232,75 @@ export class AuthorizationService {
       );
     }
     return allow();
+  }
+
+  /**
+   * PD-72: may this actor send an announcement (a staff-authored notification to an audience), and with what reach?
+   *
+   * Two modes (owner 2026-12-14):
+   *  - `org`: the super admin, whose reach is the whole organization (unchanged since phase 1).
+   *  - `supervisor`: any other active staff member who supervises at least one learner (chat.learner_supervision).
+   *    Her reach is her own students' families, nothing else (enforced by the audience resolver, see
+   *    supervisor-scope.ts). Not a role check: `supervises` is read from the database by the caller, never from the client.
+   * Everyone else -- a backup, a department manager, a teacher, a parent -- is refused (403 ANNOUNCEMENT_FORBIDDEN).
+   * Decided here, as an intent method, never as a role string in a controller.
+   */
+  announcementSendScope(
+    actor: Actor,
+    supervises: boolean,
+    managedDepartmentKind: string | null = null,
+  ): { allowed: true; scope: AnnouncementScope } | { allowed: false; code: CommErrorCode; reason: string } {
+    if (!actor.isActive) {
+      return refuse(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not send an announcement');
+    }
+    if (actor.kind !== ActorKind.STAFF) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin or a supervisor may send an announcement');
+    }
+    if (!actor.organizationId) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'an actor with no organization cannot send an announcement');
+    }
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return { allowed: true, scope: 'org' };
+    // Owner 2026-12-14: the Operations manager sends to all families, the Teachers manager to all teachers. Identified by
+    // the stable department kind (chat.department.kind), never by a display name. A manager scope WINS over a supervisor
+    // one (no union): a manager is never a department member, so the overlap is not expected anyway.
+    if (managedDepartmentKind === 'operations') return { allowed: true, scope: 'operations_manager' };
+    if (managedDepartmentKind === 'teachers') return { allowed: true, scope: 'teachers_manager' };
+    // Managers of any other department (sales...) do not send; they are refused even if they happen to supervise.
+    if (managedDepartmentKind !== null) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, the Operations or Teachers manager, or a supervisor may send an announcement');
+    }
+    if (supervises) return { allowed: true, scope: 'supervisor' };
+    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, the Operations or Teachers manager, or a supervisor may send an announcement');
+  }
+
+  /** The org-wide check of phase 1 as a Decision: the super admin yes; anyone else only when `supervises`. */
+  canSendAnnouncement(actor: Actor, supervises = false, managedDepartmentKind: string | null = null): Decision {
+    const d = this.announcementSendScope(actor, supervises, managedDepartmentKind);
+    return d.allowed ? allow() : d;
+  }
+
+  /**
+   * PD-72: whose announcements and stories-sent this actor may READ (the campaign list, one campaign, the sent log).
+   *  - `org`: the super admin, everyone's.
+   *  - `department`: a department manager (chat.department.manager_id), the sends of the supervisors of that
+   *    department only. Reading, never sending.
+   *  - `own`: a supervisor, her own sends only.
+   * Anyone else is refused (403 ANNOUNCEMENT_FORBIDDEN).
+   */
+  announcementReadScope(
+    actor: Actor,
+    facts: { supervises: boolean; managesDepartment: boolean },
+  ): { allowed: true; scope: AnnouncementReadScope } | { allowed: false; code: CommErrorCode; reason: string } {
+    if (!actor.isActive) {
+      return refuse(CommErrorCode.ACTOR_INACTIVE, 'an inactive actor may not read announcements');
+    }
+    if (actor.kind !== ActorKind.STAFF || !actor.organizationId) {
+      return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'announcements are read by staff only');
+    }
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return { allowed: true, scope: 'org' };
+    if (facts.managesDepartment) return { allowed: true, scope: 'department' };
+    if (facts.supervises) return { allowed: true, scope: 'own' };
+    return refuse(CommErrorCode.ANNOUNCEMENT_FORBIDDEN, 'only the super admin, a department manager or a supervisor may read announcements');
   }
 
   /**
@@ -1578,7 +1704,7 @@ export class AuthorizationService {
       return deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
     }
     const role = actor.staffRole;
-    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || role === StaffRole.ADMIN
+    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || isSupervisorRole(role)
       ? allow()
       : deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
   }
@@ -1601,7 +1727,7 @@ export class AuthorizationService {
       (a) =>
         a.staffRole === StaffRole.SUPER_ADMIN ||
         (a.staffRole === StaffRole.MANAGER && target.actsForPrimary === 'manager') ||
-        (a.staffRole === StaffRole.ADMIN && target.actsForPrimary === 'self') ||
+        (isSupervisorRole(a.staffRole) && target.actsForPrimary === 'self') ||
         (action === 'end' && target.isCoveringBackup),
       action === 'end' ? 'end this cover' : 'hand this supervisor over to a backup',
     );
@@ -1615,7 +1741,7 @@ export class AuthorizationService {
    */
   teacherFileAccess(
     actor: Actor,
-    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole },
+    target: { organizationId: string; teachersDepartmentRole: TeachersDepartmentRole; recordsDepartmentRole?: RecordsDepartmentRole },
   ): TeacherFileAccess {
     return decideTeacherFileAccess(actor, target);
   }
@@ -1744,6 +1870,7 @@ export class AuthorizationService {
     // substitute's handover or cover, a seat, the manager, the super admin) and a conversation that is not archived --
     // not canSend's "answerable only by its members" rule for a staff-to-staff direct, which is about who may WRITE.
     // A teacher and a parent still go through canSend (membership, silence, can_message, C-4 admin presence).
+    if (await this.staffGroupHidden(actor, conv)) return deny(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found');
     if (actor.kind === ActorKind.STAFF) {
       const basis = await this.staffAccess(actor, conv, now);
       const readable = this.canRead(actor, conv, membership, basis !== null);

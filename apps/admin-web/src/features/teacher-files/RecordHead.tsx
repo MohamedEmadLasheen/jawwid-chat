@@ -19,7 +19,7 @@ import { currentMonth } from './TeacherWork'
  * the viewer may not read, or that failed, is left out, never shown as zero.
  */
 
-export type FileTab = 'overview' | 'students' | 'schedule' | 'pay' | 'leave' | 'evaluations' | 'records'
+export type FileTab = 'overview' | 'students' | 'schedule' | 'followup' | 'qualifications' | 'leave' | 'evaluations' | 'advances' | 'records'
 
 export function RecordIdentity({
   file,
@@ -176,7 +176,6 @@ export const SETUP_KEYS = [
   ['payoutAccount', T.todoPayoutAccount],
   ['leaveAllowance', T.todoLeaveAllowance],
   ['shift', T.todoShift],
-  ['availability', T.todoAvailability],
   ['profile', T.todoProfile],
 ] as const satisfies ReadonlyArray<readonly [keyof TeacherSetup, Pair]>
 

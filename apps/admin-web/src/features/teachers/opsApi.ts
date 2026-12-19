@@ -42,6 +42,20 @@ export interface RulingDto {
   lesson: LessonDto
 }
 
+/**
+ * PD-70: a parent's or a teacher's apology request waiting for supervision. Nothing counts until it is approved; `warning`
+ * (a student's request only) says whether approving it makes this the apology that counts.
+ */
+export interface ApologyRequestDto {
+  id: string
+  side: 'student' | 'teacher'
+  requestedAt: string
+  reason: string | null
+  reasonCode: string | null
+  warning?: { used: number; allowance: number; willCount: boolean }
+  lesson: LessonDto
+}
+
 export interface ScheduleRequestDto {
   id: string
   learner: { id: string; name: string }
@@ -76,6 +90,8 @@ export interface NeedsAction {
   overdue: LessonDto[]
   awaitingClose: LessonDto[]
   rulings: RulingDto[]
+  /** PD-70 (optional: an older server omits it). */
+  apologyRequests?: ApologyRequestDto[]
   makeupsOverdue: LessonDto[]
   returningSoon: Array<{ suspensionId: string; learner: { id: string; name: string }; returnOn: string }>
   scheduleRequests: ScheduleRequestDto[]
@@ -91,6 +107,8 @@ export interface MoveSlots {
   timezone: string
   familyTimeZone?: string | null
   slots: string[]
+  /** Offered starts on a leave day: a note, the time stays pickable. */
+  leaveSlots?: string[]
   locked: Locked
   refusal: MoveRefusal | null
   familyMovesLeft: number | null
@@ -110,7 +128,7 @@ export interface ScheduleOptions {
 }
 
 /** Why a picker is empty: the server says exactly, so staff never face a silent empty list. */
-export type NoTimesReason = 'no_teacher' | 'no_hours' | 'booked_up' | 'no_free_time' | 'locked'
+export type NoTimesReason = 'no_teacher' | 'booked_up' | 'no_free_time' | 'locked'
 
 export interface FreeSlots {
   durationMinutes: number
@@ -118,6 +136,8 @@ export interface FreeSlots {
   /** The family's own zone, when known: each time is also shown on its clock. */
   familyTimeZone?: string | null
   slots: string[]
+  /** The offered starts that fall on a day the teacher is on leave: a note, the time stays pickable. */
+  leaveSlots?: string[]
   locked?: Locked
   reason?: NoTimesReason | null
   /** The next real free times beyond the booking window (ISO), when the teacher is booked up. */
@@ -129,12 +149,14 @@ export interface TeacherCandidate {
   name: string
   isActive: boolean
   away: null | { kind: 'leave' | 'suspended'; until: string }
+  /** Coming leave / day-off dates (YYYY-MM-DD): a note beside the name, never a reason to grey it out. Optional: older servers omit it. */
+  leaveDates?: string[]
   /** PD-43: still being set up -- a warning, never a reason to grey out. Optional: older servers omit it. */
   readiness?: TeacherReadiness | null
 }
 
 export interface TransferPreview {
-  toTeacher: { id: string; name: string; away: TeacherCandidate['away'] }
+  toTeacher: { id: string; name: string; away: TeacherCandidate['away']; leaveDates?: string[] }
   locked: Locked
   /** The conversation route only; more than one means the client must say which teacher is replaced. */
   groupTeachers?: Array<{ id: string; name: string }>
@@ -179,6 +201,8 @@ export interface Roster {
     name: string
     family: { id: string; displayName: string }
     teacherId: string | null
+    /** Whether this viewer may change the student's lesson times (the server refuses anyone else all the same). */
+    canEdit?: boolean
     slots: WeeklySlot[]
     suspension: { id: string; kind: 'temporary' | 'permanent'; returnOn: string | null } | null
   }>
@@ -222,6 +246,8 @@ export const opsApi = {
   absence: (lessonId: string, note?: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/absence`, note ? { note } : {}),
   teacherNoShow: (lessonId: string, note: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/teacher-no-show`, { note }),
   cancel: (lessonId: string, reason: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/cancel`, { reason }),
+  decideApologyRequest: (requestId: string, body: { decision: 'approved' | 'rejected'; note?: string }) =>
+    api.post<LessonDto>(`/apology-requests/${id(requestId)}/decide`, body),
   decideRuling: (rulingId: string, body: { decision: 'excused' | 'teacher_credited'; note?: string }) =>
     api.post<LessonDto>(`/lesson-rulings/${id(rulingId)}/decide`, body),
   resolveMakeup: (lessonId: string, body: { action: MakeupAction; note?: string }) =>
@@ -234,8 +260,6 @@ export const opsApi = {
   schedule: (body: { learnerId: string; startsAt: string; endsAt: string }, idempotencyKey?: string) =>
     api.post<LessonDto>('/lessons', body, idempotencyKey),
   availability: (teacherId: string) => api.get<Availability>(`/teachers/${id(teacherId)}/availability`),
-  setAvailability: (teacherId: string, body: { timezone: string; windows: Availability['windows'] }) =>
-    api.post<Availability>(`/teachers/${id(teacherId)}/availability`, body),
   addDayOff: (teacherId: string, body: { date: string; reason?: string }) =>
     api.post<Availability>(`/teachers/${id(teacherId)}/days-off`, body),
   removeDayOff: (teacherId: string, date: string) =>

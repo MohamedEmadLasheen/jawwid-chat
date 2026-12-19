@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Query, UseFilters } from '@nestjs/c
 import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { SchedulingService } from './scheduling.service';
-import { Requires } from '../platform/permissions/route-access';
+import { Requires, SelfService } from '../platform/permissions/route-access';
 
 /**
  * PD-11 T2: availability, regular times, make-ups and regular-time change
@@ -15,7 +15,7 @@ export class SchedulingController {
   constructor(private readonly scheduling: SchedulingService) {}
 
   /** The Teachers department's teachers and learners, for the Admin Web's Schedules tab. */
-  @Requires('lessons.view')
+  @SelfService()
   @Get('lessons/roster')
   roster(@ActorId() actorId: string) {
     return this.scheduling.roster(actorId);
@@ -26,12 +26,6 @@ export class SchedulingController {
   @Get('teachers/:id/availability')
   availability(@ActorId() actorId: string, @Param('id') id: string) {
     return this.scheduling.availability(actorId, id);
-  }
-
-  @Requires('schedule.manage')
-  @Post('teachers/:id/availability')
-  setAvailability(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
-    return this.scheduling.setAvailability(actorId, id, body ?? {});
   }
 
   @Requires('schedule.manage')

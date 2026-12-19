@@ -31,7 +31,7 @@ void main() {
 
   group('a trial group is a group', () {
     for (final role in [UserRole.teacher, UserRole.sales]) {
-      test('for ${role.name}: kind, list section and Groups filter', () {
+      test('for ${role.name}: kind, one list and Groups filter', () {
         final trial = WireMappers.conversation(wire('trial_group'), viewerRole: role, viewerActorId: 'me');
         final direct = WireMappers.conversation(
           {...wire('direct', title: 'admin_d'), 'id': 'c2'},
@@ -45,8 +45,8 @@ void main() {
         expect(direct.kind.isDirect, isTrue);
 
         final sections = ConversationListBuilder.build(role: role, conversations: [trial, direct]);
-        expect(sections.map((s) => s.key), ['primary', 'staff']);
-        expect(sections.first.conversations.single.id, 'c1');
+        expect(sections.map((s) => s.key), ['all']);
+        expect(sections.single.conversations.map((c) => c.id).toSet(), {'c1', 'c2'});
         expect(ChatFeed.count(sections: sections, filter: ChatFilter.groups), 1);
       });
     }

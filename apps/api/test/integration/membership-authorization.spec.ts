@@ -41,8 +41,8 @@ beforeEach(async () => {
        ('${coverageId}'::uuid, 'coverage_d', 'coverage', true),
        ('${financeId}'::uuid, 'finance_e', 'finance', true)`,
   );
-  // PD-8: coverage_d is admin_a's backup supervisor -- a DORMANT link, so they
-  // are in charge of nothing until it is activated.
+  // PD-8: coverage_d is admin_a's backup supervisor -- a link never activated. PD-83: a live link stands without
+  // activation, so only an ENDED one (below) leaves them in charge of nothing.
   await g.prisma.$executeRawUnsafe(
     `insert into chat.department_member (staff_id, organization_id, department_id, position)
      values ('${coverageId}'::uuid, chat.default_organization_id(), '${s.departmentId}'::uuid, 'backup_supervisor')`,
@@ -172,11 +172,17 @@ describe('out-of-scope and unauthorized callers are refused without writes', () 
     expect(await footprint()).toEqual(before);
   });
 
-  it('a coverage admin whose backup link is DORMANT is refused, even while on_duty() names them (PD-8)', async () => {
+  it('a coverage admin with NO backup link is refused, even while on_duty() names them (PD-8; PD-83: a live link stands without activation)', async () => {
     const group = await studentGroup();
-    g.coverage.onDutyId = coverageId;
+    const unlinkedId = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ('${unlinkedId}'::uuid, 'coverage_unlinked', 'coverage', true)`);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.department_member (staff_id, organization_id, department_id, position)
+       values ('${unlinkedId}'::uuid, chat.default_organization_id(), '${s.departmentId}'::uuid, 'backup_supervisor')`,
+    );
+    g.coverage.onDutyId = unlinkedId;
     const before = await footprint();
-    const e = await refusal(add(group.id, coverageId, coverageId, 'staff', 'observer'));
+    const e = await refusal(add(group.id, unlinkedId, unlinkedId, 'staff', 'observer'));
     expect(e.code).toBe(CommErrorCode.CANNOT_MANAGE_MEMBERSHIP);
     expect(await footprint()).toEqual(before);
   });

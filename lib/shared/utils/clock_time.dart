@@ -8,12 +8,12 @@ import 'package:intl/intl.dart';
 /// dates beside these very times -- writes them Arabic-Indic ("١٦:٢٦"). One screen showed
 /// both. Built on [DateFormat] so a time reads like the date next to it.
 ///
-/// The same shape as before: the locale's 12-hour clock ("٤:٠٠ م", "4:00 PM"), or 24-hour
-/// with [alwaysUse24HourFormat].
-String formatClockTime(BuildContext context, TimeOfDay time, {bool alwaysUse24HourFormat = false}) {
+/// ALWAYS the 12-hour clock with AM / PM ("٤:٠٠ م", "4:00 PM"), whatever the phone's own clock setting says (owner,
+/// 2026-12-12: every time in the app is 12-hour). There is deliberately no 24-hour switch.
+String formatClockTime(BuildContext context, TimeOfDay time) {
   final locale = Localizations.localeOf(context).toLanguageTag();
   final at = DateTime(2000, 1, 1, time.hour, time.minute);
-  final text = (alwaysUse24HourFormat ? DateFormat.Hm(locale) : DateFormat.jm(locale)).format(at);
+  final text = DateFormat.jm(locale).format(at);
   // CLDR puts a narrow no-break space before "PM"; MaterialLocalizations (and so every
   // English time until now) wrote a plain one. Kept plain, so English reads exactly as
   // before and only the digits change, in the locales whose digits differ.
@@ -35,3 +35,19 @@ String formatWallClock(BuildContext context, String hhmm) {
   if (m == null) return hhmm;
   return formatClockTime(context, TimeOfDay(hour: int.parse(m[1]!) % 24, minute: int.parse(m[2]!)));
 }
+
+/// The time picker, forced to the 12-hour dial with AM / PM like every time the app writes (a phone set to 24-hour would
+/// otherwise open a 24-hour picker).
+Future<TimeOfDay?> showTime12(
+  BuildContext context, {
+  required TimeOfDay initialTime,
+  String? helpText,
+}) => showTimePicker(
+  context: context,
+  initialTime: initialTime,
+  helpText: helpText,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+    child: child ?? const SizedBox.shrink(),
+  ),
+);

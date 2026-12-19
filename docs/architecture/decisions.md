@@ -346,7 +346,7 @@ The owner asked for the iOS locked-phone call screen to show the academy on its 
 the values inside the VoIP push (the system draws that screen before Flutter starts). Points 1 and 2 above change as follows;
 everything else in ADR-016 stands.
 
-1. **Default unchanged.** The push carries no name unless the recipient turned lock-screen names on in the app. That is the same
+1. **Default changed 2026-12-17 (owner): details are ON for everyone who never chose; an explicit OFF is kept** (`notification.lock_screen_names_default` = true; privacy policy 4.12.4 updated). Before that: the push carried no name unless the recipient turned lock-screen names on in the app. That is the same
    switch every other push follows (`recipientShowsNames`) and the promise in the published privacy policy, 4.12.4. With names
    off, or on an older server, the card shows the academy's name alone ("أكاديمية جود" / "Jawwid Academy"), never "Jawwid".
 2. **With names on**, a direct call from staff or a teacher adds `callerDisplayName`, `callerRole` (the role in the recipient's

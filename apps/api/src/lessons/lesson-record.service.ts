@@ -12,7 +12,9 @@ import { ActorKind, CardKind, LessonOutcome } from '../communication/contracts/v
 import { renderCardBody } from './lesson-card';
 import { parseReportMaterials } from '../materials/report-materials';
 import {
+  LESSON_INCLUDE,
   LessonService,
+  learnerLesson,
   categoryAfterCorrection,
   invalid,
   reportFields,
@@ -35,7 +37,6 @@ const CORRECTABLE_TO: ReadonlySet<string> = new Set([
 ]);
 /** Outcomes nothing corrects: replaced, paused, or already removed from the record. */
 const NOT_CORRECTABLE: ReadonlySet<string> = new Set([LessonOutcome.RESCHEDULED, LessonOutcome.SUSPENDED, LessonOutcome.VOIDED]);
-const TIMINGS: ReadonlySet<string> = new Set(['before_start', 'after_start']);
 const MAX_REASON = 1000;
 
 /**
@@ -78,10 +79,11 @@ export class LessonRecordService {
     const reason = textField(body, 'reason', MAX_REASON, true) as string;
     let apologyTiming: string | null = null;
     if (to === LessonOutcome.STUDENT_APOLOGY) {
-      if (typeof body.apologyTiming !== 'string' || !TIMINGS.has(body.apologyTiming)) {
-        throw invalid('apologyTiming: before_start or after_start, for a student apology');
-      }
-      apologyTiming = body.apologyTiming;
+      // Owner, 2026-12-17: only the excuse before the lesson exists; an after-start one is refused, and a body that names
+      // no timing (the current Admin Web) means the one that is left.
+      if (body.apologyTiming === 'after_start') throw stateError('an excuse after the start of the lesson is not accepted; only an excuse before the lesson');
+      if (body.apologyTiming !== undefined && body.apologyTiming !== 'before_start') throw invalid('apologyTiming: before_start, for a student apology');
+      apologyTiming = 'before_start';
     }
 
     const actor = await this.conversations.requireActor(actorId);
@@ -357,6 +359,22 @@ export class LessonRecordService {
       data: { ...f, deletedAt: null, deletedBy: null, deleteReason: null },
     });
     return f;
+  }
+
+  /**
+   * PD-79: the report card of a lesson whose length just changed (or was restored) is written again so it carries -- or drops --
+   * the "merged" / "extended" label, as the report's own edit does: a revision (the previous version is kept), the card payload and
+   * body in place, edited_at. Nothing in the report itself changes. A lesson without a live, posted report has nothing to refresh.
+   */
+  async refreshReportCard(tx: Tx, lessonId: string, actor: Actor): Promise<void> {
+    const row = await tx.lesson.findUnique({ where: { id: lessonId }, include: LESSON_INCLUDE });
+    if (!row || !row.report || row.report.deletedAt !== null || !row.report.messageId || !row.learner) return;
+    const lesson = learnerLesson(row);
+    const report = row.report;
+    const lang = await this.lessons.languageOf(lesson);
+    await this.revise(tx, report, actor, 'edit', 'length_change');
+    const practice = this.lessons.reportMaterials ? await this.lessons.reportMaterials.cardPractice(tx, lesson.id) : undefined;
+    await this.rewriteCard(tx, report.messageId as string, actor, this.lessons.reportPayload(lesson, fieldsOf(report), practice, report.lessonTotal), lang);
   }
 
   /** Take a card out of the chat for everyone, exactly as a delete-for-everyone does. */

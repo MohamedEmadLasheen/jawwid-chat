@@ -90,19 +90,19 @@ it("after the child moves away, its former supervisor is out of scope EVERYWHERE
   await outOfScopeEverywhere(s.ownerId);
 });
 
-it('an ACTIVE backup reads; deactivated, expired or ended, the same link grants nothing', async () => {
+it('PD-83: a standing backup reads whether or not the link was ever activated; only ENDING the link shuts her out', async () => {
   const link = await activateBackup(g.prisma, s.otherAdminId, s.ownerId);
   expect(await listed(s.ownerId)).toBe(true);
   expect(await code(g.messages.list({ conversationId, actorId: s.ownerId }))).toBe('OK');
 
+  // The activation window is only the routing of alerts: deactivating or letting it lapse changes nothing.
   await g.prisma.supervisorBackup.update({ where: { id: link }, data: { deactivatedAt: new Date() } });
-  await outOfScopeEverywhere(s.ownerId);
-
+  expect(await listed(s.ownerId)).toBe(true);
   await g.prisma.supervisorBackup.update({
     where: { id: link },
     data: { deactivatedAt: null, activeUntil: new Date(Date.now() - 1) },
   });
-  await outOfScopeEverywhere(s.ownerId);
+  expect(await listed(s.ownerId)).toBe(true);
 
   await g.prisma.supervisorBackup.update({
     where: { id: link },

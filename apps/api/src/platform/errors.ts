@@ -156,6 +156,64 @@ export enum CommErrorCode {
   /** The family named for audience data does not exist in the caller's organization. */
   STORY_FAMILY_NOT_FOUND = 'COMM.STORY_FAMILY_NOT_FOUND',
 
+  // --- PD-72 announcements (Notifications center phase 1) ---
+  /** Super admin only in phase 1. */
+  ANNOUNCEMENT_FORBIDDEN = 'COMM.ANNOUNCEMENT_FORBIDDEN',
+  /** The audience filter is malformed (400). */
+  ANNOUNCEMENT_AUDIENCE_INVALID = 'COMM.ANNOUNCEMENT_AUDIENCE_INVALID',
+  /** The audience resolves to nobody (400). */
+  ANNOUNCEMENT_AUDIENCE_EMPTY = 'COMM.ANNOUNCEMENT_AUDIENCE_EMPTY',
+  /** Title/body missing in a language, over length, or an unknown link kind (400). */
+  ANNOUNCEMENT_MESSAGE_INVALID = 'COMM.ANNOUNCEMENT_MESSAGE_INVALID',
+  /** The idempotency key is missing or malformed (400). */
+  ANNOUNCEMENT_KEY_INVALID = 'COMM.ANNOUNCEMENT_KEY_INVALID',
+  /** No such campaign in the caller's organization (404). */
+  ANNOUNCEMENT_NOT_FOUND = 'COMM.ANNOUNCEMENT_NOT_FOUND',
+  /** A supervisor asked for an audience beyond her own students' families: teachers or everyone (403). */
+  ANNOUNCEMENT_SCOPE_FORBIDDEN = 'COMM.ANNOUNCEMENT_SCOPE_FORBIDDEN',
+  /** Every family a supervisor's announcement reaches already received its limit in the rolling window (429). */
+  ANNOUNCEMENT_RATE_LIMITED = 'COMM.ANNOUNCEMENT_RATE_LIMITED',
+  /** A saved segment / template name or body is malformed: name 1 to 60 characters, a valid filter or message (400). */
+  ANNOUNCEMENT_SAVED_INVALID = 'COMM.ANNOUNCEMENT_SAVED_INVALID',
+  /** No such saved segment / template visible to the caller (404; another owner's and another organization's read the same). */
+  ANNOUNCEMENT_SAVED_NOT_FOUND = 'COMM.ANNOUNCEMENT_SAVED_NOT_FOUND',
+  /** The name is already used by one of the caller's saved segments / templates (409, case-insensitive). */
+  ANNOUNCEMENT_SAVED_DUPLICATE = 'COMM.ANNOUNCEMENT_SAVED_DUPLICATE',
+  /** The caller already holds the maximum of saved segments / templates (409). */
+  ANNOUNCEMENT_SAVED_LIMIT = 'COMM.ANNOUNCEMENT_SAVED_LIMIT',
+  /** The schedule object is malformed, in the past, under the 5 minute lead or beyond 180 days (400). */
+  ANNOUNCEMENT_SCHEDULE_INVALID = 'COMM.ANNOUNCEMENT_SCHEDULE_INVALID',
+  /** Local-time mode with a chosen time inside the quiet hours 00:00-07:59 (400). Nothing is saved. */
+  ANNOUNCEMENT_QUIET_HOURS = 'COMM.ANNOUNCEMENT_QUIET_HOURS',
+  /** Some recipients' local time falls in 00:00-07:59 and the sender has not set acceptQuietShift (409, detail has the counts). */
+  ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED = 'COMM.ANNOUNCEMENT_QUIET_SHIFT_NOT_ACCEPTED',
+  /** Edit / cancel of a campaign that is not (or no longer) scheduled: it already went out, was cancelled or skipped (409). */
+  ANNOUNCEMENT_NOT_SCHEDULED = 'COMM.ANNOUNCEMENT_NOT_SCHEDULED',
+
+  // --- PD-74 occasions (birthdays and join anniversaries) ---
+  /** Not the super admin or a manager (403). */
+  OCCASION_FORBIDDEN = 'COMM.OCCASION_FORBIDDEN',
+  /** A date, a switch or a kind is malformed (400). */
+  OCCASION_INVALID = 'COMM.OCCASION_INVALID',
+  /** No such person or family in the caller's organization (404). */
+  OCCASION_NOT_FOUND = 'COMM.OCCASION_NOT_FOUND',
+  /** A student's birth date lives in the student's details (enrolment); it is edited there (409). */
+  OCCASION_BIRTH_IN_ENROLMENT = 'COMM.OCCASION_BIRTH_IN_ENROLMENT',
+  /** A greeting template is malformed: a field empty or too long, an unknown placeholder, or the academy's name misspelt (400). */
+  OCCASION_TEMPLATE_INVALID = 'COMM.OCCASION_TEMPLATE_INVALID',
+
+  // --- PD-75 accounts (the academy's internal books) ---
+  /** Not the super admin, or a money line / person / department outside the caller's scope (403). */
+  FINANCE_FORBIDDEN = 'COMM.FINANCE_FORBIDDEN',
+  /** An amount, a currency, a date, a line or a body is malformed (400). */
+  FINANCE_INVALID = 'COMM.FINANCE_INVALID',
+  /** No such entry, money line or person in the caller's organization (404). */
+  FINANCE_NOT_FOUND = 'COMM.FINANCE_NOT_FOUND',
+  /** The books are not open for this: month locked, before the books start date, books not started, already reversed (409). */
+  FINANCE_CLOSED = 'COMM.FINANCE_CLOSED',
+  /** No rate is known for a currency on that day (409). */
+  FINANCE_NO_RATE = 'COMM.FINANCE_NO_RATE',
+
   // --- Admin Portal ---
   /** Not the super admin. The `/admin` inspection surface is theirs alone. Never retry. */
   ADMIN_INSPECTION_DENIED = 'COMM.ADMIN_INSPECTION_DENIED',
@@ -382,6 +440,8 @@ export enum CommErrorCode {
   SUBSCRIPTION_STATE = 'COMM.SUBSCRIPTION_STATE',
   /** PD-17: Parent Profiles are the administration's -- Operations (in scope), the Operations Manager and the super admin. Never a teacher. 403. */
   PARENT_PROFILE_DENIED = 'COMM.PARENT_PROFILE_DENIED',
+  /** Detailed search is the administration's: a parent or a teacher is refused. 403. */
+  SEARCH_DENIED = 'COMM.SEARCH_DENIED',
   /** PD-17: no such parent in the caller's organization, or none this caller may see. 404. */
   PARENT_PROFILE_NOT_FOUND = 'COMM.PARENT_PROFILE_NOT_FOUND',
   /**
@@ -443,6 +503,14 @@ export enum CommErrorCode {
   SCHEDULED_CALL_DENIED = 'COMM.SCHEDULED_CALL_DENIED',
   /** PD-13: cancelled, not yet open (more than 10 minutes early), or over (2 hours after its start). 409. */
   SCHEDULED_CALL_NOT_JOINABLE = 'COMM.SCHEDULED_CALL_NOT_JOINABLE',
+  /** PD-81: only staff and teachers schedule a message (403); a parent or student is refused. */
+  SCHEDULED_MESSAGE_DENIED = 'COMM.SCHEDULED_MESSAGE_DENIED',
+  /** PD-81: no such scheduled message of this author (404, indistinguishable from another person's). */
+  SCHEDULED_MESSAGE_NOT_FOUND = 'COMM.SCHEDULED_MESSAGE_NOT_FOUND',
+  /** PD-81: it was already sent, cancelled or failed, or is being sent right now (409). */
+  SCHEDULED_MESSAGE_NOT_PENDING = 'COMM.SCHEDULED_MESSAGE_NOT_PENDING',
+  /** PD-81: the worker was down so long the message would arrive far too late; it was not sent. */
+  SCHEDULED_MESSAGE_MISSED = 'COMM.SCHEDULED_MESSAGE_MISSED',
 
   // Teacher professional profile. The review states are a vocabulary of their
   // own: a client that cannot tell "you may not review" from "this is not ready
@@ -669,6 +737,13 @@ export enum CommErrorCode {
    * rephrased. Off when chat.config `moderation.content_filter.enabled` = false.
    */
   CONTENT_NOT_ALLOWED = 'COMM.CONTENT_NOT_ALLOWED',
+  // --- PD-80: contact shield ---
+  /** Not management of this organization. 403. */
+  SHIELD_FORBIDDEN = 'COMM.SHIELD_FORBIDDEN',
+  /** Someone decided this held message first; it is closed for everyone. 409. */
+  SHIELD_DECIDED = 'COMM.SHIELD_DECIDED',
+  /** An edit that would carry contact details is refused (the original stays). 400. */
+  SHIELD_EDIT_REFUSED = 'COMM.SHIELD_EDIT_REFUSED',
   // --- PD-57 WP-2: Block (closure plan 2026-11-06 §5, roadmap §6.2) ---
   /**
    * The caller may not block, or nobody may block this person. `detail.reason`:

@@ -10,6 +10,7 @@ import { matchQuickReplies, QuickRepliesDialog, useQuickReplies } from './QuickR
 import { chatApi, chatKeys, type MentionCandidates, type SendMention } from './chatApi'
 import { activeMentionQuery, insertMention, spansFor, type PickedMention } from './mentions'
 import { useTypingSignal } from './useTyping'
+import { ScheduleMenu } from './ScheduledSend'
 import { MESSAGE_COUNTER_FROM, MESSAGE_MAX_CHARACTERS, messageLength, messageTooLong } from './messageLength'
 
 export interface ComposerSend {
@@ -50,6 +51,14 @@ const HINT_MIN_WIDTH = 460
  * it is on the whole composer turns gold paper, under the lock-note mark and
  * its words, so a note is never sent to a family by mistake.
  */
+/** Plain Enter sends only on a device with a physical keyboard and fine pointer; touch keeps Enter as a new line.
+ *  Decided by the device, not the key event (a phone's return key fires keydown Enter too). */
+const enterSends = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+  !window.matchMedia('(pointer: coarse)').matches
+
 export function ChatComposer({
   onSend,
   reply,
@@ -67,7 +76,7 @@ export function ChatComposer({
   onSend: (input: ComposerSend) => void
   /** PD-61: the supervisor this viewer may choose to be shown as (management and supervisors); null = no choice. */
   speakAsName?: string | null
-  /** Editing one of the viewer's messages: the box holds its text, Enter saves. */
+  /** Editing one of the viewer's messages: the box holds its text, Ctrl/Cmd+Enter saves. */
   editing?: EditTarget | null
   onSaveEdit?: (body: string) => void
   onCancelEdit?: () => void
@@ -476,7 +485,7 @@ export function ChatComposer({
           placeholder={
             isInternal
               ? roomy ? copy.internalPlaceholder : copy.internalPlaceholderShort
-              : roomy ? copy.placeholder : copy.placeholderShort
+              : roomy && enterSends() ? copy.placeholder : copy.placeholderShort
           }
           aria-label={editing ? copy.editing : isInternal ? copy.internal : copy.customer}
           role="combobox"
@@ -532,7 +541,13 @@ export function ChatComposer({
               setDismissed(body)
               return
             }
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            // Never send mid-IME. Ctrl/Cmd+Enter always sends. A plain Enter sends only on a device with a
+            // physical keyboard and a fine pointer (Shift+Enter = new line); on touch it stays a new line.
+            if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              (e.ctrlKey || e.metaKey || (!e.shiftKey && enterSends()))
+            ) {
               e.preventDefault()
               submit()
             }
@@ -566,6 +581,7 @@ export function ChatComposer({
             autoStart={autoStartVoice}
             onAutoStarted={onVoiceAutoStarted}
             onSent={onVoiceSent}
+            onRecordingChange={isInternal ? undefined : typing.recording}
           />
         )}
         {length > MESSAGE_COUNTER_FROM && (
@@ -583,10 +599,30 @@ export function ChatComposer({
           disabled={!canSend}
           onClick={submit}
           aria-label={editing ? copy.saveEdit : copy.send}
-          title={editing ? copy.saveEdit : copy.sendHint}
+          title={editing ? copy.saveEdit : enterSends() ? copy.sendHint : copy.send}
         >
           <Icon name={editing ? 'check' : 'send'} size={18} />
         </button>
+        {/* PD-81: "Send later" -- staff and teachers only; the server refuses everyone else. */}
+        {!editing && (
+          <ScheduleMenu
+            conversationId={conversationId}
+            draft={() => ({
+              body: body.trim(),
+              files,
+              visibility,
+              mentions: spansFor(body.trim(), picked),
+              ...(asSupervisor && speakAsName && !isInternal ? { speakAs: 'supervisor' as const } : {}),
+            })}
+            onScheduled={() => {
+              typing.stop()
+              setAsSupervisor(false)
+              setBody('')
+              setFiles([])
+              setPicked([])
+            }}
+          />
+        )}
       </div>
 
       {tooLong && (

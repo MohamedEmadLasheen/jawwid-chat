@@ -26,6 +26,7 @@ import type {
   PushResult,
 } from "@communication/notifications/push.provider";
 import { AppConfigService } from "@platform/app-config.service";
+import { optEveryoneOutOfDetails } from "../support/details-opt-out";
 import { Scenario, buildGraph, seed, truncate } from "./harness";
 
 jest.setTimeout(60_000);
@@ -80,6 +81,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncate(g.prisma);
   s = await seed(g.prisma);
+  // Details are ON by default (owner, 2026-12-17); this spec asserts the plain call push, i.e. the opt-out's.
+  await optEveryoneOutOfDetails(g.prisma);
   g.coverage.onDutyId = s.ownerId;
   push.reset();
 });
@@ -223,9 +226,11 @@ describe("3/4/5. the call id in the payload", () => {
       notificationId: expect.any(String),
       conversationId,
       callId,
-      // 2026-12-10: the recipient's language, so the system-drawn call card can name the academy. Not personal data.
-      locale: expect.stringMatching(/^(ar|en)$/),
+      // 2026-12-12 (owner): every push is English, whatever the recipient's language (the row's locale defaults to "ar" here).
+      locale: "en",
     });
+    expect(push.sent[0].title).not.toMatch(/[\u0600-\u06FF]/);
+    expect(push.sent[0].body).not.toMatch(/[\u0600-\u06FF]/);
   });
 
   it("4. group_call_started carries it too", async () => {

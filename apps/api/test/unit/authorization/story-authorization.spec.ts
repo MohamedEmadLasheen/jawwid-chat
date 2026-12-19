@@ -159,6 +159,14 @@ describe('the segment audience filter', () => {
     expect(familyMatchesSegment(f, { countryCode: 'AE', subscriptionPlanMonths: 6, childCount: 0 })).toBe(false);
   });
 
+  it('PD-72: a plan filter matches ANY of the family\'s current plans (its children\'s subscriptions), not the typed field', () => {
+    const f = parseSegmentFilter({ who: 'families', planMonths: [3] });
+    expect(familyMatchesSegment(f, { countryCode: null, subscriptionPlanMonths: null, childCount: 1, planMonths: [3] })).toBe(true);
+    expect(familyMatchesSegment(f, { countryCode: null, subscriptionPlanMonths: null, childCount: 2, planMonths: [1, 3] })).toBe(true);
+    expect(familyMatchesSegment(f, { countryCode: null, subscriptionPlanMonths: 3, childCount: 1, planMonths: [6] })).toBe(false);
+    expect(familyMatchesSegment(f, { countryCode: null, subscriptionPlanMonths: null, childCount: 1, planMonths: [] })).toBe(false);
+  });
+
   it('an empty filter matches every family, including ones with no recorded facts', () => {
     const f = parseSegmentFilter({ who: 'families' });
     expect(familyMatchesSegment(f, { countryCode: null, subscriptionPlanMonths: null, childCount: 0 })).toBe(true);

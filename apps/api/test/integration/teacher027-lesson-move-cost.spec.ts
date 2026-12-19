@@ -86,16 +86,12 @@ beforeEach(async () => {
      values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
     tsupId, dept,
   );
-  await scheduling.setAvailability(tsupId, s.teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }, TRUNCATING_HOOK_MS);
 
 /** Moves one lesson and reports the request's and the transaction's statements and time. */
-async function measure(who: 'family' | 'staff') {
+async function measure(who: 'staff') {
   const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
-  const actor = who === 'family' ? s.parentId : s.ownerId;
+  const actor = s.ownerId;
   const offer = await scheduling.moveSlots(actor, id);
   const tx: { start: number; end: number } = { start: 0, end: 0 };
   const original = prisma.$transaction.bind(prisma);
@@ -128,12 +124,6 @@ async function measure(who: 'family' | 'staff') {
 }
 
 describe('TEACHER-027: one lesson move', () => {
-  it('a family move stays within its statement ceiling inside the transaction', async () => {
-    const row = await measure('family');
-    expect(row.txStatements).toBeGreaterThan(5);
-    expect(row.txStatements).toBeLessThanOrEqual(MAX_TX_STATEMENTS.family);
-  });
-
   it('a staff move stays within its statement ceiling inside the transaction', async () => {
     const row = await measure('staff');
     expect(row.txStatements).toBeGreaterThan(5);

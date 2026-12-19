@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma, TeacherLeaveRequest } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -15,6 +15,7 @@ import { SupervisionConversationService } from '../supervision/supervision-conve
 import { renderPd012CardBody, type CardLanguage } from '../supervision/pd012-cards';
 import { LessonService } from '../lessons/lesson.service';
 import { TrialService } from '../lessons/trial.service';
+import { LessonNotices } from '../communication/notifications/lesson-notices.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -83,6 +84,8 @@ export class LeaveService {
     private readonly lessons: LessonService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly trials: TrialService,
+    // PD-72 phase 5: the parents of the children with a lesson on a leave day. Optional so a hand-built service behaves as before.
+    @Optional() private readonly notices?: LessonNotices,
   ) {}
 
   // ------------------------------------------------------------------
@@ -367,6 +370,7 @@ export class LeaveService {
     const teacher = await this.conversations.requireActor(row.teacherId);
     const year = Number(firstDay.slice(0, 4));
 
+    let freshDays: string[] = [];
     const claimed = await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         // Lock, claim, then the balance: two approvals for one teacher at once must
@@ -379,6 +383,7 @@ export class LeaveService {
         if (!(await this.claim(tx, row.id, { state: LeaveState.APPROVED, decidedBy: actor.actorId, decisionNote: note }))) return false;
         const alreadyOff = new Set(await this.daysAlreadyOff(tx, row.teacherId, chosen));
         const toWrite = chosen.filter((d) => !alreadyOff.has(d)).sort();
+        freshDays = toWrite;
         // TEACHER-005: the days fill what the balance has left, in date order;
         // the rest are unpaid leave. No allowance: nothing to exceed.
         const before = (await this.balanceOf(tx, row.teacherId, year)).balance;
@@ -414,6 +419,11 @@ export class LeaveService {
       }),
     );
     if (!claimed) return this.alreadyDecided(row.id, actor, LeaveState.APPROVED).then((request) => ({ request, cancelledLessons: 0, notCancelled: [] }));
+
+    // PD-72 phase 5: the parents of every child with an open lesson on those days hear of it once, before any lesson is cancelled
+    // (the notice is about the leave; the lessons are read while they are still open). A failure never undoes the approval.
+    await this.notices?.onTeacherDaysOff({ teacherId: row.teacherId, days: freshDays, eventId: `leave:${row.id}` })
+      .catch((e: unknown) => this.logger.warn(`leave notice not sent for ${row.id}: ${e instanceof Error ? e.message : String(e)}`));
 
     const notCancelled: Array<{ lessonId: string; reason: string }> = [];
     for (const lesson of colliding) {

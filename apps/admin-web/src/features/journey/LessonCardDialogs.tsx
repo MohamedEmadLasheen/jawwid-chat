@@ -14,7 +14,8 @@ export type CardKind = 'student_excuse' | 'teacher_excuse' | 'makeup'
 
 /** Which tickets each card works from (the server's LessonAct names). */
 const ACTS: Record<CardKind, readonly string[]> = {
-  student_excuse: ['apology', 'late_excuse'],
+  // Owner, 2026-12-17: only the excuse before the lesson exists.
+  student_excuse: ['apology'],
   teacher_excuse: ['teacher_apology'],
   makeup: ['book_makeup'],
 }
@@ -76,8 +77,6 @@ export function LessonCardDialog({
   const choices = useMemo(() => lessonChoices(tickets, ACTS[kind]), [tickets, kind])
   const [lessonId, setLessonId] = useState(choices.length === 1 ? choices[0]!.lessonId : '')
   const chosen = choices.find((c) => c.lessonId === lessonId) ?? null
-  const acts = new Set(chosen?.tickets.map((t) => t.ticket) ?? [])
-  const [timing, setTiming] = useState<'before' | 'after' | ''>('')
   const [reason, setReason] = useState('')
   const [category, setCategory] = useState('')
   // PD-63: the reasons are the server's list for the side filing them, in the reader's language.
@@ -87,6 +86,8 @@ export function LessonCardDialog({
   const [touched, setTouched] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // Owner, 2026-12-17: the make-up is saved even when the teacher has a lesson then; this is only the note about it.
+  const [busyNote, setBusyNote] = useState<string | null>(null)
 
   const slots = useQuery({
     queryKey: ['journey', 'makeup-slots', lessonId],
@@ -95,9 +96,9 @@ export function LessonCardDialog({
   })
 
   const title = tx(kind === 'student_excuse' ? J.menuStudentExcuse : kind === 'teacher_excuse' ? J.menuTeacherExcuse : J.menuMakeup)
-  const needsReason = kind === 'teacher_excuse' || (kind === 'student_excuse' && timing === 'after')
+  const needsReason = kind === 'teacher_excuse'
   // Before the start a reason is optional: kept with staff like the others, never in the group.
-  const showReason = needsReason || (kind === 'student_excuse' && timing === 'before')
+  const showReason = needsReason || kind === 'student_excuse'
   // PD-50: every excuse names its category, which the family reads on the card.
   const needsCategory = showReason
   // PD-22: what is typed is the academy's (Cairo) clock, whatever the browser's zone.
@@ -105,7 +106,6 @@ export function LessonCardDialog({
   const startsAt = typed ? new Date(typed) : date && time ? new Date(Number.NaN) : null
   const invalid =
     !lessonId ||
-    (kind === 'student_excuse' && !timing) ||
     (needsReason && !reason.trim()) ||
     (needsCategory && !category) ||
     (kind === 'makeup' && (!startsAt || Number.isNaN(startsAt.getTime())))
@@ -116,16 +116,22 @@ export function LessonCardDialog({
     setPending(true)
     setError(null)
     try {
+      let note: string | null = null
       if (kind === 'student_excuse') {
-        if (timing === 'before') await journeyApi.excuseBefore(lessonId, reason.trim() || null, category || null)
-        else await journeyApi.excuseAfter(lessonId, reason.trim(), category || null)
+        await journeyApi.excuseBefore(lessonId, reason.trim() || null, category || null)
       } else if (kind === 'teacher_excuse') {
         await journeyApi.teacherExcuse(lessonId, reason.trim(), category || null)
       } else {
-        await journeyApi.bookMakeup(lessonId, (startsAt as Date).toISOString())
+        note = (await journeyApi.bookMakeup(lessonId, (startsAt as Date).toISOString())).teacherBusyNote ?? null
       }
       void qc.invalidateQueries({ queryKey: chatKeys.messages(conversationId) })
       void qc.invalidateQueries({ queryKey: journeyKeys.tickets(conversationId) })
+      if (note) {
+        // Saved. The dialog stays one moment to show the note, then closes with its button.
+        setBusyNote(note)
+        setPending(false)
+        return
+      }
       onClose()
     } catch (e) {
       setError(e)
@@ -139,10 +145,14 @@ export function LessonCardDialog({
       onClose={onClose}
       footer={
         <>
-          <DialogCancelButton onClick={onClose} />
-          <button type="button" className="btn btn--primary" disabled={pending || choices.length === 0} onClick={() => void submit()}>
-            {pending ? tx(J.sending) : tx(J.send)}
-          </button>
+          {busyNote ? null : <DialogCancelButton onClick={onClose} />}
+          {busyNote ? (
+            <button type="button" className="btn btn--primary" onClick={onClose}>{tx(J.done)}</button>
+          ) : (
+            <button type="button" className="btn btn--primary" disabled={pending || choices.length === 0} onClick={() => void submit()}>
+              {pending ? tx(J.sending) : tx(J.send)}
+            </button>
+          )}
         </>
       }
     >
@@ -157,10 +167,7 @@ export function LessonCardDialog({
               className="select"
               value={lessonId}
               aria-invalid={touched && !lessonId}
-              onValueChange={(v) => {
-                setLessonId(v)
-                setTiming('')
-              }}
+              onValueChange={(v) => setLessonId(v)}
             >
               <option value="">{tx(J.choose)}</option>
               {choices.map((c) => (
@@ -172,27 +179,24 @@ export function LessonCardDialog({
             {touched && !lessonId && <span className="field__error">{tx(J.required)}</span>}
           </div>
 
-          {kind === 'student_excuse' && chosen && (
-            <fieldset className="field jr-fieldset">
-              <div className="jr-options">
-                <label className={`jr-option${acts.has('apology') ? '' : ' jr-option--off'}`}>
-                  <input type="radio" name={`${base}-timing`} disabled={!acts.has('apology')} checked={timing === 'before'} onChange={() => setTiming('before')} />
-                  <span>
-                    <strong>{tx(J.excuseBefore)}</strong>
-                    <span className="ts-muted">{acts.has('apology') ? tx(J.excuseBeforeHint) : tx(J.notAvailable)}</span>
-                  </span>
-                </label>
-                <label className={`jr-option${acts.has('late_excuse') ? '' : ' jr-option--off'}`}>
-                  <input type="radio" name={`${base}-timing`} disabled={!acts.has('late_excuse')} checked={timing === 'after'} onChange={() => setTiming('after')} />
-                  <span>
-                    <strong>{tx(J.excuseAfter)}</strong>
-                    <span className="ts-muted">{acts.has('late_excuse') ? tx(J.excuseAfterHint) : tx(J.notAvailable)}</span>
-                  </span>
-                </label>
-              </div>
-              {touched && !timing && <span className="field__error">{tx(J.required)}</span>}
-            </fieldset>
-          )}
+          {kind === 'student_excuse' && chosen && <p className="ts-muted">{tx(J.excuseBeforeHint)}</p>}
+
+          {kind === 'student_excuse' && (() => {
+            // PD-68/PD-70: what recording this apology now would be -- and, when it is the one that counts, the warning first.
+            const o = chosen?.tickets.find((t) => t.ticket === 'apology')?.apologyOutlook
+            if (!o) return null
+            return (
+              <p
+                className={o.willCount ? 'jr-warn' : 'ts-muted'}
+                role={o.willCount ? 'alert' : undefined}
+                data-testid={o.willCount ? 'apology-outlook-warning' : 'apology-outlook'}
+              >
+                {tx(o.willCount ? J.outlookWillCount : J.outlookPosition)
+                  .replace('{n}', String(o.used + 1))
+                  .replace('{max}', String(o.allowance))}
+              </p>
+            )
+          })()}
 
           {kind === 'teacher_excuse' && <p className="ts-muted">{tx(J.teacherExcuseHint)}</p>}
 
@@ -276,6 +280,11 @@ export function LessonCardDialog({
           )}
         </>
       )}
+      {busyNote ? (
+        <div className="banner" role="status" data-testid="teacher-busy-note">
+          {busyNote}
+        </div>
+      ) : null}
       {error ? (
         <div className="banner banner--danger" role="alert">
           {describeError(error, locale)}

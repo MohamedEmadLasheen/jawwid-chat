@@ -14,6 +14,7 @@ import { MessageController } from '@communication/api/message.controller';
 import { CallController } from '@communication/api/call.controller';
 import { StoryController } from '@communication/api/story.controller';
 import { ScheduledCallController } from '../../../src/scheduled-calls/scheduled-call.controller';
+import { ScheduledMessageController } from '../../../src/scheduled-messages/scheduled-message.controller';
 
 type Ctor = { prototype: object };
 
@@ -31,6 +32,8 @@ const RATIONED: Array<[string, Ctor, string, string, ActionScope]> = [
   ['POST /stories/:id/publish', StoryController, 'publish', ':id/publish', ActionScope.STORY_PUBLISH],
   ['POST /calls', CallController, 'start', '/', ActionScope.CALL_START],
   ['POST /scheduled-calls/:id/join', ScheduledCallController, 'join', ':id/join', ActionScope.CALL_START],
+  ['POST /scheduled-messages', ScheduledMessageController, 'create', '/', ActionScope.MESSAGE_SEND],
+  ['POST /scheduled-messages/:id/send-now', ScheduledMessageController, 'sendNow', ':id/send-now', ActionScope.MESSAGE_SEND],
 ];
 
 const reflector = new Reflector();
@@ -50,13 +53,14 @@ describe('rationed routes carry @RateLimited', () => {
     expect(Reflect.getMetadata(PATH_METADATA, StoryController)).toBe('stories');
     expect(Reflect.getMetadata(PATH_METADATA, CallController)).toBe('calls');
     expect(Reflect.getMetadata(PATH_METADATA, ScheduledCallController)).toBe('scheduled-calls');
+    expect(Reflect.getMetadata(PATH_METADATA, ScheduledMessageController)).toBe('scheduled-messages');
   });
 
   it('opt-in: reads are not rationed (no round trip on history paging)', () => {
     expect(reflector.get(RATE_LIMITED_ACTION, handler(MessageController, 'list'))).toBeUndefined();
     expect(reflector.get(RATE_LIMITED_ACTION, handler(StoryController, 'feed'))).toBeUndefined();
     // No class-level scope that would silently ration every route.
-    for (const ctor of [MessageController, StoryController, CallController, ScheduledCallController]) {
+    for (const ctor of [MessageController, StoryController, CallController, ScheduledCallController, ScheduledMessageController]) {
       expect(reflector.get(RATE_LIMITED_ACTION, ctor)).toBeUndefined();
     }
   });

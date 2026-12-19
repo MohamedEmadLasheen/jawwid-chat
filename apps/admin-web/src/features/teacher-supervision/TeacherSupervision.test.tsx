@@ -257,7 +257,7 @@ describe('3. lateness', () => {
 describe('4. grants and rewards', () => {
   const reward = { id: 'b-1', teacher: { id: 't-1', name: 'Teacher One' }, reason: 'Ten perfect reports', recordedAt: '2026-10-16T09:00:00Z', recordedBy: { id: 's-1', name: 'Supervisor One' } }
 
-  it('the super admin sees amounts, records a reward with its amount, and sets the default deductions', async () => {
+  it('the super admin sees amounts and records a reward with its amount', async () => {
     on('GET', /\/teacher-files\/rewards$/, () => json({ canViewAmounts: true, rewards: [{ ...reward, amount: { amount: '300.00', currency: 'EGP', month: '2026-10' } }, { ...reward, id: 'b-2', reason: 'Covered a class', amount: null }] }))
     on('GET', /\/teacher-files\/finance\/deduction-defaults$/, () => json({ currencies: ['EGP'], defaults: [] }))
     on('POST', /\/teacher-files\/finance\/deduction-defaults$/, () =>
@@ -271,11 +271,8 @@ describe('4. grants and rewards', () => {
     expect(within(priced).getByText(/300\.00/)).toBeInTheDocument()
     expect(within(screen.getByText('Covered a class').closest('tr')!).getByText('Amount not set yet')).toBeInTheDocument()
 
-    const defaults = await screen.findByRole('region', { name: 'Default deduction amounts' })
-    await userEvent.type(within(defaults).getByRole('textbox', { name: 'First deduction EGP' }), '150')
-    await userEvent.click(within(defaults).getAllByRole('button', { name: 'Set' })[0]!)
-    await waitFor(() => expect(calls('POST', /\/deduction-defaults$/)).toHaveLength(1))
-    expect(bodyOf(calls('POST', /\/deduction-defaults$/)[0])).toEqual({ kind: 'deduction_1', currency: 'EGP', amount: '150' })
+    // The default deduction amounts moved to Accounts > Teacher pay (see Followup.test.tsx); this page no longer shows them.
+    expect(screen.queryByRole('region', { name: 'Default deduction amounts' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Record a reward' }))
     const dialog = await screen.findByRole('dialog')
@@ -570,10 +567,11 @@ describe('PD-26 amendment: the Operations Supervision team (owner 2026-10-27)', 
     )
   }
 
-  it('PD-52: Operations is offered the two teacher-records pages, not the Teachers area', () => {
+  it('PD-52: Operations is offered the teacher-records page (grants are its tabs), not the Teachers area', () => {
     const paths = (access: Parameters<typeof destinationsFor>[1]) => destinationsFor('admin', access).flatMap(entriesOf).map((e) => e.path)
     const ops = paths({ lessonManager: false, operations: true, supervisionPage: true, teacherAttendance: true, teacherGrants: true })
-    expect(ops).toEqual(expect.arrayContaining(['/teacher-attendance', '/teacher-grants']))
+    expect(ops).toContain('/teacher-attendance')
+    expect(ops).not.toContain('/teacher-grants')
     expect(ops.filter((p) => p.startsWith('/teachers'))).toEqual([])
     expect(paths({ lessonManager: true, supervisionPage: true })).toContain('/teachers')
   })

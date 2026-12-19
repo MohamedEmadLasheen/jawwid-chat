@@ -55,7 +55,7 @@ export interface PaymentRequest {
   /** Staff only: the full payment link. */
   link?: string
   createdBy?: Person
-  cancelled?: { at: string; by: Person; reason: string } | null
+  cancelled?: { at: string; by: Person | null; reason: string } | null
   /** Set while the request belongs to a trial not yet assigned. */
   trialId?: string | null
   /** Store payments policy: verified as a lesson package, so the parent may pay it in the app. */
@@ -87,7 +87,7 @@ export interface Payment {
   invoice: { id: string; number: string } | null
   /** Staff only. null = Stripe. */
   recordedBy?: Person | null
-  voided?: { at: string; by: Person; reason: string } | null
+  voided?: { at: string; by: Person | null; reason: string } | null
   refunds?: PaymentRefund[]
 }
 
@@ -393,7 +393,15 @@ const id = (v: string) => encodeURIComponent(v)
 /** The trial's requests, on the trials controller beside PD-16's other New Students routes. */
 const trialRequests = (trialId: string) => `/trials/new-students/${id(trialId)}/payment-requests`
 
+/** The date a lesson package's Nth lesson falls on, from the child's weekly times; null when there are none. */
+export interface PeriodEndSuggestion {
+  periodEnd: string | null
+  reason: 'no_times' | null
+}
+
 export const paymentsApi = {
+  periodEnd: (familyId: string, learnerId: string, from: string, lessons: number) =>
+    api.get<PeriodEndSuggestion>(`/families/${id(familyId)}/learners/${id(learnerId)}/period-end`, { from, lessons }),
   receipts: (status: ReceiptStatus) => api.get<ReceiptList>('/payment-receipts', { status }),
   approveReceipt: (receiptId: string, body: { amountMinor?: number; paidOn?: string }) =>
     api.post<{ receipt: Receipt }>(`/payment-receipts/${id(receiptId)}/approve`, body),

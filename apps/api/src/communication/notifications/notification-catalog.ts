@@ -72,6 +72,8 @@ const BY_RULE: Readonly<Record<string, CatalogEntry>> = {
   new_message: { version: 1, category: 'conversation', inbox: 'inbox.new_messages', action: 'open_conversation' },
   missed_call: { version: 1, category: 'call', inbox: 'inbox.missed_call', action: 'open_calls' },
   // CHATSCHED-013: a 1:1 call ended because the connection was lost.
+  // PD-72 phase 5: a trial lesson, 30 minutes before, to the salesperson who owns it (else the Sales manager). Staff, never the parent.
+  trial_owner_t30m: { version: 1, category: 'lesson', inbox: 'inbox.trial_reminder_owner', namedPush: 'trial_reminder_owner_named' },
   call_connection_lost: { version: 1, category: 'call', inbox: 'inbox.call_connection_lost', action: 'open_calls' },
   incoming_call: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
   group_call_started: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
@@ -89,6 +91,8 @@ const BY_RULE: Readonly<Record<string, CatalogEntry>> = {
   report_answered: { version: 1, category: 'system', inbox: 'inbox.report_answered', action: 'open_my_reports' },
   // PD-56 O-3: a teacher's deletion request still open at day 21 and day 28 of
   // its 30. To staff; fixed texts that name no teacher; opens the task.
+  // PD-81: the author's own scheduled message was not sent. System category (no opt-out of the reason it matters), opens the chat.
+  scheduled_message_failed: { version: 1, category: 'system', inbox: 'inbox.scheduled_message_failed', action: 'open_conversation' },
   teacher_deletion_day21: { version: 1, category: 'task', inbox: 'inbox.teacher_deletion_day21', action: 'open_task' },
   teacher_deletion_day28: { version: 1, category: 'task', inbox: 'inbox.teacher_deletion_day28', action: 'open_task' },
 };
@@ -100,6 +104,23 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   call_started: BY_RULE.incoming_call,
   group_call_started: BY_RULE.group_call_started,
   story_published: BY_RULE.story_published,
+  // PD-72: a staff announcement. ALWAYS category announcement (never marketing: offers are phase 3 and need an opt-in).
+  // The button is chosen per campaign (message.link.kind -> ActionKind, see announcement.service.ts); none by default.
+  announcement_custom: { version: 1, category: 'announcement', inbox: 'inbox.announcement_custom' },
+  // PD-74: a birthday or join-anniversary greeting from the academy (or, to staff, from its management). The recipient's own
+  // 'announcement' push switch applies; no button.
+  occasion_birthday: { version: 1, category: 'announcement', inbox: 'inbox.occasion_birthday' },
+  occasion_anniversary: { version: 1, category: 'announcement', inbox: 'inbox.occasion_anniversary' },
+  // PD-72 phase 5: what staff do with a lesson tells its family. Lock screen generic; names (and the day and time) behind sign-in
+  // and for someone who turned lock-screen names on. The button opens the lesson where there is one.
+  lesson_cancelled_parent: { version: 1, category: 'lesson', inbox: 'inbox.lesson_cancelled_parent', namedPush: 'lesson_cancelled_parent_named', action: 'view_lesson' },
+  lesson_cancelled_teacher: { version: 1, category: 'lesson', inbox: 'inbox.lesson_cancelled_teacher', namedPush: 'lesson_cancelled_teacher_named', action: 'view_lesson' },
+  teacher_leave_parent: { version: 1, category: 'lesson', inbox: 'inbox.teacher_leave_parent', namedPush: 'teacher_leave_parent_named' },
+  lesson_absent_parent: { version: 1, category: 'lesson', inbox: 'inbox.lesson_absent_parent', namedPush: 'lesson_absent_parent_named', action: 'view_lesson' },
+  // PD-72: one renewal reminder to the parents when a child's package has exactly 2 lessons left (renewal_low: the one-off
+  // catch-up for a package already at 1 or 0). The lock screen is generic; someone who turned names on gets the named text.
+  renewal_two_left: { version: 1, category: 'payment', inbox: 'inbox.renewal_two_left', namedPush: 'renewal_two_left_named' },
+  renewal_low: { version: 1, category: 'payment', inbox: 'inbox.renewal_low', namedPush: 'renewal_low_named' },
   payment_received: { version: 1, category: 'payment', inbox: 'inbox.payment_received', action: 'view_payments' },
   payment_receipt_rejected: { version: 1, category: 'payment', inbox: 'inbox.payment_receipt_rejected', action: 'view_payments' },
   // PD-30 (#126) writes these without a rule; filed under payments until it moves onto the pipeline.
@@ -149,6 +170,12 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   certificate_returned: { version: 1, category: 'task', inbox: 'inbox.generic' },
   certificate_uploaded: { version: 1, category: 'task', inbox: 'inbox.generic' },
   certificate_suggestion_decided: { version: 1, category: 'task', inbox: 'inbox.generic' },
+  // PD-80: the contact shield. Fixed texts; none says what was detected.
+  shield_hold_staff: { version: 1, category: 'task', inbox: 'inbox.shield_hold_staff', action: 'open_conversation' },
+  shield_repeat_staff: { version: 1, category: 'task', inbox: 'inbox.shield_repeat_staff', action: 'open_conversation' },
+  shield_warning: { version: 1, category: 'system', inbox: 'inbox.shield_warning' },
+  shield_rejected: { version: 1, category: 'conversation', inbox: 'inbox.shield_rejected', action: 'open_conversation' },
+  shield_rejected_warned: { version: 1, category: 'conversation', inbox: 'inbox.shield_rejected_warned', action: 'open_conversation' },
   // PD-57 closure plan §4: a report resolved as `warned`. A fixed Code of
   // Conduct reminder, no button: never a report, a reporter or a message.
   conduct_warning: { version: 1, category: 'system', inbox: 'inbox.conduct_warning' },

@@ -1,3 +1,4 @@
+import type { TrialDayDto } from './TrialTimePicker'
 import type { TeacherReadiness } from '@/features/teacher-files/readiness'
 import { api } from '@/core/api/client'
 import type { TransferResult } from '@/features/organization/api'
@@ -126,6 +127,8 @@ export interface NewStudentEnrolment {
   assignedAt: string
   groupConversationId: string | null
   canCreateGroup: boolean
+  /** The supervisor side (and Operations) may end the code or clear its wrong tries; Sales only reads and copies it. */
+  canManageSignup?: boolean
   /**
    * PD-32: a code has no time expiry -- it is valid until used or invalidated.
    * `code` and `attempts` reach only whoever is responsible for the family.
@@ -174,8 +177,10 @@ export const trialsApi = {
   createProspect: (body: { displayName: string; level?: string; note?: string }) => api.post<ProspectDto>('/trials/prospects', body),
   /** PD-43: `readiness` is a warning beside the name (older servers omit it). */
   teachers: () => api.get<{ teachers: Array<{ id: string; name: string; readiness?: TeacherReadiness | null }> }>('/trials/teachers'),
-  slots: (teacherId: string, durationMinutes: number) =>
-    api.get<{ teacherId: string; durationMinutes: number; slots: string[]; reason?: 'no_hours' | 'booked_up' | 'no_free_time' | null; later?: string[] }>('/trials/slots', { teacherId, durationMinutes: String(durationMinutes) }),
+  /** The teacher's day-by-day times for a trial: every start, free or closed (by a lesson only), and the lessons that close them. */
+  slots: (teacherId: string, durationMinutes: number, from?: string, days = 14) =>
+    api.get<TrialSlotsDto>('/trials/slots', { teacherId, durationMinutes: String(durationMinutes), days: String(days), ...(from ? { from } : {}) }),
+  get: (trialId: string) => api.get<TrialDto>(`/trials/${id(trialId)}`),
   list: (query: { from?: string; to?: string; teacherId?: string } = {}) => api.get<{ trials: TrialDto[] }>('/trials', query),
   /** PD-45: `location` is optional at booking; it only pre-fills Sales' subscription form. */
   book: (body: { students: Array<{ name: string; level?: string; note?: string }>; teacherId: string; startsAt: string; durationMinutes: number; location?: LocationInput }) =>
@@ -216,12 +221,23 @@ export const trialsApi = {
     api.post<{ cleared: number }>(`/trials/new-students/${id(trialId)}/signup-attempts/reset`),
 }
 
+export interface TrialSlotsDto {
+  teacherId: string
+  durationMinutes: number
+  stepMinutes: number
+  zone: string
+  from: string
+  days: TrialDayDto[]
+  /** Every free start, flattened. */
+  slots: string[]
+}
+
 export const trialKeys = {
   all: ['trials'] as const,
   list: ['trials', 'list'] as const,
   prospects: ['trials', 'prospects'] as const,
   teachers: ['trials', 'teachers'] as const,
-  slots: (teacherId: string, duration: number) => ['trials', 'slots', teacherId, duration] as const,
+  slots: (teacherId: string, duration: number, from: string) => ['trials', 'slots', teacherId, duration, from] as const,
   newStudents: ['trials', 'new-students'] as const,
   prefill: (trialId: string) => ['trials', 'subscription-prefill', trialId] as const,
   group: (conversationId: string) => ['trials', 'group', conversationId] as const,

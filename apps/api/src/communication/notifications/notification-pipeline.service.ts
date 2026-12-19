@@ -9,12 +9,12 @@ import { CommEvent } from '../contracts/events';
 import { ActorKind, NotificationStatus } from '../contracts/vocab';
 import { NotificationService, type ScheduledDeliveryListener } from './notification.service';
 import { QuietHoursService } from './quiet-hours.service';
-import { suppressedByBlock, catalogEntry, severityOf, type NotificationCategory } from './notification-catalog';
+import { suppressedByBlock, catalogEntry, severityOf, type ActionKind, type NotificationCategory } from './notification-catalog';
 import { ACADEMY_ZONE } from '../../platform/time-zone';
 import { blockedBy, hasBlocked, notHiddenByBlock } from '../../platform/blocks';
 import { messageAudience } from '../outbox/message-audience';
 import { recipientShowsNames } from './lock-screen-names';
-import { capFreesAt, deferForQuiet, heldAdd, heldCount, heldKeep, heldRead, heldTemplate, type HeldChats } from './chat-push-policy';
+import { capFreesAt, chatPushLimits, deferForQuiet, heldAdd, heldCount, heldKeep, heldRead, heldTemplate, type HeldChats } from './chat-push-policy';
 
 /** One logical notification for one person. */
 export interface EmitInput {
@@ -59,6 +59,8 @@ export interface EmitInput {
   reviveCancelled?: boolean;
   /** PD-57: who the entry is from, when a person (a block may suppress it; see emit). */
   author?: string | null;
+  /** PD-72: the button this entry carries when it is chosen per send (an announcement's link kind), over the catalog's. */
+  actionKind?: ActionKind | null;
 }
 
 export interface MessageEmitInput {
@@ -142,7 +144,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
       subjectType: input.subject?.type ?? null,
       subjectId: input.subject?.id ?? null,
       refs: compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }),
-      action: entry.action ? { kind: entry.action, ...compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }) } : null,
+      action: (input.actionKind ?? entry.action) ? { kind: (input.actionKind ?? entry.action) as ActionKind, ...compact({ ...input.refs, conversationId: input.conversationId ?? input.refs?.conversationId }) } : null,
       templateKey: entry.inbox,
       locale: input.locale === 'en' ? 'en' : 'ar',
       variables: input.variables ?? {},
@@ -228,7 +230,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
     if (input.recipients.length === 0) return;
     const seq = input.seq === null ? null : input.seq.toString();
 
-    const conv = await this.prisma.conversation.findUnique({ where: { id: input.conversationId }, select: { organizationId: true } });
+    const conv = await this.prisma.conversation.findUnique({ where: { id: input.conversationId }, select: { organizationId: true, type: true } });
     if (!conv) return;
     const ids = [...new Set(input.recipients.map((r) => r.actorId))];
     const actors = await this.liveActors(ids);
@@ -242,12 +244,17 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
       })).map((x) => [x.actorId, x]),
     );
     const graceMs = Number(await this.config.get('notification.message_reading_grace_seconds')) * 1000;
-    const windowMs = Number(await this.config.get('notification.message_coalesce_seconds')) * 1000;
     // PD-34 amendment (owner, 2026-10-27): chat pushes take quiet hours ON by
     // default and a rolling-hour cap whose excess is HELD into one summary,
     // never dropped. This path only; nothing else reads these two keys.
     const quiet = await this.quietWindows(ids, await this.chatQuietDefaults());
-    const capPerHour = Number(await this.config.get('notification.chat.pushes_per_hour'));
+    // A person-to-person chat notifies promptly (owner, 2026-12-12): a few seconds of grouping and no hourly cap.
+    const { windowMs, capPerHour } = chatPushLimits(conv.type, {
+      windowSeconds: Number(await this.config.get('notification.message_coalesce_seconds')),
+      capPerHour: Number(await this.config.get('notification.chat.pushes_per_hour')),
+      promptWindowSeconds: Number(await this.config.get('notification.chat.prompt_coalesce_seconds')),
+      promptCapPerHour: Number(await this.config.get('notification.chat.prompt_pushes_per_hour')),
+    });
     const groupKey = `conversation:${input.conversationId}`;
 
     for (const r of input.recipients) {
@@ -889,7 +896,7 @@ export class NotificationPipeline implements ScheduledDeliveryListener {
   }
 
   /**
-   * The chat default quiet window (owner 2026-10-27: ON, 22:00-08:00), for
+   * The chat default quiet window (owner 2026-10-27: ON; start moved from 22:00 to 00:00 on 2026-12-13, end 08:00), for
    * someone who never set their own. Its own keys: the generic
    * notification.quiet_hours.default_* (read by emit() for every other
    * category) stays off and is never consulted here.

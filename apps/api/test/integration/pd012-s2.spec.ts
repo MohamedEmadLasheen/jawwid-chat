@@ -26,7 +26,7 @@ import { TrialService } from '../../src/lessons/trial.service';
 import { NewStudentsService } from '../../src/new-students/new-students.service';
 import { TrialGroupService } from '../../src/lessons/trial-group.service';
 import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
-import { addLesson } from './lesson-fixture';
+import { addLesson, asked } from './lesson-fixture';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -76,7 +76,7 @@ async function lesson(ms: number): Promise<string> {
 /** A violation the database records: the teacher apologises for a lesson tomorrow-ish. */
 async function apology(): Promise<string> {
   const id = await lesson(3 * HOUR);
-  await lessons.teacherApology(s.teacherId, id, { reason: 'ill' });
+  await asked(lessons, s.ownerId).teacherApology(s.teacherId, id, { reason: 'ill' });
   return (await g.prisma.teacherViolation.findFirstOrThrow({ where: { lessonId: id } })).id;
 }
 
@@ -158,7 +158,7 @@ beforeEach(async () => {
 describe('1. what is a violation', () => {
   it('the teacher\'s apology and absence are recorded by the database; the academy\'s cancellation is not', async () => {
     const apologised = await lesson(3 * HOUR);
-    await lessons.teacherApology(s.teacherId, apologised, { reason: 'ill' });
+    await asked(lessons, s.ownerId).teacherApology(s.teacherId, apologised, { reason: 'ill' });
     const missed = await lesson(-2 * HOUR);
     await lessons.teacherNoShow(tsupId, missed, { note: 'did not join' });
     const cancelled = await lesson(5 * HOUR);
@@ -176,9 +176,9 @@ describe('1. what is a violation', () => {
     await lessons.report(s.teacherId, held, { covered: 'Al-Mulk' });
     expect(await code(discipline.recordLateness(tsupId, held, { minutes: 5 }))).toBe(CommErrorCode.DISCIPLINE_STATE);
     expect(await code(discipline.recordLateness(s.teacherId, held, { minutes: 15 }))).toBe(CommErrorCode.DISCIPLINE_DENIED);
-    // PD-26 amendment: an Operations supervisor records it for her families' teachers
-    // only (pd026-operations-access.spec); admin_b has no charge over teacher_c.
-    expect(await code(discipline.recordLateness(s.otherAdminId, held, { minutes: 15 }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
+    // Owner 2026-12-17: an Operations account records lateness on any teacher's held lesson (the clerk rule,
+    // pd026-operations-access.spec); the plain parent is still refused.
+    expect(await code(discipline.recordLateness(s.parentId, held, { minutes: 15 }))).toBe(CommErrorCode.DISCIPLINE_DENIED);
 
     const { violation } = await discipline.recordLateness(tsupId, held, { minutes: 15, note: 'joined at 18:15' });
     expect(violation).toMatchObject({ kind: 'late', lateMinutes: 15, step: 1, suggestedDecision: 'warning' });
@@ -366,8 +366,11 @@ describe('4. who may, and the database backstop', () => {
       expect(await code(discipline.list(outsider, {}))).toBe(CommErrorCode.DISCIPLINE_DENIED);
       expect(await code(discipline.decide(outsider, v, { decision: 'warning' }))).toBe(CommErrorCode.DISCIPLINE_DENIED);
     }
-    // An Operations supervisor with no charge over teacher_c: nothing to read, and not found.
-    expect((await discipline.list(s.otherAdminId, {})).violations).toHaveLength(0);
+    // An Operations supervisor with no charge over teacher_c (owner 2026-12-17): reads the open apology without a step, and
+    // may only excuse it -- a ladder decision is not found.
+    const clerkView = (await discipline.list(s.otherAdminId, {})).violations;
+    expect(clerkView).toHaveLength(1);
+    expect(clerkView[0]).toMatchObject({ step: null, suggestedDecision: null });
     expect(await code(discipline.decide(s.otherAdminId, v, { decision: 'warning' }))).toBe(CommErrorCode.DISCIPLINE_NOT_FOUND);
     expect((await discipline.list(tmgrId, {})).violations).toHaveLength(1);
     // admin_a (learner_l is hers) and manager_c (the Operations department's families) read it,

@@ -938,6 +938,26 @@ class MessagesController extends Notifier<MessagesState> {
     }
   }
 
+  /// Change the text of one's own message. Optimistic: the bubble shows the new words and "edited" at once; a refusal
+  /// (the 15 minutes passed, not the author) puts the old words back and is presented by the caller. Everyone else gets
+  /// `message.updated` and re-reads it.
+  Future<void> editMessage(Message message, String body) async {
+    final messageId = message.id;
+    if (messageId == null) return;
+
+    final snapshot = state.log;
+    state = state.copyWith(
+      log: state.log.updateByServerId(messageId, (m) => m.copyWith(body: body, editedAt: DateTime.now())),
+    );
+
+    try {
+      await _messages.editMessage(conversationId: conversationId, messageId: messageId, body: body);
+    } catch (error) {
+      if (_alive) state = state.copyWith(log: snapshot);
+      throw ErrorMapper.map(error);
+    }
+  }
+
   /// The viewer's reaction, applied as an upsert.
   static List<Reaction> _withReaction(List<Reaction> current, String emoji) {
     // Whatever they had before is gone, because the server replaces it.

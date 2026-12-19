@@ -195,7 +195,7 @@ This Privacy Policy explains what personal data Jawwid Academy collects, why, wh
 
 4.12.3 **Sign-in sessions:** a keyed hash of the IP address (we do not keep the readable address), the user agent, the app or portal used, whether "keep me signed in" was chosen, and the session times.
 
-4.12.4 **Notification content:** by default, notifications on your lock screen do not show the names of senders or callers. You can turn names on in the app. The notifications you receive are also kept in your Notification Center.
+4.12.4 **Notification content:** by default, notifications show their details: the name of the sender or caller, the text of a message, the names of students and lesson times. You can turn these details off at any time in Settings in the app; if you do, your notifications show a general text only. The notifications you receive are also kept in your Notification Center.
 
 4.12.5 **App lock:** if you turn on the app lock, your device checks your face, fingerprint or passcode. The app receives only a yes or a no; it never receives biometric data.
 

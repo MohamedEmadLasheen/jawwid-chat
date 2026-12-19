@@ -28,7 +28,8 @@ interface Facts {
   learnersOfAssigned?: string[];
 }
 
-function service(f: Facts): CalendarService {
+type Svc = { scopeOf: CalendarService['scopeOf']; dashboardScopeOf: CalendarService['scopeOf'] };
+function service(f: Facts): Svc {
   const prisma = {
     // managesDepartment's EXISTS, or the assigned teachers' children.
     $queryRaw: async (sql: TemplateStringsArray) => {
@@ -45,20 +46,42 @@ function service(f: Facts): CalendarService {
     }),
     inDepartment: async (_a: Actor, kind: string) => kind === 'operations' && f.operationsMember === true,
     supervisedLearnerIds: async () => f.ownLearners ?? [],
+    changesAnyChildsTimes: async () => false,
   };
-  return new CalendarService(prisma as never, {} as never, lessons as never, {} as never, {} as never);
+  return new CalendarService(prisma as never, {} as never, lessons as never, {} as never, {} as never) as unknown as Svc;
 }
 
-describe('the calendar scope is the union of every basis', () => {
+describe('the calendar itself opens to every staff member (owner, 2026-12-15)', () => {
+  it('every staff basis -- Sales, a specialist, an Operations supervisor, a teacher supervisor -- gets the whole academy', async () => {
+    for (const role of [StaffRole.ADMIN, StaffRole.COVERAGE, StaffRole.MANAGER, StaffRole.FINANCE, StaffRole.TECHNICAL, StaffRole.ACADEMIC, StaffRole.SPECIALIST, StaffRole.SUPER_ADMIN]) {
+      for (const facts of [
+        { teachers: { department: false, all: false } },
+        { teachers: { department: true, all: false, ids: [T1] } },
+        { teachers: { department: false, all: false }, operationsMember: true, ownLearners: ['k-own'] },
+      ] as Facts[]) {
+        expect(await service(facts).scopeOf(actor(role))).toMatchObject({ kind: 'academy' });
+      }
+    }
+  });
+
+  it('a teacher, a parent and an inactive staff member have no admin calendar', async () => {
+    const svc = service({ teachers: { department: false, all: false } });
+    expect(await svc.scopeOf({ ...actor(), kind: ActorKind.TEACHER } as Actor)).toBeNull();
+    expect(await svc.scopeOf({ ...actor(), kind: ActorKind.CONTACT } as Actor)).toBeNull();
+    expect(await svc.scopeOf({ ...actor(), isActive: false } as Actor)).toBeNull();
+  });
+});
+
+describe('the dashboard tiles keep the narrower bases, the union of every basis', () => {
   it('the super admin, the Operations Manager, and the Teachers department with the switch off: the academy', async () => {
-    expect(await service({ teachers: { department: false, all: false } }).scopeOf(actor(StaffRole.SUPER_ADMIN))).toMatchObject({ kind: 'academy' });
-    expect(await service({ teachers: { department: false, all: false }, managesOperations: true }).scopeOf(actor(StaffRole.MANAGER)))
+    expect(await service({ teachers: { department: false, all: false } }).dashboardScopeOf(actor(StaffRole.SUPER_ADMIN))).toMatchObject({ kind: 'academy' });
+    expect(await service({ teachers: { department: false, all: false }, managesOperations: true }).dashboardScopeOf(actor(StaffRole.MANAGER)))
       .toMatchObject({ kind: 'academy' });
-    expect(await service({ teachers: { department: true, all: true } }).scopeOf(actor())).toMatchObject({ kind: 'academy' });
+    expect(await service({ teachers: { department: true, all: true } }).dashboardScopeOf(actor())).toMatchObject({ kind: 'academy' });
   });
 
   it('the Operations Manager who is also a strict-scope teacher supervisor keeps the academy', async () => {
-    const scope = await service({ teachers: { department: true, all: false, ids: [T1] }, managesOperations: true }).scopeOf(actor(StaffRole.MANAGER));
+    const scope = await service({ teachers: { department: true, all: false, ids: [T1] }, managesOperations: true }).dashboardScopeOf(actor(StaffRole.MANAGER));
     expect(scope).toMatchObject({ kind: 'academy' });
   });
 
@@ -68,7 +91,7 @@ describe('the calendar scope is the union of every basis', () => {
       operationsMember: true,
       ownLearners: ['k-own'],
       learnersOfAssigned: ['k-of-t1'],
-    }).scopeOf(actor());
+    }).dashboardScopeOf(actor());
     expect(scope).toMatchObject({ kind: 'supervisor' });
     if (scope?.kind !== 'supervisor') throw new Error('unreachable');
     expect([...scope.ownLearners].sort()).toEqual(['k-of-t1', 'k-own']);
@@ -76,19 +99,19 @@ describe('the calendar scope is the union of every basis', () => {
   });
 
   it('one basis alone: an Operations supervisor names only their children; a teacher supervisor sees only their teachers', async () => {
-    const ops = await service({ teachers: { department: false, all: false }, operationsMember: true, ownLearners: ['k-own'] }).scopeOf(actor());
+    const ops = await service({ teachers: { department: false, all: false }, operationsMember: true, ownLearners: ['k-own'] }).dashboardScopeOf(actor());
     expect(ops).toMatchObject({ kind: 'supervisor' });
     if (ops?.kind !== 'supervisor') throw new Error('unreachable');
     expect([...ops.ownLearners]).toEqual(['k-own']);
     expect(ops.namedTeachers.size).toBe(0);
-    const tsup = await service({ teachers: { department: true, all: false, ids: [T1] } }).scopeOf(actor());
+    const tsup = await service({ teachers: { department: true, all: false, ids: [T1] } }).dashboardScopeOf(actor());
     expect(tsup).toMatchObject({ kind: 'teachers' });
     if (tsup?.kind !== 'teachers') throw new Error('unreachable');
     expect([...tsup.teacherIds]).toEqual([T1]);
   });
 
   it('nobody else has a calendar', async () => {
-    expect(await service({ teachers: { department: false, all: false } }).scopeOf(actor())).toBeNull();
+    expect(await service({ teachers: { department: false, all: false } }).dashboardScopeOf(actor())).toBeNull();
   });
 });
 

@@ -11,7 +11,7 @@ import type { FeedbackStatus } from '@/features/teacher-supervision/api'
 export interface TeacherRecordsAccess {
   /** PD-52 PR-5: `sales` records about its trials and families, never decides. */
   basis: 'super_admin' | 'teachers' | 'operations' | 'sales' | null
-  attendance: { view: boolean; record: boolean; decide: boolean }
+  attendance: { view: boolean; record: boolean; decide: boolean; excuse?: boolean }
   grants: { view: boolean; record: boolean }
   /** A teacher's leave allowance and balance (never for Operations). */
   leaveBalance: boolean

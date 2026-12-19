@@ -12,8 +12,12 @@ export { useCopy, type Pair } from '@/features/organization/copy'
  */
 export const SA = {
   tabsLabel: { ar: 'صفحات الحسابات', en: 'Account pages' },
-  tabAccounts: { ar: 'الحسابات', en: 'Accounts' },
+  tabAccounts: { ar: 'الدخول والصلاحيات', en: 'Access & permissions' },
   tabStaff: { ar: 'حسابات الموظفين', en: 'Staff accounts' },
+  tabDirectory: { ar: 'الدليل', en: 'Directory' },
+  viewsLabel: { ar: 'طريقة العرض', en: 'View' },
+  viewAccounts: { ar: 'الحسابات', en: 'Accounts' },
+  viewByManager: { ar: 'حسب المدير المباشر', en: 'By reporting manager' },
   tabRoles: { ar: 'الأدوار', en: 'Roles' },
 
   title: { ar: 'حسابات الموظفين', en: 'Staff accounts' },
@@ -278,7 +282,7 @@ export const RISK: Partial<Record<string, Pair>> = {
 /** The catalogue's pages (the key's prefix); see `pageLabel` for a page this list does not know. */
 export const PAGE: Record<string, Pair> = {
   access_roles: { ar: 'الأدوار', en: 'Roles' },
-  accounts: { ar: 'الحسابات', en: 'Accounts' },
+  accounts: { ar: 'الدخول والصلاحيات', en: 'Access & permissions' },
   admin: { ar: 'بوابة الإدارة', en: 'Admin Portal' },
   billing: { ar: 'الأقساط والمدفوعات', en: 'Instalments and payments' },
   calls: { ar: 'المكالمات', en: 'Calls' },

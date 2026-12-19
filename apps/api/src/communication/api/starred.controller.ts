@@ -20,7 +20,13 @@ export class StarredController {
   /** Search message text across every chat in the caller's list (newest first). */
   @Requires('chat.use')
   @Get('search')
-  search(@ActorId() actorId: string, @Query('q') q?: string) {
-    return this.messages.searchAll({ actorId, q });
+  search(
+    @ActorId() actorId: string,
+    @Query('q') q?: string,
+    @Query('kind') kind?: string,
+    @Query('since') since?: string,
+    @Query('until') until?: string,
+  ) {
+    return this.messages.searchAll({ actorId, q, kind, since, until });
   }
 }

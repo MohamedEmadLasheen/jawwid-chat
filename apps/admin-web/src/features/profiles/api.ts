@@ -74,7 +74,7 @@ export type ParentUpdate = Partial<{
 /** A family's usual method (PD-17). What a payment actually used is PD-27's wider set. */
 export type PaymentMethod = 'invoice' | 'bank_transfer'
 /** POST /instalments/:id/payment: the whole remaining amount, by one of these. */
-export type InstalmentPaymentMethod = 'invoice' | 'bank_transfer' | 'cash'
+export type InstalmentPaymentMethod = 'invoice' | 'bank_transfer'
 export type TimelineStatus = 'overdue' | 'due' | 'upcoming' | 'paid' | 'voided'
 
 export interface TimelineInstalment {
@@ -176,7 +176,7 @@ export interface NewPaymentRequest {
 }
 
 export interface NewFamilyPayment {
-  method: 'cash' | 'bank_transfer'
+  method: 'bank_transfer'
   amountMinor: number
   paidOn: string
   requestId?: string
@@ -194,10 +194,16 @@ export interface StudentProfile {
   age: number | null
   /** Staff only. */
   birthDate?: string | null
+  /** Staff only: the day the student joined Jawwid, as entered by someone; null when nobody has. */
+  joinedOn?: string | null
+  /** Staff only: whether this viewer may edit the two dates. */
+  canEditDates?: boolean
   course: { id: string; name: string } | null
   teacher: { id: string; name: string } | null
   /** `start` is the teacher's wall clock in `timezone`; `nextStartsAt` the next real start (PD-22). */
   schedule: Array<{ weekday: number; start: string; durationMinutes: number; timezone: string; nextStartsAt?: string }>
+  /** Times asked for at registration that could not be set (not yet regular): `reason` says why. */
+  requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number; reason?: string | null }>
   /** Staff only: the parents, to open their Parent Profile (whose own rule then decides). */
   family?: { id: string; name: string; parents: Array<{ id: string; name: string }> }
   /** PD-22: the family's own zone (from a parent's phone), or null before any parent opened the app. */

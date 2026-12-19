@@ -1,7 +1,10 @@
+import { ShieldService } from '../../contact-shield/shield.service';
 import { StaffToolsService } from '../staff-tools/staff-tools.service';
-import { signAvatar } from '../profile/avatar-urls';
-import { Body, Controller, Inject, Optional, Get, Param, Post, Query, UseFilters } from '@nestjs/common';
+import { groupAvatarUrl, signAvatar } from '../profile/avatar-urls';
+import { AvatarService } from '../profile/avatar.service';
+import { Body, Controller, Delete, Inject, Optional, Get, Param, Patch, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
+import { ActorKind } from '../contracts/vocab';
 import { MessageService } from '../messages/message.service';
 import { CallService } from '../calls/call.service';
 import { toConversationDto, toLastMessageDto, type ConversationViewerStateDto, type ResolvedMember } from '../contracts/dto';
@@ -39,6 +42,11 @@ export class ConversationController {
     @Inject(SUBSCRIPTION_LOCK) private readonly locks?: SubscriptionLockReader,
     // PD-36, optional like `tools`: without it no mention is attached.
     @Optional() private readonly mentions?: MentionService,
+    // A group's own photo. Optional like `tools`, so the shared positional constructions do not shift: without it a group shows
+    // its one child's photo only, and the photo routes are unavailable.
+    @Optional() private readonly avatars?: AvatarService,
+    // PD-80: the pinned lesson link. Optional like the rest.
+    @Optional() private readonly shield?: ShieldService,
   ) {}
 
   /**
@@ -84,11 +92,22 @@ export class ConversationController {
     const mayWrite = new Map<string, boolean>();
     if (actor.kind === 'staff') {
       const now = new Date();
+      // A group or any other non-private conversation is in this list only because the viewer holds access to it
+      // (visibleConversationIds), and that access is what lets them write: it can only be closed (archived), so the screen
+      // is told that without a query per row. Nothing here widens or narrows who may post: canSend still decides.
+      for (const c of rows) if (c.type !== 'direct') mayWrite.set(c.id, c.archivedAt === null);
       await Promise.all(
         rows
           .filter((c) => c.type === 'direct' && !(members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorId === actor.actorId))
           .map(async (c) => void mayWrite.set(c.id, await this.authz.staffMayWrite(actor, c, false, now, (members.get(c.id) ?? []).map((m: ResolvedMember) => m.actorKind)))),
       );
+    }
+
+    // PD-80: the pinned lesson link of each lesson chat (one settings read, one query for the overrides).
+    const lessonLinks = new Map<string, { url: string; label: string; overridden: boolean } | null>();
+    if (this.shield) {
+      const found = await this.shield.lessonLinksFor(rows.map((c) => ({ id: c.id, organizationId: c.organizationId, type: c.type, hasTeacher: (members.get(c.id) ?? []).some((m: ResolvedMember) => m.actorKind === 'teacher') })));
+      for (const [id, link] of found) lessonLinks.set(id, link);
     }
 
     // Search narrows the caller's own list -- it never widens it. A row matches
@@ -107,14 +126,14 @@ export class ConversationController {
           // PD-14: nothing is held for approval. Still sent, as false, for
           // clients built before it.
           viewerRequiresApproval: false,
+          ...(lessonLinks.has(c.id) ? { lessonLink: lessonLinks.get(c.id) } : {}),
           viewerState: withMention(viewerState(states.get(c.id), c.id, actor.actorId, seats?.get(c.id)), mentions.get(c.id)),
-          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId) : null,
+          lastMessage: last.has(c.id) ? toLastMessageDto(last.get(c.id)!, actor.actorId, actor.kind === ActorKind.STAFF) : null,
           learnerAvatarUrl: c.learner
             ? signAvatar('learner', c.learner.id, c.id, actor.actorId, c.learner.avatarObjectKey)
             : null,
-          avatarUrl: children.has(c.id)
-            ? signAvatar('learner', children.get(c.id)!.id, c.id, actor.actorId, children.get(c.id)!.avatarObjectKey)
-            : null,
+          // The group's own photo first, its one child's second (a 1:1 has neither: a client pictures it by the other member).
+          avatarUrl: c.type === 'direct' ? null : groupAvatarUrl(c.id, actor.actorId, c.avatarObjectKey, children.get(c.id)),
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
           speakAs: speakAs.get(c.id) ?? null,
@@ -144,6 +163,31 @@ export class ConversationController {
   @Get('direct-candidates')
   async directCandidates(@ActorId() actorId: string) {
     return { people: await this.conversations.directCandidatesFor(actorId) };
+  }
+
+  // ---- Staff groups (owner, 2026-12-17). All behind chat.use AND the feature flag, checked in the service. ----
+
+  @Requires('chat.use')
+  @Get('staff-groups/access')
+  async staffGroupsAccess(@ActorId() actorId: string) {
+    return this.conversations.staffGroupsAccess(actorId);
+  }
+
+  @Requires('chat.use')
+  @Get('staff-groups/candidates')
+  async staffGroupCandidates(@ActorId() actorId: string) {
+    return this.conversations.staffGroupCandidates(actorId);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('staff-group')
+  async staffGroup(@ActorId() actorId: string, @Body() body: Record<string, unknown>) {
+    const conv = await this.conversations.createStaffGroup(actorId, body ?? {});
+    return toConversationDto(
+      conv,
+      await this.conversations.membersOf(conv.id, await this.conversations.requireActor(actorId)),
+    );
   }
 
   @Requires('chat.use')
@@ -246,16 +290,25 @@ export class ConversationController {
     const dto = toConversationDto(conversation, members.map((m) => (away.has(m.actorId) ? { ...m, away: away.get(m.actorId) } : m)), {
       unreadCount: await this.messages.unreadCount(id, actorId),
       viewerRequiresApproval: false, // PD-14
+      ...(this.shield ? { lessonLink: await this.shield.lessonLinkFor(conversation, members.some((m) => m.actorKind === 'teacher')) } : {}),
       viewerModerates: this.authz.moderatableAuthorKinds(actor, await this.conversations.staffAccess(actor, conversation)),
       viewerState: withMention(
         viewerState(states.get(conversation.id), conversation.id, actor.actorId, seats?.get(conversation.id)),
         mentions.get(conversation.id),
       ),
-      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId) : null,
+      lastMessage: last.has(conversation.id) ? toLastMessageDto(last.get(conversation.id)!, actor.actorId, actor.kind === ActorKind.STAFF) : null,
       learnerAvatarUrl: conversation.learner
         ? signAvatar('learner', conversation.learner.id, conversation.id, actor.actorId, conversation.learner.avatarObjectKey)
         : null,
-      avatarUrl: child ? signAvatar('learner', child.id, conversation.id, actor.actorId, child.avatarObjectKey) : null,
+      avatarUrl: conversation.type === 'direct' ? null : groupAvatarUrl(conversation.id, actor.actorId, conversation.avatarObjectKey, child),
+      ...(this.avatars && conversation.type !== 'direct' && (await this.avatars.mayChangeGroupPhoto(actor, conversation))
+        ? { viewerMayChangePhoto: true, hasOwnPhoto: conversation.avatarObjectKey !== null }
+        : this.avatars && conversation.type !== 'direct'
+          ? { viewerMayChangePhoto: false }
+          : {}),
+      ...(conversation.type === 'family_group' && actor.kind === 'staff'
+        ? { viewerMayRename: await this.conversations.mayRenameFamilyGroup(actor, conversation) }
+        : {}),
       ...(labels ? { labels: labels.get(conversation.id) ?? [] } : {}),
       cover: covers.get(conversation.id) ?? null,
       speakAs: actor.kind === 'staff' ? ((await this.conversations.speakAsOptions(actor, [conversation.id])).get(conversation.id) ?? null) : null,
@@ -351,6 +404,66 @@ export class ConversationController {
   @Get(':id/call-capability')
   async callCapability(@ActorId() actorId: string, @Param('id') id: string) {
     return this.calls.callCapability(id, actorId);
+  }
+
+  /**
+   * A group's own photo (PD-71). Two steps like every profile photo: `upload` returns a signed PUT bound to type and size,
+   * `POST avatar { objectKey }` commits it once the stored bytes are checked. Who may -- a supervisor, a manager or a teacher
+   * in the group, never a parent or student -- is decided in AvatarService on every call, not here.
+   */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/avatar/upload')
+  async photoUpload(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { mimeType?: unknown; byteSize?: unknown }) {
+    return this.photos().authorizeUpload(actorId, { kind: 'group', conversationId: id }, body ?? {});
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/avatar')
+  async photoCommit(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { objectKey?: unknown }) {
+    return this.photos().commit(actorId, { kind: 'group', conversationId: id }, body ?? {});
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Delete(':id/avatar')
+  async photoRemove(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.photos().remove(actorId, { kind: 'group', conversationId: id });
+  }
+
+  private photos(): AvatarService {
+    if (!this.avatars) throw new Error('group photos are not wired in this build');
+    return this.avatars;
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Patch(':id/title')
+  async renameGroup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { title?: unknown }) {
+    await this.conversations.renameGroup(id, actorId, body?.title);
+    return { ok: true };
+  }
+
+  /** A staff group's members: its admins and the super admin add and remove; the reason is recorded for them. */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/staff-group-members')
+  async setStaffGroupMember(
+    @ActorId() actorId: string,
+    @Param('id') id: string,
+    @Body() body: { action?: unknown; actorId?: unknown; actorKind?: unknown },
+  ) {
+    await this.conversations.setStaffGroupMember(id, actorId, body ?? {});
+    return { ok: true };
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/leave')
+  async leaveStaffGroup(@ActorId() actorId: string, @Param('id') id: string) {
+    await this.conversations.leaveStaffGroup(id, actorId);
+    return { ok: true };
   }
 
   /** Membership mutations are staff-only, and always carry a reason. */

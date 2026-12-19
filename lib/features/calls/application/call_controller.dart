@@ -95,6 +95,7 @@ class CallUiState {
     this.peerLabel,
     this.peerRole,
     this.peerOfficialAcademy = false,
+    this.peerVerified = false,
     this.isGroup = false,
     this.direction,
     this.microphoneMuted = false,
@@ -126,6 +127,9 @@ class CallUiState {
 
   /// The server said this caller is the official academy account (the only thing that may draw the verified check).
   final bool peerOfficialAcademy;
+
+  /// The server said this caller is staff or a teacher of the verified organization (draws the same check).
+  final bool peerVerified;
 
   final bool isGroup;
 
@@ -186,6 +190,7 @@ class CallUiState {
     String? peerLabel,
     String? peerRole,
     bool? peerOfficialAcademy,
+    bool? peerVerified,
     bool? isGroup,
     CallDirection? direction,
     bool? microphoneMuted,
@@ -208,6 +213,7 @@ class CallUiState {
       peerLabel: peerLabel ?? this.peerLabel,
       peerRole: peerRole ?? this.peerRole,
       peerOfficialAcademy: peerOfficialAcademy ?? this.peerOfficialAcademy,
+      peerVerified: peerVerified ?? this.peerVerified,
       isGroup: isGroup ?? this.isGroup,
       direction: direction ?? this.direction,
       microphoneMuted: microphoneMuted ?? this.microphoneMuted,
@@ -782,6 +788,7 @@ class CallController extends Notifier<CallUiState> {
           :final initiatorName,
           :final initiatorRole,
           :final initiatorOfficialAcademy,
+          :final initiatorVerified,
           :final conversationId,
         ):
         // One call at a time. `screens/call.md` §7: a second call arriving during
@@ -810,6 +817,7 @@ class CallController extends Notifier<CallUiState> {
             peerLabel: initiatorName,
             peerRole: initiatorRole,
             peerOfficialAcademy: initiatorOfficialAcademy,
+            peerVerified: initiatorVerified,
             isGroup: isGroup,
             direction: CallDirection.incoming,
           );
@@ -828,6 +836,7 @@ class CallController extends Notifier<CallUiState> {
           peerLabel: initiatorName,
           peerRole: initiatorRole,
           peerOfficialAcademy: initiatorOfficialAcademy,
+          peerVerified: initiatorVerified,
           isGroup: isGroup,
           canSwitchSpeaker: _audio?.canSwitch ?? false,
           speakerPreferred: _audio?.speakerPreferred ?? false,

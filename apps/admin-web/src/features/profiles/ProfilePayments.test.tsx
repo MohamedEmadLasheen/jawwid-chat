@@ -320,6 +320,103 @@ describe('PD-27 on the Parent Profile', () => {
     expect(screen.getByRole('button', { name: 'تسجيل دفعة مستلمة' })).toBeInTheDocument()
   })
 
+  describe('Period to is worked out from the child\'s weekly times', () => {
+    const periodEndCalls = () => calls('GET', /\/families\/f-1\/learners\/k-2\/period-end/)
+    async function openForm(locale: 'en' | 'ar' = 'en') {
+      serve(billing({ requests: [] }))
+      renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money', locale })
+      await userEvent.click(await screen.findByRole('button', { name: locale === 'ar' ? 'طلب دفعة' : 'Request payment' }))
+      const dialog = screen.getByRole('dialog')
+      await chooseOption(userEvent, within(dialog).getByLabelText(locale === 'ar' ? 'الطفل' : 'Child'), 'k-2')
+      return dialog
+    }
+    const L = { en: { lessons: 'Lessons', from: 'Period from', to: 'Period to' }, ar: { lessons: 'عدد الحصص', from: 'الفترة من', to: 'الفترة إلى' } }
+
+    it('fills Period to once child, lessons and Period from are set, and says where it came from', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: '2027-03-25', reason: null }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '8')
+      expect(periodEndCalls()).toHaveLength(0)
+      await userEvent.type(within(dialog).getByLabelText(L.en.from), '2027-03-01')
+      await waitFor(() => expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('2027-03-25'))
+      expect(within(dialog).getByText('Calculated automatically from the child’s lesson times')).toBeInTheDocument()
+      expect(String(periodEndCalls()[0]![0])).toContain('from=2027-03-01')
+      expect(String(periodEndCalls()[0]![0])).toContain('lessons=8')
+    })
+
+    it('recalculates when the lessons change', async () => {
+      on('GET', /\/period-end/, (url) => json({ periodEnd: url.includes('lessons=12') ? '2027-03-27' : '2027-03-25', reason: null }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '8')
+      await userEvent.type(within(dialog).getByLabelText(L.en.from), '2027-03-01')
+      await waitFor(() => expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('2027-03-25'))
+      await userEvent.clear(within(dialog).getByLabelText(L.en.lessons))
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '12')
+      await waitFor(() => expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('2027-03-27'))
+    })
+
+    it('a date typed by hand is kept when something else changes, and sent as typed', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: '2027-03-25', reason: null }))
+      const created = request({ id: 'r-9' })
+      on('POST', /\/families\/f-1\/payment-requests$/, () => json({ request: created, billing: billing({ requests: [created] }) }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '8')
+      await userEvent.type(within(dialog).getByLabelText(L.en.from), '2027-03-01')
+      await waitFor(() => expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('2027-03-25'))
+      await userEvent.clear(within(dialog).getByLabelText(L.en.to))
+      await userEvent.type(within(dialog).getByLabelText(L.en.to), '2027-04-10')
+      expect(within(dialog).queryByText('Calculated automatically from the child’s lesson times')).not.toBeInTheDocument()
+      await userEvent.clear(within(dialog).getByLabelText(L.en.lessons))
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '9')
+      await waitFor(() => expect(periodEndCalls().length).toBeGreaterThan(1))
+      expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('2027-04-10')
+      await userEvent.type(within(dialog).getByLabelText('Label'), 'Package')
+      await userEvent.type(within(dialog).getByLabelText('Amount'), '100')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }))
+      await waitFor(() => expect(calls('POST', /payment-requests$/)).toHaveLength(1))
+      expect(bodyOf(calls('POST', /payment-requests$/)[0])).toMatchObject({ periodStart: '2027-03-01', periodEnd: '2027-04-10', lessonsIncluded: 9 })
+    })
+
+    it('a child with no weekly times leaves Period to empty and says why in one line', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: null, reason: 'no_times' }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText(L.en.lessons), '8')
+      await userEvent.type(within(dialog).getByLabelText(L.en.from), '2027-03-01')
+      expect(await within(dialog).findByText('The child has no weekly lesson times yet: enter the date by hand.')).toBeInTheDocument()
+      expect(within(dialog).getByLabelText(L.en.to)).toHaveValue('')
+    })
+
+    it('Period to is required for a package: nothing is sent without it', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: null, reason: 'no_times' }))
+      const dialog = await openForm()
+      await userEvent.type(within(dialog).getByLabelText('Label'), 'Package')
+      await userEvent.type(within(dialog).getByLabelText('Amount'), '100')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }))
+      expect(within(dialog).getByText('Required.')).toBeInTheDocument()
+      expect(calls('POST', /payment-requests$/)).toHaveLength(0)
+    })
+
+    it('with no child chosen it says to choose one, and never calls the route', async () => {
+      serve(billing({ requests: [] }))
+      renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Request payment' }))
+      const dialog = screen.getByRole('dialog')
+      await userEvent.type(within(dialog).getByLabelText('Lessons'), '8')
+      await userEvent.type(within(dialog).getByLabelText('Period from'), '2027-03-01')
+      expect(within(dialog).getByText(/Choose the child above/)).toBeInTheDocument()
+      expect(calls('GET', /period-end/)).toHaveLength(0)
+    })
+
+    it('reads in Arabic with the hint "محسوبة تلقائيًا من مواعيد الطفل"', async () => {
+      on('GET', /\/period-end/, () => json({ periodEnd: '2027-03-25', reason: null }))
+      const dialog = await openForm('ar')
+      await userEvent.type(within(dialog).getByLabelText(L.ar.lessons), '8')
+      await userEvent.type(within(dialog).getByLabelText(L.ar.from), '2027-03-01')
+      await waitFor(() => expect(within(dialog).getByLabelText(L.ar.to)).toHaveValue('2027-03-25'))
+      expect(within(dialog).getByText('محسوبة تلقائيًا من مواعيد الطفل')).toBeInTheDocument()
+    })
+  })
+
   it('Request payment sends the documented body, then shows the link with Copy and a wa.me link', async () => {
     serve(billing({ requests: [] }))
     const created = request({ id: 'r-9', label: 'Winter package', link: 'https://api.example.test/api/v1/pay/tok_new', amountMinor: 150000, remainingMinor: 150000 })
@@ -330,7 +427,8 @@ describe('PD-27 on the Parent Profile', () => {
     const dialog = screen.getByRole('dialog', { name: 'Request a payment' })
     // Nothing is sent without a label and an amount.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }))
-    expect(within(dialog).getByText('Required.')).toBeInTheDocument()
+    // The label and Period to are needed (the amount has its own message).
+    expect(within(dialog).getAllByText('Required.')).toHaveLength(2)
     expect(calls('POST', /\/payment-requests$/)).toHaveLength(0)
 
     await userEvent.type(within(dialog).getByLabelText('Label'), 'Winter package')
@@ -435,20 +533,23 @@ describe('PD-27 on the Parent Profile', () => {
     expect(within(requests).queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
   })
 
-  it('Record a payment: cash by default; towards a request prefills its remaining amount', async () => {
+  it('Record a payment: bank transfer by default, cash is not offered; towards a request prefills its remaining amount', async () => {
     serve(billing())
     on('POST', /\/families\/f-1\/payments$/, () => json(billing()))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
     await userEvent.click(await screen.findByRole('button', { name: 'Record a payment' }))
     const dialog = screen.getByRole('dialog', { name: 'Record a payment' })
-    expect(within(dialog).getByLabelText('Method')).toHaveAttribute('data-value', 'cash')
+    expect(within(dialog).getByLabelText('Method')).toHaveAttribute('data-value', 'bank_transfer')
+    await userEvent.click(within(dialog).getByLabelText('Method'))
+    expect(within(screen.getAllByRole('listbox').at(-1)!).queryByRole('option', { name: 'Cash' })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
     await chooseOption(userEvent, within(dialog).getByLabelText('Towards'), 'r:r-1')
     expect(within(dialog).getByLabelText('Amount')).toHaveValue('1200.00')
     await userEvent.type(within(dialog).getByLabelText('Reference'), 'RB-77')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record' }))
     await waitFor(() => expect(calls('POST', /\/families\/f-1\/payments$/)).toHaveLength(1))
     expect(bodyOf(calls('POST', /\/families\/f-1\/payments$/)[0])).toEqual({
-      method: 'cash',
+      method: 'bank_transfer',
       amountMinor: 120000,
       paidOn: '2026-10-22',
       requestId: 'r-1',

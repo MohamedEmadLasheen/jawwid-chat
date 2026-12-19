@@ -132,7 +132,7 @@ export class EnrollmentService implements OnModuleInit {
     const { learner, standing } = await this.scheduling.learnerFor(actor, learnerId, 'read_profile');
     const staffView = standing === 'manager' || standing === 'supervisor';
     const now = new Date();
-    const [enrollment, slots, teacher, family] = await Promise.all([
+    const [enrollment, slots, teacher, family, requested] = await Promise.all([
       this.prisma.learnerEnrollment.findUnique({
         where: { learnerId: learner.id },
         include: { course: { select: { id: true, name: true } } },
@@ -150,8 +150,12 @@ export class EnrollmentService implements OnModuleInit {
             select: { id: true, displayName: true, countryCode: true, contacts: { where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } } },
           })
         : Promise.resolve(null),
+      // Times a registration asked for that could not be set yet (kept, never lost): shown so they are not mistaken for "none".
+      this.prisma.learnerRequestedTime.findMany({ where: { learnerId: learner.id }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] }),
     ]);
     const e = enrollment;
+    // PD-74: the day the child joined Jawwid, entered by a person (never derived); staff only.
+    const occasion = staffView ? await this.prisma.personOccasion.findUnique({ where: { learnerId: learner.id }, select: { joinedOn: true } }) : null;
     const familyTimeZone = staffView && family ? ((await familyZonesOf(this.prisma, [family.id])).get(family.id) ?? null) : null;
     return {
       id: learner.id,
@@ -159,9 +163,13 @@ export class EnrollmentService implements OnModuleInit {
       avatarUrl: signAvatar('learner', learner.id, 'profile', actor.actorId, learner.avatarObjectKey),
       age: e?.birthDate ? ageOn(e.birthDate, now) : e?.statedAge && e.statedAgeOn ? e.statedAge + ageOn(e.statedAgeOn, now) : null,
       ...(staffView ? { birthDate: e?.birthDate ? e.birthDate.toISOString().slice(0, 10) : null } : {}),
+      ...(staffView
+        ? { joinedOn: day(occasion?.joinedOn ?? null), canEditDates: this.authz.canRecordLessonAct(actor, standing, 'manage_enrollment').allowed }
+        : {}),
       course: e?.course ? { id: e.course.id, name: e.course.name } : null,
       teacher: teacher ? { id: teacher.id, name: teacher.name } : null,
       schedule: slots.map((s) => slotDto(s, now)),
+      requestedTimes: requested.map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
       ...(staffView && family
         ? {
             family: { id: family.id, name: family.displayName, parents: family.contacts.map((c) => ({ id: c.id, name: c.name })) },
@@ -202,6 +210,17 @@ export class EnrollmentService implements OnModuleInit {
         next.birthDate = new Date(`${v}T00:00:00Z`);
       } else throw invalid('birthDate: YYYY-MM-DD, or null');
     }
+    // PD-74: the join day to Jawwid is entered here (the child's supervisor, managers, the super admin) and nowhere derived.
+    let joinedOn: Date | null | undefined;
+    if ('joinedOn' in body) {
+      const v = body.joinedOn;
+      if (v === null) joinedOn = null;
+      else if (typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && day(new Date(`${v}T00:00:00Z`)) === v) {
+        if (v > day(new Date())!) throw invalid('joinedOn: not a day in the future');
+        if (v < '1990-01-01') throw invalid('joinedOn: not before 1990');
+        joinedOn = new Date(`${v}T00:00:00Z`);
+      } else throw invalid('joinedOn: YYYY-MM-DD, or null');
+    }
     if ('courseId' in body) {
       const v = body.courseId;
       if (v === null) next.courseId = null;
@@ -222,8 +241,16 @@ export class EnrollmentService implements OnModuleInit {
       else throw invalid('packageLessons: an integer from 1 to 1000, or null');
     }
 
+    const occasionBefore = joinedOn === undefined ? null : await this.prisma.personOccasion.findUnique({ where: { learnerId: learner.id }, select: { joinedOn: true } });
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
+        if (joinedOn !== undefined) {
+          await tx.personOccasion.upsert({
+            where: { learnerId: learner.id },
+            create: { organizationId: learner.organizationId, learnerId: learner.id, joinedOn, joinedSource: 'admin', updatedBy: actor.actorId },
+            update: { joinedOn, joinedSource: 'admin', updatedBy: actor.actorId, updatedAt: new Date() },
+          });
+        }
         await tx.learnerEnrollment.upsert({
           where: { learnerId: learner.id },
           create: { learnerId: learner.id, organizationId: learner.organizationId, ...next, updatedBy: actor.actorId },
@@ -235,14 +262,14 @@ export class EnrollmentService implements OnModuleInit {
           entity: 'learner',
           entityId: learner.id,
           before: current
-            ? { birthDate: day(current.birthDate), courseId: current.courseId, packageLessons: current.packageLessons }
-            : undefined,
-          after: { birthDate: day(next.birthDate), courseId: next.courseId, packageLessons: next.packageLessons },
+            ? { birthDate: day(current.birthDate), courseId: current.courseId, packageLessons: current.packageLessons, ...(joinedOn !== undefined ? { joinedOn: day(occasionBefore?.joinedOn ?? null) } : {}) }
+            : joinedOn !== undefined ? { joinedOn: day(occasionBefore?.joinedOn ?? null) } : undefined,
+          after: { birthDate: day(next.birthDate), courseId: next.courseId, packageLessons: next.packageLessons, ...(joinedOn !== undefined ? { joinedOn: day(joinedOn) } : {}) },
           reason: 'enrolment details set',
         });
       }),
     );
-    return { learnerId: learner.id, birthDate: day(next.birthDate), courseId: next.courseId, packageLessons: next.packageLessons };
+    return { learnerId: learner.id, birthDate: day(next.birthDate), courseId: next.courseId, packageLessons: next.packageLessons, ...(joinedOn !== undefined ? { joinedOn: day(joinedOn) } : {}) };
   }
 
   /** The course list: any active staff member of the organization reads it (to choose from). */

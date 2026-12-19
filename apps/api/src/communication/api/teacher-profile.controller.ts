@@ -176,6 +176,13 @@ export class TeacherProfileController {
     return { profiles: await this.profiles.certificateReviewQueue(actorId) };
   }
 
+  /** One teacher's credentials (the teacher file's Qualifications tab): same permission and scope as the queue. */
+  @Requires('teacher_profiles.review')
+  @Get('teacher-profiles/review/teacher/:teacherId')
+  async reviewForTeacher(@ActorId() actorId: string, @Param('teacherId') teacherId: string) {
+    return { profiles: await this.profiles.certificateReviewFor(actorId, teacherId) };
+  }
+
   @Requires('teacher_profiles.review')
   @Post('teacher-profiles/certificates/:id/decide')
   async decideCertificate(

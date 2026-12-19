@@ -28,7 +28,7 @@ import { SqlSubscriptionLock, type SubscriptionLockReader } from '@platform/subs
 import { LifecycleService } from '../../src/lessons/lifecycle.service';
 import { StatsService } from '../../src/lessons/stats.service';
 import { SupervisionConversationService } from '../../src/supervision/supervision-conversation.service';
-import { buildGraph, seed, truncate, Scenario } from './harness';
+import { activateBackup, buildGraph, withAssignmentGate, seed, truncate, Scenario } from './harness';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -81,10 +81,6 @@ async function cairo(days: number, hhmm: string): Promise<Date> {
 }
 
 async function openAllWeek(teacherId: string) {
-  await scheduling.setAvailability(tsupId, teacherId, {
-    timezone: TZ,
-    windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-  });
 }
 
 async function cards(conversationId = groupId) {
@@ -125,17 +121,16 @@ beforeEach(async () => {
 }, TRUNCATING_HOOK_MS);
 
 describe('1. one lesson moves', () => {
-  it('at once: the old row is rescheduled, the new one names it, the group reads a card -- no apology, no violation', async () => {
+  it('at once, by staff: the old row is rescheduled, the new one names it, the group reads a card -- no apology, no violation', async () => {
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
-    const offer = await scheduling.moveSlots(s.parentId, id);
+    const offer = await scheduling.moveSlots(tsupId, id);
     expect(offer.refusal).toBeNull();
     expect(offer.locked).toBeNull();
-    expect(offer.familyMovesLeft).toBe(4);
     expect(offer.slots.length).toBeGreaterThan(50);
 
-    const moved = await scheduling.moveLesson(s.parentId, id, { startsAt: offer.slots[30] });
+    const moved = await scheduling.moveLesson(tsupId, id, { startsAt: offer.slots[30] });
     expect(moved.movedFrom).toBe(id);
-    expect(moved.movedBy).toBe('family');
+    expect(moved.movedBy).toBe('staff');
     expect(moved.startsAt).toBe(offer.slots[30]);
     expect(moved.kind).toBe('regular');
 
@@ -143,59 +138,36 @@ describe('1. one lesson moves', () => {
     expect(old.outcome).toBe('rescheduled');
     expect(old.movedTo).toBe(offer.slots[30]);
     const card = (await cards()).find((m) => m.card?.kind === 'lesson_moved');
-    expect(card?.card?.payload).toEqual(expect.objectContaining({ previousStartsAt: old.startsAt, startsAt: moved.startsAt, movedBy: 'family' }));
+    expect(card?.card?.payload).toEqual(expect.objectContaining({ previousStartsAt: old.startsAt, startsAt: moved.startsAt, movedBy: 'staff' }));
     expect(await g.prisma.teacherViolation.count({ where: { teacherId: s.teacherId } })).toBe(0);
 
-    // Once per lesson for the family -- the supervisor may still move it.
-    expect((await scheduling.moveSlots(s.parentId, moved.id)).refusal).toBe('family_already_moved');
-    expect(await code(scheduling.moveLesson(s.parentId, moved.id, { startsAt: offer.slots[40] }))).toBe(CommErrorCode.LESSON_STATE);
+    // Staff may move it again; a busy time is refused.
     const again = await scheduling.moveLesson(s.ownerId, moved.id, { startsAt: offer.slots[40] });
     expect(again.movedBy).toBe('staff');
-    // ... and the family still may not: the chain was moved by the family once.
-    expect((await scheduling.moveSlots(s.parentId, again.id)).refusal).toBe('family_already_moved');
-  });
-
-  it('refuses the family a time that is not free, too close to the start, and beyond the monthly limit', async () => {
-    const soon = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(HOUR), endsAt: at(1.5 * HOUR) })).id;
-    expect((await scheduling.moveSlots(s.parentId, soon)).refusal).toBe('too_late');
-    // Staff may still move it.
-    expect((await scheduling.moveSlots(tsupId, soon)).refusal).toBeNull();
-
-    // AppConfigService caches a value for 30 s, so an inserted override could be
-    // hidden by the default an earlier test read; answer this one key directly.
-    const get = g.config.get.bind(g.config) as (key: string) => Promise<unknown>;
-    jest.spyOn(g.config, 'get').mockImplementation((async (key: string) => (key === 'lesson.family_moves_per_month' ? 1 : get(key))) as never);
-    const a = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(4 * DAY), endsAt: at(4 * DAY + HOUR / 2) })).id;
-    const b = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(5 * DAY), endsAt: at(5 * DAY + HOUR / 2) })).id;
     const busy = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(6 * DAY), endsAt: at(6 * DAY + HOUR / 2) })).startsAt;
-    expect(await code(scheduling.moveLesson(s.parentId, a, { startsAt: busy }))).toBe(CommErrorCode.LESSON_STATE);
-    const offer = await scheduling.moveSlots(s.parentId, a);
-    await scheduling.moveLesson(s.parentId, a, { startsAt: offer.slots[5] });
-    const second = await scheduling.moveSlots(s.parentId, b);
-    expect(second.refusal).toBe('family_monthly_limit');
-    expect(second.familyMovesLeft).toBe(0);
-    expect(second.slots).toEqual([]);
+    expect(await code(scheduling.moveLesson(tsupId, again.id, { startsAt: busy }))).toBe(CommErrorCode.LESSON_TEACHER_BUSY);
+    // Staff may move a lesson close to its start.
+    const soon = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(HOUR), endsAt: at(1.5 * HOUR) })).id;
+    expect((await scheduling.moveSlots(tsupId, soon)).refusal).toBeNull();
   });
 
-  it('a teacher\'s move is shown in their month, not counted against them', async () => {
+  it('a family and a teacher have no "change lesson time": moving one lesson is refused them, in the offer and in the move (owner, 2026-12-12)', async () => {
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
-    const offer = await scheduling.moveSlots(s.teacherId, id);
-    expect(offer.familyMovesLeft).toBeNull();
-    const moved = await scheduling.moveLesson(s.teacherId, id, { startsAt: offer.slots[12] });
-    expect(moved.movedBy).toBe('teacher');
-    expect((await stats.mine(s.teacherId)).movesByTeacher).toBe(1);
-    expect((await stats.teacher(tsupId, s.teacherId)).movesByTeacher).toBe(1);
-    expect(await g.prisma.teacherViolation.count({ where: { teacherId: s.teacherId } })).toBe(0);
-    // A stranger may not move it.
-    expect(await code(scheduling.moveSlots(s.unrelatedTeacherId, moved.id))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    const to = (await scheduling.moveSlots(tsupId, id)).slots[5];
+    for (const who of [s.parentId, s.teacherId]) {
+      expect(await code(scheduling.moveSlots(who, id))).toBe(CommErrorCode.LESSON_DENIED);
+      expect(await code(scheduling.moveLesson(who, id, { startsAt: to }))).toBe(CommErrorCode.LESSON_DENIED);
+    }
+    expect((await lessons.get(tsupId, id)).outcome).toBeNull();
+    expect((await stats.mine(s.teacherId)).movesByTeacher).toBe(0);
   });
 
   it('a weekly lesson moved away is never re-created at its old time', async () => {
     const wd = await weekdayIn(3);
     await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '18:00', durationMinutes: 30 }] });
     const first = await g.prisma.lesson.findFirstOrThrow({ where: { learnerId: s.learnerId, scheduleSlotId: { not: null } }, orderBy: { startsAt: 'asc' } });
-    const offer = await scheduling.moveSlots(s.parentId, first.id);
-    await scheduling.moveLesson(s.parentId, first.id, { startsAt: offer.slots[3] });
+    const offer = await scheduling.moveSlots(tsupId, first.id);
+    await scheduling.moveLesson(tsupId, first.id, { startsAt: offer.slots[3] });
     expect(await scheduling.materialize()).toBe(0);
     const atOldTime = await g.prisma.lesson.findMany({ where: { scheduleSlotId: first.scheduleSlotId, startsAt: first.startsAt } });
     expect(atOldTime.map((l) => l.outcome)).toEqual(['rescheduled']);
@@ -215,9 +187,9 @@ describe('1b. a weekly slot\'s next start after a move (QA on systest, 2026-10-2
     });
     expect((await scheduling.schedule(s.parentId, s.learnerId)).slots[0].nextStartsAt).toBe(first.startsAt.toISOString());
 
-    const offer = await scheduling.moveSlots(s.parentId, first.id);
+    const offer = await scheduling.moveSlots(tsupId, first.id);
     const to = offer.slots.find((x) => new Date(x).getTime() < first.startsAt.getTime()) ?? offer.slots[0];
-    const moved = await scheduling.moveLesson(s.parentId, first.id, { startsAt: to });
+    const moved = await scheduling.moveLesson(tsupId, first.id, { startsAt: to });
 
     // The weekly slot's next start is the FOLLOWING week's lesson, never the
     // instance moved away. (Compared with the real row, not +7 days: Cairo's
@@ -232,14 +204,13 @@ describe('1b. a weekly slot\'s next start after a move (QA on systest, 2026-10-2
       `select to_char($1::timestamptz at time zone '${TZ}', 'HH24:MI') as local`, following.startsAt,
     );
     expect(local).toBe('15:00');
-    expect((await scheduling.scheduleOptions(s.parentId, s.learnerId)).current[0].nextStartsAt).toBe(next);
 
     // The family's list shows the moved lesson once, open, at its new time, saying where it came from.
     const listed = (await lessons.list(s.parentId, { learnerId: s.learnerId })).lessons;
     const open = listed.filter((l) => l.outcome === null);
     expect(open.filter((l) => l.startsAt === to)).toHaveLength(1);
     expect(open.find((l) => l.id === moved.id)).toEqual(expect.objectContaining({
-      movedFrom: first.id, movedFromStartsAt: first.startsAt.toISOString(), movedBy: 'family',
+      movedFrom: first.id, movedFromStartsAt: first.startsAt.toISOString(), movedBy: 'staff',
     }));
     expect(open.some((l) => l.startsAt === first.startsAt.toISOString())).toBe(false);
   });
@@ -267,53 +238,16 @@ describe('2. weekly times', () => {
     expect(o.options.find((x) => x.weekday === wd && x.start === '17:00')?.except).toEqual([]);
   });
 
-  it('a teacher may ask too; the request says from when; the approval applies from that day', async () => {
+  it('a family and a teacher have no request for new regular times: it is refused them, and nothing is filed (owner, 2026-12-12)', async () => {
     const wd = await weekdayIn(3);
     await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '17:00', durationMinutes: 30 }] });
     const from = await localDate(8);
-    const r = await scheduling.requestScheduleChange(s.teacherId, s.learnerId, { slots: [{ weekday: wd, start: '18:30' }], effectiveFrom: from });
-    const sched = await scheduling.schedule(s.parentId, s.learnerId);
-    expect(sched.pendingRequest).toEqual(expect.objectContaining({ effectiveFrom: from, requestedBy: 'teacher' }));
-    expect(sched.teacher?.id).toBe(s.teacherId);
-    expect(await code(scheduling.requestScheduleChange(s.newTeacherId, s.learnerId, { slots: [{ weekday: wd, start: '19:00' }] })))
-      .toBe(CommErrorCode.LESSON_NOT_FOUND);
-
-    await scheduling.decideScheduleChange(tsupId, r.id, { decision: 'approved' });
-    const slots = await g.prisma.learnerScheduleSlot.findMany({ where: { learnerId: s.learnerId }, orderBy: { createdAt: 'asc' } });
-    expect(slots.at(-1)?.validFrom.toISOString().slice(0, 10)).toBe(from);
-    // The old 17:00 lessons before that day stay; after it they are rescheduled.
-    const old = await g.prisma.lesson.findMany({ where: { learnerId: s.learnerId, scheduleSlotId: slots[0].id } });
-    const cut = await cairo(8, '00:00');
-    expect(old.filter((l) => l.startsAt < cut).every((l) => l.outcome === null)).toBe(true);
-    expect(old.filter((l) => l.startsAt >= cut).every((l) => l.outcome === 'rescheduled')).toBe(true);
-  });
-
-  it('Needs action flags a request that is no longer free before anyone approves it', async () => {
-    const wd = await weekdayIn(3);
-    await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '17:00', durationMinutes: 30 }] });
-    const r = await scheduling.requestScheduleChange(s.parentId, s.learnerId, { slots: [{ weekday: wd, start: '18:00' }] });
-    let queue = await scheduling.enrichNeedsAction(tsupId, await lessons.needsAction(tsupId));
-    const fresh = queue.scheduleRequests.find((x) => x.id === r.id);
-    expect(fresh).toEqual(expect.objectContaining({
-      stillFree: true,
-      requestedBy: expect.objectContaining({ kind: 'family' }),
-      current: [expect.objectContaining({ start: '17:00' })],
-      requested: [expect.objectContaining({ start: '18:00', free: true })],
-    }));
-
-    // Another child of teacher_c takes 18:00 meanwhile.
-    const thirdId = randomUUID();
-    await g.prisma.$transaction([
-      g.prisma.$executeRawUnsafe(`select set_config('chat.syncing_assignment', 'on', true)`),
-      g.prisma.$executeRawUnsafe(`insert into chat.learner (id, family_id, name, teacher_id) values ('${thirdId}'::uuid, '${s.familyId}'::uuid, 'learner_n', '${s.teacherId}'::uuid)`),
-    ]);
-    await scheduling.setSchedule(tsupId, thirdId, { slots: [{ weekday: wd, start: '18:00', durationMinutes: 30 }] });
-    queue = await scheduling.enrichNeedsAction(tsupId, await lessons.needsAction(tsupId));
-    const stale = queue.scheduleRequests.find((x) => x.id === r.id);
-    expect(stale?.stillFree).toBe(false);
-    expect(stale?.requested[0].free).toBe(false);
-    expect(await code(scheduling.decideScheduleChange(tsupId, r.id, { decision: 'approved' }))).toBe(CommErrorCode.LESSON_STATE);
-    await scheduling.decideScheduleChange(tsupId, r.id, { decision: 'rejected', note: 'taken' });
+    for (const who of [s.teacherId, s.parentId]) {
+      expect(await code(scheduling.requestScheduleChange(who, s.learnerId, { slots: [{ weekday: wd, start: '18:30' }], effectiveFrom: from })))
+        .toBe(CommErrorCode.LESSON_DENIED);
+    }
+    expect((await scheduling.schedule(s.parentId, s.learnerId)).pendingRequest).toBeNull();
+    expect((await lessons.needsAction(tsupId)).scheduleRequests ?? []).toEqual([]);
   });
 });
 
@@ -468,31 +402,32 @@ describe('4. changing the teacher', () => {
 });
 
 describe('5. tickets and the payment lock', () => {
-  it('offers "Change lesson time" per child to the family and the child\'s teacher', async () => {
-    const forParent = (await lessons.ticketsFor(s.parentId, groupId)).tickets.filter((t) => t.ticket === 'change_lesson_time');
-    expect(forParent).toEqual([expect.objectContaining({ lessonId: null, learner: { id: s.learnerId, name: 'learner_l' } })]);
-    const forTeacher = (await lessons.ticketsFor(s.teacherId, groupId)).tickets.filter((t) => t.ticket === 'change_lesson_time');
-    expect(forTeacher).toHaveLength(1);
+  it('offers no "Change lesson time" to the family or the teacher (owner, 2026-12-12)', async () => {
+    for (const who of [s.parentId, s.teacherId]) {
+      const tickets = (await lessons.ticketsFor(who, groupId)).tickets;
+      expect(tickets.filter((t) => ['change_lesson_time', 'request_schedule_change', 'apology', 'teacher_apology', 'late_apology'].includes(t.ticket))).toEqual([]);
+    }
   });
 
   it('a locked child is offered no time and every change is refused', async () => {
     const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
-    const free = await scheduling.moveSlots(s.parentId, id);
+    const free = await scheduling.moveSlots(tsupId, id);
     jest.spyOn(scheduling, 'lockOf').mockResolvedValue('balance');
-    const offer = await scheduling.moveSlots(s.parentId, id);
+    const offer = await scheduling.moveSlots(tsupId, id);
     expect(offer).toEqual(expect.objectContaining({ locked: 'balance', slots: [] }));
-    expect((await refusal(scheduling.moveLesson(s.parentId, id, { startsAt: free.slots[3] }))).message).toBe('locked');
+    expect((await refusal(scheduling.moveLesson(tsupId, id, { startsAt: free.slots[3] }))).message).toBe('locked');
     expect((await scheduling.scheduleOptions(s.parentId, s.learnerId)).locked).toBe('balance');
-    expect((await refusal(scheduling.requestScheduleChange(s.parentId, s.learnerId, { slots: [{ weekday: 1, start: '10:00' }] }))).message).toBe('locked');
   });
 });
 
 describe('6. review fixes', () => {
+  /** A teacher's zone comes from her work pattern (working hours no longer exist): an hourly pattern in `timezone`. */
   async function zoneAllWeek(teacherId: string, timezone: string) {
-    await scheduling.setAvailability(tsupId, teacherId, {
-      timezone,
-      windows: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start: '00:00', end: '24:00' })),
-    });
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.teacher_work_pattern (organization_id, teacher_id, category, timezone, valid_from, created_by)
+       select organization_id, id, 'hourly', $2, current_date - 30, $3::uuid from chat.teacher where id = $1::uuid`,
+      teacherId, timezone, tsupId,
+    );
   }
   async function openStarts(learnerId: string): Promise<string[]> {
     const rows = await g.prisma.lesson.findMany({
@@ -547,28 +482,6 @@ describe('6. review fixes', () => {
     expect(ok.learners).toEqual([]);
   });
 
-  it('two parallel family moves at 3 of 4: exactly one succeeds', async () => {
-    const ids: string[] = [];
-    for (let d = 3; d <= 7; d++) {
-      ids.push((await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(d * DAY), endsAt: at(d * DAY + HOUR / 2) })).id);
-    }
-    const free = (await scheduling.moveSlots(s.parentId, ids[0])).slots;
-    const pick = (i: number) => free[40 + i * 7];
-    for (let i = 0; i < 3; i++) await scheduling.moveLesson(s.parentId, ids[i], { startsAt: pick(i) });
-    expect((await scheduling.moveSlots(s.parentId, ids[3])).familyMovesLeft).toBe(1);
-    const results = await Promise.allSettled([
-      scheduling.moveLesson(s.parentId, ids[3], { startsAt: pick(3) }),
-      scheduling.moveLesson(s.parentId, ids[4], { startsAt: pick(4) }),
-    ]);
-    expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
-    const lost = results.find((x) => x.status === 'rejected') as PromiseRejectedResult;
-    expect((lost.reason as CommError).code).toBe(CommErrorCode.LESSON_STATE);
-    const [{ n }] = await g.prisma.$queryRawUnsafe<Array<{ n: number }>>(
-      `select count(*)::int as n from chat.lesson where learner_id = $1::uuid and moved_from is not null and created_by_kind = 'contact'`, s.learnerId,
-    );
-    expect(n).toBe(4);
-  });
-
   it('the database continues only a lesson moved away in the SAME transaction', async () => {
     const wd = await weekdayIn(3);
     await scheduling.setSchedule(tsupId, s.learnerId, { slots: [{ weekday: wd, start: '17:00', durationMinutes: 30 }] });
@@ -596,7 +509,7 @@ describe('6. review fixes', () => {
     });
     const withLock = (r: SubscriptionLockReader) =>
       new SchedulingService(g.prisma, g.authz, g.conversations, lessons, g.outbox, g.config, g.reminders, audit, r);
-    expect((await withLock(reader(true, 'frozen')).moveSlots(s.parentId, id)).locked).toBe('other');
+    expect((await withLock(reader(true, 'frozen')).moveSlots(tsupId, id)).locked).toBe('other');
     expect(await withLock(reader(true, 'overdue')).lockOf(s.learnerId)).toBe('overdue');
     // Enforcement off: nothing is locked, whatever the state says.
     expect(await withLock(reader(false, 'balance')).lockOf(s.learnerId)).toBeNull();
@@ -628,15 +541,79 @@ describe('6. review fixes', () => {
     expect(again.teacher.id).toBe(s.newTeacherId);
   });
 
-  it('a teacher moves a lesson only with notice', async () => {
-    const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(HOUR), endsAt: at(1.5 * HOUR) })).id;
-    expect((await scheduling.moveSlots(s.teacherId, id)).refusal).toBe('too_late');
-    expect((await scheduling.moveSlots(tsupId, id)).refusal).toBeNull();
-  });
-
   it('only staff who may change some child\'s teacher list the candidates', async () => {
     expect((await lifecycle.candidates(s.ownerId)).teachers.length).toBeGreaterThan(0);
     expect((await lifecycle.candidates(s.managerId)).teachers.length).toBeGreaterThan(0);
     expect(await code(lifecycle.candidates(s.otherAdminId))).toBe(CommErrorCode.LESSON_DENIED);
+  });
+});
+
+describe('6. who changes a child\'s lesson times (owner, 2026-12-15)', () => {
+  /** A child no Operations supervisor looks after, at the same teacher. */
+  async function strangersChild(): Promise<string> {
+    const id = randomUUID();
+    await withAssignmentGate(
+      g.prisma,
+      `insert into chat.learner (id, family_id, name, teacher_id) values ('${id}'::uuid, '${s.familyId}'::uuid, 'learner_z', '${s.teacherId}'::uuid)`,
+    );
+    return id;
+  }
+  async function backupStaff(): Promise<string> {
+    const id = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'backup_e', 'admin', true)`, id);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.department_member (staff_id, organization_id, department_id, position)
+       values ($1::uuid, chat.default_organization_id(), $2::uuid, 'supervisor')`,
+      id, s.departmentId,
+    );
+    await activateBackup(g.prisma, s.otherAdminId, id);
+    return id;
+  }
+
+  it('the weekly times: the child\'s own supervisor may, another Operations supervisor may not; the Manager and a backup may for any child', async () => {
+    const wd = await weekdayIn(3);
+    const other = await strangersChild();
+    const backupId = await backupStaff();
+    const body = (start: string) => ({ slots: [{ weekday: wd, start, durationMinutes: 30 }] });
+
+    // Her own student: allowed (this is the reported bug).
+    await scheduling.setSchedule(s.ownerId, s.learnerId, body('15:00'));
+    expect((await scheduling.schedule(s.ownerId, s.learnerId)).slots).toEqual([expect.objectContaining({ start: '15:00' })]);
+    // Someone else's student: refused, and not leaked.
+    expect(await code(scheduling.setSchedule(s.otherAdminId, s.learnerId, body('16:00')))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(scheduling.setSchedule(s.ownerId, other, body('16:00')))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    // Operations Manager and a backup: any student.
+    await scheduling.setSchedule(s.managerId, other, body('16:00'));
+    await scheduling.setSchedule(backupId, s.learnerId, body('17:00'));
+    expect((await scheduling.schedule(backupId, s.learnerId)).slots).toEqual([expect.objectContaining({ start: '17:00' })]);
+    // Teachers department and super admin: unchanged.
+    await scheduling.setSchedule(tsupId, s.learnerId, body('18:00'));
+    // The same validation: off-step times, and a time another child of the teacher holds, are refused for each.
+    await expect(scheduling.setSchedule(s.ownerId, s.learnerId, body('18:07'))).rejects.toBeInstanceOf(CommError);
+    await expect(scheduling.setSchedule(s.managerId, s.learnerId, body('16:00'))).rejects.toBeInstanceOf(CommError);
+    // A parent and a teacher still may not.
+    for (const who of [s.parentId, s.teacherId]) expect(await code(scheduling.setSchedule(who, s.learnerId, body('19:00')))).toBe(CommErrorCode.LESSON_DENIED);
+    // Audited under the person who did it.
+    const rows = await g.prisma.$queryRawUnsafe<Array<{ n: number }>>(
+      `select count(*)::int as n from chat.audit_log where actor_id = $1::uuid`, s.ownerId,
+    );
+    expect(rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('one lesson moves: the child\'s own supervisor, the Manager and a backup may; another Operations supervisor may not', async () => {
+    const id = (await lessons.schedule(tsupId, { learnerId: s.learnerId, startsAt: at(3 * DAY), endsAt: at(3 * DAY + HOUR / 2) })).id;
+    const backupId = await backupStaff();
+    const offer = await scheduling.moveSlots(tsupId, id);
+    expect(await code(scheduling.moveSlots(s.otherAdminId, id))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect(await code(scheduling.moveLesson(s.otherAdminId, id, { startsAt: offer.slots[10] }))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    const a = await scheduling.moveLesson(s.ownerId, id, { startsAt: offer.slots[10] });
+    const b = await scheduling.moveLesson(s.managerId, a.id, { startsAt: offer.slots[11] });
+    const c = await scheduling.moveLesson(backupId, b.id, { startsAt: offer.slots[12] });
+    expect(c.startsAt).toBe(offer.slots[12]);
+    // A lesson of a child nobody supervises: the Manager may, the other supervisor may not.
+    const other = await strangersChild();
+    const oneOff = (await lessons.schedule(tsupId, { learnerId: other, startsAt: at(4 * DAY), endsAt: at(4 * DAY + HOUR / 2) })).id;
+    expect(await code(scheduling.moveSlots(s.ownerId, oneOff))).toBe(CommErrorCode.LESSON_NOT_FOUND);
+    expect((await scheduling.moveSlots(s.managerId, oneOff)).refusal).toBeNull();
   });
 });

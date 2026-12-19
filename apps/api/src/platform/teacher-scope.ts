@@ -105,6 +105,17 @@ export class TeacherScopeService {
     const bases = await this.pageBases(actor);
     const whole: TeacherScope = bases.teachers ? await this.scopeOf(actor, at) : NO_TEACHERS;
     if (!bases.operations || whole.all) return { teachers: whole, whole, learnerIds: new Set(), familyIds: new Set() };
+    return this.operationsOnlyRows(actor, whole, at);
+  }
+
+  /**
+   * An Operations supervisor's rows and nothing else: their own teachers
+   * (chat.operations_teacher_ids), and of those only the rows about their own
+   * learners and families. Teachers-department rights are NOT added, so a
+   * caller who also sits in the Teachers department as a member is not widened
+   * (the teacher follow-up report reads this).
+   */
+  async operationsOnlyRows(actor: Actor, whole: TeacherScope = NO_TEACHERS, at: Date = new Date()): Promise<PageScope> {
     const [ops, rows] = await Promise.all([
       this.operationsScopeOf(actor, at),
       this.prisma.$queryRaw<Array<{ learner: string; family: string }>>`
@@ -158,10 +169,24 @@ export class TeacherScopeService {
     };
   }
 
-  /** The teacher-records pages' rows: the PD-26 page's for its bases, else Sales'. */
+  /**
+   * Owner 2026-12-17: is this a manager or a member of an Operations or a Sales department (the role re-checked,
+   * chat.is_teacher_records_clerk)? They see every teacher on the teacher-records pages and record lateness and
+   * absences for, and excuse, any of them. The super admin and the Teachers department are not "clerks": they
+   * already work every teacher.
+   */
+  async recordsClerk(actor: Actor): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return false;
+    if (actor.staffRole === StaffRole.SUPER_ADMIN) return false;
+    const [row] = await this.prisma.$queryRaw<Array<{ clerk: boolean | null }>>`
+      SELECT chat.is_teacher_records_clerk(${actor.actorId}::uuid, ${actor.organizationId}::uuid) AS clerk`;
+    return row?.clerk === true;
+  }
+
+  /** The teacher-records pages' rows: the PD-26 page's for its bases, else Sales'; a clerk's teachers are every teacher. */
   async recordsRowsOf(actor: Actor, at: Date = new Date()): Promise<PageScope> {
-    if ((await this.pageBasis(actor)) !== null) return this.pageRowsOf(actor, at);
-    return this.salesRowsOf(actor, at);
+    const own = (await this.pageBasis(actor)) !== null ? await this.pageRowsOf(actor, at) : await this.salesRowsOf(actor, at);
+    return (await this.recordsClerk(actor)) ? clerkPage(own) : own;
   }
 
   /** Each lesson's learner (null for a trial) and trial family (PD-52), for pageRowVisible. */
@@ -187,6 +212,15 @@ export class TeacherScopeService {
 }
 
 const NO_TEACHERS: TeacherScope = Object.freeze({ all: false, teacherIds: new Set<string>() });
+
+/**
+ * A clerk's page: every teacher is on it (the pickers, the strips), but each row keeps the visibility it had --
+ * a teacher-level row (leave, a suspension, a management complaint) only for the teachers they already worked,
+ * a row about one child only for their own children or trials.
+ */
+export function clerkPage(own: PageScope): PageScope {
+  return { ...own, teachers: ALL_TEACHERS, teacherLevel: own.teacherLevel ?? own.teachers };
+}
 
 function unionScopes(a: TeacherScope, b: TeacherScope): TeacherScope {
   if (a.all || b.all) return ALL_TEACHERS;

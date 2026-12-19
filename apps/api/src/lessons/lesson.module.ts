@@ -20,9 +20,11 @@ import { TrialService } from './trial.service';
 import { SchedulingService } from './scheduling.service';
 import { EnrollmentService } from './enrollment.service';
 import { StudentDirectoryService } from './student-directory.service';
+import { StudentSearchSource } from './student-search.source';
 import { JourneyController } from './journey.controller';
 import { LessonRecordService } from './lesson-record.service';
 import { LessonCountingService } from './lesson-counting.service';
+import { LessonLengthService } from './lesson-length.service';
 import { LessonReasonService } from './lesson-reason.service';
 import { LessonPanelService } from './lesson-panel.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
@@ -51,12 +53,13 @@ import { ReportDigestService } from './report-digest.service';
   imports: [CommunicationModule, SupervisionModule, NewStudentsModule, OrgStructureModule, BillingModule],
   controllers: [StatsController, SchedulingController, LessonController, JourneyController, LifecycleController, TrialController, TrialTicketsController, ReportCorrectionController, FamilyIntakeController],
   providers: [
+    StudentSearchSource,
     LessonService, SchedulingService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
     ReportDigestService,
     // PD-15: corrections and report edits / deletes; enrolment details and courses.
-    LessonRecordService, LessonCountingService, LessonReasonService, LessonPanelService, EnrollmentService, StudentDirectoryService,
+    LessonRecordService, LessonCountingService, LessonLengthService, LessonReasonService, LessonPanelService, EnrollmentService, StudentDirectoryService,
     // PD-16: enrolling a new student. The file lives in src/new-students (it reads
     // the confined form); it is provided here, beside the scheduling it calls.
     NewStudentEnrolmentService,
@@ -72,6 +75,6 @@ import { ReportDigestService } from './report-digest.service';
   ],
   // PD-35: TrialGroupService re-seats a trial group when a teacher's supervisor changes.
   // PD-44: the Dashboard's Enrolment section counts through TrialService and NewStudentEnrolmentService.
-  exports: [LessonService, LessonEvents, ReportDigestService, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
+  exports: [StudentSearchSource, LessonService, LessonEvents, ReportDigestService, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
 })
 export class LessonModule {}

@@ -17,6 +17,8 @@ abstract final class Wire {
   static const conversationTrialGroup = 'trial_group';
   /// PD-35 B6: a department's staff-only room (Sales sees its own in the app).
   static const conversationDepartmentRoom = 'department_room';
+  /// Staff groups: a WhatsApp-style group any staff member creates, of staff and teachers only (never a parent).
+  static const conversationStaffGroup = 'staff_group';
 
   // MemberRole
   static const memberParent = 'parent';
@@ -72,6 +74,9 @@ abstract final class Wire {
 /// Mirrors `apps/api/src/platform/errors.ts`. Everything else falls through to the generic
 /// mapping by HTTP status.
 abstract final class WireErrors {
+  /// 409 (PD-80): a staff member already decided this held message. Reload the thread.
+  static const shieldDecided = 'COMM.SHIELD_DECIDED';
+
   /// DEPRECATED by PD-7 (2026-10-14): the PD-6 refusal of an unauthorized pairing. The
   /// server no longer sends it (every pairing is now refused with BR-1, below). Kept, and
   /// kept terminal, for servers still at PD-6.

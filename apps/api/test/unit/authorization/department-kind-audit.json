@@ -9,6 +9,8 @@
     "safe_by_empty_bundle": "a department kind with no legacy_permission_bundle rows yields no tier-default keys: a configurable department starts with no access"
   },
   "functions": {
+    "_account_purge_core": "by_design",
+    "_purge_edges": "by_design",
     "backup_is_active": "id_scoped",
     "can_correct_lessons": "core_only",
     "can_manage_materials": "core_only",
@@ -46,6 +48,7 @@
     "is_department_manager": "by_design",
     "is_lesson_manager": "core_only",
     "is_operations_manager": "core_only",
+    "is_teacher_records_clerk": "core_only",
     "lesson_bump_revision": "not_affected",
     "may_administer_staff_account": "id_scoped",
     "may_hand_over_own_book": "id_scoped",

@@ -125,10 +125,7 @@ export const S = {
     en: '{n} left out: with a “Message me” button, only families you supervise see it.',
     ar: 'استُبعد {n}: مع زر «راسلني» تظهر الحالة فقط للعائلات التي تشرف عليها.',
   },
-  missingNote: {
-    en: '{n} families have no {what} recorded and will not match.',
-    ar: 'لا تُعرف {what} لدى {n} من العائلات، فلن تصلها الحالة.',
-  },
+
   fillIn: { en: 'Fill it in', ar: 'أكمل البيانات' },
   emptyAudience: {
     en: 'Nobody matches this audience yet.',
@@ -151,6 +148,38 @@ export const S = {
   },
   cancel: { en: 'Cancel', ar: 'إلغاء' },
   needContent: { en: 'Add the story’s content first.', ar: 'أضف محتوى الحالة أولًا.' },
+  lockedFamilies: { en: "Your students' families only", ar: 'عائلات طلابك فقط' },
+  lockedFamiliesHint: {
+    en: 'A supervisor posts stories to the families of her own students. You can narrow them below.',
+    ar: 'تنشر المشرفة الحالات لعائلات طلابها هي فقط. يمكنك تضييق الاختيار أدناه.',
+  },
+  lockedAllFamilies: { en: 'All families', ar: 'كل العائلات' },
+  lockedAllFamiliesHint: {
+    en: 'The Operations manager posts stories to families. You can narrow them below.',
+    ar: 'ينشر مدير العمليات الحالات للعائلات. يمكنك تضييق الاختيار أدناه.',
+  },
+  lockedAllTeachers: { en: 'All teachers', ar: 'كل المعلمين' },
+  lockedAllTeachersHint: {
+    en: 'The Teachers manager posts stories to teachers.',
+    ar: 'ينشر مدير المعلمين الحالات للمعلمين.',
+  },
+  limitedAudience: { en: 'No broadcast audience for this account', ar: 'لا جمهور عامًّا لهذا الحساب' },
+  limitedAudienceHint: {
+    en: 'This account has no students of its own, so it cannot post a story to all families or all teachers.',
+    ar: 'هذا الحساب بلا طلاب خاصين به، فلا يمكنه نشر حالة لكل العائلات أو كل المعلمين.',
+  },
+  limitedAudienceRefused: {
+    en: 'This account cannot post to all families, all teachers or a group. Nothing was published.',
+    ar: 'لا يمكن لهذا الحساب النشر لكل العائلات أو كل المعلمين أو لمجموعة. لم تُنشر الحالة.',
+  },
+  managerAudienceRefused: {
+    en: 'A department manager can post only to his own audience (families or teachers). Nothing was published.',
+    ar: 'يمكن لمدير القسم النشر لجمهور قسمه فقط (العائلات أو المعلمين). لم تُنشر الحالة.',
+  },
+  supervisorAudienceRefused: {
+    en: "A supervisor can post only to her own students' families. Nothing was published.",
+    ar: 'يمكن للمشرفة النشر لعائلات طلابها فقط. لم تُنشر الحالة.',
+  },
   needAudience: { en: 'Choose who should see it.', ar: 'اختر من يجب أن يراها.' },
   published: { en: 'Story published', ar: 'تم نشر الحالة' },
   savedDraft: { en: 'Draft saved', ar: 'تم حفظ المسودة' },
@@ -212,6 +241,22 @@ export const S = {
   chooseCountry: { en: 'Choose a country', ar: 'اختر دولة' },
   choosePlan: { en: 'Choose a plan', ar: 'اختر باقة' },
 } satisfies Record<string, Bilingual>
+
+/** Families missing a country or plan, with the right plural. {what} is filled by the caller. */
+export const MISSING_NOTE: Plural = {
+  en: {
+    one: '{n} family has no {what} recorded and will not match.',
+    other: '{n} families have no {what} recorded and will not match.',
+  },
+  ar: {
+    zero: 'لا تُعرف {what} لدى أي عائلة.',
+    one: 'لا تُعرف {what} لدى عائلة واحدة، فلن تصلها الحالة.',
+    two: 'لا تُعرف {what} لدى عائلتين، فلن تصلهما الحالة.',
+    few: 'لا تُعرف {what} لدى {n} عائلات، فلن تصلها الحالة.',
+    many: 'لا تُعرف {what} لدى {n} عائلة، فلن تصلها الحالة.',
+    other: 'لا تُعرف {what} لدى {n} عائلة، فلن تصلها الحالة.',
+  },
+}
 
 export const KIND_LABEL: Record<StoryKind, Bilingual> = {
   text: { en: 'Text', ar: 'نص' },
