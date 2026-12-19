@@ -136,7 +136,8 @@ describe('the Teachers Supervision team: every member sees the teachers\' pay wi
     open(member, access)
     const row = await screen.findByRole('link', { name: 'فتح القسيمة: Teacher One' })
     const stats = within(row).getByTestId('fh-stats')
-    for (const [label, value] of [['حصص بتقارير', '12'], ['الساعات', '10.5'], ['تجريبية اشترك', '2'], ['تجريبية لم يشترك', '1'], ['غياب', '1'], ['تأخير', '3'], ['اعتذارات', '0']]) {
+    const expected: Array<[string, string]> = [['حصص بتقارير', '12'], ['الساعات', '10.5'], ['تجريبية اشترك', '2'], ['تجريبية لم يشترك', '1'], ['غياب', '1'], ['تأخير', '3'], ['اعتذارات', '0']]
+    for (const [label, value] of expected) {
       expect(within(stats).getByText(label).parentElement).toHaveTextContent(value)
     }
     expect(within(stats).getByText('خصومات الانضباط').parentElement).toHaveTextContent('1')
