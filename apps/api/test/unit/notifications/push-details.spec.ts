@@ -50,13 +50,15 @@ describe('push details: chat messages', () => {
     expect(body.endsWith('…')).toBe(true);
   });
   it('says what KIND of thing a photo, voice note, video or file is', () => {
-    expect(messagePreview({ type: 'image', body: null })).toBe('📷 صورة');
-    expect(messagePreview({ type: 'image', body: 'شاهد هذا' })).toBe('📷 شاهد هذا');
-    expect(messagePreview({ type: 'video', body: null })).toBe('🎥 فيديو');
-    expect(messagePreview({ type: 'voice', body: null, attachment: { kind: 'voice', durationMs: 12_400 } })).toBe('🎤 رسالة صوتية (0:12)');
-    expect(messagePreview({ type: 'file', body: null, attachment: { kind: 'file', originalName: 'واجب.pdf' } })).toBe('📎 ملف: واجب.pdf');
+    expect(messagePreview({ type: 'image', body: null })).toBe('صورة');
+    expect(messagePreview({ type: 'image', body: 'شاهد هذا' })).toBe('شاهد هذا');
+    expect(messagePreview({ type: 'video', body: null })).toBe('فيديو');
+    expect(messagePreview({ type: 'voice', body: null, attachment: { kind: 'voice', durationMs: 12_400 } })).toBe('رسالة صوتية');
+    expect(messagePreview({ type: 'file', body: null, attachment: { kind: 'file', originalName: 'واجب.pdf' } })).toBe('ملف');
     // An attachment-only message may arrive typed as text with an attachment row.
-    expect(messagePreview({ type: 'text', body: null, attachment: { kind: 'image' } })).toBe('📷 صورة');
+    expect(messagePreview({ type: 'text', body: null, attachment: { kind: 'image' } })).toBe('صورة');
+    // Only the first line of a text message.
+    expect(messagePreview({ type: 'text', body: '\n  السلام عليكم  \nسطر ثان' })).toBe('السلام عليكم');
   });
   it('a burst is one push with a count and the latest text', () => {
     expect(composeMessagePush({ sender: 'س', group: null, message: text, unread: 3 }).body).toBe('3 رسائل جديدة، آخرها: السلام عليكم، هل الحصة غدًا؟');
