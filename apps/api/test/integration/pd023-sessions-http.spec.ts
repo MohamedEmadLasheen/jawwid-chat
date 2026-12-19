@@ -162,11 +162,11 @@ afterAll(async () => {
 });
 
 describe('PD-23: the policy is written at login and carried by refresh', () => {
-  it('a parent on the app: 30 days idle, no absolute limit, never "remembered"', async () => {
+  it('a parent on the app: never expires from idleness (10 years), no absolute limit, never "remembered"', async () => {
     const r = await login(m.families[0]!.parent.subject, { ...ios, remember: true });
     expect(r.status).toBe(200);
     expect(r.session.remembered).toBe(false);
-    near(r.session.expiresAt, Date.now() + 30 * DAY);
+    near(r.session.expiresAt, Date.now() + 3650 * DAY);
     expect(r.session.absoluteExpiresAt).toBeNull();
     const row = await g.prisma.session.findUniqueOrThrow({ where: { id: r.session.id } });
     expect(row).toMatchObject({ client: 'app', remembered: false });

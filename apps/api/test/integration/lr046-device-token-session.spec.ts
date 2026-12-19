@@ -280,7 +280,8 @@ describe('LR-46 (a): a session that ends stops its pushes', () => {
 
     const rotated = await call(null, 'POST', '/auth/refresh', { refreshToken: phone.refreshToken });
     expect(rotated.status).toBe(200);
-    // The rotated token presented again: theft, so the whole account is signed out.
+    // The rotated token presented again AFTER the grace window (inside it, it is a retry of a lost reply): theft.
+    await g.prisma.$executeRawUnsafe(`update chat.session set revoked_at = now() - interval '10 minutes' where revoked_reason = 'rotated'`);
     expect((await call(null, 'POST', '/auth/refresh', { refreshToken: phone.refreshToken })).status).toBe(401);
 
     expect((await row(phoneToken)).isActive).toBe(false);
