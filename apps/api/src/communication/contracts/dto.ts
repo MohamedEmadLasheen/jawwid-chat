@@ -326,6 +326,12 @@ export interface ConversationDto {
   unreadCount?: number;
 
   /**
+   * PD-80, STAFF ONLY: how many held messages in this chat still wait for a decision. Present only when above zero; never on a
+   * parent's or a teacher's list.
+   */
+  shieldHeld?: number;
+
+  /**
    * Will THIS viewer's messages be held for approval here? Always false since
    * PD-14 (2026-10-20): every message is published when it is sent. Kept so a
    * client built before PD-14 hides its "needs approval" notice.
@@ -448,6 +454,8 @@ export interface LastMessageDto {
   authorId: string | null;
   deleted: boolean;
   createdAt: string;
+  /** PD-80, STAFF ONLY: the newest message is held by the contact shield; `text` is null so the list never shows what was found. */
+  held?: true;
   /** PD-57: the viewer blocked its author; `text` is null. Present only then. */
   hiddenByBlock?: true;
   /**
@@ -468,10 +476,12 @@ export function toLastMessageDto(
   const shownAsId = m.displayAuthorId && m.displayAuthorId !== m.authorId ? m.displayAuthorId : null;
   const deleted = m.deletedForAll;
   const system = m.type === 'system';
+  const held = staffViewer && m.moderation === 'pending' && !deleted;
   return {
     seq: m.seq?.toString() ?? null,
     type: m.type,
-    text: !deleted && !system && m.type === 'text' && m.body ? m.body.slice(0, 160) : null,
+    text: !held && !deleted && !system && m.type === 'text' && m.body ? m.body.slice(0, 160) : null,
+    ...(held ? { held: true as const } : {}),
     systemKind: system && !deleted ? (parseSystemEvent(m.body)?.kind as string | undefined) ?? null : null,
     cardKind: m.type === 'card' && !deleted ? m.card?.kind ?? null : null,
     authorKind: m.authorType,
@@ -586,6 +596,8 @@ export function toConversationDto(
     summoned?: SummonedDto[];
     /** PD-80: the pinned lesson link (computed by the caller). */
     lessonLink?: { url: string; label: string; overridden: boolean } | null;
+    /** PD-80, staff only: undecided held messages in this chat (omitted at zero). */
+    shieldHeld?: number;
   },
 ): ConversationDto {
   return {
@@ -621,6 +633,7 @@ export function toConversationDto(
       ? { id: c.learner.id, name: c.learner.name, avatarUrl: extra?.learnerAvatarUrl ?? null }
       : undefined,
     unreadCount: extra?.unreadCount,
+    ...(extra?.shieldHeld ? { shieldHeld: extra.shieldHeld } : {}),
     viewerRequiresApproval: extra?.viewerRequiresApproval,
     ...(extra?.lessonLink !== undefined ? { lessonLink: extra.lessonLink } : {}),
     ...(extra?.viewerModerates ? { viewerModerates: extra.viewerModerates } : {}),

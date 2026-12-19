@@ -111,6 +111,17 @@ export class ShieldService {
   // Settings
   // ------------------------------------------------------------------------------------------------------------------
 
+  /** Undecided held messages per chat (staff lists). One query for the whole list. */
+  async openHoldCounts(organizationId: string, conversationIds: readonly string[]): Promise<Map<string, number>> {
+    if (conversationIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<Array<{ conversation_id: string; n: number }>>`
+      SELECT conversation_id::text AS conversation_id, count(*)::int AS n
+        FROM chat.shield_hold
+       WHERE organization_id = ${organizationId}::uuid AND status = 'open' AND conversation_id = ANY(${[...conversationIds]}::uuid[])
+       GROUP BY conversation_id`;
+    return new Map(rows.map((r) => [r.conversation_id, r.n]));
+  }
+
   async settings(organizationId: string): Promise<ShieldSettings> {
     const hit = this.cache.get(organizationId);
     if (hit && Date.now() - hit.at < 10_000) return hit.value;
@@ -390,6 +401,8 @@ export class ShieldService {
       }
     }
     await this.recordDetection(tx, { ...a, conversationId: a.conversationId, messageId: a.messageId, holdId });
+    // Staff lists turn the chat red now (names the chat only).
+    await this.outbox.enqueue(tx, CommEvent.SHIELD_CHANGED, { conversationId: a.conversationId });
     await this.audit.audit(tx, {
       actorId: null,
       action: 'shield.hold',
@@ -576,6 +589,8 @@ export class ShieldService {
       const status = decision === 'release' ? 'released' : decision === 'reject' ? 'rejected' : 'rejected_warned';
       await tx.$executeRaw`
         UPDATE chat.shield_hold SET status = ${status}, decided_by = ${staff.actorId}::uuid, decided_at = ${now} WHERE id = ${hold.id}::uuid`;
+      // Every staff list clears the red now, whoever decided.
+      await this.outbox.enqueue(tx, CommEvent.SHIELD_CHANGED, { conversationId });
       // The task closes with the first decision.
       await tx.$executeRaw`SELECT chat.work_task_settle(${org}::uuid, ${`${SHIELD_TASK_SOURCE}:${hold.id}`}, ${staff.actorId}::uuid)`;
       await this.audit.audit(tx, {
