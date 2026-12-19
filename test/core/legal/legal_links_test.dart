@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Terms of use'), findsOneWidget);
   });
 
-  testWidgets('the sign-in screen shows both links before anyone signs in', (tester) async {
+  testWidgets('the sign-in screen no longer shows them (2026-12-19: only Forgot password and First time?)', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app([
@@ -101,7 +101,7 @@ void main() {
       legalLinksProvider.overrideWithValue(_both),
     ], const SignInScreen()));
     await tester.pump();
-    expect(find.byKey(const ValueKey('legal-privacy')), findsOneWidget);
-    expect(find.byKey(const ValueKey('legal-terms')), findsOneWidget);
+    expect(find.byKey(const ValueKey('legal-privacy')), findsNothing);
+    expect(find.byKey(const ValueKey('legal-terms')), findsNothing);
   });
 }

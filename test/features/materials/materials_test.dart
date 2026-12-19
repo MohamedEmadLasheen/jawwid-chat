@@ -9,7 +9,6 @@ import 'package:jawwid_chat/core/media/attachment_opener.dart';
 import 'package:jawwid_chat/design/theme.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_card_view.dart';
 import 'package:jawwid_chat/features/lessons/presentation/lesson_report_sheet.dart';
-import 'package:jawwid_chat/features/materials/data/lesson_audio.dart';
 import 'package:jawwid_chat/features/materials/data/materials_repository.dart';
 import 'package:jawwid_chat/features/materials/presentation/activity_view.dart';
 import 'package:jawwid_chat/features/materials/presentation/child_materials_screen.dart';
@@ -30,11 +29,10 @@ void main() {
   const song = MaterialItem(id: 'm-2', titleAr: 'أنشودة الحروف', titleEn: 'Letters song', subject: 'arabic', kind: 'video', mode: 'link');
 
   Widget app(Widget home,
-      {required _Materials materials, _Lessons? lessons, _Activity? activity, _Opener? opener, Locale locale = const Locale('en'), String lessonsOrigin = 'https://lessons.example.test'}) {
+      {required _Materials materials, _Lessons? lessons, _Activity? activity, _Opener? opener, Locale locale = const Locale('en')}) {
     return ProviderScope(
       overrides: [
         materialsRepositoryProvider.overrideWithValue(materials),
-        lessonsOriginProvider.overrideWithValue(lessonsOrigin),
         if (lessons != null) lessonRepositoryProvider.overrideWithValue(lessons),
         activityViewFactoryProvider.overrideWithValue(activity ?? _Activity()),
         attachmentOpenerProvider.overrideWithValue(opener ?? _Opener()),
@@ -94,73 +92,22 @@ void main() {
       expect(allow(Uri.parse('https://evil.example.test/api/v1/materials/play/m-1/tok/x')), isFalse);
     });
 
-    testWidgets('a Quran lesson of the lessons site is handed the audio list the release gate gave this account', (tester) async {
-      final message = {'type': 'jawwid:quran-audio', 'surah': 78, 'ayahs': <Object?>[]};
-      final materials = _Materials()
-        ..items = [game]
-        ..lessonAudioAnswer = message
-        ..openAs = const OpenedMaterial(
-            kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/quran/surah-78', audioEligible: true);
-      final activity = _Activity();
-      await tester.pumpWidget(app(const ChildMaterialsScreen(learnerId: 'k1'), materials: materials, activity: activity));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('An-Naba game'));
-      await tester.pumpAndSettle();
-      // Asked once, however often the view rebuilds.
-      expect(materials.lessonAudioAsked, [78]);
-      expect(await activity.audios.last, message);
-    });
-
-    testWidgets('PD-48: an Arabic letters lesson of the lessons site is handed its voice-over list, never recitation', (tester) async {
-      final message = {'type': 'jawwid:lesson-audio', 'lesson': 'arabic-001', 'clips': <Object?>[]};
-      final materials = _Materials()
-        ..items = [game]
-        ..voiceAnswer = message
-        ..openAs = const OpenedMaterial(
-            kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/arabic/lesson-1', audioEligible: true);
-      final activity = _Activity();
-      await tester.pumpWidget(app(const ChildMaterialsScreen(learnerId: 'k1'), materials: materials, activity: activity));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('An-Naba game'));
-      await tester.pumpAndSettle();
-      // Asked once, under its lesson key; the Quran route is never asked for a letters lesson.
-      expect(materials.voiceAsked, ['arabic-001']);
-      expect(materials.lessonAudioAsked, isEmpty);
-      // Even an EMPTY list is handed over: it clears what the lesson held.
-      expect(await activity.audios.last, message);
-    });
-
-    testWidgets('no audio for: a package, a non-surah page, an allowlisted third-party frame, another origin, or a build without a lessons origin', (tester) async {
-      for (final (opened, origin) in const [
-        (OpenedMaterial(kind: 'activity_package', mode: 'package', presentation: MaterialPresentation.frameIsolated, url: _Materials.playUrl), 'https://lessons.example.test'),
-        // A lessons-site page that is neither a surah nor a letters lesson.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/islamic/lesson-1', audioEligible: true), 'https://lessons.example.test'),
-        // PD-48: a letters lesson the server did not mark eligible, or on another origin.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/arabic/lesson-1'), 'https://lessons.example.test'),
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://activities.example.test/lessons/arabic/lesson-1', audioEligible: true), 'https://lessons.example.test'),
-        // A lessons-site URL the server did not mark eligible.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/quran/surah-78'), 'https://lessons.example.test'),
-        // An allowlisted third-party frame: the server does not mark it eligible.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://activities.example.test/lessons/quran/surah-78'), 'https://lessons.example.test'),
-        // Marked eligible, but not on this build's lessons origin.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://activities.example.test/lessons/quran/surah-78', audioEligible: true), 'https://lessons.example.test'),
-        // No lessons origin configured at all.
-        (OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: 'https://lessons.example.test/lessons/quran/surah-78', audioEligible: true), ''),
-      ]) {
+    // 2026-12-19: lesson audio (Quran recitation feed and Arabic-letters voice-over) is gone from the app; a
+    // lessons-site page still opens normally and the app asks the server for no audio at all.
+    for (final url in const ['https://lessons.example.test/lessons/quran/surah-78', 'https://lessons.example.test/lessons/arabic/lesson-1']) {
+      testWidgets('the lessons-site page $url opens without any audio being asked for', (tester) async {
         final materials = _Materials()
           ..items = [game]
-          ..openAs = opened;
+          ..openAs = OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: url, audioEligible: true);
         final activity = _Activity();
-        await tester.pumpWidget(app(const ChildMaterialsScreen(learnerId: 'k1'), materials: materials, activity: activity, lessonsOrigin: origin));
+        await tester.pumpWidget(app(const ChildMaterialsScreen(learnerId: 'k1'), materials: materials, activity: activity));
         await tester.pumpAndSettle();
         await tester.tap(find.text('An-Naba game'));
         await tester.pumpAndSettle();
-        expect(materials.lessonAudioAsked, isEmpty);
-        expect(materials.voiceAsked, isEmpty);
-        expect(activity.audios, isNotEmpty);
-        expect(activity.audios, everyElement(isNull));
-      }
-    });
+        expect(activity.urls.last, url);
+        expect(find.text('activity'), findsOneWidget);
+      });
+    }
 
     testWidgets('a lesson of the lessons site is framed keeping its own origin, pinned to its host', (tester) async {
       final materials = _Materials()
@@ -365,15 +312,13 @@ class _Activity implements ActivityViewFactory {
   final urls = <String>[];
   final sandboxes = <String>[];
   final allows = <bool Function(Uri)>[];
-  final audios = <Future<Map<String, Object?>?>?>[];
 
   @override
   Widget build(BuildContext context,
-      {required String url, required String sandbox, required bool Function(Uri uri) allow, Future<Map<String, Object?>?>? audio}) {
+      {required String url, required String sandbox, required bool Function(Uri uri) allow}) {
     urls.add(url);
     sandboxes.add(sandbox);
     allows.add(allow);
-    audios.add(audio);
     return const Text('activity');
   }
 }
@@ -431,24 +376,6 @@ class _Materials implements MaterialsRepository {
 
   @override
   Future<String> recitation(int surah) async => 'https://audio.example.test/$surah.mp3';
-
-  final lessonAudioAsked = <int>[];
-  Map<String, Object?>? lessonAudioAnswer;
-
-  @override
-  Future<Map<String, Object?>?> lessonAudio(int surah) async {
-    lessonAudioAsked.add(surah);
-    return lessonAudioAnswer;
-  }
-
-  final voiceAsked = <String>[];
-  Map<String, Object?>? voiceAnswer;
-
-  @override
-  Future<Map<String, Object?>?> voiceOver(String lesson) async {
-    voiceAsked.add(lesson);
-    return voiceAnswer;
-  }
 
   @override
   Future<List<MaterialItem>> picker({String? query, int? surah}) async => items;

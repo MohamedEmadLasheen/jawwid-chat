@@ -51,6 +51,7 @@ import '../features/calls/data/http_scheduled_call_repository.dart';
 import '../features/calls/data/scheduled_call_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
+import '../features/occasions/data/occasions_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
 import '../features/messages/application/drafts_controller.dart';
 import '../features/messages/data/chat_theme_repository.dart';
@@ -70,7 +71,6 @@ import '../features/rewards/data/rewards_repository.dart';
 import '../features/sales_payments/data/sales_payments_repository.dart';
 import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
-import '../features/settings/data/parent_notice_repository.dart';
 import '../features/staff_groups/application/staff_groups_providers.dart';
 import '../features/staff_groups/data/staff_group_repository.dart';
 import '../features/tasks/application/task_signal_channel.dart';
@@ -291,10 +291,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-45: the parent's own location and the country / subdivision lists.
     locationRepositoryProvider.overrideWithValue(HttpLocationRepository(client: client)),
-    // PD-48: the parent's lesson-audio notice (acknowledged once).
-    parentNoticeRepositoryProvider.overrideWithValue(
-      HttpParentNoticeRepository(client: client),
-    ),
+    // PD-74: today's birthday / join anniversary, and a teacher's own birth date.
+    occasionsRepositoryProvider.overrideWithValue(HttpOccasionsRepository(client: client)),
     // PD-32: a parent's feedback about the teacher.
     feedbackRepositoryProvider.overrideWithValue(
       HttpFeedbackRepository(client: client),

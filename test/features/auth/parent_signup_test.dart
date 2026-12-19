@@ -11,7 +11,6 @@ import 'package:jawwid_chat/core/data/wire/wire_vocab.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/core/legal/legal_links.dart';
 import 'package:jawwid_chat/features/auth/presentation/parent_signup_screen.dart';
-import 'package:jawwid_chat/features/settings/data/parent_notice_repository.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/legal.dart';
 
@@ -25,16 +24,6 @@ Future<void> submit(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.byKey(const ValueKey('signup-submit')));
   await tester.tap(find.byKey(const ValueKey('signup-submit')));
-}
-
-/// PD-48: the lesson-audio line, ticked before the account is finished -- from Phase 2
-/// ([kLessonAudioNoticeLive]); until then there is no line to tick.
-Future<void> tick(WidgetTester tester) async {
-  if (!kLessonAudioNoticeLive) return;
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.byKey(const ValueKey('signup-lesson-audio')));
-  await tester.tap(find.byKey(const ValueKey('signup-lesson-audio')));
-  await tester.pump();
 }
 
 void main() {
@@ -92,7 +81,6 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('signup-email')), ' parent@example.test ');
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
-    await tick(tester);
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
     await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'different-password');
     await submit(tester);
@@ -126,7 +114,6 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
 
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '482913');
-    await tick(tester);
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'abc');
     await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'abc');
     await submit(tester);
@@ -146,7 +133,6 @@ void main() {
     await tester.pumpWidget(app(const ParentSignupScreen(), repo, locale: const Locale('ar')));
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
     await tester.enterText(find.byKey(const ValueKey('signup-code')), '000000');
-    await tick(tester);
     await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
     await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'long-password-1');
     await submit(tester);
@@ -171,7 +157,6 @@ void main() {
       await tester.pumpWidget(app(const ParentSignupScreen(), repo, locale: locale));
       await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
       await tester.enterText(find.byKey(const ValueKey('signup-code')), '000000');
-      await tick(tester);
       await tester.enterText(find.byKey(const ValueKey('signup-password')), 'long-password-1');
       await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'long-password-1');
       await submit(tester);
@@ -182,13 +167,12 @@ void main() {
     });
   }
 
-  // Phase 2 (owner 2026-11-03): the lessons are postponed, so sign-up shows no lesson-audio
+  // 2026-12-19: lesson audio is removed from the app, so sign-up shows no lesson-audio
   // line or link and sends no notice version -- the server then records no acknowledgement,
   // and the account is created all the same (apps/api/test/integration/
   // new-student-enrolment-pd016.spec.ts). The ticked flow returns with the switch; its tests
   // are in this file's history (PR #446).
-  testWidgets('Phase 2: no lesson-audio line or link at any step; finishing sends no notice version', (tester) async {
-    expect(kLessonAudioNoticeLive, isFalse);
+  testWidgets('no lesson-audio line or link at any step (lesson audio left the app, 2026-12-19)', (tester) async {
     final repo = _RecordingSignup();
     await tester.pumpWidget(app(const ParentSignupScreen(), repo));
     void noLessonAudio() {
@@ -207,10 +191,9 @@ void main() {
     await submit(tester);
     await tester.pumpAndSettle();
     expect(repo.verified, ['parent@example.test 482913 long-password-1']);
-    expect(repo.notices, [null]);
   });
 
-  testWidgets('Phase 2: the Arabic sign-up has no lesson-audio text either', (tester) async {
+  testWidgets('the Arabic sign-up has no lesson-audio text either', (tester) async {
     await tester.pumpWidget(app(const ParentSignupScreen(), _RecordingSignup(), locale: const Locale('ar')));
     await tester.enterText(find.byKey(const ValueKey('signup-email')), 'parent@example.test');
     expect(find.textContaining('صوت', skipOffstage: false), findsNothing);
@@ -286,7 +269,6 @@ void main() {
       ]);
       expect(repo.clients, ['android']);
       expect(repo.locales, ['en']);
-      expect(repo.notices, [null], reason: 'the lesson-audio notice is not implied by the terms');
     });
 
     testWidgets("each box opens its document in the reader's language", (tester) async {
@@ -405,7 +387,6 @@ class _RecordingSignup implements ParentSignupRepository {
 
   final requested = <String>[];
   final verified = <String>[];
-  final notices = <int?>[];
   final acceptLegal = <List<LegalDocument>?>[];
   final clients = <String?>[];
   final locales = <String?>[];
@@ -431,14 +412,12 @@ class _RecordingSignup implements ParentSignupRepository {
     required String email,
     required String code,
     required String password,
-    int? lessonAudioNotice,
     List<LegalDocument>? acceptLegal,
     String? client,
     String? locale,
   }) async {
     if (refuseVerifyWith != null) throw AppError(refuseKind, code: refuseVerifyWith);
     verified.add('$email $code $password');
-    notices.add(lessonAudioNotice);
     this.acceptLegal.add(acceptLegal);
     clients.add(client);
     locales.add(locale);

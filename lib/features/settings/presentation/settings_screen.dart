@@ -19,12 +19,12 @@ import '../../app_lock/application/app_lock_controller.dart';
 import '../../app_lock/data/device_security_settings.dart';
 import '../../app_lock/domain/app_lock_settings.dart';
 import '../../app_lock/presentation/unlock_platform.dart';
+import '../../occasions/presentation/my_birth_date_tile.dart';
 import '../../profile/presentation/profile_photos_section.dart';
 import '../../rewards/application/reward_feed.dart';
+import '../application/app_version.dart';
 import '../application/theme_mode_controller.dart';
-import '../data/parent_notice_repository.dart';
 import 'date_time_screen.dart';
-import 'lesson_audio_about_screen.dart';
 
 /// Profile and settings.
 ///
@@ -195,17 +195,8 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.myLeave),
             ),
             const Divider(),
-          ],
-          // PD-48: the lesson-audio notice and its terms -- the parents' only, from Phase 2.
-          if (kLessonAudioNoticeLive && user?.role == UserRole.parent) ...[
-            ListTile(
-              key: const ValueKey('settings-lesson-audio'),
-              leading: const Icon(Icons.record_voice_over_outlined),
-              title: Text(l10n.lessonAudioAboutTitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => LessonAudioAboutScreen.open(context),
-            ),
-            const Divider(),
+            // PD-74: their own birth date, for the birthday celebration (a student has no login of their own).
+            const MyBirthDateTile(),
           ],
           // PD-32: Starred messages moved to the Chats screen's "Starred" chip.
           // PD-57: what the user reported and our answers, in a build with the report route.
@@ -292,6 +283,18 @@ class SettingsScreen extends ConsumerWidget {
             ),
             onTap: () => _confirmSignOut(context, ref, l10n),
           ),
+          // The installed version and build, e.g. "Version 1.0.0 (5)".
+          if (ref.watch(appVersionLabelProvider).value case final version?)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.spacing4),
+              child: Center(
+                child: Text(
+                  l10n.settingsVersionLine(version),
+                  key: const ValueKey('settings-version'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.colorTextSecondary),
+                ),
+              ),
+            ),
           const SizedBox(height: Spacing.spacing8),
         ],
       ),
