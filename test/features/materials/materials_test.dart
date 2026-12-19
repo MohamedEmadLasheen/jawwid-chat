@@ -94,8 +94,8 @@ void main() {
 
     // 2026-12-19: lesson audio (Quran recitation feed and Arabic-letters voice-over) is gone from the app; a
     // lessons-site page still opens normally and the app asks the server for no audio at all.
-    testWidgets('a Quran or letters lesson of the lessons site opens without any audio being asked for', (tester) async {
-      for (final url in const ['https://lessons.example.test/lessons/quran/surah-78', 'https://lessons.example.test/lessons/arabic/lesson-1']) {
+    for (final url in const ['https://lessons.example.test/lessons/quran/surah-78', 'https://lessons.example.test/lessons/arabic/lesson-1']) {
+      testWidgets('the lessons-site page $url opens without any audio being asked for', (tester) async {
         final materials = _Materials()
           ..items = [game]
           ..openAs = OpenedMaterial(kind: 'activity_link', mode: 'link', presentation: MaterialPresentation.frameSite, url: url, audioEligible: true);
@@ -106,8 +106,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(activity.urls.last, url);
         expect(find.text('activity'), findsOneWidget);
-      }
-    });
+      });
+    }
 
     testWidgets('a lesson of the lessons site is framed keeping its own origin, pinned to its host', (tester) async {
       final materials = _Materials()
