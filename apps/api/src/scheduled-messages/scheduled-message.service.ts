@@ -9,7 +9,7 @@ import { MessageService, type AttachmentInput } from '../communication/messages/
 import { AttachmentService } from '../communication/attachments/attachment.service';
 import { NotificationService } from '../communication/notifications/notification.service';
 import { messageTooLong } from '../communication/messages/message-length';
-import { ActorKind, MessageType, Visibility } from '../communication/contracts/vocab';
+import { ActorKind, MessageType, Moderation, Visibility } from '../communication/contracts/vocab';
 import { ACADEMY_ZONE, canonicalZone } from '../platform/time-zone';
 import { afterQuietHours } from './scheduled-message-time';
 
@@ -31,7 +31,11 @@ const FAILED_VISIBLE_MS = 7 * 24 * 60 * 60_000;
 
 const SENDABLE_TYPES: readonly string[] = [MessageType.TEXT, MessageType.IMAGE, MessageType.VIDEO, MessageType.VOICE, MessageType.FILE];
 
-export type ScheduledMessageStatus = 'pending' | 'sending' | 'sent' | 'cancelled' | 'failed';
+/** `held`: the send happened but the contact shield is holding the message for review, so its author is never told it was sent. */
+export type ScheduledMessageStatus = 'pending' | 'sending' | 'sent' | 'held' | 'cancelled' | 'failed';
+
+/** Recorded in `failure_code` of a row whose message was sent and then held by the shield (the row stays `sent`: its constraint needs the message id). */
+export const SHIELD_HELD_MARK = 'SHIELD_HELD';
 
 export interface ScheduledMessageDto {
   id: string;
@@ -269,7 +273,7 @@ export class ScheduledMessageService {
       });
       return await this.prisma.scheduledMessage.update({
         where: { id: fresh.id },
-        data: { status: 'sent', sentMessageId: message.id, sentAt: new Date(), failureCode: null },
+        data: { status: 'sent', sentMessageId: message.id, sentAt: new Date(), failureCode: message.moderation === Moderation.PENDING ? SHIELD_HELD_MARK : null },
       });
     } catch (e) {
       const code = e instanceof CommError ? e.code : null;
@@ -351,8 +355,8 @@ function toDto(row: ScheduledMessage): ScheduledMessageDto {
     sendAt: row.sendAt.toISOString(),
     dueAt: row.dueAt.toISOString(),
     respectQuietHours: row.respectQuietHours,
-    status: row.status as ScheduledMessageStatus,
-    failureCode: row.failureCode,
+    status: row.status === 'sent' && row.failureCode === SHIELD_HELD_MARK ? 'held' : (row.status as ScheduledMessageStatus),
+    failureCode: row.failureCode === SHIELD_HELD_MARK ? null : row.failureCode,
     sentMessageId: row.sentMessageId,
     createdAt: row.createdAt.toISOString(),
   };
