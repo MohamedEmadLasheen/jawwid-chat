@@ -23,7 +23,7 @@ const GATE = /syncing_supervision/;
 const ALLOWED: Readonly<Record<string, string>> = {
   'supabase/migrations/20261028110000_chat_pd042_direct_enrolment.sql': 'defines the gate and its audit',
   'supabase/migrations/20261202200000_chat_manager_runs_department.sql': 'replaces the assigner guard in full and adds one branch: a supervisor hands over, and takes back, their own book',
-  'supabase/migrations/20261221200000_chat_backup_supervisor_parity.sql': 'replaces the assigner guard in full and adds one branch: a backup supervisor enters a child for the supervisor she stands in for (PD-83)',
+  'supabase/migrations/20261222200000_chat_backup_supervisor_parity.sql': 'replaces the assigner guard in full and adds one branch: a backup supervisor enters a child for the supervisor she stands in for (PD-83)',
   'apps/api/test/integration/harness.ts': 'supervise() stands in for the Operations Manager\'s assignment in suites that never name one',
   'apps/api/test/integration/pd042-intake-data.spec.ts': 'proves the gate\'s rules: a named source, an audit row, one statement only',
   'apps/api/test/unit/migrations/pd042-syncing-supervision-gate.spec.ts': 'this guard',

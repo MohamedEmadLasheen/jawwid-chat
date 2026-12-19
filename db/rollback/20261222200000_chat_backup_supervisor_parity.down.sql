@@ -1,4 +1,4 @@
--- Rollback of 20261221200000_chat_backup_supervisor_parity. Run it only after the API of this change is rolled back.
+-- Rollback of 20261222200000_chat_backup_supervisor_parity. Run it only after the API of this change is rolled back.
 -- chat.backup_is_active(): restore the definition of 20261015120000_chat_pd008_org_structure.sql (activation window gates access).
 create or replace function chat.backup_is_active(p_primary uuid, p_backup uuid, p_at timestamptz)
 returns boolean
