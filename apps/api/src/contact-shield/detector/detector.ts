@@ -74,9 +74,9 @@ const INTL_PLUS = /^[1-9]\d{7,14}$/;
 // national form, so one number hashes the same however it is written.
 const EGYPT_BARE = /^1[0125]\d{8}$/;
 const GULF_BARE = /^5\d{8}$/;
-// Any other bare run of 9 to 11 digits is phone-shaped (dates, prices, Quran references and counting are masked or
+// Any other bare run of 9 to 13 digits (a UK number without the + is 12: 447...) is phone-shaped (dates, prices, Quran references and counting are masked or
 // excluded before this is asked).
-const BARE_RUN = /^\d{9,11}$/;
+const BARE_RUN = /^\d{9,13}$/;
 const INTL_00 = /^00[1-9]\d{6,13}$/;
 
 /** The canonical form of a phone-shaped digit string, or null when it is not phone-shaped. */

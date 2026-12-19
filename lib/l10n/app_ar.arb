@@ -2296,6 +2296,7 @@
   "scheduledListEmpty": "لا توجد رسائل مجدولة في هذه المحادثة.",
   "scheduledSendNow": "إرسال الآن",
   "scheduledSentNow": "تم الإرسال",
+  "scheduledHeldNow": "الرسالة مستنية مراجعة الإدارة قبل ما توصل",
   "scheduledEdit": "تعديل",
   "scheduledEditTitle": "تعديل رسالة مجدولة",
   "scheduledMessageLabel": "الرسالة",

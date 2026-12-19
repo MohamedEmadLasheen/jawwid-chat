@@ -42,15 +42,23 @@ class _ScheduledMessagesSheetState extends ConsumerState<ScheduledMessagesSheet>
 
   void _refresh() => ref.invalidate(scheduledMessagesProvider(widget.conversationId));
 
-  Future<void> _run(Future<void> Function() action, {String? done}) async {
+  Future<void> _sendNow(ScheduledMessage m) async {
+    final l10n = L10n.of(context);
+    final repo = ref.read(scheduledMessageRepositoryProvider);
+    ScheduledMessage? result;
+    await _run(() async => result = await repo.sendNow(m.id), done: () => result?.status == ScheduledMessageStatus.held ? l10n.scheduledHeldNow : l10n.scheduledSentNow);
+  }
+
+  Future<void> _run(Future<void> Function() action, {String Function()? done}) async {
     final l10n = L10n.of(context);
     setState(() => _error = null);
     try {
       await action();
-      if (done != null && mounted) {
+      final doneText = done?.call();
+      if (doneText != null && mounted) {
         ScaffoldMessenger.maybeOf(context)
           ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(done)));
+          ..showSnackBar(SnackBar(content: Text(doneText)));
       }
     } catch (error) {
       if (mounted) setState(() => _error = scheduledErrorMessage(l10n, error));
@@ -145,7 +153,7 @@ class _ScheduledMessagesSheetState extends ConsumerState<ScheduledMessagesSheet>
                       itemBuilder: (context, i) => _Row(
                         message: list[i],
                         onEdit: () => _edit(list[i]),
-                        onSendNow: () => _run(() => repo.sendNow(list[i].id), done: l10n.scheduledSentNow),
+                        onSendNow: () => _sendNow(list[i]),
                         onCancel: () => _run(() => repo.cancel(list[i].id)),
                       ),
                     ),

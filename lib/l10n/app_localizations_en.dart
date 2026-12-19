@@ -5911,6 +5911,9 @@ class L10nEn extends L10n {
   String get scheduledSentNow => 'Sent';
 
   @override
+  String get scheduledHeldNow => 'Held for review before it is delivered';
+
+  @override
   String get scheduledEdit => 'Edit';
 
   @override

@@ -15,7 +15,7 @@ export interface ScheduledMessage {
   /** When the server sends it: later than `sendAt` only when quiet hours were respected. */
   dueAt: string
   respectQuietHours: boolean
-  status: 'pending' | 'sending' | 'sent' | 'cancelled' | 'failed'
+  status: 'pending' | 'sending' | 'sent' | 'held' | 'cancelled' | 'failed'
   failureCode: string | null
   sentMessageId: string | null
   createdAt: string

@@ -4,12 +4,16 @@ enum ScheduledMessageStatus {
   pending,
   sending,
   sent,
+
+  /// Sent, but the contact shield holds it for review: never shown to its author as "sent".
+  held,
   cancelled,
   failed;
 
   static ScheduledMessageStatus parse(Object? raw) => switch (raw) {
         'sending' => ScheduledMessageStatus.sending,
         'sent' => ScheduledMessageStatus.sent,
+        'held' => ScheduledMessageStatus.held,
         'cancelled' => ScheduledMessageStatus.cancelled,
         'failed' => ScheduledMessageStatus.failed,
         _ => ScheduledMessageStatus.pending,

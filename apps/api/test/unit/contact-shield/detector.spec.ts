@@ -53,7 +53,7 @@ const MUST_HOLD: Array<[string, string]> = [
   ['bare domain', 'زور موقعنا example.com'],
 ];
 
-// Numbers written without the leading 0, and bare runs of 9 to 11 digits.
+// Numbers written without the leading 0, and bare runs of 9 to 13 digits.
 const BARE_MUST_HOLD: Array<[string, string]> = [
   ['bare Egyptian mobile', '1012345678'],
   ['bare Egyptian mobile (015)', '1512345678'],
@@ -70,6 +70,12 @@ const BARE_MUST_HOLD: Array<[string, string]> = [
   ['bare 10 digits, Arabic-Indic', '٥٠٦٧٥٧٦٥٦٧'],
   ['bare 9 digits', '123456780'],
   ['bare 11 digits', '23456789012'],
+  ['bare 12 digits (UK without +)', '447123456789'],
+  ['bare 12 digits, spaces', '4471 2345 6789'],
+  ['bare 12 digits, dashes', '44-7123-456-789'],
+  ['bare 13 digits', '4471234567890'],
+  ['bare 13 digits, split', '447 123 456 7890'],
+  ['bare 12 digits in a sentence', 'كلمني على 447123456789 بعد الحصة'],
   ['in a sentence', 'كلمني على 5067576567 بعد الحصة'],
 ];
 
@@ -84,6 +90,8 @@ const MUST_NOT_HOLD: string[] = [
   '2026-12-16 الساعة 15:30',
   '12345678',
   '1234567',
+  '12345678901234',
+  'المبلغ 1,234,567,890,123',
   'رقم الصفحة 604 و 605 و 606',
 
   'احفظ سورة البقرة من آية 255 لحد 286',
@@ -127,7 +135,7 @@ describe('contact shield detector', () => {
     });
   });
 
-  describe('bare numbers (no leading 0) and bare 9-11 digit runs', () => {
+  describe('bare numbers (no leading 0) and bare 9-13 digit runs', () => {
     for (const [name, body] of BARE_MUST_HOLD) {
       it(`${name} is held for a parent and a teacher, only logged for staff`, () => {
         expect(parent(body).verdict).toBe('hold');

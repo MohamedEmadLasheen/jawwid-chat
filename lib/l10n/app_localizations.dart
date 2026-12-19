@@ -10129,6 +10129,12 @@ abstract class L10n {
   /// **'Sent'**
   String get scheduledSentNow;
 
+  /// No description provided for @scheduledHeldNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Held for review before it is delivered'**
+  String get scheduledHeldNow;
+
   /// No description provided for @scheduledEdit.
   ///
   /// In en, this message translates to:

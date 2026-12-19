@@ -6010,6 +6010,9 @@ class L10nAr extends L10n {
   String get scheduledSentNow => 'تم الإرسال';
 
   @override
+  String get scheduledHeldNow => 'الرسالة مستنية مراجعة الإدارة قبل ما توصل';
+
+  @override
   String get scheduledEdit => 'تعديل';
 
   @override

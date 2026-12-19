@@ -3750,6 +3750,7 @@
   "scheduledListEmpty": "No scheduled messages in this chat.",
   "scheduledSendNow": "Send now",
   "scheduledSentNow": "Sent",
+  "scheduledHeldNow": "Held for review before it is delivered",
   "scheduledEdit": "Edit",
   "scheduledEditTitle": "Edit scheduled message",
   "scheduledMessageLabel": "Message",

@@ -224,6 +224,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.cancelled, ['s1']);
     });
+
+    testWidgets('Send now on a message the shield holds says "held for review", never "Sent"', (tester) async {
+      ScheduledMessage row(String status) => ScheduledMessage.tryParse({
+            'id': 's1',
+            'conversationId': 'c1',
+            'body': 'see you at five',
+            'attachments': [],
+            'sendAt': '2030-03-05T12:00:00.000Z',
+            'dueAt': '2030-03-05T12:00:00.000Z',
+            'respectQuietHours': false,
+            'status': status,
+          })!;
+      expect(row('held').status, ScheduledMessageStatus.held);
+      final repo = _FakeRepo([row('pending')])..result = row('held');
+      await tester.pumpWidget(host(
+        const ScheduledMessagesSheet(conversationId: 'c1'),
+        overrides: [scheduledMessageRepositoryProvider.overrideWithValue(repo)],
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Held for review before it is delivered'), findsOneWidget);
+      expect(find.text('Sent'), findsNothing);
+    });
   });
 }
 
@@ -233,6 +257,7 @@ class _FakeRepo implements ScheduledMessageRepository {
   final List<ScheduledMessage> items;
   final sentNow = <String>[];
   final cancelled = <String>[];
+  ScheduledMessage? result;
 
   @override
   bool get isAvailable => true;
@@ -241,7 +266,7 @@ class _FakeRepo implements ScheduledMessageRepository {
   @override
   Future<ScheduledMessage> sendNow(String id) async {
     sentNow.add(id);
-    return items.first;
+    return result ?? items.first;
   }
 
   @override

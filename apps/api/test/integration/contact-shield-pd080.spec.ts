@@ -14,6 +14,8 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { ShieldService } from '../../src/contact-shield/shield.service';
 import { SHIELD_TEXT } from '../../src/contact-shield/contact-shield.config';
 import { MessageService } from '@communication/messages/message.service';
+import { ScheduledMessageService } from '../../src/scheduled-messages/scheduled-message.service';
+import { TaskService } from '../../src/tasks/task.service';
 import { buildGraph, seed, seedSuperAdmin, truncate, Scenario } from './harness';
 
 jest.setTimeout(120_000);
@@ -23,6 +25,8 @@ const shield = new ShieldService(g.prisma, g.outbox, g.audit, g.identity, { get:
 const messages = new MessageService(
   g.prisma, g.authz, g.conversations, g.outbox, g.config, g.attachments, g.audit, g.identity, undefined, g.contentFilter, shield,
 );
+const scheduled = new ScheduledMessageService(g.prisma, g.conversations, messages, g.attachments, g.notifications, g.config);
+const tasks = new TaskService(g.prisma, g.outbox);
 const NUMBER = '01012345678'; // made up
 
 let s: Scenario;
@@ -175,6 +179,35 @@ describe('enforce: a held message', () => {
     for (const body of ['الحصة الساعة 3:30 العصر', 'يوم 16/12/2026', 'الاشتراك 500 درهم', 'صفحة 604', 'البقرة 2:255']) {
       expect((await say(body)).moderation).toBe('published');
     }
+  });
+});
+
+describe('a held message: the task and the scheduled send', () => {
+  it('raises ONE high-priority task, and it is in the Operations manager\'s open list (the "اليوم" tasks) for a parent\'s hold', async () => {
+    await mode('enforce');
+    const m = await say(`call ${NUMBER}`);
+    expect(m.moderation).toBe('pending');
+    const mine = await tasks.list(s.managerId, { view: 'mine' });
+    const held = mine.items.filter((t) => t.source?.type === 'contact_shield_hold');
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({ state: 'open', effectivePriority: 'high', category: 'operational' });
+    // and it comes up under the urgent filter the dashboard uses
+    const urgent = await tasks.list(s.managerId, { view: 'mine', level: 'high' });
+    expect(urgent.items.map((t) => t.source?.type)).toContain('contact_shield_hold');
+  });
+
+  it('a scheduled message the shield holds at send time is never reported to its author as sent', async () => {
+    await mode('enforce');
+    const row = await scheduled.create(s.teacherId, { conversationId: groupId, body: `call ${NUMBER}`, sendAt: new Date(Date.now() + 30 * 60_000).toISOString() });
+    const done = await scheduled.sendNow(s.teacherId, row.id);
+    expect(done.status).toBe('held');
+    expect(done.failureCode).toBeNull();
+    expect(done.sentMessageId).toBeTruthy();
+    const stored = await g.prisma.message.findUniqueOrThrow({ where: { id: done.sentMessageId! } });
+    expect(stored.moderation).toBe('pending');
+    // an ordinary scheduled message is still "sent"
+    const ok = await scheduled.create(s.teacherId, { conversationId: groupId, body: 'see you at five', sendAt: new Date(Date.now() + 30 * 60_000).toISOString() });
+    expect((await scheduled.sendNow(s.teacherId, ok.id)).status).toBe('sent');
   });
 });
 
