@@ -61,19 +61,28 @@ describe('POST /notifications/devices: owner and body shape', () => {
       platform: 'ios',
       isVoip: true,
       locale: 'en',
+      sessionId: null,
     });
   });
 
   it('leaves optional fields absent when the client omits them (service defaults apply)', async () => {
     const { controller, calls } = setup();
     await controller.register(CALLER, { token: 'tok-3', platform: 'web' } as never);
-    expect(calls[0]).toEqual({ actorId: CALLER, token: 'tok-3', platform: 'web' });
+    expect(calls[0]).toEqual({ actorId: CALLER, token: 'tok-3', platform: 'web', sessionId: null });
+  });
+
+  it('LR-46: binds the token to the caller\'s CURRENT session, taken from the request and never from the body', async () => {
+    const { controller, calls } = setup();
+    await controller.register(CALLER, { token: 'tok-s', platform: 'ios', sessionId: 'from-the-body' } as never, {
+      sessionId: 'the-callers-session',
+    });
+    expect(calls[0].sessionId).toBe('the-callers-session');
   });
 
   it('accepts the exact payload the app sends', async () => {
     const { controller, calls } = setup();
     await controller.register(CALLER, { token: 'a'.repeat(64), platform: 'ios', isVoip: false } as never);
-    expect(calls[0]).toEqual({ actorId: CALLER, token: 'a'.repeat(64), platform: 'ios', isVoip: false });
+    expect(calls[0]).toEqual({ actorId: CALLER, token: 'a'.repeat(64), platform: 'ios', isVoip: false, sessionId: null });
   });
 
   const malformed: Array<[string, unknown]> = [

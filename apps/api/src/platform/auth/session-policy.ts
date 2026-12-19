@@ -12,7 +12,7 @@ import type { Actor } from '../types';
  *
  * | who                         | where                     | idle | absolute |
  * |-----------------------------|---------------------------|------|----------|
- * | parent, teacher             | app                       | 30 d | none     |
+ * | parent, teacher, student    | app                       | never (10 y) | none |
  * | parent, teacher             | web, kept signed in       |  7 d | 30 d     |
  * | parent, teacher             | web, this tab only        | 12 h |  7 d     |
  * | staff (not super admin)     | app                       | 14 d | 30 d     |
@@ -33,8 +33,17 @@ import type { Actor } from '../types';
  * login. `client` and `remembered` are read back from the session row, never
  * restated by the client on refresh.
  *
- * JWT_REFRESH_TTL still caps the idle window (it is how a deployment or a test
- * shortens every session at once); it never lengthens one.
+ * JWT_REFRESH_TTL still caps the idle window of every policy EXCEPT family_app
+ * (it is how a deployment or a test shortens every session at once); it never
+ * lengthens one.
+ *
+ * Owner rule (2026-12): a parent, teacher or student on the app stays signed in
+ * like WhatsApp and is signed out only by signing out themselves, an administrator,
+ * or a security event (a password change, a disabled account, token theft). So
+ * the family app policy has a practically unlimited idle window (10 years), and
+ * the deployment cap does NOT shorten it -- the 30-day default of JWT_REFRESH_TTL
+ * is what used to cut it to 30 days. A family session is therefore still
+ * re-evaluated at every refresh and still ends the moment it is revoked.
  */
 
 const HOUR = 3600;
@@ -53,19 +62,21 @@ export interface SessionPolicy {
     | 'staff_web'
     | 'super_admin';
   readonly idleSeconds: number;
+  /** false: JWT_REFRESH_TTL does not shorten this policy's idle window (family_app only). */
+  readonly honoursIdleCap: boolean;
   readonly absoluteSeconds: number | null;
   /** Whether "keep me signed in" is in effect -- the request, granted or not. */
   readonly remembered: boolean;
 }
 
 export const SESSION_POLICIES = {
-  family_app: { name: 'family_app', idleSeconds: 30 * DAY, absoluteSeconds: null, remembered: false },
-  family_web_remembered: { name: 'family_web_remembered', idleSeconds: 7 * DAY, absoluteSeconds: 30 * DAY, remembered: true },
-  family_web: { name: 'family_web', idleSeconds: 12 * HOUR, absoluteSeconds: 7 * DAY, remembered: false },
-  staff_app: { name: 'staff_app', idleSeconds: 14 * DAY, absoluteSeconds: 30 * DAY, remembered: false },
-  staff_web_remembered: { name: 'staff_web_remembered', idleSeconds: 7 * DAY, absoluteSeconds: 30 * DAY, remembered: true },
-  staff_web: { name: 'staff_web', idleSeconds: 12 * HOUR, absoluteSeconds: 7 * DAY, remembered: false },
-  super_admin: { name: 'super_admin', idleSeconds: 12 * HOUR, absoluteSeconds: 7 * DAY, remembered: false },
+  family_app: { name: 'family_app', idleSeconds: 3650 * DAY, honoursIdleCap: false, absoluteSeconds: null, remembered: false },
+  family_web_remembered: { name: 'family_web_remembered', idleSeconds: 7 * DAY, honoursIdleCap: true, absoluteSeconds: 30 * DAY, remembered: true },
+  family_web: { name: 'family_web', idleSeconds: 12 * HOUR, honoursIdleCap: true, absoluteSeconds: 7 * DAY, remembered: false },
+  staff_app: { name: 'staff_app', idleSeconds: 14 * DAY, honoursIdleCap: true, absoluteSeconds: 30 * DAY, remembered: false },
+  staff_web_remembered: { name: 'staff_web_remembered', idleSeconds: 7 * DAY, honoursIdleCap: true, absoluteSeconds: 30 * DAY, remembered: true },
+  staff_web: { name: 'staff_web', idleSeconds: 12 * HOUR, honoursIdleCap: true, absoluteSeconds: 7 * DAY, remembered: false },
+  super_admin: { name: 'super_admin', idleSeconds: 12 * HOUR, honoursIdleCap: true, absoluteSeconds: 7 * DAY, remembered: false },
 } as const satisfies Record<string, SessionPolicy>;
 
 /** The device platform a login named, as a policy client. Unknown -> null. */
@@ -116,7 +127,7 @@ export function sessionWindow(
   now: Date,
   idleCapSeconds: number,
 ): SessionWindow {
-  const idle = new Date(now.getTime() + Math.min(policy.idleSeconds, idleCapSeconds) * 1000);
+  const idle = new Date(now.getTime() + (policy.honoursIdleCap ? Math.min(policy.idleSeconds, idleCapSeconds) : policy.idleSeconds) * 1000);
   const absoluteExpiresAt =
     policy.absoluteSeconds === null ? null : new Date(authenticatedAt.getTime() + policy.absoluteSeconds * 1000);
   const expiresAt = absoluteExpiresAt && absoluteExpiresAt < idle ? absoluteExpiresAt : idle;

@@ -60,6 +60,7 @@ export interface SessionRow {
   client: string | null;
   remembered: boolean;
   impersonationId: string | null;
+  rotatedToSessionId: string | null;
 }
 
 export interface DeviceRow {
@@ -171,6 +172,7 @@ export class FakeDb {
         client: (args.data.client as string | null) ?? null,
         remembered: args.data.remembered === true,
         impersonationId: null,
+        rotatedToSessionId: null,
       };
       this.sessions.push(row);
       return { id: row.id, createdAt: row.createdAt };
@@ -254,6 +256,15 @@ export class FakeDb {
       count: 0,
     }),
     findUnique: async (_args: { where: { id: string } }) => null,
+  };
+
+  // -- device_token (LR-46) -------------------------------------------------
+  // No push token is ever registered in these unit specs, so a rotation finds
+  // none to move to its successor session. The binding, the move and the
+  // revocation trigger are proven against the real database in
+  // test/integration/lr046-device-token-session.spec.ts.
+  readonly deviceToken = {
+    updateMany: async (_args: { where: { sessionId: string }; data: { sessionId: string } }) => ({ count: 0 }),
   };
 
   // -- device -------------------------------------------------------------

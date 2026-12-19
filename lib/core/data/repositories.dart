@@ -447,15 +447,12 @@ abstract interface class ParentSignupRepository {
   Future<List<LegalDocument>?> signupLegal();
 
   /// `POST /auth/signup/verify` -- sets the password. The caller then signs in normally.
-  /// [lessonAudioNotice]: the version of the PD-48 lesson-audio notice the parent ticked,
-  /// recorded as their acknowledgement so the next sign-in does not ask again.
   /// PD-58: [acceptLegal] -- exactly what [signupLegal] listed and the parent ticked -- with
   /// [client] and [locale]. Null sends none of the three.
   Future<void> verify({
     required String email,
     required String code,
     required String password,
-    int? lessonAudioNotice,
     List<LegalDocument>? acceptLegal,
     String? client,
     String? locale,
@@ -478,7 +475,6 @@ class NoParentSignupRepository implements ParentSignupRepository {
     required String email,
     required String code,
     required String password,
-    int? lessonAudioNotice,
     List<LegalDocument>? acceptLegal,
     String? client,
     String? locale,

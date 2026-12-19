@@ -1291,6 +1291,7 @@ describe('identity and account changes reach open sockets', () => {
     for (const c of [a, b, p2]) await c.subscribe(groupId);
 
     await node.auth.refresh(one.refreshToken);
+    await prisma.$executeRawUnsafe(`update chat.session set revoked_at = now() - interval '10 minutes' where revoked_reason = 'rotated'`); // past the grace window
     await expect(node.auth.refresh(one.refreshToken)).rejects.toBeDefined(); // replay
     await sleep(GRACE_MS);
     expect(a.disconnectedByServer()).toBe(true);

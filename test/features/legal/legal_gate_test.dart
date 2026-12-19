@@ -23,9 +23,7 @@ import 'package:jawwid_chat/features/auth/application/auth_controller.dart';
 import 'package:jawwid_chat/features/auth/domain/auth_state.dart';
 import 'package:jawwid_chat/features/legal/application/legal_gate_state.dart';
 import 'package:jawwid_chat/features/legal/application/legal_wire.dart';
-import 'package:jawwid_chat/features/settings/data/parent_notice_repository.dart';
 import 'package:jawwid_chat/features/settings/presentation/delete_account_screen.dart';
-import 'package:jawwid_chat/features/settings/presentation/lesson_audio_notice_gate.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/auth.dart';
 import 'package:jawwid_chat/shared/models/legal.dart';
@@ -91,8 +89,6 @@ void main() {
     Locale locale = const Locale('en'),
     Map<String, AppLockSettings>? lockPrefs,
     bool passwordSignIn = false,
-    ParentNoticeRepository? notices,
-    bool lessonAudioGate = false,
     GoRouter? router,
     SupportContact? support,
   }) async {
@@ -127,7 +123,6 @@ void main() {
       appLockAuthenticatorProvider.overrideWithValue(FakeAuthenticator()),
       appLockStoreProvider.overrideWithValue(InMemoryAppLockStore(lockPrefs)),
       appLockClockProvider.overrideWithValue(TestClock().call),
-      if (notices != null) parentNoticeRepositoryProvider.overrideWithValue(notices),
       if (support != null) supportContactProvider.overrideWithValue(support),
     ]);
     addTearDown(container.dispose);
@@ -175,9 +170,7 @@ void main() {
         ],
         // Exactly the composition app.dart uses.
         builder: (context, child) => JawwidApp.sessionGates(child!),
-        home: lessonAudioGate
-            ? LessonAudioNoticeGate(child: Scaffold(body: Center(child: TextButton(onPressed: () => homeTaps++, child: const Text(home)))))
-            : Scaffold(body: Center(child: TextButton(onPressed: () => homeTaps++, child: const Text(home)))),
+        home: Scaffold(body: Center(child: TextButton(onPressed: () => homeTaps++, child: const Text(home)))),
       ),
     ));
     await tester.pumpAndSettle();
@@ -853,22 +846,6 @@ void main() {
     });
   });
 
-  group('the lesson-audio notice (PD-48)', () {
-    testWidgets('waits while the gate is up, and comes once the terms are accepted', (tester) async {
-      final notices = _Notices();
-      await pump(tester, legal: requiredBoth, notices: notices, lessonAudioGate: true);
-      expect(find.byType(LessonAudioNoticeDialog), findsNothing);
-      expect(notices.asked, 0, reason: 'not even asked while the gate is up');
-
-      legalRepo.acceptAnswer = LegalStatus.acceptedStatus;
-      await tickAll(tester);
-      await tap(tester, agree());
-      expect(gate(), findsNothing);
-      expect(notices.asked, 1);
-      expect(find.byType(LessonAudioNoticeDialog), findsOneWidget);
-    });
-  });
-
   group('Arabic', () {
     testWidgets('right-to-left, Arabic labels, the Arabic URL, the ar locale; screen-reader labels', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -931,19 +908,6 @@ class _ScriptedAuth implements AuthRepository {
 
   @override
   Stream<void> get sessionRevoked => const Stream<void>.empty();
-}
-
-class _Notices implements ParentNoticeRepository {
-  int asked = 0;
-
-  @override
-  Future<bool> needsLessonAudio() async {
-    asked++;
-    return true;
-  }
-
-  @override
-  Future<void> acknowledgeLessonAudio() async {}
 }
 
 typedef _Acceptance = ({List<LegalDocument> documents, String client, String locale});

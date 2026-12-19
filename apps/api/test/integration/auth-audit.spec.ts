@@ -217,7 +217,8 @@ describe('the authentication audit trail against Postgres', () => {
 
     const eventsBefore = (await eventRows(AUTH_EVENT.REFRESH_REUSE_DETECTED)).length;
 
-    // Replay the token that rotation retired.
+    // Replay the token that rotation retired, after the 120 s grace window (inside it, it is a retry).
+    await prisma.$executeRawUnsafe(`update chat.session set revoked_at = now() - interval '10 minutes' where revoked_reason = 'rotated'`);
     await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({
       code: 'AUTH.SESSION_REVOKED',
     });

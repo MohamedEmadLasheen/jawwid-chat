@@ -16,6 +16,7 @@ import '../core/storage/secure_token_store.dart';
 import '../core/time/time_zone_controller.dart' show appZoneRevisionProvider;
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/domain/auth_state.dart';
+import '../features/conversations/data/people_search_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
 import '../features/messages/data/chat_theme_repository.dart';
 import '../features/messages/data/mention_repository.dart';
@@ -162,6 +163,11 @@ final viewerActorIdProvider = Provider<String Function()?>((ref) => null);
 /// Star and pin. A harmless default: a build without those routes offers neither.
 final messageMarksRepositoryProvider = Provider<MessageMarksRepository>((ref) {
   return const NoMessageMarksRepository();
+});
+
+/// People search by name (staff accounts only, server-side). A harmless default: no hits.
+final peopleSearchRepositoryProvider = Provider<PeopleSearchRepository>((ref) {
+  return const NoPeopleSearchRepository();
 });
 
 /// Chat themes (the viewer's own background per chat). A harmless default: a

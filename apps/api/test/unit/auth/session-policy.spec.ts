@@ -50,7 +50,7 @@ describe('PD-23 session policy table', () => {
   });
 
   it('matches the owner decision of 2026-10-22, limit by limit', () => {
-    expect(SESSION_POLICIES.family_app).toMatchObject({ idleSeconds: 30 * 86400, absoluteSeconds: null });
+    expect(SESSION_POLICIES.family_app).toMatchObject({ idleSeconds: 3650 * 86400, absoluteSeconds: null, honoursIdleCap: false });
     expect(SESSION_POLICIES.family_web_remembered).toMatchObject({ idleSeconds: 7 * 86400, absoluteSeconds: 30 * 86400, remembered: true });
     expect(SESSION_POLICIES.family_web).toMatchObject({ idleSeconds: 12 * 3600, absoluteSeconds: 7 * 86400, remembered: false });
     expect(SESSION_POLICIES.staff_app).toMatchObject({ idleSeconds: 14 * 86400, absoluteSeconds: 30 * 86400 });
@@ -65,10 +65,19 @@ describe('PD-23 session policy table', () => {
     // staff_app: 14 d idle would pass the 30 d absolute -> capped at login + 30 d.
     const capped = sessionWindow(SESSION_POLICIES.staff_app, loggedIn, now, 30 * 86400);
     expect(capped.expiresAt.toISOString()).toBe(new Date(loggedIn.getTime() + 30 * DAY).toISOString());
-    // A short deployment cap wins over the policy's idle window.
-    const short = sessionWindow(SESSION_POLICIES.family_app, now, now, 3600);
+    // A short deployment cap wins over the policy's idle window...
+    const short = sessionWindow(SESSION_POLICIES.staff_app, now, now, 3600);
     expect(short.expiresAt.getTime()).toBe(now.getTime() + HOUR);
-    expect(short.absoluteExpiresAt).toBeNull();
+    // ...except for the family app: parent/teacher/student never expire from idleness (owner rule),
+    // so neither a short nor the default 30-day JWT_REFRESH_TTL shortens it.
+    for (const cap of [3600, 30 * 86400]) {
+      const family = sessionWindow(SESSION_POLICIES.family_app, now, now, cap);
+      expect(family.expiresAt.getTime()).toBe(now.getTime() + 3650 * DAY);
+      expect(family.absoluteExpiresAt).toBeNull();
+    }
+    // the web policies and the super admin keep their limits and the cap
+    expect(sessionWindow(SESSION_POLICIES.family_web, now, now, 30 * 86400).expiresAt.getTime()).toBe(now.getTime() + 12 * HOUR);
+    expect(sessionWindow(SESSION_POLICIES.super_admin, now, now, 30 * 86400).expiresAt.getTime()).toBe(now.getTime() + 12 * HOUR);
   });
 });
 
@@ -94,10 +103,10 @@ describe('PD-23 policy at login and refresh', () => {
     expect(Math.abs(actual.getTime() - expectedMs)).toBeLessThan(5_000);
   }
 
-  it('a parent on the app gets 30 days idle and no absolute limit', async () => {
+  it('a parent on the app never expires from idleness (10 years) and has no absolute limit', async () => {
     await account('parent-1', contactActor());
     const pair = await auth.login('parent-1', PASSWORD, { device: { platform: 'ios', name: 'iPhone' } });
-    near(pair.expiresAt, Date.now() + 30 * DAY);
+    near(pair.expiresAt, Date.now() + 3650 * DAY);
     expect(pair.absoluteExpiresAt).toBeNull();
     expect(pair.remembered).toBe(false);
     expect(db.sessions[0]).toMatchObject({ client: 'app', remembered: false });
@@ -142,11 +151,11 @@ describe('PD-23 policy at login and refresh', () => {
     near(second.absoluteExpiresAt!, db.sessions[0].authenticatedAt.getTime() + 30 * DAY);
   });
 
-  it('a teacher on the phone keeps 30 days and is never "remembered", even if asked', async () => {
+  it('a teacher on the phone never expires from idleness and is never "remembered", even if asked', async () => {
     await account('teacher-app', teacherActor());
     const pair = await auth.login('teacher-app', PASSWORD, { device: { platform: 'android', name: 'Pixel' }, remember: true });
     expect(pair.remembered).toBe(false);
-    near(pair.expiresAt, Date.now() + 30 * DAY);
+    near(pair.expiresAt, Date.now() + 3650 * DAY);
     expect(pair.absoluteExpiresAt).toBeNull();
   });
 
