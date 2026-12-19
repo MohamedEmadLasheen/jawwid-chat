@@ -116,6 +116,8 @@ export interface ChatLastMessage {
   authorId: string | null
   deleted: boolean
   createdAt: string
+  /** PD-80, staff only: the newest message is held by the contact shield; `text` is null. */
+  held?: true
 }
 
 /** PD-80: the lesson link pinned in a family or lesson chat; `overridden` = this chat has its own. */
@@ -143,6 +145,8 @@ export interface ChatConversation {
   memberCount?: number
   learner?: { id: string; name: string; avatarUrl?: string | null } | null
   unreadCount?: number
+  /** PD-80, staff only: held messages in this chat that nobody has decided yet (absent at zero). */
+  shieldHeld?: number
   viewerState?: ChatViewerState
   /**
    * PD-14: the author kinds ('teacher' | 'contact' | 'staff') whose sent

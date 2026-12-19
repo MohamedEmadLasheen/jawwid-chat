@@ -1259,3 +1259,12 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw .cw-live__recording { display: inline-flex; align-items: center; gap: 6px; color: var(--teal); font-size: var(--fs-sm); }
 @keyframes cw-live-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cw .cw-live__dots i { animation: none; } }
+
+/* PD-80: a chat with a held message nobody has decided yet (staff only; the server sends it to no one else). The red stays until
+   a staff member presses Send or Reject; opening the chat does not clear it. */
+.cw-row__main--held { position: relative; background: var(--urgent-tint); }
+.cw-row__main--held::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--urgent-solid); }
+.cw-row__main--held .conv-row__name, .cw-row__main--held .conv-row__name bdi { color: var(--urgent); font-weight: 700; }
+.cw-row__held-mark { display: inline-flex; color: var(--urgent); flex: none; }
+.cw-sup-tab--held, .cw-sup-tab--held.cw-sup-tab--on { background: var(--urgent-solid); border-color: var(--urgent-solid); color: #fff; }
+.cw-sup-tab--held .count--urgent { background: #fff; color: var(--urgent-solid); }

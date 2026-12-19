@@ -25,7 +25,7 @@ import { useConversationPreferences } from './useChatActions'
 import { waitTone, waitedFor, type QueueSection } from './queue'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
 
-export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'waiting'
+export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'waiting' | 'held'
 
 /**
  * The conversation list. What is in it is exactly what the server returned
@@ -91,8 +91,14 @@ export function ConversationList({
   const activeSup = supTab !== 'all' && supTabs.some((t) => t.id === supTab) ? supTab : 'all'
   const supUnread = useMemo(() => {
     const m = new Map<string, number>()
-    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + (c.unreadCount ?? 0))
+    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + (c.unreadCount ?? 0) + ((c.shieldHeld ?? 0) > 0 ? 1 : 0))
     return m
+  }, [conversations])
+  // PD-80: a supervisor whose chats hold an undecided held message turns fully red.
+  const supHeld = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived && (c.shieldHeld ?? 0) > 0) set.add(c.supervisor.id)
+    return set
   }, [conversations])
 
   const parentHits = useParentHits(search)
@@ -146,8 +152,11 @@ export function ConversationList({
   // waiting_on_jawwid, not closed -- across the whole list, this viewer's own
   // archive and joined groups included, so the tile and this view agree.
   const waiting = own.filter((c) => c.state === 'waiting_on_jawwid' && c.archivedAt === null)
+  // PD-80: undecided held messages (staff only: the server sends the count to no one else). Opening a chat never clears it.
+  const held = own.filter((c) => (c.shieldHeld ?? 0) > 0 && c.archivedAt === null)
   const inView = (v: View) =>
-    v === 'waiting' ? waiting
+    v === 'held' ? held
+    : v === 'waiting' ? waiting
     : v === 'archived' ? archived
     : v === 'joined' ? joined
     : v === 'unread' ? active.filter((c) => (c.unreadCount ?? 0) > 0)
@@ -174,6 +183,7 @@ export function ConversationList({
   const options = [
     { value: 'all' as const, label: copy.filterAll, count: inView('all').length },
     { value: 'unread' as const, label: copy.filterUnread, count: inView('unread').length },
+    ...(held.length > 0 || view === 'held' ? [{ value: 'held' as const, label: copy.filterHeld, count: held.length }] : []),
     { value: 'favorites' as const, label: copy.filterFavorites, count: inView('favorites').length },
     { value: 'groups' as const, label: copy.filterGroups, count: inView('groups').length },
     ...(waiting.length > 0 || view === 'waiting'
@@ -233,13 +243,15 @@ export function ConversationList({
           <div className="cw-sup-tabs" role="tablist" aria-label={copy.supTabs} data-testid="sup-tabs">
             {[{ id: 'all', name: copy.filterAll }, ...supTabs].map((t) => {
               const n = t.id === 'all' ? 0 : supUnread.get(t.id) ?? 0
+              const heldHere = t.id !== 'all' && supHeld.has(t.id)
               return (
                 <button
                   key={t.id}
                   type="button"
                   role="tab"
                   aria-selected={activeSup === t.id}
-                  className={activeSup === t.id ? 'cw-sup-tab cw-sup-tab--on' : 'cw-sup-tab'}
+                  className={`${activeSup === t.id ? 'cw-sup-tab cw-sup-tab--on' : 'cw-sup-tab'}${heldHere ? ' cw-sup-tab--held' : ''}`}
+                  title={heldHere ? copy.heldRow : undefined}
                   onClick={() => setSupTab(t.id)}
                 >
                   <bdi>{t.name}</bdi>
@@ -444,7 +456,8 @@ function ConversationRow({
   const archived = !!c.viewerState?.archived
   const favorite = !!c.viewerState?.favorite
   const said = previewParts(c.lastMessage, selfId, copy, isGroup(c) ? c.members : undefined)
-  const preview = said.text || (copy.kind[c.type] ?? c.type)
+  const heldRow = (c.shieldHeld ?? 0) > 0
+  const preview = c.lastMessage?.held ? copy.heldPreview : said.text || (copy.kind[c.type] ?? c.type)
   const mention = c.viewerState?.mention ?? null
   const summoned = mention?.kind === 'summons' && mention.state === 'pending'
   const covering = c.cover && c.cover.coverId === selfId ? copy.coveringFor(c.cover.supervisorName) : null
@@ -454,7 +467,8 @@ function ConversationRow({
     <li className="cw-row">
       <button
         type="button"
-        className={unread > 0 ? 'conv-row cw-row__main cw-row__main--unread' : 'conv-row cw-row__main'}
+        className={`${unread > 0 ? 'conv-row cw-row__main cw-row__main--unread' : 'conv-row cw-row__main'}${heldRow ? ' cw-row__main--held' : ''}`}
+        data-held={heldRow ? 'true' : undefined}
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}
       >
@@ -464,6 +478,11 @@ function ConversationRow({
             <span className="conv-row__name">
               <bdi className="cw-line">{name}</bdi>
             </span>
+            {heldRow && (
+              <span className="cw-row__held-mark" title={copy.heldRow} aria-label={copy.heldRow}>
+                <Icon name="shield" size={14} />
+              </span>
+            )}
             {isTrialGroup(c) && <TrialBadge />}
             {isObserved(c, selfId) && (
               <span className="cw-row__mark" data-testid="observed-tag" title={copy.observedTag}>{copy.observedTag}</span>
@@ -494,7 +513,7 @@ function ConversationRow({
                 <bdi className="cw-line cw-row__activity" aria-live="polite">{activityLine}</bdi>
               ) : (
                 <>
-                  {said.who && (
+                  {said.who && !c.lastMessage?.held && (
                     <span className="cw-row__who">
                       <bdi>{said.who}</bdi>:
                     </span>

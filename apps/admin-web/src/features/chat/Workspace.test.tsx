@@ -482,6 +482,49 @@ describe('the list search finds registered people, not only chats (2026-12-08)',
   })
 })
 
+describe('PD-80: held messages are red in the list (staff only)', () => {
+  const SUP = { id: 'sup-d', name: 'Dina Supervisor' }
+  const hand = { id: 'h-d', primaryStaffId: SUP.id, primaryName: SUP.name, substituteStaffId: 'staff_a', substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }
+  const chats = (held = 1) => [
+    conv('g-held', { title: 'Held group', unreadCount: 0, supervisor: SUP, ...(held ? { shieldHeld: held } : {}), lastMessage: { seq: '3', type: 'text', text: null, systemKind: null, authorKind: 'contact', authorId: 'p1', deleted: false, createdAt: '2026-12-18T10:00:00.000Z', ...(held ? { held: true as const } : {}) } }),
+    conv('g-calm', { title: 'Calm group', unreadCount: 0, supervisor: SUP }),
+    conv('g-other', { title: 'Other group', unreadCount: 0, supervisor: { id: 'sup-x', name: 'Rehab Supervisor' } }),
+  ]
+  const routes = () => ({ '/org/shift-handovers': [hand, { ...hand, id: 'h-x', primaryStaffId: 'sup-x', primaryName: 'Rehab Supervisor' }] })
+
+  it('the row is red with the fixed preview, the supervisor chip is red and counts it, and the Held tab counts chats', async () => {
+    stubApi(chats(), routes())
+    renderChat()
+    const list = document.getElementById('chat-list')!
+    const row = (await within(list).findByText('Held group')).closest('button')!
+    expect(row).toHaveAttribute('data-held', 'true')
+    expect(within(row).getByText('Message held for review')).toBeInTheDocument()
+    const calm = within(list).getByText('Calm group').closest('button')!
+    expect(calm).not.toHaveAttribute('data-held')
+    const tabs = within(await screen.findByTestId('sup-tabs')).getAllByRole('tab')
+    const dina = tabs.find((t) => t.textContent?.includes('Dina'))!
+    expect(dina.className).toContain('cw-sup-tab--held')
+    expect(within(dina).getByLabelText('1 unread')).toHaveTextContent('1')
+    expect(tabs.find((t) => t.textContent?.includes('Rehab'))!.className).not.toContain('cw-sup-tab--held')
+    // the Held tab lists exactly the undecided chats
+    const heldTab = within(document.querySelector<HTMLElement>('.cw-filters')!).getByRole('button', { name: /^Held/ })
+    expect(heldTab).toHaveTextContent(/1/)
+    fireEvent.click(heldTab)
+    expect(within(list).getByText('Held group')).toBeInTheDocument()
+    expect(within(list).queryByText('Calm group')).not.toBeInTheDocument()
+  })
+
+  it('without a held message (after Send or Reject, or for anyone but staff) there is no red and no Held tab', async () => {
+    stubApi(chats(0), routes())
+    renderChat()
+    const list = document.getElementById('chat-list')!
+    await within(list).findByText('Held group')
+    expect(list.querySelector('[data-held]')).toBeNull()
+    expect(within(document.querySelector<HTMLElement>('.cw-filters')!).queryByRole('button', { name: /^Held/ })).not.toBeInTheDocument()
+    expect(within(await screen.findByTestId('sup-tabs')).getAllByRole('tab').some((t) => t.className.includes('cw-sup-tab--held'))).toBe(false)
+  })
+})
+
 describe('supervisor tabs when one substitute holds several supervisors', () => {
   const SUPS = [
     { id: 'sup-n', name: 'Noor Supervisor' },
