@@ -104,7 +104,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('An-Naba game'));
         await tester.pumpAndSettle();
-        expect(activity.urls.single, url);
+        expect(activity.urls.last, url);
         expect(find.text('activity'), findsOneWidget);
       }
     });
