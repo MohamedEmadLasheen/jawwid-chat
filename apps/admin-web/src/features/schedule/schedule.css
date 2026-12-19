@@ -1212,3 +1212,31 @@ button.sc-heat--off { cursor: pointer; }
   /* The hatching already says "on leave"; the name keeps the room. */
   .sc-db__head .badge { display: none; }
 }
+
+/* The day summary (owner, 2026-12-19): a side panel on a desktop, the full-width sheet on a phone. */
+.sc-db-tools--week { border-block-end: 0; padding-block: 0 var(--space-2); }
+.sc-sum { display: flex; flex-direction: column; gap: var(--space-4); }
+.sc-sum__totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.sc-sum__totals > div { background: var(--surface-2, var(--teal-tint)); border: 1px solid var(--line-2); border-radius: var(--radius-md, 10px); padding: var(--space-2) var(--space-3); min-inline-size: 0; }
+.sc-sum__totals dt { font-size: var(--fs-xs, 12px); color: var(--text-2, inherit); }
+.sc-sum__totals dd { margin: 0; font-size: var(--fs-xl, 22px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc-sum__sec { display: flex; flex-direction: column; gap: var(--space-2); }
+.sc-sum__h { margin: 0; font-size: var(--fs-md, 15px); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.sc-sum__sub { font-size: var(--fs-xs, 12px); font-weight: 400; color: var(--text-2, inherit); }
+.sc-sum__states, .sc-sum__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sc-sum__state { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: 4px; border-block-end: 1px solid var(--line-2); }
+.sc-sum__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center; }
+.sc-sum__who { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.sc-sum__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-sum__nums { display: flex; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+.sc-sum__nums span { color: var(--text-2, inherit); min-inline-size: 3.2em; text-align: end; }
+.sc-sum__bar { grid-column: 1 / -1; block-size: 4px; background: var(--line-2); border-radius: 2px; overflow: hidden; }
+.sc-sum__bar > span { display: block; block-size: 100%; background: var(--teal); border-radius: 2px; }
+.sc-sum__more { align-self: flex-start; }
+.sc-sum__facts { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sc-sum__facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); }
+.sc-sum__facts dt { color: var(--text-2, inherit); }
+.sc-sum__facts dd { margin: 0; font-weight: 600; }
+@media (max-width: 767px) {
+  .sc-sum__totals dd { font-size: var(--fs-lg, 18px); }
+}

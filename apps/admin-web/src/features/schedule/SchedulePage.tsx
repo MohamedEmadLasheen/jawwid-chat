@@ -15,6 +15,7 @@ import { AttentionPanel, type Highlight } from './Attention'
 import { MonthView, WeekBoard } from './Board'
 import { BoardTools } from './BoardTools'
 import { DayBoard } from './DayBoard'
+import { DaySummaryButton, DaySummaryDialog } from './DaySummary'
 import { PhoneWeek } from './PhoneWeek'
 import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
@@ -76,6 +77,7 @@ export function SchedulePage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [byTeacher, setByTeacher] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const [attnFolded, setAttnFolded] = useStoredFlag('jawwid.schedule.attention-folded', typeof window !== 'undefined' && window.innerWidth < 1200 && window.innerWidth > 767)
   const [attnFoldedNarrow, setAttnFoldedNarrow] = useState(true)
   // What an attention item points at: while hovered, and after it is chosen.
@@ -293,10 +295,11 @@ export function SchedulePage() {
                   onDetailed={setDetailed}
                   zone={zone}
                   onZone={setZone}
-                  day={range.from}
-                  now={now}
-                  onPick={(id) => reveal({ teacherId: id, lessonIds: [] })}
+                  onSummary={() => setSummaryOpen(true)}
                 />
+              )}
+              {state.view === 'week' && win.data && teachers && teachers.length > 0 && (
+                <div className="sc-db-tools sc-db-tools--week"><DaySummaryButton onClick={() => setSummaryOpen(true)} /></div>
               )}
               <QueryBoundary isLoading={active.isLoading} error={active.error} onRetry={() => void active.refetch()}>
                 {teachers && teachers.length === 0 && (
@@ -361,6 +364,9 @@ export function SchedulePage() {
         )}
       </div>
       {findOpen && <FindFreeDialog onClose={() => setFindOpen(false)} />}
+      {summaryOpen && win.data && state.view !== 'month' && (
+        <DaySummaryDialog data={win.data} supervisors={supervisors} zone={zone} now={now} isToday={state.view === 'day' && range.from === today} onClose={() => setSummaryOpen(false)} />
+      )}
       {lesson && (
         <LessonDetails
           lesson={lesson}

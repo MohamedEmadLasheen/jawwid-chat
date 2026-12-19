@@ -757,32 +757,72 @@ describe('the day board', () => {
     expect(within(grid).getByRole('button', { name: 'No lessons at 3:00 AM' })).toBeDisabled()
   })
 
-  it('who is free at a time: asks find-free for this weekday and the length, lists who is free, and shows them on the board', async () => {
-    on('GET', /\/calendar\/find-free\?/, () =>
+  it('the day summary takes the place of "Who is free" in the toolbar, and the page\'s own "Find free teacher" stays', async () => {
+    await openBoard()
+    expect(screen.queryByRole('button', { name: 'Who is free' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Find free teacher' })).toBeInTheDocument()
+    const tools = screen.getByRole('toolbar', { name: 'Board tools' })
+    const buttons = within(tools).getAllByRole('button')
+    expect(buttons.at(-1)).toHaveAccessibleName('Day summary')
+  })
+
+  it('the day summary: totals, states, who carries the load, and the extras, for the day on screen', async () => {
+    on('GET', /\/calendar\?/, () =>
       json({
-        zone: 'Africa/Cairo', start: '15:00', minutes: 45, weeks: 1, weekdays: [1], occurrences: { '1': ['2026-10-26'] },
-        teachers: [
-          { id: 't-3', name: 'Pia Part', category: 'part_shift', freeAll: true, freeCount: 1, total: 1, freeWeekdays: [1], busyDates: [] },
-          { id: 't-1', name: 'Teacher One', category: 'full_shift', freeAll: false, freeCount: 0, total: 1, freeWeekdays: [], busyDates: ['2026-10-26'] },
+        ...WINDOW,
+        lessons: [
+          ...WINDOW.lessons,
+          { ...WINDOW.lessons[0], id: 'l-4', startsAt: '2026-10-26T12:00:00Z', endsAt: '2026-10-26T12:30:00Z', outcome: 'student_apology' },
         ],
       }),
     )
-    const grid = await openBoard()
-    await userEvent.click(screen.getByRole('button', { name: 'Who is free' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Who is free at a time' })
-    fireEvent.change(within(dialog).getByLabelText('Start time'), { target: { value: '15:00' } })
-    fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Lesson length (minutes)' }), { target: { value: '45' } })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Show who is free' }))
-    await waitFor(() => expect(urls(/find-free/)).toHaveLength(1))
-    const q = lastQuery(/find-free/)
-    expect(q.get('weekdays')).toBe('1')
-    expect(q.get('start')).toBe('15:00')
-    expect(q.get('minutes')).toBe('45')
-    expect(q.get('weeks')).toBe('1')
-    expect(await within(dialog).findByText('Pia Part')).toBeInTheDocument()
-    expect(within(dialog).queryByText('Teacher One')).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Show on board' }))
-    expect(within(grid).getByRole('row', { name: 'Pia Part' })).toHaveClass('is-hl')
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    await userEvent.click(screen.getByRole('button', { name: 'Day summary' }))
+    const panel = await screen.findByRole('dialog', { name: 'Day summary' })
+    // l-1 (1 h), l-2 (30 min trial), l-4 (30 min, student apologised); the paused l-3 is not counted.
+    expect(within(panel).getByTestId('sum-lessons')).toHaveTextContent('3')
+    expect(within(panel).getByTestId('sum-hours')).toHaveTextContent('2 h')
+    expect(within(panel).getByTestId('sum-delivered')).toHaveTextContent('1.5 h')
+    const states = within(panel).getByRole('region', { name: 'Lessons by state' })
+    expect(within(states).getByText('Student apologised').closest('li')).toHaveTextContent('1')
+    expect(within(states).getByText('Trial').closest('li')).toHaveTextContent('1')
+    const sups = within(panel).getByRole('region', { name: 'By supervisor' })
+    expect(within(sups).getAllByRole('listitem')[0]).toHaveTextContent('Supervisor One')
+    expect(within(sups).getAllByRole('listitem')[0]).toHaveTextContent('2')
+    expect(within(sups).getAllByRole('listitem')[1]).toHaveTextContent('No supervisor')
+    const people = within(panel).getByRole('region', { name: 'By teacher' })
+    expect(within(people).getAllByRole('listitem')[0]).toHaveTextContent('Teacher One')
+    expect(within(panel).getByRole('region', { name: 'Also today' })).toHaveTextContent('1 working, 1 with no lesson')
+  })
+
+  it('the day summary lists the top five teachers and "Show all" expands the rest', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => teacher(`m-${i}`, `Teacher M${i}`))
+    on('GET', /\/calendar\?/, () =>
+      json({
+        ...WINDOW,
+        teachers: many,
+        days: [],
+        lessons: many.map((t, i) => ({ ...WINDOW.lessons[0], id: `m-l-${i}`, teacherId: t.id, startsAt: `2026-10-26T${String(8 + i).padStart(2, '0')}:00:00Z`, endsAt: `2026-10-26T${String(9 + i).padStart(2, '0')}:00:00Z` })),
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('table', { name: 'Day board: teachers by time' })
+    await userEvent.click(screen.getByRole('button', { name: 'Day summary' }))
+    const people = within(await screen.findByRole('dialog', { name: 'Day summary' })).getByRole('region', { name: 'By teacher' })
+    expect(within(people).getAllByRole('listitem')).toHaveLength(5)
+    await userEvent.click(within(people).getByRole('button', { name: 'Show all (7)' }))
+    expect(within(people).getAllByRole('listitem')).toHaveLength(7)
+  })
+
+  it('the day summary reads in Arabic', async () => {
+    on('GET', /\/calendar\?/, () => json(WINDOW))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26', locale: 'ar' })
+    await screen.findByRole('table', { name: 'لوحة اليوم: المعلمون حسب الوقت' })
+    await userEvent.click(screen.getByRole('button', { name: 'ملخص اليوم' }))
+    const panel = await screen.findByRole('dialog', { name: 'ملخص اليوم' })
+    expect(within(panel).getByText('الحصص')).toBeInTheDocument()
+    expect(within(panel).getByRole('region', { name: 'حسب المشرف' })).toBeInTheDocument()
   })
 
   it('on today it draws a red now line, labelled with the time on the board\'s clock', async () => {
