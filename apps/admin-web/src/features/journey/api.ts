@@ -124,6 +124,9 @@ export const journeyApi = {
     api.post<LessonRecord>(`/lessons/${lessonId}/teacher-apology`, { reason, ...(reasonCategory ? { reasonCategory } : {}) }),
   makeupSlots: (lessonId: string) =>
     api.get<{ lessonId: string; durationMinutes: number; timezone: string | null; slots: string[] }>(`/lessons/${lessonId}/makeup-slots`),
+  /** The warning BEFORE saving a make-up: the teacher's other lesson at that time, if any. Read only; never blocks. */
+  makeupClash: (lessonId: string, startsAt: string) =>
+    api.get<MakeupClash>(`/lessons/${lessonId}/makeup-clash?startsAt=${encodeURIComponent(startsAt)}`),
   /** `teacherBusyNote` is the non-blocking note when the teacher has another lesson at that time (the make-up is saved anyway). */
   bookMakeup: (lessonId: string, startsAt: string) =>
     api.post<LessonRecord & { teacherBusy?: boolean; teacherBusyNote?: string | null }>(`/lessons/${lessonId}/makeup`, { startsAt }),
@@ -221,4 +224,14 @@ export function reportOf(r: LessonRecord['report']): ReportInput {
 /** What a report needs before it is sent: a topic or a short text. */
 export function reportComplete(r: ReportInput): boolean {
   return r.coveredTopics.length > 0 || !!r.covered?.trim()
+}
+
+export interface MakeupClash {
+  lessonId: string
+  startsAt: string
+  endsAt: string
+  busy: boolean
+  note: { ar: string; en: string } | null
+  /** `learnerName` is absent for a family caller. */
+  clashes: Array<{ startsAt: string; endsAt: string; kind: string; learnerName?: string }>
 }

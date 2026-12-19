@@ -84,4 +84,5 @@
 
 /* PD-70: the warning before an apology that will count against the package. */
 .jr-warn { color: var(--danger, #b3261e); font-weight: 600; }
+.jr-confirm { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; }
 .jr-excuse__decide { margin-top: 8px; }

@@ -161,6 +161,19 @@ describe('APNs', () => {
       expect(call.notification.rawPayload).toEqual(message().data);
     });
 
+  it('a replyable chat push carries the Reply category; a call or a notice does not', async () => {
+    const transport = apnsTransport({ sent: [{ device: 'd' }] });
+    const provider = new ApnsPushProvider(apnsConfig, transport as never);
+
+    await provider.send(message({ data: { eventType: 'message_published', conversationId: 'c1', replyable: '1' } }));
+    await provider.send(message({ data: { eventType: 'lesson_cancelled', conversationId: 'c1' } }));
+    await provider.send(message({ data: { eventType: 'call_started', conversationId: 'c1', replyable: '1' } }));
+
+    expect((transport.calls[0].notification.aps as { category?: string }).category).toBe('JAWWID_MESSAGE_REPLY');
+    expect((transport.calls[1].notification.aps as { category?: string }).category).toBeUndefined();
+    expect((transport.calls[2].notification.aps as { category?: string }).category).toBeUndefined();
+  });
+
   it('a VoIP push expires with the ring, so a phone that was off never shows a ghost call minutes later', async () => {
     const transport = apnsTransport({ sent: [{ device: 'd' }] });
     const provider = new ApnsPushProvider(apnsConfig, transport as never);

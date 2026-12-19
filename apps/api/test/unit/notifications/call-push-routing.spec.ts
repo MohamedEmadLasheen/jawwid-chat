@@ -17,7 +17,9 @@ import {
   callIdFromDedupeKey,
   callerRoleLabel,
   isCallNotification,
+  isReplyable,
   mayDeliverTo,
+  REPLY_CATEGORY,
 } from '@communication/notifications/call-push-routing';
 
 const CALL_ID = '11111111-2222-4333-8444-555555555555';
@@ -159,6 +161,32 @@ describe('the payload', () => {
     });
 
     expect(data).not.toHaveProperty('callId');
+  });
+
+  describe('inline Reply from a notification', () => {
+    const chat = { notificationId: 'n_1', conversationId: 'c_1', dedupeKey: 'k' };
+
+    it('a chat message and an @mention are replyable and name their conversation', () => {
+      for (const eventType of ['message_published', 'mention_created']) {
+        const data = buildPushData({ eventType, ...chat });
+        expect(data.replyable).toBe('1');
+        expect(isReplyable(data)).toBe(true);
+      }
+      expect(REPLY_CATEGORY).toBe('JAWWID_MESSAGE_REPLY');
+    });
+
+    it('a call, a lesson notice and a chat push with no conversation are never replyable', () => {
+      expect(buildPushData({ eventType: 'call_started', ...chat })).not.toHaveProperty('replyable');
+      expect(buildPushData({ eventType: 'group_call_started', ...chat })).not.toHaveProperty('replyable');
+      expect(buildPushData({ eventType: 'lesson_cancelled', ...chat })).not.toHaveProperty('replyable');
+      expect(buildPushData({ eventType: 'message_published', notificationId: 'n', dedupeKey: 'k' })).not.toHaveProperty('replyable');
+      expect(isReplyable({ eventType: 'call_started', conversationId: 'c', replyable: '1' })).toBe(false);
+    });
+
+    it('carries no message text', () => {
+      const data = buildPushData({ eventType: 'message_published', ...chat });
+      expect(Object.keys(data).sort()).toEqual(['conversationId', 'eventType', 'notificationId', 'replyable']);
+    });
   });
 
   describe('PD-32 amendment: what a tap opens', () => {

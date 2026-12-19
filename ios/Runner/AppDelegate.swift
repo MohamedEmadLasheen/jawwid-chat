@@ -80,6 +80,8 @@ import UIKit
   /// Taps that arrived before Dart was listening -- the one that launched the app.
   private var pendingOpens: [[String: String]] = []
   private var opensListening = false
+  /// Replies typed into a notification before Dart was listening (a background wake): sent the moment it is.
+  private var pendingReplies: [(reply: [String: String], done: (String) -> Void)] = []
 
   override func application(
     _ application: UIApplication,
@@ -88,6 +90,7 @@ import UIKit
     // Before launch finishes: the tap that launched a closed app is delivered to the
     // delegate set by then, and to no other.
     UNUserNotificationCenter.current().delegate = self
+    PushOpenPayload.registerReplyCategory()
     ensureEngine()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -162,6 +165,9 @@ import UIKit
       let waiting = self.pendingOpens
       self.pendingOpens.removeAll()
       for open in waiting { self.deliverOpen(open) }
+      let replies = self.pendingReplies
+      self.pendingReplies.removeAll()
+      for pending in replies { self.deliverReply(pending.reply, done: pending.done) }
       result(nil)
     }
 
@@ -259,6 +265,11 @@ extension AppDelegate {
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     let userInfo = response.notification.request.content.userInfo
+    // Inline Reply: the text typed into the notification is sent by Dart as the signed-in user, without opening the app.
+    if response.actionIdentifier == PushOpenPayload.replyAction {
+      handleReply(response, userInfo: userInfo, completionHandler: completionHandler)
+      return
+    }
     guard
       PushOpenPayload.isOurs(userInfo),
       response.actionIdentifier == UNNotificationDefaultActionIdentifier,
@@ -269,6 +280,53 @@ extension AppDelegate {
     }
     deliverOpen(open)
     completionHandler()
+  }
+
+  /// A reply typed into a chat notification. Dart sends it through the app's own session (this file never touches a
+  /// token). The system gives a background wake about 30 s: we hold the completion until Dart answers, or 25 s pass.
+  fileprivate func handleReply(
+    _ response: UNNotificationResponse,
+    userInfo: [AnyHashable: Any],
+    completionHandler: @escaping () -> Void
+  ) {
+    guard
+      let text = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines),
+      !text.isEmpty,
+      let conversationId = PushOpenPayload.replyConversation(userInfo)
+    else {
+      completionHandler()
+      return
+    }
+    // Minted once per typed reply: a re-delivery is the same send to the server (Idempotency-Key / clientMessageId).
+    let reply = [
+      "conversationId": conversationId,
+      "text": String(text.prefix(4000)),
+      "clientMessageId": UUID().uuidString,
+    ]
+    var finished = false
+    var task = UIBackgroundTaskIdentifier.invalid
+    let finish: (String) -> Void = { verdict in
+      DispatchQueue.main.async {
+        if finished { return }
+        finished = true
+        if verdict != "sent" { PushOpenPayload.notifyReplyNotSent() }
+        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+        completionHandler()
+      }
+    }
+    task = UIApplication.shared.beginBackgroundTask(withName: "jawwid.reply") { finish("retry") }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finish("retry") }
+    deliverReply(reply, done: finish)
+  }
+
+  fileprivate func deliverReply(_ reply: [String: String], done: @escaping (String) -> Void) {
+    guard opensListening, let opensChannel else {
+      pendingReplies.append((reply, done))
+      return
+    }
+    opensChannel.invokeMethod("onReply", arguments: reply) { result in
+      done((result as? String) ?? "retry")
+    }
   }
 
   /// To Dart if it is listening, else held until it is.
@@ -305,6 +363,54 @@ enum PushOpenPayload {
     key == "eventType" || key == "actionKind"
       ? matches(value, "^[a-z][a-z0-9_]{0,39}$")
       : matches(value, "^[0-9A-Za-z-]{1,64}$")
+  }
+
+  /// The text-input action and its category: a chat push (the server sets `aps.category`) shows "Reply" with a text field.
+  static let replyCategory = "JAWWID_MESSAGE_REPLY"
+  static let replyAction = "JAWWID_REPLY"
+
+  /// Registered at every launch, before any notification can arrive. `authenticationRequired`: typing a reply needs the
+  /// phone unlocked, like opening the app does (the lock screen shows no message text beyond what the push already shows).
+  static func registerReplyCategory() {
+    let ar = Locale.preferredLanguages.first?.hasPrefix("ar") == true
+    let action = UNTextInputNotificationAction(
+      identifier: replyAction,
+      title: ar ? "رد" : "Reply",
+      options: [.authenticationRequired],
+      textInputButtonTitle: ar ? "إرسال" : "Send",
+      textInputPlaceholder: ar ? "اكتب ردّك" : "Write a reply"
+    )
+    let category = UNNotificationCategory(
+      identifier: replyCategory,
+      actions: [action],
+      intentIdentifiers: [],
+      options: []
+    )
+    UNUserNotificationCenter.current().getNotificationCategories { existing in
+      UNUserNotificationCenter.current().setNotificationCategories(existing.union([category]))
+    }
+  }
+
+  /// The conversation a reply goes to: from a replyable chat push only (never a call), id-shaped.
+  static func replyConversation(_ userInfo: [AnyHashable: Any]) -> String? {
+    guard
+      isOurs(userInfo),
+      let event = userInfo["eventType"] as? String,
+      quietWhileOpen.contains(event),
+      let conversation = userInfo["conversationId"] as? String,
+      valid("conversationId", conversation)
+    else { return nil }
+    return conversation
+  }
+
+  /// A reply that did not go out says so, plainly, instead of vanishing.
+  static func notifyReplyNotSent() {
+    let ar = Locale.preferredLanguages.first?.hasPrefix("ar") == true
+    let content = UNMutableNotificationContent()
+    content.title = "Jawwid"
+    content.body = ar ? "تعذّر إرسال ردّك. افتح التطبيق وحاول مرة أخرى." : "Your reply could not be sent. Open the app and try again."
+    let request = UNNotificationRequest(identifier: "jawwid.reply.failed", content: content, trigger: nil)
+    UNUserNotificationCenter.current().add(request)
   }
 
   /// Sent by Jawwid's server: it has an event type of the server's shape.

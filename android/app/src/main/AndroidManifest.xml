@@ -78,6 +78,10 @@
         <receiver
             android:name=".CallActionReceiver"
             android:exported="false"/>
+        <!-- Inline "Reply" on a chat notification. -->
+        <receiver
+            android:name=".ReplyReceiver"
+            android:exported="false"/>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="jawwid_messages_v2"/>

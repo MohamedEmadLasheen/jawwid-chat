@@ -467,6 +467,53 @@ object JawwidPush {
             // unlike iOS: a message preview stays behind the unlock.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(context, CHANNEL_MESSAGES, R.string.message_new))
+        // Inline Reply for a chat message: typed here, sent by Dart as the signed-in user (ReplyReceiver). Never for a call
+        // (isReplyable), and the lock screen still shows only the public version.
+        if (PushPayload.isReplyable(data)) builder.addAction(replyAction(context, data["conversationId"]!!, tag))
+        notifyTagged(context, tag, builder)
+    }
+
+    private fun replyAction(context: Context, conversationId: String, tag: String): NotificationCompat.Action {
+        val input = androidx.core.app.RemoteInput.Builder(PushBridge.KEY_REPLY_TEXT)
+            .setLabel(context.getString(R.string.reply_hint))
+            .build()
+        val intent = Intent(context, ReplyReceiver::class.java).apply {
+            action = PushBridge.ACTION_REPLY
+            putExtra(PushBridge.EXTRA_CONVERSATION_ID, conversationId)
+            putExtra(PushBridge.EXTRA_TAG, tag)
+            putExtra(PushBridge.EXTRA_NONCE, PushBridge.nonce(context))
+        }
+        // The system fills the typed text into this intent, so it must be mutable (Android 12+); it is explicit and
+        // nonce-checked, so nothing else can use it.
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val pending = PendingIntent.getBroadcast(context, ("reply:$tag").hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+        return NotificationCompat.Action.Builder(R.drawable.ic_stat_jawwid, context.getString(R.string.reply_action), pending)
+            .addRemoteInput(input)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .setAllowGeneratedReplies(false)
+            .build()
+    }
+
+    enum class ReplyOutcome { SENT, FAILED, QUEUED }
+
+    /** After a reply: SENT clears the notification (its spinner with it); otherwise it says plainly what happened. */
+    fun replyOutcome(context: Context, tag: String?, outcome: ReplyOutcome) {
+        if (tag == null) return
+        if (outcome == ReplyOutcome.SENT) {
+            NotificationManagerCompat.from(context).cancel(tag, MESSAGE_ID)
+            return
+        }
+        val text = context.getString(if (outcome == ReplyOutcome.FAILED) R.string.reply_failed else R.string.reply_queued)
+        val builder = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_stat_jawwid)
+            .setContentTitle(context.englishString(R.string.app_name))
+            .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(15_000)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         notifyTagged(context, tag, builder)
     }
 
