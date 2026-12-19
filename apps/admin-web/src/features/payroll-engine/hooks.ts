@@ -69,3 +69,8 @@ export function useCrossSell(staffId: string, month: string, enabled = true) {
 }
 export const useSetAwardRates = () => useStep((v: Parameters<typeof payrollEngineApi.setRates>[0]) => payrollEngineApi.setRates(v))
 export const useSetCrossSell = () => useStep((v: Parameters<typeof payrollEngineApi.setCrossSell>[0]) => payrollEngineApi.setCrossSell(v))
+
+// ---- PD-86: the manager hands the department to the owner; the owner approves it in one action
+export const useSubmitDept = () => useStep((v: { month: string; departmentId?: string }) => payrollEngineApi.submit(v))
+export const useWithdrawDept = () => useStep((v: { month: string; departmentId: string }) => payrollEngineApi.withdraw(v.departmentId, v.month))
+export const useApproveDept = () => useStep((v: { dept: PayDept; month: string; departmentId?: string }) => payrollEngineApi.approveDept(v.dept, { month: v.month, departmentId: v.departmentId }))

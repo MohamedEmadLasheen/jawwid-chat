@@ -9,13 +9,14 @@ import { ErrorLine } from '@/features/money-out/Forms'
 import { currentMonth } from '@/features/money-in/format'
 import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
-import type { PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
-import { useDeptSlips, useSetPayee } from '@/features/payroll-engine/hooks'
+import type { ApproveDeptResult, DeptSubmission, PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
+import { useApproveDept, useDeptSlips, useSetPayee, useSubmitDept, useWithdrawDept } from '@/features/payroll-engine/hooks'
 import { H, P, R, useCopy } from './copy'
 import { RatesDialog } from './RatesDialog'
 import { SUBJECT_LABEL, TEACHER_SUBJECTS, type TeacherSubject } from '@/features/teacher-files/subjects'
 import { TEACHER_TYPES, countBy, firstType, isSent, isTeacherType, subjectOf, typeOf, type SubjectFilter, type TeacherType } from './teacherGroups'
 import { payslipPath } from './paths'
+import { TeacherStats } from './TeacherStats'
 import { TEACHER_PAY_PATH, PAYROLL_SETTINGS_PATH } from '@/features/teacher-followup/paths'
 import './finance-hub.css'
 
@@ -108,9 +109,68 @@ export function PayeeDialog({
   )
 }
 
-function StatusBadge({ status }: { status: SlipView['status'] }) {
+export function StatusBadge({ status }: { status: SlipView['status'] }) {
   const tx = useCopy()
-  return status === 'paid' ? <Badge tone="ok" dot>{tx(P.paid)}</Badge> : status === 'approved' ? <Badge tone="info" dot>{tx(P.approved)}</Badge> : <Badge tone="waiting" dot>{tx(P.draft)}</Badge>
+  return status === 'paid' ? <Badge tone="ok" dot>{tx(P.paid)}</Badge>
+    : status === 'approved' ? <Badge tone="info" dot>{tx(P.approved)}</Badge>
+    : status === 'submitted' ? <Badge tone="warn" dot>{tx(P.submitted)}</Badge>
+    : <Badge tone="waiting" dot>{tx(P.draft)}</Badge>
+}
+
+const SUB_LABEL = { open: P.subOpen, submitted: P.subSubmitted, approved: P.subApproved } as const
+
+/**
+ * PD-86: where each department's month stands. The manager enters, then SUBMITS to the owner (and may take it back until the owner approves);
+ * the owner approves the submitted department in one action, or returns it. A Teachers member only sees the state. The server decides every step.
+ */
+function SubmissionPanel({ dept, month, access, rows, locked }: { dept: PayDept; month: string; access: PayrollEngineAccess; rows: DeptSubmission[]; locked: boolean }) {
+  const tx = useCopy()
+  const submit = useSubmitDept()
+  const withdraw = useWithdrawDept()
+  const approve = useApproveDept()
+  const [result, setResult] = useState<ApproveDeptResult | null>(null)
+  if (rows.length === 0 || dept === 'marketing') return null
+  const busy = submit.isPending || withdraw.isPending || approve.isPending
+  const error = submit.error ?? withdraw.error ?? approve.error
+  return (
+    <section className="fh-section" aria-label={tx(P.subTitle)} data-testid="fh-submission">
+      {rows.map((d) => (
+        <div key={d.id} className="fh-sub">
+          <div className="fh-sub__head">
+            <span className="fh-sub__name">{d.name}</span>
+            <Badge tone={d.status === 'approved' ? 'info' : d.status === 'submitted' ? 'warn' : 'waiting'} dot>{tx(SUB_LABEL[d.status])}</Badge>
+          </div>
+          {d.status === 'open' && d.canSubmit && <p className="fh-hint">{tx(P.submitHint)}</p>}
+          {d.status === 'submitted' && !access.isOwner && <p className="fh-note" role="status">{tx(P.submittedNote)}</p>}
+          {d.status === 'submitted' && access.isOwner && <p className="fh-note" role="status">{tx(P.submittedOwnerNote, { name: d.submittedByName ?? '—' })}</p>}
+          <div className="fh-sub__actions">
+            {d.canSubmit && (
+              <button type="button" className="btn btn--primary" disabled={busy || locked} onClick={() => { setResult(null); submit.mutate({ month, departmentId: d.id }) }}>
+                {submit.isPending ? tx(P.submitting) : tx(P.submitToOwner)}
+              </button>
+            )}
+            {d.canWithdraw && (
+              <button type="button" className="btn" disabled={busy || locked} onClick={() => { setResult(null); withdraw.mutate({ month, departmentId: d.id }) }}>
+                {withdraw.isPending ? tx(P.withdrawing) : tx(access.isOwner ? P.returnSub : P.withdrawSub)}
+              </button>
+            )}
+            {access.isOwner && d.status === 'submitted' && !locked && (
+              <button type="button" className="btn btn--primary" disabled={busy} onClick={() => approve.mutate({ dept, month, departmentId: d.id }, { onSuccess: (r) => setResult(r as ApproveDeptResult) })}>
+                {approve.isPending ? tx(P.approvingDept) : tx(P.approveDept)}
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+      {result && (
+        <p className="fh-ok" role="status">
+          {tx(P.deptApproved, { n: result.approved })}
+          {result.skipped.length > 0 && <> {tx(P.deptSkipped, { names: result.skipped.map((x) => x.name).join('، ') })}</>}
+        </p>
+      )}
+      <ErrorLine error={error} />
+    </section>
+  )
 }
 
 /**
@@ -170,8 +230,11 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
           <>
             {data.locked && <p className="fh-note" role="status">{tx(P.locked)}</p>}
             <p className="fh-counts" data-testid="fh-counts">
-              {tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
+              {(data.totals.submittedCount ?? 0) > 0
+                ? tx(P.countsFull, { draft: data.totals.draftCount, submitted: data.totals.submittedCount ?? 0, approved: data.totals.approvedCount, paid: data.totals.paidCount })
+                : tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
             </p>
+            <SubmissionPanel dept={dept} month={month} access={access} rows={data.departments ?? []} locked={data.locked} />
             {slips.length > 0 && (
               <FilterChips<'0' | '1'>
                 variant="tabs"
@@ -212,17 +275,20 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
               <ul className="fh-list">
                 {shown.map((s) => (
                   <li key={s.key}>
-                    <Link className="fh-card" to={payslipPath(s.payee.kind, s.payee.id, month, dept)} aria-label={`${tx(P.open)}: ${s.payee.name}`}>
-                      <span className="fh-card__main">
-                        <span className="fh-card__name">{s.payee.name}</span>
-                        <span className="fh-card__meta">
-                          <StatusBadge status={s.status} />
-                          {s.blockers.length > 0 && <Badge tone="warn">{tx(P.blocked)}</Badge>}
+                    <Link className={s.stats ? 'fh-card fh-card--stack' : 'fh-card'} to={payslipPath(s.payee.kind, s.payee.id, month, dept)} aria-label={`${tx(P.open)}: ${s.payee.name}`}>
+                      <span className="fh-card__top">
+                        <span className="fh-card__main">
+                          <span className="fh-card__name">{s.payee.name}</span>
+                          <span className="fh-card__meta">
+                            <StatusBadge status={s.status} />
+                            {s.blockers.length > 0 && <Badge tone="warn">{tx(P.blocked)}</Badge>}
+                          </span>
+                        </span>
+                        <span className="fh-card__net" aria-label={tx(P.net)}>
+                          {s.blockers.includes('no_base') ? '—' : <Money amountMinor={s.netMinor} currency={s.currency} />}
                         </span>
                       </span>
-                      <span className="fh-card__net" aria-label={tx(P.net)}>
-                        {s.blockers.includes('no_base') ? '—' : <Money amountMinor={s.netMinor} currency={s.currency} />}
-                      </span>
+                      {s.stats && <TeacherStats stats={s.stats} currency={s.currency} />}
                     </Link>
                   </li>
                 ))}
@@ -237,7 +303,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
         </nav>
       )}
       {rates && <RatesDialog onClose={() => setRates(false)} />}
-      {depts.includes('teaching') && (
+      {depts.includes('teaching') && (access.isOwner || access.canSubmit === true) && (
         <nav className="fh-links" aria-label={tx(H.teacherTerms)}>
           <Link className="btn" to={TEACHER_PAY_PATH}>{tx(H.teacherTerms)}</Link>
           <Link className="btn" to={PAYROLL_SETTINGS_PATH}>{tx(H.deductionSettings)}</Link>

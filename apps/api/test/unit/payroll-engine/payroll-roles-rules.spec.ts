@@ -2,6 +2,7 @@ import {
   canApprove, canApproveDepartment, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, deptsFor, inputsOpen, slipStatus,
   type EngineViewer,
 } from '../../../src/payroll-engine/payroll-rules';
+import { legacyBundle } from '../../../src/platform/permissions/legacy-bundles';
 import { inTeachersDepartment, isDepartmentManager, tabsFor, type TabViewer } from '../../../src/payroll-tabs/payroll-tabs-rules';
 
 /**
@@ -122,5 +123,14 @@ describe('submit, withdraw, approve', () => {
     expect(slipStatus(null, true)).toBe('submitted');
     expect(slipStatus('approved', true)).toBe('approved');
     expect(slipStatus('paid', false)).toBe('paid');
+  });
+});
+
+describe('the route layer in front of the payroll routes admits every person the rules admit', () => {
+  it('a Teachers supervisor (admin / coverage member) has chat.use but not org.view: the payroll routes ask chat.use', () => {
+    const member = legacyBundle('supervisor', { kind: 'teachers', position: 'member' } as never);
+    expect(member.has('chat.use')).toBe(true);
+    expect(member.has('org.view')).toBe(false);
+    for (const kind of ['operations', 'sales', 'teachers'] as const) expect(legacyBundle('manager', { kind, position: 'manager' } as never).has('chat.use')).toBe(true);
   });
 });

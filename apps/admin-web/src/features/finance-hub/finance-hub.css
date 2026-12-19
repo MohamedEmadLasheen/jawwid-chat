@@ -64,3 +64,20 @@
 
 /* The KPI / grant lines, set apart from the rows (the payslip image draws the same two lines). */
 .fh-highlight { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 10px var(--space-4); border-inline-start: 4px solid #e0a800; border-radius: var(--radius-md, 8px); background: #fff4cc; color: #5c4300; font-weight: 700; }
+
+/* PD-86: the lesson stats beside a teacher's pay (two columns on a phone) and the hand-over to the owner. */
+.fh-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px var(--space-3); margin: var(--space-2) 0 0; padding: 0; font-size: var(--fs-sm); }
+.fh-stats__row { display: flex; justify-content: space-between; gap: var(--space-2); min-inline-size: 0; padding-block: 2px; border-block-end: 1px dashed var(--line-2, #e5e5e5); }
+.fh-stats dt { color: var(--ink-muted); overflow-wrap: anywhere; }
+.fh-stats dd { margin: 0; font-weight: 700; flex: none; }
+.fh-card--stack { flex-direction: column; align-items: stretch; }
+.fh-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-inline-size: 0; }
+.fh-sub { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); min-inline-size: 0; }
+.fh-sub__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.fh-sub__name { font-weight: 700; overflow-wrap: anywhere; }
+.fh-sub .btn { min-block-size: 44px; }
+.fh-sub__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fh-sub__actions .btn { flex: 1 1 160px; }
+@media (min-width: 768px) {
+  .fh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
