@@ -62,6 +62,10 @@ export class PayrollTabsService {
       select coalesce((value ->> 'enabled') is distinct from 'false', true) as on from chat.config where key = 'feature.payroll_tabs'`;
     if (!cfg?.on) return null;
     const owner = actor.staffRole === 'super_admin';
+    // PD-86: payroll exists only inside an organization with an active owner (a super_admin) who can approve it.
+    const [own] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
+      select exists (select 1 from chat.staff where organization_id = ${actor.organizationId}::uuid and role = 'super_admin' and is_active and left_at is null) as ok`;
+    if (!own?.ok) return null;
     const managed = owner
       ? []
       : await this.prisma.$queryRaw<ManagedDepartment[]>`

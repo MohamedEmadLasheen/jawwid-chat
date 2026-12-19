@@ -304,3 +304,31 @@ describe('E. existing accounts', () => {
     expect((await engine.access(late)).departments.map((d) => d.dept)).toEqual(['teaching']);
   });
 });
+
+describe('F. an organization without an active owner has no payroll', () => {
+  it('a manager of a teachers department and an operations manager there get nothing; the owner\'s organization is unchanged', async () => {
+    const org2 = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.organization (id, slug, display_name) values ($1::uuid, $2, 'org_no_owner')`, org2, `no-owner-${org2.slice(0, 8)}`);
+    try {
+      const mk = async (role: string, name: string, kind: string | null) => {
+        const id = randomUUID();
+        await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role, is_active) values ($1::uuid, $2::uuid, $3, $4, true)`, id, org2, name, role);
+        if (kind) await prisma.$executeRawUnsafe(`insert into chat.department (id, organization_id, kind, display_name, manager_id) values (gen_random_uuid(), $1::uuid, $2, $2, $3::uuid)`, org2, kind, id);
+        return id;
+      };
+      const tMgr = await mk('manager', 'no_owner_teachers_mgr', 'teachers');
+      const oMgr = await mk('manager', 'no_owner_ops_mgr', 'operations');
+      for (const who of [tMgr, oMgr]) {
+        expect((await engine.access(who)).enabled).toBe(false);
+        expect(await codeOf(engine.list(who, 'operations', MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+        expect(await codeOf(engine.list(who, 'teaching', MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+      }
+      expect((await engine.access(teachersMember)).enabled).toBe(true);
+      expect((await engine.access(opsMgr)).enabled).toBe(true);
+    } finally {
+      await prisma.$executeRawUnsafe(`delete from chat.department where organization_id = $1::uuid`, org2);
+      await prisma.$executeRawUnsafe(`delete from chat.staff where organization_id = $1::uuid`, org2);
+      await prisma.$executeRawUnsafe(`delete from chat.organization where id = $1::uuid`, org2);
+    }
+  });
+});
