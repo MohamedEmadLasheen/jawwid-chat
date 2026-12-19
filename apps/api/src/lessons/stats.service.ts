@@ -108,6 +108,8 @@ export class StatsService {
     return {
       month: period.month,
       zone: period.zone,
+      // The academy's trial lessons of the month: every teacher in the caller's scope, each trial counted once (subscribed vs not).
+      trialsTotal: trialBlock(sumTrials(teachers.flatMap((t) => (trialsOf.get(t.id) ? [trialsOf.get(t.id) as TrialRow] : [])))),
       teachers: teachers.map((t) => {
         const mine = (byTeacher.get(t.id) ?? []).filter((r) => r.kind !== 'trial');
         const total = (c: string) => sum(mine.filter((r) => r.category === c));
@@ -589,6 +591,15 @@ interface TrialRow {
   awaiting: number;
   upcoming: number;
   cancelled: number;
+}
+
+/** The sum of several teachers' trial rows (the academy's total); `teacher_id` of the result is meaningless. */
+function sumTrials(rows: TrialRow[]): TrialRow {
+  const total: TrialRow = { teacher_id: '', total: 0, conducted: 0, subscribed: 0, not_subscribed: 0, no_show: 0, awaiting: 0, upcoming: 0, cancelled: 0 };
+  for (const r of rows) {
+    for (const k of ['total', 'conducted', 'subscribed', 'not_subscribed', 'no_show', 'awaiting', 'upcoming', 'cancelled'] as const) total[k] += r[k];
+  }
+  return total;
 }
 
 /**

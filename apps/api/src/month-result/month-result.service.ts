@@ -85,13 +85,19 @@ export class MonthResultService {
       select d.key as dept_key, s.amount_usd_minor as usd
         from chat.month_salary s join chat.fin_department d on d.id = s.department_id
        where s.organization_id = ${w.orgId}::uuid and s.month = ${first}::date`;
-    // Payroll tabs: the approved salaries of the month, per finance department (Marketing is a line of its own). Where a department has
+    // Payroll tabs and the payroll engine (PD-82): the approved salaries and payslips of the month, per finance department (Marketing is a line of its own). Where a department has
     // any, their sum IS its salaries figure and replaces the hand-typed total (never added to it, so nothing is counted twice).
     const approved = await this.prisma.$queryRaw<{ dept_key: string; usd: bigint }[]>`
-      select e.tab as dept_key, sum(e.amount_usd_minor)::bigint as usd
-        from chat.salary_entry e
-       where e.organization_id = ${w.orgId}::uuid and e.month = ${first}::date and e.status = 'approved'
-       group by 1`;
+      select x.dept_key, sum(x.usd)::bigint as usd from (
+        select e.tab as dept_key, e.amount_usd_minor as usd
+          from chat.salary_entry e
+         where e.organization_id = ${w.orgId}::uuid and e.month = ${first}::date and e.status = 'approved'
+        union all
+        -- PD-82: the approved (and paid) payslips of the payroll engine, per department (teaching, sales, operations, supervision, marketing).
+        select s.dept as dept_key, s.net_usd_minor as usd
+          from chat.payroll_slip s
+         where s.organization_id = ${w.orgId}::uuid and s.month = ${first}::date
+      ) x group by 1`;
     const salaries = depts.flatMap((d) => {
       const a = approved.find((x) => x.dept_key === d.key);
       const t = typed.find((x) => x.dept_key === d.key);

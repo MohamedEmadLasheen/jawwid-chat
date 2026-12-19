@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-732 routes.
+749 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -535,6 +535,23 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/payments/:id/reconcile` | billing.verify | `billing/transactions.controller.ts#TransactionsController.reconcilePayment` |
 | POST | `/api/v1/payments/:id/refunds` | billing.verify | `billing/payments.controller.ts#PaymentsController.refund` |
 | POST | `/api/v1/payments/:id/void` | billing.record | `billing/payments.controller.ts#PaymentsController.voidPayment` |
+| GET | `/api/v1/payroll-engine/access` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.access` |
+| GET | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listAdvances` |
+| POST | `/api/v1/payroll-engine/advances` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addAdvance` |
+| DELETE | `/api/v1/payroll-engine/advances/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeAdvance` |
+| GET | `/api/v1/payroll-engine/departments/:dept` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.list` |
+| DELETE | `/api/v1/payroll-engine/lines/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeLine` |
+| GET | `/api/v1/payroll-engine/name-requests` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listNameRequests` |
+| PUT | `/api/v1/payroll-engine/name-requests` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setNameRequest` |
+| PUT | `/api/v1/payroll-engine/payees` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setPayee` |
+| GET | `/api/v1/payroll-engine/settings` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.settings` |
+| PUT | `/api/v1/payroll-engine/settings` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setSettings` |
+| GET | `/api/v1/payroll-engine/slips/:kind/:id` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.slip` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/approve` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.approve` |
+| PUT | `/api/v1/payroll-engine/slips/:kind/:id/kpi` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setKpi` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/lines` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addLine` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/paid` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.markPaid` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | org.view | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |
 | GET | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.list` |
 | POST | `/api/v1/payroll-tabs/:tab/salaries` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.create` |
 | GET | `/api/v1/payroll-tabs/access` | org.view | `payroll-tabs/payroll-tabs.controller.ts#PayrollTabsController.access` |
