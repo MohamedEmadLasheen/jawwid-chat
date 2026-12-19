@@ -409,6 +409,45 @@ describe('D. families, children and parents', () => {
   });
 });
 
+describe('D2. PD-83: a backup supervisor does the main supervisor\'s job, with no cover and no activation', () => {
+  it('she sees the Parents page, enters a family for the supervisor she stands in for, adds a child to that supervisor\'s family, and reads the same lists', async () => {
+    const link = await as(ops, 'POST', '/org/backups', { primaryId: opsSup.staffId, backupId: opsBackup.staffId, reason: 'people e2e parity' });
+    expect(link.status).toBe(201);
+    try {
+      // The pages: the same server answers as for the main supervisor.
+      for (const path of ['/instalments/access', '/lessons/access', '/family-intake/options']) {
+        const main = await as(opsSup, 'GET', path);
+        const sub = await as(opsBackup, 'GET', path);
+        expect({ path, status: sub.status }).toEqual({ path, status: 200 });
+        if (path === '/instalments/access') expect(sub.json).toEqual(main.json);
+        if (path === '/lessons/access') expect({ operations: sub.json.operations, teacherFiles: sub.json.teacherFiles, supervisionPage: sub.json.supervisionPage }).toEqual({ operations: main.json.operations, teacherFiles: main.json.teacherFiles, supervisionPage: main.json.supervisionPage });
+      }
+      const options = await as(opsBackup, 'GET', '/family-intake/options');
+      expect({ standing: options.json.standing, noTeam: options.json.noTeam, onBehalfOf: (options.json.onBehalfOf as Array<{ id: string }>).map((x) => x.id) })
+        .toEqual({ standing: 'operations_supervisor', noTeam: false, onBehalfOf: [opsSup.staffId] });
+      // The Parents page (parents.view) is a permission key, identical for her; the unit parity spec asserts the bundle.
+
+      // Entering a family: it belongs to the main supervisor, as if she had entered it herself.
+      const r = await as(opsBackup, 'POST', '/family-intake', {
+        intakeId: randomUUID(), parent: { name: 'QA Parent Backup', email: email('parent-backup') }, children: [{ name: 'QA Child Backup' }],
+      });
+      expect({ status: r.status, code: r.code }).toEqual({ status: 201, code: undefined });
+      expect(r.json.supervision).toBe('placed');
+      expect((await g.prisma.family.findUniqueOrThrow({ where: { id: r.json.familyId } })).ownerId).toBe(opsSup.staffId);
+      expect((await g.prisma.learnerSupervision.findFirstOrThrow({ where: { learnerId: r.json.learnerIds[0] } })).supervisorId).toBe(opsSup.staffId);
+      const seenByMain = await as(opsSup, 'GET', '/family-intake/entered');
+      expect((seenByMain.json.families as any[]).some((f) => f.familyId === r.json.familyId)).toBe(true);
+
+      // Adding a child (a renewal's sibling) to a family of the main supervisor.
+      const add = await as(opsBackup, 'POST', `/family-intake/families/${family.familyId}/children`, { intakeId: randomUUID(), children: [{ name: 'QA Child Six' }] });
+      expect({ status: add.status, code: add.code }).toEqual({ status: 201, code: undefined });
+      expect(add.json.supervision).toBe('placed');
+    } finally {
+      expect((await as(ops, 'POST', `/org/backups/${link.json.id}/end`, { reason: 'people e2e parity done' })).status).toBe(201);
+    }
+  });
+});
+
 describe('E. the first real action of each remaining role', () => {
   it('the Operations manager moves a child to another Operations supervisor', async () => {
     const other = await addStaff(ops, { tier: 'admin', departmentId: dept.operations }, 'ops-supervisor-2');

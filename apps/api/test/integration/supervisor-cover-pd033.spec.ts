@@ -184,7 +184,8 @@ describe('2. the window: a cover is the link activation PD-8 already reads', () 
     const load = caseload(p.id);
     expect(load.groups.length + load.directs.length).toBeGreaterThan(0);
     const before = new Date();
-    expect(await principals(b.id, before)).not.toContain(p.id);
+    // PD-83: the link stands -- she is a principal of the caseload with no cover at all.
+    expect(await principals(b.id, before)).toContain(p.id);
 
     const c = await covers.start(p.id, { supervisorId: p.id, until: inHours(5) });
     const during = new Date(Date.now() + HOUR);
@@ -193,26 +194,26 @@ describe('2. the window: a cover is the link activation PD-8 already reads', () 
     expect(await principals(b.id, during)).toContain(p.id);
     for (const id of [...load.groups, ...load.directs]) {
       expect({ id, during: await access(b.id, id, during), after: await access(b.id, id, after) })
-        .toEqual({ id, during: 'backup', after: null });
+        .toEqual({ id, during: 'backup', after: 'backup' }); // standing: the window changes who is rung, not who may act
     }
     for (const f of load.families) {
       expect({ f, during: await reaches(b.id, f, during), after: await reaches(b.id, f, after) })
-        .toEqual({ f, during: 'backup', after: null });
+        .toEqual({ f, during: 'backup', after: 'backup' });
     }
-    expect(await principals(b.id, after)).not.toContain(p.id);
+    expect(await principals(b.id, after)).toContain(p.id);
     // The list is the same rule.
     const listed = new Set((await g.conversations.listForActor(b.id)).map((x) => x.id));
     for (const id of [...load.groups, ...load.directs]) expect(listed.has(id)).toBe(true);
   });
 
-  it('an early end shuts the backup out at once', async () => {
+  it('an early end of the cover does not shut the backup out (PD-83: the link stands)', async () => {
     const p = m.supervisors[0]!;
     const b = backupOf(p.id);
     const c = await covers.start(p.id, { supervisorId: p.id, until: inHours(5) });
     await covers.end(p.id, c.id);
     const now = new Date();
-    expect(await principals(b.id, now)).not.toContain(p.id);
-    for (const id of caseload(p.id).groups) expect(await access(b.id, id, now)).toBeNull();
+    expect(await principals(b.id, now)).toContain(p.id);
+    for (const id of caseload(p.id).groups) expect(await access(b.id, id, now)).toBe('backup');
   });
 
   it('the away supervisor keeps their own access (read and reply) throughout', async () => {
@@ -223,12 +224,12 @@ describe('2. the window: a cover is the link activation PD-8 already reads', () 
     for (const id of caseload(p.id).directs) expect(await access(p.id, id, now)).toBe('member');
   });
 
-  it('a future-dated cover grants nothing until it begins', async () => {
+  it('a future-dated cover is only a schedule: access is standing (PD-83)', async () => {
     const p = m.supervisors[0]!;
     const b = backupOf(p.id);
     const c = await covers.start(p.id, { supervisorId: p.id, from: inHours(24), until: inHours(48) });
     expect(c.status).toBe('scheduled');
-    expect(await principals(b.id, new Date())).not.toContain(p.id);
+    expect(await principals(b.id, new Date())).toContain(p.id);
     expect(await principals(b.id, new Date(Date.now() + 30 * HOUR))).toContain(p.id);
     // Nothing announced yet.
     for (const id of caseload(p.id).groups) expect(await lines(id, 'cover.started')).toBe(0);
@@ -247,10 +248,10 @@ describe('2. the window: a cover is the link activation PD-8 already reads', () 
     expect(new Date(c.startsAt).getTime()).toBe(from.getTime());
     expect(new Date(c.endsAt).getTime()).toBe(until.getTime());
     const at = (t: number) => principals(b.id, new Date(t));
-    expect(await at(from.getTime() - 1)).not.toContain(p.id);
+    expect(await at(from.getTime() - 1)).toContain(p.id); // PD-83: standing; the window is the routing of alerts
     expect(await at(from.getTime())).toContain(p.id);
     expect(await at(until.getTime() - 1)).toContain(p.id);
-    expect(await at(until.getTime())).not.toContain(p.id);
+    expect(await at(until.getTime())).toContain(p.id);
   });
 });
 
@@ -469,7 +470,7 @@ describe('8. Instalments: "mine" includes the covered supervisor\'s rows during 
     expect(await mine(p.id)).toContain(inst.id); // still theirs
     await covers.end(p.id, c.id);
     const after = await billing.list(b.id, { responsible: 'me' }).then((r) => r.items.map((i) => i.id)).catch((e: CommError) => e.code);
-    expect(Array.isArray(after) ? after.includes(inst.id) : false).toBe(false);
+    expect(Array.isArray(after) ? after.includes(inst.id) : false).toBe(true); // PD-83: the standing link keeps it
     // An instalment is never deleted (the database refuses); void the probe.
     await g.prisma.familyInstalment.update({ where: { id: inst.id }, data: { voidedAt: new Date(), voidedBy: m.operationsManager.id, voidReason: 'PD-33 probe' } });
   });
@@ -527,7 +528,7 @@ describe('10. review fixes (#130)', () => {
     const from = inHours(24);
     const c = await covers.start(p.id, { supervisorId: p.id, from, until: inHours(48) });
     expect((await linkOf(p.id, b.id)).activatedAt?.toISOString()).toBe(new Date(from).toISOString());
-    expect(await principals(b.id, new Date())).not.toContain(p.id); // no gap access
+    expect(await principals(b.id, new Date())).toContain(p.id); // PD-83: standing, no gap
     await covers.end(p.id, c.id);
 
     const link = await linkOf(p.id, b.id);

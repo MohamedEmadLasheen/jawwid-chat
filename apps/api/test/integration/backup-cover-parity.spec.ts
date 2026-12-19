@@ -138,7 +138,7 @@ beforeAll(async () => {
   family = m.families.find((f) => f.children.some((c) => c.supervisorId === primary.id) && f.groups.some((x) => x.supervisorId === primary.id))!;
   child = family.children.find((c) => c.supervisorId === primary.id)!;
   teacher = m.teachers.find((t) => t.id === child.teacherId)!;
-  colleague = m.supervisors.find((s) => s.id !== primary.id && m.families.some((f) => f.children.some((c) => c.supervisorId === s.id)))!;
+  colleague = m.supervisors.find((s) => s.id !== primary.id && !backup.covers.includes(s.id) && m.families.some((f) => f.children.some((c) => c.supervisorId === s.id)))!;
   colleagueChild = m.families.flatMap((f) => f.children).find((c) => c.supervisorId === colleague.id)!;
 });
 
@@ -182,11 +182,10 @@ describe('a colleague backup, for the primary\'s cards', () => {
     await legacyRequest(teacherLesson, 'teacher');
   });
 
-  it('BEFORE the backup she has no cards and cannot read or decide the primary\'s requests', async () => {
-    expect(await cards(backup.subject, groupId)).toEqual([]);
-    const rq = await g.prisma.apologyRequest.findFirstOrThrow({ where: { lessonId: parentLesson, status: 'pending' } });
-    expect(refused((await http(backup.subject, 'POST', `/apology-requests/${rq.id}/decide`, { decision: 'approved' })).status)).toBe(true);
-    expect(refused((await http(backup.subject, 'GET', `/lessons/${parentLesson}`)).status)).toBe(true);
+  it('PD-83: BEFORE any cover her standing link already gives her the primary\'s cards and reads', async () => {
+    const mine0 = await cards(primary.subject, groupId);
+    expect(await cards(backup.subject, groupId)).toEqual(mine0);
+    expect(refused((await http(backup.subject, 'GET', `/lessons/${parentLesson}`)).status)).toBe(false);
   });
 
   it('DURING it she gets exactly the cards the primary gets, the apology and teacher-apology and make-up cards among them', async () => {
@@ -240,14 +239,14 @@ describe('a colleague backup, for the primary\'s cards', () => {
     expect(parentView).not.toMatch(/"attribution"|"viaCover"|"underMyName"|"mine"/);
   });
 
-  it('AFTER it ends she has no cards and decides nothing', async () => {
+  it('AFTER the cover ends her standing link still gives her the cards (PD-83); she decides what the primary may', async () => {
     expect(ok((await http(primary.subject, 'POST', `/org/covers/${coverId}/end`)).status)).toBe(true);
-    expect(await cards(backup.subject, groupId)).toEqual([]);
+    expect(await cards(backup.subject, groupId)).toEqual(await cards(primary.subject, groupId));
     const lesson = await lessonFor(child.id, future(16));
     const rqId = await legacyRequest(lesson, 'student');
     expect(refused((await http(family.parent.subject, 'POST', `/lessons/${lesson}/apology`, { reasonCategory: 'travel' })).status)).toBe(true);
     const rq = { id: rqId };
-    expect(refused((await http(backup.subject, 'POST', `/apology-requests/${rq.id}/decide`, { decision: 'approved' })).status)).toBe(true);
+    expect([403, 404]).not.toContain((await http(backup.subject, 'POST', `/apology-requests/${rq.id}/decide`, { decision: 'approved' })).status); // PD-83: she may decide
     expect(await cards(primary.subject, groupId)).not.toEqual([]);
   });
 });

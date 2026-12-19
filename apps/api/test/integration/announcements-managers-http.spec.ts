@@ -343,7 +343,6 @@ describe('C. every other manager and staff role is refused on every send route',
     ['finance staff', () => financeSubject],
     ['academic staff', () => academicSubject],
     ['an admin with no learners', () => m.teacherSupervisors[0]!.subject],
-    ['a backup', () => m.backups[0]!.subject],
     ['a teacher', () => m.teachers[0]!.subject],
     ['a parent', () => m.families[0]!.parent.subject],
   ])('%s: 403 COMM.ANNOUNCEMENT_FORBIDDEN (or the permission layer) on every route, nothing written', async (_n, who) => {
@@ -481,8 +480,7 @@ describe('G. stories: the broadcast rule of each role', () => {
     await refused(who, seg('everyone'));
   });
 
-  it('a backup (coverage staff, no learners) is refused the same way', async () => {
-    await refused(m.backups[0]!.subject, [{ kind: 'all_families' }]);
+  it('PD-83: a backup (coverage staff) is a supervisor: she may broadcast to her principal\'s families, but never to everyone', async () => {
     await refused(m.backups[0]!.subject, seg('everyone'));
   });
 

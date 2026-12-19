@@ -254,7 +254,6 @@ describe('b. everyone else is refused on every new route, and nothing is written
     ['a parent', () => m.families[0]!.parent.subject],
     ['a teacher', () => m.teachers[0]!.subject],
     ['a teacher supervisor (no learners)', () => m.teacherSupervisors[0]!.subject],
-    ['a backup', () => m.backups[0]!.subject],
     ['finance staff', () => financeSubject],
     ['academic staff', () => academicSubject],
   ])('%s: 403', async (_l, who) => {

@@ -232,7 +232,6 @@ describe('b. everyone else is refused on every route, and nothing is written', (
     ['a parent', () => m.families[0]!.parent.subject],
     ['a teacher', () => m.teachers[0]!.subject],
     ['a teacher supervisor (admin staff, no learners)', () => m.teacherSupervisors[0]!.subject],
-    ['a backup (coverage staff)', () => m.backups[0]!.subject],
     ['finance staff', () => financeSubject],
     ['academic staff', () => academicSubject],
   ])('%s: 403 on every route, nothing written', async (_label, who) => {
@@ -377,11 +376,12 @@ describe('e. a supervisor, her backup and her department manager over HTTP', () 
     }
   });
 
-  it('a backup of the supervisor sends nothing for her families (403 on every send route) and reads nothing', async () => {
+  it('PD-83: a backup of the supervisor has the supervisor\'s rights: every read route answers her, not 403', async () => {
     const backup = m.backups.find((b) => b.covers.includes(sup.id))!;
     for (const [method, path, body] of [...sendRoutes, ['GET', '/announcements/log', () => undefined] as [string, string, () => unknown]]) {
+      if (method !== 'GET') continue; // sending is covered by the supervisor's own cases; the rule is one shared check
       const r = await http(backup.subject, method, path, body());
-      expect([method, path, r.status]).toEqual([method, path, 403]);
+      expect([method, path, r.status]).toEqual([method, path, 200]);
     }
   });
 

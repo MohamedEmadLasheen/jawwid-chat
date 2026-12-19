@@ -94,7 +94,7 @@ export function MyCoverBanner() {
           </span>
         </div>
       ))}
-      {canHandOver && !away && handovers && handovers.handedOver.length === 0 && staff.role === 'admin' && (
+      {canHandOver && !away && handovers && handovers.handedOver.length === 0 && (staff.role === 'admin' || staff.role === 'coverage') && (
         <div className="cover-banner cover-banner--quiet">
           <button type="button" className="btn btn--sm" onClick={() => setHandingBook(true)}>
             {tx(H.actionSelf)}

@@ -30,8 +30,8 @@ export const LESSON_LINK_KEY = 'lesson_link';
 export const ALLOWLIST_KEY = 'contact_shield_allowlist';
 export const SHIELD_TASK_SOURCE = 'contact_shield_hold';
 
-/** Who may decide a held message: management. Not coverage, finance, technical or academic staff. */
-const MANAGEMENT_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER, StaffRole.ADMIN]);
+/** Who may decide a held message: management and supervisors, the backup supervisor included (PD-83). Not finance, technical or academic staff. */
+const MANAGEMENT_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER, StaffRole.ADMIN, StaffRole.COVERAGE]);
 /** The chats in which a lesson link is pinned. */
 const LESSON_CHAT_TYPES: ReadonlySet<string> = new Set([ConversationType.FAMILY_GROUP, ConversationType.STUDENT_GROUP, ConversationType.CLASS_GROUP]);
 

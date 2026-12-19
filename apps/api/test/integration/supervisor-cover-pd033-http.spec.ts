@@ -230,6 +230,7 @@ describe('3. what the parent and the backup see (the parent sees no cover at all
     const afterMsgs = await http(fam.parent.subject, 'GET', `/conversations/${group}/messages`);
     expect(JSON.stringify(afterMsgs.json)).not.toMatch(/cover\.(started|extended|ended)/);
     const backupAfter = await http(backup().subject, 'GET', '/conversations');
-    expect(backupAfter.json.conversations.some((x: { id: string }) => x.id === group)).toBe(false);
+    expect(backupAfter.json.conversations.some((x: { id: string }) => x.id === group)).toBe(true); // PD-83: the standing link keeps her access; only the cover line is gone
+    expect(backupAfter.json.conversations.find((x: { id: string }) => x.id === group).cover ?? null).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { caseloadPrincipalIds } from '../platform/standing-backup';
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, type FamilyInstalment } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -247,13 +248,9 @@ export class BillingService {
       if (!r.responsibleSupervisor && r.status !== 'paid') counts.unassigned += 1;
       if (r.beforeGoLive) counts.beforeGoLive += 1;
     }
-    // PD-33: "mine" is also the rows of every supervisor I cover for right now.
+    // PD-33/PD-83: "mine" is also the rows of every supervisor I stand in for (a backup does the main supervisor's job).
     const mine = new Set([actor.actorId]);
-    if (responsible === 'me') {
-      const covered = await this.prisma.$queryRaw<Array<{ primary_id: string }>>`
-        SELECT primary_id::text AS primary_id FROM chat.live_covers(now()) WHERE backup_id = ${actor.actorId}::uuid`;
-      for (const c of covered) mine.add(c.primary_id);
-    }
+    if (responsible === 'me') for (const id of await caseloadPrincipalIds(this.prisma, actor.actorId)) mine.add(id);
     const items = rows
       .filter((r) => !beforeGoLive || r.beforeGoLive)
       .filter((r) =>

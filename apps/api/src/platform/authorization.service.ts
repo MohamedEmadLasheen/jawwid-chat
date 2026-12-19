@@ -27,6 +27,7 @@ import {
   OnBehalfMode,
   StaffRole,
   Visibility,
+  isSupervisorRole,
 } from '../communication/contracts/vocab';
 
 /**
@@ -1703,7 +1704,7 @@ export class AuthorizationService {
       return deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
     }
     const role = actor.staffRole;
-    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || role === StaffRole.ADMIN
+    return role === StaffRole.SUPER_ADMIN || role === StaffRole.MANAGER || isSupervisorRole(role)
       ? allow()
       : deny(CommErrorCode.ASSIST_NOT_PERMITTED, 'only management and supervisors may speak in a supervisor\'s name');
   }
@@ -1726,7 +1727,7 @@ export class AuthorizationService {
       (a) =>
         a.staffRole === StaffRole.SUPER_ADMIN ||
         (a.staffRole === StaffRole.MANAGER && target.actsForPrimary === 'manager') ||
-        (a.staffRole === StaffRole.ADMIN && target.actsForPrimary === 'self') ||
+        (isSupervisorRole(a.staffRole) && target.actsForPrimary === 'self') ||
         (action === 'end' && target.isCoveringBackup),
       action === 'end' ? 'end this cover' : 'hand this supervisor over to a backup',
     );

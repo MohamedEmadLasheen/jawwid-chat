@@ -120,7 +120,8 @@ export function IntakeDialog({
   const error = mode.kind === 'add' ? add.error : enter.error
 
   const isNew = mode.kind === 'new'
-  const needsOnBehalf = isNew && options.onBehalfOf.length > 0 && options.standing !== 'operations_supervisor' && options.standing !== 'sales_member'
+  // PD-83: a backup supervisor (standing 'operations_supervisor' with supervisors to stand in for) names the one the family belongs to when she has several.
+  const needsOnBehalf = isNew && options.onBehalfOf.length > (options.standing === 'operations_supervisor' ? 1 : 0) && options.standing !== 'sales_member'
   const over = children.some((c) => {
     const p = packageNumbers(c)
     return p !== null && p.completed > p.total

@@ -84,7 +84,10 @@ const allConversations = (): Conv[] => [
   ...opsTeacherDirects.map((d) => ({ id: d.conversationId, kind: 'teacher-direct' as const, supervisorId: d.supervisorId })),
 ];
 
-/** Activeness is read back from the rows each lifecycle test leaves behind. */
+/**
+ * PD-83: a backup stands in for every supervisor she has a live link to, activated or not (the activation window is the
+ * cover's event record and no longer gates access). Kept in step with the links each lifecycle test leaves behind.
+ */
 let activeBackups: Array<{ primaryId: string; backupId: string }> = [];
 
 function expectedForStaff(staffId: string): Set<string> {
@@ -217,7 +220,7 @@ beforeAll(async () => {
     password: PASSWORD,
     passwordHash: await hashPassword(PASSWORD),
   });
-  activeBackups = m.backupLinks.filter((l) => l.active).map((l) => ({ primaryId: l.primaryId, backupId: l.backupId }));
+  activeBackups = m.backupLinks.map((l) => ({ primaryId: l.primaryId, backupId: l.backupId }));
   // A group now opens the supervisor's private chat with each of its teachers as soon as the teacher is in it (owner,
   // 2026-12-05): those chats are real conversations the oracle must know, exactly like the seed's own teacher chats.
   {
@@ -413,11 +416,14 @@ describe('2. visibility -- every actor against every conversation', () => {
     for (const d of c.directs) expect(seen.has(d.conversationId)).toBe(false);
   });
 
-  it('the dormant backup sees nothing; the active backup sees exactly the covered primary\'s, not the other primary\'s', async () => {
-    expect((await listed(m.backups[0].id)).size).toBe(0);
+  it('PD-83: a backup sees exactly what the supervisors she stands in for see, activated or not -- and nothing of any other supervisor\'s', async () => {
+    const amira = await listed(m.backups[0].id);
+    expect(amira).toEqual(new Set([...expectedForStaff(sup(NOURA).id), ...expectedForStaff(sup(SALMA).id)]));
+    expect(amira.size).toBeGreaterThan(0);
+    for (const id of [...expectedForStaff(sup(MONA).id), ...expectedForStaff(sup(REEM).id)]) expect(amira.has(id)).toBe(false);
     const dalia = await listed(m.backups[1].id);
-    expect(dalia).toEqual(expectedForStaff(sup(MONA).id));
-    for (const id of expectedForStaff(sup(REEM).id)) expect(dalia.has(id)).toBe(false);
+    expect(dalia).toEqual(new Set([...expectedForStaff(sup(MONA).id), ...expectedForStaff(sup(REEM).id)]));
+    for (const id of [...expectedForStaff(sup(NOURA).id), ...expectedForStaff(sup(SALMA).id)]) expect(dalia.has(id)).toBe(false);
   });
 
   it('managers read their own department only: Sales nothing, Teachers only teacher channels, Operations no teacher-supervisor channel', async () => {
@@ -550,7 +556,7 @@ describe('3. negative security -- ids manipulated over the real routes', () => {
 });
 
 // ===========================================================================
-describe('4a. backup supervisors over HTTP: dormant until activated, and only by the right people', () => {
+describe('4a. backup supervisors over HTTP: standing access with no activation, a cover is only the event, and only the right people configure it', () => {
   const amiraLinkToNoura = () => m.backupLinks.find((l) => l.backupId === m.backups[0].id && l.primaryId === sup(NOURA).id)!;
   const nourasGroup = () => m.families.flatMap((f) => f.groups).find((gr) => gr.supervisorId === sup(NOURA).id)!.conversationId;
 
@@ -565,47 +571,39 @@ describe('4a. backup supervisors over HTTP: dormant until activated, and only by
     expect(parent.status).toBe(403);
   });
 
-  it('activated: the backup reads and replies (as coverage); deactivated: refused again at once', async () => {
+  it('PD-83: the backup reads and replies (as coverage) with NO activation; activating or deactivating a cover changes nothing about her access', async () => {
     const amira = m.backups[0];
     const group = nourasGroup();
-    // Dormant link: she can read Noura's family group (standing access) but not write in it.
+    const reply = (body: string) => http(amira.subject, 'POST', `/conversations/${group}/messages`, { type: 'text', body, clientMessageId: randomUUID() });
+    // A link that was never activated: she lists both her supervisors' conversations, reads and replies.
+    expect((await g.prisma.supervisorBackup.findUniqueOrThrow({ where: { id: amiraLinkToNoura().id } })).activatedAt).toBeNull();
+    expect(await listed(amira.id)).toEqual(expectedForStaff(amira.id));
     expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(200);
-    expect((await http(amira.subject, 'POST', `/conversations/${group}/messages`, {
-      type: 'text', body: 'not covering yet', clientMessageId: randomUUID(),
-    })).status).toBe(403);
+    expect((await reply('standing, no cover')).status).toBe(201);
+    expect((await g.prisma.message.findFirstOrThrow({ where: { body: 'standing, no cover' } })).onBehalfMode).toBe('coverage');
 
+    // The cover event (activation) is recorded, and her access is exactly what it was.
     const on = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/activate`, {
       reason: 'Noura on leave',
       until: new Date(Date.now() + 86_400_000).toISOString(),
     });
     expect([on.status, on.json.status]).toEqual([201, 'active']);
-    activeBackups.push({ primaryId: sup(NOURA).id, backupId: amira.id });
     expect(await listed(amira.id)).toEqual(expectedForStaff(amira.id));
-    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(200);
-    const sent = await http(amira.subject, 'POST', `/conversations/${group}/messages`, {
-      type: 'text', body: 'covering for Noura today', clientMessageId: randomUUID(),
-    });
-    expect(sent.status).toBe(201);
-    expect((await g.prisma.message.findFirstOrThrow({ where: { body: 'covering for Noura today' } })).onBehalfMode).toBe('coverage');
-    // ...still not Salma's, whom Amira also backs up but is not covering.
-    for (const id of expectedForStaff(sup(SALMA).id)) expect((await listed(amira.id)).has(id)).toBe(false);
+    expect((await reply('covering for Noura today')).status).toBe(201);
+    // ...and never another supervisor's she is not linked to.
+    for (const id of expectedForStaff(sup(MONA).id)) expect((await listed(amira.id)).has(id)).toBe(false);
 
     const off = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/deactivate`, { reason: 'Noura back' });
     expect([off.status, off.json.status]).toEqual([201, 'deactivated']);
-    activeBackups = activeBackups.filter((l) => l.backupId !== amira.id);
-    expect((await http(amira.subject, 'GET', `/conversations/${group}/messages`)).status).toBe(200);
-    expect((await http(amira.subject, 'POST', `/conversations/${group}/messages`, {
-      type: 'text', body: 'cover is over', clientMessageId: randomUUID(),
-    })).status).toBe(403);
-    expect((await listed(amira.id)).size).toBe(0);
+    expect(await listed(amira.id)).toEqual(expectedForStaff(amira.id));
+    expect((await reply('still her backup')).status).toBe(201);
   });
 
-  it('an expired activation grants nothing, without anyone deactivating it', async () => {
+  it('an expired activation window changes nothing: the standing link still admits her', async () => {
     const link = amiraLinkToNoura().id;
-    await http(m.operationsManager.subject, 'POST', `/org/backups/${link}/activate`, { reason: 'short cover' });
+    await g.prisma.supervisorBackup.update({ where: { id: link }, data: { activatedAt: new Date(Date.now() - 2000), activeUntil: new Date(Date.now() - 1000), deactivatedAt: null } });
     expect((await listed(m.backups[0].id)).has(nourasGroup())).toBe(true);
-    await g.prisma.supervisorBackup.update({ where: { id: link }, data: { activatedAt: new Date(Date.now() - 2000), activeUntil: new Date(Date.now() - 1000) } });
-    expect((await listed(m.backups[0].id)).size).toBe(0);
+    expect(await listed(m.backups[0].id)).toEqual(expectedForStaff(m.backups[0].id));
     expect((await http(m.operationsManager.subject, 'GET', '/org/structure')).json.departments).toBeDefined();
   });
 
@@ -616,12 +614,20 @@ describe('4a. backup supervisors over HTTP: dormant until activated, and only by
     expect([created.status, created.code]).toEqual([409, CommErrorCode.ORG_STRUCTURE_INVALID]);
     const ended = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/end`, { reason: 'reorganised' });
     expect([ended.status, ended.json.status]).toEqual([201, 'ended']);
+    // Ending the link is what shuts her out of Noura's conversations, at once.
+    activeBackups = activeBackups.filter((l) => !(l.backupId === m.backups[0].id && l.primaryId === sup(NOURA).id));
+    expect((await listed(m.backups[0].id)).has(nourasGroup())).toBe(false);
+    expect(await listed(m.backups[0].id)).toEqual(expectedForStaff(m.backups[0].id));
     const again = await http(m.operationsManager.subject, 'POST', `/org/backups/${amiraLinkToNoura().id}/activate`, { reason: 'x' });
     expect([again.status, again.code]).toEqual([409, CommErrorCode.ORG_STRUCTURE_INVALID]);
     const fresh = await http(m.operationsManager.subject, 'POST', '/org/backups', {
       primaryId: sup(NOURA).id, backupId: m.backups[1].id, reason: 'Dalia now covers Noura too',
     });
     expect([fresh.status, fresh.json.status]).toEqual([201, 'dormant']);
+    // A link is standing from the moment it exists, whatever its activation status says.
+    activeBackups.push({ primaryId: sup(NOURA).id, backupId: m.backups[1].id });
+    expect((await listed(m.backups[1].id)).has(nourasGroup())).toBe(true);
+    expect(await listed(m.backups[1].id)).toEqual(expectedForStaff(m.backups[1].id));
   });
 
   it('the structure view is the super admin\'s whole organization and a manager\'s own department only', async () => {
@@ -746,7 +752,7 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
 
   it('a backup supervisor acts for her main supervisor\'s families with NO cover: create, add and remove members (owner decision 2026-12-17)', async () => {
     const amira = m.backups[0];
-    expect(m.backupLinks.find((l) => l.backupId === amira.id && l.primaryId === sup(SALMA).id)!.active).toBe(false);
+    expect(m.backupLinks.find((l) => l.backupId === amira.id && l.primaryId === sup(SALMA).id)!.active).toBe(false); // never activated: no cover needed
     expect(await g.prisma.supervisorCover.count({ where: { endedAt: null } })).toBe(0);
     const f = m.families.find((x) => x.children.some((c) => c.supervisorId === sup(SALMA).id))!;
     const child = f.children.find((c) => c.supervisorId === sup(SALMA).id)!;
@@ -768,8 +774,12 @@ describe('4c. supervisor-created groups over HTTP: no incorrect association is p
     expect((await member('remove')).status).toBe(201);
     expect(await live()).not.toContain(child.teacherId);
 
-    // Announcements and stories stay the main supervisor's: the backup's own scope is empty.
-    expect(await supervisedFamilyIds(g.prisma as never, amira.id)).toEqual([]);
+    // PD-83: announcements and stories are the main supervisor's job and so the backup's: her scope is the families of
+    // every supervisor she stands in for, and no one else's.
+    const links = await g.prisma.supervisorBackup.findMany({ where: { backupId: amira.id, endedAt: null } });
+    const expectedFamilies = [...new Set((await Promise.all(links.map((l) => supervisedFamilyIds(g.prisma as never, l.primaryId)))).flat())].sort();
+    expect((await supervisedFamilyIds(g.prisma as never, amira.id)).sort()).toEqual(expectedFamilies);
+    expect(expectedFamilies.length).toBeGreaterThan(0);
     expect((await supervisedFamilyIds(g.prisma as never, sup(SALMA).id)).length).toBeGreaterThan(0);
   });
 
