@@ -2,14 +2,14 @@
  * PUSH DETAILS (owner, 2026-12-17): a push says who and what, in Arabic.
  *
  * Pure text composition: no database, no clock. `PushDetailsService` reads what a text needs at SEND time and calls these.
- * The academy's name is always «جَوِّد». Times are written in the RECEIVER's zone, 12-hour, with Western digits
+ * The academy's name in a push is always «Jawwid» (owner, 2026-12-19), in Arabic pushes too. Times are written in the RECEIVER's zone, 12-hour, with Western digits
  * ("3:00 م"), the way the owner's examples read.
  *
  * What is deliberately NOT here: report, complaint, feedback and child-safety notices keep their fixed texts (PD-57, PD-52,
  * PD-32): they name no reporter, subject or words by design. A person who explicitly turned names OFF gets the generic
  * Arabic text of every type (see `recipientAllowsDetails`).
  */
-export const PUSH_BRAND = 'جَوِّد';
+export const PUSH_BRAND = 'Jawwid';
 
 export interface PushText {
   title: string;
@@ -118,7 +118,7 @@ export function composeHeldPush(count: number, chats: number): PushText {
 }
 
 /** A generic Arabic line for a message whose content may no longer be shown (deleted, hidden, moderated). */
-export const GENERIC_MESSAGE_PUSH: PushText = { title: PUSH_BRAND, body: 'رسالة جديدة من جَوِّد' };
+export const GENERIC_MESSAGE_PUSH: PushText = { title: PUSH_BRAND, body: 'رسالة جديدة من Jawwid' };
 
 // ---------------------------------------------------------------------------
 // Lesson cards (a lesson moved, scheduled, cancelled...) -- posted into the chat as a card message

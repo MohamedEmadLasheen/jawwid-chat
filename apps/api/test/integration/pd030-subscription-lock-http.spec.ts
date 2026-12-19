@@ -960,13 +960,13 @@ describe('PD-30 over HTTP', () => {
       body: 'New lessons for Adam are paused: an instalment is overdue. Booked lessons go ahead. Renew in Subscriptions.',
     });
     expect(await render('subscription_locked', 'ar', { learner: 'آدم', reason: 'قسط متأخر' })).toEqual({
-      title: 'جَوِّد',
+      title: 'Jawwid',
       body: 'توقّف حجز حصص جديدة لـآدم: قسط متأخر. الحصص المحجوزة تُقام في موعدها. جدّدوا الاشتراك من «الاشتراكات».',
     });
     expect(await render('subscription_unlocked', 'en', { learner: 'Adam' }))
       .toEqual({ title: 'Jawwid', body: 'New lessons for Adam are back on the schedule. Thank you.' });
     expect(await render('subscription_unlocked', 'ar', { learner: 'آدم' }))
-      .toEqual({ title: 'جَوِّد', body: 'عادت الحصص الجديدة لـآدم إلى الجدول. شكرًا لكم.' });
+      .toEqual({ title: 'Jawwid', body: 'عادت الحصص الجديدة لـآدم إلى الجدول. شكرًا لكم.' });
 
     // The rollback brings back version 1 (the PD-30 texts); applying the migration again
     // restores version 2. Both run here from the files themselves, as an operator would.
@@ -982,7 +982,10 @@ describe('PD-30 over HTTP', () => {
     };
     const ledger = () => g.prisma.$queryRaw<Array<{ n: bigint }>>`SELECT count(*)::bigint AS n FROM chat.schema_migrations WHERE version = ${VERSION}`;
     expect(Number((await ledger())[0]!.n)).toBe(1);
+    // The push-brand migration (20261224100000) put a version on top of v2 of these Arabic templates; it comes off first and goes back last.
+    const BRAND = '20261224100000_chat_push_brand_jawwid';
     try {
+      await run(`db/rollback/${BRAND}.down.sql`);
       await run(`db/rollback/${VERSION}.down.sql`);
       expect(Number((await ledger())[0]!.n)).toBe(0);
       expect((await render('subscription_locked', 'en', { learner: 'Adam', reason: 'an instalment is overdue' }))!.body)
@@ -991,6 +994,7 @@ describe('PD-30 over HTTP', () => {
     } finally {
       await run(`supabase/migrations/${VERSION}.sql`);
       await g.prisma.$executeRawUnsafe(`INSERT INTO chat.schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING`, VERSION);
+      await run(`supabase/migrations/${BRAND}.sql`);
     }
     expect(Number((await ledger())[0]!.n)).toBe(1);
     expect((await render('subscription_locked', 'ar', { learner: 'آدم', reason: 'قسط متأخر' }))!.body)
