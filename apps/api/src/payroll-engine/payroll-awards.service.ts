@@ -7,7 +7,7 @@ import { PayrollEngineService } from './payroll-engine.service';
 import { canInputFor } from './payroll-rules';
 
 /**
- * PD-83 cross-sale marker: the one fact of phase 7 the data cannot give (a child has a single course row with no history, so "sold
+ * PD-84 cross-sale marker: the one fact of phase 7 the data cannot give (a child has a single course row with no history, so "sold
  * another course" cannot be read from it). Operations marks a LATER paid subscription of a child as a cross-sale; the bonus then comes
  * by itself, once, to the child's supervisor. Only before a bonus was paid on that subscription, and never in a locked month.
  */

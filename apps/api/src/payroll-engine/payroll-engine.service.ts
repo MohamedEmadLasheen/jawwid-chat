@@ -29,7 +29,7 @@ export interface PayeeCtx {
   baseMinor: number | null;
 }
 
-/** One paid subscription that earns a person a bonus this month (PD-83). */
+/** One paid subscription that earns a person a bonus this month (PD-84). */
 export interface AwardEvent { subscriptionId: string; kind: AwardKind; staffId: string }
 
 export interface SlipView {
@@ -401,7 +401,7 @@ export class PayrollEngineService {
   }
 
   /**
-   * PD-83: the paid subscriptions of the month that earn these staff members a bonus, none already paid on an approved slip.
+   * PD-84: the paid subscriptions of the month that earn these staff members a bonus, none already paid on an approved slip.
    * A subscription is "paid" when it came from a payment request or an instalment plan and is not voided (a refund voids it, so it drops
    * out of a draft; an approved slip is frozen and is not clawed back). "New" = the child has no earlier paid or carried-over subscription.
    * Sales earns on the family's Sales owner (chat.family_sales_owner); Operations on the child's supervisor (chat.learner_supervision).
@@ -553,7 +553,7 @@ export class PayrollEngineService {
         for (const l of d.slip.lines.filter((x) => x.key === 'advance')) {
           await tx.$executeRaw`insert into chat.payroll_advance_deduction (advance_id, slip_id, amount_minor) values (${String(l.detail.advanceId)}::uuid, ${s.id}::uuid, ${l.amountMinor})`;
         }
-        // PD-83: each subscription that paid a bonus on this slip is recorded, so it can never pay twice (a unique key backs this).
+        // PD-84: each subscription that paid a bonus on this slip is recorded, so it can never pay twice (a unique key backs this).
         for (const l of d.slip.lines.filter((x) => x.detail.rateSet === true && x.amountMinor > 0)) {
           for (const e of d.events.filter((x) => x.kind === l.key)) {
             await tx.$executeRaw`insert into chat.payroll_award (subscription_id, kind, slip_id, staff_id, amount_minor) values (${e.subscriptionId}::uuid, ${e.kind}, ${s.id}::uuid, ${e.staffId}::uuid, ${Number(l.detail.perMinor)})`;

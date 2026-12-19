@@ -40,7 +40,7 @@ export interface PayRates {
   kpiPartUsdMinor: number;
   hourlyKpiEgpMinor: number;
   nameRequestEgpMinor: number;
-  // Phase 7 (PD-83): USD per paid event. No amount is stated in the code or the docs, so none is invented: null = the owner has not set it yet.
+  // Phase 7 (PD-84): USD per paid event. No amount is stated in the code or the docs, so none is invented: null = the owner has not set it yet.
   salesCommissionUsdMinor: number | null;
   renewal3mUsdMinor: number | null;
   renewal6mUsdMinor: number | null;
@@ -94,7 +94,7 @@ export function parseRatesPatch(body: Record<string, unknown>, current: PayRates
 
 export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKind;
 
-// ---------------------------------------------------------------- phase 7 (PD-83): bonuses computed from paid subscriptions
+// ---------------------------------------------------------------- phase 7 (PD-84): bonuses computed from paid subscriptions
 
 /** What a paid subscription can earn its owner: Sales gets a commission per NEW paid subscriber; Operations on a 3- or 6-month renewal and on a cross-sale. */
 export const AWARD_KINDS = ['sales_commission', 'renewal_3m', 'renewal_6m', 'cross_sell'] as const;

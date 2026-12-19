@@ -1,4 +1,4 @@
--- PD-83: payroll phase 7 (Sales commission, Operations renewal and cross-sale bonuses), computed from paid subscriptions.
+-- PD-84: payroll phase 7 (Sales commission, Operations renewal and cross-sale bonuses), computed from paid subscriptions.
 --   * chat.payroll_cross_sell: the one marker the data cannot give (a child has ONE course row, no history): Operations marks a paid
 --     subscription as a cross-sale of another course.
 --   * chat.payroll_award: written when a slip is approved: which subscription paid which kind to which slip. unique (subscription, kind)

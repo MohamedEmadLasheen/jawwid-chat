@@ -22,7 +22,7 @@ function toMinor(text: string): number | null | undefined {
   return Math.round(Number(t) * 100)
 }
 
-/** PD-83 (owner only): the four USD amounts of the supervisor and sales bonuses. Empty means "not decided yet": its payslip line shows 0 and says so. */
+/** PD-84 (owner only): the four USD amounts of the supervisor and sales bonuses. Empty means "not decided yet": its payslip line shows 0 and says so. */
 export function RatesDialog({ onClose }: { onClose: () => void }) {
   const tx = useCopy()
   const q = useAwardRates()

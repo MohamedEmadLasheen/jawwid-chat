@@ -86,7 +86,7 @@ function NameRequestsDialog({ slip, onClose }: { slip: SlipView; onClose: () => 
   )
 }
 
-/** PD-83: the month's renewals of an Operations supervisor; ticking one makes it a cross-sale of another course. */
+/** PD-84: the month's renewals of an Operations supervisor; ticking one makes it a cross-sale of another course. */
 function CrossSellDialog({ slip, onClose }: { slip: SlipView; onClose: () => void }) {
   const tx = useCopy()
   const list = useCrossSell(slip.payee.id, slip.month)

@@ -218,7 +218,7 @@ describe('the payslip screen', () => {
   })
 })
 
-describe('phase 7 (PD-83): the supervisor and sales bonus lines, and the owner\'s rates', () => {
+describe('phase 7 (PD-84): the supervisor and sales bonus lines, and the owner\'s rates', () => {
   const opsSlip = (lines: SlipLine[], over: Partial<SlipView> = {}) =>
     slipOf({ key: 'staff:o-1', payee: { kind: 'staff', id: 'o-1', name: 'Ops One', dept: 'operations', timeKind: null }, lines, warnings: [], ...over })
   const openOps = () => renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance/payslip/staff/o-1?month=${MONTH}&dept=operations`, locale: 'ar' })

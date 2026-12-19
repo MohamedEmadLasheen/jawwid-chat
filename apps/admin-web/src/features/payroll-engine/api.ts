@@ -99,7 +99,7 @@ export interface NameRequestList {
   canInput: boolean
   learners: Array<{ id: string; name: string; requested: boolean }>
 }
-/** PD-83: the four owner-set bonus rates, USD in minor units; null = not set yet. */
+/** PD-84: the four owner-set bonus rates, USD in minor units; null = not set yet. */
 export interface AwardRates {
   salesCommissionUsdMinor: number | null
   renewal3mUsdMinor: number | null

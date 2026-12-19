@@ -1,5 +1,5 @@
 /**
- * PD-83 payroll phase 7 on the real schema: the Sales commission, the Operations renewal / cross-sale bonuses, computed from PAID
+ * PD-84 payroll phase 7 on the real schema: the Sales commission, the Operations renewal / cross-sale bonuses, computed from PAID
  * subscriptions (chat.learner_subscription), flowing into the payroll slip. Synthetic people; a fixed past month (2026-11).
  *
  *   A. a new paid subscriber = the child's first paid subscription (Sales owner of the family); nothing else counts

@@ -84,7 +84,7 @@ export class PayrollEngineController {
     return this.advances.setNameRequest(actorId, obj(body));
   }
 
-  // PD-83 cross-sale marker (before the `slips/:kind/:id` routes)
+  // PD-84 cross-sale marker (before the `slips/:kind/:id` routes)
   @Requires('org.view')
   @Get('cross-sell')
   listCrossSell(@ActorId() actorId: string, @Query('staffId') staffId: string, @Query('month') month: string) {
