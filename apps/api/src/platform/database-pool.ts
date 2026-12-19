@@ -9,7 +9,9 @@
  * starve every other request, which fails with "Timed out fetching a new
  * connection" or an interactive transaction's 2 s maxWait.
  *
- * Budget (DigitalOcean managed Postgres, 1 GiB plan: 22 usable connections):
+ * (Hostinger VPS, max_connections=100: API 15, worker 5; see API_PRODUCTION_DEFAULT_POOL.)
+ *
+ * Budget (legacy DigitalOcean managed Postgres, 1 GiB plan: 22 usable connections):
  *   - the API:    DATABASE_POOL_MAX         = 7 (both deploy workflows)
  *   - the worker: DATABASE_WORKER_POOL_MAX  = 3 (its loops are sequential)
  * so 10 in steady state and 20 while a deploy briefly runs the old and new
@@ -40,6 +42,13 @@
 export const DATABASE_POOL_DEFAULTS = { poolTimeoutSeconds: 10, cliConnectionLimit: 2 } as const;
 
 const MAX_CONNECTION_LIMIT = 50;
+
+/**
+ * API pool when DATABASE_POOL_MAX is unset in production (Hostinger VPS,
+ * Postgres max_connections=100): 15 API + 5 worker, 40 during a rolling
+ * deploy, well under 100. Set DATABASE_POOL_MAX in /srv/jawwid/.env to override.
+ */
+export const API_PRODUCTION_DEFAULT_POOL = 15;
 
 /**
  * Which process this is: the worker sizes its pool by DATABASE_WORKER_POOL_MAX;
@@ -95,7 +104,11 @@ function connectionLimit(env: NodeJS.ProcessEnv, role: DatabasePoolRole): number
   if (role === 'cli') return DATABASE_POOL_DEFAULTS.cliConnectionLimit;
   const name = role === 'worker' ? 'DATABASE_WORKER_POOL_MAX' : 'DATABASE_POOL_MAX';
   const raw = (env[name] ?? '').trim();
-  if (!raw) return null;
+  if (!raw) {
+    // The Hostinger VPS: an unset API pool must not fall back to Prisma's
+    // cpus x 2 + 1 (5 on a 2-vCPU box, which timed out with P2024 on a burst).
+    return role === 'api' && env.APP_ENV === 'production' ? API_PRODUCTION_DEFAULT_POOL : null;
+  }
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1 || n > MAX_CONNECTION_LIMIT) {
     throw new Error(`${name} must be an integer from 1 to ${MAX_CONNECTION_LIMIT}`);

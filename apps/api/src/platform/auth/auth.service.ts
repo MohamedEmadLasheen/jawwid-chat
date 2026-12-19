@@ -131,6 +131,10 @@ export interface TokenPair {
   readonly absoluteExpiresAt: Date | null;
 }
 
+/** At most one last_seen_at write per session per minute. */
+const SESSION_TOUCH_INTERVAL_MS = 60_000;
+const SESSION_TOUCH_CACHE_MAX = 10_000;
+
 const PLATFORMS = new Set(['ios', 'android', 'web']);
 
 /** PD-23: one row of a Devices & sessions list. */
@@ -170,6 +174,7 @@ function ignoreUnconfirmed(e: unknown): void {
 export class AuthService {
   private readonly log = new Logger(AuthService.name);
   private cachedConfig: AuthConfig | null = null;
+  private readonly lastTouched = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -781,15 +786,36 @@ export class AuthService {
     return actor;
   }
 
-  /** Best-effort liveness marker. Never blocks or fails a request. */
-  async touchSession(sessionId: string): Promise<void> {
+  /**
+   * Best-effort liveness marker. Never blocks or fails a request.
+   *
+   * Throttled to one write per session per minute: an in-process map skips the
+   * database entirely (no pool connection) and the conditional updateMany stops
+   * concurrent requests, or several API processes, from piling up on one row.
+   * Nothing reads this column for expiry -- the sliding idle window is driven
+   * by refresh -- so a minute of lag is harmless.
+   */
+  async touchSession(sessionId: string, now: number = Date.now()): Promise<void> {
+    const last = this.lastTouched.get(sessionId);
+    if (last !== undefined && now - last < SESSION_TOUCH_INTERVAL_MS) return;
+    this.lastTouched.set(sessionId, now);
+    if (this.lastTouched.size > SESSION_TOUCH_CACHE_MAX) this.pruneTouched(now);
     try {
-      await this.prisma.session.update({
-        where: { id: sessionId },
-        data: { lastSeenAt: new Date() },
+      await this.prisma.session.updateMany({
+        where: {
+          id: sessionId,
+          OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now - SESSION_TOUCH_INTERVAL_MS) } }],
+        },
+        data: { lastSeenAt: new Date(now) },
       });
     } catch {
       /* a session revoked between authenticate() and here is not an error */
+    }
+  }
+
+  private pruneTouched(now: number): void {
+    for (const [id, at] of this.lastTouched) {
+      if (now - at >= SESSION_TOUCH_INTERVAL_MS) this.lastTouched.delete(id);
     }
   }
 

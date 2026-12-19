@@ -34,6 +34,12 @@ describe('pooledDatabaseUrl', () => {
     }
   });
 
+  it('production with DATABASE_POOL_MAX unset: the API gets 15, the worker and an explicit value are untouched', () => {
+    expect(params(pooledDatabaseUrl(URL_, { APP_ENV: 'production' }, 'api')).get('connection_limit')).toBe('15');
+    expect(params(pooledDatabaseUrl(URL_, { APP_ENV: 'production' }, 'worker')).has('connection_limit')).toBe(false);
+    expect(params(pooledDatabaseUrl(URL_, { APP_ENV: 'production', DATABASE_POOL_MAX: '8' }, 'api')).get('connection_limit')).toBe('8');
+  });
+
   it('the worker reads its own variable; the API reads DATABASE_POOL_MAX', () => {
     const env = { DATABASE_POOL_MAX: '7', DATABASE_WORKER_POOL_MAX: '3' };
     expect(params(pooledDatabaseUrl(URL_, env, 'api')).get('connection_limit')).toBe('7');

@@ -91,6 +91,9 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
       return join(
         ar ? `⏰ لم يحضر ${learner} الحصة` : `⏰ ${learner} did not attend the lesson`,
         category,
+        typeof p.lessonNumber === 'number' && typeof p.lessonTotal === 'number'
+          ? ar ? `الحصة ${p.lessonNumber} من ${p.lessonTotal}` : `Lesson ${p.lessonNumber} of ${p.lessonTotal}`
+          : null,
         line(ar ? 'ملاحظة' : 'Note', p.note),
         ar ? 'إذا كان هناك ظرف طارئ يمكنكم تقديم اعتذار متأخر.' : 'If there was an emergency, you can send a late apology.',
       );
