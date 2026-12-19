@@ -203,7 +203,7 @@ export class PayrollEngineService {
       return { kind, id, name: t.name, dept: 'teaching', staffId: null, role: null, isManager: false, rowId: t.row_id, timeKind: t.time_kind, currency: null, baseMinor: null };
     }
     const [s] = await this.prisma.$queryRaw<{ id: string; name: string; role: string; is_manager: boolean; row_id: string | null; dept: PayDept | null; time_kind: TimeKind | null; currency: string | null; base_minor: bigint | null }[]>`
-      select s.id::text as id, s.name, s.role, exists (select 1 from chat.department d where d.manager_id = s.id) as is_manager,
+      select s.id::text as id, s.name, s.role, (s.role in ('manager', 'super_admin') or exists (select 1 from chat.department d where d.manager_id = s.id)) as is_manager,
              p.id::text as row_id, p.dept, p.time_kind, p.currency, p.base_minor
         from chat.staff s left join chat.payroll_payee p on p.staff_id = s.id
        where s.id = ${id}::uuid and s.organization_id = ${w.orgId}::uuid and s.is_active and s.left_at is null`;
@@ -382,7 +382,7 @@ export class PayrollEngineService {
     const kind = DEPT_KIND[dept];
     const mine = w.managed.filter((d) => d.kind === kind).map((d) => d.id);
     const rows = await this.prisma.$queryRaw<{ id: string; name: string; role: string; is_manager: boolean; row_id: string; time_kind: TimeKind | null; currency: string; base_minor: bigint }[]>`
-      select s.id::text as id, s.name, s.role, exists (select 1 from chat.department x where x.manager_id = s.id) as is_manager,
+      select s.id::text as id, s.name, s.role, (s.role in ('manager', 'super_admin') or exists (select 1 from chat.department x where x.manager_id = s.id)) as is_manager,
              p.id::text as row_id, p.time_kind, p.currency, p.base_minor
         from chat.payroll_payee p join chat.staff s on s.id = p.staff_id
        where p.organization_id = ${w.orgId}::uuid and p.dept = ${dept} and s.is_active and s.left_at is null
