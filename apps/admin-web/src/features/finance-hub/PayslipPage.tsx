@@ -19,7 +19,7 @@ import { useDateText, useMoneyText } from './format'
 import { hubPath } from './paths'
 import { PayeeDialog, deptLabel } from './PayrollTab'
 import { renderSlipImage } from './slipImage'
-import { slipRows, type SlipRow } from './slipRows'
+import { slipHighlights, slipRows, type SlipRow } from './slipRows'
 import './finance-hub.css'
 
 function LineDialog({ kind, slip, line, onClose }: { kind: PayeeKind; slip: SlipView; line: 'bonus' | 'deduction'; onClose: () => void }) {
@@ -173,6 +173,7 @@ function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n
           { label: tx(S.deductions), text: money(slip.deductionsMinor, slip.currency) },
           { label: tx(S.net), text: money(slip.netMinor, slip.currency), strong: true },
         ],
+        highlights: slipHighlights(slip, tx).map((h) => ({ label: h.label, amountText: `+${money(h.amountMinor, slip.currency)}` })),
         notes: [],
       })
       const file = new File([blob], `payslip-${slip.month}.png`, { type: 'image/png' })
@@ -257,6 +258,12 @@ export function PayslipPage() {
                     </li>
                   ))}
                 </ul>
+                {slipHighlights(slip, tx).map((h) => (
+                  <p key={h.key} className="fh-highlight" data-testid={`slip-highlight-${h.key}`}>
+                    <span>{h.label}</span>
+                    <Money amountMinor={h.amountMinor} currency={slip.currency} />
+                  </p>
+                ))}
                 <dl className="fh-totals">
                   <div><dt>{tx(S.earnings)}</dt><dd><Money amountMinor={slip.earningsMinor} currency={slip.currency} /></dd></div>
                   <div><dt>{tx(S.deductions)}</dt><dd><Money amountMinor={slip.deductionsMinor} currency={slip.currency} /></dd></div>

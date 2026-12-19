@@ -10,6 +10,8 @@ export interface SlipImageInput {
   sub: string
   rows: Array<{ label: string; calc: string | null; amountText: string; negative: boolean }>
   totals: Array<{ label: string; text: string; strong?: boolean }>
+  /** Highlighted lines (KPIs added, grant added), drawn apart from the rows, above the totals. */
+  highlights?: Array<{ label: string; amountText: string }>
   notes: string[]
 }
 
@@ -91,6 +93,17 @@ export async function renderSlipImage(input: SlipImageInput, doc: Document = doc
       y += 12
     }
     y += 6
+    for (const h of input.highlights ?? []) {
+      if (paint) {
+        ctx.fillStyle = '#fff4cc'
+        ctx.fillRect(PAD, y - 30, W - PAD * 2, 52)
+        ctx.fillStyle = '#e0a800'
+        ctx.fillRect(input.rtl ? W - PAD - 6 : PAD, y - 30, 6, 52)
+      }
+      text(h.label, side(PAD + 18), 'start', `700 24px ${FONT}`, '#5c4300')
+      text(h.amountText, side(W - PAD - 18), 'end', `700 24px ${FONT}`, '#5c4300')
+      y += 62
+    }
     for (const t of input.totals) {
       const size = t.strong ? 30 : 24
       text(t.label, side(PAD), 'start', `${t.strong ? 700 : 600} ${size}px ${FONT}`, '#111')

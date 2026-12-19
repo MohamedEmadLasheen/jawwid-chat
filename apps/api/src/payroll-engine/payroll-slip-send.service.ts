@@ -11,8 +11,24 @@ const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 export const monthLabelAr = (month: string): string => `${MONTHS_AR[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 /** The owner's exact wording (PD-82 part B). The name and the month are the only variables. */
-export const payslipMessage = (name: string, month: string): string =>
+const FIXED = (name: string, month: string): string =>
   `السلام عليكم ورحمة الله يا أ. ${name}، دي قسيمة مرتب شهر ${monthLabelAr(month)}. جزاك الله خيرًا على مجهودك مع طلاب جَوِّد، ونسأل الله يبارك لك في رزقك ووقتك. لو عندك أي استفسار عن أي سطر فيها، ابعتلنا هنا.`;
+
+/** One warm sentence, only when the slip carries a KPI line and/or a grant (bonus) line; otherwise nothing. */
+export const slipHighlightSentence = (lines: ReadonlyArray<{ key: string }>): string => {
+  const kpi = lines.some((l) => l.key === 'kpi');
+  const grant = lines.some((l) => l.key === 'bonus');
+  if (kpi && grant) return 'تم إضافة KPIs ومنحة لحضرتك في القسيمة.';
+  if (kpi) return 'تم إضافة KPIs لحضرتك في القسيمة.';
+  if (grant) return 'تم إضافة منحة لحضرتك في القسيمة.';
+  return '';
+};
+
+/** The owner's fixed text; with a KPI and/or grant line on the slip, one more sentence follows it (the fixed text is never changed). */
+export const payslipMessage = (name: string, month: string, lines: ReadonlyArray<{ key: string }> = []): string => {
+  const extra = slipHighlightSentence(lines);
+  return extra ? `${FIXED(name, month)} ${extra}` : FIXED(name, month);
+};
 
 /**
  * PD-82 part B: "إرسال". The payslip image goes into the private (direct) conversation between the sender and the teacher or staff
@@ -38,7 +54,7 @@ export class PayrollSlipSendService {
     const month = parseMonth(rawMonth).slice(0, 7);
     const { slip } = await this.engine.slip(actorId, p.kind, p.id, month);
     if (slip.status === 'draft') throw closed('approve the payslip before sending it');
-    return { p, month, text: payslipMessage(p.name, month) };
+    return { p, month, text: payslipMessage(p.name, month, slip.lines) };
   }
 
   /** Opens (or finds) the private conversation; returns it and the exact text the message will carry. */

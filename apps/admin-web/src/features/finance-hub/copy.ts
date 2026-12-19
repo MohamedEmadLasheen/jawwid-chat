@@ -66,6 +66,8 @@ export const P = {
 }
 
 export const S = {
+  kpiAdded: { en: 'KPIs were added for you', ar: 'تم إضافة KPIs لحضرتك' },
+  grantAdded: { en: 'A grant was added for you', ar: 'تم إضافة منحة لحضرتك' },
   back: { en: 'Back to payroll', ar: 'العودة إلى المرتبات' },
   title: { en: 'Payslip', ar: 'قسيمة المرتب' },
   lines: { en: 'Payslip lines', ar: 'بنود القسيمة' },

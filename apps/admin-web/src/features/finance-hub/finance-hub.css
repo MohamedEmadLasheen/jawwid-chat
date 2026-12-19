@@ -61,3 +61,6 @@
 @media (max-width: 640px) {
   .fh-section .chip, .fh-section .seg__item { min-block-size: 44px; }
 }
+
+/* The KPI / grant lines, set apart from the rows (the payslip image draws the same two lines). */
+.fh-highlight { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 10px var(--space-4); border-inline-start: 4px solid #e0a800; border-radius: var(--radius-md, 8px); background: #fff4cc; color: #5c4300; font-weight: 700; }
