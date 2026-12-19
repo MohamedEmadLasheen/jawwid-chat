@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { QueryBoundary } from '@/shared/components/States'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -17,7 +16,8 @@ import {
 import { P, S, monthLabel, useCopy } from './copy'
 import { useDateText, useMoneyText } from './format'
 import { hubPath } from './paths'
-import { PayeeDialog, deptLabel } from './PayrollTab'
+import { PayeeDialog, StatusBadge, deptLabel } from './PayrollTab'
+import { TeacherStats } from './TeacherStats'
 import { renderSlipImage } from './slipImage'
 import { slipHighlights, slipRows, type SlipRow } from './slipRows'
 import './finance-hub.css'
@@ -230,13 +230,14 @@ export function PayslipPage() {
                 <h1 className="fh-slip__name">{slip.payee.name}</h1>
                 <p className="fh-slip__sub">
                   {tx(deptLabel(slip.payee.dept))} · <bdi dir="ltr">{monthLabel(slip.month, locale)}</bdi>{' '}
-                  {slip.status === 'paid' ? <Badge tone="ok" dot>{tx(P.paid)}</Badge> : slip.status === 'approved' ? <Badge tone="info" dot>{tx(P.approved)}</Badge> : <Badge tone="waiting" dot>{tx(P.draft)}</Badge>}
+                  <StatusBadge status={slip.status} />
                 </p>
                 {slip.approvedAt && <p className="fh-hint">{tx(S.approvedOn, { date: date(slip.approvedAt) })}{slip.paidAt ? ` · ${tx(S.paidOn, { date: date(slip.paidAt) })}` : ''}</p>}
               </header>
 
               {slip.blockers.map((b) => <p key={b} className="fh-alert" role="alert">{blockerText(b)}</p>)}
               {slip.warnings.map((w) => <p key={w.code} className="fh-note" role="status">{warnText(w)}</p>)}
+              {slip.stats && <TeacherStats stats={slip.stats} currency={slip.currency} />}
 
               <section aria-label={tx(S.lines)}>
                 <ul className="fh-lines" data-testid="slip-lines">
@@ -301,7 +302,8 @@ export function PayslipPage() {
                   </ul>
                 </section>
               )}
-              {slip.status !== 'draft' && <p className="fh-hint">{tx(S.frozen)}</p>}
+              {(slip.status === 'approved' || slip.status === 'paid') && <p className="fh-hint">{tx(S.frozen)}</p>}
+              {slip.status === 'submitted' && <p className="fh-hint">{tx(P.submittedNote)}</p>}
 
               <div className="fh-bar">
                 {slip.canApprove && (
@@ -314,7 +316,7 @@ export function PayslipPage() {
                     {paid.isPending ? tx(S.paying) : tx(S.markPaid)}
                   </button>
                 )}
-                {slip.status !== 'draft' && (
+                {(slip.status === 'approved' || slip.status === 'paid') && (
                   <button type="button" className="btn" disabled={sender.state.phase === 'sending'} onClick={() => void sender.send()}>
                     {sender.state.phase === 'sending' ? tx(S.sending) : tx(S.send)}
                   </button>
@@ -329,7 +331,7 @@ export function PayslipPage() {
                   <ErrorLine error={sender.state.error} />
                 </>
               )}
-              {slip.status !== 'draft' && sender.state.phase === 'idle' && <p className="fh-hint">{tx(S.sendHint)}</p>}
+              {(slip.status === 'approved' || slip.status === 'paid') && sender.state.phase === 'idle' && <p className="fh-hint">{tx(S.sendHint)}</p>}
 
               {dialog === 'bonus' || dialog === 'deduction' ? <LineDialog kind={kind} slip={slip} line={dialog} onClose={() => setDialog(null)} /> : null}
               {dialog === 'names' && <NameRequestsDialog slip={slip} onClose={() => setDialog(null)} />}

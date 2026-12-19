@@ -84,11 +84,12 @@ beforeEach(async () => {
 });
 
 describe('A. the flag and who sees which tab', () => {
-  it('off for everyone not listed: a 404, and access says disabled', async () => {
+  it('PD-86: a rule, not a list -- a manager who is not named in the config is in; {"enabled": false} switches it off for everyone', async () => {
     await setFlag('feature.payroll_tabs', [ownerId]);
+    expect((await tabs.access(salesMgr)).enabled).toBe(true);
+    await prisma.$executeRawUnsafe(`update chat.config set value = '{"enabled": false, "staff": []}'::jsonb where key = 'feature.payroll_tabs'`);
     expect(await tabs.access(salesMgr)).toEqual({ enabled: false, tabs: [] });
     expect(await codeOf(tabs.list(salesMgr, 'sales', MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
-    await setFlag('feature.payroll_tabs', []);
     expect(await tabs.access(ownerId)).toEqual({ enabled: false, tabs: [] });
   });
 
@@ -103,9 +104,10 @@ describe('A. the flag and who sees which tab', () => {
     expect(a.tabs.map((t) => t.tab)).toEqual(expected);
   });
 
-  it('anyone else listed (an admin, a supervisor) gets a 404', async () => {
+  it('anyone else (an admin of Sales, a Teachers member) has no tab: a 404 (a Teachers member is in the payroll engine for the teachers only)', async () => {
     await setFlag('feature.payroll_tabs', [ownerId, salesStaff, supStaff]);
     expect((await tabs.access(salesStaff)).enabled).toBe(false);
+    expect(await tabs.access(supStaff)).toEqual({ enabled: true, tabs: [] });
     expect(await codeOf(tabs.list(supStaff, 'supervision', MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
   });
 

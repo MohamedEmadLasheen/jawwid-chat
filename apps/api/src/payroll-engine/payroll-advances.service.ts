@@ -55,7 +55,7 @@ export class PayrollAdvancesService {
     return {
       payee: { kind: p.kind, id: p.id, name: p.name, dept: p.dept },
       currency,
-      canInput: canInputFor(w.viewer, p.dept, { staffId: p.staffId, role: p.role }),
+      canInput: canInputFor(w.viewer, p.dept, p),
       advances,
       remainingMinor: advances.reduce((n, a) => n + a.remainingMinor, 0),
     };
@@ -64,7 +64,7 @@ export class PayrollAdvancesService {
   async add(actorId: string, body: Record<string, unknown>) {
     const w = await this.engine.gate(actorId);
     const p = await this.engine.payeeOf(w, parsePayeeKind(body.kind), parseUuid(body.id, 'id'));
-    if (!canInputFor(w.viewer, p.dept, { staffId: p.staffId, role: p.role })) throw forbidden('you do not enter advances for this person');
+    if (!canInputFor(w.viewer, p.dept, p)) throw forbidden('you do not enter advances for this person');
     const amount = parseMinor(body.amount, 'amount');
     const installment = parseMinor(body.installment, 'installment');
     if (installment > amount) throw invalid('the monthly installment cannot be more than the advance');
@@ -73,6 +73,7 @@ export class PayrollAdvancesService {
     const currency = await this.currencyOf(p);
     if (!currency) throw closed('record this teacher\'s pay terms first: an advance is in the currency of the salary');
     if (await this.engine.isLocked(w.orgId, start)) throw closed('that month is locked: it cannot change');
+    await this.engine.assertOpenForInput(w, p, start);
     await this.prisma.$transaction(async (tx) => {
       if (p.rowId === null) {
         const [r] = await tx.$queryRaw<{ id: string }[]>`
@@ -93,12 +94,13 @@ export class PayrollAdvancesService {
   async remove(actorId: string, advanceId: string) {
     const w = await this.engine.gate(actorId);
     parseUuid(advanceId, 'id');
-    const [a] = await this.prisma.$queryRaw<{ teacher_id: string | null; staff_id: string | null }[]>`
-      select p.teacher_id::text, p.staff_id::text from chat.payroll_advance a join chat.payroll_payee p on p.id = a.payee_id
+    const [a] = await this.prisma.$queryRaw<{ teacher_id: string | null; staff_id: string | null; start_month: string }[]>`
+      select p.teacher_id::text, p.staff_id::text, to_char(a.start_month, 'YYYY-MM-DD') as start_month from chat.payroll_advance a join chat.payroll_payee p on p.id = a.payee_id
        where a.id = ${advanceId}::uuid and a.organization_id = ${w.orgId}::uuid`;
     if (!a) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such advance', 404);
     const p = await this.engine.payeeOf(w, a.teacher_id ? 'teacher' : 'staff', (a.teacher_id ?? a.staff_id)!);
-    if (!canInputFor(w.viewer, p.dept, { staffId: p.staffId, role: p.role })) throw forbidden('you do not enter advances for this person');
+    if (!canInputFor(w.viewer, p.dept, p)) throw forbidden('you do not enter advances for this person');
+    await this.engine.assertOpenForInput(w, p, a.start_month);
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`delete from chat.payroll_advance where id = ${advanceId}::uuid`;
@@ -134,6 +136,7 @@ export class PayrollAdvancesService {
     const learnerId = parseUuid(body.learnerId, 'learnerId');
     if (typeof body.requested !== 'boolean') throw invalid('requested must be true or false');
     if (!canInputFor(w.viewer, 'teaching', { staffId: null, role: null })) throw forbidden('you do not enter name requests');
+    await this.engine.assertOpenForInput(w, p, parseMonth(localDay(new Date(), ACADEMY_ZONE).slice(0, 7)));
     const [l] = await this.prisma.$queryRaw<{ one: number }[]>`select 1 as one from chat.learner where id = ${learnerId}::uuid and organization_id = ${w.orgId}::uuid`;
     if (!l) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such student', 404);
     await this.prisma.$transaction(async (tx) => {

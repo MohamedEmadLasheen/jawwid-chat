@@ -5,8 +5,9 @@ import { invalid } from '../finance/finance-rules';
  *
  *  - Four pay tabs hold salaries per person (sales, operations, supervision, marketing); the fifth, "other", records expenses into the
  *    existing expenses ledger. The sixth tab, teacher pay, is the old PD-18 screen and is not part of this module.
- *  - A manager sees and edits only the tab(s) of the department they manage. Marketing is the owner's alone.
- *  - A manager's own salary row, and any other manager's, is entered by the owner only.
+ *  - A manager (PD-86: whoever is set as the manager of a department, whatever their staff role) sees and edits only the tab(s) of the
+ *    department they manage, and only the people of that department. Marketing is the owner's alone.
+ *  - A manager's own salary row, and any other manager's, is entered by the owner only, and is never shown to a manager.
  *  - Flow: entered -> approved by the owner (never by the person paid) -> read-only.
  */
 export const PAY_TABS = ['sales', 'operations', 'supervision', 'marketing'] as const;
@@ -28,8 +29,10 @@ export const OTHER_EXPENSE_LINES: readonly string[] = ['office_rent', 'maintenan
 export interface TabViewer {
   staffId: string;
   role: string;
-  /** Organization department kinds the viewer manages (empty unless a manager). */
+  /** Organization department kinds the viewer manages (empty unless the manager of a department). */
   managedKinds: ReadonlySet<string>;
+  /** PD-86: organization department kinds the viewer belongs to as a member (a Teachers member reads and edits the teachers' payroll). */
+  memberKinds?: ReadonlySet<string>;
 }
 
 export interface Payee {
@@ -55,10 +58,15 @@ export function parsePayTab(v: unknown): PayTab {
 
 export const isOwner = (v: TabViewer) => v.role === 'super_admin';
 
-/** The tabs this person sees: the owner all five; a manager the tabs of the department they manage; everyone else none. */
+/** The manager of at least one department (never the owner). */
+export const isDepartmentManager = (v: TabViewer) => !isOwner(v) && v.managedKinds.size > 0;
+/** A member of a Teachers Supervision department (its manager or any other member). */
+export const inTeachersDepartment = (v: TabViewer) => !isOwner(v) && (v.managedKinds.has('teachers') || v.memberKinds?.has('teachers') === true);
+
+/** The tabs this person sees: the owner all five; a manager the tabs of the department they manage; everyone else none (a Teachers member has the engine's teachers payroll, not a PD-75 tab). */
 export function tabsFor(v: TabViewer): Tab[] {
   if (isOwner(v)) return [...TABS];
-  if (v.role !== 'manager') return [];
+  if (!isDepartmentManager(v)) return [];
   return TABS.filter((t) => {
     const k = TAB_DEPARTMENT_KIND[t];
     return k !== null && v.managedKinds.has(k);

@@ -139,9 +139,12 @@ describe('PD-85: the teachers list carries each teacher\'s type and subject', ()
 });
 
 describe('A. the flag and who sees which department', () => {
-  it('not listed: a 404 and access says disabled', async () => {
+  it('PD-86: the gate is a rule, not a list: a manager not named in the config is in; switched off ({"enabled": false}) it is off for everyone', async () => {
     await setFlag([ownerId]);
+    expect((await engine.access(teachersMgr)).enabled).toBe(true);
+    await prisma.$executeRawUnsafe(`update chat.config set value = '{"enabled": false, "staff": []}'::jsonb where key = 'feature.payroll_tabs'`);
     expect((await engine.access(teachersMgr)).enabled).toBe(false);
+    expect((await engine.access(ownerId)).enabled).toBe(false);
     expect(await codeOf(engine.list(teachersMgr, 'teaching', MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
   });
   it('the owner sees every department, a manager the departments of their kind only', async () => {
