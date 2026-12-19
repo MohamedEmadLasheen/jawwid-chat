@@ -48,6 +48,10 @@ import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { MoneyInPage } from '@/features/money-in/MoneyInPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MonthResultPage } from '@/features/month-result/MonthResultPage'
+import { FinanceHubPage } from '@/features/finance-hub/FinanceHubPage'
+import { PayslipPage } from '@/features/finance-hub/PayslipPage'
+import { hubPath } from '@/features/finance-hub/paths'
+import { usePayrollTabsAccess } from '@/features/payroll-tabs/hooks'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
 import { CallsPage } from '@/features/calls-page/CallsPage'
 import { JoinLinkPage } from '@/features/calls-page/JoinLinkPage'
@@ -105,6 +109,20 @@ function ReportsMoved() {
 /** The teachers' boards are unfinished: with VITE_SHOW_UNFINISHED_ADMIN_PAGES off, their addresses go to /teachers. */
 function HiddenUnlessUnfinished({ children }: { children: ReactElement }) {
   return showUnfinishedAdminPages() ? children : <Navigate to="/teachers" replace />
+}
+
+/** الحسابات: open to whoever opens Payroll, Expenses or Month result; the page offers each tab on its own access, the server decides every request. */
+function HubArea({ children }: { children: ReactElement }) {
+  const { staff } = useSession()
+  if (!staff) return null
+  return (['payroll', 'expenses', 'month-result'] as const).some((a) => canOpenArea(staff.role, a)) ? children : <ForbiddenPage />
+}
+
+/** An old finance page whose content is now a tab of الحسابات: lead there when the payroll feature is on for this person, else show the page as before. */
+function HubOr({ tab, children }: { tab: 'expenses' | 'result'; children: ReactElement }) {
+  const access = usePayrollTabsAccess()
+  if (access.isLoading) return null
+  return access.data?.enabled === true ? <Navigate to={hubPath(tab)} replace /> : children
 }
 
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
@@ -211,9 +229,12 @@ export function AppRoutes() {
         {/* Phase 3: Money in and the customer breakdown (tab); the section is shown only when GET /money-in/access enables it. */}
         <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
         {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
-        <Route path="/expenses" element={<Area area="expenses"><ExpensesPage /></Area>} />
+        {/* الحسابات (PD-82): the Expenses and Month-result pages are tabs of /finance; their old addresses lead there when the payroll feature is on. */}
+        <Route path="/expenses" element={<HubOr tab="expenses"><Area area="expenses"><ExpensesPage /></Area></HubOr>} />
         {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
-        <Route path="/month-result" element={<Area area="month-result"><MonthResultPage /></Area>} />
+        <Route path="/month-result" element={<HubOr tab="result"><Area area="month-result"><MonthResultPage /></Area></HubOr>} />
+        <Route path="/finance" element={<HubArea><FinanceHubPage /></HubArea>} />
+        <Route path="/finance/payslip/:kind/:id" element={<HubArea><PayslipPage /></HubArea>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}
