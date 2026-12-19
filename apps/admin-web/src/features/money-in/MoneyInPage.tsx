@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FilterChips } from '@/shared/components/FilterChips'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -17,12 +18,11 @@ type Tab = 'list' | 'breakdown'
  * request again, and `canManage` (the super admin) alone shows retag, match
  * and the bands editor.
  */
-export function MoneyInPage({ embedded = false }: { embedded?: boolean }) {
+export function MoneyInPage({ eyebrow, sections }: { eyebrow?: string; sections?: ReactNode }) {
   const tx = useCopy()
   const [params, setParams] = useSearchParams()
   const access = useMoneyInAccess()
-  // Embedded in المدفوعات, whose own `tab` is taken: the view is `view`.
-  const key = embedded ? 'view' : 'tab'
+  const key = 'tab'
   const tab: Tab = params.get(key) === 'breakdown' ? 'breakdown' : 'list'
   const choose = (next: Tab) => {
     const p = new URLSearchParams(params)
@@ -45,7 +45,16 @@ export function MoneyInPage({ embedded = false }: { embedded?: boolean }) {
   )
   const body = (
     <>
-      {embedded ? <div className="mi-subtabs">{chips}</div> : <PageHeader title={tx(M.title)} tabs={chips} />}
+      <PageHeader
+        eyebrow={eyebrow}
+        title={tx(M.title)}
+        tabs={
+          <>
+            {sections}
+            {chips}
+          </>
+        }
+      />
       {access.isLoading ? (
         <LoadingState />
       ) : access.data?.enabled !== true ? (
@@ -59,8 +68,6 @@ export function MoneyInPage({ embedded = false }: { embedded?: boolean }) {
       )}
     </>
   )
-  // Embedded (inside المدفوعات): the page supplies the frame and the title.
-  if (embedded) return <div className="mi-page">{body}</div>
   return (
     <div className="page mi-page">
       <div className="page__inner">{body}</div>

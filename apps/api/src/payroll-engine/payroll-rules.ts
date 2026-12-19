@@ -27,6 +27,25 @@ export function parseTimeKind(v: unknown): TimeKind | null {
   throw invalid('timeKind must be full or part');
 }
 
+/** A teacher's kind of pay, for the Teachers list: the engine's own terms (hourly / fixed monthly) and working time (part / full). */
+export type TeacherType = 'hourly' | 'part' | 'full' | 'setup';
+export const TEACHER_SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science', 'other'] as const;
+export type TeacherSubject = (typeof TEACHER_SUBJECTS)[number];
+
+/** Hourly terms = hourly; fixed monthly terms = part or full by the working time; no terms, or fixed with no working time = setup. */
+export function teacherTypeOf(salaryType: 'hourly' | 'shift' | null | undefined, timeKind: TimeKind | null): TeacherType {
+  if (salaryType === 'hourly') return 'hourly';
+  if (salaryType === 'shift') return timeKind === 'part' ? 'part' : timeKind === 'full' ? 'full' : 'setup';
+  return 'setup';
+}
+
+/** null clears the subject; anything else must be one of the six. */
+export function parseTeacherSubject(v: unknown): TeacherSubject | null {
+  if (v === null || v === '') return null;
+  if (typeof v === 'string' && (TEACHER_SUBJECTS as readonly string[]).includes(v)) return v as TeacherSubject;
+  throw invalid('subject must be quran, arabic, math, english, science or other');
+}
+
 /** The finance department an approved slip counts under in نتيجة الشهر. */
 export const FINANCE_DEPT: Readonly<Record<PayDept, string>> = {
   teaching: 'teaching', sales: 'sales', operations: 'operations', supervision: 'supervision', marketing: 'marketing',

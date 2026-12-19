@@ -1,8 +1,6 @@
-import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
-import { useDestinations } from '@/app/useDestinations'
-import { entriesOf } from '@/app/navigation'
+import { useParentMoneyPaths } from '@/features/parent-money/access'
 import { INSTALMENTS, countWords, moneyParts } from '@/features/instalments/copy'
 import { useInstalments } from '@/features/instalments/hooks'
 import type { InstalmentStatus } from '@/features/instalments/api'
@@ -39,11 +37,7 @@ export interface FinanceFigures {
 export function useFinanceFigures(): FinanceFigures {
   const tx = useCopy()
   const { locale, number } = useI18n()
-  const destinations = useDestinations()
-  const paths = useMemo(() => destinations.flatMap(entriesOf).map((e) => e.path), [destinations])
-  const pathTo = (suffix: string) => paths.find((p) => p.endsWith(suffix)) ?? null
-  const instalmentsPath = pathTo('/instalments')
-  const paymentsPath = pathTo('/payments')
+  const { payments: paymentsPath, instalments: instalmentsPath } = useParentMoneyPaths()
 
   const instalments = useInstalments(ALL_OPEN)
   const receipts = useQuery({ queryKey: paymentKeys.receipts('pending'), queryFn: () => paymentsApi.receipts('pending'), staleTime: 60_000 })

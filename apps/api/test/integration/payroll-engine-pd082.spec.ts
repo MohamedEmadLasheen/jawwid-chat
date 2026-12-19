@@ -117,6 +117,27 @@ beforeEach(async () => {
   prospectId = (await prisma.$queryRawUnsafe<{ id: string }[]>(`insert into chat.trial_prospect (organization_id, display_name, created_by) values (chat.default_organization_id(), 'prospect_engine', $1::uuid) returning id::text`, ownerId))[0].id;
 });
 
+describe('PD-85: the teachers list carries each teacher\'s type and subject', () => {
+  it('hourly, part, full, and setup (no terms / fixed without working time); subject from the teacher file, null when unset', async () => {
+    await terms(s.teacherId, 'hourly', '100.00');
+    const only = async () => (await engine.list(ownerId, 'teaching', MONTH)).slips.find((x) => x.payee.id === s.teacherId)!.payee;
+    expect(await only()).toMatchObject({ teacherType: 'hourly', subject: null });
+    await prisma.$executeRawUnsafe(`truncate chat.teacher_pay_terms`);
+    expect((await only()).teacherType).toBe('setup');
+    await terms(s.teacherId, 'shift', '5000.00');
+    expect((await only()).teacherType).toBe('setup');
+    await engine.setPayee(ownerId, { kind: 'teacher', id: s.teacherId, timeKind: 'part' });
+    expect((await only()).teacherType).toBe('part');
+    await engine.setPayee(ownerId, { kind: 'teacher', id: s.teacherId, timeKind: 'full' });
+    expect((await only()).teacherType).toBe('full');
+    await prisma.$executeRawUnsafe(
+      `insert into chat.teacher_file (teacher_id, organization_id, subject) select id, organization_id, 'math' from chat.teacher where id = $1::uuid
+       on conflict (teacher_id) do update set subject = 'math'`, s.teacherId);
+    expect((await only()).subject).toBe('math');
+    await expect(prisma.$executeRawUnsafe(`update chat.teacher_file set subject = 'history' where teacher_id = $1::uuid`, s.teacherId)).rejects.toThrow();
+  });
+});
+
 describe('A. the flag and who sees which department', () => {
   it('not listed: a 404 and access says disabled', async () => {
     await setFlag([ownerId]);

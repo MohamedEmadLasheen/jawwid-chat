@@ -10,8 +10,8 @@ import { closed, forbidden, invalid, parseCurrency, parseMinor, parseMonth, pars
 import { mapLedgerError } from '../finance/finance.service';
 import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.service';
 import {
-  type AdvanceState, type AwardCounts, type AwardKind, type Base, type Conversion, type InputLine, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type Slip, type SlipLine, type TimeKind,
-  AWARD_DEPT, DEFAULT_RATES, awardOf, buildSlip, canApprove, canInputFor, canSeeDept, deptsFor, isOwner, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor,
+  type AdvanceState, type AwardCounts, type AwardKind, type Base, type Conversion, type InputLine, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type Slip, type SlipLine, type TeacherType, type TimeKind,
+  AWARD_DEPT, DEFAULT_RATES, awardOf, buildSlip, canApprove, canInputFor, canSeeDept, deptsFor, isOwner, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, teacherTypeOf,
   ratesFromConfig, ratesToConfig,
 } from './payroll-rules';
 
@@ -36,7 +36,9 @@ export interface SlipView {
   key: string;
   month: string;
   status: 'draft' | 'approved' | 'paid';
-  payee: { kind: PayeeKind; id: string; name: string; dept: PayDept; timeKind: TimeKind | null };
+  payee: { kind: PayeeKind; id: string; name: string; dept: PayDept; timeKind: TimeKind | null; teacherType: TeacherType | null; subject: string | null };
+  /** PD-85: when the payslip was sent to its person ("إرسال"); null = not sent. Only an approved or paid slip can be sent. */
+  sentAt: Date | null;
   currency: string;
   lines: SlipLine[];
   earningsMinor: number;
@@ -244,6 +246,7 @@ export class PayrollEngineService {
         draftCount: views.filter((v) => v.status === 'draft').length,
         approvedCount: views.filter((v) => v.status === 'approved').length,
         paidCount: views.filter((v) => v.status === 'paid').length,
+        sentCount: views.filter((v) => v.sentAt !== null).length,
       },
     };
   }
@@ -264,6 +267,22 @@ export class PayrollEngineService {
     return rows
       .filter((s) => canInputFor(w.viewer, dept, { staffId: s.id, role: s.role }) || isOwner(w.viewer))
       .map((s) => ({ kind: 'staff' as const, id: s.id, name: s.name, dept, staffId: s.id, role: s.role, rowId: s.row_id, timeKind: s.time_kind, currency: s.currency, baseMinor: toNum(s.base_minor) }));
+  }
+
+  /**
+   * PD-85: the payslip was sent. One row per approved slip (it goes with the slip when un-approved); a retry of the same message changes
+   * nothing, a new message (a resend) moves the time. Returns false when the payee has no approved slip for the month.
+   */
+  async recordSent(actorId: string, payee: PayeeCtx, month: string, messageId: string): Promise<boolean> {
+    if (!payee.rowId) return false;
+    const first = parseMonth(month);
+    const n = await this.prisma.$executeRaw`
+      insert into chat.payroll_slip_send (slip_id, organization_id, payee_id, month, sent_by, message_id)
+      select s.id, s.organization_id, s.payee_id, s.month, ${actorId}::uuid, ${messageId}::uuid
+        from chat.payroll_slip s where s.payee_id = ${payee.rowId}::uuid and s.month = ${first}::date
+      on conflict (slip_id) do update set sent_at = now(), sent_by = excluded.sent_by, message_id = excluded.message_id
+        where chat.payroll_slip_send.message_id is distinct from excluded.message_id`;
+    return n > 0;
   }
 
   async slip(actorId: string, rawKind: unknown, id: string, monthQuery: string | undefined) {
@@ -302,12 +321,24 @@ export class PayrollEngineService {
       select h.payee_id::text, s.name as by_name, h.at, h.reason from chat.payroll_slip_history h left join chat.staff s on s.id = h.by_staff_id
        where h.payee_id = any(${rowIds}::uuid[]) and h.month = ${first}::date order by h.at`;
     const locked = await this.isLocked(w.orgId, first);
+    // PD-85: a teacher's type (from the terms in force that month and the working time), their subject, and which slips were sent.
+    const teacherIds = payees.filter((p) => p.kind === 'teacher').map((p) => p.id);
+    const [terms, subjects] = teacherIds.length === 0 ? [[], new Map<string, string | null>()] as const : await Promise.all([this.pay.terms(teacherIds, first), this.pay.subjects(teacherIds)]);
+    const slipIds = stored.map((s) => s.id);
+    const sent = slipIds.length === 0 ? [] : await this.prisma.$queryRaw<{ slip_id: string; sent_at: Date }[]>`
+      select slip_id::text, sent_at from chat.payroll_slip_send where slip_id = any(${slipIds}::uuid[])`;
     const draftPayees = payees.filter((p) => !stored.some((s) => s.payee_id === p.rowId));
     const drafts = await this.compute(w, first, draftPayees, kpi);
     return payees.map((p) => {
       const s = stored.find((x) => x.payee_id === p.rowId);
       const base = {
-        key: `${p.kind}:${p.id}`, month, payee: { kind: p.kind, id: p.id, name: p.name, dept: p.dept, timeKind: p.timeKind },
+        key: `${p.kind}:${p.id}`, month,
+        payee: {
+          kind: p.kind, id: p.id, name: p.name, dept: p.dept, timeKind: p.timeKind,
+          teacherType: p.kind === 'teacher' ? teacherTypeOf(terms.find((t) => t.teacher_id === p.id)?.salary_type, p.timeKind) : null,
+          subject: p.kind === 'teacher' ? (subjects.get(p.id) ?? null) : null,
+        },
+        sentAt: s ? (sent.find((x) => x.slip_id === s.id)?.sent_at ?? null) : null,
         kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false,
         unapprovals: history.filter((h) => h.payee_id === p.rowId).map((h) => ({ byName: h.by_name, at: h.at, reason: h.reason })),
         canInput: !locked && !s && canInputFor(w.viewer, p.dept, { staffId: p.staffId, role: p.role }),

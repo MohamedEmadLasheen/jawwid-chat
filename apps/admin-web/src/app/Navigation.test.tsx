@@ -91,16 +91,17 @@ describe('The navigation registry', () => {
     // (Users and Team are no entries now: tabs and a view of Accounts.)
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
     // Today holds the Dashboard and Tasks, Attendance & complaints holds Reports, and Statistics is a tab of Teachers: none has a rail entry.
-    expect(keys).toHaveLength(20)
+    // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries.
+    expect(keys).toHaveLength(19)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].sort(),
+      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
     // The old Dashboard and Tasks have no rail destination: they are tabs of Today, which the shell links itself.
     expect(destinations.find((d) => d.key === 'dashboard')).toBeUndefined()
     const finance = destinations.find((d) => d.key === 'finance')!
-    expect(entriesOf(finance).map((e) => e.key)).toEqual(['instalments', 'payments', 'payroll', 'settings'])
+    expect(entriesOf(finance).map((e) => e.key)).toEqual(['payments', 'payroll', 'settings'])
     expect(destinations.find((d) => d.key === 'admin')).toBeUndefined()
   })
 
@@ -116,7 +117,8 @@ describe('The navigation registry', () => {
         const allowed = navAreas(role, { lessonManager, billingReader })
           // The two scheduling desks are the Students view of the Schedule: areas for permission, no rail entry.
           // Needs action: hidden from the menu for every role (its page stays; see the test below).
-          .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'needs-action' | 'teacher-schedules' | 'student-schedules'> => !['settings', 'cases', 'needs-action', 'teacher-schedules', 'student-schedules'].includes(a))
+          // Instalments and Money in are tabs of the Payments item (one entry for the three).
+          .filter((a): a is Exclude<NavArea, 'settings' | 'cases' | 'needs-action' | 'teacher-schedules' | 'student-schedules' | 'instalments' | 'money-in'> => !['settings', 'cases', 'needs-action', 'teacher-schedules', 'student-schedules', 'instalments', 'money-in'].includes(a))
           .map((a) => AREA_PATH[a])
         expect([...listed].sort(), role).toEqual([...allowed].filter((p) => p !== '/tasks' && p !== '/dashboard').sort())
         expect(listed, role).not.toContain('/inbox')
@@ -215,10 +217,12 @@ describe('The nine sections', () => {
     return d ? entriesOf(d).map((e) => e.path) : []
   }
 
-  it('Finance holds Instalments and Payments for whoever reads a family\'s money, and nobody else', () => {
-    expect(pathsIn('finance', 'admin', { billingReader: true })).toEqual(['/instalments', '/payments'])
+  it('Finance holds ONE item for parent money (Instalments, Payments, Money in are its tabs) for whoever reads a family\'s money, and nobody else', () => {
+    expect(pathsIn('finance', 'admin', { billingReader: true })).toEqual(['/payments'])
+    // Someone with only Money in still gets the one item, in Money in\'s place.
+    expect(pathsIn('finance', 'admin', { moneyIn: true })).toEqual(['/payments'])
     expect(pathsIn('finance', 'admin', {})).toEqual([])
-    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/instalments', '/admin/payments', '/payroll', '/finance/settings'])
+    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/payments', '/payroll', '/finance/settings'])
     // Parents stay under People, and their profile is where money is recorded.
     expect(pathsIn('people', 'admin', { billingReader: true })).toContain('/parents')
   })
@@ -290,6 +294,23 @@ describe('No URL was lost in the redesign', () => {
     }
   }, 60_000)
 
+  it('the old Instalments and Money-in addresses land on their tab of the one parent-money page, keeping the query', async () => {
+    vi.stubGlobal('fetch', routeFetch({}))
+    for (const [role, from, to] of [
+      ['manager', '/instalments', '/payments?section=instalments'],
+      ['manager', '/instalments?responsible=none', '/payments?responsible=none&section=instalments'],
+      ['manager', '/money-in', '/payments?section=income'],
+      ['super_admin', '/instalments', '/admin/payments?section=instalments'],
+      ['super_admin', '/admin/instalments', '/admin/payments?section=instalments'],
+      ['super_admin', '/money-in', '/admin/payments?section=income'],
+      ['manager', '/payments?tab=income&view=breakdown', '/payments?section=income&tab=breakdown'],
+    ] as const) {
+      const r = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: `staff_${role}`, role, permissions: [] }), route: from })
+      await waitFor(() => expect(r.getByTestId('where').textContent).toBe(to))
+      r.unmount()
+    }
+  })
+
   it('Needs action is in no role\'s menu, yet its address still opens; the old Lesson audio address lands on the Academy calendar', async () => {
     for (const role of ['admin', 'manager', 'super_admin'] as const) {
       const keys = destinationsFor(role, { lessonManager: true, operations: true, sales: true, calendar: true, billingReader: true, certificates: true, materialsWorkspace: true }).flatMap((d) => entriesOf(d).map((e) => e.key))
@@ -315,7 +336,7 @@ describe('No URL was lost in the redesign', () => {
     const legacy = [
       '/trials', '/trials/new-students', '/sales/pipeline', '/schedule', '/teachers', '/teachers/needs-action',
       '/teachers/students', '/teachers/files', '/certificates',
-      '/instalments', '/parents', '/payments', '/materials', '/today',
+      '/parents', '/payments', '/materials', '/today',
       '/stories', '/accounts', '/organization', '/calls', '/chat', '/teacher-attendance',
     ]
     for (const path of legacy) await staysPut('manager', path)
@@ -345,7 +366,7 @@ describe('No URL was lost in the redesign', () => {
     const adminTasks = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_root', role: 'super_admin' }), route: '/admin/tasks' })
     await waitFor(() => expect(adminTasks.getByTestId('where').textContent).toBe('/today?tab=mine'))
     adminTasks.unmount()
-    const admin = ['/admin/dashboard', '/admin/teachers', '/admin/instalments', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/finance/settings']
+    const admin = ['/admin/dashboard', '/admin/teachers', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/finance/settings']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -730,7 +751,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(20)
+    expect(within(nav).getAllByRole('link')).toHaveLength(19)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

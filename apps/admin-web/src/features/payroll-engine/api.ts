@@ -62,7 +62,9 @@ export interface SlipView {
   key: string
   month: string
   status: 'draft' | 'approved' | 'paid'
-  payee: { kind: PayeeKind; id: string; name: string; dept: PayDept; timeKind: TimeKind | null }
+  payee: { kind: PayeeKind; id: string; name: string; dept: PayDept; timeKind: TimeKind | null; teacherType?: 'hourly' | 'part' | 'full' | 'setup' | null; subject?: string | null }
+  /** PD-85: when the payslip was sent to its person (إرسال); null / absent = not sent. */
+  sentAt?: string | null
   currency: string
   lines: SlipLine[]
   earningsMinor: number
@@ -87,7 +89,7 @@ export interface DeptList {
   locked: boolean
   slips: SlipView[]
   candidates: Array<{ id: string; name: string }>
-  totals: { approvedUsdMinor: number; draftCount: number; approvedCount: number; paidCount: number }
+  totals: { approvedUsdMinor: number; draftCount: number; approvedCount: number; paidCount: number; sentCount?: number }
 }
 export interface SlipResult {
   month: string

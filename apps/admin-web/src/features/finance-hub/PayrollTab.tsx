@@ -13,12 +13,15 @@ import type { PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/feature
 import { useDeptSlips, useSetPayee } from '@/features/payroll-engine/hooks'
 import { H, P, R, useCopy } from './copy'
 import { RatesDialog } from './RatesDialog'
+import { SUBJECT_LABEL, TEACHER_SUBJECTS, type TeacherSubject } from '@/features/teacher-files/subjects'
+import { TEACHER_TYPES, countBy, firstType, isSent, isTeacherType, subjectOf, typeOf, type SubjectFilter, type TeacherType } from './teacherGroups'
 import { payslipPath } from './paths'
 import { TEACHER_PAY_PATH, PAYROLL_SETTINGS_PATH } from '@/features/teacher-followup/paths'
 import './finance-hub.css'
 
 const DEPT_LABEL = { teaching: P.teaching, sales: P.sales, operations: P.operations, supervision: P.supervision, marketing: P.marketing } as const
 export const deptLabel = (d: PayDept) => DEPT_LABEL[d]
+const TYPE_LABEL = { hourly: P.typeHourly, part: P.typePart, full: P.typeFull, setup: P.typeSetup } as const
 
 /** Pay settings: for a person not yet in the department (add), or one already in it (edit). A teacher's pay terms live in the teacher file; here only the working time. */
 export function PayeeDialog({
@@ -121,9 +124,10 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
   const asked = params.get('dept') as PayDept | null
   const dept: PayDept = asked && depts.includes(asked) ? asked : depts[0]!
   const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month')! : currentMonth()
-  const set = (k: string, v: string) => {
+  const set = (k: string, v: string, clear: readonly string[] = []) => {
     const p = new URLSearchParams(params)
     p.set(k, v)
+    for (const c of clear) p.delete(c)
     setParams(p, { replace: true })
   }
   const list = useDeptSlips(dept, month)
@@ -131,6 +135,19 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
   const [rates, setRates] = useState(false)
   const monthId = useId()
   const data = list.data
+  // PD-85: two lists (not sent / sent) for every department; the teachers are further split by type, then filtered by subject.
+  const sentView = params.get('sent') === '1'
+  const slips = data?.slips ?? []
+  const inView = slips.filter((s) => isSent(s) === sentView)
+  const teaching = dept === 'teaching'
+  const askedType = params.get('type')
+  const type: TeacherType = isTeacherType(askedType) ? askedType : firstType(inView)
+  const typeCounts = countBy(inView, typeOf)
+  const ofType = teaching ? inView.filter((s) => typeOf(s) === type) : inView
+  const askedSubject = params.get('subject')
+  const subject: SubjectFilter = askedSubject && (TEACHER_SUBJECTS as readonly string[]).includes(askedSubject) ? (askedSubject as TeacherSubject) : 'all'
+  const subjectCounts = countBy(ofType, subjectOf)
+  const shown = teaching && subject !== 'all' ? ofType.filter((s) => subjectOf(s) === subject) : ofType
   const canAdd = dept !== 'teaching' && (data?.candidates.length ?? 0) > 0
   return (
     <section className="fh-section" aria-label={tx(H.payrollTab)}>
@@ -155,11 +172,45 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
             <p className="fh-counts" data-testid="fh-counts">
               {tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
             </p>
-            {data.slips.length === 0 ? (
+            {slips.length > 0 && (
+              <FilterChips<'0' | '1'>
+                variant="tabs"
+                label={tx(P.sentLists)}
+                value={sentView ? '1' : '0'}
+                onChange={(v) => set('sent', v, ['type', 'subject'])}
+                options={[
+                  { value: '0', label: tx(P.notSent), count: slips.filter((s) => !isSent(s)).length },
+                  { value: '1', label: tx(P.sent), count: slips.filter(isSent).length },
+                ]}
+              />
+            )}
+            {teaching && slips.length > 0 && (
+              <>
+                <FilterChips<TeacherType>
+                  variant="tabs"
+                  label={tx(P.teacherTypes)}
+                  value={type}
+                  onChange={(v) => set('type', v, ['subject'])}
+                  options={TEACHER_TYPES.filter((t) => t !== 'setup' || (typeCounts.setup ?? 0) > 0 || type === 'setup').map((t) => ({ value: t, label: tx(TYPE_LABEL[t]), count: typeCounts[t] ?? 0 }))}
+                />
+                <FilterChips<SubjectFilter>
+                  label={tx(P.subjects)}
+                  value={subject}
+                  onChange={(v) => set('subject', v)}
+                  options={[
+                    { value: 'all', label: tx(P.subjectAll), count: ofType.length },
+                    ...TEACHER_SUBJECTS.map((k) => ({ value: k, label: tx(SUBJECT_LABEL[k]), count: subjectCounts[k] ?? 0 })),
+                  ]}
+                />
+              </>
+            )}
+            {slips.length === 0 ? (
               <EmptyState title={tx(P.empty)} hint={dept === 'teaching' ? undefined : tx(P.emptyAdd)} />
+            ) : shown.length === 0 ? (
+              <EmptyState title={tx(sentView ? P.sentEmpty : teaching ? P.emptyFilter : P.allSentEmpty)} />
             ) : (
               <ul className="fh-list">
-                {data.slips.map((s) => (
+                {shown.map((s) => (
                   <li key={s.key}>
                     <Link className="fh-card" to={payslipPath(s.payee.kind, s.payee.id, month, dept)} aria-label={`${tx(P.open)}: ${s.payee.name}`}>
                       <span className="fh-card__main">

@@ -127,7 +127,7 @@ export interface TeacherFile {
     daysOff: DayOff[]
   }
   /** PD-18. Optional: older servers omit them. */
-  employment?: { teachingMarket: string | null; studentCount: number }
+  employment?: { teachingMarket: string | null; subject?: string | null; studentCount: number }
   /** What was recorded, for every reader. Amounts are only in `/finance`. */
   history?: {
     bonuses: Array<{ id: string; reason: string; createdAt: string; author: Person }>
@@ -150,6 +150,8 @@ export interface PersonalPatch {
   email?: string | null
   joinedOn?: string | null
   teachingMarket?: string | null
+  /** PD-85: quran | arabic | math | english | science | other; null clears. */
+  subject?: string | null
   reason: string
 }
 

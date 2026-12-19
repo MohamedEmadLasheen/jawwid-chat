@@ -2007,6 +2007,8 @@ model TeacherFile {
   joinedOn       DateTime? @map("joined_on") @db.Date
   /// PD-18: employment, not finance.
   teachingMarket String?   @map("teaching_market")
+  /// PD-85: the one subject taught (quran, arabic, math, english, science, other); null = unset.
+  subject        String?
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   updatedBy      String?   @map("updated_by") @db.Uuid
 
