@@ -167,6 +167,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /me/leave-requests': 'a teacher’s own leave request; only staff read it',
   'POST /me/leave-requests/:id/withdraw': 'a teacher’s own leave request; only staff read it',
   'POST /me/legal/accept': 'accepting the terms: how an account gets through the gate (§7.4)',
+  'PUT /me/birth-date': 'the caller’s own birth date (a teacher); only the academy reads it',
   'PUT /me/location': 'the caller’s own setting; nobody reads it as content',
   'POST /me/location/later': 'the caller’s own setting; nobody reads it as content',
   'PUT /me/notification-settings': 'the caller’s own setting; nobody reads it as content',

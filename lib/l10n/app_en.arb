@@ -3759,5 +3759,13 @@
   "scheduledWhen": "{when} · Cairo time",
   "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}},
   "settingsVersionLine": "Version {version}",
-  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}}
+  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}},
+  "occasionCelebrationClose": "Close",
+  "@occasionCelebrationClose": {"description": "PD-74: the button that closes the birthday / join-anniversary celebration."},
+  "myBirthDateTitle": "My birth date",
+  "@myBirthDateTitle": {"description": "Settings row (teachers): the person's own birth date, used for the birthday celebration."},
+  "myBirthDateNotSet": "Not set",
+  "myBirthDateHelp": "Select your birth date",
+  "myBirthDateSaved": "Birth date saved",
+  "myBirthDateSaveFailed": "Couldn't save your birth date. Try again."
 }

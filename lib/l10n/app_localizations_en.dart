@@ -5944,4 +5944,23 @@ class L10nEn extends L10n {
   String settingsVersionLine(String version) {
     return 'Version $version';
   }
+
+  @override
+  String get occasionCelebrationClose => 'Close';
+
+  @override
+  String get myBirthDateTitle => 'My birth date';
+
+  @override
+  String get myBirthDateNotSet => 'Not set';
+
+  @override
+  String get myBirthDateHelp => 'Select your birth date';
+
+  @override
+  String get myBirthDateSaved => 'Birth date saved';
+
+  @override
+  String get myBirthDateSaveFailed =>
+      'Couldn\'t save your birth date. Try again.';
 }

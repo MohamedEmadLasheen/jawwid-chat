@@ -6044,4 +6044,22 @@ class L10nAr extends L10n {
   String settingsVersionLine(String version) {
     return 'الإصدار $version';
   }
+
+  @override
+  String get occasionCelebrationClose => 'إغلاق';
+
+  @override
+  String get myBirthDateTitle => 'تاريخ ميلادي';
+
+  @override
+  String get myBirthDateNotSet => 'غير محدد';
+
+  @override
+  String get myBirthDateHelp => 'اختر تاريخ ميلادك';
+
+  @override
+  String get myBirthDateSaved => 'تم حفظ تاريخ الميلاد';
+
+  @override
+  String get myBirthDateSaveFailed => 'تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى.';
 }

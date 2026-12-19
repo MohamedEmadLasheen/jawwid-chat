@@ -10170,6 +10170,42 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Version {version}'**
   String settingsVersionLine(String version);
+
+  /// PD-74: the button that closes the birthday / join-anniversary celebration.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get occasionCelebrationClose;
+
+  /// Settings row (teachers): the person's own birth date, used for the birthday celebration.
+  ///
+  /// In en, this message translates to:
+  /// **'My birth date'**
+  String get myBirthDateTitle;
+
+  /// No description provided for @myBirthDateNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get myBirthDateNotSet;
+
+  /// No description provided for @myBirthDateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Select your birth date'**
+  String get myBirthDateHelp;
+
+  /// No description provided for @myBirthDateSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth date saved'**
+  String get myBirthDateSaved;
+
+  /// No description provided for @myBirthDateSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your birth date. Try again.'**
+  String get myBirthDateSaveFailed;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

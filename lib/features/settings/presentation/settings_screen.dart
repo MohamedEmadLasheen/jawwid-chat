@@ -19,6 +19,7 @@ import '../../app_lock/application/app_lock_controller.dart';
 import '../../app_lock/data/device_security_settings.dart';
 import '../../app_lock/domain/app_lock_settings.dart';
 import '../../app_lock/presentation/unlock_platform.dart';
+import '../../occasions/presentation/my_birth_date_tile.dart';
 import '../../profile/presentation/profile_photos_section.dart';
 import '../../rewards/application/reward_feed.dart';
 import '../application/app_version.dart';
@@ -194,6 +195,8 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.myLeave),
             ),
             const Divider(),
+            // PD-74: their own birth date, for the birthday celebration (a student has no login of their own).
+            const MyBirthDateTile(),
           ],
           // PD-32: Starred messages moved to the Chats screen's "Starred" chip.
           // PD-57: what the user reported and our answers, in a build with the report route.

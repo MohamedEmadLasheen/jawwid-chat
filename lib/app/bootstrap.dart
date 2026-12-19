@@ -51,6 +51,7 @@ import '../features/calls/data/http_scheduled_call_repository.dart';
 import '../features/calls/data/scheduled_call_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
+import '../features/occasions/data/occasions_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
 import '../features/messages/application/drafts_controller.dart';
 import '../features/messages/data/chat_theme_repository.dart';
@@ -290,6 +291,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-45: the parent's own location and the country / subdivision lists.
     locationRepositoryProvider.overrideWithValue(HttpLocationRepository(client: client)),
+    // PD-74: today's birthday / join anniversary, and a teacher's own birth date.
+    occasionsRepositoryProvider.overrideWithValue(HttpOccasionsRepository(client: client)),
     // PD-32: a parent's feedback about the teacher.
     feedbackRepositoryProvider.overrideWithValue(
       HttpFeedbackRepository(client: client),

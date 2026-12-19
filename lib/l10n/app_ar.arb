@@ -2303,5 +2303,13 @@
   "scheduledAttachments": "{count, plural, =1{مرفق واحد} =2{مرفقان} few{{count} مرفقات} other{{count} مرفقًا}}",
   "scheduledWhen": "{when} · بتوقيت القاهرة",
   "settingsVersionLine": "الإصدار {version}",
-  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}}
+  "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}},
+  "occasionCelebrationClose": "إغلاق",
+  "@occasionCelebrationClose": {"description": "PD-74: the button that closes the birthday / join-anniversary celebration."},
+  "myBirthDateTitle": "تاريخ ميلادي",
+  "@myBirthDateTitle": {"description": "Settings row (teachers): the person's own birth date, used for the birthday celebration."},
+  "myBirthDateNotSet": "غير محدد",
+  "myBirthDateHelp": "اختر تاريخ ميلادك",
+  "myBirthDateSaved": "تم حفظ تاريخ الميلاد",
+  "myBirthDateSaveFailed": "تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى."
 }
