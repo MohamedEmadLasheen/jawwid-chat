@@ -70,6 +70,13 @@ const EGYPT_INTL = /^(?:00)?200?1[0125]\d{8}$/;
 const GULF_NATIONAL = /^05\d{8}$/;
 const GULF_INTL = /^(?:00)?(?:971|966)0?5\d{8}$/;
 const INTL_PLUS = /^[1-9]\d{7,14}$/;
+// Written without the leading 0 (how many people type a number after "call me on"). Same canonical value as the
+// national form, so one number hashes the same however it is written.
+const EGYPT_BARE = /^1[0125]\d{8}$/;
+const GULF_BARE = /^5\d{8}$/;
+// Any other bare run of 9 to 11 digits is phone-shaped (dates, prices, Quran references and counting are masked or
+// excluded before this is asked).
+const BARE_RUN = /^\d{9,11}$/;
 const INTL_00 = /^00[1-9]\d{6,13}$/;
 
 /** The canonical form of a phone-shaped digit string, or null when it is not phone-shaped. */
@@ -80,6 +87,9 @@ export function phoneCanon(digits: string, plus: boolean): string | null {
   if (GULF_INTL.test(digits)) return `GULF${digits.slice(-9)}`;
   if (plus && INTL_PLUS.test(digits)) return digits;
   if (INTL_00.test(digits)) return digits.slice(2);
+  if (EGYPT_BARE.test(digits)) return `EG${digits}`;
+  if (GULF_BARE.test(digits)) return `GULF${digits}`;
+  if (BARE_RUN.test(digits)) return `BARE${digits}`;
   return null;
 }
 
@@ -149,6 +159,10 @@ const Y = String.raw`(?:19|20)\d{2}`;
 const M = String.raw`(?:0?[1-9]|1[0-2])`;
 const D = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const SEP = String.raw`[\/\-.]`;
+/** A Quran reference, chapter:verse (or a verse range): "2:255", "2:255-257". Never a number to call. */
+const QURAN_REF_RE = /(?<![0-9])\d{1,3}\s*[:：]\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?(?![0-9])/g;
+/** A number grouped in thousands with commas: "1,234,567,890" is an amount, not a phone. */
+const GROUPED_AMOUNT_RE = /(?<![0-9,])\d{1,3}(?:,\d{3})+(?![0-9])/g;
 const DATE_RE = new RegExp(
   `(?<![0-9])(?:${Y}${SEP}${M}${SEP}${D}|${D}${SEP}${M}${SEP}${Y}|${M}${SEP}${D}${SEP}${Y})(?![0-9])`,
   'g',
@@ -412,6 +426,10 @@ export function detect(input: DetectInput): DetectResult {
     DATE_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = DATE_RE.exec(text)) !== null) mask(m.index, m.index + m[0].length);
+    for (const re of [QURAN_REF_RE, GROUPED_AMOUNT_RE]) {
+      re.lastIndex = 0;
+      while ((m = re.exec(text)) !== null) mask(m.index, m.index + m[0].length);
+    }
     for (const re of [PRICE_AFTER_CUR, PRICE_BEFORE_CUR]) {
       re.lastIndex = 0;
       while ((m = re.exec(text)) !== null) {

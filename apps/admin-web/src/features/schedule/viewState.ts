@@ -109,7 +109,8 @@ export function parseViewState(params: URLSearchParams, today: string): ViewStat
     if (value) scalars[k] = value
   }
   return {
-    view: VIEWS.includes(v as View) ? (v as View) : 'week',
+    // The day board is the schedule's front page (owner, 2026-12-19).
+    view: VIEWS.includes(v as View) ? (v as View) : 'day',
     date: d && DAY_RE.test(d) ? d : today,
     lists,
     scalars,

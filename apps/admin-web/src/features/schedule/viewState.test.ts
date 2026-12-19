@@ -64,7 +64,7 @@ describe('ranges', () => {
 describe('the URL', () => {
   it('defaults to this week, and reads every filter back', () => {
     const empty = parseViewState(new URLSearchParams(''), '2026-10-26')
-    expect(empty).toMatchObject({ view: 'week', date: '2026-10-26', scalars: {} })
+    expect(empty).toMatchObject({ view: 'day', date: '2026-10-26', scalars: {} })
     expect(activeFilterCount(empty)).toBe(0)
     const s = parseViewState(
       new URLSearchParams('view=month&date=2026-10-05&teacherIds=t1,t2&supervisorIds=none&timeFrom=12:00&onlyMatching=false&view2=x'),
@@ -78,7 +78,7 @@ describe('the URL', () => {
   })
 
   it('a bad view or date falls back rather than failing', () => {
-    expect(parseViewState(new URLSearchParams('view=year&date=26/10'), '2026-10-26')).toMatchObject({ view: 'week', date: '2026-10-26' })
+    expect(parseViewState(new URLSearchParams('view=year&date=26/10'), '2026-10-26')).toMatchObject({ view: 'day', date: '2026-10-26' })
   })
 
   it('asks the API for the view\'s days and exactly the filters set', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -9,10 +9,12 @@ import { Dialog } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { useLessonAccess } from '@/features/teachers/hooks'
-import { AgendaView, MonthAgenda } from './Agenda'
+import { MonthAgenda } from './Agenda'
 import type { CalendarLesson } from './api'
 import { AttentionPanel, type Highlight } from './Attention'
 import { MonthView, WeekBoard } from './Board'
+import { BoardTools } from './BoardTools'
+import { DayBoard } from './DayBoard'
 import { PhoneWeek } from './PhoneWeek'
 import { FindFreeDialog } from './FindFree'
 import { S, VIEW_LABEL, WEEKDAYS, dayLabel, useScheduleText } from './copy'
@@ -20,16 +22,18 @@ import { FilterBar } from './FilterBar'
 import { StudentsDesk } from '@/features/teachers/StudentSchedulesPage'
 import { SearchBox } from './SearchBox'
 import { SavedViewsMenu, useSavedViews } from './SavedViews'
-import { useCalendarOptions, useCalendarStats, useCalendarSummary, useCalendarWindow, useNow, useStoredFlag, useWeekStart } from './hooks'
+import { useCalendarOptions, useCalendarStats, useCalendarSummary, useCalendarWindow, useNow, useStoredFlag, useStoredZone, useWeekStart } from './hooks'
 import { findIssues, type Findings } from './issues'
 import { PaletteStyle } from './palette'
 import { TeacherHours, Figures, HeatKey, LegendHelp, LessonDetails } from './Panels'
-import { DayView } from './Timeline'
+import { moveBetweenBlocks } from './blockNav'
 import { VIEWS, academyToday, activeFilterCount, addDays, clearFilters, apiQuery, daysOf, isoWeekday, parseViewState, rangeFor, step, toParams, weekStart, type View, type ViewState } from './viewState'
 import './schedule.css'
 
 const NO_FINDINGS: Findings = { issues: [], clashing: new Set(), uncovered: new Set(), absent: new Set(), byCell: new Map() }
 const NOTHING: ReadonlySet<string> = new Set()
+/** A phone: one breakpoint for the page's logic and its styles. */
+export const PHONE_QUERY = '(max-width: 767px)'
 
 /**
  * PD-38: the academy's schedule. One question first: what in the academy's
@@ -62,12 +66,17 @@ export function SchedulePage() {
   const state = useMemo(() => parseViewState(params, today), [params, today])
   const update = useCallback((next: ViewState) => setParams(toParams(next), { replace: false }), [setParams])
   const [lesson, setLesson] = useState<CalendarLesson | null>(null)
-  // A phone: the agenda, and the filters in a bottom sheet (owner, 2026-10-28).
-  const narrow = useMediaQuery('(max-width: 720px)')
+  // A phone: the same boards, smaller, and the filters in a bottom sheet (owner, 2026-10-28). One breakpoint for the page and
+  // its styles (the CSS says 767px too); the day is never a list (owner, 2026-12-19).
+  const narrow = useMediaQuery(PHONE_QUERY)
+  // The day board's own choices, kept on this browser: zoom, hiding empty teachers, and the clock's zone (display only).
+  const [detailed, setDetailed] = useStoredFlag('jawwid.schedule.board-detailed', true)
+  const [hideEmpty, setHideEmpty] = useStoredFlag('jawwid.schedule.board-hide-empty', false)
+  const [zone, setZone] = useStoredZone()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [byTeacher, setByTeacher] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
-  const [attnFolded, setAttnFolded] = useStoredFlag('jawwid.schedule.attention-folded', typeof window !== 'undefined' && window.innerWidth < 1200 && window.innerWidth > 720)
+  const [attnFolded, setAttnFolded] = useStoredFlag('jawwid.schedule.attention-folded', typeof window !== 'undefined' && window.innerWidth < 1200 && window.innerWidth > 767)
   const [attnFoldedNarrow, setAttnFoldedNarrow] = useState(true)
   // What an attention item points at: while hovered, and after it is chosen.
   const [hover, setHover] = useState<Highlight | null>(null)
@@ -124,15 +133,15 @@ export function SchedulePage() {
     if (!id || state.view !== 'day' || !win.data || win.isFetching) return
     focusRef.current = null
     setPinned({ teacherId: id, lessonIds: [] })
-    document.querySelector(`.sc-grid [data-teacher="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+    document.querySelector(`:is(.sc-grid, .sc-db) [data-teacher="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'center', inline: 'nearest' })
   }, [state.view, win.data, win.isFetching])
 
   const reveal = (h: Highlight) => {
     setPinned(h)
     const first = h.lessonIds[0]
     const el = first
-      ? document.querySelector<HTMLElement>(`.sc-grid [data-lesson="${CSS.escape(first)}"]`)
-      : document.querySelector<HTMLElement>(`.sc-grid [data-teacher="${CSS.escape(h.teacherId)}"]`)
+      ? document.querySelector<HTMLElement>(`:is(.sc-grid, .sc-db) [data-lesson="${CSS.escape(first)}"]`)
+      : document.querySelector<HTMLElement>(`:is(.sc-grid, .sc-db) [data-teacher="${CSS.escape(h.teacherId)}"]`)
     el?.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'smooth' })
   }
 
@@ -217,7 +226,7 @@ export function SchedulePage() {
   )
 
   return (
-    <div className={`page sc-page${narrow ? ' sc-page--narrow' : ''}`}>
+    <div className={`page sc-page${narrow ? ' sc-page--narrow' : ''}${state.view === 'day' && !studentsMode ? ' sc-page--board' : ''}`}>
       <PaletteStyle />
       <div className="page__inner sc-inner">
         <header className="page-header mast sc-mast">
@@ -274,8 +283,21 @@ export function SchedulePage() {
           <div className={`sc-work${showPanel && !narrow ? '' : ' sc-work--solo'}${attnFolded ? ' sc-work--folded' : ''}`}>
             <div className="sheet sc-sheet">
               {byTeacher && stats.data && <TeacherHours state={state} weekStart={weekStartsOn} />}
-              {narrow && showPanel && panel(true)}
-              {narrow && state.view === 'day' && <DateStrip date={state.date} today={today} start={weekStartsOn} onPick={(date) => update({ ...state, date })} />}
+              {narrow && showPanel && state.view !== 'day' && panel(true)}
+              {state.view === 'day' && <DateStrip date={state.date} today={today} start={weekStartsOn} onPick={(date) => update({ ...state, date })} />}
+              {state.view === 'day' && (
+                <BoardTools
+                  hideEmpty={hideEmpty}
+                  onHideEmpty={setHideEmpty}
+                  detailed={detailed}
+                  onDetailed={setDetailed}
+                  zone={zone}
+                  onZone={setZone}
+                  day={range.from}
+                  now={now}
+                  onPick={(id) => reveal({ teacherId: id, lessonIds: [] })}
+                />
+              )}
               <QueryBoundary isLoading={active.isLoading} error={active.error} onRetry={() => void active.refetch()}>
                 {teachers && teachers.length === 0 && (
                   <EmptyState
@@ -290,35 +312,43 @@ export function SchedulePage() {
                     }
                   />
                 )}
-                <ScrollBox narrow={narrow} busy={active.isFetching} sideways={state.view === 'day'} watch={win.data}>
-                  {teachers && teachers.length > 0 && narrow && (
-                    <>
-                      {state.view === 'week' && win.data && <PhoneWeek data={win.data} findings={findings} today={today} onLesson={setLesson} />}
-                      {!month && state.view !== 'week' && win.data && <AgendaView data={win.data} findings={findings} now={now} onLesson={setLesson} />}
-                      {month && summary.data && <MonthAgenda data={summary.data} onOpenDay={(d) => openDay(d)} />}
-                    </>
-                  )}
-                  {teachers && teachers.length > 0 && !narrow && (
-                    <>
-                      {state.view === 'day' && win.data && (
-                        <DayView
-                          data={win.data}
-                          day={range.from}
-                          findings={findings}
-                          highlight={highlight && highlight.lessonIds.length > 0 ? new Set(highlight.lessonIds) : NOTHING}
-                          highlightTeacher={highlight?.teacherId ?? null}
-                          now={now}
-                          isToday={range.from === today}
-                          onLesson={setLesson}
-                        />
-                      )}
-                      {state.view === 'week' && win.data && (
-                        <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} onLesson={setLesson} />
-                      )}
-                      {month && summary.data && <MonthView data={summary.data} today={today} onOpenDay={(d, t) => openDay(d, t)} />}
-                    </>
-                  )}
-                </ScrollBox>
+                {state.view === 'day' && teachers && teachers.length > 0 && win.data && (
+                  <div className="sc-db-wrap" aria-busy={active.isFetching}>
+                    <DayBoard
+                      data={win.data}
+                      day={range.from}
+                      findings={findings}
+                      highlight={highlight && highlight.lessonIds.length > 0 ? new Set(highlight.lessonIds) : NOTHING}
+                      highlightTeacher={highlight?.teacherId ?? null}
+                      now={now}
+                      isToday={range.from === today}
+                      zone={zone}
+                      detailed={detailed}
+                      hideEmpty={hideEmpty}
+                      onLesson={setLesson}
+                    />
+                  </div>
+                )}
+                {state.view !== 'day' && (
+                  <ScrollBox narrow={narrow} busy={active.isFetching} watch={win.data}>
+                    {teachers && teachers.length > 0 && narrow && (
+                      <>
+                        {state.view === 'week' && win.data && <PhoneWeek data={win.data} findings={findings} today={today} onLesson={setLesson} />}
+                        {month && summary.data && <MonthAgenda data={summary.data} onOpenDay={(d) => openDay(d)} />}
+                      </>
+                    )}
+                    {teachers && teachers.length > 0 && !narrow && (
+                      <>
+                        {state.view === 'week' && win.data && (
+                          <WeekBoard data={win.data} findings={findings} today={today} highlightTeacher={highlight?.teacherId ?? null} onOpenDay={openDay} onLesson={setLesson} />
+                        )}
+                        {month && summary.data && <MonthView data={summary.data} today={today} onOpenDay={(d, t) => openDay(d, t)} />}
+                      </>
+                    )}
+                  </ScrollBox>
+                )}
+                {/* A phone's day: the board first, what needs attention under it. */}
+                {narrow && showPanel && state.view === 'day' && panel(true)}
                 {month && !narrow && (teachers?.length ?? 0) > 0 && (
                   <HeatKey note={tx(S.attnMonth)} onOpenWeek={() => update({ ...state, view: 'week', date: state.date.slice(0, 7) === today.slice(0, 7) ? today : state.date })} />
                 )}
@@ -339,6 +369,7 @@ export function SchedulePage() {
           clash={findings.clashing.has(lesson.id)}
           uncovered={findings.uncovered.has(lesson.id)}
           deskAccess={deskAccess}
+          zone={zone}
           onClose={() => setLesson(null)}
         />
       )}
@@ -357,38 +388,10 @@ export function SchedulePage() {
 }
 
 /**
- * The grid's scroller. A day longer than the sheet scrolls sideways; then a
- * quiet control at each edge says there are earlier or later hours, and moves
- * three hours that way.
+ * The week and month grids' scroller: it scrolls both ways inside the sheet. (The day has its own, in DayBoard.)
  */
-function ScrollBox({ narrow, busy, sideways, watch, children }: { narrow: boolean; busy: boolean; sideways: boolean; watch: unknown; children: ReactNode }) {
-  const tx = useScheduleText()
-  const ref = useRef<HTMLDivElement>(null)
-  const [edges, setEdges] = useState({ earlier: false, later: false })
-  const measure = useCallback(() => {
-    const el = ref.current
-    if (!el || !sideways) return setEdges({ earlier: false, later: false })
-    const max = el.scrollWidth - el.clientWidth
-    const at = Math.abs(el.scrollLeft)
-    setEdges({ earlier: at > 4, later: at < max - 4 })
-  }, [sideways])
-  useEffect(() => {
-    measure()
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [measure, watch])
-  const move = (dir: -1 | 1) => {
-    const el = ref.current
-    if (!el) return
-    const hour = el.querySelector<HTMLElement>('.sc-grid--day')?.getBoundingClientRect().width ?? 0
-    const hours = Number(el.querySelector<HTMLElement>('.sc-grid--day')?.dataset.hours ?? 1)
-    const step = ((hour - (el.querySelector<HTMLElement>('.sc-row__head')?.offsetWidth ?? 0)) / Math.max(1, hours)) * 3
-    const rtl = getComputedStyle(el).direction === 'rtl'
-    el.scrollBy?.({ left: (rtl ? -dir : dir) * step, behavior: 'smooth' })
-  }
+function ScrollBox({ narrow, busy, watch, children }: { narrow: boolean; busy: boolean; watch: unknown; children: ReactNode }) {
+  void watch
   if (narrow) {
     return (
       <div className="sc-agenda-wrap" aria-busy={busy}>
@@ -398,61 +401,11 @@ function ScrollBox({ narrow, busy, sideways, watch, children }: { narrow: boolea
   }
   return (
     <div className="sc-scrollbox">
-      <div ref={ref} className="sc-scroll" aria-busy={busy} onKeyDown={moveBetweenBlocks} onScroll={measure}>
+      <div className="sc-scroll" aria-busy={busy} onKeyDown={moveBetweenBlocks}>
         {children}
       </div>
-      {edges.earlier && (
-        <button type="button" className="sc-edge sc-edge--earlier" aria-label={tx(S.earlier)} title={tx(S.earlier)} onClick={() => move(-1)}>
-          <Icon name="caretLeft" size={18} />
-        </button>
-      )}
-      {edges.later && (
-        <button type="button" className="sc-edge sc-edge--later" aria-label={tx(S.later)} title={tx(S.later)} onClick={() => move(1)}>
-          <Icon name="chevronForward" size={18} />
-        </button>
-      )}
     </div>
   )
-}
-
-/**
- * The arrow keys move between lessons (the day) or days (the boards): along
- * the row by where each block sits on screen, so the keys follow the axis in
- * either direction; up and down to the nearest block in the next row that has
- * one. Enter opens it (each is a button); Escape closes what opened.
- */
-function moveBetweenBlocks(e: ReactKeyboardEvent<HTMLDivElement>) {
-  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
-  const from = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]')
-  if (!from) return
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-nav]')]
-  const centre = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect()
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-  }
-  const row = Number(from.dataset.row)
-  const at = centre(from)
-  let next: HTMLElement | undefined
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const sign = e.key === 'ArrowRight' ? 1 : -1
-    next = items
-      .filter((el) => el !== from && Number(el.dataset.row) === row && (centre(el).x - at.x) * sign > 0.5)
-      .sort((a, b) => Math.abs(centre(a).x - at.x) - Math.abs(centre(b).x - at.x))[0]
-  } else {
-    const sign = e.key === 'ArrowDown' ? 1 : -1
-    const rows = [...new Set(items.map((el) => Number(el.dataset.row)))].filter((r) => (r - row) * sign > 0).sort((a, b) => (a - b) * sign)
-    const target = rows[0]
-    if (target !== undefined) {
-      next = items
-        .filter((el) => Number(el.dataset.row) === target)
-        .sort((a, b) => Math.abs(centre(a).x - at.x) - Math.abs(centre(b).x - at.x))[0]
-    }
-  }
-  if (next) {
-    e.preventDefault()
-    next.focus()
-    next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }
 }
 
 /**
@@ -511,7 +464,7 @@ function DateStrip({ date, today, start, onPick }: { date: string; today: string
   const { locale } = useI18n()
   const from = weekStart(date, start)
   return (
-    <div className="sc-strip" role="group" aria-label={tx(S.date)}>
+    <div className="sc-strip" role="group" aria-label={tx(S.dayStrip)}>
       {daysOf(from, addDays(from, 7)).map((d) => (
         <button
           key={d}

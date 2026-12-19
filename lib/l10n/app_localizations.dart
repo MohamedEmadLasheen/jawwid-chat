@@ -9997,6 +9997,18 @@ abstract class L10n {
   /// **'The link could not be saved'**
   String get lessonLinkSaveFailed;
 
+  /// No description provided for @chatRecordingBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording…'**
+  String get chatRecordingBubble;
+
+  /// No description provided for @chatTypingBubbleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTypingBubbleLabel;
+
   /// No description provided for @chatTypingDirect.
   ///
   /// In en, this message translates to:
