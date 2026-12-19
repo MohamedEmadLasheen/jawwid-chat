@@ -57,3 +57,37 @@ describe('composer Enter key', () => {
     expect(sent[0]?.body).toBe('one\ntwo')
   })
 })
+
+describe('composer Enter key by device', () => {
+  const device = (kind: 'desktop' | 'touch') =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: kind === 'desktop' ? query.includes('pointer: fine') : query.includes('pointer: coarse'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+
+  it('desktop: Enter sends, Shift+Enter is a new line, IME composing never sends', async () => {
+    device('desktop')
+    const sent = setup(null)
+    const box = screen.getByRole('combobox', { name: 'Message' }) as HTMLTextAreaElement
+    await userEvent.type(box, 'one{Shift>}{Enter}{/Shift}two')
+    expect(sent).toHaveLength(0)
+    expect(box.value).toBe('one\ntwo')
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    expect(sent).toHaveLength(0)
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.body).toBe('one\ntwo')
+  })
+
+  it('touch: the return key is a new line and never sends', async () => {
+    device('touch')
+    const sent = setup(null)
+    const box = screen.getByRole('combobox', { name: 'Message' }) as HTMLTextAreaElement
+    await userEvent.type(box, 'one{Enter}two')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(sent).toHaveLength(0)
+    expect(box.value).toBe('one\ntwo')
+  })
+})

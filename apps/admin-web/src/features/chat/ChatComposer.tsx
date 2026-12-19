@@ -51,6 +51,14 @@ const HINT_MIN_WIDTH = 460
  * it is on the whole composer turns gold paper, under the lock-note mark and
  * its words, so a note is never sent to a family by mistake.
  */
+/** Plain Enter sends only on a device with a physical keyboard and fine pointer; touch keeps Enter as a new line.
+ *  Decided by the device, not the key event (a phone's return key fires keydown Enter too). */
+const enterSends = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+  !window.matchMedia('(pointer: coarse)').matches
+
 export function ChatComposer({
   onSend,
   reply,
@@ -533,8 +541,13 @@ export function ChatComposer({
               setDismissed(body)
               return
             }
-            // Enter is a new line (the browser's default). Only Ctrl/Cmd+Enter sends, and never mid-IME.
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+            // Never send mid-IME. Ctrl/Cmd+Enter always sends. A plain Enter sends only on a device with a
+            // physical keyboard and a fine pointer (Shift+Enter = new line); on touch it stays a new line.
+            if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              (e.ctrlKey || e.metaKey || (!e.shiftKey && enterSends()))
+            ) {
               e.preventDefault()
               submit()
             }
