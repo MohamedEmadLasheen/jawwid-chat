@@ -16,7 +16,7 @@ create table if not exists chat.payroll_slip_send (
   month           date not null,
   sent_by         uuid not null references chat.staff (id),
   sent_at         timestamptz not null default now(),
-  message_id      uuid
+  message_id      uuid references chat.message (id) on delete set null
 );
 create index if not exists payroll_slip_send_month on chat.payroll_slip_send (organization_id, month);
 
