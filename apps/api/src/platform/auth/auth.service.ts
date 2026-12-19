@@ -12,6 +12,7 @@ import type { Actor } from '../types';
 import { AuthorizationService } from '../authorization.service';
 import { accountAdminStandingOf } from '../account-admin-standing';
 import { AuthError, AuthErrorCode } from './auth.errors';
+import { CommError, CommErrorCode } from '../errors';
 import { AuthConfig, loadAuthConfig } from './auth.config';
 import {
   AccessClaims,
@@ -112,6 +113,8 @@ export const REFRESH_GRACE_SECONDS = 120;
 const GRACE_MAX_HOPS = 5;
 /** A retired session with no recorded successor is only rescued once its rotation cannot still be running. */
 const GRACE_INTERRUPTED_MIN_AGE_SECONDS = 15;
+const GRACE_WAIT_MS = 1500;
+const GRACE_POLL_MS = 250;
 
 type GraceSession = Awaited<ReturnType<AuthService['loadSessionForRefresh']>> & object;
 
@@ -950,11 +953,30 @@ export class AuthService {
         // The rotation retired this session but its successor was never recorded: it was
         // interrupted between the two steps (or this is a row from before the link existed).
         // Only the FIRST hop may be that, and not while that rotation could still be running.
-        if (i === 0 && hop.revokedAt && now - hop.revokedAt.getTime() >= GRACE_INTERRUPTED_MIN_AGE_SECONDS * 1000) {
-          const again = await this.prisma.session.findUnique({ where: { id: hop.id }, include: { account: true } });
+        if (i !== 0 || !hop.revokedAt) return 'theft';
+        if (now - hop.revokedAt.getTime() >= GRACE_INTERRUPTED_MIN_AGE_SECONDS * 1000) {
+          const again = await this.loadSessionForRefresh(hop.id);
           return again && !again.rotatedToSessionId ? again : 'theft';
         }
-        return 'theft';
+        // Young: the rotation that retired it may still be running (the client's first request
+        // timed out but the server is still working). Wait briefly for its successor to appear;
+        // if it does not, answer a retryable 503 -- never "theft", never "signed out".
+        for (let waited = 0; waited < GRACE_WAIT_MS; waited += GRACE_POLL_MS) {
+          await new Promise((resolve) => setTimeout(resolve, GRACE_POLL_MS));
+          const fresh = await this.prisma.session.findUnique({ where: { id: hop.id } });
+          if (fresh?.rotatedToSessionId) {
+            hop = fresh;
+            break;
+          }
+        }
+        if (!hop.rotatedToSessionId) {
+          throw new CommError(
+            CommErrorCode.REFRESH_IN_PROGRESS,
+            'this session is being refreshed; retry in a moment',
+            503,
+          );
+        }
+        continue;
       }
       const next = await this.prisma.session.findUnique({
         where: { id: hop.rotatedToSessionId },

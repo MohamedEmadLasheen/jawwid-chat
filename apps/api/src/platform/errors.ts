@@ -141,6 +141,8 @@ export enum CommErrorCode {
   STORY_DELETED = 'COMM.STORY_DELETED',
   /** PD-34: a Notification Center entry that is not the caller's, or does not exist -- one answer for both. */
   NOTIFICATION_NOT_FOUND = 'COMM.NOTIFICATION_NOT_FOUND',
+  /** Stay signed in: this session's refresh is still being processed (a retry raced it). 503, safe to retry; never ends a session. */
+  REFRESH_IN_PROGRESS = 'COMM.REFRESH_IN_PROGRESS',
   /** LR-46: the push token is another account's, registered by a session that is still signed in. 409. */
   DEVICE_TOKEN_IN_USE = 'COMM.DEVICE_TOKEN_IN_USE',
   STORY_DELETE_REASON_REQUIRED = 'COMM.STORY_DELETE_REASON_REQUIRED',

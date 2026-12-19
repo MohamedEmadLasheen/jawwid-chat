@@ -107,12 +107,13 @@ describe('session lifecycle', () => {
     expect(await auth.authenticate(retry.accessToken)).not.toBeNull();
   });
 
-  it('GRACE: a replay that races the rotation (seconds old, no successor yet) is NOT rescued', async () => {
+  it('GRACE: a replay that races a rotation still running (seconds old, no successor yet) gets a retryable 503, never theft and never a sign-out', async () => {
     const first = await auth.login('parent-session', PASSWORD);
     const row = db.sessions.find((s) => s.id === first.sessionId)!;
     row.revokedAt = new Date(Date.now() - 2_000);
     row.revokedReason = 'rotated';
-    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+    await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: 'COMM.REFRESH_IN_PROGRESS', status: 503 });
+    expect(db.sessions.filter((s) => s.revokedAt && s.revokedReason !== 'rotated')).toEqual([]);
   });
 
   it('GRACE: concurrent retries with the same old token all succeed and revoke nothing else', async () => {
