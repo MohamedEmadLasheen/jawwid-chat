@@ -1958,7 +1958,7 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(within(dialog).getByText('Nobody')).toBeInTheDocument()
   })
 
-  it("someone else's typing shows in the header; the viewer's own and another chat's never do", async () => {
+  it("someone else's typing shows as a dots bubble in the thread; the viewer's own and another chat's never do", async () => {
     stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
     renderChat('/chat/c1')
     await screen.findByText('body m1')
@@ -1968,19 +1968,25 @@ describe('PD-37: ticks, Message info, typing and presence', () => {
     expect(screen.queryByText(/is typing/)).not.toBeInTheDocument()
 
     act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
-    expect((await screen.findAllByText('Teacher Omar is typing…')).length).toBeGreaterThan(0) // header and list row
+    const bubble = await screen.findByTestId('live-bubble')
+    expect(bubble).toHaveAttribute('data-activity', 'typing')
+    expect(within(bubble).getByRole('status', { name: 'Typing' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText(/is typing/)).not.toBeInTheDocument() // no sentence in the header
     act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 't1', displayName: 'Teacher Omar' }))
-    await waitFor(() => expect(screen.queryByText('Teacher Omar is typing…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument())
   })
 
-  it('recording a voice note shows in the header and in the list row', async () => {
+  it('recording a voice note shows a mic bubble in the thread and the list row', async () => {
     stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1)] } })
     renderChat('/chat/c1')
     await screen.findByText('body m1')
     act(() => fakeSocket.serverEmits('typing.started', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda', activity: 'recording' }))
-    expect((await screen.findAllByText('Parent Huda is recording audio…')).length).toBeGreaterThanOrEqual(2) // header + list row
+    const bubble = await screen.findByTestId('live-bubble')
+    expect(bubble).toHaveAttribute('data-activity', 'recording')
+    expect(within(bubble).getByText('Recording...')).toBeInTheDocument()
+    expect(await screen.findByText('Parent Huda is recording audio…')).toBeInTheDocument() // list row
     act(() => fakeSocket.serverEmits('typing.stopped', { conversationId: 'c1', actorId: 'p9', displayName: 'Parent Huda' }))
-    await waitFor(() => expect(screen.queryByText('Parent Huda is recording audio…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument())
   })
 
   it('typing shows in the list row of a chat that is not open', async () => {
