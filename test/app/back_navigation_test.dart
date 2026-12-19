@@ -57,7 +57,7 @@ void main() {
         realtimeTokenProvider.overrideWithValue(_NoTokens()),
         chatRealtimeProvider.overrideWithValue(null),
         realtimeKeeperProvider.overrideWithValue(null),
-        // Marks routes present, so a long press offers "Select messages".
+        // Marks routes present, so a long press selects (iPhone: offers "Select").
         messageMarksRepositoryProvider.overrideWithValue(const _Marks()),
         authControllerProvider.overrideWith(
           () => AuthController(repository: auth, tokens: tokens, clearLocalData: () async {}),
@@ -238,9 +238,7 @@ void main() {
       await push(tester, Routes.conversation('c_support'));
 
       await tester.longPress(find.text('أهلًا بك، كيف يمكننا مساعدتك؟').last);
-      await settle(tester);
-      await tester.tap(find.text('Select messages'));
-      await settle(tester);
+      await settle(tester); // Android: the long press selects straight away.
       final cancel = find.byTooltip(L10n.of(tester.element(find.byType(Scaffold).last)).cancelSelection);
       expect(cancel, findsOneWidget, reason: 'the selection bar is up');
 

@@ -2331,7 +2331,10 @@ class L10nAr extends L10n {
   String get editedMark => 'معدّلة';
 
   @override
-  String get selectAction => 'تحديد الرسائل';
+  String get selectAction => 'تحديد';
+
+  @override
+  String get moreActions => 'المزيد';
 
   @override
   String selectedCount(int count) {
@@ -2405,6 +2408,15 @@ class L10nAr extends L10n {
   String searchPosition(int index, String total) {
     return '$index من $total';
   }
+
+  @override
+  String get searchPeopleSection => 'الأشخاص';
+
+  @override
+  String get membersSearchHint => 'بحث في الأعضاء';
+
+  @override
+  String get membersSearchNone => 'لا يوجد عضو يطابق بحثك';
 
   @override
   String get searchMessagesSection => 'الرسائل';
