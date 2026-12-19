@@ -338,7 +338,7 @@ describe('G. the month lock and the month result', () => {
 
 describe('settings', () => {
   it('the owner changes the rates; a manager cannot; the new rate applies to the next slip', async () => {
-    expect((await engine.settings(teachersMgr)).rates).toEqual({ kpiFullUsdMinor: 2000, kpiPartUsdMinor: 1000, hourlyKpiEgpMinor: 1000, nameRequestEgpMinor: 1000 });
+    expect((await engine.settings(teachersMgr)).rates).toEqual({ kpiFullUsdMinor: 2000, kpiPartUsdMinor: 1000, hourlyKpiEgpMinor: 1000, nameRequestEgpMinor: 1000, salesCommissionUsdMinor: null, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null });
     expect(await codeOf(engine.setSettings(teachersMgr, { kpiFullUsdMinor: 3000 }))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
     await engine.setSettings(ownerId, { kpiFullUsdMinor: 3000 });
     await terms(s.teacherId, 'shift', '5000.00');

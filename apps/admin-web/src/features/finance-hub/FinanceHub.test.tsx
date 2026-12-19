@@ -217,3 +217,91 @@ describe('the payslip screen', () => {
     expect(calls('POST', /\/slips\/teacher\/t-1\/send$/)).toHaveLength(0)
   })
 })
+
+describe('phase 7 (PD-84): the supervisor and sales bonus lines, and the owner\'s rates', () => {
+  const opsSlip = (lines: SlipLine[], over: Partial<SlipView> = {}) =>
+    slipOf({ key: 'staff:o-1', payee: { kind: 'staff', id: 'o-1', name: 'Ops One', dept: 'operations', timeKind: null }, lines, warnings: [], ...over })
+  const openOps = () => renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance/payslip/staff/o-1?month=${MONTH}&dept=operations`, locale: 'ar' })
+
+  it('shows the count, the rate and the amount of each bonus line, in EGP with the USD rate beside it', async () => {
+    slip = opsSlip([
+      L('base', 900000, {}),
+      L('sales_commission', 25000, { count: 2, usdMinor: 250, perMinor: 12500, rateSet: true }),
+      L('renewal_3m', 10000, { count: 1, usdMinor: 200, perMinor: 10000, rateSet: true }),
+      L('renewal_6m', 20000, { count: 1, usdMinor: 400, perMinor: 20000, rateSet: true }),
+      L('cross_sell', 15000, { count: 1, usdMinor: 300, perMinor: 15000, rateSet: true }),
+    ])
+    on('GET', /\/payroll-engine\/slips\/staff\/o-1\?/, () => json({ month: MONTH, locked: false, slip }))
+    openOps()
+    const lines = within(await screen.findByTestId('slip-lines'))
+    expect(lines.getByText('عمولة المبيعات (مشتركون جدد دفعوا)')).toBeInTheDocument()
+    expect(lines.getByText(/2 × 125\.00.*بالدولار.*2\.50/)).toBeInTheDocument()
+    expect(lines.getByText('تجديدات ٣ شهور')).toBeInTheDocument()
+    expect(lines.getByText('تجديدات ٦ شهور')).toBeInTheDocument()
+    expect(lines.getByText('بيع دورة أخرى')).toBeInTheDocument()
+  })
+
+  it('a rate nobody set shows 0 with the words "rate not set" and the warning', async () => {
+    slip = opsSlip(
+      [L('base', 900000, {}), L('renewal_3m', 0, { count: 3, usdMinor: null, perMinor: null, rateSet: false })],
+      { warnings: [{ code: 'rate_not_set', count: 3 }] },
+    )
+    on('GET', /\/payroll-engine\/slips\/staff\/o-1\?/, () => json({ month: MONTH, locked: false, slip }))
+    openOps()
+    const lines = within(await screen.findByTestId('slip-lines'))
+    expect(lines.getByText(/3 محسوب، والمعدل غير محدد: صفر/)).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('3 اشتراك مدفوع يستحق مكافأة لكن معدلها غير محدد')
+  })
+
+  it('the cross-sale marker lists the month\'s renewals and ticking one sends it; a paid one is locked', async () => {
+    slip = opsSlip([L('base', 900000, {})])
+    on('GET', /\/payroll-engine\/slips\/staff\/o-1\?/, () => json({ month: MONTH, locked: false, slip }))
+    on('GET', /\/payroll-engine\/cross-sell\?/, () => json({
+      canInput: true,
+      subscriptions: [
+        { subscriptionId: 'sub-1', learnerName: 'Child One', planMonths: 3, marked: false, awarded: false },
+        { subscriptionId: 'sub-2', learnerName: 'Child Two', planMonths: 6, marked: true, awarded: true },
+      ],
+    }))
+    on('PUT', /\/payroll-engine\/cross-sell$/, () => json({ ok: true }))
+    openOps()
+    await userEvent.click(await screen.findByRole('button', { name: 'تعليم بيع دورة أخرى' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Child One/ }))
+    await waitFor(() => expect(calls('PUT', /\/cross-sell$/)).toHaveLength(1))
+    expect(bodyOf(calls('PUT', /\/cross-sell$/)[0])).toEqual({ subscriptionId: 'sub-1', marked: true })
+    expect(screen.getByRole('checkbox', { name: /Child Two/ })).toBeDisabled()
+  })
+
+  it('the marker is offered only for an Operations person', async () => {
+    open()
+    async function open() {
+      renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance/payslip/teacher/t-1?month=${MONTH}&dept=teaching`, locale: 'ar' })
+    }
+    await screen.findByTestId('slip-lines')
+    expect(screen.queryByRole('button', { name: 'تعليم بيع دورة أخرى' })).not.toBeInTheDocument()
+  })
+
+  it('the owner sets the four rates in USD; an empty one is sent as null (not set)', async () => {
+    on('GET', /\/payroll-engine\/settings$/, () => json({ rates: { salesCommissionUsdMinor: 500, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null } }))
+    on('PUT', /\/payroll-engine\/settings$/, () => json({ ok: true }))
+    on('GET', /\/payroll-engine\/departments\/teaching\?/, () => json({ month: MONTH, dept: 'teaching', locked: false, slips: [], candidates: [], totals: { approvedUsdMinor: 0, draftCount: 0, approvedCount: 0, paidCount: 0 } }))
+    renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance?tab=payroll&month=${MONTH}`, locale: 'ar' })
+    await userEvent.click(await screen.findByRole('button', { name: 'معدلات المكافآت' }))
+    const sales = await screen.findByLabelText('المبيعات: لكل مشترك جديد دفع')
+    expect(sales).toHaveValue('5.00')
+    await userEvent.clear(sales)
+    await userEvent.type(sales, '7.5')
+    await userEvent.type(screen.getByLabelText('العمليات: لكل تجديد ٣ شهور'), '2')
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('PUT', /\/settings$/)).toHaveLength(1))
+    expect(bodyOf(calls('PUT', /\/settings$/)[0])).toEqual({ salesCommissionUsdMinor: 750, renewal3mUsdMinor: 200, renewal6mUsdMinor: null, crossSellUsdMinor: null })
+  })
+
+  it('a person who is not the owner does not see the rates button', async () => {
+    on('GET', /\/payroll-engine\/access$/, () => json({ ...access, isOwner: false }))
+    on('GET', /\/payroll-engine\/departments\/teaching\?/, () => json({ month: MONTH, dept: 'teaching', locked: false, slips: [], candidates: [], totals: { approvedUsdMinor: 0, draftCount: 0, approvedCount: 0, paidCount: 0 } }))
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ id: 's-2', name: 'Manager', role: 'manager' }), route: `/finance?tab=payroll&month=${MONTH}`, locale: 'ar' })
+    await screen.findByTestId('fh-counts')
+    expect(screen.queryByRole('button', { name: 'معدلات المكافآت' })).not.toBeInTheDocument()
+  })
+})
