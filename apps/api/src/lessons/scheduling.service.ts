@@ -40,7 +40,7 @@ import {
   type Tx,
 } from './lesson.service';
 import { LessonWriter } from './lesson-writer';
-import { teacherBusyFields, teacherHasLessonAt } from './trial-times';
+import { TEACHER_BUSY_NOTE, teacherBusyFields, teacherClashesAt, teacherHasLessonAt } from './trial-times';
 
 export type WeeklySlot = { weekday: number; startMinute: number; durationMinutes: number };
 
@@ -566,6 +566,32 @@ export class SchedulingService {
       timezone: tz,
       familyTimeZone: await this.familyZoneOfLearner(lesson.learnerId),
       slots: slots.map((d) => d.toISOString()),
+    };
+  }
+
+  /**
+   * The WARNING before a make-up is saved: does the teacher already have another lesson at the typed time? Read only; it
+   * never blocks (owner, 2026-12-17: a make-up is saved even then). The screen shows the clash, the person confirms, and
+   * `POST /lessons/:id/makeup` is unchanged. Same permission and same checks as `makeup-slots`. A family (contact) is
+   * told only that the time is taken, never whose lesson it is.
+   */
+  async makeupClash(actorId: string, lessonId: string, startsAtRaw: unknown) {
+    const startsAt = dateField({ startsAt: startsAtRaw }, 'startsAt');
+    const actor = await this.conversations.requireActor(actorId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    this.requireAct(actor, standing, 'book_makeup');
+    await this.assertOwed(lesson, MAKEUP_CAUSES);
+    const duration = minutesBetween(lesson.startsAt, lesson.endsAt);
+    const endsAt = new Date(startsAt.getTime() + duration * 60_000);
+    const clashes = await teacherClashesAt(this.prisma, lesson.teacherId, startsAt, endsAt, lesson.id);
+    const named = actor.kind !== ActorKind.CONTACT;
+    return {
+      lessonId: lesson.id,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      busy: clashes.length > 0,
+      note: clashes.length > 0 ? TEACHER_BUSY_NOTE : null,
+      clashes: clashes.map((c) => ({ startsAt: c.startsAt, endsAt: c.endsAt, kind: c.kind, ...(named ? { learnerName: c.learnerName } : {}) })),
     };
   }
 

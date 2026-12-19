@@ -167,6 +167,42 @@ describe('a make-up over the teacher\'s other lesson (2026-12-17)', () => {
   })
 })
 
+describe('a make-up warning BEFORE saving (teacher already has a lesson then)', () => {
+  const clash = {
+    lessonId: 'l-3', startsAt: '2026-10-25T14:30:00.000Z', endsAt: '2026-10-25T15:00:00.000Z', busy: true,
+    note: { ar: 'المعلم عنده حصة في نفس الوقت', en: 'The teacher has a lesson at the same time' },
+    clashes: [{ startsAt: '2026-10-25T14:15:00.000Z', endsAt: '2026-10-25T14:45:00.000Z', kind: 'regular', learnerName: 'Yusuf' }],
+  }
+
+  it('names the clash, holds Send until confirmed, then saves', async () => {
+    on('GET', /\/lessons\/l-3\/makeup-slots$/, () => json({ lessonId: 'l-3', durationMinutes: 30, timezone: 'Africa/Cairo', slots: [] }))
+    on('GET', /\/lessons\/l-3\/makeup-clash/, () => json(clash))
+    on('POST', /\/lessons\/l-3\/makeup$/, () => json(record({ id: 'l-30', kind: 'makeup', outcome: null })))
+    renderWithProviders(<LessonCardDialog conversationId="c-1" kind="makeup" tickets={[ticket('book_makeup', 'l-3')]} onClose={() => {}} />, { staff })
+    const dialog = await screen.findByRole('dialog', { name: 'Reschedule a make-up class' })
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2026-10-25')
+    await userEvent.type(within(dialog).getByLabelText('Time (Cairo time)'), '17:30')
+    const warning = await within(dialog).findByTestId('teacher-clash-warning')
+    expect(warning).toHaveTextContent('Warning: the teacher already has a lesson at this time.')
+    expect(warning).toHaveTextContent('Yusuf')
+    expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByLabelText('Book it anyway'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(sent('POST', /\/lessons\/l-3\/makeup$/)).toHaveLength(1))
+  })
+
+  it('no clash: no warning and Send is not held', async () => {
+    on('GET', /\/lessons\/l-3\/makeup-slots$/, () => json({ lessonId: 'l-3', durationMinutes: 30, timezone: 'Africa/Cairo', slots: [] }))
+    on('GET', /\/lessons\/l-3\/makeup-clash/, () => json({ ...clash, busy: false, note: null, clashes: [] }))
+    renderWithProviders(<LessonCardDialog conversationId="c-1" kind="makeup" tickets={[ticket('book_makeup', 'l-3')]} onClose={() => {}} />, { staff })
+    const dialog = await screen.findByRole('dialog', { name: 'Reschedule a make-up class' })
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2026-10-25')
+    await userEvent.type(within(dialog).getByLabelText('Time (Cairo time)'), '17:30')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send' })).toBeEnabled())
+    expect(within(dialog).queryByTestId('teacher-clash-warning')).not.toBeInTheDocument()
+  })
+})
+
 describe('the lesson record', () => {
   it('PD-35: asks the teacher to correct the report, with a reason; never without one', async () => {
     on('GET', /\/lessons\/l-9$/, () => json(record()))

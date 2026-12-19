@@ -84,6 +84,13 @@ export class SchedulingController {
     return this.scheduling.makeupSlots(actorId, id);
   }
 
+  /** The warning before saving: the teacher's other lesson at that time, if any. Read only; never blocks. */
+  @Requires('schedule.view')
+  @Get('lessons/:id/makeup-clash')
+  makeupClash(@ActorId() actorId: string, @Param('id') id: string, @Query('startsAt') startsAt?: string) {
+    return this.scheduling.makeupClash(actorId, id, startsAt);
+  }
+
   @Requires('schedule.manage')
   @Post('lessons/:id/makeup')
   bookMakeup(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

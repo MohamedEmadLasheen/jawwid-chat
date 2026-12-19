@@ -143,6 +143,25 @@ export async function teacherHasLessonAt(db: Db, teacherId: string, startsAt: Da
   return rows[0]?.busy === true;
 }
 
+export interface TeacherClash { lessonId: string; startsAt: string; endsAt: string; kind: string; learnerName: string }
+
+/**
+ * The teacher's other lessons overlapping [startsAt, endsAt), for the warning shown BEFORE a make-up or a trial is saved
+ * (the same rule as [teacherHasLessonAt], but naming them). Read only; at most 5.
+ */
+export async function teacherClashesAt(db: Db, teacherId: string, startsAt: Date, endsAt: Date, exceptLessonId: string | null = null): Promise<TeacherClash[]> {
+  const rows = await db.$queryRaw<Array<{ id: string; starts_at: Date; ends_at: Date; kind: string; learner_name: string }>>`
+    SELECT l.id::text AS id, l.starts_at, l.ends_at, l.kind::text AS kind, n.name AS learner_name
+      FROM chat.lesson l
+      JOIN chat.learner n ON n.id = l.learner_id
+     WHERE l.teacher_id = ${teacherId}::uuid AND ${HOLDS}
+       AND (${exceptLessonId}::uuid IS NULL OR l.id <> ${exceptLessonId}::uuid)
+       AND tstzrange(l.starts_at, l.ends_at) && tstzrange(${startsAt}::timestamptz, ${endsAt}::timestamptz)
+     ORDER BY l.starts_at
+     LIMIT 5`;
+  return rows.map((r) => ({ lessonId: r.id, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), kind: r.kind, learnerName: r.learner_name }));
+}
+
 /**
  * A trial's time must be in the future; that is all it must be. Another lesson of the teacher at that time does NOT
  * refuse it (owner, 2026-12-17): the answer says whether there is one, and the booking goes through.

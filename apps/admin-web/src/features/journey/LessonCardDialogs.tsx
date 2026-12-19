@@ -104,6 +104,18 @@ export function LessonCardDialog({
   // PD-22: what is typed is the academy's (Cairo) clock, whatever the browser's zone.
   const typed = date && time ? academyWallClockToIso(date, time) : null
   const startsAt = typed ? new Date(typed) : date && time ? new Date(Number.NaN) : null
+
+  // Warn BEFORE saving when the teacher has another lesson then; the person may still confirm (nothing is blocked).
+  const [confirmClash, setConfirmClash] = useState(false)
+  const clashAt = kind === 'makeup' && lessonId && startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt.toISOString() : null
+  const clash = useQuery({
+    queryKey: ['journey', 'makeup-clash', lessonId, clashAt],
+    queryFn: () => journeyApi.makeupClash(lessonId, clashAt as string),
+    enabled: clashAt !== null,
+    // Advisory only: if the check cannot be made the make-up can still be saved, as before.
+    retry: false,
+  })
+  const clashes = clash.data?.busy ? clash.data.clashes : []
   const invalid =
     !lessonId ||
     (needsReason && !reason.trim()) ||
@@ -149,7 +161,7 @@ export function LessonCardDialog({
           {busyNote ? (
             <button type="button" className="btn btn--primary" onClick={onClose}>{tx(J.done)}</button>
           ) : (
-            <button type="button" className="btn btn--primary" disabled={pending || choices.length === 0} onClick={() => void submit()}>
+            <button type="button" className="btn btn--primary" disabled={pending || choices.length === 0 || (clashes.length > 0 && !confirmClash)} onClick={() => void submit()}>
               {pending ? tx(J.sending) : tx(J.send)}
             </button>
           )}
@@ -245,11 +257,11 @@ export function LessonCardDialog({
               <div className="jr-row">
                 <div className="field">
                   <label className="field__label" htmlFor={`${base}-date`}>{tx(J.makeupDate)}</label>
-                  <input id={`${base}-date`} className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={touched && !date} />
+                  <input id={`${base}-date`} className="input" type="date" value={date} onChange={(e) => { setDate(e.target.value); setConfirmClash(false) }} aria-invalid={touched && !date} />
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor={`${base}-time`}>{tx(J.makeupTime)}</label>
-                  <input id={`${base}-time`} className="input" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} aria-invalid={touched && !time} />
+                  <input id={`${base}-time`} className="input" type="time" step={300} value={time} onChange={(e) => { setTime(e.target.value); setConfirmClash(false) }} aria-invalid={touched && !time} />
                 </div>
               </div>
               {(slots.data?.slots.length ?? 0) > 0 && (
@@ -267,6 +279,7 @@ export function LessonCardDialog({
                           onClick={() => {
                             setDate(local.date)
                             setTime(local.time)
+                            setConfirmClash(false)
                           }}
                         >
                           {formatLessonWhen(s, locale)}
@@ -274,6 +287,21 @@ export function LessonCardDialog({
                       )
                     })}
                   </div>
+                </div>
+              )}
+              {clashes.length > 0 && (
+                <div className="banner banner--warn" role="alert" data-testid="teacher-clash-warning">
+                  <p className="jr-warn">{tx(J.clashWarning)}</p>
+                  <ul>
+                    {clashes.map((c) => (
+                      <li key={`${c.startsAt}-${c.endsAt}`}>
+                        {tx(J.clashWith).replace('{name}', c.learnerName ?? tx(J.clashUnnamed)).replace('{when}', formatLessonWhen(c.startsAt, locale))}
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="jr-confirm">
+                    <input type="checkbox" checked={confirmClash} onChange={(e) => setConfirmClash(e.target.checked)} /> {tx(J.clashConfirm)}
+                  </label>
                 </div>
               )}
             </>
