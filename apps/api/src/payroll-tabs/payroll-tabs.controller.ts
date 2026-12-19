@@ -16,7 +16,8 @@ const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object'
 export class PayrollTabsController {
   constructor(private readonly tabs: PayrollTabsService) {}
 
-  @Requires('org.view')
+  // PD-86: `chat.use`, not `org.view`: a Teachers supervisor (admin / coverage member) has no org.view and reads the payroll feature's access too.
+  @Requires('chat.use')
   @Get('access')
   access(@ActorId() actorId: string) {
     return this.tabs.access(actorId);

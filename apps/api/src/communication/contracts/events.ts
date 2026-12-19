@@ -43,6 +43,8 @@ export const CommEvent = {
   TYPING_STOPPED: 'typing.stopped',
   PRESENCE_CHANGED: 'presence.changed',
   CONVERSATION_UPDATED: 'conversation.updated',
+  /** PD-80: a held message appeared or was decided. STAFF ONLY; names the chat, never a message or what was found. */
+  SHIELD_CHANGED: 'shield.changed',
   MEMBERSHIP_CHANGED: 'conversation.membership_changed',
   /**
    * To each ADDED member's own actor room: "a conversation you belong to now
@@ -345,6 +347,10 @@ export interface PresencePayload {
   lastSeenAt: string | null;
 }
 
+export interface ShieldChangedPayload {
+  conversationId: string;
+}
+
 export interface ConversationUpdatedPayload {
   conversationId: string;
   familyId: string | null;
@@ -538,6 +544,7 @@ export interface CommEventPayloads {
   [CommEvent.TYPING_STOPPED]: TypingPayload;
   [CommEvent.PRESENCE_CHANGED]: PresencePayload;
   [CommEvent.CONVERSATION_UPDATED]: ConversationUpdatedPayload;
+  [CommEvent.SHIELD_CHANGED]: ShieldChangedPayload;
   [CommEvent.MEMBERSHIP_CHANGED]: MembershipChangedPayload;
   [CommEvent.CONVERSATION_ADDED]: ConversationAddedPayload;
   [CommEvent.APPROVAL_REQUESTED]: ApprovalRequestedPayload;

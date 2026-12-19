@@ -38,7 +38,7 @@ export class PayrollAwardsService {
                         and (q.created_at, q.id) < (s.created_at, s.id))
        order by s.created_at, s.id`;
     return {
-      canInput: canInputFor(w.viewer, 'operations', { staffId: p.staffId, role: p.role }),
+      canInput: canInputFor(w.viewer, 'operations', p),
       subscriptions: rows.map((r) => ({ subscriptionId: r.id, learnerName: r.learner, planMonths: r.plan_months, marked: r.marked, awarded: r.awarded })),
     };
   }
@@ -58,9 +58,10 @@ export class PayrollAwardsService {
     if (!s) throw invalid('that is not a paid subscription');
     if (!s.supervisor) throw invalid('the child has no supervisor to receive the bonus');
     const p = await this.engine.payeeOf(w, 'staff', s.supervisor, 'operations');
-    if (p.dept !== 'operations' || !canInputFor(w.viewer, 'operations', { staffId: p.staffId, role: p.role })) throw forbidden('you do not mark cross-sales for this person');
+    if (p.dept !== 'operations' || !canInputFor(w.viewer, 'operations', p)) throw forbidden('you do not mark cross-sales for this person');
     if (!s.later) throw invalid('a child\'s first paid subscription is a new subscriber, not a cross-sale');
     if (await this.engine.isLocked(w.orgId, s.month)) throw closed('that month is locked: it cannot change');
+    await this.engine.assertOpenForInput(w, p, s.month);
     const [paid] = await this.prisma.$queryRaw<{ one: number }[]>`select 1 as one from chat.payroll_award where subscription_id = ${subscriptionId}::uuid`;
     if (paid) throw closed('a bonus was already paid on that subscription: take the payslip back first');
     await this.prisma.$transaction(async (tx) => {

@@ -20,6 +20,8 @@ const MESSAGE_EVENTS = [
 /** Events that change the list (activity, unread, membership). */
 const LIST_EVENTS = [
   'conversation.updated',
+  // PD-80: a held message appeared or was decided (staff only): the red on the row, the chip and the tab.
+  'shield.changed',
   'conversation.membership_changed',
   'conversation.added',
   'conversation.access_revoked',

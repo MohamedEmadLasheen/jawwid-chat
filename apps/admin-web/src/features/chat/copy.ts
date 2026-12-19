@@ -61,6 +61,10 @@ export const chatCopy = {
     // PD-35: groups joined to support, kept out of the main list.
     filterJoined: 'انضممت إليها',
     filterWaiting: 'تنتظر ردّنا',
+    // PD-80: chats with a held message nobody has decided yet.
+    filterHeld: 'محجوزة',
+    heldPreview: 'رسالة محجوزة للمراجعة',
+    heldRow: 'رسالة محجوزة تنتظر القرار',
     joinGroup: 'الانضمام إلى مجموعة',
     joinGroupHint: 'مجموعات طلاب معلميك. ينضم اسمك إلى المجموعة ويراه الأعضاء.',
     joinGroupSearch: 'ابحث باسم الطالب أو المعلم',
@@ -481,6 +485,9 @@ export const chatCopy = {
     // PD-35: groups joined to support, kept out of the main list.
     filterJoined: 'Joined',
     filterWaiting: 'Waiting for a reply',
+    filterHeld: 'Held',
+    heldPreview: 'Message held for review',
+    heldRow: 'A held message is waiting for a decision',
     joinGroup: 'Join a group',
     joinGroupHint: "Your teachers' students' groups. Members see that you joined.",
     joinGroupSearch: 'Search by student or teacher',

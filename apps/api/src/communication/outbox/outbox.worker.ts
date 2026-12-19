@@ -399,6 +399,14 @@ export class OutboxWorker {
         return;
       }
 
+      // PD-80: a held message appeared or was decided. STAFF only (never the thread room, where the sender and the family
+      // listen): the chat's staff, its seats and substitutes, and the organization's deciders. The payload names the chat.
+      case CommEvent.SHIELD_CHANGED: {
+        if (!conversationId) return;
+        await this.realtime.toUsers(await this.shieldAudience(conversationId), type, payload as never);
+        return;
+      }
+
       case CommEvent.INBOX_CHANGED: {
         const recipientId = payload.recipientId as string | undefined;
         if (recipientId) await this.realtime.toUsers([recipientId], type, payload as never);
@@ -559,6 +567,16 @@ export class OutboxWorker {
    * is presence, never charge, so a member row a seat opened (or an effective
    * seat in a 1:1) is not one.
    */
+  private async shieldAudience(conversationId: string): Promise<string[]> {
+    const reach = [...(await this.staffMemberIds(conversationId)), ...(await messageAudience(this.prisma, conversationId, null))];
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT s.id::text AS id
+        FROM chat.staff s JOIN chat.conversation c ON c.id = ${conversationId}::uuid AND c.organization_id = s.organization_id
+       WHERE s.is_active AND s.left_at IS NULL
+         AND (s.id = ANY(${reach}::uuid[]) OR s.role IN ('super_admin', 'manager', 'admin', 'coverage'))`;
+    return rows.map((r) => r.id);
+  }
+
   private async staffMemberIds(conversationId: string): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<Array<{ actor_id: string }>>`
       SELECT cm.actor_id::text AS actor_id FROM chat.conversation_member cm

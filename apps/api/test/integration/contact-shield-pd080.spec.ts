@@ -16,6 +16,7 @@ import { SHIELD_TEXT } from '../../src/contact-shield/contact-shield.config';
 import { MessageService } from '@communication/messages/message.service';
 import { ScheduledMessageService } from '../../src/scheduled-messages/scheduled-message.service';
 import { TaskService } from '../../src/tasks/task.service';
+import { toConversationDto, toLastMessageDto } from '@communication/contracts/dto';
 import { buildGraph, seed, seedSuperAdmin, truncate, Scenario } from './harness';
 
 jest.setTimeout(120_000);
@@ -179,6 +180,37 @@ describe('enforce: a held message', () => {
     for (const body of ['الحصة الساعة 3:30 العصر', 'يوم 16/12/2026', 'الاشتراك 500 درهم', 'صفحة 604', 'البقرة 2:255']) {
       expect((await say(body)).moderation).toBe('published');
     }
+  });
+});
+
+describe('a held message: the red in staff lists', () => {
+  const changed = () => g.prisma.outboxEvent.count({ where: { type: 'shield.changed', payload: { path: ['conversationId'], equals: groupId } } });
+  const orgId = async () => (await g.conversations.requireConversation(groupId)).organizationId;
+
+  it('is counted per chat until the first decision, whoever decides, and each change is announced to staff only', async () => {
+    await mode('enforce');
+    expect((await shield.openHoldCounts(await orgId(), [groupId])).get(groupId)).toBeUndefined();
+    const a = await say(`call ${NUMBER}`);
+    const b = await say(`call 01099999999`);
+    expect((await shield.openHoldCounts(await orgId(), [groupId])).get(groupId)).toBe(2);
+    expect(await changed()).toBe(2);
+    const owner = await g.conversations.requireActor(s.ownerId);
+    await shield.decide(owner, groupId, a.id, 'reject');
+    expect((await shield.openHoldCounts(await orgId(), [groupId])).get(groupId)).toBe(1);
+    await shield.decide(owner, groupId, b.id, 'release');
+    expect((await shield.openHoldCounts(await orgId(), [groupId])).get(groupId)).toBeUndefined();
+    expect(await changed()).toBe(4);
+  });
+
+  it('the preview of a held message never carries what was found (staff list), and a parent\'s list has no count at all', async () => {
+    await mode('enforce');
+    const m = await say(`call ${NUMBER}`);
+    const row = await g.prisma.message.findUniqueOrThrow({ where: { id: m.id } });
+    const staffPreview = toLastMessageDto(row, s.ownerId, true);
+    expect(staffPreview).toMatchObject({ text: null, held: true });
+    expect(JSON.stringify(staffPreview)).not.toContain(NUMBER);
+    // the DTO field exists only when the caller (staff-only code) sets it
+    expect(toConversationDto(await g.conversations.requireConversation(groupId) as never, undefined, {})).not.toHaveProperty('shieldHeld');
   });
 });
 

@@ -88,6 +88,8 @@ export class ConversationController {
     const labels = actor.kind === 'staff' && this.tools ? await this.tools.labelsFor(actor.actorId, ids) : null;
     const speakAs = actor.kind === 'staff' ? await this.conversations.speakAsOptions(actor, ids) : new Map<string, { supervisorId: string; supervisorName: string }>();
     const supervisors = actor.kind === 'staff' ? await this.conversations.supervisorsOf(ids) : new Map<string, { id: string; name: string }>();
+    // PD-80: undecided held messages per chat, for staff only (the red row, chip and tab).
+    const shieldHeld = actor.kind === 'staff' && this.shield ? await this.shield.openHoldCounts(actor.organizationId!, ids) : new Map<string, number>();
     // A private chat the staff viewer is not a member of: the server says whether they may write (see ConversationDto).
     const mayWrite = new Map<string, boolean>();
     if (actor.kind === 'staff') {
@@ -123,6 +125,7 @@ export class ConversationController {
       conversations: rows.filter(matches).map((c) =>
         toConversationDto(c, members.get(c.id), {
           unreadCount: unread.get(c.id) ?? 0,
+          ...(shieldHeld.get(c.id) ? { shieldHeld: shieldHeld.get(c.id) } : {}),
           // PD-14: nothing is held for approval. Still sent, as false, for
           // clients built before it.
           viewerRequiresApproval: false,

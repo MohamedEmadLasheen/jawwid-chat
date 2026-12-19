@@ -49,11 +49,11 @@ export class PayrollSlipSendService {
     const w = await this.engine.gate(actorId);
     parseUuid(id, 'id');
     const p = await this.engine.payeeOf(w, parsePayeeKind(rawKind), id);
-    if (!canInputFor(w.viewer, p.dept, { staffId: p.staffId, role: p.role })) throw forbidden('you do not send this person\'s payslip');
+    if (!canInputFor(w.viewer, p.dept, p)) throw forbidden('you do not send this person\'s payslip');
     if (p.id === actorId) throw invalid('you cannot send a payslip to yourself');
     const month = parseMonth(rawMonth).slice(0, 7);
     const { slip } = await this.engine.slip(actorId, p.kind, p.id, month);
-    if (slip.status === 'draft') throw closed('approve the payslip before sending it');
+    if (slip.status !== 'approved' && slip.status !== 'paid') throw closed('the owner must approve the payslip before it is sent');
     return { p, month, text: payslipMessage(p.name, month, slip.lines) };
   }
 
