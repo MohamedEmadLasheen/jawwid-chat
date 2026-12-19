@@ -81,6 +81,13 @@ describe('composer Enter key by device', () => {
     expect(sent[0]?.body).toBe('one\ntwo')
   })
 
+  it('desktop shows the Enter hint on the box and the Send button; touch shows none', () => {
+    device('desktop')
+    setup(null)
+    expect(screen.getByRole('combobox', { name: 'Message' })).toHaveAttribute('placeholder', expect.stringContaining('Enter to send, Shift+Enter for a new line'))
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send (Enter)')
+  })
+
   it('touch: the return key is a new line and never sends', async () => {
     device('touch')
     const sent = setup(null)
@@ -89,5 +96,7 @@ describe('composer Enter key by device', () => {
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(sent).toHaveLength(0)
     expect(box.value).toBe('one\ntwo')
+    expect(box.getAttribute('placeholder') ?? '').not.toMatch(/Enter/)
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('title', 'Send')
   })
 })

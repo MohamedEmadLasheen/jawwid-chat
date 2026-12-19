@@ -485,7 +485,7 @@ export function ChatComposer({
           placeholder={
             isInternal
               ? roomy ? copy.internalPlaceholder : copy.internalPlaceholderShort
-              : roomy ? copy.placeholder : copy.placeholderShort
+              : roomy && enterSends() ? copy.placeholder : copy.placeholderShort
           }
           aria-label={editing ? copy.editing : isInternal ? copy.internal : copy.customer}
           role="combobox"
@@ -599,7 +599,7 @@ export function ChatComposer({
           disabled={!canSend}
           onClick={submit}
           aria-label={editing ? copy.saveEdit : copy.send}
-          title={editing ? copy.saveEdit : copy.sendHint}
+          title={editing ? copy.saveEdit : enterSends() ? copy.sendHint : copy.send}
         >
           <Icon name={editing ? 'check' : 'send'} size={18} />
         </button>
