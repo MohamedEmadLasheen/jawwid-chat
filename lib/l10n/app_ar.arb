@@ -2269,6 +2269,8 @@
   "lessonLinkOverrideHint": "رابط الحصة",
   "lessonLinkOverrideReset": "استخدام رابط الأكاديمية",
   "lessonLinkSaveFailed": "تعذر حفظ الرابط",
+  "chatRecordingBubble": "بيسجّل…",
+  "chatTypingBubbleLabel": "بيكتب…",
   "chatTypingDirect": "يكتب الآن…",
   "chatRecordingDirect": "يسجّل رسالة صوتية…",
   "chatRecordingOne": "{name}: يسجّل رسالة صوتية…",
