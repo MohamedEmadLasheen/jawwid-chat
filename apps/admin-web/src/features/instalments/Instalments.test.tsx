@@ -191,17 +191,18 @@ describe('the instalments page', () => {
 })
 
 describe('the Instalments navigation entry', () => {
-  const has = (role: 'admin' | 'manager' | 'coverage', billingReader: boolean) =>
-    destinationsFor(role, { billingReader }).some((d) => entriesOf(d).some((e) => e.key === 'instalments'))
+  const keys = (role: 'admin' | 'manager' | 'coverage' | 'super_admin', billingReader: boolean) =>
+    destinationsFor(role, { billingReader }).flatMap((d) => entriesOf(d).map((e) => e.key))
 
-  it('is offered only when the server confirms Operations', () => {
-    expect(has('admin', true)).toBe(true)
-    expect(has('manager', true)).toBe(true)
-    expect(has('admin', false)).toBe(false)
-    expect(has('manager', false)).toBe(false)
+  it('has none of its own: it is the first tab of the one Payments item, offered only when the server confirms Operations', () => {
+    for (const role of ['admin', 'manager', 'super_admin'] as const) expect(keys(role, true), role).not.toContain('instalments')
+    expect(keys('admin', true)).toContain('payments')
+    expect(keys('manager', true)).toContain('payments')
+    expect(keys('admin', false)).not.toContain('payments')
+    expect(keys('manager', false)).not.toContain('payments')
   })
 
-  it('is a section of the Admin Portal for the super admin', () => {
-    expect(destinationsFor('super_admin').some((d) => entriesOf(d).some((e) => e.key === 'instalments'))).toBe(true)
+  it('the super admin has the one Payments item', () => {
+    expect(keys('super_admin', false)).toContain('payments')
   })
 })

@@ -37,15 +37,13 @@ import { TeacherBoardsPage } from '@/features/teacher-boards/TeacherBoardsPage'
 import { BoardViewerPage } from '@/features/teacher-boards/BoardViewerPage'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { showUnfinishedAdminPages } from '@/core/featureFlags'
-import { InstalmentsPage } from '@/features/instalments/InstalmentsPage'
 import { RouteErrorBoundary } from './ErrorBoundary'
 import { ParentsPage } from '@/features/profiles/ParentsPage'
 import { StudentDirectoryPage } from '@/features/students/StudentDirectoryPage'
 import { LessonPackagesPage } from '@/features/lesson-panel/LessonPackagesPage'
 import { ParentProfilePage } from '@/features/profiles/ParentProfilePage'
 import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
-import { PaymentsPage } from '@/features/payments/PaymentsPage'
-import { MoneyInPage } from '@/features/money-in/MoneyInPage'
+import { ParentMoneyPage } from '@/features/parent-money/ParentMoneyPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MonthResultPage } from '@/features/month-result/MonthResultPage'
 import { FinanceHubPage } from '@/features/finance-hub/FinanceHubPage'
@@ -83,6 +81,12 @@ function MovedTo({ to, search, section }: { to: string; search?: string; section
   if (section && !params.get('section')) params.set('section', section)
   const q = params.toString()
   return <Navigate to={q ? `${to}?${q}` : to} replace />
+}
+
+/** The old Instalments and Money-in pages: tabs of parent payments now (the super admin's own copy under /admin). */
+function ParentMoneyMoved({ section }: { section: 'instalments' | 'income' }) {
+  const { staff } = useSession()
+  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/payments' : '/payments'} section={section} />
 }
 
 /** The old /admin/conversations: ?c=<id> opens that conversation in Chat; ?state=waiting_on_jawwid is Chat's waiting view. */
@@ -123,6 +127,13 @@ function HubOr({ tab, children }: { tab: 'expenses' | 'result'; children: ReactE
   const access = usePayrollTabsAccess()
   if (access.isLoading) return null
   return access.data?.enabled === true ? <Navigate to={hubPath(tab)} replace /> : children
+}
+
+/** Parent money: open to whoever opens any of its three tabs (الأقساط، المدفوعات، الفلوس الداخلة); the page offers each tab on its own access. */
+function ParentMoneyArea({ children }: { children: ReactElement }) {
+  const { staff } = useSession()
+  if (!staff) return null
+  return (['payments', 'instalments', 'money-in'] as const).some((a) => canOpenArea(staff.role, a)) ? children : <ForbiddenPage />
 }
 
 function Area({ area, children }: { area: NavArea; children: ReactElement }) {
@@ -220,14 +231,15 @@ export function AppRoutes() {
         <Route path="/trials/new-students" element={<Area area="trials"><NewStudentsPage /></Area>} />
         <Route path="/teachers/discipline" element={<Navigate to="/teacher-attendance?section=excuses" replace />} />
         {/* PD-12 S3: Operations; the super admin reaches it as /admin/instalments. */}
-        <Route path="/instalments" element={<Area area="instalments"><InstalmentsPage /></Area>} />
+        {/* Parent money is one page now (الأقساط، المدفوعات، الفلوس الداخلة): the old addresses lead to their tab. */}
+        <Route path="/instalments" element={<ParentMoneyMoved section="instalments" />} />
         {/* PD-17: the administration's Parent Profile (the super admin lists parents at /admin/parents). */}
         <Route path="/parents" element={<Area area="parents"><ParentsPage /></Area>} />
         <Route path="/parents/:contactId" element={<Area area="parents"><ParentProfilePage /></Area>} />
         {/* PD-27: receipts to verify and payment settings (the super admin reaches it as /admin/payments). */}
-        <Route path="/payments" element={<Area area="payments"><PaymentsPage /></Area>} />
+        <Route path="/payments" element={<ParentMoneyArea><ParentMoneyPage /></ParentMoneyArea>} />
         {/* Phase 3: Money in and the customer breakdown (tab); the section is shown only when GET /money-in/access enables it. */}
-        <Route path="/money-in" element={<Area area="money-in"><MoneyInPage /></Area>} />
+        <Route path="/money-in" element={<ParentMoneyMoved section="income" />} />
         {/* Phase 4: Expenses (money out), ads and recurring; shown only when GET /money-out/access enables it. */}
         {/* الحسابات (PD-82): the Expenses and Month-result pages are tabs of /finance; their old addresses lead there when the payroll feature is on. */}
         <Route path="/expenses" element={<HubOr tab="expenses"><Area area="expenses"><ExpensesPage /></Area></HubOr>} />

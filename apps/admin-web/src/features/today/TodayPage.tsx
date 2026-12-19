@@ -5,6 +5,7 @@ import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { canOpenArea } from '@/core/permissions/capabilities'
 import { ACADEMY_ZONE, clock12In } from '@/core/time/academyTime'
+import { useParentMoneyPaths } from '@/features/parent-money/access'
 import { useDestinations } from '@/app/useDestinations'
 import { entriesOf } from '@/app/navigation'
 import { relativeTime, useText, type Bilingual } from '@/features/admin/copy'
@@ -112,8 +113,8 @@ export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   const chatPath = pathTo('/chat')
   // Tasks are a tab of this page now: the link is the page's own, for whoever may open Tasks.
   const tasksPath = staff && canOpenArea(staff.role, 'tasks') ? '/today?tab=mine&overdue=true' : null
-  const instalmentsPath = pathTo('/instalments')
-  const paymentsPath = pathTo('/payments')
+  // Parent money is one page: the paths follow the tabs this person has.
+  const { payments: paymentsPath, instalments: instalmentsPath } = useParentMoneyPaths()
   const calendarPath = pathTo('/schedule')
 
   const today = academyToday()

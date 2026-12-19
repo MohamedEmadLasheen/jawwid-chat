@@ -66,6 +66,7 @@ export class PayrollSlipSendService {
         width: typeof a.width === 'number' ? a.width : null, height: typeof a.height === 'number' ? a.height : null,
       }],
     });
+    await this.engine.recordSent(actorId, t.p, t.month, sent.id);
     return { conversationId: conv.id, messageId: sent.id };
   }
 }

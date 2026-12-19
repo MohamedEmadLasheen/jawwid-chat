@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
@@ -13,11 +13,9 @@ import { useFinanceFigures } from './figures'
 import { AttemptsTab, StripeEventsTab, TransactionsTab } from './LedgerTabs'
 import { ReceiptsDesk } from './ReceiptsDesk'
 import { SettingsTab } from './SettingsTab'
-import { MoneyInPage } from '@/features/money-in/MoneyInPage'
-import { useMoneyInAccess } from '@/features/money-in/hooks'
 import './payments.css'
 
-type Tab = 'income' | 'receipts' | 'transactions' | 'attempts' | 'events' | 'renewals' | 'settings'
+type Tab = 'receipts' | 'transactions' | 'attempts' | 'events' | 'renewals' | 'settings'
 
 /**
  * PD-27: the Payments area, under one masthead: what waits to be confirmed,
@@ -30,18 +28,16 @@ type Tab = 'income' | 'receipts' | 'transactions' | 'attempts' | 'events' | 'ren
  * viewer may do (`canDecide`, `canEdit`, `canReconcile`); the server decides
  * each request again.
  */
-export function PaymentsPage({ eyebrow }: { eyebrow?: string }) {
+export function PaymentsPage({ eyebrow, sections }: { eyebrow?: string; sections?: ReactNode }) {
   const tx = useCopy()
   const { locale } = useI18n()
   const [params, setParams] = useSearchParams()
   // The Stripe events tab is the reconcilers' only (the transactions list's `canReconcile`).
   const ledger = useLedgerAccess()
   const canReconcile = ledger.data === true
-  // Parent payments in one place: the money-in view (tagged Sales / Operations, customer breakdown) is a tab here, on its own access.
-  const moneyIn = useMoneyInAccess().data?.enabled === true
   const asked = params.get('tab')
   const tab: Tab =
-    asked === 'settings' || asked === 'renewals' || (asked === 'income' && moneyIn) || asked === 'transactions' || asked === 'attempts'
+    asked === 'settings' || asked === 'renewals' || asked === 'transactions' || asked === 'attempts'
       ? asked
       : asked === 'events' && canReconcile
         ? 'events'
@@ -104,6 +100,8 @@ export function PaymentsPage({ eyebrow }: { eyebrow?: string }) {
           }
           figures={mast}
           tabs={
+            <>
+            {sections}
             <div className="pay-tabs" ref={tabsRef}>
               <FilterChips<Tab>
                 variant="tabs"
@@ -112,7 +110,6 @@ export function PaymentsPage({ eyebrow }: { eyebrow?: string }) {
                 onChange={choose}
                 options={[
                   { value: 'receipts', label: tx(PAY.receiptsTab) },
-                  ...(moneyIn ? [{ value: 'income' as const, label: tx({ en: 'Money in', ar: 'الفلوس الداخلة' }) }] : []),
                   { value: 'transactions', label: tx(LED.transactionsTab) },
                   { value: 'attempts', label: tx(LED.attemptsTab) },
                   ...(canReconcile ? [{ value: 'events' as const, label: tx(LED.eventsTab) }] : []),
@@ -121,6 +118,7 @@ export function PaymentsPage({ eyebrow }: { eyebrow?: string }) {
                 ]}
               />
             </div>
+            </>
           }
         />
         {cardPaused && (
@@ -132,8 +130,6 @@ export function PaymentsPage({ eyebrow }: { eyebrow?: string }) {
           <LoadingState />
         ) : tab === 'receipts' ? (
           <ReceiptsDesk onSeeTransactions={() => choose('transactions')} />
-        ) : tab === 'income' ? (
-          <MoneyInPage embedded />
         ) : tab === 'transactions' ? (
           <TransactionsTab onSeeReceipts={() => choose('receipts')} />
         ) : tab === 'attempts' ? (

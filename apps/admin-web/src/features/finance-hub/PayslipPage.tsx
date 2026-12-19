@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -9,7 +10,7 @@ import { currentMonth } from '@/features/money-in/format'
 import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import { chatApi } from '@/features/chat/chatApi'
-import { payrollEngineApi, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
+import { payrollEngineApi, payrollEngineKeys, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
 import {
   useAddLine, useApproveSlip, useCrossSell, useMarkPaid, useNameRequests, useRemoveLine, useSetCrossSell, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
 } from '@/features/payroll-engine/hooks'
@@ -153,6 +154,7 @@ function UnapproveDialog({ kind, slip, onClose }: { kind: PayeeKind; slip: SlipV
 function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n: number, c: string) => string) {
   const tx = useCopy()
   const { locale } = useI18n()
+  const client = useQueryClient()
   const [state, setState] = useState<{ phase: 'idle' | 'sending' | 'sent' | 'failed'; error?: unknown }>({ phase: 'idle' })
   const send = async () => {
     setState({ phase: 'sending' })
@@ -180,6 +182,8 @@ function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n
         attachment: { objectKey: up.objectKey, mimeType: 'image/png', byteSize: up.byteSize, width, height },
         clientMessageId: crypto.randomUUID(),
       })
+      // The server recorded the send: the lists (sent / not sent) and this slip read it again.
+      void client.invalidateQueries({ queryKey: payrollEngineKeys.all })
       setState({ phase: 'sent' })
     } catch (error) {
       setState({ phase: 'failed', error })

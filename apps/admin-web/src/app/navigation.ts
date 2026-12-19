@@ -242,6 +242,8 @@ export const ADMIN_MATERIALS_LABEL: Bilingual = { en: 'Educational materials', a
  * Expenses and Month-result entries wherever the payroll feature is on for this person (GET /payroll-tabs/access); Money in is a tab of
  * Payments for whoever opens Payments, so parent payments are one place. "الحسابات" here is finance, never the login-accounts page (/accounts).
  */
+/** One menu item for الأقساط، المدفوعات، الفلوس الداخلة (the three tabs of /payments). */
+export const PARENT_MONEY_LABEL: Bilingual = { en: 'Parent payments', ar: 'مدفوعات أولياء الأمور' }
 export const ADMIN_FINANCE_HUB_LABEL: Bilingual = { en: 'Accounting', ar: 'الحسابات' }
 export const FINANCE_HUB_PATH = '/finance'
 export const hubOn = (access: DepartmentAccess): boolean => access.payrollTabs === true
@@ -295,8 +297,7 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
-  // Phase 3: Money in, on the server's word (GET /money-in/access).
-  { area: 'money-in', destination: 'finance' },
+  // Money in is the third tab of the Payments item (الأقساط، المدفوعات، الفلوس الداخلة are one page): no entry of its own.
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
   { area: 'expenses', destination: 'finance' },
   // Phase 5: Month result, on the server's word (GET /month-result/access).
@@ -320,7 +321,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     // Unfinished pages are hidden for everyone while the flag is off (core/featureFlags.ts).
     // Finance settings is added after the Finance pages, below.
     for (const section of ADMIN_SECTIONS.filter(
-      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && s.key !== 'conversations' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
+      (s) => s.group === group.key && s.key !== 'users' && s.key !== 'settings' && s.key !== 'conversations' && s.key !== 'instalments' && (showUnfinishedAdminPages() || !isUnfinishedAdminSection(s)),
     )) {
       const dest = SECTION_DESTINATION[section.key]
       const groups = out.get(dest) ?? []
@@ -344,8 +345,6 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     }
   }
   for (const e of ADMIN_AREA_ENTRIES) {
-    // Offered only when the server confirms it (Money in).
-    if (e.area === 'money-in' && (access.moneyIn !== true || (hubOn(access) && access.billingReader === true))) continue
     if (e.area === 'expenses' && (access.moneyOut !== true || hubOn(access))) continue
     if (e.area === 'month-result' && (access.monthResult !== true || hubOn(access))) continue
     const hub = e.area === 'payroll' && hubOn(access)
@@ -451,11 +450,14 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
   // navAreas, not visibleAreas: some areas wait for the server to confirm them.
   let areas = navAreas(role, access)
   if (hubOn(access)) {
-    // الحسابات takes the place of Payroll, Expenses and Month result (and of Money in, which is a tab of Payments when Payments is open).
+    // الحسابات takes the place of Payroll, Expenses and Month result.
     const any = areas.some((a) => a === 'payroll' || a === 'expenses' || a === 'month-result')
-    areas = areas.filter((a) => a !== 'expenses' && a !== 'month-result' && !(a === 'money-in' && access.billingReader === true))
+    areas = areas.filter((a) => a !== 'expenses' && a !== 'month-result')
     if (any && !areas.includes('payroll')) areas = [...areas, 'payroll']
   }
+  // Parent money is ONE item (الأقساط، المدفوعات، الفلوس الداخلة are its tabs): the Payments entry stands for the three. Someone who has only
+  // Money in gets that entry in Money in's place; Instalments never has an entry of its own.
+  areas = areas.flatMap((a) => (a === 'instalments' ? [] : a === 'money-in' ? (areas.includes('payments') ? [] : ['payments' as const]) : [a]))
   for (const area of areas) {
     // A Teachers-department account (the server confirms `lessonManager` only: neither `sales` nor
     // `operations`) keeps its Trial lessons page, but it is listed with the lessons: the Sales icon is
@@ -468,7 +470,7 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
       // Operations and Sales open the Teachers area at its one tab for them, the Teacher files (owner 2026-12-17).
       path: area === 'payroll' && hubOn(access) ? FINANCE_HUB_PATH : area === 'teachers' && access.lessonManager !== true ? '/teachers/files' : AREA_PATH[area],
       icon: AREA_ICON[area],
-      label: area === 'payroll' && hubOn(access) ? { text: ADMIN_FINANCE_HUB_LABEL } : { message: `nav.${area}` },
+      label: area === 'payroll' && hubOn(access) ? { text: ADMIN_FINANCE_HUB_LABEL } : area === 'payments' ? { text: PARENT_MONEY_LABEL } : { message: `nav.${area}` },
       inDevelopment: false,
     })
     out.set(dest, groups)

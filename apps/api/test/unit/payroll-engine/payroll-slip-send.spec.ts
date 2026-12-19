@@ -8,7 +8,9 @@ const EXACT = 'السلام عليكم ورحمة الله يا أ. أحمد ع�
 
 function build(over: { status?: 'draft' | 'approved' | 'paid'; canInput?: boolean; payee?: string } = {}) {
   const sent: unknown[] = [];
+  const recorded: unknown[][] = [];
   const engine = {
+    recordSent: async (...a: unknown[]) => { recorded.push(a); return true; },
     gate: async () => ({ viewer: { staffId: OWNER, role: over.canInput === false ? 'admin' : 'super_admin', managedKinds: new Set<string>() } }),
     payeeOf: async () => ({ kind: 'teacher', id: over.payee ?? TEACHER, name: 'أحمد علي', dept: 'teaching', staffId: null, role: null }),
     slip: async () => ({ slip: { status: over.status ?? 'approved' } }),
@@ -16,7 +18,7 @@ function build(over: { status?: 'draft' | 'approved' | 'paid'; canInput?: boolea
   const conversations = { getOrCreateDirect: async () => ({ id: 'conv-1' }) };
   const messages = { send: async (i: unknown) => { sent.push(i); return { id: 'msg-1' }; } };
   const svc = new PayrollSlipSendService(engine as never, conversations as never, messages as never);
-  return { svc, sent };
+  return { svc, sent, recorded };
 }
 const image = { objectKey: 'conversations/conv-1/abc', mimeType: 'image/png', byteSize: 1234, width: 780, height: 900 };
 
@@ -36,6 +38,18 @@ describe('PD-82 payslip send', () => {
     expect(await svc.send(OWNER, 'teacher', TEACHER, { month: '2026-12', attachment: image, clientMessageId: 'c1' })).toEqual({ conversationId: 'conv-1', messageId: 'msg-1' });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ conversationId: 'conv-1', senderId: OWNER, body: EXACT, clientMessageId: 'c1', attachments: [{ kind: 'image', mimeType: 'image/png', objectKey: image.objectKey }] });
+  });
+
+  it('PD-85: a successful send is recorded (payee, month, message); a refused one is not', async () => {
+    const { svc, recorded } = build();
+    await svc.send(OWNER, 'teacher', TEACHER, { month: '2026-12', attachment: image });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]![0]).toBe(OWNER);
+    expect(recorded[0]![1]).toMatchObject({ id: TEACHER });
+    expect(recorded[0]!.slice(2)).toEqual(['2026-12', 'msg-1']);
+    const bad = build({ status: 'draft' });
+    await expect(bad.svc.send(OWNER, 'teacher', TEACHER, { month: '2026-12', attachment: image })).rejects.toBeInstanceOf(CommError);
+    expect(bad.recorded).toHaveLength(0);
   });
 
   it('a draft slip is not sent (approve first)', async () => {

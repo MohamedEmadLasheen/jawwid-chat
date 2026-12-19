@@ -22,6 +22,7 @@ import { decideTeacherOnboarding, type TeacherOnboardingAccess } from '../platfo
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { ActorKind, ConversationType, StaffRole } from '../communication/contracts/vocab';
 import { staffComplaintSource } from '../supervision/complaint-source';
+import { TEACHER_SUBJECTS } from '../payroll-engine/payroll-rules';
 
 /**
  * What the Teacher File writes. The first three are entries on PD-11's
@@ -227,7 +228,7 @@ export class TeacherFileService {
           supervisor: supervisorId ? person(supervisorId) : null,
         };
       }),
-      employment: { teachingMarket: file?.teachingMarket ?? null, studentCount: learners.length },
+      employment: { teachingMarket: file?.teachingMarket ?? null, subject: file?.subject ?? null, studentCount: learners.length },
       supervision: shapeTimeline(noPay ? entries.filter((e) => e.kind !== 'bonus') : entries, daysOff, person, upheldByComplaint(upheld), await this.parentFeedbackOf(entries)),
       // PD-18: what was recorded, for everyone who reads the file. The AMOUNTS are
       // payroll's and come only from GET /teacher-files/:id/finance (super admin).
@@ -326,12 +327,12 @@ export class TeacherFileService {
   async updatePersonal(
     actorId: string,
     teacherId: string,
-    body: { phone?: unknown; email?: unknown; joinedOn?: unknown; teachingMarket?: unknown; reason?: unknown },
+    body: { phone?: unknown; email?: unknown; joinedOn?: unknown; teachingMarket?: unknown; subject?: unknown; reason?: unknown },
   ) {
     const { actor } = await this.gate(actorId, (a) => a.canEditPersonal);
     const teacher = await this.requireTeacher(actor, teacherId);
 
-    const patch: { adminOnlyPhone?: string | null; email?: string | null; joinedOn?: Date | null; teachingMarket?: string | null } = {};
+    const patch: { adminOnlyPhone?: string | null; email?: string | null; joinedOn?: Date | null; teachingMarket?: string | null; subject?: string | null } = {};
     if (body.phone !== undefined) patch.adminOnlyPhone = optionalMatching('phone', body.phone, PHONE, 'is not a phone number');
     if (body.email !== undefined) {
       const email = optionalMatching('email', body.email, EMAIL, 'is not an email address');
@@ -341,6 +342,12 @@ export class TeacherFileService {
     if (body.teachingMarket !== undefined) {
       const market = optionalMatching('teachingMarket', body.teachingMarket, /^.{1,80}$/u, 'must be at most 80 characters');
       patch.teachingMarket = market;
+    }
+    if (body.subject !== undefined) {
+      if (body.subject !== null && !(typeof body.subject === 'string' && (TEACHER_SUBJECTS as readonly string[]).includes(body.subject))) {
+        throw invalid('subject', `must be one of ${TEACHER_SUBJECTS.join(', ')}`);
+      }
+      patch.subject = body.subject;
     }
     if (body.joinedOn !== undefined) patch.joinedOn = body.joinedOn === null ? null : requireDate('joinedOn', body.joinedOn);
     if (Object.keys(patch).length === 0) throw invalid('body', 'nothing to change');

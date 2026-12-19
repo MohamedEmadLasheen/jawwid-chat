@@ -273,6 +273,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     // PD-27: bank-transfer receipts to verify, and the academy's payment settings.
     status: 'managed',
     label: { en: 'Payments', ar: 'المدفوعات' },
+    // One menu item for الأقساط، المدفوعات، الفلوس الداخلة (its three tabs).
+    navLabel: { en: 'Parent payments', ar: 'مدفوعات أولياء الأمور' },
     purpose: {
       en: 'Bank-transfer receipts waiting for verification, the bank account parents pay into, the invoice issuer and the reminder policy.',
       ar: 'إيصالات التحويل البنكي بانتظار التحقق، والحساب البنكي الذي يدفع إليه أولياء الأمور، وجهة إصدار الفواتير وسياسة التذكير.',
