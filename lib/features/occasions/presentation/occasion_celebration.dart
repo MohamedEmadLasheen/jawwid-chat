@@ -149,15 +149,13 @@ class _OccasionOverlay extends StatelessWidget {
   final bool calm;
   final VoidCallback onClose;
 
-  static const _colors = [Color(0xFFE5484D), Color(0xFFF5A623), Color(0xFF30A46C), Color(0xFF3E63DD), Color(0xFF8E4EC6), Color(0xFFE93D82)];
-
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     return Material(
       key: const ValueKey('occasion-celebration'),
-      color: Colors.black54,
+      color: theme.colorScheme.scrim.withValues(alpha: 0.55),
       child: Stack(
         children: [
           Positioned.fill(
@@ -166,7 +164,7 @@ class _OccasionOverlay extends StatelessWidget {
                 animation: progress,
                 builder: (context, _) => CustomPaint(
                   key: const ValueKey('occasion-balloons'),
-                  painter: _BalloonsPainter(t: calm ? 0.35 : progress.value, colors: _colors),
+                  painter: _BalloonsPainter(t: calm ? 0.35 : progress.value, colors: RewardPalette.confetti, shine: theme.colorScheme.surface),
                 ),
               ),
             ),
@@ -214,10 +212,13 @@ class _OccasionOverlay extends StatelessWidget {
 
 /// Balloons rising from below the screen, each on its own lane, speed and sway. Deterministic: a pure function of [t].
 class _BalloonsPainter extends CustomPainter {
-  _BalloonsPainter({required this.t, required this.colors});
+  _BalloonsPainter({required this.t, required this.colors, required this.shine});
 
   final double t;
   final List<Color> colors;
+
+  /// The string and the highlight of a balloon.
+  final Color shine;
 
   static const _count = 14;
 
@@ -234,9 +235,9 @@ class _BalloonsPainter extends CustomPainter {
       final y = size.height + radius * 3 - progress * (size.height + radius * 6);
       final x = lane * size.width + math.sin((t * 2 + phase) * math.pi * 2) * sway;
       final color = colors[i % colors.length];
-      canvas.drawLine(Offset(x, y + radius * 1.2), Offset(x - 3, y + radius * 3), Paint()..color = Colors.white54..strokeWidth = 1.2);
+      canvas.drawLine(Offset(x, y + radius * 1.2), Offset(x - 3, y + radius * 3), Paint()..color = shine.withValues(alpha: 0.6)..strokeWidth = 1.2);
       canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: radius * 1.7, height: radius * 2.1), Paint()..color = color);
-      canvas.drawCircle(Offset(x - radius * 0.3, y - radius * 0.45), radius * 0.2, Paint()..color = Colors.white38);
+      canvas.drawCircle(Offset(x - radius * 0.3, y - radius * 0.45), radius * 0.2, Paint()..color = shine.withValues(alpha: 0.4));
     }
   }
 
