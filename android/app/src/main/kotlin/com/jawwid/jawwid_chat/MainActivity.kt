@@ -186,10 +186,12 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "listen" -> {
                     PushBridge.listen()
+                    PushBridge.flushReplies(applicationContext)
                     result.success(null)
                 }
                 "clearDelivered" -> {
                     JawwidPush.clearMessages(applicationContext)
+                    PushBridge.clearReplies(applicationContext)
                     result.success(null)
                 }
                 // The phone's own notification settings for this app (the screen that has the last word).

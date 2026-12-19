@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import apn from '@parse/node-apn';
+import { isReplyable, REPLY_CATEGORY } from './call-push-routing';
 import type { PushMessage, PushProvider, PushResult } from './push.provider';
 
 /**
@@ -108,6 +109,8 @@ export class ApnsPushProvider implements PushProvider {
       // One stack per conversation on the lock screen: iOS groups banners by thread id.
       const thread = message.data.conversationId;
       if (typeof thread === 'string' && thread.length > 0) notification.threadId = thread;
+      // Inline Reply: the category carries the text-input action registered at launch (AppDelegate.swift).
+      if (isReplyable(message.data)) (notification as unknown as { category: string }).category = REPLY_CATEGORY; // supported by node-apn (aps.category); missing from its typings
     }
 
     let responses;

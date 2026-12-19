@@ -18,4 +18,8 @@
     <string name="message_new">New message</string>
     <string name="call_ongoing">Ongoing call</string>
     <string name="channel_ongoing_call">Ongoing call</string>
+    <string name="reply_action">Reply</string>
+    <string name="reply_hint">Write a reply</string>
+    <string name="reply_failed">Your reply could not be sent</string>
+    <string name="reply_queued">Your reply will be sent when the app opens</string>
 </resources>

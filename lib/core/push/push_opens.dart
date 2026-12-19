@@ -100,7 +100,21 @@ class PlatformPushOpens implements PushOpens {
   final MethodChannel _channel;
   final _opens = StreamController<PushOpen>.broadcast();
 
+  /// Who answers a reply typed into a notification (null: nobody yet -- the native side keeps it for later).
+  Future<PushReplyResult> Function(PushReply reply)? onReply;
+
   Future<Object?> _handle(MethodCall call) async {
+    if (call.method == 'onReply') {
+      final reply = PushReply.fromPlatform(call.arguments);
+      final handler = onReply;
+      if (reply == null) return PushReplyResult.dropped.wire;
+      if (handler == null) return PushReplyResult.retry.wire;
+      try {
+        return (await handler(reply)).wire;
+      } catch (_) {
+        return PushReplyResult.retry.wire;
+      }
+    }
     if (call.method != 'onOpen') return null;
     final open = PushOpen.fromPlatform(call.arguments);
     if (open != null) _opens.add(open);
@@ -136,4 +150,53 @@ class PlatformPushOpens implements PushOpens {
     _channel.setMethodCallHandler(null);
     unawaited(_opens.close());
   }
+}
+
+/// A typed reply to a chat notification (Reply action, Android RemoteInput / iOS text input).
+///
+/// Data from outside the app, read defensively like [PushOpen]: a conversation id shaped like an id, a text the person typed,
+/// and the idempotency key the NATIVE side minted when the reply was typed, so a re-delivery (the app was not ready, the
+/// network dropped) reaches the server as the same send and never as a second message.
+class PushReply {
+  const PushReply({required this.conversationId, required this.text, required this.clientMessageId});
+
+  final String conversationId;
+  final String text;
+  final String clientMessageId;
+
+  /// The composer's own limit (MessageComposer.maxCharacters).
+  static const maxCharacters = 4000;
+  static final _id = RegExp(r'^[0-9A-Za-z-]{1,64}$');
+
+  /// Null when [raw] is not a usable reply: not a map, a bad id, or nothing but whitespace.
+  static PushReply? fromPlatform(Object? raw) {
+    if (raw is! Map) return null;
+    final conversation = raw['conversationId'];
+    final text = raw['text'];
+    final key = raw['clientMessageId'];
+    if (conversation is! String || !_id.hasMatch(conversation)) return null;
+    if (key is! String || !_id.hasMatch(key)) return null;
+    if (text is! String) return null;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    return PushReply(
+      conversationId: conversation,
+      text: trimmed.length > maxCharacters ? trimmed.substring(0, maxCharacters) : trimmed,
+      clientMessageId: key,
+    );
+  }
+}
+
+/// What became of a [PushReply]; the native side clears or keeps the notification's "sending" state from it.
+enum PushReplyResult {
+  /// The server has the message (or already had it: same key).
+  sent,
+
+  /// Refused for good: no session, a chat this person cannot write in, or the server said no. Never retried.
+  dropped,
+
+  /// Could not be sent now (no network, session still restoring). Android keeps it and tries again at the next start.
+  retry;
+
+  String get wire => name;
 }

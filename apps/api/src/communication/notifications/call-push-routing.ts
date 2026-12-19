@@ -143,6 +143,21 @@ export function callIdFromDedupeKey(dedupeKey: string): string | null {
  * access token, any media credential, or a contact channel. This function
  * builds the object; it does not copy one.
  */
+/**
+ * Chat pushes the phone may answer from the notification itself (inline Reply). Never a call, never a feedback or
+ * a lesson notice: only a chat message (or an @mention in one) that names its conversation. The flag is a hint for
+ * drawing the Reply button; the app re-checks the conversation's own write rules before it sends anything, and the
+ * server's send route is the authority. `REPLY_CATEGORY` is the iOS UNNotificationCategory id (registered at launch
+ * in AppDelegate.swift) and `REPLY_ACTION` the text-input action inside it.
+ */
+export const REPLY_EVENT_TYPES: readonly string[] = ['message_published', 'mention_created'];
+export const REPLY_CATEGORY = 'JAWWID_MESSAGE_REPLY';
+export const REPLY_ACTION = 'JAWWID_REPLY';
+
+export function isReplyable(data: Record<string, string>): boolean {
+  return data.replyable === '1' && REPLY_EVENT_TYPES.includes(data.eventType ?? '') && !!data.conversationId;
+}
+
 export function buildPushData(input: {
   eventType: string;
   notificationId: string;
@@ -192,6 +207,7 @@ export function buildPushData(input: {
     ...(name ? { callerDisplayName: name } : {}),
     ...(role ? { callerRole: role } : {}),
     ...(isCall ? {} : pushAction(input.action)),
+    ...(!isCall && REPLY_EVENT_TYPES.includes(input.eventType) && input.conversationId ? { replyable: '1' } : {}),
   };
 }
 

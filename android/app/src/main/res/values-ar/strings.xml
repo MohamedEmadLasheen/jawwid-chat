@@ -16,4 +16,8 @@
     <string name="message_new">رسالة جديدة</string>
     <string name="call_ongoing">مكالمة جارية</string>
     <string name="channel_ongoing_call">المكالمة الجارية</string>
+    <string name="reply_action">رد</string>
+    <string name="reply_hint">اكتب ردّك</string>
+    <string name="reply_failed">تعذّر إرسال ردّك</string>
+    <string name="reply_queued">سيُرسَل ردّك عند فتح التطبيق</string>
 </resources>

@@ -107,4 +107,17 @@ class PushPayloadTest {
         assertEquals("Tala \u2014 Teacher \u2713", PushPayload.callerLine(mapOf("verified" to "1", "callerDisplayName" to "Tala", "callerRole" to "Teacher")))
         assertEquals("Tala", PushPayload.callerLine(mapOf("verified" to "0", "callerDisplayName" to "Tala")))
     }
+
+    @Test
+    fun onlyAFlaggedChatMessageThatNamesItsConversationGetsAReplyButton() {
+        val chat = mapOf("eventType" to "message_published", "conversationId" to "c-1", "replyable" to "1")
+        assertTrue(PushPayload.isReplyable(chat))
+        assertTrue(PushPayload.isReplyable(chat + ("eventType" to "mention_created")))
+        assertFalse(PushPayload.isReplyable(chat - "replyable"))
+        assertFalse(PushPayload.isReplyable(chat - "conversationId"))
+        assertFalse(PushPayload.isReplyable(chat + ("conversationId" to "../x")))
+        // Never a call, never a notice.
+        assertFalse(PushPayload.isReplyable(call + ("replyable" to "1")))
+        assertFalse(PushPayload.isReplyable(reply + ("replyable" to "1") + ("conversationId" to "c-1")))
+    }
 }

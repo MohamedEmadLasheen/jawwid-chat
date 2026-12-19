@@ -41,6 +41,18 @@ object PushPayload {
         return true
     }
 
+    /**
+     * Whether this push gets an inline Reply: a chat message (or an @mention in one) the server marked `replyable` and that
+     * names its conversation. NEVER a call, and never anything the server did not flag (the app re-checks the chat's own
+     * write rules before sending, and the server's send route is the authority).
+     */
+    fun isReplyable(data: Map<String, String>): Boolean {
+        val event = data["eventType"] ?: return false
+        if (event in CALL_EVENTS || event !in QUIET_WHILE_OPEN) return false
+        val conversation = data["conversationId"] ?: return false
+        return data["replyable"] == "1" && ID.matches(conversation)
+    }
+
     /** The allowlisted, id-shaped subset of [data] a tap carries. */
     fun openExtras(data: Map<String, String>): Map<String, String> =
         OPEN_KEYS.mapNotNull { key ->

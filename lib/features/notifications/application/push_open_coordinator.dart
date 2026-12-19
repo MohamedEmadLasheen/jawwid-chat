@@ -12,6 +12,7 @@ import '../../auth/domain/auth_state.dart';
 import '../data/notifications_repository.dart';
 import '../domain/inbox.dart';
 import '../presentation/notification_center_screen.dart' show routeFor;
+import 'push_reply_handler.dart';
 
 /// Where a tap on [open] goes for [role]. Null: nowhere (a call -- it has its own path).
 ///
@@ -88,6 +89,8 @@ class PushOpenCoordinator {
       if (hadSession && next is AuthSignedOut) unawaited(_clear());
       _flush(next);
     });
+    // Reply typed into a chat notification: answered here (Android and iOS), sent as the signed-in user.
+    if (opens is PlatformPushOpens) opens.onReply = PushReplyHandler(_container).handle;
     unawaited(opens.start());
   }
 
