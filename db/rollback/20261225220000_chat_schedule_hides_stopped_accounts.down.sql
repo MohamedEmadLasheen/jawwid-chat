@@ -1,4 +1,6 @@
--- Rollback of 20261225220000: back to the 20261225200000 definition (a stopped family account's lessons are drawn again).
+-- Rollback of 20261225220000: back to the 20261225200000 definition (closed-account filter only), and the hold record is dropped.
+drop trigger if exists account_stop_holds_schedule on chat.account;
+drop function if exists chat.hold_schedule_of_stopped_account();
 create or replace function chat.calendar_lessons(p_org uuid, p_teachers uuid[], p_from timestamptz, p_to timestamptz)
 returns setof chat.lesson
 language sql
@@ -35,3 +37,5 @@ as $$
 $$;
 
 revoke all on function chat.calendar_lessons(uuid, uuid[], timestamptz, timestamptz) from public;
+
+drop table if exists chat.family_schedule_hold;

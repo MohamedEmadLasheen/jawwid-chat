@@ -2,7 +2,7 @@
  * Stopping a family's account takes its coming lessons off the schedule (owner, 2026-12-20; migration 20261225220000).
  *
  *   1. suspended: lessons from the stop on are off, earlier ones and those with an outcome stay, nothing is deleted
- *   2. reactivated: the lessons are back in their times
+ *   2. reactivated: nothing comes back until the hold is released (a supervisor's choice, a later screen)
  *   3. deactivated long ago (e.g. the 19 Nov account): covered too
  *   4. a second open parent account keeps the family on the schedule; another family is untouched
  *
@@ -104,7 +104,7 @@ const total = async (learnerId: string) =>
   Number((await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(`select count(*) n from chat.lesson where learner_id = '${learnerId}'::uuid`))[0]!.n);
 
 describe('a stopped family account', () => {
-  it('takes the coming lessons off the schedule from the stop, keeps earlier and taught ones, and reactivation brings them back', async () => {
+  it('takes the coming lessons off the schedule from the stop, keeps earlier and taught ones, and a reactivation alone does not bring them back', async () => {
     const f = await newFamily('susp');
     const other = await newFamily('other');
     const before = await lessonFor(f.learner.id, -4);
@@ -123,7 +123,16 @@ describe('a stopped family account', () => {
     // Nothing is deleted.
     expect(await total(f.learner.id)).toBe(5);
 
+    // Reactivating the account alone brings nothing back: a supervisor decides first (a later screen releases the hold).
     await reactivate(f.account.id);
+    const reopened = await drawn();
+    expect(reopened).toEqual(expect.arrayContaining([before, held, apology, mine]));
+    expect(reopened).not.toContain(soon);
+    expect(reopened).not.toContain(later);
+    expect(await total(f.learner.id)).toBe(5);
+
+    // Releasing the hold (what that decision will do) restores them.
+    await g.prisma.$executeRawUnsafe(`update chat.family_schedule_hold set released_at = now() where family_id = '${f.family.id}'::uuid and released_at is null`);
     expect(await drawn()).toEqual(expect.arrayContaining([before, held, soon, later, apology, mine]));
   });
 

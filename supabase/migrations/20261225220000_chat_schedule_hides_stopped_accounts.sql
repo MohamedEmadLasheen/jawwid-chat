@@ -1,15 +1,72 @@
--- Stopping a family's account takes its coming lessons off the schedule (owner, 2026-12-20).
+-- Stopping a family's account takes its coming lessons off the schedule, and they stay off until a supervisor decides
+-- (owner, 2026-12-20).
 --
 -- "إيقاف الحساب" (admin Accounts page) only sets chat.account.status to 'suspended' and closes the parent's sessions; it never
 -- touched the lessons, and the 20261225200000 filter did not look at it, so a stopped family kept all its lessons drawn
 -- (production: two accounts stopped on 2026-12-20, 57 drawn lessons). The data must stay: nothing is deleted.
 --
--- A lesson with no outcome (still to be taught) whose start is at or after the stop time (account.deactivated_at) is out of the
--- calendar when the family has a stopped parent account (suspended or deactivated, so accounts stopped earlier are covered too)
--- and none still active. Lessons before the stop, and any with an outcome, stay on their days (teacher history and hours).
--- Reactivating clears deactivated_at: the lessons return in their times. Same body as 20261225200000 plus that one condition,
--- still one inlinable SQL select (PD-38: no SET clause).
+-- A reactivation must NOT bring the lessons back by itself: the supervisor first chooses to continue the old remaining
+-- lessons or to start new ones with new dates (a later request). So the hide is a record, not a reading of the account's
+-- present status:
+--   * chat.family_schedule_hold: one open row per family (released_at is null) with hidden_from = the stop time. A trigger on
+--     chat.account opens it when a parent account becomes suspended or deactivated and the family has no parent account still
+--     open (a second open parent keeps the schedule). Reactivating the account does not touch it.
+--   * accounts stopped before this migration get their hold here (hidden_from = the last stop of the family).
+--   * the later choice screen releases a hold (released_at) when the supervisor decides; until then the lessons stay hidden.
+-- chat.calendar_lessons leaves out a lesson with no outcome that starts at or after hidden_from while the hold is open.
+-- Lessons before the stop and any with an outcome stay on their days (teacher history and hours). Same body as 20261225200000
+-- plus that one condition, still one inlinable SQL select (PD-38: no SET clause).
 -- Rollback: db/rollback/20261225220000_chat_schedule_hides_stopped_accounts.down.sql
+
+create table chat.family_schedule_hold (
+  id              uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references chat.organization (id),
+  family_id       uuid not null references chat.family (id) on delete cascade,
+  hidden_from     timestamptz not null,
+  created_at      timestamptz not null default now(),
+  released_at     timestamptz
+);
+create unique index family_schedule_hold_open_uq on chat.family_schedule_hold (family_id) where released_at is null;
+comment on table chat.family_schedule_hold is
+  'A family whose parent account was stopped: its lessons still to be taught from hidden_from are off the schedule until released_at is set by a supervisor''s decision. Never deleted lessons.';
+alter table chat.family_schedule_hold enable row level security;
+revoke all on chat.family_schedule_hold from public, anon, authenticated, chat_app;
+
+create function chat.hold_schedule_of_stopped_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  insert into chat.family_schedule_hold (organization_id, family_id, hidden_from)
+  select f.organization_id, f.id, coalesce(new.deactivated_at, now())
+    from chat.family f
+   where exists (select 1 from chat.contact c where c.family_id = f.id and c.is_active and c.account_id = new.id)
+     and not exists (select 1 from chat.contact c join chat.account a on a.id = c.account_id
+                      where c.family_id = f.id and c.is_active and a.status = 'active')
+  on conflict (family_id) where released_at is null do nothing;
+  return null;
+end;
+$$;
+revoke all on function chat.hold_schedule_of_stopped_account() from public, anon, authenticated, chat_app;
+
+create trigger account_stop_holds_schedule
+  after update of status on chat.account
+  for each row
+  when (new.status in ('suspended', 'deactivated') and old.status is distinct from new.status)
+  execute function chat.hold_schedule_of_stopped_account();
+
+-- Accounts stopped before today.
+insert into chat.family_schedule_hold (organization_id, family_id, hidden_from)
+select f.organization_id, f.id, max(a.deactivated_at)
+  from chat.family f
+  join chat.contact c on c.family_id = f.id and c.is_active
+  join chat.account a on a.id = c.account_id and a.status in ('suspended', 'deactivated') and a.deactivated_at is not null
+ where not exists (select 1 from chat.contact c2 join chat.account a2 on a2.id = c2.account_id
+                    where c2.family_id = f.id and c2.is_active and a2.status = 'active')
+ group by f.organization_id, f.id
+on conflict (family_id) where released_at is null do nothing;
 
 create or replace function chat.calendar_lessons(p_org uuid, p_teachers uuid[], p_from timestamptz, p_to timestamptz)
 returns setof chat.lesson
@@ -43,19 +100,12 @@ as $$
                and not exists (select 1 from chat.package_lock p
                                 where p.learner_id = l.learner_id and p.state = 'locked'
                                   and l.outcome is null and l.kind <> 'trial' and l.starts_at >= p.locked_at)
-               -- A stopped family account (status suspended or deactivated): the lessons still to be taught from the stop
-               -- on are off. Only when the family has a stopped parent account and no parent account still open (a
-               -- second parent keeps the schedule). Reactivation clears deactivated_at, and the lessons are back.
+               -- A family whose account was stopped has an open hold (chat.family_schedule_hold): its lessons still to be
+               -- taught (no outcome) from the stop on are off, and stay off after a reactivation until the hold is released.
                and not (l.outcome is null and l.kind <> 'trial'
                         and exists (select 1 from chat.learner n
-                                      join chat.contact c on c.family_id = n.family_id and c.is_active
-                                      join chat.account a on a.id = c.account_id
-                                     where n.id = l.learner_id and a.status in ('suspended', 'deactivated')
-                                       and a.deactivated_at is not null and l.starts_at >= a.deactivated_at)
-                        and not exists (select 1 from chat.learner n
-                                          join chat.contact c on c.family_id = n.family_id and c.is_active
-                                          join chat.account a on a.id = c.account_id
-                                         where n.id = l.learner_id and a.status = 'active'))
+                                      join chat.family_schedule_hold h on h.family_id = n.family_id and h.released_at is null
+                                     where n.id = l.learner_id and l.starts_at >= h.hidden_from))
          end;
 $$;
 
