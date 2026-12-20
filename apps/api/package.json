@@ -10,6 +10,7 @@
     "geo:backfill": "node dist/cli/geo-backfill.js",
     "shield:scan": "node dist/cli/shield-scan.js",
     "package-lock:backfill": "node dist/cli/lock-ended-packages.js",
+    "schedule:closed-accounts": "node dist/cli/schedule-closed-accounts.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push --skip-generate",
     "test": "jest --runInBand",

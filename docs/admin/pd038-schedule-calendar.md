@@ -196,3 +196,7 @@ The teacher's own schedule appears in the app and on the teacher web portal (`/t
 
 `db/rollback/20261026210000_pd038.down.sql` drops the patterns and the colors.
 Lessons, availability and leave are untouched.
+
+## Closed accounts are never on the schedule (2026-12-20)
+
+`chat.calendar_lessons` (one definition for the window, month, stats, capacity and find-free) leaves out the lessons of a deleted child or family, of a child stopped for good (from the stop day), and the lessons still to be taught of a child whose package is locked (a renewal brings them back). A temporary pause stays drawn, as paused. Lessons are records and are never changed; only what the calendar draws and counts changes. `npm run schedule:closed-accounts` (dry run; `--apply`) lists what is hidden and ends the open weekly times of deleted or stopped children.
