@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { payrollEngineApi, payrollEngineKeys, type AdvanceInput, type PayDept, type PayeeKind } from './api'
+import { payrollEngineApi, payrollEngineKeys, type AdvanceInput, type ItemCurrency, type ItemKind, type PayDept, type PayeeKind } from './api'
 
 export function usePayrollEngineAccess(enabled = true) {
   return useQuery({ queryKey: payrollEngineKeys.access, queryFn: payrollEngineApi.access, enabled, staleTime: 60_000, retry: false })
@@ -52,7 +52,7 @@ function useStep<V>(fn: (v: V) => Promise<unknown>) {
 }
 type Who = { kind: PayeeKind; id: string; month: string }
 export const useSetKpi = () => useStep((v: Who & { kpiHit: boolean }) => payrollEngineApi.setKpi(v.kind, v.id, v.month, v.kpiHit))
-export const useAddLine = () => useStep((v: Who & { line: 'bonus' | 'deduction'; amount: string; reason: string }) => payrollEngineApi.addLine(v.kind, v.id, { month: v.month, kind: v.line, amount: v.amount, reason: v.reason }))
+export const useAddLine = () => useStep((v: Who & { line: ItemKind; amount: string; reason?: string; name?: string; currency?: ItemCurrency }) => payrollEngineApi.addLine(v.kind, v.id, { month: v.month, kind: v.line, amount: v.amount, reason: v.reason, name: v.name, currency: v.currency }))
 export const useRemoveLine = () => useStep((lineId: string) => payrollEngineApi.removeLine(lineId))
 export const useApproveSlip = () => useStep((v: Who) => payrollEngineApi.approve(v.kind, v.id, v.month))
 export const useMarkPaid = () => useStep((v: Who) => payrollEngineApi.markPaid(v.kind, v.id, v.month))
@@ -74,3 +74,18 @@ export const useSetCrossSell = () => useStep((v: Parameters<typeof payrollEngine
 export const useSubmitDept = () => useStep((v: { month: string; departmentId?: string }) => payrollEngineApi.submit(v))
 export const useWithdrawDept = () => useStep((v: { month: string; departmentId: string }) => payrollEngineApi.withdraw(v.departmentId, v.month))
 export const useApproveDept = () => useStep((v: { dept: PayDept; month: string; departmentId?: string }) => payrollEngineApi.approveDept(v.dept, { month: v.month, departmentId: v.departmentId }))
+
+// ---- PD-87: the department's items, the counts of a person, the rate, and the owner's returns
+export function useItems(departmentId: string, enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.items(departmentId), queryFn: () => payrollEngineApi.items(departmentId), enabled })
+}
+export function useRate(month: string, enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.rate(month), queryFn: () => payrollEngineApi.rate(month), enabled })
+}
+export const useAddItem = () => useStep((v: Parameters<typeof payrollEngineApi.addItem>[0]) => payrollEngineApi.addItem(v))
+export const useChangeItem = () => useStep((v: { id: string } & Parameters<typeof payrollEngineApi.changeItem>[1]) => payrollEngineApi.changeItem(v.id, { name: v.name, kind: v.kind, amount: v.amount, currency: v.currency }))
+export const useRemoveItem = () => useStep((id: string) => payrollEngineApi.removeItem(id))
+export const useSetCounts = () => useStep((v: Who & { counts: Array<{ itemId: string; count: number }> }) => payrollEngineApi.setCounts(v.kind, v.id, { month: v.month, counts: v.counts }))
+export const useSetRate = () => useStep((v: Parameters<typeof payrollEngineApi.setRate>[0]) => payrollEngineApi.setRate(v))
+export const useReturnSlip = () => useStep((v: Who & { note: string }) => payrollEngineApi.returnSlip(v.kind, v.id, { month: v.month, note: v.note }))
+export const useReturnDept = () => useStep((v: { dept: PayDept; month: string; departmentId?: string; note: string }) => payrollEngineApi.returnDept(v.dept, { month: v.month, departmentId: v.departmentId, note: v.note }))

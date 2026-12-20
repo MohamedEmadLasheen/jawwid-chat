@@ -48,6 +48,7 @@ import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MonthResultPage } from '@/features/month-result/MonthResultPage'
 import { FinanceHubPage } from '@/features/finance-hub/FinanceHubPage'
 import { PayslipPage } from '@/features/finance-hub/PayslipPage'
+import { ItemsPage } from '@/features/finance-hub/ItemsPage'
 import { hubPath } from '@/features/finance-hub/paths'
 import { usePayrollTabsAccess } from '@/features/payroll-tabs/hooks'
 import { MaterialsPage } from '@/features/materials/MaterialsPage'
@@ -247,6 +248,7 @@ export function AppRoutes() {
         <Route path="/month-result" element={<HubOr tab="result"><Area area="month-result"><MonthResultPage /></Area></HubOr>} />
         <Route path="/finance" element={<HubArea><FinanceHubPage /></HubArea>} />
         <Route path="/finance/payslip/:kind/:id" element={<HubArea><PayslipPage /></HubArea>} />
+        <Route path="/finance/items/:departmentId" element={<HubArea><ItemsPage /></HubArea>} />
         {/* PD-29: the Materials library (the super admin and the Teachers manager). */}
         <Route path="/materials" element={<Area area="materials"><MaterialsPage /></Area>} />
         {/* PD-17: the Student Profile. Several departments open it, so the server alone decides. */}

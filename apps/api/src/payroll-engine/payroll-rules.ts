@@ -111,7 +111,65 @@ export function parseRatesPatch(body: Record<string, unknown>, current: PayRates
 
 // ---------------------------------------------------------------- the slip
 
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKind;
+export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKind;
+
+// ---------------------------------------------------------------- PD-87: department items and ad-hoc lines
+
+/** What a department item or an ad-hoc line is: it adds (bonus, KPI) or takes away (deduction). */
+export const ITEM_KINDS = ['bonus', 'kpi', 'deduction'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+/** The currencies an item may be priced in; every salary is paid in EGP, so each amount is converted to EGP on the slip. */
+export const ITEM_CURRENCIES = ['EGP', 'USD', 'AED'] as const;
+export type ItemCurrency = (typeof ITEM_CURRENCIES)[number];
+export function parseItemKind(v: unknown): ItemKind {
+  if (typeof v === 'string' && (ITEM_KINDS as readonly string[]).includes(v)) return v as ItemKind;
+  throw invalid('type must be bonus, kpi or deduction');
+}
+export function parseItemCurrency(v: unknown): ItemCurrency {
+  if (typeof v === 'string' && (ITEM_CURRENCIES as readonly string[]).includes(v)) return v as ItemCurrency;
+  throw invalid('currency must be EGP, USD or AED');
+}
+export const itemSign = (k: ItemKind): 1 | -1 => (k === 'deduction' ? -1 : 1);
+
+/** Units of each currency per 1 USD (USD itself is 1); null where no rate is known. */
+export type PerUsd = Readonly<Record<string, number | null>>;
+/** An amount in minor units of `from`, in minor units of `to`, rounded once; null without a rate. */
+export function convertMinor(minor: number, from: string, to: string, perUsd: PerUsd): number | null {
+  if (from === to) return minor;
+  const f = perUsd[from];
+  const t = perUsd[to];
+  if (f === null || f === undefined || t === null || t === undefined) return null;
+  return Math.round((minor / f) * t);
+}
+
+/**
+ * One line a department's item or the manager's ad-hoc entry gives a person: `count` x `unitMinor` (in `currency`), converted to the slip's
+ * currency (EGP) once. An ad-hoc line has count 1 and no itemId.
+ */
+export interface ItemLineInput {
+  source: 'item' | 'adhoc';
+  name: string;
+  kind: ItemKind;
+  count: number;
+  unitMinor: number;
+  currency: string;
+  /** The department item this counts (item) or the payroll_line that carries it (adhoc: removable before approval). */
+  refId: string;
+  reason?: string;
+}
+
+/** The fixed monthly salary of a staff member of this month: the latest change effective by then, else what the file held before the first change. */
+export interface BaseChange { effectiveMonth: string; baseMinor: number; currency: string; priorBaseMinor: number; priorCurrency: string; at: string }
+export function baseForMonth(first: string, current: { baseMinor: number; currency: string }, changes: readonly BaseChange[]): { baseMinor: number; currency: string } {
+  if (changes.length === 0) return current;
+  const sorted = [...changes].sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth) || a.at.localeCompare(b.at));
+  const month = first.slice(0, 7);
+  let found: BaseChange | null = null;
+  for (const c of sorted) if (c.effectiveMonth.slice(0, 7) <= month) found = c;
+  if (found) return { baseMinor: found.baseMinor, currency: found.currency };
+  const earliest = sorted[0]!;
+  return { baseMinor: earliest.priorBaseMinor, currency: earliest.priorCurrency };
+}
 
 // ---------------------------------------------------------------- phase 7 (PD-84): bonuses computed from paid subscriptions
 
@@ -187,7 +245,7 @@ export interface AdvanceState {
 /** Units of the slip currency per 1 USD, and EGP per 1 USD; null where no rate is known. */
 export interface Conversion { slipPerUsd: number | null; egpPerUsd: number | null }
 
-export type Base = { type: 'fixed'; monthlyMinor: number } | { type: 'hourly'; hourlyMinor: number } | null;
+export type Base = { type: 'fixed'; monthlyMinor: number; /** PD-87: the file's amount and currency when it was converted to the slip's currency. */ original?: { minor: number; currency: string } } | { type: 'hourly'; hourlyMinor: number } | null;
 
 export interface SlipInput {
   /** YYYY-MM */
@@ -211,6 +269,11 @@ export interface SlipInput {
   extraLines?: SlipLine[];
   /** Phase 7: how many paid subscriptions of each kind this person earns for the month (counted from the data, never typed). */
   awards?: AwardCounts;
+  /** PD-87: department items (count x amount) and ad-hoc lines, converted with `perUsd`. */
+  items?: ItemLineInput[];
+  perUsd?: PerUsd;
+  /** PD-87: a blocker the caller found (a base in a currency with no known rate). */
+  extraBlockers?: Blocker[];
 }
 
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net';
@@ -242,14 +305,17 @@ export function egpToSlip(egpMinor: number, currency: string, c: Conversion): nu
 
 export function buildSlip(i: SlipInput): Slip {
   const lines: SlipLine[] = [];
-  const blockers = new Set<Blocker>();
+  const blockers = new Set<Blocker>(i.extraBlockers ?? []);
   const warnings: Warning[] = [];
 
   // Base: a fixed salary regardless of lessons, or the hourly rate x the minutes of lessons with a report.
   if (i.base === null) {
     blockers.add('no_base');
   } else if (i.base.type === 'fixed') {
-    lines.push({ key: 'base', sign: 1, amountMinor: i.base.monthlyMinor, detail: { monthlyMinor: i.base.monthlyMinor } });
+    lines.push({
+      key: 'base', sign: 1, amountMinor: i.base.monthlyMinor,
+      detail: i.base.original ? { monthlyMinor: i.base.monthlyMinor, originalMinor: i.base.original.minor, originalCurrency: i.base.original.currency } : { monthlyMinor: i.base.monthlyMinor },
+    });
   } else {
     const minutes = i.lessons.reduce((n, l) => n + l.minutes, 0);
     const trialLessons = i.lessons.filter((l) => l.trial).length;
@@ -298,6 +364,19 @@ export function buildSlip(i: SlipInput): Slip {
   }
 
   for (const b of i.bonuses) lines.push({ key: 'bonus', sign: 1, amountMinor: b.amountMinor, detail: { id: b.id, reason: b.reason, source: b.source, ...b.meta } });
+  for (const x of i.items ?? []) {
+    const total = x.count * x.unitMinor;
+    const egp = convertMinor(total, x.currency, i.currency, i.perUsd ?? {});
+    if (egp === null) { blockers.add('no_rate'); continue; }
+    lines.push({
+      // An ad-hoc line keeps the bonus / deduction keys of a manual line (a KPI-typed one counts as a bonus), so it is removable like one.
+      key: x.source === 'item' ? 'item' : x.kind === 'deduction' ? 'deduction' : 'bonus', sign: itemSign(x.kind), amountMinor: egp,
+      detail: {
+        name: x.name, itemKind: x.kind, count: x.count, unitMinor: x.unitMinor, currency: x.currency, originalMinor: total,
+        ...(x.source === 'adhoc' ? { id: x.refId, reason: x.reason ?? '', source: 'manual' } : { itemId: x.refId }),
+      },
+    });
+  }
   for (const x of i.extraLines ?? []) lines.push(x);
   if (i.awards) {
     const a = awardLines(i.awards, i.rates, i.currency, i.conversion);

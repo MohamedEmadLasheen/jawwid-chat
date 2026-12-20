@@ -1,6 +1,6 @@
 import type { SlipLine, SlipView } from '@/features/payroll-engine/api'
 import { A } from '@/features/payroll-engine/copy'
-import { S, type Pair } from './copy'
+import { I, S, type Pair } from './copy'
 
 type Tx = (pair: Pair, params?: Record<string, string | number>) => string
 /** minor units → "1,234.50 EGP" text. */
@@ -22,13 +22,28 @@ const n = (v: unknown) => Number(v ?? 0)
 /** Minutes as hours with up to two decimals: 90 → "1.5". */
 export const hoursText = (minutes: number): string => String(Math.round((minutes / 60) * 100) / 100)
 
+/** PD-87: an ad-hoc line's reason, and its own currency beside the EGP value when they differ. */
+function adhocCalc(d: SlipLine['detail'], amountMinor: number, currency: string, tx: Tx, money: MoneyText): string | null {
+  const own = String(d.currency ?? currency)
+  const reason = String(d.reason ?? '')
+  const conv = own === currency ? '' : tx(S.originalAmount, { original: money(n(d.originalMinor), own), egp: money(amountMinor, currency) })
+  const text = [conv, reason !== String(d.name ?? '') ? reason : ''].filter((x) => x !== '').join(' · ')
+  return text === '' ? null : text
+}
+
 /** One payslip line as words and numbers; the screen and the image both read this, so they cannot disagree. */
 export function describeLine(l: SlipLine, currency: string, tx: Tx, money: MoneyText): Omit<SlipRow, 'key'> {
   const d = l.detail
   const out = (label: string, calc: string | null = null, removableId: string | null = null) => ({ label, calc, amountMinor: l.amountMinor, sign: l.sign, removableId })
   switch (l.key) {
     case 'base':
-      return out(tx(S.base), tx(S.baseCalc))
+      return out(tx(S.base), d.originalCurrency ? tx(S.baseOriginal, { original: money(n(d.originalMinor), String(d.originalCurrency)) }) : tx(S.baseCalc))
+    case 'item': {
+      // PD-87: a department item, by its own name: "3 × $1.00 = EGP 150.00" (the count, the unit in its own currency, then EGP)
+      const own = String(d.currency ?? currency)
+      const conv = own === currency ? '' : tx(I.convTo, { egp: money(l.amountMinor, currency) })
+      return out(String(d.name ?? ''), tx(I.itemCalc, { count: n(d.count), unit: money(n(d.unitMinor), own), conv }))
+    }
     case 'hours':
       return out(
         tx(S.hours),
@@ -55,8 +70,10 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
       return out(label, tx(S.awardCalcUsd, { count: n(d.count), rate: money(n(d.perMinor), currency), usd: money(n(d.usdMinor), 'USD') }))
     }
     case 'bonus':
+      if (d.name) return out(String(d.name), adhocCalc(d, l.amountMinor, currency, tx, money), String(d.id))
       return out(`${tx(S.bonus)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
     case 'deduction':
+      if (d.name) return out(String(d.name), adhocCalc(d, l.amountMinor, currency, tx, money), String(d.id))
       return out(`${tx(S.deduction)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
     case 'advance':
       // "سلفة 5000، اتخصم 1000، باقي 4000"

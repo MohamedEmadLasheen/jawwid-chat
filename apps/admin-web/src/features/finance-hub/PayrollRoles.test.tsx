@@ -113,7 +113,7 @@ describe('the owner approves a department in one action', () => {
     open(owner, access, '&dept=operations')
     expect(await screen.findByText(/أرسلها Ops Manager/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'إرسال للمالك' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'إعادته للمدير' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'إرجاع القسم للمدير' })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: 'اعتماد القسم' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/operations/approve'))?.body).toEqual({ month: MONTH, departmentId: 'd-ops' }))
     expect(await screen.findByText(/تم اعتماد 3 قسيمة/)).toBeInTheDocument()

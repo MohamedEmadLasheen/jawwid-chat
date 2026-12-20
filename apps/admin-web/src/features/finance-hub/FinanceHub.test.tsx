@@ -295,20 +295,15 @@ describe('phase 7 (PD-84): the supervisor and sales bonus lines, and the owner\'
     expect(screen.queryByTestId('slip-highlight-grant')).not.toBeInTheDocument()
   })
 
-  it('the owner sets the four rates in USD; an empty one is sent as null (not set)', async () => {
-    on('GET', /\/payroll-engine\/settings$/, () => json({ rates: { salesCommissionUsdMinor: 500, renewal3mUsdMinor: null, renewal6mUsdMinor: null, crossSellUsdMinor: null } }))
-    on('PUT', /\/payroll-engine\/settings$/, () => json({ ok: true }))
+  it('PD-87: the bonus-rates, teacher-terms and deduction-amount controls are gone from every tab, the owner\'s included', async () => {
     on('GET', /\/payroll-engine\/departments\/teaching\?/, () => json({ month: MONTH, dept: 'teaching', locked: false, slips: [], candidates: [], totals: { approvedUsdMinor: 0, draftCount: 0, approvedCount: 0, paidCount: 0 } }))
     renderWithProviders(<AppRoutes />, { staff: owner, route: `/finance?tab=payroll&month=${MONTH}`, locale: 'ar' })
-    await userEvent.click(await screen.findByRole('button', { name: 'معدلات المكافآت' }))
-    const sales = await screen.findByLabelText('المبيعات: لكل مشترك جديد دفع')
-    expect(sales).toHaveValue('5.00')
-    await userEvent.clear(sales)
-    await userEvent.type(sales, '7.5')
-    await userEvent.type(screen.getByLabelText('العمليات: لكل تجديد ٣ شهور'), '2')
-    await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
-    await waitFor(() => expect(calls('PUT', /\/settings$/)).toHaveLength(1))
-    expect(bodyOf(calls('PUT', /\/settings$/)[0])).toEqual({ salesCommissionUsdMinor: 750, renewal3mUsdMinor: 200, renewal6mUsdMinor: null, crossSellUsdMinor: null })
+    await screen.findByTestId('fh-counts')
+    for (const name of ['معدلات المكافآت', 'شروط مرتب المعلمين', 'مبالغ الخصم']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+      expect(screen.queryByText(name)).not.toBeInTheDocument()
+    }
   })
 
   it('a person who is not the owner does not see the rates button', async () => {
