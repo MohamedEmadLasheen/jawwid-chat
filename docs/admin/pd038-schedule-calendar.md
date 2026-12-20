@@ -200,3 +200,7 @@ Lessons, availability and leave are untouched.
 ## Closed accounts are never on the schedule (2026-12-20)
 
 `chat.calendar_lessons` (one definition for the window, month, stats, capacity and find-free) leaves out the lessons of a deleted child or family, of a child stopped for good (from the stop day), and the lessons still to be taught of a child whose package is locked (a renewal brings them back). A temporary pause stays drawn, as paused. Stopped and locked children keep their lessons (only the drawing changes). A deleted account's lessons and weekly times are deleted with it (PD-73, owner decision 2026-12-20; the read-side filter stays as a safety net). `npm run schedule:closed-accounts` (dry run; `--apply`) lists what is hidden and, with `--apply`, deletes the lessons and weekly times of accounts that were already deleted.
+
+### A stopped family account (2026-12-20)
+
+"إيقاف الحساب" (Accounts page) sets the parent account to suspended and closes its sessions; it never touched lessons. `chat.calendar_lessons` now leaves out the lessons still to be taught (no outcome) that start at or after the stop time (`account.deactivated_at`) when the family has a stopped parent account (suspended or deactivated) and none still active. Earlier lessons and any with an outcome stay on their days. Reactivating clears the stop time and the lessons return. Nothing is deleted.
