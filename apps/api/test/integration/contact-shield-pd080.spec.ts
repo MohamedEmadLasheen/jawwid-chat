@@ -310,13 +310,17 @@ describe('edit, forward, org, repeats', () => {
     expect((await refusal(shield.saveSettings(parent, { mode: 'off' })))?.code).toBe(CommErrorCode.SHIELD_FORBIDDEN);
   });
 
-  it('the 3rd detection holds everything of that sender; the task goes to the super admin', async () => {
+  it('the 3rd detection raises the super admin task but never holds a plain message (owner, 2026-12-20)', async () => {
     await mode('enforce');
     await say(`call ${NUMBER}`);
     await say(`call ${NUMBER}`);
     await say(`call ${NUMBER}`);
-    const plain = await say('شكرا يا استاذ');
-    expect(plain.moderation).toBe('pending');
+    // Plain Arabic and English, a time and a date are never held, however many detections the sender has.
+    for (const text of ['شكرا يا استاذ', 'السلام عليكم', 'hello, thank you', 'الحصة الساعة 3:30 العصر', 'see you at 10:00 on 20/12/2026']) {
+      expect([text, (await say(text)).moderation]).toEqual([text, 'published']);
+    }
+    // ... while a message that itself carries a number is still held.
+    expect((await say(`call ${NUMBER}`)).moderation).toBe('pending');
     const third = await g.prisma.$queryRaw<Array<{ assignee_staff_id: string }>>`
       select assignee_staff_id::text from chat.work_task where source_type = 'contact_shield_hold' order by created_at desc limit 1`;
     expect(third[0].assignee_staff_id).toBe(superAdminId);

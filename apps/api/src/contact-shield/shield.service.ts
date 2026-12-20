@@ -283,22 +283,19 @@ export class ShieldService {
       if (history.length > 0) result = detect({ ...base, history });
     }
 
-    let repeatHold = false;
     let nthDetection = 0;
     if (checked && s.mode === ShieldMode.ENFORCE) {
       const prior = await this.priorHolds(a.conv.organizationId, a.actor.actorId, a.now);
       const detected = result.verdict === 'hold';
       nthDetection = detected ? prior.length + 1 : 0;
-      // The 3rd detection holds ALL of the sender's messages for 7 days (and each further one extends it).
-      const last = prior[prior.length - 1];
-      repeatHold = !detected && prior.length >= REPEATS.holdAllAt && last !== undefined && a.now.getTime() - last.getTime() < REPEATS.holdDays * DAY;
+      // A repeat never holds a plain message (owner, 2026-12-20): only a message that itself carries a phone, an e-mail, a
+      // handle or a link is held. Repeats still count: the 2nd warns the sender, the 3rd raises the super admin's task.
     }
-    const detectedHold = checked && result.verdict === 'hold';
-    const hold = s.mode === ShieldMode.ENFORCE && checked && (detectedHold || repeatHold);
+    const hold = s.mode === ShieldMode.ENFORCE && checked && result.verdict === 'hold';
     return {
       mode: s.mode,
       hold,
-      reason: hold ? (detectedHold ? 'detected' : 'repeat_hold') : null,
+      reason: hold ? 'detected' : null,
       result,
       nthDetection,
       log: result.findings.length > 0,
