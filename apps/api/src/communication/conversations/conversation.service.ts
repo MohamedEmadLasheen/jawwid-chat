@@ -1839,6 +1839,11 @@ export class ConversationService {
     );
     if (!eligible.allowed) throw new CommError(eligible.code, eligible.reason);
 
+    // A staff member with no standing of their own is brought in by SEAT ('added'): the seat is what grants access, is
+    // kept through a group re-sync, and lets the person leave by themselves. Everyone else is a plain member as before.
+    const asSeat = candidate?.kind === 'staff' && candidate.access === null && !request.isSilent;
+    const seatName = asSeat ? await this.staffNameAndDepartment(request.actorId) : null;
+
     try {
       await this.prisma.$transaction(async (tx) => {
         const created = await tx.conversationMember.create({
@@ -1852,6 +1857,18 @@ export class ConversationService {
           },
         });
         await this.recordMembershipChange(tx, actor, conv.id, 'add', created, request.reason);
+        if (asSeat && seatName) {
+          await tx.$executeRaw`
+            INSERT INTO chat.conversation_seat (organization_id, conversation_id, staff_id, reason, member_id, note)
+            VALUES (${conv.organizationId}::uuid, ${conv.id}::uuid, ${request.actorId}::uuid, 'added', ${created.id}::uuid,
+                    ${request.reason})`;
+          // Everyone in the group reads this line, parent and teacher included.
+          await this.postAnnouncement(tx, conv.id, 'seat.added', {
+            name: seatName.name,
+            department: seatName.department,
+            by: actor.displayName,
+          });
+        }
       });
     } catch (e) {
       // A concurrent add of the same member won the unique live-member index;
@@ -2100,6 +2117,13 @@ export class ConversationService {
     );
   }
 
+  /** Whether this id is a staff group (false for anything else, unknown ids and malformed ids included). */
+  async isStaffGroup(conversationId: string): Promise<boolean> {
+    if (!UUID.test(conversationId)) return false;
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { type: true } });
+    return conv?.type === ConversationType.STAFF_GROUP;
+  }
+
   /** Any member leaves (a teacher too: this is the member's own act, not a membership change by someone else). */
   async leaveStaffGroup(conversationId: string, actorId: string): Promise<void> {
     const actor = await this.requireActor(actorId);
@@ -2126,6 +2150,62 @@ export class ConversationService {
     });
     this.revocation.leaveConversation([actor.actorId], conv.id);
     await this.revocation.confirmRevoked();
+  }
+
+  /** A staff member's name and the department they belong to (manager or member), for the visible "added" line. */
+  private async staffNameAndDepartment(staffId: string): Promise<{ name: string; department: string | null } | null> {
+    const [row] = await this.prisma.$queryRaw<Array<{ name: string; department: string | null }>>`
+      SELECT s.name,
+             (SELECT d.display_name FROM chat.department d
+               WHERE d.organization_id = s.organization_id
+                 AND (d.manager_id = s.id OR EXISTS (SELECT 1 FROM chat.department_member m WHERE m.department_id = d.id AND m.staff_id = s.id))
+               ORDER BY d.display_name LIMIT 1) AS department
+        FROM chat.staff s WHERE s.id = ${staffId}::uuid`;
+    return row ?? null;
+  }
+
+  /**
+   * Every staff member who may be brought into this student or family group by the caller: all live, conversation-capable
+   * staff of the organization (every department) who are not already in it. The same decision as adding a member decides
+   * who may ask; POST /:id/members re-checks the person.
+   */
+  async addableStaff(conversationId: string, requesterId: string) {
+    const actor = await this.requireActor(requesterId);
+    const gate = this.authz.canManageMembership(actor);
+    if (!gate.allowed) throw new CommError(gate.code, gate.reason);
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conv) throw new CommError(CommErrorCode.CONVERSATION_NOT_FOUND, 'conversation not found', 404);
+    const own = await this.membershipOf(conv.id, actor.actorId);
+    const ownIsSeat = own
+      ? (await this.prisma.$queryRaw<Array<{ n: number }>>`
+          SELECT count(*)::int AS n FROM chat.conversation_seat
+           WHERE member_id = ${own.id}::uuid AND left_at IS NULL`)[0].n > 0
+      : false;
+    const scoped = this.authz.canManageMembershipIn(actor, {
+      type: conv.type,
+      organizationId: conv.organizationId,
+      actorBasis: await this.membershipBasis(actor, conv, new Date()),
+      actorMemberRole: own && !ownIsSeat ? own.memberRole : null,
+      actorIsGroupAdmin: own !== null && own.leftAt === null && own.isGroupAdmin,
+    });
+    if (!scoped.allowed) {
+      throw new CommError(scoped.code, scoped.reason, scoped.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403);
+    }
+    if (conv.type !== ConversationType.STUDENT_GROUP && conv.type !== ConversationType.FAMILY_GROUP) return { people: [] };
+    const roles = [...CONVERSATION_STAFF_ROLES];
+    const people = await this.prisma.$queryRaw<Array<{ id: string; name: string; role: string; department: string | null }>>`
+      SELECT s.id::text AS id, s.name, s.role,
+             (SELECT d.display_name FROM chat.department d
+               WHERE d.organization_id = s.organization_id
+                 AND (d.manager_id = s.id OR EXISTS (SELECT 1 FROM chat.department_member m WHERE m.department_id = d.id AND m.staff_id = s.id))
+               ORDER BY d.display_name LIMIT 1) AS department
+        FROM chat.staff s
+       WHERE s.organization_id = ${conv.organizationId}::uuid AND s.is_active AND s.left_at IS NULL
+         AND s.role = ANY(${roles}::text[]) AND s.id <> ${actor.actorId}::uuid
+         AND NOT EXISTS (SELECT 1 FROM chat.conversation_member m
+                          WHERE m.conversation_id = ${conv.id}::uuid AND m.actor_id = s.id AND m.left_at IS NULL)
+       ORDER BY s.name`;
+    return { people: people.map((p) => ({ actorId: p.id, actorKind: ActorKind.STAFF, name: p.name, department: p.department, roleLabel: p.role })) };
   }
 
   /** The audit row and realtime event for one membership change, in its transaction. */

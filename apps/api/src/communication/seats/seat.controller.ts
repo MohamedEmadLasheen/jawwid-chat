@@ -29,6 +29,12 @@ export class SeatController {
   @Requires('chat.use')
   @Post('conversations/:id/leave')
   async leave(@ActorId() actorId: string, @Param('id') id: string) {
+    // One route for both kinds of leaving: a staff group's member (a plain member row), or a seat holder -- a visible
+    // seat, or a staff member brought into a student / family group ('added'). Either way it ends only the caller's own row.
+    if (await this.conversations.isStaffGroup(id)) {
+      await this.conversations.leaveStaffGroup(id, actorId);
+      return { ok: true };
+    }
     const actor = await this.conversations.requireActor(actorId);
     return this.seats.leave(actor, id);
   }

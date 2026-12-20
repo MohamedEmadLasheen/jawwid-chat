@@ -180,7 +180,6 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:id/join` | chat.use | `communication/seats/seat.controller.ts#SeatController.join` |
 | PUT | `/api/v1/conversations/:id/labels` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.setLabels` |
 | GET | `/api/v1/conversations/:id/learners` | chat.use | `lessons/journey.controller.ts#JourneyController.groupLearners` |
-| POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/api/conversation.controller.ts#ConversationController.leaveStaffGroup` |
 | POST | `/api/v1/conversations/:id/leave` | chat.use | `communication/seats/seat.controller.ts#SeatController.leave` |
 | GET | `/api/v1/conversations/:id/lesson-now` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonNow` |
 | GET | `/api/v1/conversations/:id/lesson-panel` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanel` |
@@ -189,6 +188,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/mention-candidates` | chat.use | `communication/api/mention.controller.ts#MentionController.candidates` |
 | POST | `/api/v1/conversations/:id/mentions/seen` | chat.use | `communication/api/mention.controller.ts#MentionController.seen` |
 | POST | `/api/v1/conversations/:id/preferences` | chat.use | `communication/api/conversation.controller.ts#ConversationController.preferences` |
+| GET | `/api/v1/conversations/:id/staff-candidates` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.addableStaff` |
 | POST | `/api/v1/conversations/:id/staff-group-members` | chat.use | `communication/api/conversation.controller.ts#ConversationController.setStaffGroupMember` |
 | GET | `/api/v1/conversations/:id/supervision-tickets` | chat.use | `supervision/supervision.controller.ts#SupervisionController.tickets` |
 | POST | `/api/v1/conversations/:id/teacher` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.transferGroup` |
