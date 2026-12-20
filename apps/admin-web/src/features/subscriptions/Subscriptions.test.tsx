@@ -7,7 +7,7 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import type { StudentProfile } from '@/features/profiles/api'
 import type { SubscriptionView } from './api'
-import { PackageClosedBanner } from './PackageClosedBanner'
+import { PackageClosedBanner, PackageExtrasBanner } from './PackageClosedBanner'
 import { PaymentLockBanner } from './PaymentLockBanner'
 import { packageLabel } from './copy'
 import { chooseOption } from '@/test/select'
@@ -287,5 +287,29 @@ describe('the finished-package banner (PD-63 stage 4)', () => {
       </I18nProvider>,
     )
     expect(screen.getByTestId('package-closed-banner')).toHaveTextContent('انتهت الباقة.')
+  })
+  it('shows the server notice, and the grant button only to someone who may grant', () => {
+    const notice = { ar: 'آدم متوقف لحين التجديد', en: 'Adam is stopped until renewal' }
+    const { rerender } = render(
+      <I18nProvider initialLocale="en">
+        <PackageClosedBanner closure={{ ...closure, notice }} />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('package-closed-banner')).toHaveTextContent('Adam is stopped until renewal')
+    expect(screen.queryByTestId('package-closed-grant')).toBeNull()
+    rerender(
+      <I18nProvider initialLocale="en">
+        <PackageClosedBanner closure={{ ...closure, canGrantExtraLessons: true }} />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('package-closed-grant')).toHaveTextContent('Grant exceptional lessons')
+  })
+  it('names the exceptional lessons left while they run', () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <PackageExtrasBanner extras={{ children: [{ id: 'k-1', name: 'Adam', lessonsLeft: 2 }] }} />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('package-extras-banner')).toHaveTextContent('2 exceptional lesson(s) left for Adam')
   })
 })

@@ -10236,6 +10236,12 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Couldn\'t save your birth date. Try again.'**
   String get myBirthDateSaveFailed;
+
+  /// Group package lock: the status of a lesson still to come when the child's package has ended. Shown to the teacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped until renewal'**
+  String get lessonStoppedUntilRenewal;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

@@ -271,7 +271,7 @@ afterAll(async () => {
 
 
 async function countEvents() { return Number((await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(`select count(*) as n from chat.package_event`))[0]!.n); }
-const FLAG = 'SUBSCRIPTION_LOCK_ENFORCED';
+const FLAG = 'PACKAGE_LOCK_ENFORCED';
 const events = (learnerId: string) =>
   g.prisma.$queryRawUnsafe<Array<{ kind: string; renew_by: string | null; applied_at: Date | null; subscription_id: string }>>(
     `select kind, to_char(renew_by, 'YYYY-MM-DD') as renew_by, applied_at, subscription_id::text from chat.package_event where learner_id = $1::uuid order by at, id`, learnerId);
@@ -332,18 +332,32 @@ describe('PD-63 stage 4: the package closes, reopens, and warns once', () => {
     expect(refused.status).toBe(403);
     expect(refused.code).toBe(CommErrorCode.PACKAGE_CLOSED);
     expect((await http(ctx.parent.subject, 'GET', `/conversations/${ctx.groupId}/messages`)).status).toBe(200);
-    expect((await send(ctx.teacher.subject, ctx.groupId)).status).toBe(201);
+    // Group package lock (2026-12-20): the teacher cannot write either; staff can.
+    const teacherRefused = await send(ctx.teacher.subject, ctx.groupId);
+    expect(teacherRefused.status).toBe(403);
+    expect(teacherRefused.code).toBe(CommErrorCode.PACKAGE_CLOSED);
     expect((await send(ctx.supervisor.subject, ctx.groupId)).status).toBe(201);
     // The family's direct chat with the supervisor is not the group: still open.
     expect((await send(ctx.parent.subject, ctx.directId)).status).toBe(201);
     const got = await http(ctx.parent.subject, 'GET', `/conversations/${ctx.groupId}`);
     if (got.status !== 200) throw new Error(JSON.stringify(got.json));
     const view = got.json.packageClosure;
-    expect(view).toMatchObject({ closed: true, canWrite: false, canRenew: true });
+    expect(view).toMatchObject({
+      closed: true,
+      canWrite: false,
+      canRenew: true,
+      notice: { ar: 'انتهت باقتك. تواصل مع المشرفة للتجديد أو لتفعيل حصص مرة أخرى.' },
+    });
     expect(view.children).toEqual([expect.objectContaining({ id: ctx.child.id, lessonsIncluded: 2 })]);
     const asTeacher = (await http(ctx.teacher.subject, 'GET', `/conversations/${ctx.groupId}`)).json.packageClosure;
-    expect(asTeacher).toEqual({ closed: true, canWrite: true, canRenew: false, children: [{ id: ctx.child.id, name: ctx.child.name }] });
-    expect((await http(ctx.supervisor.subject, 'GET', `/conversations/${ctx.groupId}`)).json.packageClosure).toMatchObject({ closed: true, canWrite: true, canRenew: false });
+    expect(asTeacher).toEqual({
+      closed: true,
+      canWrite: false,
+      canRenew: false,
+      notice: { ar: `${ctx.child.name} متوقف لحين التجديد`, en: `${ctx.child.name} is stopped until renewal` },
+      children: [{ id: ctx.child.id, name: ctx.child.name }],
+    });
+    expect((await http(ctx.supervisor.subject, 'GET', `/conversations/${ctx.groupId}`)).json.packageClosure).toMatchObject({ closed: true, canWrite: true, canRenew: false, canGrantExtraLessons: true });
   });
 
   it('no new lesson is scheduled for a closed package; a make-up the academy owes is still booked', async () => {

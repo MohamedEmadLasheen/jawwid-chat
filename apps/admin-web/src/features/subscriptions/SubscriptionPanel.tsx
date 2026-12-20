@@ -7,7 +7,7 @@ import { ReasonDialog } from '@/features/payments/PaymentParts'
 import type { AccessState, ExceptionKind, LedgerRow, Standing, SubscriptionException } from './api'
 import { KIND_LABEL, REASON_LABEL, S, SOURCE_LABEL, STATE_LABEL, describeError, isRefusal, lessonsLabel, monthsLabel, packageLabel, useCopy } from './copy'
 import './subscriptions.css'
-import { useAddSubscription, useGrantException, useRevokeException, useSubscription, useVoidSubscription } from './hooks'
+import { useAddSubscription, useGrantException, useGrantExtraLessons, useRevokeException, useSubscription, useVoidSubscription } from './hooks'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 
 const STATE_TONE: Record<AccessState, Tone> = { open: 'ok', grace: 'warn', locked: 'danger' }
@@ -24,6 +24,7 @@ export function SubscriptionPanel({ learnerId }: { learnerId: string }) {
   const view = useSubscription(learnerId)
   const [adding, setAdding] = useState(false)
   const [granting, setGranting] = useState(false)
+  const [grantingExtra, setGrantingExtra] = useState(false)
   const [voiding, setVoiding] = useState<LedgerRow | null>(null)
   const [revoking, setRevoking] = useState<SubscriptionException | null>(null)
   const voidSub = useVoidSubscription(learnerId)
@@ -94,6 +95,11 @@ export function SubscriptionPanel({ learnerId }: { learnerId: string }) {
           {tx(S.grant)}
         </button>
       )}
+      {data.packageLock?.canGrantExtraLessons && (
+        <button type="button" className="btn btn--sm" data-testid="grant-extra-lessons" onClick={() => setGrantingExtra(true)}>
+          {tx(S.extraLessons)}
+        </button>
+      )}
       {data.exceptions.length === 0 ? (
         <p className="tf-muted">{tx(S.noExceptions)}</p>
       ) : (
@@ -123,6 +129,7 @@ export function SubscriptionPanel({ learnerId }: { learnerId: string }) {
       )}
 
       {adding && <AddSubscriptionDialog learnerId={learnerId} onClose={() => setAdding(false)} />}
+      {grantingExtra && <GrantExtraLessonsDialog learnerId={learnerId} onClose={() => setGrantingExtra(false)} />}
       {granting && <GrantExceptionDialog learnerId={learnerId} onClose={() => setGranting(false)} />}
       {voiding && (
         <ReasonDialog
@@ -279,6 +286,36 @@ function AddSubscriptionDialog({ learnerId, onClose }: { learnerId: string; onCl
       </Field>
       <Field label={tx(S.reason)} error={errors.reason}>
         {(id) => <textarea id={id} className="input tf-textarea" dir="auto" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
+      </Field>
+    </Dialog>
+  )
+}
+
+/** Group package lock: reopen a finished package's group for N exceptional lessons (supervisor, backup, manager, super admin). */
+export function GrantExtraLessonsDialog({ learnerId, onClose }: { learnerId: string; onClose: () => void }) {
+  const tx = useCopy()
+  const grant = useGrantExtraLessons(learnerId)
+  const [lessons, setLessons] = useState('1')
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const submit = () => {
+    const n = Number(lessons)
+    const next: Record<string, string> = {}
+    if (!Number.isInteger(n) || n < 1 || n > 100) next.lessons = tx(S.extraLessonsInvalid)
+    if (reason.trim() === '') next.reason = tx(S.required)
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+    grant.mutate({ lessons: n, reason: reason.trim() }, { onSuccess: onClose })
+  }
+  return (
+    <Dialog title={tx(S.extraLessons)} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={grant.isPending} label={tx(S.extraLessons)} />}>
+      <ServerError error={grant.error} />
+      <p className="field__hint">{tx(S.extraLessonsHint)}</p>
+      <Field label={tx(S.extraLessonsCount)} error={errors.lessons}>
+        {(id) => <input id={id} className="input" type="number" min={1} max={100} step={1} value={lessons} onChange={(e) => setLessons(e.target.value)} />}
+      </Field>
+      <Field label={tx(S.reason)} error={errors.reason}>
+        {(id) => <textarea id={id} className="input tf-textarea" dir="auto" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
       </Field>
     </Dialog>
   )

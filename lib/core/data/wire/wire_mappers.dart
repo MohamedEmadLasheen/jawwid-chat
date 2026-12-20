@@ -385,7 +385,14 @@ abstract final class WireMappers {
         endsOn: day(c['endsOn']),
       ));
     }
-    return PackageClosure(canWrite: raw['canWrite'] != false, canRenew: raw['canRenew'] == true, children: children);
+    final notice = raw['notice'] is Map ? raw['notice'] as Map : const {};
+    return PackageClosure(
+      canWrite: raw['canWrite'] != false,
+      canRenew: raw['canRenew'] == true,
+      children: children,
+      noticeAr: notice['ar'] is String ? notice['ar'] as String : null,
+      noticeEn: notice['en'] is String ? notice['en'] as String : null,
+    );
   }
 
   /// PD-30: `paymentLock` off `GET /conversations/:id`. Absent, null or malformed reads

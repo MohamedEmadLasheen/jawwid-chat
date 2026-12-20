@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-760 routes.
+761 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -275,6 +275,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/learner-certificates` | not for staff | `certificates/certificate.controller.ts#CertificateController.request` |
 | GET | `/api/v1/learners` | students.view | `lessons/journey.controller.ts#JourneyController.students` |
 | POST | `/api/v1/learners/:id/enrollment` | students.manage | `lessons/journey.controller.ts#JourneyController.setEnrollment` |
+| POST | `/api/v1/learners/:id/extra-lessons` | chat.use | `billing/subscriptions.controller.ts#SubscriptionsController.extraLessons` |
 | GET | `/api/v1/learners/:id/free-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.learnerFreeSlots` |
 | GET | `/api/v1/learners/:id/materials/library` | materials.view | `materials/materials.controller.ts#MaterialsController.library` |
 | GET | `/api/v1/learners/:id/materials/opened` | materials.view | `materials/materials.controller.ts#MaterialsController.opened` |

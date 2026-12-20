@@ -25,6 +25,33 @@ class PackageClosedPanel extends StatelessWidget {
     final fg = tokens.colorStatusInfoFg;
     String day(DateTime d) => DateFormat.yMMMd(locale).format(d);
 
+    // Group package lock: the group shows ONLY the server's notice (the parent's renewal text, or a teacher's "{student} is
+    // stopped until renewal"). An older server sends none; the fuller text below is then the fallback.
+    final notice = closure.noticeFor(Localizations.localeOf(context).languageCode);
+    if (notice != null && notice.isNotEmpty) {
+      return DecoratedBox(
+        key: const ValueKey('package-closed-panel'),
+        decoration: BoxDecoration(
+          color: tokens.colorStatusInfoBg,
+          border: Border(top: BorderSide(color: tokens.colorBorderSubtle)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing4, vertical: Spacing.spacing3),
+          child: Row(children: [
+            Icon(Icons.lock_outline, size: 20, color: fg),
+            const SizedBox(width: Spacing.spacing2),
+            Expanded(
+              child: ContentText(
+                notice,
+                key: const ValueKey('package-closed-notice'),
+                style: theme.textTheme.bodyMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
+
     return DecoratedBox(
       key: const ValueKey('package-closed-panel'),
       decoration: BoxDecoration(

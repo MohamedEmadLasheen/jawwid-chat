@@ -60,6 +60,8 @@ export interface SubscriptionView {
   /** Add one with no payment behind it (free lessons): the super admin, the Operations Manager, the Sales Manager. */
   canAddSubscription: boolean
   canGrantException: boolean
+  /** Group package lock: is the child's group locked, exceptional lessons left, and may THIS viewer grant more. */
+  packageLock?: { locked: boolean; extraLessonsLeft: number; canGrantExtraLessons: boolean }
   standing: Standing | undefined
   subscriptions: LedgerRow[]
   exceptions: SubscriptionException[]
@@ -88,7 +90,16 @@ export interface PackageClosure {
   closed: true
   canWrite: boolean
   canRenew: boolean
+  /** The server's notice, both languages: the parent's text, or "{student} متوقف لحين التجديد" for a teacher. */
+  notice?: { ar: string; en: string }
+  /** Staff: may this viewer reopen the group with exceptional lessons (supervisor, backup, department manager, super admin). */
+  canGrantExtraLessons?: boolean
   children: Array<{ id: string; name: string; lessonsIncluded?: number | null; startsOn?: string | null; endsOn?: string | null }>
+}
+
+/** GET /conversations/:id -> packageExtras: exceptional lessons running in the group (staff and the teacher). */
+export interface PackageExtras {
+  children: Array<{ id: string; name: string; lessonsLeft: number }>
 }
 
 export type NewSubscription = { lessonsIncluded: number; reason: string; planMonths?: number | null; startsOn?: string }
@@ -103,6 +114,8 @@ export const subscriptionsApi = {
   grant: (learnerId: string, body: NewException) => api.post<SubscriptionView>(`${learner(learnerId)}/subscription-exceptions`, body),
   revoke: (id: string, reason: string) =>
     api.post<SubscriptionView>(`/subscription-exceptions/${encodeURIComponent(id)}/revoke`, { reason }),
+  extraLessons: (learnerId: string, body: { lessons: number; reason: string }) =>
+    api.post<{ learnerId: string; lessons: number; lessonsLeft: number }>(`${learner(learnerId)}/extra-lessons`, body),
   renewalRequests: () => api.get<{ requests: RenewalRequest[] }>('/subscriptions/renewal-requests'),
 }
 
