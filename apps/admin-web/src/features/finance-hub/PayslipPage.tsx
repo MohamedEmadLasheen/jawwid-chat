@@ -1,7 +1,10 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
+import { ReasonDialog } from '@/shared/components/ReasonDialog'
+import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { QueryBoundary } from '@/shared/components/States'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ErrorLine } from '@/features/money-out/Forms'
@@ -9,53 +12,122 @@ import { currentMonth } from '@/features/money-in/format'
 import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import { chatApi } from '@/features/chat/chatApi'
-import { payrollEngineApi, payrollEngineKeys, type PayDept, type PayeeKind, type SlipView } from '@/features/payroll-engine/api'
+import { payrollEngineApi, payrollEngineKeys, type ItemCurrency, type ItemKind, type PayDept, type PayeeKind, type SlipItem, type SlipView } from '@/features/payroll-engine/api'
 import {
-  useAddLine, useApproveSlip, useCrossSell, useMarkPaid, useNameRequests, useRemoveLine, useSetCrossSell, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
+  useAddLine, useApproveSlip, useCrossSell, useMarkPaid, useNameRequests, useRemoveLine, useReturnSlip, useSetCounts, useSetCrossSell, useSetKpi, useSetNameRequest, useSlip, useUnapproveSlip,
 } from '@/features/payroll-engine/hooks'
-import { P, S, monthLabel, useCopy } from './copy'
+import { I, P, S, monthLabel, useCopy, type Pair } from './copy'
 import { useDateText, useMoneyText } from './format'
 import { hubPath } from './paths'
 import { PayeeDialog, StatusBadge, deptLabel } from './PayrollTab'
+import { sourceLabel } from './RateBar'
 import { TeacherStats } from './TeacherStats'
 import { renderSlipImage } from './slipImage'
 import { slipHighlights, slipRows, type SlipRow } from './slipRows'
 import './finance-hub.css'
 
-function LineDialog({ kind, slip, line, onClose }: { kind: PayeeKind; slip: SlipView; line: 'bonus' | 'deduction'; onClose: () => void }) {
+const KIND_LABEL = { bonus: I.kindBonus, kpi: I.kindKpi, deduction: I.kindDeduction } as const
+
+/** A teacher's bonus / deduction (amount + reason, in the slip's currency, as before); for a staff member PD-87's line for this person only: name, type, amount, currency, reason. */
+function LineDialog({ kind, slip, line, onClose }: { kind: PayeeKind; slip: SlipView; line: ItemKind; onClose: () => void }) {
   const tx = useCopy()
   const add = useAddLine()
-  const ids = { a: useId(), r: useId() }
+  const staff = kind === 'staff'
+  const ids = { n: useId(), k: useId(), a: useId(), c: useId(), r: useId() }
+  const [name, setName] = useState('')
+  const [type, setType] = useState<ItemKind>(line)
+  const [currency, setCurrency] = useState<ItemCurrency>('EGP')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const parsed = parseAmount(amount)
+  const ok = parsed !== null && (staff ? name.trim() !== '' : reason.trim() !== '')
+  const save = () =>
+    parsed &&
+    add.mutate(
+      staff
+        ? { kind, id: slip.payee.id, month: slip.month, line: type, amount: parsed, name: name.trim(), currency, ...(reason.trim() ? { reason: reason.trim() } : {}) }
+        : { kind, id: slip.payee.id, month: slip.month, line, amount: parsed, reason: reason.trim() },
+      { onSuccess: onClose },
+    )
   return (
     <Dialog
-      title={tx(line === 'bonus' ? S.addBonus : S.addDeduction)}
+      title={staff ? tx(I.adhocTitle, { name: slip.payee.name }) : tx(line === 'bonus' ? S.addBonus : S.addDeduction)}
       onClose={onClose}
       footer={
         <>
           <DialogCancelButton onClick={onClose} disabled={add.isPending} />
-          <button
-            type="button" className="btn btn--primary" disabled={!parsed || reason.trim() === '' || add.isPending}
-            onClick={() => parsed && add.mutate({ kind, id: slip.payee.id, month: slip.month, line, amount: parsed, reason: reason.trim() }, { onSuccess: onClose })}
-          >
+          <button type="button" className="btn btn--primary" disabled={!ok || add.isPending} onClick={save}>
             {add.isPending ? tx(P.saving) : tx(P.save)}
           </button>
         </>
       }
     >
+      {staff && (
+        <>
+          <div className="field">
+            <label className="field__label" htmlFor={ids.n}>{tx(I.adhocName)}</label>
+            <input id={ids.n} className="input" maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={ids.k}>{tx(I.kind)}</label>
+            <SearchableSelect id={ids.k} className="input" value={type} onValueChange={(v) => setType(v as ItemKind)} clearable={false}>
+              {(['bonus', 'kpi', 'deduction'] as const).map((k) => <option key={k} value={k}>{tx(KIND_LABEL[k])}</option>)}
+            </SearchableSelect>
+          </div>
+        </>
+      )}
       <div className="field">
-        <label className="field__label" htmlFor={ids.a}>{tx(S.amount)} ({slip.currency})</label>
+        <label className="field__label" htmlFor={ids.a}>{tx(S.amount)}{staff ? '' : ` (${slip.currency})`}</label>
         <input id={ids.a} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
         <span className="field__hint">{parsed ? '' : tx(P.setupBad)}</span>
       </div>
+      {staff && (
+        <div className="field">
+          <label className="field__label" htmlFor={ids.c}>{tx(I.currency)}</label>
+          <SearchableSelect id={ids.c} className="input" value={currency} onValueChange={(v) => setCurrency(v as ItemCurrency)} clearable={false}>
+            {(['EGP', 'USD', 'AED'] as const).map((c) => <option key={c} value={c}>{c}</option>)}
+          </SearchableSelect>
+        </div>
+      )}
       <div className="field">
-        <label className="field__label" htmlFor={ids.r}>{tx(S.reason)}</label>
+        <label className="field__label" htmlFor={ids.r}>{tx(I.adhocReason)}</label>
         <input id={ids.r} className="input" maxLength={200} autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
       <ErrorLine error={add.error} />
     </Dialog>
+  )
+}
+
+/** One item of the department: its count for this month, typed or stepped; the system does the arithmetic. */
+function CountRow({ item, kind, slip, money }: { item: SlipItem; kind: PayeeKind; slip: SlipView; money: (n: number, c: string) => string }) {
+  const tx = useCopy()
+  const set = useSetCounts()
+  const [draft, setDraft] = useState(String(item.count))
+  useEffect(() => setDraft(String(item.count)), [item.count])
+  const commit = (n: number) => {
+    if (Number.isInteger(n) && n >= 0 && n !== item.count) set.mutate({ kind, id: slip.payee.id, month: slip.month, counts: [{ itemId: item.id, count: n }] })
+    else setDraft(String(item.count))
+  }
+  const id = useId()
+  return (
+    <li className="fh-count">
+      <span className="fh-count__text">
+        <label className="fh-count__name" htmlFor={id}>{item.name}</label>
+        <span className="fh-count__meta">
+          <Badge tone={item.kind === 'deduction' ? 'warn' : 'ok'}>{tx(KIND_LABEL[item.kind])}</Badge>
+          <bdi>{tx(I.perUnit, { amount: money(item.unitMinor, item.currency) })}</bdi>
+        </span>
+      </span>
+      <span className="fh-stepper">
+        <button type="button" className="btn" aria-label={`${tx(I.less)}: ${item.name}`} disabled={set.isPending || item.count <= 0} onClick={() => commit(item.count - 1)}>−</button>
+        <input
+          id={id} className="input fh-stepper__n" dir="ltr" inputMode="numeric" autoComplete="off" aria-label={`${tx(I.count)}: ${item.name}`} value={draft}
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={() => commit(draft === '' ? 0 : Number(draft))}
+        />
+        <button type="button" className="btn" aria-label={`${tx(I.more)}: ${item.name}`} disabled={set.isPending} onClick={() => commit(item.count + 1)}>+</button>
+      </span>
+      {set.error ? <ErrorLine error={set.error} /> : null}
+    </li>
   )
 }
 
@@ -193,6 +265,30 @@ function useSendSlip(kind: PayeeKind, slip: SlipView, rows: SlipRow[], money: (n
   return { state, send }
 }
 
+const num = (v: unknown) => Number(v ?? 0)
+/** One "who changed what" line, in words. */
+function activityText(a: NonNullable<SlipView['activity']>[number], tx: (p: Pair, v?: Record<string, string | number>) => string, money: (n: number, c: string) => string): string {
+  const name = a.byName ?? '—'
+  const d = a.detail
+  switch (a.action) {
+    case 'count_set': return tx(I.actCount, { name, item: String(d.item ?? ''), from: num(d.from), to: num(d.to) })
+    case 'line_added': return tx(I.actLineAdded, { name, line: String(d.name ?? ''), amount: money(num(d.amountMinor), String(d.currency ?? 'EGP')) })
+    case 'line_removed': return tx(I.actLineRemoved, { name, line: String(d.name ?? '') })
+    case 'base_changed': return tx(I.actBase, { name, from: money(num(d.fromMinor), String(d.fromCurrency ?? 'EGP')), to: money(num(d.toMinor), String(d.toCurrency ?? 'EGP')) })
+    case 'kpi_set': return tx(I.actKpi, { name })
+    case 'submitted': return tx(I.actSubmitted, { name })
+    case 'resubmitted': return tx(I.actResubmitted, { name })
+    case 'withdrawn': return tx(I.actWithdrawn, { name })
+    case 'returned_department': return tx(I.actReturnedDept, { name, note: String(d.note ?? '') })
+    case 'returned': return tx(I.actReturned, { name, note: String(d.note ?? '') })
+    case 'approved': return tx(I.actApproved, { name })
+    case 'unapproved': return tx(I.actUnapproved, { name, reason: String(d.reason ?? '') })
+    case 'paid': return tx(I.actPaid, { name })
+    case 'item_added': case 'item_changed': case 'item_removed': return tx(I.actItem, { name })
+    default: return tx(I.actOther, { name })
+  }
+}
+
 /**
  * قسيمة المرتب: every line with its number, before approval; the inputs (KPI, name requests, bonuses, deductions) while it is a draft;
  * then approve → paid, إلغاء الاعتماد (owner, with a reason) and إرسال (as an image, to the person's private chat).
@@ -209,7 +305,8 @@ export function PayslipPage() {
   const dept = (params.get('dept') as PayDept | null) ?? undefined
   const q = useSlip(kind, id, month)
   const slip = q.data?.slip
-  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup' | 'crosssell'>(null)
+  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup' | 'crosssell' | 'return'>(null)
+  const giveBack = useReturnSlip()
   const kpi = useSetKpi()
   const approve = useApproveSlip()
   const paid = useMarkPaid()
@@ -237,6 +334,11 @@ export function PayslipPage() {
 
               {slip.blockers.map((b) => <p key={b} className="fh-alert" role="alert">{blockerText(b)}</p>)}
               {slip.warnings.map((w) => <p key={w.code} className="fh-note" role="status">{warnText(w)}</p>)}
+              {slip.returnNote && (
+                <p className="fh-note fh-returned" role="status" data-testid="slip-return-note">
+                  {tx(I.returnedBanner, { note: slip.returnNote.note })} <span className="fh-block fh-hint">{tx(I.returnedHint)}</span>
+                </p>
+              )}
               {slip.stats && <TeacherStats stats={slip.stats} currency={slip.currency} />}
 
               <section aria-label={tx(S.lines)}>
@@ -271,9 +373,45 @@ export function PayslipPage() {
                   <div className="fh-totals__net" data-testid="slip-net"><dt>{tx(S.net)}</dt><dd><Money amountMinor={slip.netMinor} currency={slip.currency} size="lg" /></dd></div>
                 </dl>
                 {slip.usd && slip.currency !== 'USD' && <p className="fh-hint">{tx(S.usdNet, { usd: money(slip.usd.netUsdMinor, 'USD'), rate: slip.usd.rateUnitsPerUsd })}</p>}
+                {slip.rate && kind === 'staff' && (
+                  <p className="fh-hint" data-testid="slip-rate">
+                    <bdi>
+                      {slip.rate.frozen
+                        ? tx(I.rateFrozen, { rate: slip.rate.egpPerUsd })
+                        : tx(I.rateLine, { rate: slip.rate.egpPerUsd, date: slip.rate.date ? date(slip.rate.date) : '—', source: tx(sourceLabel(slip.rate.source)) })}
+                    </bdi>
+                  </p>
+                )}
               </section>
 
-              {slip.canInput && (
+              {slip.canInput && kind === 'staff' && (
+                <section className="fh-inputs" aria-label={tx(I.countsTitle)}>
+                  <h2 className="fh-h">{tx(I.countsTitle)}</h2>
+                  {(slip.items ?? []).length === 0 ? (
+                    <p className="fh-hint">{tx(I.countsEmpty)} {tx(I.countsEmptyAdd)}</p>
+                  ) : (
+                    <>
+                      <p className="fh-hint">{tx(I.countsHint)}</p>
+                      <ul className="fh-counts-list" data-testid="slip-counts">
+                        {(slip.items ?? []).map((i) => <CountRow key={i.id} item={i} kind={kind} slip={slip} money={money} />)}
+                      </ul>
+                    </>
+                  )}
+                  {slip.kpiHit && (
+                    <label className="fh-check fh-check--big">
+                      <input type="checkbox" checked disabled={kpi.isPending} onChange={(e) => kpi.mutate({ kind, id: slip.payee.id, month: slip.month, kpiHit: e.target.checked })} />
+                      <span>{tx(S.kpiHit)}</span>
+                    </label>
+                  )}
+                  <div className="fh-actions">
+                    <button type="button" className="btn" onClick={() => setDialog('bonus')}>{tx(I.adhocOpen)}</button>
+                    {slip.payee.dept === 'operations' && <button type="button" className="btn" onClick={() => setDialog('crosssell')}>{tx(S.crossSellOpen)}</button>}
+                    <button type="button" className="btn" onClick={() => setDialog('setup')}>{tx(I.baseEdit)}</button>
+                  </div>
+                  <ErrorLine error={kpi.error ?? removeLine.error} />
+                </section>
+              )}
+              {slip.canInput && kind === 'teacher' && (
                 <section className="fh-inputs" aria-label={tx(S.inputs)}>
                   <h2 className="fh-h">{tx(S.inputs)}</h2>
                   <label className="fh-check fh-check--big">
@@ -286,8 +424,7 @@ export function PayslipPage() {
                   <div className="fh-actions">
                     <button type="button" className="btn" onClick={() => setDialog('bonus')}>{tx(S.addBonus)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('deduction')}>{tx(S.addDeduction)}</button>
-                    {kind === 'teacher' && <button type="button" className="btn" onClick={() => setDialog('names')}>{tx(S.nameRequests)}</button>}
-                    {kind === 'staff' && slip.payee.dept === 'operations' && <button type="button" className="btn" onClick={() => setDialog('crosssell')}>{tx(S.crossSellOpen)}</button>}
+                    <button type="button" className="btn" onClick={() => setDialog('names')}>{tx(S.nameRequests)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('setup')}>{tx(P.setupTitle)}</button>
                   </div>
                   <ErrorLine error={kpi.error ?? removeLine.error} />
@@ -299,6 +436,14 @@ export function PayslipPage() {
                   <h2 className="fh-h">{tx(S.history)}</h2>
                   <ul className="fh-history">
                     {slip.unapprovals.map((u, i) => <li key={i}>{tx(S.historyLine, { name: u.byName ?? '—', reason: u.reason })} <span className="fh-hint">{date(u.at)}</span></li>)}
+                  </ul>
+                </section>
+              )}
+              {(slip.activity ?? []).length > 0 && (
+                <section aria-label={tx(I.activityTitle)}>
+                  <h2 className="fh-h">{tx(I.activityTitle)}</h2>
+                  <ul className="fh-history" data-testid="slip-activity">
+                    {(slip.activity ?? []).map((a, i) => <li key={i}>{activityText(a, tx, money)} <span className="fh-hint">{date(a.at)}</span></li>)}
                   </ul>
                 </section>
               )}
@@ -321,6 +466,7 @@ export function PayslipPage() {
                     {sender.state.phase === 'sending' ? tx(S.sending) : tx(S.send)}
                   </button>
                 )}
+                {slip.canReturn && <button type="button" className="btn" onClick={() => setDialog('return')}>{tx(I.returnSlip)}</button>}
                 {slip.canUnapprove && <button type="button" className="btn btn--danger" onClick={() => setDialog('unapprove')}>{tx(S.unapprove)}</button>}
               </div>
               <ErrorLine error={approve.error ?? paid.error} />
@@ -334,11 +480,18 @@ export function PayslipPage() {
               {(slip.status === 'approved' || slip.status === 'paid') && sender.state.phase === 'idle' && <p className="fh-hint">{tx(S.sendHint)}</p>}
 
               {dialog === 'bonus' || dialog === 'deduction' ? <LineDialog kind={kind} slip={slip} line={dialog} onClose={() => setDialog(null)} /> : null}
+              {dialog === 'return' && (
+                <ReasonDialog
+                  title={tx(I.returnSlipTitle)} label={tx(I.returnLabel)} confirmLabel={tx(I.returnConfirm)} isPending={giveBack.isPending} error={giveBack.error}
+                  onClose={() => setDialog(null)}
+                  onConfirm={(note) => giveBack.mutate({ kind, id: slip.payee.id, month: slip.month, note }, { onSuccess: () => setDialog(null) })}
+                />
+              )}
               {dialog === 'names' && <NameRequestsDialog slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'crosssell' && <CrossSellDialog slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'unapprove' && <UnapproveDialog kind={kind} slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'setup' && (
-                <PayeeDialog dept={slip.payee.dept} kind={kind} person={{ id: slip.payee.id, name: slip.payee.name }} current={{ timeKind: slip.payee.timeKind }} onClose={() => setDialog(null)} />
+                <PayeeDialog dept={slip.payee.dept} kind={kind} month={slip.month} person={{ id: slip.payee.id, name: slip.payee.name }} current={{ timeKind: slip.payee.timeKind }} onClose={() => setDialog(null)} />
               )}
             </>
           )}

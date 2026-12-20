@@ -48,7 +48,7 @@ export interface AdvanceInput {
 export type PayeeKind = 'teacher' | 'staff'
 export type TimeKind = 'full' | 'part'
 export type AwardKey = 'sales_commission' | 'renewal_3m' | 'renewal_6m' | 'cross_sell'
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | AwardKey
+export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net'
 
 export interface SlipLine {
@@ -73,6 +73,56 @@ export interface TeacherMonthStats {
   disciplineDeductionMinor: number
 }
 
+/** PD-87: a department item (bonus / KPI / deduction, an amount per unit in EGP, USD or AED) and what the manager types: this month's count. */
+export type ItemKind = 'bonus' | 'kpi' | 'deduction'
+export type ItemCurrency = 'EGP' | 'USD' | 'AED'
+export interface SlipItem {
+  id: string
+  name: string
+  kind: ItemKind
+  unitMinor: number
+  currency: ItemCurrency
+  count: number
+}
+/** The EGP-per-USD rate behind a slip: frozen (submitted / approved) or today's, with its date and source. */
+export interface SlipRate {
+  egpPerUsd: number
+  date: string | null
+  source: string | null
+  frozen: boolean
+}
+export interface ReturnNote {
+  note: string
+  byName: string | null
+  at: string
+  scope: 'department' | 'person'
+}
+export interface SlipActivity {
+  at: string
+  byName: string | null
+  action: string
+  detail: Record<string, unknown>
+}
+export interface PayrollItem {
+  id: string
+  name: string
+  kind: ItemKind
+  amountMinor: number
+  currency: ItemCurrency
+  updatedAt: string
+  updatedByName: string | null
+}
+export interface ItemsList {
+  department: { id: string; name: string; kind: string }
+  canEdit: boolean
+  items: PayrollItem[]
+}
+export interface RateInfo {
+  month: string
+  rate: { egpPerUsd: number; date: string; source: string } | null
+  canOverride: boolean
+}
+
 export type SlipStatus = 'draft' | 'submitted' | 'approved' | 'paid'
 /** PD-86: one department behind a payroll department and where its month stands (`open` = the manager is still entering). */
 export interface DeptSubmission {
@@ -84,6 +134,10 @@ export interface DeptSubmission {
   people: number
   canSubmit: boolean
   canWithdraw: boolean
+  /** PD-87 */
+  canManageItems?: boolean
+  returnNote?: ReturnNote | null
+  rateEgpPerUsd?: number | null
 }
 
 export interface SlipView {
@@ -110,6 +164,12 @@ export interface SlipView {
   canUnapprove: boolean
   canMarkPaid: boolean
   unapprovals: Array<{ byName: string | null; at: string; reason: string }>
+  /** PD-87 (a staff payee's open slip, single-slip reads): the department's items with this month's count. */
+  items?: SlipItem[]
+  rate?: SlipRate | null
+  canReturn?: boolean
+  returnNote?: ReturnNote | null
+  activity?: SlipActivity[]
 }
 
 export interface DeptList {
@@ -166,6 +226,8 @@ export const payrollEngineKeys = {
   nameRequests: (teacherId: string, month: string) => ['payroll-engine', 'name-requests', teacherId, month] as const,
   rates: ['payroll-engine', 'rates'] as const,
   crossSell: (staffId: string, month: string) => ['payroll-engine', 'cross-sell', staffId, month] as const,
+  items: (departmentId: string) => ['payroll-engine', 'items', departmentId] as const,
+  rate: (month: string) => ['payroll-engine', 'rate', month] as const,
 }
 
 const slipPath = (kind: string, id: string) => `/payroll-engine/slips/${kind}/${encodeURIComponent(id)}`
@@ -185,12 +247,21 @@ export const payrollEngineApi = {
   approveDept: (dept: PayDept, body: { month: string; departmentId?: string }) => api.post<ApproveDeptResult>(`/payroll-engine/departments/${dept}/approve`, body),
   slip: (kind: PayeeKind, id: string, month: string) => api.get<SlipResult>(slipPath(kind, id), { month }),
   setKpi: (kind: PayeeKind, id: string, month: string, kpiHit: boolean) => api.put<SlipResult>(`${slipPath(kind, id)}/kpi`, { month, kpiHit }),
-  addLine: (kind: PayeeKind, id: string, body: { month: string; kind: 'bonus' | 'deduction'; amount: string; reason: string }) => api.post<SlipResult>(`${slipPath(kind, id)}/lines`, body),
+  addLine: (kind: PayeeKind, id: string, body: { month: string; kind: ItemKind; amount: string; reason?: string; name?: string; currency?: ItemCurrency }) => api.post<SlipResult>(`${slipPath(kind, id)}/lines`, body),
+  setCounts: (kind: PayeeKind, id: string, body: { month: string; counts: Array<{ itemId: string; count: number }> }) => api.put<SlipResult>(`${slipPath(kind, id)}/counts`, body),
+  returnSlip: (kind: PayeeKind, id: string, body: { month: string; note: string }) => api.post<SlipResult>(`${slipPath(kind, id)}/return`, body),
+  returnDept: (dept: PayDept, body: { month: string; departmentId?: string; note: string }) => api.post<unknown>(`/payroll-engine/departments/${dept}/return`, body),
+  items: (departmentId: string) => api.get<ItemsList>('/payroll-engine/items', { departmentId }),
+  addItem: (body: { departmentId: string; name: string; kind: ItemKind; amount: string; currency: ItemCurrency }) => api.post<ItemsList>('/payroll-engine/items', body),
+  changeItem: (id: string, body: { name?: string; kind?: ItemKind; amount?: string; currency?: ItemCurrency }) => api.put<ItemsList>(`/payroll-engine/items/${encodeURIComponent(id)}`, body),
+  removeItem: (id: string) => api.delete<ItemsList>(`/payroll-engine/items/${encodeURIComponent(id)}`),
+  rate: (month: string) => api.get<RateInfo>('/payroll-engine/rate', { month }),
+  setRate: (body: { rate: string; month: string; note?: string }) => api.put<RateInfo>('/payroll-engine/rate', body),
   removeLine: (lineId: string) => api.delete<SlipResult>(`/payroll-engine/lines/${encodeURIComponent(lineId)}`),
   approve: (kind: PayeeKind, id: string, month: string) => api.post<SlipResult>(`${slipPath(kind, id)}/approve`, { month }),
   markPaid: (kind: PayeeKind, id: string, month: string) => api.post<SlipResult>(`${slipPath(kind, id)}/paid`, { month }),
   unapprove: (kind: PayeeKind, id: string, month: string, reason: string) => api.post<SlipResult>(`${slipPath(kind, id)}/unapprove`, { month, reason }),
-  setPayee: (body: { kind: PayeeKind; id: string; dept?: PayDept; timeKind: TimeKind | null; currency?: string; base?: string }) => api.put<{ ok: true }>('/payroll-engine/payees', body),
+  setPayee: (body: { kind: PayeeKind; id: string; dept?: PayDept; timeKind: TimeKind | null; currency?: string; base?: string; month?: string }) => api.put<{ ok: true }>('/payroll-engine/payees', body),
   nameRequests: (teacherId: string, month: string) => api.get<NameRequestList>('/payroll-engine/name-requests', { teacherId, month }),
   setNameRequest: (body: { teacherId: string; learnerId: string; requested: boolean }) => api.put<unknown>('/payroll-engine/name-requests', body),
   openSend: (kind: PayeeKind, id: string, month: string) => api.post<{ conversationId: string; text: string }>(`${slipPath(kind, id)}/send/open`, { month }),

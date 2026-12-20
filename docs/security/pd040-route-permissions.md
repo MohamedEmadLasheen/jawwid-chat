@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-760 routes.
+769 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -547,17 +547,26 @@ Only staff callers are checked. The service behind each route still decides depa
 | PUT | `/api/v1/payroll-engine/cross-sell` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setCrossSell` |
 | GET | `/api/v1/payroll-engine/departments/:dept` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.list` |
 | POST | `/api/v1/payroll-engine/departments/:dept/approve` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.approveDepartment` |
+| POST | `/api/v1/payroll-engine/departments/:dept/return` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.returnDepartment` |
+| GET | `/api/v1/payroll-engine/items` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listItems` |
+| POST | `/api/v1/payroll-engine/items` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addItem` |
+| DELETE | `/api/v1/payroll-engine/items/:id` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeItem` |
+| PUT | `/api/v1/payroll-engine/items/:id` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.changeItem` |
 | DELETE | `/api/v1/payroll-engine/lines/:id` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.removeLine` |
 | GET | `/api/v1/payroll-engine/name-requests` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.listNameRequests` |
 | PUT | `/api/v1/payroll-engine/name-requests` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setNameRequest` |
 | PUT | `/api/v1/payroll-engine/payees` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setPayee` |
+| GET | `/api/v1/payroll-engine/rate` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.rate` |
+| PUT | `/api/v1/payroll-engine/rate` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setRate` |
 | GET | `/api/v1/payroll-engine/settings` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.settings` |
 | PUT | `/api/v1/payroll-engine/settings` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setSettings` |
 | GET | `/api/v1/payroll-engine/slips/:kind/:id` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.slip` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/approve` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.approve` |
+| PUT | `/api/v1/payroll-engine/slips/:kind/:id/counts` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setCounts` |
 | PUT | `/api/v1/payroll-engine/slips/:kind/:id/kpi` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setKpi` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/lines` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.addLine` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/paid` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.markPaid` |
+| POST | `/api/v1/payroll-engine/slips/:kind/:id/return` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.returnSlip` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/send` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.send` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/send/open` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.openSend` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |

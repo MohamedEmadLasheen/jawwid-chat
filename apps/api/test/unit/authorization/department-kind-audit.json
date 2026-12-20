@@ -77,6 +77,7 @@
     "work_task_teacher_owner": "core_only",
     "work_task_teachers_manager": "core_only",
     "work_task_trial_sales_owner": "core_only",
-    "work_task_unmanaged": "fixed_m2"
+    "work_task_unmanaged": "fixed_m2",
+    "payroll_item_seed_operations": "core_only"
   }
 }

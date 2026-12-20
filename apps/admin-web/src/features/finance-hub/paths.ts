@@ -9,3 +9,5 @@ export const hubPath = (tab: HubTab, extra: Record<string, string> = {}): string
 }
 export const payslipPath = (kind: PayeeKind, id: string, month: string, dept: PayDept): string =>
   `${FINANCE_HUB_PATH}/payslip/${kind}/${encodeURIComponent(id)}?${new URLSearchParams({ month, dept }).toString()}`
+export const itemsPath = (departmentId: string, month: string, dept: PayDept): string =>
+  `${FINANCE_HUB_PATH}/items/${encodeURIComponent(departmentId)}?${new URLSearchParams({ month, dept }).toString()}`

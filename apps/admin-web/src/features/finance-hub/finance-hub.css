@@ -81,3 +81,29 @@
 @media (min-width: 768px) {
   .fh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* PD-87: the department items, the counts on a payslip (a stepper of 44 px targets), the rate and the owner's return note. */
+.fh-items { grid-template-columns: minmax(0, 1fr); }
+.fh-item { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); min-inline-size: 0; }
+.fh-item__main { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; }
+.fh-item__actions { display: flex; gap: var(--space-2); }
+.fh-item__actions .btn { flex: 1 1 0; min-block-size: 44px; }
+.fh-counts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.fh-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); min-inline-size: 0; }
+.fh-count__text { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; flex: 1 1 180px; }
+.fh-count__name { font-weight: 700; overflow-wrap: anywhere; }
+.fh-count__meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink-muted); font-size: var(--fs-sm); }
+.fh-stepper { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; }
+.fh-stepper .btn { min-inline-size: 44px; min-block-size: 44px; padding: 0; font-size: 20px; }
+.fh-stepper__n { inline-size: 72px; min-block-size: 44px; text-align: center; }
+.fh-rate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px dashed var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); min-inline-size: 0; }
+.fh-rate__text { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.fh-rate__label { font-weight: 700; }
+.fh-rate .btn { min-block-size: 44px; }
+.fh-returned { border-inline-start: 4px solid var(--urgent, #c0392b); }
+.fh-sub a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+@media (min-width: 768px) {
+  .fh-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fh-item { flex-direction: row; align-items: center; justify-content: space-between; }
+  .fh-item__actions .btn { flex: none; }
+}

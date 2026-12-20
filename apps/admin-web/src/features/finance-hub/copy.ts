@@ -10,8 +10,6 @@ export const H = {
   unavailable: { en: 'Accounting is not available to you.', ar: 'الحسابات غير متاحة لك.' },
   parentPayments: { en: 'Parent payments', ar: 'مدفوعات أولياء الأمور' },
   parentPaymentsHint: { en: 'Receipts, transactions and money in are in one place.', ar: 'الإيصالات والمعاملات والفلوس الداخلة في مكان واحد.' },
-  teacherTerms: { en: 'Teacher pay terms', ar: 'شروط مرتب المعلمين' },
-  deductionSettings: { en: 'Deduction amounts', ar: 'مبالغ الخصم' },
 } as const
 
 export const P = {
@@ -118,6 +116,9 @@ export const S = {
   nameRequest: { en: 'Requested by name', ar: 'طلب المعلم بالاسم' },
   nameRequestCalc: { en: '{rate} × {lessons} lessons', ar: '{rate} × {lessons} حصة' },
   bonus: { en: 'Bonus', ar: 'مكافأة' },
+  itemLine: { en: '{count} × {unit}', ar: '{count} × {unit}' },
+  originalAmount: { en: '{original} = {egp}', ar: '{original} = {egp}' },
+  baseOriginal: { en: 'File salary {original}, paid in EGP', ar: 'مرتب الملف {original}، يُدفع بالجنيه' },
   deduction: { en: 'Deduction', ar: 'خصم' },
   fromDiscipline: { en: 'From lateness & apologies', ar: 'من صفحة التأخير والاعتذار' },
   fromFile: { en: 'From the teacher file', ar: 'من ملف المعلم' },
@@ -147,7 +148,7 @@ export const S = {
   awardCalc: { en: '{count} × {rate}', ar: '{count} × {rate}' },
   awardCalcUsd: { en: '{count} × {rate} (USD {usd})', ar: '{count} × {rate} (بالدولار {usd})' },
   awardUnset: { en: '{count} counted, rate not set: 0', ar: '{count} محسوب، والمعدل غير محدد: صفر' },
-  rateNotSet: { en: '{n} paid subscriptions earn a bonus but its rate is not set (the owner sets it in "Bonus rates"): they are counted as 0.', ar: '{n} اشتراك مدفوع يستحق مكافأة لكن معدلها غير محدد (يحدده المالك من «معدلات المكافآت»): يُحتسب صفرًا.' },
+  rateNotSet: { en: '{n} paid subscriptions earn a bonus but its rate is not set: they are counted as 0.', ar: '{n} اشتراك مدفوع يستحق مكافأة لكن معدلها غير محدد: يُحتسب صفرًا.' },
   crossSellOpen: { en: 'Mark cross-sales', ar: 'تعليم بيع دورة أخرى' },
   crossSellTitle: { en: 'Renewals this month: which sold another course?', ar: 'تجديدات الشهر: أيها باع دورة أخرى؟' },
   crossSellHint: { en: 'A ticked renewal pays the cross-sale bonus instead of the renewal bonus. It cannot change once a payslip with it is approved.', ar: 'التجديد المعلَّم يُحتسب له بونص بيع دورة أخرى بدل بونص التجديد. ولا يتغير بعد اعتماد قسيمة تحتويه.' },
@@ -182,17 +183,6 @@ export const S = {
   cancel: { en: 'Cancel', ar: 'إلغاء' },
 } as const
 
-export const R = {
-  open: { en: 'Bonus rates', ar: 'معدلات المكافآت' },
-  title: { en: 'Bonus rates (USD per paid subscription)', ar: 'معدلات المكافآت (بالدولار لكل اشتراك مدفوع)' },
-  hint: { en: 'Leave a rate empty until you decide it: the payslip line then shows 0 and says the rate is not set. Shown in EGP at the month\'s rate.', ar: 'اترك المعدل فارغًا حتى تقرره: يظهر البند صفرًا مع تنبيه أن المعدل غير محدد. يُعرض بالجنيه بسعر الشهر.' },
-  sales: { en: 'Sales: per new paid subscriber', ar: 'المبيعات: لكل مشترك جديد دفع' },
-  renewal3m: { en: 'Operations: per 3-month renewal', ar: 'العمليات: لكل تجديد ٣ شهور' },
-  renewal6m: { en: 'Operations: per 6-month renewal', ar: 'العمليات: لكل تجديد ٦ شهور' },
-  crossSell: { en: 'Operations: per cross-sale of another course', ar: 'العمليات: لكل بيع دورة أخرى' },
-  bad: { en: 'Type an amount with at most two decimals, or leave it empty.', ar: 'اكتب مبلغًا بخانتين عشريتين كحد أقصى، أو اتركه فارغًا.' },
-}
-
 export const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'] as const
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
 /** "ديسمبر 2026" / "December 2026" for a YYYY-MM month. */
@@ -200,3 +190,84 @@ export function monthLabel(month: string, locale: string): string {
   const i = Number(month.slice(5, 7)) - 1
   return `${(locale === 'ar' ? MONTHS_AR : MONTHS_EN)[i] ?? month.slice(5, 7)} ${month.slice(0, 4)}`
 }
+
+/** PD-87: the department's own items, the counts on a payslip, the rate, the owner's returns, who changed what. */
+export const I = {
+  open: { en: 'Department items', ar: 'بنود القسم' },
+  title: { en: 'Items of {dept}', ar: 'بنود {dept}' },
+  hint: { en: 'These items belong to this department only. Add what you pay or deduct, with the amount for one unit; then enter only how many times each applies to each person, every month.', ar: 'هذه البنود لهذا القسم فقط. أضف ما تدفعه أو تخصمه مع مبلغ الوحدة الواحدة، ثم اكتب لكل موظف عدد مرات كل بند كل شهر.' },
+  empty: { en: 'No items yet. Add the first one.', ar: 'لا توجد بنود بعد. أضف أول بند.' },
+  add: { en: 'Add an item', ar: 'إضافة بند' },
+  edit: { en: 'Edit', ar: 'تعديل' },
+  remove: { en: 'Remove', ar: 'حذف' },
+  removeTitle: { en: 'Remove this item?', ar: 'حذف هذا البند؟' },
+  removeHint: { en: 'It disappears from open payslips. Approved payslips stay as they are.', ar: 'يختفي من القسائم المفتوحة، والقسائم المعتمدة تبقى كما هي.' },
+  name: { en: 'Item name', ar: 'اسم البند' },
+  kind: { en: 'Type', ar: 'النوع' },
+  kindBonus: { en: 'Bonus', ar: 'مكافأة' },
+  kindKpi: { en: 'KPI', ar: 'KPI' },
+  kindDeduction: { en: 'Deduction', ar: 'خصم' },
+  amount: { en: 'Amount for one unit', ar: 'المبلغ للوحدة الواحدة' },
+  currency: { en: 'Currency', ar: 'العملة' },
+  perUnit: { en: '{amount} per unit', ar: '{amount} للوحدة' },
+  locked: { en: 'This department is with the owner: take it back to change the items.', ar: 'القسم عند المالك: اسحب الإرسال لتعديل البنود.' },
+  back: { en: 'Back to payroll', ar: 'العودة إلى المرتبات' },
+  // on the payslip
+  countsTitle: { en: 'This month\'s items', ar: 'بنود هذا الشهر' },
+  countsHint: { en: 'Type how many times each item applies. The system works out the amount and converts it to EGP.', ar: 'اكتب عدد مرات كل بند. النظام يحسب المبلغ ويحوله إلى الجنيه.' },
+  countsEmpty: { en: 'This department has no items yet.', ar: 'لا توجد بنود لهذا القسم بعد.' },
+  countsEmptyAdd: { en: 'Add them first from "Department items".', ar: 'أضفها أولًا من «بنود القسم».' },
+  count: { en: 'Count', ar: 'العدد' },
+  more: { en: 'One more', ar: 'زيادة واحد' },
+  less: { en: 'One less', ar: 'نقص واحد' },
+  itemCalc: { en: '{count} × {unit}{conv}', ar: '{count} × {unit}{conv}' },
+  convTo: { en: ' = {egp}', ar: ' = {egp}' },
+  adhocOpen: { en: 'A line for this person only', ar: 'بند لهذا الموظف فقط' },
+  adhocTitle: { en: 'A line for {name} only', ar: 'بند لـ {name} فقط' },
+  adhocName: { en: 'Name of the line', ar: 'اسم البند' },
+  adhocReason: { en: 'Reason', ar: 'السبب' },
+  adhocCalc: { en: '{amount}', ar: '{amount}' },
+  baseEdit: { en: 'Base salary', ar: 'المرتب الأساسي' },
+  baseHint: { en: 'Comes from the employee file and repeats every month. A change applies from this month on; earlier months keep theirs, and who changed it is recorded.', ar: 'يأتي من ملف الموظف ويتكرر كل شهر. التعديل يسري من هذا الشهر وما بعده، والشهور السابقة كما هي، ويُسجَّل من عدّله.' },
+  baseFrom: { en: 'Applies from {month} on', ar: 'يسري من {month} فصاعدًا' },
+  // the rate
+  rateToday: { en: 'Dollar rate', ar: 'سعر الدولار' },
+  rateLine: { en: '1 USD = {rate} EGP · {date} · {source}', ar: '١ دولار = {rate} جنيه · {date} · {source}' },
+  rateFrozen: { en: '1 USD = {rate} EGP, saved with the submission', ar: '١ دولار = {rate} جنيه، محفوظ مع الإرسال' },
+  rateNone: { en: 'No exchange rate is known yet.', ar: 'لا يوجد سعر صرف معروف بعد.' },
+  rateEdit: { en: 'Change the rate', ar: 'تعديل السعر' },
+  rateTitle: { en: 'Change the dollar rate (owner only)', ar: 'تعديل سعر الدولار (للمالك فقط)' },
+  rateValue: { en: 'EGP for 1 USD', ar: 'جنيه لكل دولار' },
+  rateBad: { en: 'Type a number between 1 and 1000.', ar: 'اكتب رقمًا بين ١ و١٠٠٠.' },
+  rateNote: { en: 'Why (optional)', ar: 'السبب (اختياري)' },
+  rateHint: { en: 'Departments already sent to the owner keep the rate they were sent with.', ar: 'الأقسام التي أُرسلت للمالك تحتفظ بالسعر الذي أُرسلت به.' },
+  srcAuto: { en: 'automatic', ar: 'تلقائي' },
+  srcManual: { en: 'set by the owner', ar: 'عدّله المالك' },
+  srcFixed: { en: 'fixed', ar: 'ثابت' },
+  // returns
+  returnDept: { en: 'Return the department', ar: 'إرجاع القسم للمدير' },
+  returnSlip: { en: 'Return this person', ar: 'إرجاع هذا الموظف للمدير' },
+  returnDeptTitle: { en: 'Return the department to its manager', ar: 'إرجاع القسم للمدير' },
+  returnSlipTitle: { en: 'Return this payslip to the manager', ar: 'إرجاع القسيمة للمدير' },
+  returnLabel: { en: 'Note for the manager (they will read it)', ar: 'ملاحظة للمدير (سيقرؤها)' },
+  returnConfirm: { en: 'Return', ar: 'إرجاع' },
+  returnedBanner: { en: 'The owner returned this: {note}', ar: 'أعاده المالك: {note}' },
+  returnedHint: { en: 'Fix it and press "إرسال للمالك" again.', ar: 'عدّل ما لزم ثم اضغط «إرسال للمالك» مرة أخرى.' },
+  // who changed what
+  activityTitle: { en: 'Who changed what', ar: 'من غيّر ماذا' },
+  actCount: { en: '{name} set "{item}" from {from} to {to}', ar: '{name} غيّر عدد «{item}» من {from} إلى {to}' },
+  actLineAdded: { en: '{name} added a line: {line} ({amount})', ar: '{name} أضاف بندًا: {line} ({amount})' },
+  actLineRemoved: { en: '{name} removed a line: {line}', ar: '{name} حذف بندًا: {line}' },
+  actBase: { en: '{name} changed the base salary from {from} to {to}', ar: '{name} غيّر المرتب الأساسي من {from} إلى {to}' },
+  actKpi: { en: '{name} changed the KPI tick', ar: '{name} غيّر علامة الـ KPI' },
+  actSubmitted: { en: '{name} sent the department to the owner', ar: '{name} أرسل القسم للمالك' },
+  actResubmitted: { en: '{name} sent it to the owner again', ar: '{name} أرسله للمالك مرة أخرى' },
+  actWithdrawn: { en: '{name} took the department back', ar: '{name} سحب إرسال القسم' },
+  actReturnedDept: { en: '{name} returned the department: {note}', ar: '{name} أرجع القسم: {note}' },
+  actReturned: { en: '{name} returned this payslip: {note}', ar: '{name} أرجع هذه القسيمة: {note}' },
+  actApproved: { en: '{name} approved it', ar: '{name} اعتمدها' },
+  actUnapproved: { en: '{name} took the approval back: {reason}', ar: '{name} ألغى الاعتماد: {reason}' },
+  actPaid: { en: '{name} marked it paid', ar: '{name} سجّل الدفع' },
+  actItem: { en: '{name} changed the department items', ar: '{name} غيّر بنود القسم' },
+  actOther: { en: '{name} changed something', ar: '{name} غيّر شيئًا' },
+} as const
