@@ -1240,3 +1240,16 @@ button.sc-heat--off { cursor: pointer; }
 @media (max-width: 767px) {
   .sc-sum__totals dd { font-size: var(--fs-lg, 18px); }
 }
+
+/*
+ * Android scroll trap (owner, 2026-12-20). The boards are scrollers with `overscroll-behavior: contain`. In Chrome and the
+ * Android WebView that also stops a vertical swipe from reaching the page when the board has nothing to scroll
+ * vertically (it only scrolls sideways), and a phone's board covers most of the screen, so the page could not be
+ * scrolled and had to be reloaded. On touch screens that are not iOS (the `-webkit-touch-callout` test is true only
+ * on iOS, which is left exactly as it was) the vertical axis chains to the page again; sideways stays contained.
+ */
+@media (pointer: coarse) {
+  @supports not (-webkit-touch-callout: none) {
+    .sc-db, .sc-pwg, .sc-scroll { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
+  }
+}
