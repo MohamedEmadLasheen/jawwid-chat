@@ -5,7 +5,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import type { Pair } from '@/features/teachers/copy'
-import { WEEKDAY, describeOpsError } from '@/features/teachers/opsCopy'
+import { WEEKDAY, describeOpsError, formatDay } from '@/features/teachers/opsCopy'
 import { useOp, useTeacherCandidates } from '@/features/teachers/opsHooks'
 
 /**
@@ -108,7 +108,7 @@ export function ReactivationDecisions() {
                 </strong>
                 <span className="rw-reason">
                   {d.learners.map((l) => l.name).join(locale === 'ar' ? '، ' : ', ')} · {fill(tx(C.untaken), { n: number(untaken) })} ·{' '}
-                  {fill(tx(C.stopped), { date: new Date(d.stoppedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB') })}
+                  {fill(tx(C.stopped), { date: formatDay(d.stoppedAt.slice(0, 10), locale) })}
                 </span>
               </span>
             </div>

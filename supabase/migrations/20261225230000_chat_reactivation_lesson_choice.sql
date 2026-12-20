@@ -10,7 +10,7 @@
 
 alter table chat.family_schedule_hold
   add column decision   text check (decision in ('continue', 'new')),
-  add column decided_by uuid,
+  add column decided_by uuid references chat.staff (id),
   add column decided_at timestamptz,
   add constraint family_schedule_hold_released_has_decision check ((released_at is null) = (decision is null));
 -- Holds opened before this column existed are open (released_at is null), so the check holds for every row.
