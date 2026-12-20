@@ -166,9 +166,25 @@ describe('canAddMember -- who may be added, judged from their own row', () => {
       }
     }
   });
-  it('a staff member NOT in charge of the conversation is refused: another supervisor cannot be pulled in (PD-8)', () => {
-    no(authz.canAddMember(conv, 'admin', staffRow({ access: null })));
-    no(authz.canAddMember(conv, 'observer', staffRow({ staffRole: 'manager', access: null })));
+  it('a staff member NOT in charge is refused outside a student or family group (PD-8)', () => {
+    const official = { ...conv, type: 'official', learnerTeacherId: null };
+    no(authz.canAddMember(official, 'admin', staffRow({ access: null })));
+    no(authz.canAddMember(official, 'observer', staffRow({ staffRole: 'manager', access: null })));
+  });
+  it('a student or family group admits ANY conversation staff member to handle a problem (owner, 2026-12-20)', () => {
+    const fg = { type: 'family_group', organizationId: ORG, familyId: 'family-1', learnerTeacherId: null };
+    for (const c of [conv, fg]) {
+      for (const staffRole of ['admin', 'coverage', 'manager', 'super_admin']) {
+        expect(authz.canAddMember(c, 'admin', staffRow({ access: null, staffRole })).allowed).toBe(true);
+      }
+    }
+  });
+  it('...but never an inactive, departed, other-organization or department-account (non family-facing) staff member', () => {
+    const fg = { type: 'family_group', organizationId: ORG, familyId: 'family-1', learnerTeacherId: null };
+    no(authz.canAddMember(fg, 'admin', staffRow({ access: null, isActive: false })));
+    no(authz.canAddMember(fg, 'admin', staffRow({ access: null, leftAt: new Date() })));
+    no(authz.canAddMember(fg, 'admin', staffRow({ access: null, staffRole: 'specialist' })));
+    no(authz.canAddMember(fg, 'admin', staffRow({ access: null, organizationId: 'other-org' })));
   });
   it("a family group admits a teacher of one of ITS children, and no other (PD-8)", () => {
     const fg = { type: 'family_group', organizationId: ORG, familyId: 'family-1', learnerTeacherId: null, anchorTeacherIds: ['teacher-1'] };

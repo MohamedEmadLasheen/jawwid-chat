@@ -74,6 +74,9 @@ export const chatCopy = {
     seatMember: 'عضو',
     seatJoined: 'منضم',
     seatBar: 'انضممت إلى هذه المحادثة للمساندة. يراك الأعضاء.',
+    // An added staff member (a supervisor brought them in to handle a problem): they may write, and leave any time.
+    seatBarAdded: 'تمت إضافتك إلى هذه المجموعة لمعالجة موضوع. يراك الأعضاء، ويمكنك المغادرة في أي وقت.',
+    leaveGroup: 'مغادرة المجموعة',
     teacherOf: (name: string) => `المعلم: ${name}`,
     filterArchived: 'المؤرشفة',
     filterFavorites: 'المفضلة',
@@ -264,7 +267,7 @@ export const chatCopy = {
     membersCount: (n: number) => (n === 1 ? 'عضو واحد' : n === 2 ? 'عضوان' : `${n} أعضاء`),
     notifications: 'الإشعارات',
     addMember: 'إضافة عضو',
-    addMemberHint: 'أولياء أمور هذه الأسرة ومعلمو أطفالها. تُراجَع كل إضافة.',
+    addMemberHint: 'أولياء أمور هذه الأسرة ومعلمو أطفالها، وأي عضو من فريق جوّد من أي قسم. تُراجَع كل إضافة، ويراها كل أعضاء المجموعة.',
     addMemberReason: 'سبب الإضافة',
     addMemberNone: 'لا يوجد أحد آخر يمكن إضافته.',
     add: 'إضافة',
@@ -446,8 +449,13 @@ export const chatCopy = {
       // PD-35: a visible seat, taken or left.
       'seat.joined': (p: Record<string, unknown>) => `انضم ${seatWho(p, SEAT_ROLE_AR)} للمساندة`,
       'seat.stepped_in': (p: Record<string, unknown>) => `${seatWho(p, SEAT_ROLE_AR)} يتابع هذه المحادثة`,
+      // Brought in by the supervisor: "<name> was added from <department>"; leaving reads "<name> left the group".
+      'seat.added': (p: Record<string, unknown>) =>
+        `تم إضافة ${seatName(p, 'أحد أعضاء الفريق')}${typeof p.department === 'string' && p.department.trim() ? ` من فريق ${p.department}` : ''}`,
       'seat.left': (p: Record<string, unknown>) =>
-        `غادر ${seatName(p, 'أحد أعضاء الفريق')}${p.ended === 'idle' ? ' (لا نشاط)' : ''}`,
+        p.reason === 'added'
+          ? `غادر ${seatName(p, 'أحد أعضاء الفريق')} المجموعة`
+          : `غادر ${seatName(p, 'أحد أعضاء الفريق')}${p.ended === 'idle' ? ' (لا نشاط)' : ''}`,
       fallback: () => 'تحديث من النظام',
     } as Record<string, (p: Record<string, unknown>) => string>,
   },
@@ -497,6 +505,8 @@ export const chatCopy = {
     seatMember: 'Member',
     seatJoined: 'Joined',
     seatBar: 'You joined this chat to support. Members can see you.',
+    seatBarAdded: 'You were added to this group to handle an issue. Members can see you, and you can leave at any time.',
+    leaveGroup: 'Leave group',
     teacherOf: (name: string) => `Teacher: ${name}`,
     filterArchived: 'Archived',
     filterFavorites: 'Favorites',
@@ -684,7 +694,7 @@ export const chatCopy = {
     membersCount: (n: number) => (n === 1 ? '1 member' : `${n} members`),
     notifications: 'Notifications',
     addMember: 'Add member',
-    addMemberHint: 'Parents of this family and their children’s teachers. Every addition is checked.',
+    addMemberHint: 'Parents of this family and their children’s teachers, and any Jawwid staff member from any department. Every addition is checked and every member of the group sees it.',
     addMemberReason: 'Reason for adding',
     addMemberNone: 'Nobody else can be added.',
     add: 'Add',
@@ -853,8 +863,12 @@ export const chatCopy = {
       // PD-35: a visible seat, taken or left.
       'seat.joined': (p: Record<string, unknown>) => `${seatWho(p, SEAT_ROLE_EN)} joined to support`,
       'seat.stepped_in': (p: Record<string, unknown>) => `${seatWho(p, SEAT_ROLE_EN)} is following this chat`,
+      'seat.added': (p: Record<string, unknown>) =>
+        `${seatName(p, 'A team member')} was added${typeof p.department === 'string' && p.department.trim() ? ` from the ${p.department} team` : ''}`,
       'seat.left': (p: Record<string, unknown>) =>
-        `${seatName(p, 'A team member')} left${p.ended === 'idle' ? ' (no activity)' : ''}`,
+        p.reason === 'added'
+          ? `${seatName(p, 'A team member')} left the group`
+          : `${seatName(p, 'A team member')} left${p.ended === 'idle' ? ' (no activity)' : ''}`,
       fallback: () => 'System update',
     } as Record<string, (p: Record<string, unknown>) => string>,
   },

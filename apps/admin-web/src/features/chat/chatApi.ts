@@ -600,8 +600,11 @@ export const chatApi = {
   ) =>
     api.post<{ ok: boolean }>(`${conv(id)}/preferences`, prefs),
   /** Staff-only; every field is re-validated server-side and a reason is recorded. */
-  addMember: (id: string, member: { actorId: string; actorKind: 'contact' | 'teacher'; memberRole: 'parent' | 'teacher' }, reason: string) =>
+  addMember: (id: string, member: { actorId: string; actorKind: 'contact' | 'teacher' | 'staff'; memberRole: 'parent' | 'teacher' | 'admin' }, reason: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/members`, { action: 'add', ...member, reason }),
+  /** Every staff member (any department) the caller may bring into this student or family group, minus those already in it. */
+  addableStaff: (id: string) =>
+    api.get<{ people: StaffGroupPerson[] }>(`${conv(id)}/staff-candidates`).then((r) => r.people),
   /** Staff groups (feature flag `staff_groups`): false hides every trace of the feature. */
   staffGroupsAccess: () => api.get<{ enabled: boolean }>('/conversations/staff-groups/access'),
   staffGroupCandidates: () =>
@@ -686,6 +689,7 @@ export const chatKeys = {
   people: (q: string) => ['chat', 'people', q] as const,
   mentionCandidates: (id: string, q: string) => ['chat', 'mention-candidates', id, q] as const,
   seatCandidates: (q: string) => ['chat', 'seat-candidates', q] as const,
+  addableStaff: (id: string) => ['chat', 'addable-staff', id] as const,
   messageInfo: (id: string, messageId: string) => ['chat', 'message-info', id, messageId] as const,
   presence: (ids: string) => ['chat', 'presence', ids] as const,
   presenceSettings: ['chat', 'presence-settings'] as const,

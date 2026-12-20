@@ -1005,7 +1005,7 @@ export function ChatThread({
       ) : (
         <>
         {summons && conv && <MentionBanner conversation={conv} mention={summons} onError={setActionError} />}
-        {conv?.viewerState?.seat && !trialGroup && <SeatBar conversationId={conversationId} />}
+        {conv?.viewerState?.seat && !trialGroup && <SeatBar conversationId={conversationId} reason={conv.viewerState.seat.reason} />}
         {trialGroup && (
           <TrialGroupBar
             conversationId={conversationId}

@@ -11,12 +11,14 @@ import { chatCopyFor } from './copy'
 
 /** PD-35: the reason a teacher supervisor sits in their teacher's group. */
 export const SUPERVISION_SEAT = 'supervision'
+/** Brought into a student / family group by its supervisor to handle a problem; leaves by themselves. */
+export const ADDED_SEAT = 'added'
 
 /**
  * PD-35: the bar over the composer of a chat the viewer joined by choice --
  * a reminder that members see them, and the way out.
  */
-export function SeatBar({ conversationId }: { conversationId: string }) {
+export function SeatBar({ conversationId, reason }: { conversationId: string; reason?: string }) {
   const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const queryClient = useQueryClient()
@@ -29,9 +31,9 @@ export function SeatBar({ conversationId }: { conversationId: string }) {
   })
   return (
     <div className="tj-bar" role="status">
-      <span>{copy.seatBar}</span>
+      <span>{reason === ADDED_SEAT ? copy.seatBarAdded : copy.seatBar}</span>
       <button type="button" className="btn btn--sm" disabled={leave.isPending} onClick={() => leave.mutate()}>
-        {copy.leaveSeat}
+        {reason === ADDED_SEAT ? copy.leaveGroup : copy.leaveSeat}
       </button>
       {leave.error && <span className="field__error" role="alert">{describeError(leave.error, locale)}</span>}
     </div>
