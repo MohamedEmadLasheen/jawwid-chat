@@ -18,6 +18,7 @@ import { O, WEEKDAY, fill, formatDay, formatMinutes } from './opsCopy'
 import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import { ACADEMY_ZONE, clockIn, whenIn } from '@/core/time/academyTime'
 import { BlockedScheduleDialog } from './LessonDialogs'
+import { ReactivationDecisions } from '@/features/reactivation/ReactivationDecisions'
 import { dayLabel, weeklyLabel } from './WeeklyChangeDialog'
 import { useNeedsAction, useOp } from './opsHooks'
 import './teachers.css'
@@ -111,6 +112,7 @@ export function NeedsActionPage() {
     <div className="page">
       <div className="page__inner">
         <PageHeader title={tx(O.needsTitle)} tabs={<TeachersAreaTabs />} />
+        <ReactivationDecisions />
         <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
           {empty && (
             <section className="sheet">

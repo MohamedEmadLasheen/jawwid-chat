@@ -204,3 +204,12 @@ Lessons, availability and leave are untouched.
 ### A stopped family account (2026-12-20)
 
 "إيقاف الحساب" (Accounts page) sets the parent account to suspended and closes its sessions; it never touched lessons. Now, when a family's last open parent account is stopped (suspended or deactivated), a row in `chat.family_schedule_hold` records the stop time, and `chat.calendar_lessons` leaves out the lessons still to be taught (no outcome) that start at or after it. Earlier lessons and any with an outcome stay on their days. Reactivating the account does NOT bring the lessons back: they stay hidden until a supervisor decides (continue the old lessons, or start new ones with new dates), which will set `released_at` on the hold in a later change. Nothing is deleted. A family with a second open parent account is not held.
+
+### A reactivated account waits for a decision (2026-12-20)
+
+When a stopped family's account is active again, `chat.family_schedule_hold` stays open: none of its lessons are on the schedule. The family shows in "Waiting for a decision" at the top of Teachers › Needs action, to everyone who may change a child's regular times (the child's primary supervisor, the backup, the manager, the super admin). The decision (`GET /reactivation-decisions`, `POST /reactivation-decisions/:id/continue` and `/new-subscription`):
+
+- **Continue the old lessons.** Each child's weekly times are prefilled; keep them or change days, times and/or the teacher (a change of teacher is the ordinary transfer). The lessons not taken go back on the schedule; those whose day has already passed are closed as cancelled by an administrator ("account reactivated: not taken"), not deleted.
+- **New subscription.** The old lessons not taken (no outcome, from the stop on) are deleted completely, with what hangs on them (`chat.delete_untaken_lessons`, audited), then the new weekly times and teacher are set. Every child needs times (an empty list for a child who does not return); nothing is deleted when they are missing or the new times are not free.
+
+Either choice releases the hold (`decision`, `decided_by`, `decided_at`).

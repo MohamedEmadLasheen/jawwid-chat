@@ -150,6 +150,8 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /materials/recitations/:surah/open': 'records that the caller opened an item; no content',
   'POST /me/account/delete': 'account deletion is never gated (§7.4)',
   'POST /me/account/deletion-request/cancel': 'cancelling the caller’s own account deletion request is never gated (§7.4)',
+  'POST /reactivation-decisions/:id/continue': 'a supervisor decides a reactivated family’s lessons; staff only',
+  'POST /reactivation-decisions/:id/new-subscription': 'a supervisor starts a reactivated family’s new subscription; staff only',
   'POST /sales-pipeline/leads': 'Sales pipeline kept by staff (PD-59); not content families see',
   'POST /sales-pipeline/leads/:leadId': 'Sales pipeline kept by staff (PD-59); not content families see',
   'POST /sales-pipeline/leads/:leadId/owner': 'Sales pipeline kept by staff (PD-59); not content families see',

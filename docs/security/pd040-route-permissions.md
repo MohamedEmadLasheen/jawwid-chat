@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-772 routes.
+775 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -591,6 +591,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | PATCH | `/api/v1/quick-replies/:id` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.updateQuickReply` |
 | GET | `/api/v1/quran/ayahs` | self-service | `quran/quran.controller.ts#QuranController.ayahs` |
 | GET | `/api/v1/quran/tajweed` | self-service | `quran/quran.controller.ts#QuranController.tajweed` |
+| GET | `/api/v1/reactivation-decisions` | schedule.view | `lessons/reactivation-choice.controller.ts#ReactivationChoiceController.waiting` |
+| POST | `/api/v1/reactivation-decisions/:id/continue` | schedule.manage | `lessons/reactivation-choice.controller.ts#ReactivationChoiceController.continueOld` |
+| POST | `/api/v1/reactivation-decisions/:id/new-subscription` | schedule.manage | `lessons/reactivation-choice.controller.ts#ReactivationChoiceController.startNew` |
 | POST | `/api/v1/reports` | self-service | `moderation/reports.controller.ts#ReportsController.file` |
 | GET | `/api/v1/sales-pipeline/access` | self-service | `sales-pipeline/sales-pipeline.controller.ts#SalesPipelineController.access` |
 | GET | `/api/v1/sales-pipeline/leads` | new_students.view | `sales-pipeline/sales-pipeline.controller.ts#SalesPipelineController.list` |
