@@ -1055,7 +1055,11 @@ export class AuthorizationService {
         // PD-8: a staff member joins only a conversation they are already in
         // charge of. Adding another supervisor would hand them a family that
         // is not theirs -- exactly what the scope exists to prevent.
-        if (candidate.access === null) {
+        //
+        // The one exception (owner, 2026-12-20): whoever manages a student or family group's members may bring ANY
+        // conversation-capable staff member in to handle a problem. The person then holds an 'added' seat (visible line,
+        // leaves by themselves); the caller has already passed canManageMembershipIn.
+        if (candidate.access === null && conv.type !== ConversationType.STUDENT_GROUP && conv.type !== ConversationType.FAMILY_GROUP) {
           return ineligible('this staff member is not in charge of this conversation');
         }
         return allow();

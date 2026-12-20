@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { ApiError } from '@/core/api/errors'
@@ -351,24 +351,26 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
   const [reason, setReason] = useState('')
   const [find, setFind] = useState('')
   const candidates = useGroupCandidates()
+  // Staff of every department, from the server's own decision (the same one POST /members re-checks).
+  const staff = useQuery({ queryKey: chatKeys.addableStaff(c.id), queryFn: () => chatApi.addableStaff(c.id) })
 
   const people = useMemo(() => {
     const family = candidates.data?.families.find((f) => f.familyId === familyId)
-    if (!family) return []
     const present = new Set((c.members ?? []).map((m) => m.actorId))
     const teachers = new Map<string, string>()
-    for (const child of family.children) if (child.teacher) teachers.set(child.teacher.id, child.teacher.name)
+    for (const child of family?.children ?? []) if (child.teacher) teachers.set(child.teacher.id, child.teacher.name)
     return [
-      ...family.parents.map((p) => ({ id: p.id, name: p.name, kind: 'contact' as const })),
-      ...[...teachers].map(([id, name]) => ({ id, name, kind: 'teacher' as const })),
+      ...(family?.parents ?? []).map((p) => ({ id: p.id, name: p.name, kind: 'contact' as const, department: null as string | null })),
+      ...[...teachers].map(([id, name]) => ({ id, name, kind: 'teacher' as const, department: null as string | null })),
+      ...(staff.data ?? []).map((p) => ({ id: p.actorId, name: p.name, kind: 'staff' as const, department: p.department })),
     ].filter((p) => !present.has(p.id) && nameMatches(p.name, find))
-  }, [candidates.data, familyId, c.members, find])
+  }, [candidates.data, staff.data, familyId, c.members, find])
 
   const add = useMutation({
-    mutationFn: (p: { id: string; kind: 'contact' | 'teacher' }) =>
+    mutationFn: (p: { id: string; kind: 'contact' | 'teacher' | 'staff' }) =>
       chatApi.addMember(
         c.id,
-        { actorId: p.id, actorKind: p.kind, memberRole: p.kind === 'contact' ? 'parent' : 'teacher' },
+        { actorId: p.id, actorKind: p.kind, memberRole: p.kind === 'contact' ? 'parent' : p.kind === 'staff' ? 'admin' : 'teacher' },
         reason.trim(),
       ),
     onSuccess: () => {
@@ -392,7 +394,7 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
         </p>
       )}
       <QueryBoundary
-        isLoading={candidates.isLoading}
+        isLoading={candidates.isLoading || staff.isLoading}
         error={candidates.error}
         onRetry={() => void candidates.refetch()}
         isEmpty={people.length === 0}
@@ -413,7 +415,9 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
                   </span>
                   <span dir="auto" className="dc-person__name">{p.name}</span>
                 </span>
-                <span className="dc-person__kind">{add.isPending ? copy.adding : copy.role[p.kind]}</span>
+                <span className="dc-person__kind">
+                  {add.isPending ? copy.adding : p.department ? `${copy.role[p.kind]} · ${p.department}` : copy.role[p.kind]}
+                </span>
               </button>
             </li>
           ))}

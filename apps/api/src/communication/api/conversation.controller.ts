@@ -490,12 +490,14 @@ export class ConversationController {
     return { ok: true };
   }
 
-  @Requires('chat.use')
-  @RequiresLegal()
-  @Post(':id/leave')
-  async leaveStaffGroup(@ActorId() actorId: string, @Param('id') id: string) {
-    await this.conversations.leaveStaffGroup(id, actorId);
-    return { ok: true };
+  // POST :id/leave lives in SeatController (one route, one owner): a staff group's member leaves, and so does a staff
+  // member who was brought into a student or family group.
+
+  /** Staff the caller may bring into this student or family group: every department, minus those already in it. */
+  @Requires('chat.manage')
+  @Get(':id/staff-candidates')
+  async addableStaff(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.conversations.addableStaff(id, actorId);
   }
 
   /** Membership mutations are staff-only, and always carry a reason. */
