@@ -7,6 +7,7 @@ import type { AuditService } from '../platform/audit.service';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { NotificationService } from '../communication/notifications/notification.service';
+import { LessonWriter } from '../lessons/lesson-writer';
 import { ReminderService } from '../communication/notifications/reminder.service';
 import { NotificationPipeline } from '../communication/notifications/notification-pipeline.service';
 import { lockScreenTemplate } from '../billing/lock-screen-push';
@@ -271,11 +272,7 @@ export class SubscriptionEffects {
 
   /** The group reopened: the child's coming lessons get their reminders again (the materializer sweep makes them). */
   private async resumeLessonReminders(learnerId: string): Promise<void> {
-    await this.prisma.$executeRaw`
-      UPDATE chat.lesson SET reminders_scheduled_at = NULL
-       WHERE learner_id = ${learnerId}::uuid AND kind IN ('regular', 'makeup') AND outcome IS NULL AND starts_at > now()
-         AND reminders_scheduled_at IS NOT NULL`;
-  }
+    await LessonWriter.clearRemindersScheduled(this.prisma, learnerId);  }
 
   /**
    * The group locked: every active parent gets the owner's text; the child's teacher gets "{student} is stopped until renewal"
