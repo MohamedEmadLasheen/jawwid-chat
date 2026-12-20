@@ -46,7 +46,7 @@ export function Delta({ metric, unit, compareMonth }: { metric: SummaryMetric; u
       <span className="fh-sum__prev">{tx(M.other, { month: monthLabel(compareMonth, locale), value: fmt(metric.other) })}</span>
       <span className={`fh-chip fh-chip--${dir}`} aria-label={tx(dir === 'up' ? M.up : dir === 'down' ? M.down : M.same)}>
         <span aria-hidden="true">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '='}</span>{' '}
-        <bdi>{dir === 'same' ? tx(M.same) : `${sign}${fmt(metric.diff)} · ${pct}`}</bdi>
+        {dir === 'same' ? <bdi>{tx(M.same)}</bdi> : <><bdi dir="ltr">{`${sign}${fmt(metric.diff)}`}</bdi> · <bdi dir="ltr">{pct}</bdi></>}
       </span>
     </span>
   )
@@ -63,10 +63,11 @@ function Figure({ label, metric, unit, compareMonth, big }: { label: string; met
   )
 }
 
-function StatusFigures({ statuses, compareMonth }: { statuses: SummaryStatuses; compareMonth: string | null }) {
+function StatusFigures({ statuses, people, compareMonth }: { statuses: SummaryStatuses; people: SummaryMetric; compareMonth: string | null }) {
   const tx = useCopy()
   return (
     <div className="fh-sum__grid" role="group" aria-label={tx(M.statuses)} data-testid="fh-sum-statuses">
+      <Figure label={tx(M.people)} metric={people} unit="count" compareMonth={compareMonth} />
       <Figure label={tx(P.draft)} metric={statuses.draft} unit="count" compareMonth={compareMonth} />
       <Figure label={tx(M.submitted)} metric={statuses.submitted} unit="count" compareMonth={compareMonth} />
       <Figure label={tx(P.approved)} metric={statuses.approved} unit="count" compareMonth={compareMonth} />
@@ -83,7 +84,7 @@ export function ComparePicker({ month, value, onChange }: { month: string; value
   return (
     <div className="field fh-sum__compare">
       <label className="field__label" htmlFor={id}>{tx(M.compareWith)}</label>
-      <SearchableSelect id={id} className="input" value={value ?? ''} onValueChange={(v) => onChange(v === '' ? null : v)}>
+      <SearchableSelect id={id} className="input" value={value ?? ''} onValueChange={(v) => onChange(v === '' ? null : v)} clearable={false}>
         <option value="">{tx(M.compareNone)}</option>
         {earlierMonths(month).map((m) => <option key={m} value={m}>{monthLabel(m, locale)}</option>)}
       </SearchableSelect>
@@ -104,8 +105,7 @@ export function AcademyTotal({ month, compare, onCompare }: { month: string; com
         {d && (
           <>
             <Figure big label={tx(M.total)} metric={d.total} unit="money" compareMonth={d.compareMonth} />
-            <Figure label={tx(M.people)} metric={d.people} unit="count" compareMonth={d.compareMonth} />
-            <StatusFigures statuses={d.statuses} compareMonth={d.compareMonth} />
+            <StatusFigures statuses={d.statuses} people={d.people} compareMonth={d.compareMonth} />
             {d.noRate > 0 && <p className="fh-note" role="status">{tx(M.noRate, { n: d.noRate })}</p>}
           </>
         )}
@@ -129,8 +129,7 @@ export function DeptSummaryView({ dept, month, compare }: { dept: PayDept; month
           <>
             {d.compareMonth && <p className="fh-hint" data-testid="fh-comparing">{tx(M.comparing, { month: monthLabel(d.compareMonth, locale) })}</p>}
             <Figure big label={tx(M.deptTotal)} metric={d.total} unit="money" compareMonth={d.compareMonth} />
-            <Figure label={tx(M.people)} metric={d.people} unit="count" compareMonth={d.compareMonth} />
-            <StatusFigures statuses={d.statuses} compareMonth={d.compareMonth} />
+            <StatusFigures statuses={d.statuses} people={d.people} compareMonth={d.compareMonth} />
             {d.noRate > 0 && <p className="fh-note" role="status">{tx(M.noRate, { n: d.noRate })}</p>}
             {d.hours && (
               <section className="fh-sum__block" aria-label={tx(M.hoursTitle)} data-testid="fh-hours">
