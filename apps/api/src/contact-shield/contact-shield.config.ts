@@ -33,7 +33,7 @@ export const REPEATS = {
   windowDays: 30,
   /** 2nd detection: an automatic warning and an alert to management. */
   warnAt: 2,
-  /** 3rd detection: every message of the user is held for `holdDays`; a task for the super admin. No suspension. */
+  /** 3rd detection: a task for the super admin. It never holds a plain message (owner, 2026-12-20). No suspension. */
   holdAllAt: 3,
   holdDays: 7,
 } as const;
