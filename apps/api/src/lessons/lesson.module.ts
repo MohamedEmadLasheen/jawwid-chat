@@ -18,6 +18,8 @@ import { ReportCorrectionService } from './report-correction.service';
 import { ReportCorrectionController } from './report-correction.controller';
 import { TrialService } from './trial.service';
 import { SchedulingService } from './scheduling.service';
+import { ReactivationChoiceController } from './reactivation-choice.controller';
+import { ReactivationChoiceService } from './reactivation-choice.service';
 import { EnrollmentService } from './enrollment.service';
 import { StudentDirectoryService } from './student-directory.service';
 import { StudentSearchSource } from './student-search.source';
@@ -51,10 +53,10 @@ import { ReportDigestService } from './report-digest.service';
   // OrgStructureModule: PD-24, a new student's supervisor changes through the one transfer.
   // BillingModule: PD-27, a trial's payment links before Assign, attached at Assign.
   imports: [CommunicationModule, SupervisionModule, NewStudentsModule, OrgStructureModule, BillingModule],
-  controllers: [StatsController, SchedulingController, LessonController, JourneyController, LifecycleController, TrialController, TrialTicketsController, ReportCorrectionController, FamilyIntakeController],
+  controllers: [StatsController, SchedulingController, ReactivationChoiceController, LessonController, JourneyController, LifecycleController, TrialController, TrialTicketsController, ReportCorrectionController, FamilyIntakeController],
   providers: [
     StudentSearchSource,
-    LessonService, SchedulingService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
+    LessonService, SchedulingService, ReactivationChoiceService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
     ReportDigestService,

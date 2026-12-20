@@ -132,7 +132,7 @@ describe('a stopped family account', () => {
     expect(await total(f.learner.id)).toBe(5);
 
     // Releasing the hold (what that decision will do) restores them.
-    await g.prisma.$executeRawUnsafe(`update chat.family_schedule_hold set released_at = now() where family_id = '${f.family.id}'::uuid and released_at is null`);
+    await g.prisma.$executeRawUnsafe(`update chat.family_schedule_hold set released_at = now(), decision = 'continue' where family_id = '${f.family.id}'::uuid and released_at is null`);
     expect(await drawn()).toEqual(expect.arrayContaining([before, held, soon, later, apology, mine]));
   });
 
