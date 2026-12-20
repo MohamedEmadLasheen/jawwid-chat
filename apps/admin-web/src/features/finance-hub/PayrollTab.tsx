@@ -11,13 +11,14 @@ import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import type { ApproveDeptResult, DeptSubmission, PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
 import { useApproveDept, useDeptSlips, useReturnDept, useSetPayee, useSubmitDept, useWithdrawDept } from '@/features/payroll-engine/hooks'
-import { H, I, P, useCopy } from './copy'
+import { H, I, M, P, useCopy } from './copy'
 import { RateBar } from './RateBar'
 import { ReasonDialog } from '@/shared/components/ReasonDialog'
 import { SUBJECT_LABEL, TEACHER_SUBJECTS, type TeacherSubject } from '@/features/teacher-files/subjects'
 import { TEACHER_TYPES, countBy, firstType, isSent, isTeacherType, subjectOf, typeOf, type SubjectFilter, type TeacherType } from './teacherGroups'
 import { itemsPath, payslipPath } from './paths'
 import { TeacherStats } from './TeacherStats'
+import { AcademyTotal, DeptSummaryView } from './SummaryParts'
 import './finance-hub.css'
 
 const DEPT_LABEL = { teaching: P.teaching, sales: P.sales, operations: P.operations, supervision: P.supervision, marketing: P.marketing } as const
@@ -213,7 +214,12 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
     for (const c of clear) p.delete(c)
     setParams(p, { replace: true })
   }
-  const list = useDeptSlips(dept, month)
+  // PD-88: the owner's summaries (the academy total, the ملخص sub-tab of a department and the compare-with month). Nobody else gets them.
+  const owner = access.isOwner
+  const summaryView = owner && params.get('view') === 'summary'
+  const askedCompare = params.get('compare')
+  const compare = owner && askedCompare && /^\d{4}-\d{2}$/.test(askedCompare) && askedCompare !== month ? askedCompare : null
+  const list = useDeptSlips(dept, month, !summaryView)
   const [adding, setAdding] = useState(false)
   const monthId = useId()
   const data = list.data
@@ -238,16 +244,29 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
           <label className="field__label" htmlFor={monthId}>{tx(P.month)}</label>
           <input id={monthId} className="input" type="month" dir="ltr" value={month} onChange={(e) => e.target.value && set('month', e.target.value)} />
         </div>
-        {dept !== 'teaching' && (
+        {dept !== 'teaching' && !summaryView && (
           <button type="button" className="btn btn--primary fh-add" disabled={!canAdd} onClick={() => setAdding(true)}>
             {tx(P.addPerson)}
           </button>
         )}
       </div>
+      {owner && (
+        <AcademyTotal month={month} compare={compare} onCompare={(v) => { const p = new URLSearchParams(params); if (v) p.set('compare', v); else p.delete('compare'); setParams(p, { replace: true }) }} />
+      )}
       {depts.length > 1 && (
         <FilterChips<PayDept> variant="tabs" label={tx(P.depts)} value={dept} onChange={(v) => set('dept', v)} options={depts.map((d) => ({ value: d, label: tx(DEPT_LABEL[d]) }))} />
       )}
-      <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
+      {owner && (
+        <FilterChips<'slips' | 'summary'>
+          variant="tabs"
+          label={tx(M.views)}
+          value={summaryView ? 'summary' : 'slips'}
+          onChange={(v) => { const p = new URLSearchParams(params); if (v === 'summary') p.set('view', 'summary'); else p.delete('view'); setParams(p, { replace: true }) }}
+          options={[{ value: 'slips', label: tx(M.slipsTab) }, { value: 'summary', label: tx(M.summaryTab) }]}
+        />
+      )}
+      {summaryView && <DeptSummaryView dept={dept} month={month} compare={compare} />}
+      {!summaryView && <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
         {data && (
           <>
             {data.locked && <p className="fh-note" role="status">{tx(P.locked)}</p>}
@@ -319,7 +338,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
             )}
           </>
         )}
-      </QueryBoundary>
+      </QueryBoundary>}
       {adding && data && <PayeeDialog dept={dept} kind="staff" candidates={data.candidates} onClose={() => setAdding(false)} />}
     </section>
   )
