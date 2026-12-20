@@ -10,14 +10,14 @@ import { currentMonth } from '@/features/money-in/format'
 import { parseAmount } from '@/features/money-out/format'
 import { Money } from '@/features/payments/Money'
 import type { ApproveDeptResult, DeptSubmission, PayDept, PayrollEngineAccess, SlipView, TimeKind } from '@/features/payroll-engine/api'
-import { useApproveDept, useDeptSlips, useSetPayee, useSubmitDept, useWithdrawDept } from '@/features/payroll-engine/hooks'
-import { H, P, R, useCopy } from './copy'
-import { RatesDialog } from './RatesDialog'
+import { useApproveDept, useDeptSlips, useReturnDept, useSetPayee, useSubmitDept, useWithdrawDept } from '@/features/payroll-engine/hooks'
+import { H, I, P, useCopy } from './copy'
+import { RateBar } from './RateBar'
+import { ReasonDialog } from '@/shared/components/ReasonDialog'
 import { SUBJECT_LABEL, TEACHER_SUBJECTS, type TeacherSubject } from '@/features/teacher-files/subjects'
 import { TEACHER_TYPES, countBy, firstType, isSent, isTeacherType, subjectOf, typeOf, type SubjectFilter, type TeacherType } from './teacherGroups'
-import { payslipPath } from './paths'
+import { itemsPath, payslipPath } from './paths'
 import { TeacherStats } from './TeacherStats'
-import { TEACHER_PAY_PATH, PAYROLL_SETTINGS_PATH } from '@/features/teacher-followup/paths'
 import './finance-hub.css'
 
 const DEPT_LABEL = { teaching: P.teaching, sales: P.sales, operations: P.operations, supervision: P.supervision, marketing: P.marketing } as const
@@ -26,8 +26,9 @@ const TYPE_LABEL = { hourly: P.typeHourly, part: P.typePart, full: P.typeFull, s
 
 /** Pay settings: for a person not yet in the department (add), or one already in it (edit). A teacher's pay terms live in the teacher file; here only the working time. */
 export function PayeeDialog({
-  dept, kind, person, candidates, current, onClose,
+  dept, kind, person, candidates, current, month, onClose,
 }: {
+  month?: string
   dept: PayDept
   kind: 'teacher' | 'staff'
   person?: { id: string; name: string }
@@ -49,7 +50,7 @@ export function PayeeDialog({
     save.mutate(
       {
         kind, id: who, timeKind: time === 'full' || time === 'part' ? time : null,
-        ...(staff ? { dept, currency, base: amount ?? undefined } : {}),
+        ...(staff ? { dept, currency, base: amount ?? undefined, ...(month ? { month } : {}) } : {}),
       },
       { onSuccess: onClose },
     )
@@ -94,12 +95,14 @@ export function PayeeDialog({
             <label className="field__label" htmlFor={ids.base}>{tx(P.setupBase)}</label>
             <input id={ids.base} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={base} onChange={(e) => setBase(e.target.value)} />
             <span className="field__hint">{amount ? '' : tx(P.setupBad)}</span>
+            {person && <span className="field__hint">{tx(I.baseHint)}</span>}
           </div>
           <div className="field">
             <label className="field__label" htmlFor={ids.cur}>{tx(P.setupCurrency)}</label>
             <SearchableSelect id={ids.cur} className="input" value={currency} onValueChange={setCurrency} clearable={false}>
               <option value="EGP">EGP</option>
               <option value="USD">USD</option>
+              <option value="AED">AED</option>
             </SearchableSelect>
           </div>
         </>
@@ -128,9 +131,11 @@ function SubmissionPanel({ dept, month, access, rows, locked }: { dept: PayDept;
   const submit = useSubmitDept()
   const withdraw = useWithdrawDept()
   const approve = useApproveDept()
+  const giveBack = useReturnDept()
   const [result, setResult] = useState<ApproveDeptResult | null>(null)
+  const [returning, setReturning] = useState<DeptSubmission | null>(null)
   if (rows.length === 0 || dept === 'marketing') return null
-  const busy = submit.isPending || withdraw.isPending || approve.isPending
+  const busy = submit.isPending || withdraw.isPending || approve.isPending || giveBack.isPending
   const error = submit.error ?? withdraw.error ?? approve.error
   return (
     <section className="fh-section" aria-label={tx(P.subTitle)} data-testid="fh-submission">
@@ -140,6 +145,11 @@ function SubmissionPanel({ dept, month, access, rows, locked }: { dept: PayDept;
             <span className="fh-sub__name">{d.name}</span>
             <Badge tone={d.status === 'approved' ? 'info' : d.status === 'submitted' ? 'warn' : 'waiting'} dot>{tx(SUB_LABEL[d.status])}</Badge>
           </div>
+          {d.returnNote && d.status === 'open' && (
+            <p className="fh-note fh-returned" role="status" data-testid="fh-return-note">
+              {tx(I.returnedBanner, { note: d.returnNote.note })} <span className="fh-block fh-hint">{tx(I.returnedHint)}</span>
+            </p>
+          )}
           {d.status === 'open' && d.canSubmit && <p className="fh-hint">{tx(P.submitHint)}</p>}
           {d.status === 'submitted' && !access.isOwner && <p className="fh-note" role="status">{tx(P.submittedNote)}</p>}
           {d.status === 'submitted' && access.isOwner && <p className="fh-note" role="status">{tx(P.submittedOwnerNote, { name: d.submittedByName ?? '—' })}</p>}
@@ -149,10 +159,16 @@ function SubmissionPanel({ dept, month, access, rows, locked }: { dept: PayDept;
                 {submit.isPending ? tx(P.submitting) : tx(P.submitToOwner)}
               </button>
             )}
-            {d.canWithdraw && (
+            {d.canWithdraw && !access.isOwner && (
               <button type="button" className="btn" disabled={busy || locked} onClick={() => { setResult(null); withdraw.mutate({ month, departmentId: d.id }) }}>
-                {withdraw.isPending ? tx(P.withdrawing) : tx(access.isOwner ? P.returnSub : P.withdrawSub)}
+                {withdraw.isPending ? tx(P.withdrawing) : tx(P.withdrawSub)}
               </button>
+            )}
+            {access.isOwner && d.status === 'submitted' && !locked && (
+              <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setReturning(d) }}>{tx(I.returnDept)}</button>
+            )}
+            {d.canManageItems && (
+              <Link className="btn" to={itemsPath(d.id, month, dept)}>{tx(I.open)}</Link>
             )}
             {access.isOwner && d.status === 'submitted' && !locked && (
               <button type="button" className="btn btn--primary" disabled={busy} onClick={() => approve.mutate({ dept, month, departmentId: d.id }, { onSuccess: (r) => setResult(r as ApproveDeptResult) })}>
@@ -169,6 +185,13 @@ function SubmissionPanel({ dept, month, access, rows, locked }: { dept: PayDept;
         </p>
       )}
       <ErrorLine error={error} />
+      {returning && (
+        <ReasonDialog
+          title={tx(I.returnDeptTitle)} label={tx(I.returnLabel)} confirmLabel={tx(I.returnConfirm)} isPending={giveBack.isPending} error={giveBack.error}
+          onClose={() => setReturning(null)}
+          onConfirm={(note) => giveBack.mutate({ dept, month, departmentId: returning.id, note }, { onSuccess: () => setReturning(null) })}
+        />
+      )}
     </section>
   )
 }
@@ -192,7 +215,6 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
   }
   const list = useDeptSlips(dept, month)
   const [adding, setAdding] = useState(false)
-  const [rates, setRates] = useState(false)
   const monthId = useId()
   const data = list.data
   // PD-85: two lists (not sent / sent) for every department; the teachers are further split by type, then filtered by subject.
@@ -234,6 +256,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
                 ? tx(P.countsFull, { draft: data.totals.draftCount, submitted: data.totals.submittedCount ?? 0, approved: data.totals.approvedCount, paid: data.totals.paidCount })
                 : tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
             </p>
+            {dept !== 'teaching' && <RateBar month={month} />}
             <SubmissionPanel dept={dept} month={month} access={access} rows={data.departments ?? []} locked={data.locked} />
             {slips.length > 0 && (
               <FilterChips<'0' | '1'>
@@ -297,18 +320,6 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
           </>
         )}
       </QueryBoundary>
-      {access.isOwner && (
-        <nav className="fh-links" aria-label={tx(R.open)}>
-          <button type="button" className="btn" onClick={() => setRates(true)}>{tx(R.open)}</button>
-        </nav>
-      )}
-      {rates && <RatesDialog onClose={() => setRates(false)} />}
-      {depts.includes('teaching') && (access.isOwner || access.canSubmit === true) && (
-        <nav className="fh-links" aria-label={tx(H.teacherTerms)}>
-          <Link className="btn" to={TEACHER_PAY_PATH}>{tx(H.teacherTerms)}</Link>
-          <Link className="btn" to={PAYROLL_SETTINGS_PATH}>{tx(H.deductionSettings)}</Link>
-        </nav>
-      )}
       {adding && data && <PayeeDialog dept={dept} kind="staff" candidates={data.candidates} onClose={() => setAdding(false)} />}
     </section>
   )

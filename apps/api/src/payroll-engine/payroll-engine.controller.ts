@@ -7,6 +7,7 @@ import { PayrollEngineService } from './payroll-engine.service';
 import { PayrollAwardsService } from './payroll-awards.service';
 import { PayrollAdvancesService } from './payroll-advances.service';
 import { PayrollSlipSendService } from './payroll-slip-send.service';
+import { PayrollItemsService } from './payroll-items.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
 
@@ -22,6 +23,7 @@ export class PayrollEngineController {
     private readonly advances: PayrollAdvancesService,
     private readonly sender: PayrollSlipSendService,
     private readonly awards: PayrollAwardsService,
+    private readonly items: PayrollItemsService,
   ) {}
 
   @Requires('chat.use')
@@ -48,6 +50,47 @@ export class PayrollEngineController {
   @Put('payees')
   setPayee(@ActorId() actorId: string, @Body() body: unknown) {
     return this.engine.setPayee(actorId, obj(body));
+  }
+
+  // PD-87: the department's own items (the manager keeps them), today's rate (only the owner overrides it)
+  @Requires('chat.use')
+  @Get('items')
+  listItems(@ActorId() actorId: string, @Query('departmentId') departmentId: string) {
+    return this.items.list(actorId, departmentId);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('items')
+  addItem(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.items.create(actorId, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Put('items/:id')
+  changeItem(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.items.update(actorId, id, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Delete('items/:id')
+  removeItem(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.items.remove(actorId, id);
+  }
+
+  @Requires('chat.use')
+  @Get('rate')
+  rate(@ActorId() actorId: string, @Query('month') month?: string) {
+    return this.engine.rate(actorId, month);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Put('rate')
+  setRate(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.engine.setRate(actorId, obj(body));
   }
 
   // advances and name requests: declared before the `:dept` and `slips/:kind/:id` routes
@@ -127,6 +170,20 @@ export class PayrollEngineController {
 
   @Requires('chat.use')
   @RequiresLegal()
+  @Put('slips/:kind/:id/counts')
+  setCounts(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.engine.setCounts(actorId, kind, id, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('slips/:kind/:id/return')
+  returnSlip(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.engine.returnSlip(actorId, kind, id, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
   @Post('slips/:kind/:id/approve')
   approve(@ActorId() actorId: string, @Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.engine.approve(actorId, kind, id, obj(body));
@@ -180,6 +237,13 @@ export class PayrollEngineController {
   @Post('departments/:dept/approve')
   approveDepartment(@ActorId() actorId: string, @Param('dept') dept: string, @Body() body: unknown) {
     return this.engine.approveDepartment(actorId, dept, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('departments/:dept/return')
+  returnDepartment(@ActorId() actorId: string, @Param('dept') dept: string, @Body() body: unknown) {
+    return this.engine.returnDepartment(actorId, dept, obj(body));
   }
 
   @Requires('chat.use')

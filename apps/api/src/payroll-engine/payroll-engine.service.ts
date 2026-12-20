@@ -10,10 +10,10 @@ import { closed, forbidden, invalid, parseCurrency, parseMinor, parseMonth, pars
 import { mapLedgerError } from '../finance/finance.service';
 import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.service';
 import {
-  type AdvanceState, type AwardCounts, type AwardKind, type Base, type Conversion, type InputLine, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type Slip, type SlipLine, type TeacherType, type TimeKind,
+  type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
   type SlipStatus, type SubmissionStatus,
-  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, PAY_DEPTS, awardOf, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, deptsFor, inputsOpen, isOwner,
-  parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig,
+  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, inputsOpen, isOwner,
+  parseItemCurrency, parseItemKind, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig,
 } from './payroll-rules';
 
 /** Who a slip is for, as the engine needs it. `rowId` is null for a teacher nobody has configured yet. */
@@ -30,6 +30,15 @@ export interface PayeeCtx {
   timeKind: TimeKind | null;
   currency: string | null;
   baseMinor: number | null;
+}
+
+/** PD-87: where one person's month stands with the owner (see `standingFor`). */
+export interface Standing {
+  submitted: boolean;
+  rate: SlipRateInfo | null;
+  returnNote: ReturnNote | null;
+  personalReturn: boolean;
+  departmentId: string | null;
 }
 
 /** One paid subscription that earns a person a bonus this month (PD-84). */
@@ -60,7 +69,22 @@ export interface SubmissionView {
   people: number;
   canSubmit: boolean;
   canWithdraw: boolean;
+  /** PD-87: the owner or this department's manager keeps its items (not a Teachers member; never the teachers pay tab). */
+  canManageItems: boolean;
+  /** PD-87: the owner's note while the department is returned to its manager. */
+  returnNote: ReturnNote | null;
+  /** PD-87: the rate frozen with the submission. */
+  rateEgpPerUsd: number | null;
 }
+
+/** PD-87: one item of the person's department with this month's count (what the manager types). */
+export interface SlipItem { id: string; name: string; kind: ItemKind; unitMinor: number; currency: string; count: number }
+/** PD-87: the EGP-per-USD rate behind the slip: frozen (the department was submitted, or the slip approved) or today's. */
+export interface SlipRateInfo { egpPerUsd: number; date: string | null; source: string | null; frozen: boolean }
+/** PD-87: who changed what, on a payslip. Amounts appear only to people who may open the slip (the slip route is the gate). */
+export interface SlipActivity { at: Date; byName: string | null; action: string; detail: Record<string, unknown> }
+/** PD-87: the owner returned this person (or their whole department) to the manager, with a note. */
+export interface ReturnNote { note: string; byName: string | null; at: Date; scope: 'department' | 'person' }
 
 export interface SlipView {
   key: string;
@@ -87,6 +111,13 @@ export interface SlipView {
   canUnapprove: boolean;
   canMarkPaid: boolean;
   unapprovals: { byName: string | null; at: Date; reason: string }[];
+  /** PD-87: the department's items with this month's counts (a staff payee's open slip, single-slip reads only). */
+  items: SlipItem[];
+  rate: SlipRateInfo | null;
+  /** PD-87: the owner may return this person to the manager (a submitted, unapproved slip). */
+  canReturn: boolean;
+  returnNote: ReturnNote | null;
+  activity: SlipActivity[];
 }
 
 interface SlipRow {
@@ -220,21 +251,48 @@ export class PayrollEngineService {
 
   // ------------------------------------------------------------------ submission (PD-86)
 
-  /** For each person: has their department been submitted for the month (any state)? A manager's own row is the owner's, never "submitted". */
-  async submittedFor(orgId: string, first: string, payees: PayeeCtx[]): Promise<(p: PayeeCtx) => boolean> {
-    const subs = await this.prisma.$queryRaw<{ department_id: string; kind: string }[]>`
-      select s.department_id::text, d.kind from chat.payroll_submission s join chat.department d on d.id = s.department_id
+  /**
+   * For each person, where their month stands with the owner (PD-86/87): is their department submitted (any state), the rate frozen with that
+   * submission, the open note of a return (the person's own, else the department's), and their department. A manager's own row is the owner's:
+   * never "submitted". A person the owner returned individually is open for the manager again although the department stays submitted.
+   */
+  async standingFor(orgId: string, first: string, payees: PayeeCtx[]): Promise<(p: PayeeCtx) => Standing> {
+    const none: Standing = { submitted: false, rate: null, returnNote: null, personalReturn: false, departmentId: null };
+    const subs = await this.prisma.$queryRaw<{ department_id: string; kind: string; rate: string | null; rate_date: string | null; rate_source: string | null }[]>`
+      select s.department_id::text, d.kind, s.rate_egp_per_usd::text as rate, to_char(s.rate_date, 'YYYY-MM-DD') as rate_date, s.rate_source
+        from chat.payroll_submission s join chat.department d on d.id = s.department_id
        where s.organization_id = ${orgId}::uuid and s.month = ${first}::date`;
-    if (subs.length === 0) return () => false;
+    const returns = await this.prisma.$queryRaw<{ department_id: string; payee_id: string | null; note: string; by_name: string | null; at: Date; kind: string }[]>`
+      select r.department_id::text, r.payee_id::text, r.note, b.name as by_name, r.at, d.kind
+        from chat.payroll_return r join chat.department d on d.id = r.department_id left join chat.staff b on b.id = r.by_staff_id
+       where r.organization_id = ${orgId}::uuid and r.month = ${first}::date and r.resolved_at is null order by r.at desc`;
+    if (subs.length === 0 && returns.length === 0) return () => none;
     const staffIds = payees.flatMap((p) => (p.staffId ? [p.staffId] : []));
     const members = staffIds.length === 0 ? [] : await this.prisma.$queryRaw<{ staff_id: string; department_id: string }[]>`
       select staff_id::text, department_id::text from chat.department_member where staff_id = any(${staffIds}::uuid[])`;
+    const deptKindsOf = (p: PayeeCtx) => (p.kind === 'teacher' ? 'teachers' : DEPT_KIND[p.dept]);
     return (p) => {
-      if (p.isManager) return false;
-      if (p.kind === 'teacher') return subs.some((x) => x.kind === 'teachers');
-      const kind = DEPT_KIND[p.dept];
-      return subs.some((x) => x.kind === kind && members.some((m) => m.staff_id === p.staffId && m.department_id === x.department_id));
+      if (p.isManager) return none;
+      const kind = deptKindsOf(p);
+      const mine = (x: { department_id: string; kind: string }) => x.kind === kind && (p.kind === 'teacher' || members.some((m) => m.staff_id === p.staffId && m.department_id === x.department_id));
+      const sub = subs.find(mine);
+      const own = returns.find((r) => r.payee_id !== null && r.payee_id === p.rowId && mine(r));
+      const dep = returns.find((r) => r.payee_id === null && mine(r));
+      const note = own ?? dep ?? null;
+      const found = sub ?? own ?? dep ?? null;
+      return {
+        submitted: sub !== undefined && own === undefined,
+        rate: sub?.rate ? { egpPerUsd: Number(sub.rate), date: sub.rate_date, source: sub.rate_source, frozen: true } : null,
+        returnNote: note ? { note: note.note, byName: note.by_name, at: note.at, scope: note.payee_id === null ? 'department' : 'person' } : null,
+        personalReturn: own !== undefined,
+        departmentId: found ? found.department_id : null,
+      };
     };
+  }
+
+  async submittedFor(orgId: string, first: string, payees: PayeeCtx[]): Promise<(p: PayeeCtx) => boolean> {
+    const st = await this.standingFor(orgId, first, payees);
+    return (p) => st(p).submitted;
   }
 
   /** A manager does not change a person of a department already submitted to the owner; the owner can. */
@@ -286,16 +344,39 @@ export class PayrollEngineService {
     // PD-86: a manager sets up only the people of a department they manage, set up already or not.
     if ((cur.row_id === null || !isOwner(w.viewer)) && !(await this.tabs.people(w, dept)).some((x) => x.id === id)) throw forbidden('that person is not in this department');
     if (!canInputFor(w.viewer, dept, { staffId: id, role: cur.role, isManager: cur.is_manager })) throw forbidden('a manager\'s own pay, and anyone outside your department, is set up by the owner only');
-    await this.assertOpenForInput(w, { kind: 'staff', id, name: '', dept, staffId: id, role: cur.role, isManager: cur.is_manager, rowId: cur.row_id, timeKind: null, currency: null, baseMinor: null }, parseMonth(this.thisMonth()));
+    // PD-87: a base edit takes effect from the month being edited (this month unless the screen says another) and stays for the months after;
+    // earlier months keep what they had, and the change is recorded with who made it. A locked month, an approved slip or a submitted department refuse it.
+    const effective = parseMonth(body.month ?? this.thisMonth());
+    await this.assertOpenForInput(w, { kind: 'staff', id, name: '', dept, staffId: id, role: cur.role, isManager: cur.is_manager, rowId: cur.row_id, timeKind: null, currency: null, baseMinor: null }, effective);
     const currency = parseCurrency(body.currency ?? cur.currency ?? 'EGP');
     const baseMinor = body.base !== undefined ? parseMinor(body.base, 'base') : cur.base_minor;
     if (baseMinor === null) throw invalid('base (the monthly salary) is required');
+    const changed = cur.row_id !== null && cur.base_minor !== null && (BigInt(cur.base_minor) !== BigInt(baseMinor) || cur.currency !== currency);
+    if (changed) {
+      if (await this.isLocked(w.orgId, effective)) throw closed('that month is locked: it cannot change');
+      const [approved] = await this.prisma.$queryRaw<{ one: number }[]>`select 1 as one from chat.payroll_slip where payee_id = ${cur.row_id}::uuid and month = ${effective}::date`;
+      if (approved) throw closed('this month\'s payslip is approved: un-approve it first');
+    }
     await this.prisma.$transaction(async (tx) => {
       const [row] = await tx.$queryRaw<{ id: string }[]>`
         insert into chat.payroll_payee (staff_id, dept, time_kind, currency, base_minor, updated_by)
         values (${id}::uuid, ${dept}, ${timeKind}, ${currency}, ${baseMinor}, ${w.staffId}::uuid)
         on conflict (staff_id) do update set time_kind = excluded.time_kind, currency = excluded.currency, base_minor = excluded.base_minor, updated_by = excluded.updated_by, updated_at = now()
         returning id::text`;
+      if (changed) {
+        await tx.$executeRaw`
+          insert into chat.payroll_base_change (payee_id, effective_month, base_minor, currency, prior_base_minor, prior_currency, by_staff_id)
+          values (${row.id}::uuid, ${effective}::date, ${baseMinor}, ${currency}, ${cur.base_minor}, ${cur.currency}, ${w.staffId}::uuid)`;
+        // The file's own figure is the one in force now: the change with the latest effective month (a change of an earlier month does not replace a later one).
+        await tx.$executeRaw`
+          update chat.payroll_payee p set base_minor = c.base_minor, currency = c.currency
+            from (select base_minor, currency from chat.payroll_base_change where payee_id = ${row.id}::uuid order by effective_month desc, at desc limit 1) c
+           where p.id = ${row.id}::uuid`;
+        await this.logEvent(tx, w, {
+          payeeRowId: row.id, first: effective, action: 'base_changed',
+          detail: { fromMinor: Number(cur.base_minor), fromCurrency: cur.currency, toMinor: Number(baseMinor), toCurrency: currency },
+        });
+      }
       await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.payee_set', entity: 'payroll_payee', entityId: row.id, after: { kind, dept }, reason: 'payroll settings of a staff member' });
     });
     return { ok: true };
@@ -344,8 +425,8 @@ export class PayrollEngineService {
   async submissionsOf(w: Who, dept: PayDept, first: string, payees: PayeeCtx[], locked: boolean): Promise<SubmissionView[]> {
     const kind = DEPT_KIND[dept];
     if (kind === null) return [];
-    const rows = await this.prisma.$queryRaw<{ id: string; name: string; manager_id: string | null; sub_status: SubmissionStatus | null; submitted_at: Date | null; by_name: string | null }[]>`
-      select d.id::text as id, d.display_name as name, d.manager_id::text, s.status as sub_status, s.submitted_at, b.name as by_name
+    const rows = await this.prisma.$queryRaw<{ id: string; name: string; manager_id: string | null; sub_status: SubmissionStatus | null; submitted_at: Date | null; by_name: string | null; rate: string | null }[]>`
+      select d.id::text as id, d.display_name as name, d.manager_id::text, s.status as sub_status, s.submitted_at, b.name as by_name, s.rate_egp_per_usd::text as rate
         from chat.department d
         left join chat.payroll_submission s on s.department_id = d.id and s.month = ${first}::date
         left join chat.staff b on b.id = s.submitted_by
@@ -356,6 +437,9 @@ export class PayrollEngineService {
     const members = staffIds.length === 0 ? [] : await this.prisma.$queryRaw<{ staff_id: string; department_id: string }[]>`
       select staff_id::text, department_id::text from chat.department_member where staff_id = any(${staffIds}::uuid[])`;
     const managed = w.managed.map((d) => d.id);
+    const notes = await this.prisma.$queryRaw<{ department_id: string; note: string; by_name: string | null; at: Date }[]>`
+      select r.department_id::text, r.note, b.name as by_name, r.at from chat.payroll_return r left join chat.staff b on b.id = r.by_staff_id
+       where r.organization_id = ${w.orgId}::uuid and r.month = ${first}::date and r.payee_id is null and r.resolved_at is null order by r.at desc`;
     return visible.map((d) => {
       const people = kind === 'teachers' ? payees.length : members.filter((m) => m.department_id === d.id).length;
       const status: 'open' | SubmissionStatus = d.sub_status ?? 'open';
@@ -363,6 +447,9 @@ export class PayrollEngineService {
         id: d.id, name: d.name, status, submittedAt: d.submitted_at, submittedByName: d.by_name, people,
         canSubmit: !locked && status === 'open' && people > 0 && canSubmitDepartment(w.viewer, managed, d.id),
         canWithdraw: !locked && status === 'submitted' && (isOwner(w.viewer) || mine.has(d.id)),
+        canManageItems: dept !== 'teaching' && (isOwner(w.viewer) || mine.has(d.id)),
+        returnNote: (() => { const n = notes.find((x) => x.department_id === d.id); return n ? { note: n.note, byName: n.by_name, at: n.at, scope: 'department' as const } : null; })(),
+        rateEgpPerUsd: d.rate === null ? null : Number(d.rate),
       };
     });
   }
@@ -413,7 +500,7 @@ export class PayrollEngineService {
     const w = await this.gate(actorId);
     const payee = await this.payeeOf(w, parsePayeeKind(rawKind), id);
     const month = monthQuery || this.thisMonth();
-    const [view] = await this.viewsFor(w, parseMonth(month), [payee]);
+    const [view] = await this.viewsFor(w, parseMonth(month), [payee], { detail: true });
     return { month, locked: await this.isLocked(w.orgId, parseMonth(month)), slip: view };
   }
 
@@ -426,13 +513,27 @@ export class PayrollEngineService {
     return r ? Number(r.units_per_usd) : null;
   }
 
+  /** PD-87: today's EGP per USD for a month's books (today, or the month's last day once it is over), with its date and where it came from. */
+  async egpRateInfo(orgId: string, first: string): Promise<{ egpPerUsd: number; date: string; source: string } | null> {
+    const day = rateDayFor(first, localDay(new Date(), ACADEMY_ZONE));
+    const [r] = await this.prisma.$queryRaw<{ units_per_usd: string; rate_date: string; source: string }[]>`
+      select units_per_usd::text, to_char(rate_date, 'YYYY-MM-DD') as rate_date, source from chat.fin_rate_on(${orgId}::uuid, 'EGP', ${day}::date)`;
+    return r ? { egpPerUsd: Number(r.units_per_usd), date: r.rate_date, source: r.source } : null;
+  }
+
+  /** Units of each currency per USD for the month; `egp` overrides the EGP rate (the one frozen with a submission). */
+  private async perUsdFor(orgId: string, first: string, live: number | null): Promise<(egp: number | null) => PerUsd> {
+    const [aed, sar] = await Promise.all([this.unitsPerUsd(orgId, 'AED', first), this.unitsPerUsd(orgId, 'SAR', first)]);
+    return (egp) => ({ USD: 1, AED: aed, SAR: sar, EGP: egp ?? live });
+  }
+
   async conversionFor(orgId: string, currency: string, first: string): Promise<Conversion> {
     const [slipPerUsd, egpPerUsd] = await Promise.all([this.unitsPerUsd(orgId, currency, first), currency === 'EGP' ? null : this.unitsPerUsd(orgId, 'EGP', first)]);
     return { slipPerUsd, egpPerUsd: currency === 'EGP' ? slipPerUsd : egpPerUsd };
   }
 
   /** Every payee's slip for the month: the frozen snapshot where one is approved, else computed now. */
-  async viewsFor(w: Who, first: string, payees: PayeeCtx[]): Promise<SlipView[]> {
+  async viewsFor(w: Who, first: string, payees: PayeeCtx[], opts: { detail?: boolean } = {}): Promise<SlipView[]> {
     if (payees.length === 0) return [];
     const month = first.slice(0, 7);
     const rowIds = payees.flatMap((p) => (p.rowId ? [p.rowId] : []));
@@ -452,9 +553,18 @@ export class PayrollEngineService {
     const sent = slipIds.length === 0 ? [] : await this.prisma.$queryRaw<{ slip_id: string; sent_at: Date }[]>`
       select slip_id::text, sent_at from chat.payroll_slip_send where slip_id = any(${slipIds}::uuid[])`;
     const draftPayees = payees.filter((p) => !stored.some((s) => s.payee_id === p.rowId));
-    const drafts = await this.compute(w, first, draftPayees, kpi);
-    const submitted = await this.submittedFor(w.orgId, first, payees);
+    const standing = await this.standingFor(w.orgId, first, payees);
+    const drafts = await this.compute(w, first, draftPayees, kpi, (p) => standing(p).rate?.egpPerUsd ?? null);
+    const submitted = (p: PayeeCtx) => standing(p).submitted;
+    // PD-87: who changed what, on the one slip being opened (never in the lists).
+    const events = !opts.detail || rowIds.length === 0 ? [] : await this.prisma.$queryRaw<{ payee_id: string | null; department_id: string | null; at: Date; by_name: string | null; action: string; detail: Record<string, unknown> }[]>`
+      select e.payee_id::text, e.department_id::text, e.at, s.name as by_name, e.action, e.detail
+        from chat.payroll_event e left join chat.staff s on s.id = e.by_staff_id
+       where e.organization_id = ${w.orgId}::uuid and e.month = ${first}::date
+         and (e.payee_id = any(${rowIds}::uuid[]) or (e.payee_id is null and e.department_id = any(${payees.flatMap((p) => { const d = standing(p).departmentId; return d ? [d] : []; })}::uuid[])))
+       order by e.at, e.id`;
     const stats = teacherIds.length === 0 ? new Map<string, TeacherMonthStats>() : await this.teacherStats(first, teacherIds);
+    const liveRate = draftPayees.some((p) => p.kind === 'staff') ? await this.egpRateInfo(w.orgId, first) : null;
     return payees.map((p) => {
       const s = stored.find((x) => x.payee_id === p.rowId);
       const base = {
@@ -469,6 +579,10 @@ export class PayrollEngineService {
         unapprovals: history.filter((h) => h.payee_id === p.rowId).map((h) => ({ byName: h.by_name, at: h.at, reason: h.reason })),
         canInput: !locked && !s && canInputFor(w.viewer, p.dept, p) && inputsOpen(w.viewer, submitted(p)),
         stats: null as TeacherMonthStats | null,
+        returnNote: s ? null : standing(p).returnNote,
+        canReturn: !locked && !s && isOwner(w.viewer) && standing(p).submitted && !p.isManager,
+        activity: events.filter((e) => (e.payee_id !== null && e.payee_id === p.rowId) || (e.payee_id === null && e.department_id !== null && e.department_id === standing(p).departmentId))
+          .map((e) => ({ at: e.at, byName: e.by_name, action: e.action, detail: e.detail })),
       };
       if (s) {
         return {
@@ -477,7 +591,7 @@ export class PayrollEngineService {
           deductionsMinor: s.lines.filter((l) => l.sign === -1).reduce((n, l) => n + l.amountMinor, 0),
           netMinor: toNum(s.net_minor), blockers: [], warnings: [],
           usd: { rateUnitsPerUsd: Number(s.rate_units_per_usd), netUsdMinor: toNum(s.net_usd_minor) },
-          approvedAt: s.approved_at, paidAt: s.paid_at,
+          approvedAt: s.approved_at, paidAt: s.paid_at, items: [], rate: s.currency === 'EGP' ? { egpPerUsd: Number(s.rate_units_per_usd), date: null, source: null, frozen: true } : null,
           canApprove: false, canUnapprove: !locked && s.status === 'approved' && isOwner(w.viewer), canMarkPaid: !locked && s.status === 'approved' && isOwner(w.viewer),
         };
       }
@@ -485,6 +599,8 @@ export class PayrollEngineService {
       return {
         ...base, status: slipStatus(null, submitted(p)), stats: this.withDiscipline(stats.get(p.id), d.slip.lines), currency: d.currency, lines: d.slip.lines, earningsMinor: d.slip.earningsMinor, deductionsMinor: d.slip.deductionsMinor,
         netMinor: d.slip.netMinor, blockers: d.slip.blockers, warnings: d.slip.warnings, usd: null, approvedAt: null, paidAt: null,
+        items: opts.detail ? d.items : [],
+        rate: p.kind === 'staff' && d.egpPerUsd !== null ? (standing(p).rate ?? { egpPerUsd: d.egpPerUsd, date: liveRate?.date ?? null, source: liveRate?.source ?? null, frozen: false }) : null,
         canApprove: !locked && canApprove(w.viewer, p.staffId) && d.slip.blockers.length === 0,
         canUnapprove: false, canMarkPaid: false,
       };
@@ -531,8 +647,10 @@ export class PayrollEngineService {
   }
 
   /** The draft slips of these payees for the month: a handful of queries for all of them, never one per payee. */
-  private async compute(w: Who, first: string, payees: PayeeCtx[], kpi: { payee_id: string; kpi_hit: boolean }[]): Promise<Map<string, { currency: string; slip: Slip; events: AwardEvent[] }>> {
-    const out = new Map<string, { currency: string; slip: Slip; events: AwardEvent[] }>();
+  private async compute(
+    w: Who, first: string, payees: PayeeCtx[], kpi: { payee_id: string; kpi_hit: boolean }[], frozenEgp: (p: PayeeCtx) => number | null = () => null,
+  ): Promise<Map<string, { currency: string; slip: Slip; events: AwardEvent[]; items: SlipItem[]; egpPerUsd: number | null }>> {
+    const out = new Map<string, { currency: string; slip: Slip; events: AwardEvent[]; items: SlipItem[]; egpPerUsd: number | null }>();
     if (payees.length === 0) return out;
     const month = first.slice(0, 7);
     const rates = await this.rates();
@@ -544,8 +662,24 @@ export class PayrollEngineService {
     // The decided deductions priced by PD-26 (and the rewards priced by PD-18): live rows only, a correction replaces its original.
     const adjustments = teacherIds.length === 0 ? [] : await this.pay.adjustments(teacherIds, first);
     const unpriced = teacherIds.length === 0 ? [] : await this.pay.unpriced(teacherIds, first);
-    const lines = rowIds.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; payee_id: string; kind: 'bonus' | 'deduction'; amount_minor: bigint; reason: string }[]>`
-      select id::text, payee_id::text, kind, amount_minor, reason from chat.payroll_line where payee_id = any(${rowIds}::uuid[]) and month = ${first}::date order by created_at, id`;
+    const lines = rowIds.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; payee_id: string; kind: ItemKind; amount_minor: bigint; reason: string; name: string | null; currency: string | null }[]>`
+      select id::text, payee_id::text, kind, amount_minor, reason, name, currency from chat.payroll_line where payee_id = any(${rowIds}::uuid[]) and month = ${first}::date order by created_at, id`;
+    // PD-87: the departments' items, this month's counts, and the base-salary changes of the staff payees.
+    const staffPayees = payees.filter((p) => p.kind === 'staff');
+    const staffIds = staffPayees.map((p) => p.staffId!);
+    const itemRows = staffIds.length === 0 ? [] : await this.prisma.$queryRaw<{ staff_id: string; id: string; name: string; kind: ItemKind; amount_minor: bigint; currency: string; dkind: string }[]>`
+      select m.staff_id::text, i.id::text, i.name, i.kind, i.amount_minor, i.currency, d.kind as dkind
+        from chat.payroll_item i join chat.department d on d.id = i.department_id join chat.department_member m on m.department_id = i.department_id
+       where m.staff_id = any(${staffIds}::uuid[]) and i.removed_at is null and d.organization_id = ${w.orgId}::uuid order by i.created_at, i.seed_key, i.id`;
+    const staffRowIds = staffPayees.flatMap((p) => (p.rowId ? [p.rowId] : []));
+    const counts = staffRowIds.length === 0 ? [] : await this.prisma.$queryRaw<{ payee_id: string; item_id: string; count: number }[]>`
+      select payee_id::text, item_id::text, count from chat.payroll_item_count where payee_id = any(${staffRowIds}::uuid[]) and month = ${first}::date`;
+    const changes = staffRowIds.length === 0 ? [] : await this.prisma.$queryRaw<(BaseChange & { payee_id: string })[]>`
+      select payee_id::text, to_char(effective_month, 'YYYY-MM-DD') as "effectiveMonth", base_minor::float8 as "baseMinor", currency,
+             prior_base_minor::float8 as "priorBaseMinor", prior_currency as "priorCurrency", at::text as at
+        from chat.payroll_base_change where payee_id = any(${staffRowIds}::uuid[])`;
+    const liveEgp = staffPayees.length === 0 ? null : await this.egpRateInfo(w.orgId, first);
+    const perUsdOf = staffPayees.length === 0 ? null : await this.perUsdFor(w.orgId, first, liveEgp?.egpPerUsd ?? null);
     const advances = rowIds.length === 0 ? [] : await this.advanceStates(rowIds);
     const awardStaff = payees.filter((p) => p.staffId !== null && (p.dept === 'sales' || p.dept === 'operations')).map((p) => p.staffId!);
     const awardEvents = awardStaff.length === 0 ? [] : await this.awardEvents(first, awardStaff);
@@ -566,15 +700,36 @@ export class PayrollEngineService {
     const conv = new Map<string, Conversion>();
     for (const p of payees) {
       const t = p.kind === 'teacher' ? terms.find((x) => x.teacher_id === p.id) : undefined;
-      const currency = p.kind === 'teacher' ? (t?.currency ?? 'EGP') : (p.currency ?? 'EGP');
-      if (!conv.has(currency)) conv.set(currency, await this.conversionFor(w.orgId, currency, first));
-      const base: Base = p.kind === 'teacher'
-        ? (t ? (t.salary_type === 'shift' ? { type: 'fixed', monthlyMinor: toNum(t.monthly) } : { type: 'hourly', hourlyMinor: toNum(t.hourly) }) : null)
-        : (p.baseMinor === null ? null : { type: 'fixed', monthlyMinor: p.baseMinor });
+      // PD-87: every staff salary is paid in EGP (the file's base and every item are converted); a teacher keeps the currency of the pay terms.
+      const currency = p.kind === 'teacher' ? (t?.currency ?? 'EGP') : 'EGP';
+      const perUsd: PerUsd | null = perUsdOf ? perUsdOf(frozenEgp(p)) : null;
+      if (p.kind === 'teacher' && !conv.has(currency)) conv.set(currency, await this.conversionFor(w.orgId, currency, first));
+      const staffConv: Conversion | null = perUsd ? { slipPerUsd: perUsd.EGP ?? null, egpPerUsd: perUsd.EGP ?? null } : null;
+      const extraBlockers: ('no_rate')[] = [];
+      let base: Base;
+      if (p.kind === 'teacher') {
+        base = t ? (t.salary_type === 'shift' ? { type: 'fixed', monthlyMinor: toNum(t.monthly) } : { type: 'hourly', hourlyMinor: toNum(t.hourly) }) : null;
+      } else if (p.baseMinor === null) {
+        base = null;
+      } else {
+        const file = baseForMonth(first, { baseMinor: p.baseMinor, currency: p.currency ?? 'EGP' }, changes.filter((c) => c.payee_id === p.rowId));
+        const egp = convertMinor(file.baseMinor, file.currency, 'EGP', perUsd ?? {});
+        if (egp === null) { extraBlockers.push('no_rate'); base = { type: 'fixed', monthlyMinor: 0 }; }
+        else base = { type: 'fixed', monthlyMinor: egp, ...(file.currency === 'EGP' ? {} : { original: { minor: file.baseMinor, currency: file.currency } }) };
+      }
       const mine = lessonRows.filter((r) => r.teacher_id === p.id);
       const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({ minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial' }));
-      const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
+      const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => p.kind === 'staff' ? [] : lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
         .map((l) => ({ id: l.id, amountMinor: toNum(l.amount_minor), reason: l.reason, source: 'manual' as const }));
+      // PD-87: a staff member's items (count x amount) and the ad-hoc lines of this one person (their own currency; an old line is in the file's currency).
+      const myItems = p.kind === 'staff'
+        ? itemRows.filter((i) => i.staff_id === p.staffId && i.dkind === DEPT_KIND[p.dept]).filter((i, n, all) => all.findIndex((x) => x.id === i.id) === n)
+        : [];
+      const countOf = (itemId: string) => counts.find((c) => c.payee_id === p.rowId && c.item_id === itemId)?.count ?? 0;
+      const itemInputs: ItemLineInput[] = p.kind === 'staff' ? [
+        ...myItems.filter((i) => countOf(i.id) > 0).map((i) => ({ source: 'item' as const, name: i.name, kind: i.kind, count: countOf(i.id), unitMinor: toNum(i.amount_minor), currency: i.currency, refId: i.id })),
+        ...lines.filter((l) => l.payee_id === p.rowId).map((l) => ({ source: 'adhoc' as const, name: l.name ?? l.reason, kind: l.kind, count: 1, unitMinor: toNum(l.amount_minor), currency: l.currency ?? p.currency ?? 'EGP', refId: l.id, reason: l.reason })),
+      ] : [];
       const adj = adjustments.filter((a) => a.teacher_id === p.id);
       const fromFile = (kind: 'bonus' | 'deduction'): InputLine[] => adj.filter((a) => a.kind === kind).map((a) => ({
         id: a.id, amountMinor: toNum(a.amount), reason: a.reason, source: a.decision ? 'discipline' as const : 'file' as const,
@@ -585,14 +740,18 @@ export class PayrollEngineService {
       for (const e of events) awards[e.kind] = (awards[e.kind] ?? 0) + 1;
       const slip = buildSlip({
         month, currency, timeKind: p.timeKind, base, lessons: paid, lessonsWithoutReport: mine.filter((r) => !r.has_report).length,
-        kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: conv.get(currency)!,
+        kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: p.kind === 'staff' ? staffConv! : conv.get(currency)!,
+        items: itemInputs, ...(perUsd ? { perUsd } : {}), extraBlockers,
         bonuses: [...fromFile('bonus'), ...manualOf('bonus')],
         deductions: [...fromFile('deduction'), ...manualOf('deduction')],
         advances: advances.filter((a) => a.payeeRowId === p.rowId),
         unpricedDeductions: unpriced.find((u) => u.teacher_id === p.id)?.n ?? 0,
         awards,
       });
-      out.set(p.id, { currency, slip, events });
+      out.set(p.id, {
+        currency, slip, events, egpPerUsd: perUsd?.EGP ?? null,
+        items: myItems.map((i) => ({ id: i.id, name: i.name, kind: i.kind, unitMinor: toNum(i.amount_minor), currency: i.currency, count: countOf(i.id) })),
+      });
     }
     return out;
   }
@@ -661,6 +820,13 @@ export class PayrollEngineService {
     return mapLedgerError(e);
   }
 
+  /** PD-87: one row of "who changed what" (amounts included: only people who may open the slip read it). */
+  async logEvent(tx: Prisma.TransactionClient, w: Who, e: { payeeRowId: string | null; departmentId?: string | null; first: string; action: string; detail?: Record<string, unknown> }) {
+    await tx.$executeRaw`
+      insert into chat.payroll_event (organization_id, payee_id, department_id, month, action, by_staff_id, detail)
+      values (${w.orgId}::uuid, ${e.payeeRowId}::uuid, ${e.departmentId ?? null}::uuid, ${e.first}::date, ${e.action}, ${w.staffId}::uuid, ${JSON.stringify(e.detail ?? {})}::jsonb)`;
+  }
+
   async setKpi(actorId: string, rawKind: unknown, id: string, body: Record<string, unknown>) {
     const { w, p, first } = await this.inputsFor(actorId, rawKind, id, body.month);
     if (typeof body.kpiHit !== 'boolean') throw invalid('kpiHit must be true or false');
@@ -671,6 +837,7 @@ export class PayrollEngineService {
           insert into chat.payroll_month_input (payee_id, month, kpi_hit, updated_by) values (${row}::uuid, ${first}::date, ${body.kpiHit}, ${w.staffId}::uuid)
           on conflict (payee_id, month) do update set kpi_hit = excluded.kpi_hit, updated_by = excluded.updated_by, updated_at = now()`;
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.kpi_set', entity: 'payroll_payee', entityId: row, after: { month: body.month, kpiHit: body.kpiHit }, reason: 'KPI ticked by supervision' });
+        await this.logEvent(tx, w, { payeeRowId: row, first, action: 'kpi_set', detail: { kpiHit: body.kpiHit } });
       });
     } catch (e) {
       throw this.mapError(e);
@@ -680,16 +847,66 @@ export class PayrollEngineService {
 
   async addLine(actorId: string, rawKind: unknown, id: string, body: Record<string, unknown>) {
     const { w, p, first } = await this.inputsFor(actorId, rawKind, id, body.month);
-    const kind = body.kind;
-    if (kind !== 'bonus' && kind !== 'deduction') throw invalid('kind must be bonus or deduction');
+    const staff = p.kind === 'staff';
+    // PD-87: a staff member's ad-hoc line has a name, a type (bonus / KPI / deduction) and its own currency; a teacher's keeps bonus / deduction in the slip's currency.
+    const kind = staff ? parseItemKind(body.kind) : body.kind;
+    if (kind !== 'bonus' && kind !== 'deduction' && !(staff && kind === 'kpi')) throw invalid('kind must be bonus or deduction');
     const amount = parseMinor(body.amount);
-    const reason = parseText(body.reason, 'reason', 200);
+    const reasonText = body.reason === undefined || body.reason === null || body.reason === '' ? null : parseText(body.reason, 'reason', 200);
+    const name = staff ? parseText(body.name ?? reasonText, 'name', 80) : null;
+    const reason = reasonText ?? name ?? parseText(body.reason, 'reason', 200);
+    const currency = staff ? (body.currency === undefined || body.currency === null || body.currency === '' ? 'EGP' : parseItemCurrency(body.currency)) : null;
     try {
       await this.prisma.$transaction(async (tx) => {
         const row = await this.lockedRow(tx, w, p);
         const [l] = await tx.$queryRaw<{ id: string }[]>`
-          insert into chat.payroll_line (payee_id, month, kind, amount_minor, reason, created_by) values (${row}::uuid, ${first}::date, ${kind}, ${amount}, ${reason}, ${w.staffId}::uuid) returning id::text`;
+          insert into chat.payroll_line (payee_id, month, kind, amount_minor, reason, name, currency, created_by)
+          values (${row}::uuid, ${first}::date, ${kind}, ${amount}, ${reason}, ${name}, ${currency}, ${w.staffId}::uuid) returning id::text`;
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.line_added', entity: 'payroll_line', entityId: l.id, after: { kind, month: body.month }, reason: `payslip ${kind}` });
+        await this.logEvent(tx, w, { payeeRowId: row, first, action: 'line_added', detail: { name: name ?? reason, kind, amountMinor: Number(amount), currency: currency ?? p.currency ?? 'EGP', reason } });
+      });
+    } catch (e) {
+      throw this.mapError(e);
+    }
+    return this.slip(actorId, p.kind, p.id, String(body.month));
+  }
+
+  /**
+   * PD-87: the counts of this month for a staff member: how many times each item of their department applies (0 removes the count).
+   * Only items of THEIR department count; the manager never types an amount here.
+   */
+  async setCounts(actorId: string, rawKind: unknown, id: string, body: Record<string, unknown>) {
+    const { w, p, first } = await this.inputsFor(actorId, rawKind, id, body.month);
+    if (p.kind !== 'staff') throw invalid('items are for staff payslips; a teacher\'s pay has its own rules');
+    if (!Array.isArray(body.counts) || body.counts.length === 0 || body.counts.length > 200) throw invalid('counts must be a list of { itemId, count }');
+    const wanted = new Map<string, number>();
+    for (const c of body.counts as unknown[]) {
+      const o = c && typeof c === 'object' ? (c as Record<string, unknown>) : {};
+      const itemId = parseUuid(o.itemId, 'itemId');
+      const n = o.count;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 100000) throw invalid('count must be a whole number, 0 or more');
+      wanted.set(itemId, n);
+    }
+    const mine = await this.prisma.$queryRaw<{ id: string; name: string }[]>`
+      select i.id::text, i.name from chat.payroll_item i join chat.department d on d.id = i.department_id join chat.department_member m on m.department_id = i.department_id
+       where m.staff_id = ${p.staffId}::uuid and i.removed_at is null and d.organization_id = ${w.orgId}::uuid and d.kind = ${DEPT_KIND[p.dept]}`;
+    for (const itemId of wanted.keys()) if (!mine.some((i) => i.id === itemId)) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such item', 404);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const row = await this.lockedRow(tx, w, p);
+        for (const [itemId, n] of wanted) {
+          const [cur] = await tx.$queryRaw<{ count: number }[]>`select count from chat.payroll_item_count where payee_id = ${row}::uuid and month = ${first}::date and item_id = ${itemId}::uuid`;
+          const before = cur?.count ?? 0;
+          if (before === n) continue;
+          if (n === 0) await tx.$executeRaw`delete from chat.payroll_item_count where payee_id = ${row}::uuid and month = ${first}::date and item_id = ${itemId}::uuid`;
+          else {
+            await tx.$executeRaw`
+              insert into chat.payroll_item_count (payee_id, month, item_id, count, updated_by) values (${row}::uuid, ${first}::date, ${itemId}::uuid, ${n}, ${w.staffId}::uuid)
+              on conflict (payee_id, month, item_id) do update set count = excluded.count, updated_by = excluded.updated_by, updated_at = now()`;
+          }
+          await this.logEvent(tx, w, { payeeRowId: row, first, action: 'count_set', detail: { item: mine.find((i) => i.id === itemId)!.name, from: before, to: n } });
+          await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.count_set', entity: 'payroll_payee', entityId: row, after: { month: first.slice(0, 7), item: mine.find((i) => i.id === itemId)!.name }, reason: 'department item count' });
+        }
       });
     } catch (e) {
       throw this.mapError(e);
@@ -700,8 +917,8 @@ export class PayrollEngineService {
   async removeLine(actorId: string, lineId: string) {
     const w = await this.gate(actorId);
     parseUuid(lineId, 'id');
-    const [l] = await this.prisma.$queryRaw<{ payee_id: string; month: string; teacher_id: string | null; staff_id: string | null; dept: PayDept }[]>`
-      select l.payee_id::text, to_char(l.month, 'YYYY-MM-DD') as month, p.teacher_id::text, p.staff_id::text, p.dept
+    const [l] = await this.prisma.$queryRaw<{ payee_id: string; month: string; teacher_id: string | null; staff_id: string | null; dept: PayDept; name: string | null; reason: string; kind: string; amount_minor: bigint; currency: string | null }[]>`
+      select l.payee_id::text, to_char(l.month, 'YYYY-MM-DD') as month, p.teacher_id::text, p.staff_id::text, p.dept, l.name, l.reason, l.kind, l.amount_minor, l.currency
         from chat.payroll_line l join chat.payroll_payee p on p.id = l.payee_id where l.id = ${lineId}::uuid and l.organization_id = ${w.orgId}::uuid`;
     if (!l) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such line', 404);
     const p = await this.payeeOf(w, l.teacher_id ? 'teacher' : 'staff', (l.teacher_id ?? l.staff_id)!);
@@ -713,6 +930,7 @@ export class PayrollEngineService {
         await this.lockedRow(tx, w, p);
         await tx.$executeRaw`delete from chat.payroll_line where id = ${lineId}::uuid`;
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.line_removed', entity: 'payroll_line', entityId: lineId, after: { month: l.month.slice(0, 7) }, reason: 'payslip line removed before approval' });
+        await this.logEvent(tx, w, { payeeRowId: l.payee_id, first: l.month, action: 'line_removed', detail: { name: l.name ?? l.reason, kind: l.kind, amountMinor: toNum(l.amount_minor), currency: l.currency ?? p.currency ?? 'EGP' } });
       });
     } catch (e) {
       throw this.mapError(e);
@@ -753,10 +971,24 @@ export class PayrollEngineService {
     if (!dep || !canSubmitDepartment(w.viewer, w.managed.map((d) => d.id), id)) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'not found', 404);
     if (await this.isLocked(w.orgId, first)) throw closed('that month is locked: it cannot change');
     if ((await this.paidPeopleCount(w.orgId, dep, first, false)) === 0) throw closed('nothing to submit: nobody is set up in this department yet');
+    // PD-87: the rate of the day is frozen with the submission (every payslip of the department is read at it until the owner returns it).
+    const rate = await this.egpRateInfo(w.orgId, first);
     const [row] = await this.prisma.$transaction(async (tx) => {
       const r = await tx.$queryRaw<{ id: string }[]>`
-        insert into chat.payroll_submission (organization_id, department_id, month, submitted_by) values (${w.orgId}::uuid, ${dep.id}::uuid, ${first}::date, ${w.staffId}::uuid)
+        insert into chat.payroll_submission (organization_id, department_id, month, submitted_by, rate_egp_per_usd, rate_date, rate_source)
+        values (${w.orgId}::uuid, ${dep.id}::uuid, ${first}::date, ${w.staffId}::uuid, ${rate?.egpPerUsd ?? null}, ${rate?.date ?? null}::date, ${rate?.source ?? null})
         on conflict (department_id, month) do nothing returning id::text`;
+      if (r.length > 0) {
+        await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where department_id = ${dep.id}::uuid and month = ${first}::date and resolved_at is null`;
+        await this.logEvent(tx, w, { payeeRowId: null, departmentId: dep.id, first, action: 'submitted', detail: { department: dep.name, rate: rate?.egpPerUsd ?? null } });
+      } else {
+        // Already submitted: the manager pressing it again is the answer to a person the owner returned (the department stays with the owner).
+        const n = await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where department_id = ${dep.id}::uuid and month = ${first}::date and resolved_at is null and payee_id is not null`;
+        if (n > 0) {
+          await this.logEvent(tx, w, { payeeRowId: null, departmentId: dep.id, first, action: 'resubmitted', detail: { department: dep.name, people: n } });
+          return [{ id: 'resubmitted' }];
+        }
+      }
       if (r.length > 0) await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.department_submitted', entity: 'payroll_submission', entityId: r[0]!.id, after: { department: dep.name, month: body.month }, reason: 'department payroll submitted to the owner' });
       return r;
     });
@@ -792,9 +1024,99 @@ export class PayrollEngineService {
     if (!canWithdrawSubmission(w.viewer, managesIt, row.status, anyApproved)) throw closed('the owner already approved this payroll: it cannot be withdrawn');
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`delete from chat.payroll_submission where id = ${row.id}::uuid and status = 'submitted'`;
+      await this.logEvent(tx, w, { payeeRowId: null, departmentId: id, first, action: 'withdrawn', detail: { department: row.name } });
       await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.department_withdrawn', entity: 'payroll_submission', entityId: row.id, after: { department: row.name, month: first.slice(0, 7) }, reason: 'department payroll taken back' });
     });
     return { departmentId: id, month: first.slice(0, 7), status: 'open' as const };
+  }
+
+  /**
+   * PD-87: the owner returns a submitted department to its manager, with a note the manager reads until they submit again. The department
+   * is open for the manager again (its frozen rate is released). Refused once any of its slips is approved (un-approve that one first).
+   */
+  async returnDepartment(actorId: string, rawDept: unknown, body: Record<string, unknown>) {
+    const { w, dept } = await this.onDept(actorId, rawDept);
+    if (!isOwner(w.viewer)) throw forbidden('only the owner returns a department to its manager');
+    const kind = DEPT_KIND[dept];
+    if (kind === null) throw invalid('marketing has no department');
+    const first = parseMonth(body.month);
+    const note = parseText(body.note, 'note', 300);
+    if (await this.isLocked(w.orgId, first)) throw closed('that month is locked: it cannot change');
+    const only = body.departmentId === undefined || body.departmentId === null || body.departmentId === '' ? null : parseUuid(body.departmentId, 'departmentId');
+    const subs = await this.prisma.$queryRaw<{ id: string; department_id: string; name: string; status: SubmissionStatus }[]>`
+      select s.id::text, s.department_id::text, d.display_name as name, s.status from chat.payroll_submission s join chat.department d on d.id = s.department_id
+       where s.organization_id = ${w.orgId}::uuid and s.month = ${first}::date and d.kind = ${kind} and (${only}::uuid is null or s.department_id = ${only}::uuid)`;
+    if (subs.length === 0) throw closed('this department was not submitted for that month');
+    for (const sub of subs) {
+      if (sub.status !== 'submitted' || (await this.anySlipApproved(w.orgId, { id: sub.department_id, kind }, first))) throw closed('this payroll is already approved: take an approval back first');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      for (const sub of subs) {
+        await tx.$executeRaw`delete from chat.payroll_submission where id = ${sub.id}::uuid and status = 'submitted'`;
+        await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where department_id = ${sub.department_id}::uuid and month = ${first}::date and resolved_at is null`;
+        await tx.$executeRaw`
+          insert into chat.payroll_return (organization_id, department_id, payee_id, month, note, by_staff_id)
+          values (${w.orgId}::uuid, ${sub.department_id}::uuid, null, ${first}::date, ${note}, ${w.staffId}::uuid)`;
+        await this.logEvent(tx, w, { payeeRowId: null, departmentId: sub.department_id, first, action: 'returned_department', detail: { department: sub.name, note } });
+        await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.department_returned', entity: 'payroll_submission', entityId: sub.id, after: { department: sub.name, month: first.slice(0, 7) }, reason: 'department payroll returned to its manager' });
+      }
+    });
+    return { month: first.slice(0, 7), dept, departments: subs.map((x) => ({ id: x.department_id, name: x.name, status: 'open' as const })) };
+  }
+
+  /** PD-87: the owner returns ONE person to the manager (their department stays with the owner), with a note; the manager fixes it and submits again. */
+  async returnSlip(actorId: string, rawKind: unknown, id: string, body: Record<string, unknown>) {
+    const w = await this.gate(actorId);
+    const p = await this.payeeOf(w, parsePayeeKind(rawKind), id);
+    if (!isOwner(w.viewer)) throw forbidden('only the owner returns a payslip to its manager');
+    if (p.isManager) throw forbidden('a manager\'s own pay is the owner\'s: there is nobody to return it to');
+    const first = parseMonth(body.month);
+    const note = parseText(body.note, 'note', 300);
+    if (await this.isLocked(w.orgId, first)) throw closed('that month is locked: it cannot change');
+    const st = (await this.standingFor(w.orgId, first, [p]))(p);
+    if (!st.submitted || !st.departmentId) throw closed('this department was not submitted: there is nothing to return');
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const row = await this.lockedRow(tx, w, p);
+        const [slip] = await tx.$queryRaw<{ one: number }[]>`select 1 as one from chat.payroll_slip where payee_id = ${row}::uuid and month = ${first}::date`;
+        if (slip) throw closed('this payslip is approved: take the approval back first');
+        await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where payee_id = ${row}::uuid and month = ${first}::date and resolved_at is null`;
+        await tx.$executeRaw`
+          insert into chat.payroll_return (organization_id, department_id, payee_id, month, note, by_staff_id)
+          values (${w.orgId}::uuid, ${st.departmentId}::uuid, ${row}::uuid, ${first}::date, ${note}, ${w.staffId}::uuid)`;
+        await this.logEvent(tx, w, { payeeRowId: row, departmentId: st.departmentId, first, action: 'returned', detail: { note } });
+        await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_returned', entity: 'payroll_payee', entityId: row, after: { month: first.slice(0, 7), payee: p.name }, reason: 'payslip returned to its manager' });
+      });
+    } catch (e) {
+      throw this.mapError(e);
+    }
+    return this.slip(actorId, p.kind, p.id, first.slice(0, 7));
+  }
+
+  /** PD-87: today's EGP per USD (automatic: the daily job in chat.fin_fx_rate; the owner's override wins for its day) and whether this viewer may override it. */
+  async rate(actorId: string, monthQuery: string | undefined) {
+    const w = await this.gate(actorId);
+    const first = parseMonth(monthQuery || this.thisMonth());
+    return { month: first.slice(0, 7), rate: await this.egpRateInfo(w.orgId, first), canOverride: isOwner(w.viewer) };
+  }
+
+  /** PD-87: only the owner overrides the rate; it is the rate of today's books (a manual row wins for its day) and is audited. */
+  async setRate(actorId: string, body: Record<string, unknown>) {
+    const w = await this.gate(actorId);
+    if (!isOwner(w.viewer)) throw forbidden('only the owner overrides the exchange rate');
+    const rate = typeof body.rate === 'number' ? body.rate : typeof body.rate === 'string' && /^\d{1,6}(\.\d{1,6})?$/.test(body.rate) ? Number(body.rate) : NaN;
+    if (!(rate >= 1 && rate <= 1000)) throw invalid('the rate must be EGP per 1 USD, between 1 and 1000');
+    const note = body.note === undefined || body.note === null || body.note === '' ? null : parseText(body.note, 'note', 200);
+    // The rate the month's payslips read: today's for the current month, the month's last day for a finished one.
+    const first = parseMonth(body.month ?? this.thisMonth());
+    const day = rateDayFor(first, localDay(new Date(), ACADEMY_ZONE));
+    await this.prisma.$transaction(async (tx) => {
+      const [r] = await tx.$queryRaw<{ id: string }[]>`
+        insert into chat.fin_fx_rate (organization_id, currency, rate_date, units_per_usd, source, note, created_by)
+        values (${w.orgId}::uuid, 'EGP', ${day}::date, ${rate}, 'manual', ${note}, ${w.staffId}::uuid) returning id::text`;
+      await this.audit.audit(tx, { actorId: w.staffId, action: 'finance.rate_overridden', entity: 'fin_fx_rate', entityId: r.id, after: { currency: 'EGP', date: day }, reason: note ?? 'payroll rate override' });
+    });
+    return this.rate(actorId, first.slice(0, 7));
   }
 
   /**
@@ -824,7 +1146,9 @@ export class PayrollEngineService {
     const eligible = payees.filter((p) => p.kind === 'teacher' || (!p.isManager && members.some((m) => m.staff_id === p.staffId)));
     const approved: string[] = [];
     const skipped: { key: string; name: string; reason: string }[] = [];
+    const standing = await this.standingFor(w.orgId, first, eligible);
     for (const p of eligible) {
+      if (standing(p).personalReturn) { skipped.push({ key: `${p.kind}:${p.id}`, name: p.name, reason: 'returned to the manager' }); continue; }
       const { slip } = await this.slip(actorId, p.kind, p.id, first.slice(0, 7));
       if (slip.status === 'approved' || slip.status === 'paid') continue;
       try {
@@ -865,9 +1189,11 @@ export class PayrollEngineService {
         if (exists) throw closed('that payslip is already approved');
         // Computed while this payee's row is locked: nobody can change an input between the numbers and the snapshot.
         const kpi = await tx.$queryRaw<{ payee_id: string; kpi_hit: boolean }[]>`select payee_id::text, kpi_hit from chat.payroll_month_input where payee_id = ${row}::uuid and month = ${first}::date`;
-        const d = (await this.compute(w, first, [p], kpi)).get(p.id)!;
+        const frozen = (await this.standingFor(w.orgId, first, [p]))(p).rate?.egpPerUsd ?? null;
+        const d = (await this.compute(w, first, [p], kpi, () => frozen)).get(p.id)!;
         if (d.slip.blockers.length > 0) throw closed(`the payslip cannot be approved yet: ${d.slip.blockers.join(', ')}`);
-        const rate = await this.unitsPerUsd(w.orgId, d.currency, first);
+        // PD-87: a staff slip (EGP) is approved at the rate frozen with its department's submission; otherwise at the rate of the day.
+        const rate = p.kind === 'staff' && d.currency === 'EGP' && frozen !== null ? frozen : await this.unitsPerUsd(w.orgId, d.currency, first);
         if (rate === null) throw new CommError(CommErrorCode.FINANCE_NO_RATE, `no ${d.currency} rate is known for this month`, 409);
         const netUsd = toUsdMinor(BigInt(d.slip.netMinor), rate);
         const [s] = await tx.$queryRaw<{ id: string }[]>`
@@ -884,6 +1210,8 @@ export class PayrollEngineService {
           }
         }
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_approved', entity: 'payroll_slip', entityId: s.id, after: { dept: p.dept, month: body.month, payee: p.name }, reason: 'payslip approved' });
+        await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where payee_id = ${row}::uuid and month = ${first}::date and resolved_at is null`;
+        await this.logEvent(tx, w, { payeeRowId: row, first, action: 'approved', detail: { netMinor: d.slip.netMinor, rate } });
       });
     } catch (e) {
       throw this.mapError(e);
@@ -905,6 +1233,7 @@ export class PayrollEngineService {
         if (s.status === 'paid') throw closed('that payslip is already paid');
         await tx.$executeRaw`update chat.payroll_slip set status = 'paid', paid_by = ${w.staffId}::uuid, paid_at = now() where id = ${s.id}::uuid`;
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_paid', entity: 'payroll_slip', entityId: s.id, after: { dept: p.dept, month: body.month, payee: p.name }, reason: 'payslip paid' });
+        await this.logEvent(tx, w, { payeeRowId: rowId, first, action: 'paid' });
       });
     } catch (e) {
       throw this.mapError(e);
@@ -939,6 +1268,7 @@ export class PayrollEngineService {
                                     where d.organization_id = ${w.orgId}::uuid and d.kind = ${DEPT_KIND[p.dept]}
                                       and (${p.staffId === null}::boolean or exists (select 1 from chat.department_member m where m.department_id = d.id and m.staff_id = ${p.staffId}::uuid)))`;
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_unapproved', entity: 'payroll_slip', entityId: s.id, after: { dept: p.dept, month: body.month, payee: p.name }, reason });
+        await this.logEvent(tx, w, { payeeRowId: rowId, first, action: 'unapproved', detail: { reason } });
       });
     } catch (e) {
       throw this.mapError(e);
