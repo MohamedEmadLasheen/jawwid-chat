@@ -1,12 +1,12 @@
 /**
- * PD-73 amendment · "Delete account completely" keeps every record about a teacher or a lesson.
+ * PD-73 amendment · "Delete account completely" keeps the records about a teacher (not the lessons: owner, 2026-12-20).
  *
- *   1. a family with a complaint, praise, a lesson report and a violation: the family's data goes, all of those
- *      still show on the teacher; the teacher's lesson figures do not change; the shells carry no personal data
+ *   1. a family with a complaint, praise, a lesson report and a violation: the family's data goes with ALL its lessons and
+ *      their report (and a violation of one of them); the complaint and praise still show on the teacher; the shells carry no personal data
  *   2. the preview says how many teacher records will stay, and changes nothing
  *   3. a staff member who wrote an entry about a teacher: the entry stays, its author is a deleted account
  *   4. the self-service "delete my account" (chat.erase_account) leaves the same records in place
- *   5. a future, still-open lesson is the family's booking: it goes
+ *   5. every lesson, taught or still open, goes with the family
  *
  * Synthetic people only (G-20).
  */
@@ -167,7 +167,7 @@ async function teacherView(teacherId: string, ids: { held: string; absent: strin
 }
 
 describe('PD-73 amendment: a purge keeps what belongs to the teacher', () => {
-  it('a family: its data goes; the complaint, praise, report, violation and lessons stay on the teacher, figures unchanged', async () => {
+  it('a family: its data and ALL its lessons (with their reports) go; the complaint and praise stay on the teacher', async () => {
     const f = await newFamily('keep');
     const { teacherId, ids } = await teacherRecords(f);
     const before = await teacherView(teacherId, ids);
@@ -179,15 +179,25 @@ describe('PD-73 amendment: a purge keeps what belongs to the teacher', () => {
     const p = await preview(f.account.id);
     expect(p.blockers).toEqual([]);
     const kept = (p.tables as unknown as { _kept: Record<string, number> })._kept;
-    expect(kept).toMatchObject({ lesson: 2, lesson_report: 1, teacher_violation: 1, teacher_supervision_entry: 2, parent_feedback: 1 });
+    expect(kept).toMatchObject({ teacher_supervision_entry: 2, parent_feedback: 1 });
+    expect(kept).not.toHaveProperty('teacher_violation'); // a violation of a lesson goes with that lesson
+    // Owner, 2026-12-20: lessons are the family's data and go with it.
+    expect(kept).not.toHaveProperty('lesson');
+    expect(kept).not.toHaveProperty('lesson_report');
     expect(await count(`select count(*) n from chat.account where id = '${f.account.id}'`)).toBe(1);
     expect(await count(`select count(*) n from chat.lesson where id = '${ids.future}'`)).toBe(1);
 
     const out = await purge(f.account.id);
     expect(out.deleted).toBe(true);
 
-    // The teacher's side is exactly as it was.
-    expect(await teacherView(teacherId, ids)).toEqual(before);
+    // The teacher's records are as they were; the lessons and their report are gone (the violation's lesson is released).
+    const after = await teacherView(teacherId, ids);
+    expect(after.entries).toEqual(before.entries);
+    expect(after.feedback).toEqual(before.feedback);
+    expect(after.violations).toEqual([]);
+    expect(after.lessons).toEqual([]);
+    expect(after.reports).toEqual([]);
+    expect(await count(`select count(*) n from chat.lesson where id in ('${ids.held}', '${ids.absent}')`)).toBe(0);
     // The family's side is gone.
     expect(await count(`select count(*) n from chat.account where id = '${f.account.id}'`)).toBe(0);
     expect(await count(`select count(*) n from chat.account_credential where account_id = '${f.account.id}'`)).toBe(0);
@@ -202,12 +212,11 @@ describe('PD-73 amendment: a purge keeps what belongs to the teacher', () => {
          from chat.learner l join chat.family f on f.id = l.family_id join chat.contact c on c.family_id = f.id where l.id = '${f.learner.id}'`);
     expect(shell).toEqual([expect.objectContaining({ l: DELETED, f: DELETED, c: DELETED, acc: null, lt: null })]);
     expect(shell[0]!.pf).not.toBeNull();
-    // The learner of a lesson that stays is still the lesson's learner, so every screen that joins it still shows the lesson.
-    expect(await count(`select count(*) n from chat.lesson where id = '${ids.held}' and learner_id = '${f.learner.id}'`)).toBe(1);
     // The audit line says what stayed.
     const audit = await g.prisma.$queryRaw<Array<{ after: { kept: Record<string, number> } }>>`
       select after from chat.audit_log where action = 'account.purged' and entity_id = ${f.account.id}::uuid`;
-    expect(audit[0]!.after.kept).toMatchObject({ lesson: 2, parent_feedback: 1 });
+    expect(audit[0]!.after.kept).toMatchObject({ parent_feedback: 1 });
+    expect(audit[0]!.after.kept).not.toHaveProperty('lesson');
     // The e-mail is free again.
     expect((await g.prisma.account.create({ data: { organizationId: orgId, subject: `parent.keep@${DOMAIN}`, kind: 'teacher', status: 'active', isActive: true } })).id).toBeTruthy();
   });

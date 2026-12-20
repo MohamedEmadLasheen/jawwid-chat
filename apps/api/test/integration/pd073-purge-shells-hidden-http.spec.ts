@@ -103,7 +103,7 @@ afterAll(async () => {
 });
 
 describe('PD-73 amendment: shells are not listed', () => {
-  it('a purged family with a kept lesson report is in no list of children, families or parents', async () => {
+  it('a purged family kept only for a record about a teacher is in no list of children, families or parents', async () => {
     const tag = randomUUID().slice(0, 6);
     const teacherId = m.teachers[0]!.id;
     const subject = `parent.${tag}@${DOMAIN}`;
@@ -114,16 +114,13 @@ describe('PD-73 amendment: shells are not listed', () => {
     });
     await g.prisma.family.update({ where: { id: family.id }, data: { primaryContactId: contact.id } });
     const learner = await g.prisma.learner.create({ data: { organizationId: orgId, familyId: family.id, name: `ShellChild ${tag}` } });
-    const lesson = randomUUID();
-    const start = new Date(Date.now() - 20 * 86_400_000);
+    // What keeps a shell now (owner, 2026-12-20: lessons no longer do): a record about a teacher, here a parent's complaint (its family, parent and child are required, so they stay as shells).
     await g.prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
-      await tx.$executeRawUnsafe(`update chat.learner set teacher_id = '${teacherId}' where id = '${learner.id}'`);
       await tx.$executeRawUnsafe(
-        `insert into chat.lesson (id, organization_id, learner_id, teacher_id, kind, starts_at, ends_at, outcome, outcome_by_kind, outcome_by, outcome_at, created_by_kind)
-         values ('${lesson}', '${orgId}', '${learner.id}', '${teacherId}', 'regular', '${start.toISOString()}'::timestamptz, '${new Date(start.getTime() + 1_800_000).toISOString()}'::timestamptz, 'held', 'teacher', '${teacherId}', now(), 'system')`);
-      await tx.$executeRawUnsafe(
-        `insert into chat.lesson_report (lesson_id, organization_id, teacher_id, covered, entered_by_kind, entered_by) values ('${lesson}', '${orgId}', '${teacherId}', 'a topic', 'teacher', '${teacherId}')`);
+        `insert into chat.parent_feedback (id, organization_id, family_id, contact_id, learner_id, teacher_id, category, body)
+         values ('${randomUUID()}', '${orgId}', '${family.id}', '${contact.id}', '${learner.id}', '${teacherId}', 'complaint', 'Parent complaint')`,
+      );
     });
 
     const lists = [
