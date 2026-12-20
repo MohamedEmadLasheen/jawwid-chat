@@ -288,6 +288,7 @@ class HttpLessonRepository implements LessonRepository {
       movedFromStartsAt: AppClock.parse(raw['movedFromStartsAt']),
       // PD-30: staff and the family read why a lesson is suspended ("payment").
       suspendedFor: raw['suspendedFor'] is String ? raw['suspendedFor'] as String : null,
+      packageStopped: raw['packageStopped'] == true,
       acts: [
         for (final a in (raw['acts'] as List?) ?? const []) ?LessonTicketKind.parse(a as String?),
       ],

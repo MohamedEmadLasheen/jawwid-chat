@@ -157,6 +157,56 @@ export class SubscriptionLedger {
     return this.present(actor, learner);
   }
 
+  /**
+   * Exceptional lessons (owner, 2026-12-20): { lessons, reason } reopens the child's group for that many more lessons, paid or
+   * not. After the report of the last one the group locks again by itself. Granted by the child's primary supervisor, her
+   * standing backup, the department manager and the super admin -- decided by chat.can_grant_extra_lessons, which the
+   * database checks again in chat.grant_extra_lessons.
+   */
+  async grantExtraLessons(actorId: string, learnerId: string, body: Record<string, unknown>) {
+    const actor = await this.conversations.requireActor(actorId);
+    if (actor.kind !== 'staff' || !actor.isActive || !actor.organizationId) {
+      throw new CommError(CommErrorCode.SUBSCRIPTION_DENIED, 'exceptional lessons are granted by staff only', 403);
+    }
+    if (!isUuid(learnerId)) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'child not found');
+    const learner = await this.prisma.learner.findUnique({
+      where: { id: learnerId.toLowerCase() },
+      select: { id: true, organizationId: true, name: true },
+    });
+    if (!learner || learner.organizationId !== actor.organizationId) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'child not found');
+    if (!(await this.locks.canGrantExtraLessons(actor.actorId, learner.id))) {
+      throw new CommError(
+        CommErrorCode.SUBSCRIPTION_DENIED,
+        'exceptional lessons are granted by the child\'s supervisor, her backup, the department manager or the super admin',
+        403,
+      );
+    }
+    const lessons = body.lessons;
+    if (typeof lessons !== 'number' || !Number.isInteger(lessons) || lessons < 1 || lessons > 100) throw invalid('lessons: a whole number from 1 to 100');
+    const reason = requireText('reason', body.reason, 500);
+    const left = await this.prisma.$transaction(async (tx) => {
+      await this.conversations.assertActorLive(tx, actor);
+      let rows: Array<{ left: number }>;
+      try {
+        rows = await tx.$queryRaw<Array<{ left: number }>>`
+          SELECT chat.grant_extra_lessons(${learner.id}::uuid, ${actor.actorId}::uuid, ${lessons}::int, ${reason}) AS "left"`;
+      } catch (e) {
+        if (String((e as Error).message).includes('no standing package')) throw invalid('this child has no standing package');
+        throw e;
+      }
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'package.extra_lessons_granted',
+        entity: 'learner',
+        entityId: learner.id,
+        after: { lessons, lessonsLeft: rows[0]?.left ?? lessons },
+        reason,
+      });
+      return rows[0]?.left ?? lessons;
+    });
+    return { learnerId: learner.id, lessons, lessonsLeft: left };
+  }
+
   /** { reason } -- the three roles only; final. */
   async revokeException(actorId: string, exceptionId: string, body: Record<string, unknown>) {
     const { actor, access } = await this.requireGrantor(actorId);
@@ -225,6 +275,11 @@ export class SubscriptionLedger {
       this.canGrant(actor),
     ]);
     const today = await academyToday(this.prisma);
+    const packageLock = {
+      locked: await this.locks.packageClosedFor(learner.id),
+      extraLessonsLeft: await this.locks.extrasLeft(learner.id),
+      canGrantExtraLessons: await this.locks.canGrantExtraLessons(actor.actorId, learner.id),
+    };
     const names = await this.staffNames(actor.organizationId as string, [
       ...ledger.flatMap((r) => [r.createdBy, r.voidedBy]),
       ...exceptions.flatMap((e) => [e.grantedBy, e.revokedBy]),
@@ -236,6 +291,7 @@ export class SubscriptionLedger {
       // A subscription with no payment is free lessons: the same three roles.
       canAddSubscription: grant,
       canGrantException: grant,
+      packageLock,
       standing,
       subscriptions: ledger.map((r) => ({
         id: r.id,

@@ -2,7 +2,7 @@
 -- KPI / deduction, an amount per unit, a currency). The manager enters only a COUNT per item for each person and month; the system
 -- multiplies and converts to EGP. Also: ad-hoc lines in their own currency, the rate frozen with a department's submission, the owner's
 -- return-to-manager notes, the history of base-salary changes and the "who changed what" events of a payslip.
--- Forward-only; rollback: db/rollback/20261224110000_chat_payroll_dept_items.down.sql. Server-only tables (as PD-82): row-level security on,
+-- Forward-only; rollback: db/rollback/20261224210000_chat_payroll_dept_items.down.sql. Server-only tables (as PD-82): row-level security on,
 -- nothing granted to the request roles. Works on existing data: it only adds; existing slips, lines and submissions read as before.
 
 -- ---------------------------------------------------------------------------

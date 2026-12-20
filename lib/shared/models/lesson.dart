@@ -263,6 +263,7 @@ class ScheduledLesson {
     this.learnerId = '',
     this.acts = const [],
     this.suspendedFor,
+    this.packageStopped = false,
     this.teacherName,
     this.movedFrom,
     this.movedTo,
@@ -286,6 +287,10 @@ class ScheduledLesson {
   /// PD-30: why a `suspended` lesson is: `payment` when the system held it while the
   /// child's group is locked. Null otherwise.
   final String? suspendedFor;
+
+  /// Group package lock: the child's package ended, so this lesson to come is STOPPED until renewal (the teacher must not wait
+  /// for a student who will not come). False from an older server.
+  final bool packageStopped;
 
   /// What the server says the reader may open on this lesson now (`acts`). Advisory:
   /// each is decided again on submit.

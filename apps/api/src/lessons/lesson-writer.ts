@@ -80,6 +80,14 @@ export class LessonWriter {
    * Bookkeeping no reader sees (reminders were scheduled): the revision does
    * not move, so there is nothing to announce and the safety net records nothing.
    */
+  /** Group package lock: a reopened group's coming lessons get their reminders made again (bookkeeping, no announcement). */
+  static async clearRemindersScheduled(db: Pick<Tx, 'lesson'>, learnerId: string): Promise<void> {
+    await db.lesson.updateMany({
+      where: { learnerId, kind: { in: ['regular', 'makeup'] }, outcome: null, startsAt: { gt: new Date() }, remindersScheduledAt: { not: null } },
+      data: { remindersScheduledAt: null },
+    });
+  }
+
   static async markRemindersScheduled(db: Pick<Tx, 'lesson'>, id: string): Promise<void> {
     await db.lesson.update({ where: { id }, data: { remindersScheduledAt: new Date() } });
   }

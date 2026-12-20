@@ -30,6 +30,16 @@ const NOW = new Date('2026-10-26T10:00:00Z');
 class FakeLock implements SubscriptionLockReader {
   asked: string[] = [];
   constructor(public enforced: boolean, private readonly locked: LockedChild[]) {}
+  readonly packageEnforced = false;
+  async extrasLeft() {
+    return 0;
+  }
+  async extraChildren() {
+    return [];
+  }
+  async canGrantExtraLessons() {
+    return false;
+  }
   async lockedChildren(conversationId: string) {
     this.asked.push(conversationId);
     return this.locked;

@@ -417,7 +417,11 @@ class _LessonRow extends ConsumerWidget {
 }
 
 /// A lesson's status on the Schedule, and whether it asks the teacher for something.
-(String, bool) scheduleStatus(L10n l10n, ScheduledLesson l) => switch (l.outcome) {
+(String, bool) scheduleStatus(L10n l10n, ScheduledLesson l) => l.packageStopped && l.outcome == null
+    ? (l10n.lessonStoppedUntilRenewal, true)
+    : _scheduleStatusOf(l10n, l);
+
+(String, bool) _scheduleStatusOf(L10n l10n, ScheduledLesson l) => switch (l.outcome) {
   'held' => (l10n.outcomeHeld, false),
   'student_apology' => (l10n.outcomeStudentApology, false),
   'teacher_apology' => (l10n.outcomeTeacherApology, false),

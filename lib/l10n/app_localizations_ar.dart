@@ -6077,4 +6077,7 @@ class L10nAr extends L10n {
 
   @override
   String get myBirthDateSaveFailed => 'تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى.';
+
+  @override
+  String get lessonStoppedUntilRenewal => 'متوقف لحين التجديد';
 }

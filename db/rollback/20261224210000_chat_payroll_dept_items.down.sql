@@ -1,4 +1,4 @@
--- Rollback of 20261224110000_chat_payroll_dept_items (PD-87). Run it only after the API of this change is rolled back.
+-- Rollback of 20261224210000_chat_payroll_dept_items (PD-87). Run it only after the API of this change is rolled back.
 -- It deletes the departments' items and counts, the returns and notes, the base-change history and the payslip events, and the ad-hoc
 -- lines that carry a name, a currency or the KPI type (their amounts are in their own currency, which the old shape cannot read).
 -- Approved and paid payslips are frozen snapshots and are not touched.

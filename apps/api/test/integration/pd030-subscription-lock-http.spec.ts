@@ -213,6 +213,10 @@ async function book(childId: string, inDays: number) {
   });
 }
 
+afterEach(() => {
+  delete process.env.PACKAGE_LOCK_ENFORCED;
+});
+
 beforeAll(async () => {
   process.env.SUBSCRIPTION_LOCK_ENFORCED = 'true';
   await g.prisma.$connect();
@@ -399,18 +403,18 @@ describe('PD-30 over HTTP', () => {
     // The chat stays open for the teacher and staff (owner, 2026-11-06). PD-63 stage 4 (owner, 2026-12-10): a package with no
     // lessons left is the one exception -- the PARENT reads the group but cannot post (package-close-pd063.spec.ts).
     expect((await send(parent.subject, groupId)).code).toBe(CommErrorCode.PACKAGE_CLOSED);
+    // Group package lock (2026-12-20): the teacher cannot post in a finished package's group either.
     const teacherSent = await send(teacher.subject, groupId);
-    expect(teacherSent.status).toBe(201);
+    expect(teacherSent.code).toBe(CommErrorCode.PACKAGE_CLOSED);
     const staffSent = await send(supervisor.subject, groupId);
     expect(staffSent.status).toBe(201);
     expect((await http(parent.subject, 'POST', `/conversations/${groupId}/messages/${staffSent.json.id}/reactions`, { emoji: '👍' })).status)
       .toBe(201);
     expect((await http(teacher.subject, 'POST', `/conversations/${groupId}/messages/${staffSent.json.id}/reactions`, { emoji: '👍' })).status)
       .toBe(201);
-    expect((await http(teacher.subject, 'DELETE', `/conversations/${groupId}/messages/${teacherSent.json.id}`)).status).toBeLessThan(300);
     // A closed group is read-only for the parent, calls included (canCall asks canSend); the teacher still calls.
     expect((await http(parent.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: false, code: CommErrorCode.PACKAGE_CLOSED });
-    expect((await http(teacher.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: true });
+    expect((await http(teacher.subject, 'GET', `/conversations/${groupId}/call-capability`)).json).toMatchObject({ canCall: false, code: CommErrorCode.PACKAGE_CLOSED });
     expect((await send(parent.subject, directId)).status).toBe(201);
 
     // The conversation still names the locked child (the reason for the parent
@@ -918,6 +922,8 @@ describe('PD-30 over HTTP', () => {
   it('switching enforcement on: go-live recorded once, every child already in grace or locked is told, holds start on the next pass', async () => {
     const { child, teacher, groupId, directId } = family();
     process.env.SUBSCRIPTION_LOCK_ENFORCED = 'false';
+    // This test is about the PAYMENT lock's switch-on; the group package lock (on by default) has its own spec.
+    process.env.PACKAGE_LOCK_ENFORCED = 'false';
     let futureId = '';
     try {
       await g.prisma.$executeRawUnsafe(`delete from chat.config where key in ('subscription.enforced_since', 'subscription.announced_at', 'subscription.overdue_from')`);

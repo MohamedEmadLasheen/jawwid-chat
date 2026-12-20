@@ -1161,6 +1161,12 @@ export class RealtimeGateway
             }
           }
         }
+        // Group package lock: a parent of an ended package gets nothing from the group (no history, no live messages).
+        for (const actor of actors) {
+          if (actor && actor.kind === ActorKind.CONTACT && !hiddenFor.has(actor.actorId) && (await this.authz.historyHiddenFrom(actor, conv.id))) {
+            hiddenFor.add(actor.actorId);
+          }
+        }
         const allowed = sockets.map((socket, i) => {
           const actor = actors[i];
           return (

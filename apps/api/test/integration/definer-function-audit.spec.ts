@@ -51,6 +51,11 @@ const REQUEST_ROLE_ALLOWLIST: Record<string, string> = {
   learner_lesson_lock: "PD-30: is this child's lesson-taking locked for payment, scoped to the caller",
   // 20261210150000 (PD-63 stage 4) -- scoped to the caller exactly as learner_lesson_lock is:
   learner_package_closed: "PD-63: has this child's package no lessons left, scoped to the caller",
+  // 20261224200000 (group package lock) -- called by the API (chat_app), the trust boundary; the grant checks the grantor itself:
+  can_grant_extra_lessons: 'group lock: may this staff member grant exceptional lessons for this child (supervisor, backup, manager, super admin)',
+  grant_extra_lessons: 'group lock: grants exceptional lessons; refuses a grantor who fails can_grant_extra_lessons (errcode 42501)',
+  package_extras_left: 'group lock: exceptional lessons still to teach for a child (a number, no personal data)',
+  refresh_package_lock: 'group lock: the API worker and the one-off command lock / unlock a child by the same rule a lesson report uses',
   conversation_package_closed: "PD-63: is this group closed because every packaged child's package is finished (reads the scoped child answer)",
 };
 

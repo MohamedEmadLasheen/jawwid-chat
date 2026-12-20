@@ -3772,5 +3772,7 @@
   "myBirthDateNotSet": "Not set",
   "myBirthDateHelp": "Select your birth date",
   "myBirthDateSaved": "Birth date saved",
-  "myBirthDateSaveFailed": "Couldn't save your birth date. Try again."
+  "myBirthDateSaveFailed": "Couldn't save your birth date. Try again.",
+  "lessonStoppedUntilRenewal": "Stopped until renewal",
+  "@lessonStoppedUntilRenewal": {"description": "Group package lock: the status of a lesson still to come when the child's package has ended. Shown to the teacher."}
 }

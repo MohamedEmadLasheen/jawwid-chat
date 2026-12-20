@@ -83,10 +83,18 @@ export const S = {
   renewed: { en: 'Renewed', ar: 'تم التجديد' },
   askedBy: { en: '{name} asked to renew', ar: 'طلب {name} التجديد' },
   waiting: { en: 'Waiting for a renewal link', ar: 'بانتظار رابط التجديد' },
+  extraLessons: { en: 'Grant exceptional lessons', ar: 'منح حصص استثنائية' },
+  extraLessonsCount: { en: 'Number of lessons', ar: 'عدد الحصص' },
+  extraLessonsHint: {
+    en: 'Reopens the group for this many more lessons, paid or not. After the report of the last one it locks again by itself.',
+    ar: 'يعيد فتح المجموعة لهذا العدد من الحصص، سواء دُفع أم لا. وبعد تقرير آخر حصة منها تُقفل المجموعة تلقائيًا.',
+  },
+  extraLessonsLeft: { en: '{n} exceptional lesson(s) left for {name}', ar: 'متبقي {n} حصة استثنائية لـ {name}' },
+  extraLessonsInvalid: { en: 'A whole number from 1 to 100.', ar: 'عدد صحيح من 1 إلى 100.' },
   // The chat banner (staff view)
   packageClosedBanner: {
-    en: 'The package is finished. The parent can read this group but cannot write in it, and no new lesson can be scheduled, until it is renewed. It reopens by itself when the renewal is recorded.',
-    ar: 'انتهت الباقة. يقرأ ولي الأمر هذه المجموعة ولا يكتب فيها، ولا يمكن جدولة حصة جديدة، حتى يتم التجديد. وتُفتح تلقائيًا فور تسجيل التجديد.',
+    en: 'The package is finished. The group is locked: the parent sees only the renewal notice, the teacher cannot write, and no new lesson can be scheduled. It reopens when the package is renewed or exceptional lessons are granted.',
+    ar: 'انتهت الباقة. المجموعة مقفلة: يرى ولي الأمر إشعار التجديد فقط، ولا يكتب المعلم، ولا يمكن جدولة حصة جديدة. وتُفتح عند تجديد الباقة أو منح حصص استثنائية.',
   },
   lockedBanner: {
     // PD-30 amendment, D-3 wording (owner, 2026-11-06).
