@@ -217,7 +217,38 @@ export interface UploadedPng {
   height: number
 }
 
+/** PD-88 (owner only): a number beside the same number of the compared month. `other` is null when no month is compared; diffPct is null against 0. */
+export interface SummaryMetric { value: number; other: number | null; diff: number | null; diffPct: number | null }
+export interface SummaryItem { key: string; name: string; kind: ItemKind; source: 'item' | 'adhoc'; count: SummaryMetric; amount: SummaryMetric }
+export interface SummaryStatuses { draft: SummaryMetric; submitted: SummaryMetric; approved: SummaryMetric; paid: SummaryMetric }
+export interface DeptSummary {
+  month: string
+  compareMonth: string | null
+  dept: PayDept
+  people: SummaryMetric
+  /** EGP minor units. */
+  total: SummaryMetric
+  base: SummaryMetric
+  itemsTotal: SummaryMetric
+  other: SummaryMetric
+  statuses: SummaryStatuses
+  items: SummaryItem[]
+  /** Teachers: minutes taught / minutes paid on. */
+  hours: { taught: SummaryMetric; paid: SummaryMetric } | null
+  noRate: number
+}
+export interface AcademySummary {
+  month: string
+  compareMonth: string | null
+  people: SummaryMetric
+  total: SummaryMetric
+  statuses: SummaryStatuses
+  departments: Array<{ dept: PayDept; people: SummaryMetric; total: SummaryMetric }>
+  noRate: number
+}
+
 export const payrollEngineKeys = {
+  summary: (scope: string, month: string, compare: string | null) => ['payroll-engine', 'summary', scope, month, compare] as const,
   all: ['payroll-engine'] as const,
   access: ['payroll-engine', 'access'] as const,
   advances: (kind: string, id: string) => ['payroll-engine', 'advances', kind, id] as const,
@@ -234,6 +265,8 @@ const slipPath = (kind: string, id: string) => `/payroll-engine/slips/${kind}/${
 
 export const payrollEngineApi = {
   access: () => api.get<PayrollEngineAccess>('/payroll-engine/access'),
+  summaryAcademy: (month: string, compare: string | null) => api.get<AcademySummary>('/payroll-engine/summary/academy', { month, ...(compare ? { compare } : {}) }),
+  summaryDept: (dept: PayDept, month: string, compare: string | null) => api.get<DeptSummary>(`/payroll-engine/summary/${dept}`, { month, ...(compare ? { compare } : {}) }),
   rates: () => api.get<{ rates: AwardRates }>('/payroll-engine/settings'),
   setRates: (body: AwardRates) => api.put<{ rates: AwardRates }>('/payroll-engine/settings', body),
   crossSell: (staffId: string, month: string) => api.get<CrossSellList>('/payroll-engine/cross-sell', { staffId, month }),

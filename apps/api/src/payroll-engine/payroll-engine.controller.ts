@@ -8,6 +8,7 @@ import { PayrollAwardsService } from './payroll-awards.service';
 import { PayrollAdvancesService } from './payroll-advances.service';
 import { PayrollSlipSendService } from './payroll-slip-send.service';
 import { PayrollItemsService } from './payroll-items.service';
+import { PayrollSummaryService } from './payroll-summary.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
 
@@ -24,6 +25,7 @@ export class PayrollEngineController {
     private readonly sender: PayrollSlipSendService,
     private readonly awards: PayrollAwardsService,
     private readonly items: PayrollItemsService,
+    private readonly summaries: PayrollSummaryService,
   ) {}
 
   @Requires('chat.use')
@@ -94,6 +96,19 @@ export class PayrollEngineController {
   }
 
   // advances and name requests: declared before the `:dept` and `slips/:kind/:id` routes
+  // PD-88: the owner's read-only summaries (the service answers 403 to everyone else); `summary/academy` is declared before `summary/:dept`
+  @Requires('chat.use')
+  @Get('summary/academy')
+  summaryAcademy(@ActorId() actorId: string, @Query('month') month?: string, @Query('compare') compare?: string) {
+    return this.summaries.academy(actorId, month, compare);
+  }
+
+  @Requires('chat.use')
+  @Get('summary/:dept')
+  summaryDept(@ActorId() actorId: string, @Param('dept') dept: string, @Query('month') month?: string, @Query('compare') compare?: string) {
+    return this.summaries.department(actorId, dept, month, compare);
+  }
+
   @Requires('chat.use')
   @Get('advances')
   listAdvances(@ActorId() actorId: string, @Query('kind') kind: string, @Query('id') id: string) {

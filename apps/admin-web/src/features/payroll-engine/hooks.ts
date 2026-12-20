@@ -32,6 +32,13 @@ export const useRemoveAdvance = () => useInvalidating((id: string) => payrollEng
 export function useDeptSlips(dept: PayDept, month: string, enabled = true) {
   return useQuery({ queryKey: payrollEngineKeys.dept(dept, month), queryFn: () => payrollEngineApi.dept(dept, month), enabled })
 }
+/** PD-88: the owner's summaries. `enabled` is false for everyone else, so no request is ever made (the server refuses them with 403 anyway). */
+export function useAcademySummary(month: string, compare: string | null, enabled: boolean) {
+  return useQuery({ queryKey: payrollEngineKeys.summary('academy', month, compare), queryFn: () => payrollEngineApi.summaryAcademy(month, compare), enabled, retry: false })
+}
+export function useDeptSummary(dept: PayDept, month: string, compare: string | null, enabled: boolean) {
+  return useQuery({ queryKey: payrollEngineKeys.summary(dept, month, compare), queryFn: () => payrollEngineApi.summaryDept(dept, month, compare), enabled, retry: false })
+}
 export function useSlip(kind: PayeeKind, id: string, month: string, enabled = true) {
   return useQuery({ queryKey: payrollEngineKeys.slip(kind, id, month), queryFn: () => payrollEngineApi.slip(kind, id, month), enabled })
 }

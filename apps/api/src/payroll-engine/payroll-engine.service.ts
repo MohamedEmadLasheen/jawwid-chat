@@ -458,7 +458,7 @@ export class PayrollEngineService {
    * The people paid in a department: teaching is every active teacher; a staff department is whoever was set up in it. PD-86: a manager
    * gets only the people of the department(s) they manage, never a manager (their own pay included).
    */
-  private async deptPayees(w: Who, dept: PayDept): Promise<PayeeCtx[]> {
+  async deptPayees(w: Who, dept: PayDept): Promise<PayeeCtx[]> {
     if (dept === 'teaching') {
       const rows = await this.prisma.$queryRaw<{ id: string; name: string; row_id: string | null; time_kind: TimeKind | null }[]>`
         select t.id::text as id, t.name, p.id::text as row_id, p.time_kind
