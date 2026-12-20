@@ -7,6 +7,8 @@ import type { AuditService } from '../platform/audit.service';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { NotificationService } from '../communication/notifications/notification.service';
+import { LessonWriter } from '../lessons/lesson-writer';
+import { ReminderService } from '../communication/notifications/reminder.service';
 import { NotificationPipeline } from '../communication/notifications/notification-pipeline.service';
 import { lockScreenTemplate } from '../billing/lock-screen-push';
 import { CardKind } from '../communication/contracts/vocab';
@@ -69,6 +71,8 @@ export class SubscriptionEffects {
     @Inject(SUBSCRIPTION_LOCK) private readonly locks: SubscriptionLockReader,
     // Lock-screen names (billing/lock-screen-push.ts). Without it every push is the generic one.
     @Optional() private readonly pipeline?: NotificationPipeline,
+    // Group package lock: the reminders of a stopped child's lessons are cancelled, and made again when the group reopens.
+    @Optional() private readonly reminders?: ReminderService,
   ) {}
 
   /** The worker's pass: recompute every child, announce what changed, make the holds follow. */
@@ -207,7 +211,7 @@ export class SubscriptionEffects {
                    lessons_left AS "lessonsLeft", to_char(renew_by, 'YYYY-MM-DD') AS "renewBy"
               FROM chat.package_event WHERE id = ${claimed[0]!.id}::uuid`;
           // The renewal reminder is not a payment lock: it goes out whether or not the lock is enforced.
-          const after = this.locks.enforced || rows[0]!.kind === 'two_left' ? await this.announcePackage(tx, rows[0]!) : [];
+          const after = this.locks.packageEnforced || rows[0]!.kind === 'two_left' ? await this.announcePackage(tx, rows[0]!) : [];
           await tx.$executeRaw`UPDATE chat.package_event SET applied_at = now() WHERE id = ${claimed[0]!.id}::uuid`;
           return after;
         });
@@ -242,7 +246,11 @@ export class SubscriptionEffects {
       for (const group of await this.groupsOf(tx, learner.id)) {
         await this.lessons.postCardInto(tx, group, null, null, kind, subject, lang);
       }
-      return [];
+      // Group package lock (owner, 2026-12-20): the parent and the teacher are told when the group locks, once per closing
+      // (the event row is the memory). Nothing is pushed for a reopening: the group simply works again.
+      return ev.kind === 'closed'
+        ? [() => this.stopLessonReminders(learner.id), () => this.pushPackageClosed(ev, learner, lang)]
+        : [() => this.resumeLessonReminders(learner.id)];
     }
     // last_lesson: the family's direct chat with its supervisor, never the group (the teacher reads that), and one push.
     const renewByLabel = ev.renewBy ? dayLabel(ev.renewBy, lang) : '';
@@ -251,6 +259,61 @@ export class SubscriptionEffects {
       await this.lessons.postCardInto(tx, direct, null, null, CardKind.PACKAGE_LAST_LESSON, { ...subject, renewBy: ev.renewBy, renewByLabel }, lang);
     }
     return [() => this.pushFamily(`package:${ev.id}`, learner, 'package_last_lesson', { renew_by: renewByLabel })];
+  }
+
+  /** The child's lessons still to come stop reminding everybody: the teacher must not wait for a student who will not come. */
+  private async stopLessonReminders(learnerId: string): Promise<void> {
+    if (!this.reminders) return;
+    const upcoming = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text FROM chat.lesson
+       WHERE learner_id = ${learnerId}::uuid AND kind IN ('regular', 'makeup') AND outcome IS NULL AND starts_at > now()`;
+    for (const l of upcoming) await this.reminders.cancelForSubject(l.id);
+  }
+
+  /** The group reopened: the child's coming lessons get their reminders again (the materializer sweep makes them). */
+  private async resumeLessonReminders(learnerId: string): Promise<void> {
+    await LessonWriter.clearRemindersScheduled(this.prisma, learnerId);  }
+
+  /**
+   * The group locked: every active parent gets the owner's text; the child's teacher gets "{student} is stopped until renewal"
+   * so they do not wait in a lesson for a student who will not come. The teacher's push ignores quiet hours (they must know before
+   * the next lesson); the parent's respects them.
+   */
+  private async pushPackageClosed(
+    ev: PackageEventRow,
+    learner: { id: string; name: string; familyId: string },
+    lang: CardLanguage,
+  ): Promise<void> {
+    const parents = await this.prisma.contact.findMany({ where: { familyId: learner.familyId, isActive: true }, select: { id: true } });
+    for (const p of parents) {
+      await this.notifications.schedule({
+        dedupeKey: `package_closed_parent:${ev.id}:${p.id}`,
+        templateKey: 'package_closed_parent',
+        eventType: 'package_closed',
+        recipientId: p.id,
+        locale: lang,
+        priority: 'normal',
+        familyId: learner.familyId,
+        variables: {},
+        scheduledAt: new Date(),
+      });
+    }
+    const teacher = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT t.id::text AS id FROM chat.learner l JOIN chat.teacher t ON t.id = l.teacher_id WHERE l.id = ${learner.id}::uuid`;
+    for (const t of teacher) {
+      await this.notifications.schedule({
+        dedupeKey: `package_stopped_teacher:${ev.id}:${t.id}`,
+        templateKey: await lockScreenTemplate(this.pipeline, t.id, 'package_stopped_teacher'),
+        eventType: 'package_stopped',
+        recipientId: t.id,
+        locale: 'ar',
+        priority: 'normal',
+        respectQuietHours: false,
+        familyId: learner.familyId,
+        variables: { learner: learner.name },
+        scheduledAt: new Date(),
+      });
+    }
   }
 
   /**
@@ -293,15 +356,19 @@ export class SubscriptionEffects {
     // No hold before the switch-on announcements are out (startEnforcementIfFirst).
     const announced =
       (await this.prisma.config.findUnique({ where: { key: 'subscription.announced_at' }, select: { key: true } })) !== null;
-    const enforced = this.locks.enforced;
-    const toHold = enforced && announced
+    // Two independent switches: the payment lock (and its announcements) and the group package lock (owner, 2026-12-20).
+    const payHold = this.locks.enforced && announced;
+    const pkgHold = this.locks.packageEnforced;
+    const toHold = payHold || pkgHold
       ? await this.prisma.$queryRaw<Array<{ learnerId: string }>>`
           SELECT learner_id::text AS "learnerId" FROM chat.learner_access
-           WHERE NOT held AND (chat.learner_lesson_lock(learner_id) IS NOT NULL OR chat.learner_package_closed(learner_id))`
+           WHERE NOT held AND ((${payHold} AND chat.learner_lesson_lock(learner_id) IS NOT NULL)
+                            OR (${pkgHold} AND chat.learner_package_closed(learner_id)))`
       : [];
     const toRelease = await this.prisma.$queryRaw<Array<{ learnerId: string }>>`
       SELECT learner_id::text AS "learnerId" FROM chat.learner_access
-       WHERE held AND (${!enforced} OR (chat.learner_lesson_lock(learner_id) IS NULL AND NOT chat.learner_package_closed(learner_id)))`;
+       WHERE held AND NOT ((${payHold} AND chat.learner_lesson_lock(learner_id) IS NOT NULL)
+                        OR (${pkgHold} AND chat.learner_package_closed(learner_id)))`;
     let held = 0;
     for (const { learnerId } of toHold) if (await this.hold(learnerId)) held += 1;
     let released = 0;
@@ -413,7 +480,7 @@ export class SubscriptionEffects {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<Array<{ state: string; held: boolean }>>`
         SELECT state, held FROM chat.learner_access WHERE learner_id = ${learnerId}::uuid FOR UPDATE`;
-      if (!rows[0] || rows[0].held || !this.locks.enforced || !(await holdsFor(tx, learnerId))) return false;
+      if (!rows[0] || rows[0].held || !(await holdsFor(tx, learnerId, this.locks.enforced, this.locks.packageEnforced))) return false;
       await tx.learnerAccess.update({ where: { learnerId }, data: { held: true } });
       await this.audit.audit(tx, {
         action: 'subscription.lessons_held',
@@ -430,7 +497,7 @@ export class SubscriptionEffects {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<Array<{ state: string; held: boolean }>>`
         SELECT state, held FROM chat.learner_access WHERE learner_id = ${learnerId}::uuid FOR UPDATE`;
-      if (!rows[0] || !rows[0].held || (this.locks.enforced && (await holdsFor(tx, learnerId)))) return false;
+      if (!rows[0] || !rows[0].held || (await holdsFor(tx, learnerId, this.locks.enforced, this.locks.packageEnforced))) return false;
       await tx.learnerAccess.update({ where: { learnerId }, data: { held: false } });
       await this.audit.audit(tx, {
         action: 'subscription.lessons_released',
@@ -565,9 +632,10 @@ interface Change {
 }
 
 /** Whether the materializer stays held for a child: locked for payment, or (PD-63 stage 4) the package has no lessons left. */
-async function holdsFor(tx: Tx, learnerId: string): Promise<boolean> {
+async function holdsFor(tx: Tx, learnerId: string, pay: boolean, pkg: boolean): Promise<boolean> {
   const rows = await tx.$queryRaw<Array<{ held: boolean }>>`
-    SELECT (chat.learner_lesson_lock(${learnerId}::uuid) IS NOT NULL OR chat.learner_package_closed(${learnerId}::uuid)) AS held`;
+    SELECT ((${pay} AND chat.learner_lesson_lock(${learnerId}::uuid) IS NOT NULL)
+         OR (${pkg} AND chat.learner_package_closed(${learnerId}::uuid))) AS held`;
   return rows[0]?.held === true;
 }
 

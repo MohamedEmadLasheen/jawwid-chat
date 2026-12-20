@@ -512,6 +512,23 @@ export class AuthorizationService {
     return this.scope.responsibleSupervisor(conversationId);
   }
 
+  /**
+   * Group package lock (owner, 2026-12-20): a PARENT'S view of a group whose package ended shows no history -- no messages, pins,
+   * search hits, previews or media -- only the renewal notice the conversation carries. Staff and the teacher read as before.
+   */
+  async historyHiddenFrom(actor: Actor, conversationId: string): Promise<boolean> {
+    if (actor.kind !== ActorKind.CONTACT || !this.packageLocks.packageEnforced) return false;
+    return this.packageLocks.packageClosedIn(conversationId);
+  }
+
+  /** The ids among `conversationIds` whose history is hidden from this actor (see historyHiddenFrom). */
+  async hiddenHistoryOf(actor: Actor, conversationIds: readonly string[]): Promise<Set<string>> {
+    const out = new Set<string>();
+    if (actor.kind !== ActorKind.CONTACT || !this.packageLocks.packageEnforced) return out;
+    for (const id of conversationIds) if (await this.packageLocks.packageClosedIn(id)) out.add(id);
+    return out;
+  }
+
   /** Internal notes are invisible to contacts and to teachers. */
   canReadInternal(actor: Actor): boolean {
     // JC-006 (re-applied, see JC-011): a deactivated or offboarded actor loses
@@ -577,7 +594,7 @@ export class AuthorizationService {
       // everything and cannot post until it is renewed. Only with SUBSCRIPTION_LOCK_ENFORCED on; teachers and staff
       // are untouched. canCall asks canSend, so the parent's calls into a closed group stop with it.
       if (
-        this.packageLocks.enforced &&
+        this.packageLocks.packageEnforced &&
         (conv.type === ConversationType.FAMILY_GROUP || conv.type === ConversationType.STUDENT_GROUP) &&
         (await this.packageLocks.packageClosedIn(conv.id))
       ) {
@@ -602,6 +619,14 @@ export class AuthorizationService {
       }
       const presence = this.requireAdminPresence(conv, liveMembers, participantKinds);
       if (presence) return presence;
+      // Group package lock (owner, 2026-12-20): the teacher cannot write in a group whose package ended either. Staff can.
+      if (
+        this.packageLocks.packageEnforced &&
+        (conv.type === ConversationType.FAMILY_GROUP || conv.type === ConversationType.STUDENT_GROUP) &&
+        (await this.packageLocks.packageClosedIn(conv.id))
+      ) {
+        return deny(CommErrorCode.PACKAGE_CLOSED, 'this package has ended; the group is locked until it is renewed');
+      }
       return allow(null, Moderation.PUBLISHED); // PD-14: never held for approval (no payment lock: see above)
     }
 

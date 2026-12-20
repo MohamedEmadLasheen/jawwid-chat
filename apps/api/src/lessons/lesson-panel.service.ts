@@ -1,6 +1,6 @@
 import { lengthMarker } from './length-marker';
 import { Injectable, Optional } from '@nestjs/common';
-import { subscriptionLockEnforced } from '../platform/subscription-lock';
+import { packageLockEnforced } from '../platform/subscription-lock';
 import { PermissionService } from '../platform/permissions/permission.service';
 import { PrismaService } from '../platform/prisma.service';
 import { AuthorizationService } from '../platform/authorization.service';
@@ -242,7 +242,7 @@ export class LessonPanelService {
             state: sub.state,
             // PD-63 stage 4: no lessons left (the state), and whether the group is actually closed to the family (the switch).
             finished: closed || (active !== null && sub.lessonsLeft !== null && sub.lessonsLeft <= 0),
-            groupClosed: closed && subscriptionLockEnforced(),
+            groupClosed: closed && packageLockEnforced(),
             today,
           }
         : null,
@@ -329,7 +329,7 @@ export class LessonPanelService {
           lessonsLeft: s?.lessonsLeft ?? null,
           state: s?.state ?? 'open',
           finished: closedSet.has(l.id),
-          groupClosed: closedSet.has(l.id) && subscriptionLockEnforced(),
+          groupClosed: closedSet.has(l.id) && packageLockEnforced(),
           apologiesThisMonth: apologyOf.get(l.id) ?? 0,
           waiting: { ...waits, total: waits.noReport + waits.pendingRulings + waits.owedMakeups },
         };

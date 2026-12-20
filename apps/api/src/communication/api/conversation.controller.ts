@@ -16,6 +16,7 @@ import { MentionService, type ViewerMentionDto } from '../mentions/mention.servi
 import { SUBSCRIPTION_LOCK } from '../../platform/tokens';
 import type { SubscriptionLockReader } from '../../platform/subscription-lock';
 import type { Actor } from '../../platform/types';
+import { PACKAGE_ENDED_PARENT_NOTICE, packageStoppedNoticeForTeacher } from '../../platform/package-lock-notice';
 import { Requires } from '../../platform/permissions/route-access';
 import { RequiresLegal } from '../../legal/requires-legal.decorator';
 
@@ -121,10 +122,11 @@ export class ConversationController {
         (text) => typeof text === 'string' && text.toLocaleLowerCase().includes(needle),
       );
 
+    const hiddenHistory = await this.authz.hiddenHistoryOf(actor, ids);
     return {
       conversations: rows.filter(matches).map((c) =>
         toConversationDto(c, members.get(c.id), {
-          unreadCount: unread.get(c.id) ?? 0,
+          unreadCount: hiddenHistory.has(c.id) ? 0 : (unread.get(c.id) ?? 0),
           ...(shieldHeld.get(c.id) ? { shieldHeld: shieldHeld.get(c.id) } : {}),
           // PD-14: nothing is held for approval. Still sent, as false, for
           // clients built before it.
@@ -290,8 +292,10 @@ export class ConversationController {
     );
     const paymentLock = await this.paymentLockView(actor, conversation);
     const packageClosure = await this.packageClosureView(actor, conversation);
+    const packageExtras = await this.packageExtrasView(actor, conversation);
+    const hiddenHistory = await this.authz.historyHiddenFrom(actor, conversation.id);
     const dto = toConversationDto(conversation, members.map((m) => (away.has(m.actorId) ? { ...m, away: away.get(m.actorId) } : m)), {
-      unreadCount: await this.messages.unreadCount(id, actorId),
+      unreadCount: hiddenHistory ? 0 : await this.messages.unreadCount(id, actorId),
       viewerRequiresApproval: false, // PD-14
       ...(this.shield ? { lessonLink: await this.shield.lessonLinkFor(conversation, members.some((m) => m.actorKind === 'teacher')) } : {}),
       viewerModerates: this.authz.moderatableAuthorKinds(actor, await this.conversations.staffAccess(actor, conversation)),
@@ -321,25 +325,42 @@ export class ConversationController {
         : {}),
       ...(this.mentions ? { summoned } : {}),
     });
-    return { ...dto, paymentLock, packageClosure };
+    return { ...dto, paymentLock, packageClosure, ...(packageExtras ? { packageExtras } : {}) };
   }
 
   /**
    * PD-63 stage 4: the package has no lessons left, so a parent reads the group and cannot post (canSend refuses with
-   * COMM.PACKAGE_CLOSED). Null when open or when SUBSCRIPTION_LOCK_ENFORCED is off. The app shows its renewal screen from
+   * COMM.PACKAGE_CLOSED). Null when open or when PACKAGE_LOCK_ENFORCED is off. The app shows its renewal screen from
    * this, and the Admin Web its banner. A teacher is told only that it is closed: nothing financial.
    */
   private async packageClosureView(actor: Actor, conversation: { id: string; type: string }) {
-    if (!this.locks?.enforced) return null;
+    if (!this.locks?.packageEnforced) return null;
     if (conversation.type !== 'family_group' && conversation.type !== 'student_group') return null;
     const closed = await this.locks.closedChildren(conversation.id);
     if (closed.length === 0) return null;
-    if (actor.kind === 'teacher') return { closed: true, canWrite: true, canRenew: false, children: closed.map((c) => ({ id: c.learnerId, name: c.learnerName })) };
+    // The notice, in both languages, written by the server (owner, 2026-12-20): an app build older than this change shows its
+    // own panel text, a newer one shows exactly this.
+    if (actor.kind === 'teacher') {
+      const names = closed.map((c) => c.learnerName);
+      return {
+        closed: true,
+        canWrite: false,
+        canRenew: false,
+        notice: packageStoppedNoticeForTeacher(names),
+        children: closed.map((c) => ({ id: c.learnerId, name: c.learnerName })),
+      };
+    }
+    // Staff: may they reopen it with exceptional lessons? (supervisor, backup, department manager, super admin)
+    let canGrantExtraLessons = false;
+    if (actor.kind === 'staff') {
+      canGrantExtraLessons = (await Promise.all(closed.map((c) => this.locks!.canGrantExtraLessons(actor.actorId, c.learnerId)))).some(Boolean);
+    }
     return {
       closed: true,
-      // The viewer's own: a parent cannot write, staff and the teacher can.
+      // The viewer's own: a parent cannot write, staff can.
       canWrite: actor.kind !== 'contact',
       canRenew: actor.kind === 'contact',
+      ...(actor.kind === 'contact' ? { notice: PACKAGE_ENDED_PARENT_NOTICE } : { canGrantExtraLessons }),
       children: closed.map((c) => ({
         id: c.learnerId,
         name: c.learnerName,
@@ -348,6 +369,14 @@ export class ConversationController {
         endsOn: c.endsOn,
       })),
     };
+  }
+
+  /** Exceptional lessons running in a group (staff and the teacher read them; a parent does not need them). */
+  private async packageExtrasView(actor: Actor, conversation: { id: string; type: string }) {
+    if (!this.locks?.packageEnforced || actor.kind === 'contact') return null;
+    if (conversation.type !== 'family_group' && conversation.type !== 'student_group') return null;
+    const extras = await this.locks.extraChildren(conversation.id);
+    return extras.length === 0 ? null : { children: extras.map((e) => ({ id: e.learnerId, name: e.learnerName, lessonsLeft: e.left })) };
   }
 
   /**

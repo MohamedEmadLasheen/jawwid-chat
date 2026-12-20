@@ -104,7 +104,21 @@ class PaymentLock {
 /// (`packageClosure`). Null when open, when enforcement is off, or from an older server. ADVISORY: the server refuses a
 /// parent's post on its own; this only decides what the screen draws.
 class PackageClosure {
-  const PackageClosure({required this.canWrite, required this.canRenew, this.children = const []});
+  const PackageClosure({
+    required this.canWrite,
+    required this.canRenew,
+    this.children = const [],
+    this.noticeAr,
+    this.noticeEn,
+  });
+
+  /// The server's own notice, per language (group package lock): the parent's renewal text, or a teacher's
+  /// "{student} متوقف لحين التجديد". Null from an older server; the screen then falls back to its own words.
+  final String? noticeAr;
+  final String? noticeEn;
+
+  /// The notice for a language code ('ar' reads Arabic, anything else English); null when the server sent none.
+  String? noticeFor(String languageCode) => languageCode == 'ar' ? noticeAr : noticeEn;
 
   /// False for a parent: the group is read-only until the package is renewed.
   final bool canWrite;

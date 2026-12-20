@@ -26,8 +26,19 @@ export interface LockedChild {
 }
 
 export interface SubscriptionLockReader {
-  /** SUBSCRIPTION_LOCK_ENFORCED, read on every call so a test may flip it. */
+  /** SUBSCRIPTION_LOCK_ENFORCED, read on every call so a test may flip it. The PD-30 payment lock only. */
   readonly enforced: boolean;
+  /**
+   * The group package lock (owner, 2026-12-20): ON unless PACKAGE_LOCK_ENFORCED is set to false (a kill switch). Independent of
+   * the payment lock: a finished package locks its group even while SUBSCRIPTION_LOCK_ENFORCED is off, as in production.
+   */
+  readonly packageEnforced: boolean;
+  /** Exceptional lessons still to teach for this child (0 when none). */
+  extrasLeft(learnerId: string): Promise<number>;
+  /** Chat.can_grant_extra_lessons: the child's supervisor, her standing backup, the department manager, the super admin. */
+  canGrantExtraLessons(staffId: string, learnerId: string): Promise<boolean>;
+  /** The children of a group with exceptional lessons running (left > 0); [] otherwise. */
+  extraChildren(conversationId: string): Promise<Array<{ learnerId: string; learnerName: string; left: number }>>;
   /** The locked children a family or student group is about; [] when it is not locked or not a group. */
   lockedChildren(conversationId: string): Promise<LockedChild[]>;
   /** Whether one child is locked (state, whatever the switch says). */
@@ -63,9 +74,18 @@ export function subscriptionLockEnforced(): boolean {
   return ['true', '1', 'yes', 'on'].includes((process.env.SUBSCRIPTION_LOCK_ENFORCED ?? '').trim().toLowerCase());
 }
 
+/** The package lock is on unless PACKAGE_LOCK_ENFORCED is 'false' / '0' / 'no' / 'off'. */
+export function packageLockEnforced(): boolean {
+  return !['false', '0', 'no', 'off'].includes((process.env.PACKAGE_LOCK_ENFORCED ?? '').trim().toLowerCase());
+}
+
 /** No locks at all: what a construction without the reader gets (unit harnesses). */
 export const NO_SUBSCRIPTION_LOCK: SubscriptionLockReader = Object.freeze({
   enforced: false,
+  packageEnforced: false,
+  extrasLeft: async () => 0,
+  extraChildren: async () => [],
+  canGrantExtraLessons: async () => false,
   lockedChildren: async () => [],
   isLocked: async () => false,
   lockOf: async () => null,
@@ -80,6 +100,15 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
 
   get enforced(): boolean {
     return subscriptionLockEnforced();
+  }
+
+  get packageEnforced(): boolean {
+    return packageLockEnforced();
+  }
+
+  async extrasLeft(learnerId: string): Promise<number> {
+    const rows = await this.prisma.$queryRaw<Array<{ n: number }>>`SELECT chat.package_extras_left(${learnerId}::uuid) AS n`;
+    return rows[0]?.n ?? 0;
   }
 
   async lockedChildren(conversationId: string): Promise<LockedChild[]> {
@@ -117,6 +146,30 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
       instalmentLabel: r.label,
       overdueDueOn: r.due,
     }));
+  }
+
+  async canGrantExtraLessons(staffId: string, learnerId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`SELECT chat.can_grant_extra_lessons(${staffId}::uuid, ${learnerId}::uuid) AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  async extraChildren(conversationId: string): Promise<Array<{ learnerId: string; learnerName: string; left: number }>> {
+    const rows = await this.prisma.$queryRaw<Array<{ learner_id: string; name: string; left: number }>>`
+      WITH conv AS (
+        SELECT c.id, c.family_id, c.learner_id FROM chat.conversation c
+         WHERE c.id = ${conversationId}::uuid AND c.type IN ('family_group', 'student_group')
+      ), named AS (
+        SELECT cl.learner_id FROM chat.conversation_learner cl JOIN conv ON conv.id = cl.conversation_id
+        UNION SELECT conv.learner_id FROM conv WHERE conv.learner_id IS NOT NULL
+      ), children AS (
+        SELECT learner_id FROM named
+        UNION SELECT l.id FROM chat.learner l JOIN conv ON conv.family_id = l.family_id WHERE NOT EXISTS (SELECT 1 FROM named)
+      )
+      SELECT l.id::text AS learner_id, l.name, chat.package_extras_left(l.id) AS "left"
+        FROM children ch JOIN chat.learner l ON l.id = ch.learner_id
+       WHERE chat.package_extras_left(l.id) > 0
+       ORDER BY l.name, l.id`;
+    return rows.map((r) => ({ learnerId: r.learner_id, learnerName: r.name, left: r.left }));
   }
 
   async packageClosedFor(learnerId: string): Promise<boolean> {

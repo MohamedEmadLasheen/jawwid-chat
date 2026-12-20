@@ -138,4 +138,48 @@ void main() {
     expect(WireMappers.packageClosure({'closed': false}), isNull);
     expect(WireMappers.packageClosure('x'), isNull);
   });
+
+  const parentNotice = 'انتهت باقتك. تواصل مع المشرفة للتجديد أو لتفعيل حصص مرة أخرى.';
+
+  testWidgets('group package lock: the parent sees ONLY the server notice (no composer, no extra text)', (tester) async {
+    await tester.pumpWidget(harness(
+      role: UserRole.parent,
+      locale: const Locale('ar'),
+      conversation: Conversation(
+        id: id(), kind: ConversationKind.studentGroup, title: 'Adam', updatedAt: DateTime(2026, 12, 20),
+        packageClosure: const PackageClosure(canWrite: false, canRenew: true, noticeAr: parentNotice, noticeEn: 'x'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('package-closed-notice')), findsOneWidget);
+    expect(find.text(parentNotice), findsOneWidget);
+    expect(find.byType(MessageComposer), findsNothing);
+    expect(find.byKey(const ValueKey('package-closed-open')), findsNothing);
+  });
+
+  testWidgets('group package lock: the teacher reads the group as locked, with the student named', (tester) async {
+    await tester.pumpWidget(harness(
+      role: UserRole.teacher,
+      locale: const Locale('ar'),
+      conversation: Conversation(
+        id: id(), kind: ConversationKind.studentGroup, title: 'Adam', updatedAt: DateTime(2026, 12, 20),
+        packageClosure: const PackageClosure(
+          canWrite: false, canRenew: false, noticeAr: 'آدم متوقف لحين التجديد', noticeEn: 'Adam is stopped until renewal',
+          children: [ClosedPackage(id: 'k1', name: 'آدم')],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('آدم متوقف لحين التجديد'), findsOneWidget);
+    expect(find.byType(MessageComposer), findsNothing);
+  });
+
+  test('the notice and a stopped lesson are read as sent', () {
+    final c = WireMappers.packageClosure({
+      'closed': true, 'canWrite': false, 'canRenew': true, 'notice': {'ar': 'a', 'en': 'e'}, 'children': [],
+    })!;
+    expect(c.noticeFor('ar'), 'a');
+    expect(c.noticeFor('en'), 'e');
+    expect(WireMappers.packageClosure({'closed': true, 'children': []})!.noticeFor('ar'), isNull);
+  });
 }

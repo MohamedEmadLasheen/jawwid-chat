@@ -28,6 +28,17 @@ function useWrite<A>(learnerId: string, fn: (a: A) => Promise<SubscriptionView>)
   })
 }
 
+/** Exceptional lessons: the group reopens, so every cached chat and the child's ledger are re-read. */
+export function useGrantExtraLessons(learnerId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { lessons: number; reason: string }) => subscriptionsApi.extraLessons(learnerId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries()
+    },
+  })
+}
+
 export const useAddSubscription = (learnerId: string) =>
   useWrite(learnerId, (body: NewSubscription) => subscriptionsApi.add(learnerId, body))
 export const useVoidSubscription = (learnerId: string) =>

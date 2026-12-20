@@ -3,6 +3,7 @@ import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { SubscriptionLedger } from './subscription-ledger.service';
 import { Requires } from '../platform/permissions/route-access';
+import { RequiresLegal } from '../legal/requires-legal.decorator';
 
 /**
  * PD-30: a child's lesson ledger and its exceptions (Admin Web, the Student
@@ -41,6 +42,18 @@ export class SubscriptionsController {
   @Post('learners/:id/subscription-exceptions')
   grant(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.ledger.grantException(actorId, id, body ?? {});
+  }
+
+  /**
+   * { lessons, reason } -- exceptional lessons: reopen a finished package's group for N more lessons, even unpaid. The route
+   * is open to any chat staff member; WHO may is the database's chat.can_grant_extra_lessons (the child's supervisor, her
+   * standing backup, the department manager, the super admin).
+   */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('learners/:id/extra-lessons')
+  extraLessons(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.ledger.grantExtraLessons(actorId, id, body ?? {});
   }
 
   /** { reason } -- final. */

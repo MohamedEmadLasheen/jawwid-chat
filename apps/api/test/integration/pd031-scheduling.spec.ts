@@ -500,6 +500,10 @@ describe('6. review fixes', () => {
     // PD-30's SubscriptionLockReader decides; an answer PD-31 does not know by name still locks.
     const reader = (enforced: boolean, lock: string | null): SubscriptionLockReader => ({
       enforced,
+      packageEnforced: false,
+      extrasLeft: async () => 0,
+      extraChildren: async () => [],
+      canGrantExtraLessons: async () => false,
       lockedChildren: async () => [],
       isLocked: async () => lock !== null,
       lockOf: async () => lock as 'balance' | 'overdue' | null,

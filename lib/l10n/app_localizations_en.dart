@@ -5978,4 +5978,7 @@ class L10nEn extends L10n {
   @override
   String get myBirthDateSaveFailed =>
       'Couldn\'t save your birth date. Try again.';
+
+  @override
+  String get lessonStoppedUntilRenewal => 'Stopped until renewal';
 }

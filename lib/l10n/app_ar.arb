@@ -2316,5 +2316,6 @@
   "myBirthDateNotSet": "غير محدد",
   "myBirthDateHelp": "اختر تاريخ ميلادك",
   "myBirthDateSaved": "تم حفظ تاريخ الميلاد",
-  "myBirthDateSaveFailed": "تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى."
+  "myBirthDateSaveFailed": "تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى.",
+  "lessonStoppedUntilRenewal": "متوقف لحين التجديد"
 }

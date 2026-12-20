@@ -742,6 +742,8 @@ export class MessageService {
 
     const decision = await this.conversations.canReadResolved(actor, conv, membership);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    // Group package lock: a parent of an ended package reads no history, only the notice on the conversation.
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) return { messages: [], nextBefore: null };
 
     const maxLimit = await this.config.get('communication.page_size_max');
     const defaultLimit = await this.config.get('communication.page_size_default');
@@ -844,8 +846,10 @@ export class MessageService {
    */
   async lastVisibleMessages(conversationIds: readonly string[], actor: Actor): Promise<Map<string, Message & { card: { kind: string } | null }>> {
     const out = new Map<string, Message & { card: { kind: string } | null }>();
+    // Group package lock: a parent's list row of an ended package previews nothing.
+    const locked = await this.authz.hiddenHistoryOf(actor, conversationIds);
     const found = await Promise.all(
-      conversationIds.map((id) =>
+      conversationIds.filter((id) => !locked.has(id)).map((id) =>
         this.prisma.message.findFirst({
           where: this.visibilityFilter(actor, id),
           orderBy: { seq: 'desc' },
@@ -1541,6 +1545,7 @@ export class MessageService {
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
     const decision = await this.conversations.canReadResolved(actor, conv, membership);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) return { pins: [] };
 
     const pins = await this.prisma.messagePin.findMany({ where: { conversationId: conv.id }, orderBy: { pinnedAt: 'asc' } });
     if (pins.length === 0) return { pins: [] };
@@ -1590,6 +1595,7 @@ export class MessageService {
       if (!conv) continue;
       const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
       if (!(await this.conversations.canReadResolved(actor, conv, membership)).allowed) continue;
+      if (await this.authz.historyHiddenFrom(actor, conv.id)) continue;
       const rows = await this.prisma.message.findMany({
         where: { AND: [this.visibilityFilter(actor, conv.id), { id: { in: ids } }] },
         include: MESSAGE_INCLUDE,
@@ -1683,6 +1689,7 @@ export class MessageService {
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
     const decision = await this.conversations.canReadResolved(actor, conv, membership);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) return { hits: [], nextBefore: null };
 
     const page = MessageService.SEARCH_PAGE;
     const window = MessageService.SEARCH_WINDOW;
@@ -1742,6 +1749,7 @@ export class MessageService {
     const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
     const decision = await this.conversations.canReadResolved(actor, conv, membership);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) return null;
     const rows = await this.prisma.message.findMany({
       where: {
         AND: [
@@ -1775,7 +1783,9 @@ export class MessageService {
   }): Promise<{ hits: Array<{ conversationId: string; message: MessageDto }> }> {
     const filter = searchFilter(input, MessageService.SEARCH_ACROSS_MIN);
     const actor = await this.conversations.requireActor(input.actorId);
-    const ids = (await this.conversations.listForActor(actor.actorId)).map((c) => c.id);
+    const listed = (await this.conversations.listForActor(actor.actorId)).map((c) => c.id);
+    const locked = await this.authz.hiddenHistoryOf(actor, listed);
+    const ids = listed.filter((id) => !locked.has(id));
     if (ids.length === 0) return { hits: [] };
 
     const limit = MessageService.SEARCH_ACROSS_LIMIT;
@@ -2133,6 +2143,7 @@ export class MessageService {
     });
     if (!loaded) return null;
     const { actor, conv } = loaded;
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) return null;
     const message = await this.prisma.message.findFirst({
       where: { AND: [this.visibilityFilter(actor, conv.id), { id: loaded.message.id, deletedForAll: false }] },
       include: { attachments: { orderBy: { createdAt: 'asc' } } },
@@ -2163,6 +2174,7 @@ export class MessageService {
     if (!attachment?.message?.conversationId || attachment.message.deletedForAll) throw absent();
 
     const { actor, conv, message } = await this.loadForActor(attachment.message.id, actorId);
+    if (await this.authz.historyHiddenFrom(actor, conv.id)) throw absent();
     const visible = await this.prisma.message.count({
       where: { ...this.visibilityFilter(actor, conv.id), id: attachment.message.id },
     });
