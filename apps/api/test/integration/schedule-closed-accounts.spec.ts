@@ -15,7 +15,7 @@ import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { CalendarService } from '../../src/calendar/calendar.service';
 import { LessonService } from '../../src/lessons/lesson.service';
 import { PrismaAuditService } from '@platform/audit.service';
-import { endStraySeries, listHiddenLessons, listStraySeries } from '../../src/lessons/closed-account-schedule';
+import { countDeletedAccountLessons, deleteDeletedAccountLessons, listHiddenLessons } from '../../src/lessons/closed-account-schedule';
 import { buildGraph, truncate, withAssignmentGate } from './harness';
 
 jest.setTimeout(300_000);
@@ -104,29 +104,37 @@ afterAll(async () => {
 });
 
 describe('a deleted family', () => {
-  it('has no lesson on the calendar, past or future, though the purge keeps them as records; another family is untouched', async () => {
+  it('takes every lesson and weekly time with it, taught or not, and its lesson report; another family is untouched', async () => {
     const gone = await newFamily('gone');
     const stays = await newFamily('stays');
     const held = await lessonFor(gone.learner.id, -3, 'held');
     const apology = await lessonFor(gone.learner.id, 5, 'student_apology');
     const open = await lessonFor(gone.learner.id, 9);
     const mine = await lessonFor(stays.learner.id, 6);
+    await g.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
+      await tx.$executeRawUnsafe(
+        `insert into chat.lesson_report (lesson_id, organization_id, teacher_id, covered, entered_by_kind, entered_by) values ('${held}', '${orgId}', '${teacherId}', 'Surah topic', 'teacher', '${teacherId}')`,
+      );
+    });
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.learner_schedule_slot (organization_id, learner_id, teacher_id, weekday, start_minute, duration_minutes, timezone, valid_from, created_by)
+       values ('${orgId}', '${gone.learner.id}', '${teacherId}', 2, 1000, 30, 'Africa/Cairo', current_date - 10, '${adminStaffId}')`,
+    ).catch(() => undefined);
     expect(await drawn()).toEqual(expect.arrayContaining([held, apology, open, mine]));
 
     expect((await purge(gone.account.id)).deleted).toBe(true);
 
-    // The records that the purge keeps are still in the table...
-    const kept = await g.prisma.$queryRaw<Array<{ id: string }>>`select id::text from chat.lesson where id in (${held}::uuid, ${apology}::uuid)`;
-    expect(kept.map((r) => r.id).sort()).toEqual([held, apology].sort());
-    // ... and none of them is on the calendar.
+    const left = await g.prisma.$queryRaw<Array<{ n: bigint }>>`select count(*) n from chat.lesson where learner_id = ${gone.learner.id}::uuid`;
+    expect(Number(left[0]!.n)).toBe(0);
+    expect(Number((await g.prisma.$queryRaw<Array<{ n: bigint }>>`select count(*) n from chat.lesson_report where lesson_id = ${held}::uuid`)[0]!.n)).toBe(0);
+    expect(Number((await g.prisma.$queryRaw<Array<{ n: bigint }>>`select count(*) n from chat.learner_schedule_slot where learner_id = ${gone.learner.id}::uuid`)[0]!.n)).toBe(0);
     const now = await drawn();
-    expect(now).not.toContain(held);
-    expect(now).not.toContain(apology);
-    expect(now).not.toContain(open);
+    for (const id of [held, apology, open]) expect(now).not.toContain(id);
     expect(now).toContain(mine);
   });
 
-  it('is hidden by the service too: the window lists no such lesson and the teacher\'s booked time no longer counts it', async () => {
+  it('is hidden by the service too: the window lists no such lesson', async () => {
     const gone = await newFamily('svc');
     const id = await lessonFor(gone.learner.id, 4, 'student_apology');
     const from = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
@@ -187,39 +195,73 @@ describe('a child whose package is locked', () => {
 });
 
 describe('the one-off cleanup', () => {
-  it('lists what the schedule hides, names the open weekly times of closed children, and ends only those, once', async () => {
-    const f = await newFamily('clean');
-    const other = await newFamily('clean-ok');
-    await lessonFor(f.learner.id, 2);
+  /** What the old purge left: an empty shell (purged_at set) with lessons, a report, a weekly time and a violation on a lesson. */
+  async function oldShell(tag: string) {
+    const f = await newFamily(tag);
+    const held = await lessonFor(f.learner.id, -3, 'held');
+    const next = await lessonFor(f.learner.id, 4, 'student_apology');
+    const violation = randomUUID();
+    await g.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
+      await tx.$executeRawUnsafe(
+        `insert into chat.lesson_report (lesson_id, organization_id, teacher_id, covered, entered_by_kind, entered_by) values ('${held}', '${orgId}', '${teacherId}', 'Surah topic', 'teacher', '${teacherId}')`,
+      );
+      await tx.$executeRawUnsafe(
+        `insert into chat.learner_schedule_slot (organization_id, learner_id, teacher_id, weekday, start_minute, duration_minutes, timezone, valid_from, created_by)
+         values ('${orgId}', '${f.learner.id}', '${teacherId}', 3, ${600 + day++ * 30}, 30, 'Africa/Cairo', current_date - 10, '${adminStaffId}')`,
+      );
+      await tx.$executeRawUnsafe(
+        `insert into chat.teacher_violation (id, organization_id, teacher_id, lesson_id, kind, occurred_at, month, recorded_by)
+         values ('${violation}', '${orgId}', '${teacherId}', '${held}', 'teacher_no_show', now() - interval '3 days', date_trunc('month', now())::date, '${adminStaffId}')`,
+      );
+      await tx.$executeRawUnsafe(`update chat.learner set purged_at = now() where id = '${f.learner.id}'`);
+      await tx.$executeRawUnsafe(`update chat.family set purged_at = now() where id = '${f.family.id}'`);
+    });
+    return { f, held, next, violation };
+  }
+  const n = async (sql: string) => Number((await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(sql))[0]!.n);
+
+  it('a dry run counts and writes nothing; --apply deletes the lessons, their report and the weekly times, deletes the violation of one of those lessons, and touches no other family', async () => {
+    const shell = await oldShell('old');
+    const ok = await newFamily('old-ok');
+    const mine = await lessonFor(ok.learner.id, 5);
+
+    const hidden = await listHiddenLessons(g.prisma);
+    expect(hidden.filter((h) => h.learnerId === shell.f.learner.id)).toEqual([expect.objectContaining({ reason: 'deleted', lessons: 2, upcoming: 1 })]);
+
+    const dry = await countDeletedAccountLessons(g.prisma);
+    expect(dry.applied).toBe(false);
+    expect(dry.tables).toMatchObject({ lesson: 2, lesson_report: 1, learner_schedule_slot: 1, teacher_violation: 1 });
+    expect(await n(`select count(*) n from chat.lesson where learner_id = '${shell.f.learner.id}'`)).toBe(2); // nothing written
+
+    const done = await deleteDeletedAccountLessons(g.prisma);
+    expect(done.applied).toBe(true);
+    expect(done.tables).toMatchObject({ lesson: 2, lesson_report: 1, learner_schedule_slot: 1 });
+    expect(await n(`select count(*) n from chat.lesson where learner_id = '${shell.f.learner.id}'`)).toBe(0);
+    expect(await n(`select count(*) n from chat.lesson_report where lesson_id = '${shell.held}'`)).toBe(0);
+    expect(await n(`select count(*) n from chat.learner_schedule_slot where learner_id = '${shell.f.learner.id}'`)).toBe(0);
+    // The violation of a deleted lesson is a fact of that lesson and goes with it.
+    expect(await n(`select count(*) n from chat.teacher_violation where id = '${shell.violation}'`)).toBe(0);
+    // Another family is untouched, and nothing is left to do.
+    expect(await drawn()).toContain(mine);
+    expect((await countDeletedAccountLessons(g.prisma)).rows).toBe(0);
+    expect((await deleteDeletedAccountLessons(g.prisma)).rows ?? 0).toBe(0);
+    // The guard on lessons is back on: a lesson cannot be deleted by hand.
+    await expect(g.prisma.$executeRawUnsafe(`delete from chat.lesson where id = '${mine}'`)).rejects.toThrow();
+    // One audit line per run that deleted something.
+    expect(await n(`select count(*) n from chat.audit_log where action = 'lessons.closed_accounts_purged'`)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('lists a child stopped for good as hidden but does not delete their lessons', async () => {
+    const f = await newFamily('clean-stop');
+    const id = await lessonFor(f.learner.id, 2);
     await g.prisma.$executeRawUnsafe(
       `insert into chat.learner_suspension (organization_id, learner_id, kind, reason_code, starts_on, status, created_by)
        values ('${orgId}', '${f.learner.id}', 'permanent', 'other', current_date - 1, 'active', '${adminStaffId}')`,
     );
-    const slot = async (learnerId: string) => {
-      const id = randomUUID();
-      await g.prisma.$executeRawUnsafe(
-        `insert into chat.learner_schedule_slot (id, organization_id, learner_id, teacher_id, weekday, start_minute, duration_minutes, timezone, valid_from, created_by)
-         values ('${id}', '${orgId}', '${learnerId}', '${teacherId}', 3, ${600 + day++ * 30}, 30, 'Africa/Cairo', current_date - 10, '${adminStaffId}')`,
-      );
-      return id;
-    };
-    const stray = await slot(f.learner.id);
-    const fine = await slot(other.learner.id);
-
     const hidden = await listHiddenLessons(g.prisma);
-    expect(hidden.filter((h) => h.learnerId === f.learner.id)).toEqual([expect.objectContaining({ reason: 'stopped', lessons: 1, upcoming: 1 })]);
-    expect(hidden.some((h) => h.learnerId === other.learner.id)).toBe(false);
-
-    const found = await listStraySeries(g.prisma);
-    expect(found.map((s) => s.slotId)).toContain(stray);
-    expect(found.map((s) => s.slotId)).not.toContain(fine);
-    // A dry run writes nothing.
-    expect(await listStraySeries(g.prisma)).toEqual(found);
-
-    expect(await endStraySeries(g.prisma, found.map((s) => s.slotId))).toBe(found.length);
-    expect((await listStraySeries(g.prisma)).map((s) => s.slotId)).not.toContain(stray);
-    expect(await endStraySeries(g.prisma, found.map((s) => s.slotId))).toBe(0);
-    const open = await g.prisma.$queryRaw<Array<{ id: string }>>`select id::text from chat.learner_schedule_slot where valid_to is null and id in (${stray}::uuid, ${fine}::uuid)`;
-    expect(open.map((r) => r.id)).toEqual([fine]);
+    expect(hidden.filter((h) => h.learnerId === f.learner.id)).toEqual([expect.objectContaining({ reason: 'stopped', lessons: 1 })]);
+    await deleteDeletedAccountLessons(g.prisma);
+    expect(await n(`select count(*) n from chat.lesson where id = '${id}'`)).toBe(1);
   });
 });

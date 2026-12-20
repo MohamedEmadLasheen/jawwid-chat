@@ -4,9 +4,10 @@ import type { PrismaClient } from '@prisma/client';
  * The schedule and closed accounts (owner, 2026-12-20): the one-off pass behind `npm run schedule:closed-accounts`.
  *
  * The calendar hides every lesson of a closed account on its own (chat.calendar_lessons, migration 20261225200000): a deleted
- * child or family, a child stopped for good, a child whose package is locked. Lessons are records and are never deleted, so
- * what is left to clean is what could draw lessons again: an open weekly time (a series) of a deleted or stopped child, which
- * the worker would keep turning into lessons. This lists both, and only when asked ends those series.
+ * child or family, a child stopped for good, a child whose package is locked. Owner decision (2026-12-20): a permanently
+ * deleted account takes ALL its lessons and weekly times with it, taught or not. "Delete account completely" now does that
+ * (20261225210000); this pass does it for the accounts deleted before. Stopped and locked children are only listed: their
+ * lessons are not deleted.
  *
  * Output names no one: children and teachers by id, lessons by count and day.
  */
@@ -49,31 +50,23 @@ export async function listHiddenLessons(prisma: Pick<PrismaClient, '$queryRaw'>)
   }));
 }
 
-export interface StraySeries {
-  slotId: string;
-  learnerId: string;
-  reason: 'deleted' | 'stopped';
+export interface DeletedAccountLessons {
+  applied: boolean;
+  rows: number;
+  /** Rows by table: the lessons, their weekly times and everything that hangs on them. */
+  tables: Record<string, number>;
 }
 
-/** Open weekly times of a deleted or stopped child: what would still be turned into lessons. */
-export async function listStraySeries(prisma: Pick<PrismaClient, '$queryRaw'>): Promise<StraySeries[]> {
-  const rows = await prisma.$queryRaw<Array<{ slot_id: string; learner_id: string; reason: 'deleted' | 'stopped' }>>`
-    SELECT s.id::text AS slot_id, s.learner_id::text AS learner_id,
-           CASE WHEN n.purged_at IS NOT NULL OR f.purged_at IS NOT NULL THEN 'deleted' ELSE 'stopped' END AS reason
-      FROM chat.learner_schedule_slot s
-      JOIN chat.learner n ON n.id = s.learner_id
-      LEFT JOIN chat.family f ON f.id = n.family_id
-     WHERE s.valid_to IS NULL
-       AND (n.purged_at IS NOT NULL OR f.purged_at IS NOT NULL
-            OR EXISTS (SELECT 1 FROM chat.learner_suspension x WHERE x.learner_id = s.learner_id AND x.kind = 'permanent' AND x.status = 'active'))
-     ORDER BY s.id`;
-  return rows.map((r) => ({ slotId: r.slot_id, learnerId: r.learner_id, reason: r.reason }));
+/** What deleting the lessons and weekly times of already-deleted accounts would remove (writes nothing). */
+export async function countDeletedAccountLessons(prisma: Pick<PrismaClient, '$queryRaw'>): Promise<DeletedAccountLessons> {
+  const rows = await prisma.$queryRaw<Array<{ r: DeletedAccountLessons }>>`SELECT chat.purge_closed_account_lessons(false) AS r`;
+  return rows[0]!.r;
 }
 
-/** End those series today (the weekly time stays as history; no lesson is touched). Returns how many were ended. */
-export async function endStraySeries(prisma: PrismaClient, slotIds: readonly string[]): Promise<number> {
-  if (slotIds.length === 0) return 0;
-  return prisma.$executeRaw`
-    UPDATE chat.learner_schedule_slot SET valid_to = greatest(valid_from, (now() AT TIME ZONE 'Africa/Cairo')::date)
-     WHERE id = ANY (${slotIds as string[]}::uuid[]) AND valid_to IS NULL`;
+/** Delete them, in one transaction (the database function switches the "lessons are kept" guards off inside it and on again). */
+export async function deleteDeletedAccountLessons(prisma: PrismaClient): Promise<DeletedAccountLessons> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<Array<{ r: DeletedAccountLessons }>>`SELECT chat.purge_closed_account_lessons(true) AS r`;
+    return rows[0]!.r;
+  });
 }
