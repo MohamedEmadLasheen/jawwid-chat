@@ -35,6 +35,22 @@ interface Row {
   last_activity_at: Date;
 }
 
+/** The two facts the rule reads, as SQL over a `chat.conversation` row aliased `c`. ONE definition, used by the list and by the dashboard tile. */
+export const LIVE_MEMBERS_SQL = Prisma.sql`(SELECT count(*)::int FROM chat.conversation_member cm
+             WHERE cm.conversation_id = c.id AND cm.left_at IS NULL
+               AND CASE cm.actor_kind
+                     WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
+                                                  WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL)
+                     WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL)
+                     WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL)
+                     ELSE false
+                   END)`;
+export const LAST_ACTIVITY_SQL = Prisma.sql`COALESCE((SELECT max(m.created_at) FROM chat.message m WHERE m.conversation_id = c.id), c.created_at)`;
+
+/** `c` is NOT in the archive: usable inside another query (the Dashboard tile counts exactly what the main list shows). */
+export const notArchivedSql = (now: Date): Prisma.Sql => Prisma.sql`(c.archived_at IS NULL AND ${LIVE_MEMBERS_SQL} >= 2
+  AND ${LAST_ACTIVITY_SQL} >= ${now}::timestamptz - make_interval(days => ${IDLE_DAYS}::int))`;
+
 /** One statement for any number of conversations. Only ids the caller was already authorized for are passed in. */
 export async function archiveKinds(
   db: Pick<PrismaService, '$queryRaw'>,
@@ -44,18 +60,8 @@ export async function archiveKinds(
   const out = new Map<string, ArchiveKind>();
   if (ids.length === 0) return out;
   const rows = await db.$queryRaw<Row[]>(Prisma.sql`
-    SELECT c.id::text AS id,
-           (SELECT count(*)::int FROM chat.conversation_member cm
-             WHERE cm.conversation_id = c.id AND cm.left_at IS NULL
-               AND CASE cm.actor_kind
-                     WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
-                                                  WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL)
-                     WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL)
-                     WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL)
-                     ELSE false
-                   END) AS live_members,
-           (c.archived_at IS NOT NULL) AS closed,
-           COALESCE((SELECT max(m.created_at) FROM chat.message m WHERE m.conversation_id = c.id), c.created_at) AS last_activity_at
+    SELECT c.id::text AS id, ${LIVE_MEMBERS_SQL} AS live_members, (c.archived_at IS NOT NULL) AS closed,
+           ${LAST_ACTIVITY_SQL} AS last_activity_at
       FROM chat.conversation c
      WHERE c.id = ANY(${ids as string[]}::uuid[])`);
   for (const r of rows) {

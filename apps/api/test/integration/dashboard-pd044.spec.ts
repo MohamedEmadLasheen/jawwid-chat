@@ -224,6 +224,11 @@ describe('GET /dashboard/chats -- chats.waiting', () => {
         `insert into chat.conversation (type, family_id, direct_key) values ('direct', $1::uuid, $2) returning id::text as id`,
         s.familyId, `pd044-${i}-${randomUUID()}`,
       );
+      // A chat nobody can answer is archived (2026-12-21): give each of these its two live members, as a real family chat has.
+      await g.prisma.$executeRawUnsafe(
+        `insert into chat.conversation_member (conversation_id, actor_kind, actor_id, member_role) values ($1::uuid, 'contact', $2::uuid, 'parent'), ($1::uuid, 'staff', $3::uuid, 'admin')`,
+        id, s.parentId, s.ownerId,
+      );
       await parentWrote(id, i + 1);
     }
     const large = await counted(() => g.conversations.dashboardWaiting(sa));

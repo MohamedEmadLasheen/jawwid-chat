@@ -27,7 +27,7 @@ import { StaffAccessBasis as Basis, type StaffAccessBasis } from '../../platform
 import { isStandingBackup } from '../../platform/standing-backup';
 import { Actor, SYSTEM_ACTOR, isConversationStaff } from '../../platform/types';
 import { OutboxService } from '../outbox/outbox.service';
-import { archiveKinds, type ArchiveKind } from './conversation-archive';
+import { archiveKinds, notArchivedSql, type ArchiveKind } from './conversation-archive';
 import { dashboardTile, type DashboardTile } from '../../dashboard/dashboard-tile';
 import type { ConversationCoverDto, ConversationWithLearner, MemberAwayDto, ResolvedMember } from '../contracts/dto';
 import { CommEvent } from '../contracts/events';
@@ -2452,6 +2452,7 @@ export class ConversationService {
     if (!actor.isActive) throw new CommError(CommErrorCode.ACTOR_INACTIVE, 'actor is inactive');
     if (!isConversationStaff(actor) || !actor.organizationId) return [];
 
+    // The tile counts exactly what the main list shows, so a chat the archive rule holds back is not waiting for anyone.
     const ids = await this.authz.visibleConversationIds(actor, now);
     if (ids.length === 0) return [dashboardTile('chats.waiting', 0)];
     const [row] = await this.prisma.$queryRaw<Array<{ count: number; oldest: Date | null }>>`
@@ -2460,6 +2461,7 @@ export class ConversationService {
        WHERE c.id = ANY(${ids}::uuid[])
          AND c.organization_id = ${actor.organizationId}::uuid
          AND c.archived_at IS NULL
+         AND ${notArchivedSql(now)}
          AND c.resolved_at IS NULL
          AND c.last_customer_message_at IS NOT NULL
          AND (c.last_staff_message_at IS NULL OR c.last_customer_message_at > c.last_staff_message_at)`;
