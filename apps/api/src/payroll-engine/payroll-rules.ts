@@ -447,6 +447,17 @@ export const DEPT_KIND: Readonly<Record<PayDept, 'sales' | 'operations' | 'teach
   teaching: 'teachers', sales: 'sales', operations: 'operations', supervision: 'teachers', marketing: null,
 };
 
+/**
+ * The payroll department of a staff member who has no salary record yet, from the kinds of the departments they belong to or manage
+ * (Operations, Sales, Teachers -> supervision). Anyone else (a custom department, none) is Marketing's: the owner's alone.
+ */
+export function inferPayDept(kinds: readonly string[]): PayDept {
+  if (kinds.includes('operations')) return 'operations';
+  if (kinds.includes('sales')) return 'sales';
+  if (kinds.includes('teachers')) return 'supervision';
+  return 'marketing';
+}
+
 export const isOwner = (v: EngineViewer) => v.role === 'super_admin';
 /** Changing the monthly installment of an advance once it is set (a teacher's too): the owner alone. */
 export const canSetInstallment = isOwner;

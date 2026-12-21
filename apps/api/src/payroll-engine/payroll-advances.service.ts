@@ -27,7 +27,7 @@ export class PayrollAdvancesService {
 
   async list(actorId: string, rawKind: unknown, id: string) {
     const w = await this.engine.gate(actorId);
-    const p = await this.engine.payeeOf(w, parsePayeeKind(rawKind), id);
+    const p = await this.engine.payeeOf(w, parsePayeeKind(rawKind), id, undefined, { inferDept: true });
     const states = p.rowId ? await this.engine.advanceStates([p.rowId]) : [];
     const ids = states.map((a) => a.id);
     const used = states.length === 0 ? [] : await this.prisma.$queryRaw<{ advance_id: string; month: string; amount_minor: bigint }[]>`
@@ -65,7 +65,7 @@ export class PayrollAdvancesService {
 
   async add(actorId: string, body: Record<string, unknown>) {
     const w = await this.engine.gate(actorId);
-    const p = await this.engine.payeeOf(w, parsePayeeKind(body.kind), parseUuid(body.id, 'id'));
+    const p = await this.engine.payeeOf(w, parsePayeeKind(body.kind), parseUuid(body.id, 'id'), undefined, { inferDept: true });
     if (!canInputFor(w.viewer, p.dept, p)) throw forbidden('you do not enter advances for this person');
     if (p.kind === 'staff' && p.rowId === null) throw closed('record this person\'s salary first: an advance is taken from the payslip');
     let currency: AdvanceCurrency;

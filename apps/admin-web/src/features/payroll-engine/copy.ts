@@ -18,7 +18,7 @@ export const A = {
   originalRate: { ar: 'المبلغ الأصلي {amount} بسعر {rate} جنيه للدولار', en: 'Original amount {amount} at {rate} EGP per USD' },
   changeInstallment: { ar: 'تعديل القسط', en: 'Change installment' },
   changeInstallmentTitle: { ar: 'تعديل القسط الشهري', en: 'Change the monthly installment' },
-  needsSalary: { ar: 'سجّل مرتب الموظف أولًا: السلفة تُخصم من قسيمة المرتب.', en: 'Record the employee\'s salary first: an advance is taken from the payslip.' },
+  needsSalary: { ar: 'سجّل المرتب الأول: السلفة تُخصم من قسيمة المرتب.', en: 'Record the employee\'s salary first: an advance is taken from the payslip.' },
   startMonth: { ar: 'أول شهر للخصم', en: 'First month to take it' },
   note: { ar: 'ملاحظة', en: 'Note' },
   save: { ar: 'حفظ', en: 'Save' },

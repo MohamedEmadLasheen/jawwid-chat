@@ -309,6 +309,14 @@ describe('E. advances', () => {
     expect((await advances.list(salesMgr, 'staff', salesStaff)).advances.find((a) => a.original?.currency === 'USD')).toMatchObject({ takenMinor: 100000, remainingMinor: 400000 });
   });
 
+  it('a person with no salary record yet still has the tab: needsSalary, nothing to add; only the owner and their department manager see it', async () => {
+    const view = await advances.list(salesMgr, 'staff', salesStaff);
+    expect(view).toMatchObject({ needsSalary: true, canInput: false, advances: [] });
+    expect((await advances.list(ownerId, 'staff', salesStaff)).needsSalary).toBe(true);
+    expect(await codeOf(advances.list(teachersMgr, 'staff', salesStaff))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+    expect(await codeOf(advances.add(salesMgr, { kind: 'staff', id: salesStaff, amount: '100', installment: '50' }))).toBe(CommErrorCode.FINANCE_CLOSED);
+  });
+
   it('a manager never records an advance for themself', async () => {
     expect(await codeOf(advances.add(salesMgr, { kind: 'staff', id: salesMgr, amount: '100', installment: '50' }))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
   });
