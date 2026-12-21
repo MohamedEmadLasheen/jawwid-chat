@@ -650,3 +650,129 @@ describe('§8 the super admin', () => {
     await expect(stories.authorizeMediaRead(d.id, superAdminId)).resolves.toEqual({ objectKey: 'stories/sa' });
   });
 });
+
+// ---------------------------------------------------------------------------
+// §7 Late joiners: a live story shows to every account its audience covers, as the audience was set at publish.
+// ---------------------------------------------------------------------------
+
+describe('§7 a live story reaches accounts created after it, judged by its audience and not its publisher', () => {
+  const live = (r: { id: string }[]) => r.map((i) => i.id);
+
+  beforeEach(async () => {
+    (stories as unknown as { readerCheckMs: number }).readerCheckMs = 0;
+    await prisma.$executeRawUnsafe(`truncate chat.story_view, chat.story_recipient, chat.story_audience, chat.story cascade`);
+  });
+
+  async function newTeacher(): Promise<string> {
+    const id = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.teacher (id, name, is_active) values ('${id}'::uuid, 'teacher_late', true)`);
+    return id;
+  }
+
+  it('a NEW teacher sees a teachers\' story and an "everyone" story on the first open, and not a families\' story', async () => {
+    const forTeachers = await publish(superAdminId, segment({ who: 'teachers' }));
+    const forEveryone = await publish(superAdminId, segment({ who: 'everyone' }));
+    const forFamilies = await publish(s.managerId, segment({ who: 'families' }));
+    const t = await newTeacher();
+    expect(live(await stories.feed(t)).sort()).toEqual([forTeachers, forEveryone].sort());
+    expect(live(await stories.feed(t))).not.toContain(forFamilies);
+  });
+
+  it('a NEW parent sees the families\' and the "everyone" story on the first open, and not a teachers\' story', async () => {
+    const forTeachers = await publish(superAdminId, segment({ who: 'teachers' }));
+    const forEveryone = await publish(superAdminId, segment({ who: 'everyone' }));
+    const forFamilies = await publish(s.managerId, segment({ who: 'families' }));
+    const { contactId } = await addFamily({ name: 'family_late', country: 'AE', plan: 3, children: 1 });
+    const got = live(await stories.feed(contactId));
+    expect(got.sort()).toEqual([forEveryone, forFamilies].sort());
+    expect(got).not.toContain(forTeachers);
+  });
+
+  it('a segment (UAE, 3-month plan) reaches a new family that matches and not one that does not', async () => {
+    const id = await publish(s.managerId, segment({ who: 'families', countries: ['AE'], planMonths: [3] }));
+    const match = await addFamily({ name: 'family_match', country: 'AE', plan: 3, children: 1 });
+    const other = await addFamily({ name: 'family_other', country: 'AE', plan: 12, children: 1 });
+    expect(live(await stories.feed(match.contactId))).toEqual([id]);
+    expect(live(await stories.feed(other.contactId))).toEqual([]);
+  });
+
+  it('still reaches a new account after the PUBLISHER lost the permission (role changed) or left (deactivated)', async () => {
+    const id = await publish(s.managerId, segment({ who: 'families' }));
+    const teachersStory = await publish(superAdminId, segment({ who: 'teachers' }));
+    const { contactId } = await addFamily({ name: 'family_after', country: null, plan: null, children: 0 });
+    const t = await newTeacher();
+    const staffBefore = await prisma.$queryRawUnsafe<Array<{ role: string; is_active: boolean }>>(
+      `select role, is_active from chat.staff where id in ('${s.managerId}'::uuid)`,
+    );
+    // The Operations manager loses the role, and the super admin who published the teachers' story is deactivated.
+    try {
+      await prisma.$executeRawUnsafe(`update chat.staff set role = 'finance' where id = '${s.managerId}'::uuid`);
+      await prisma.$executeRawUnsafe(`update chat.staff set is_active = false, left_at = now() where id = '${superAdminId}'::uuid`);
+      expect(live(await stories.feed(contactId))).toEqual([id]);
+      expect(live(await stories.feed(t))).toEqual([teachersStory]);
+    } finally {
+      await prisma.$executeRawUnsafe(`update chat.staff set role = '${staffBefore[0]!.role}' where id = '${s.managerId}'::uuid`);
+      await prisma.$executeRawUnsafe(`update chat.staff set is_active = true, left_at = null where id = '${superAdminId}'::uuid`);
+    }
+  });
+
+  it('a person who stops matching stops seeing the story; one who starts matching sees it, with no republish', async () => {
+    const id = await publish(s.managerId, segment({ who: 'families', countries: ['AE'] }));
+    const f = await addFamily({ name: 'family_moves', country: 'AE', plan: 1, children: 1 });
+    expect(live(await stories.feed(f.contactId))).toEqual([id]);
+    await prisma.$executeRawUnsafe(`update chat.family set country_code = 'KW' where id = '${f.familyId}'::uuid`);
+    expect(live(await stories.feed(f.contactId))).toEqual([]);
+    await prisma.$executeRawUnsafe(`update chat.family set country_code = 'AE' where id = '${f.familyId}'::uuid`);
+    expect(live(await stories.feed(f.contactId))).toEqual([id]);
+    // A teacher who left is dropped by the whole-organization pass as well.
+    const teachersStory = await publish(superAdminId, segment({ who: 'teachers' }));
+    const t = await newTeacher();
+    await stories.topUpLiveAudiences((await prisma.story.findUniqueOrThrow({ where: { id: teachersStory } })).organizationId);
+    expect(await prisma.storyRecipient.count({ where: { storyId: teachersStory, actorId: t } })).toBe(1);
+    await prisma.$executeRawUnsafe(`update chat.teacher set is_active = false where id = '${t}'::uuid`);
+    await stories.topUpLiveAudiences((await prisma.story.findUniqueOrThrow({ where: { id: teachersStory } })).organizationId);
+    expect(await prisma.storyRecipient.count({ where: { storyId: teachersStory, actorId: t } })).toBe(0);
+  });
+
+  it('an expired or deleted story is never extended to a new account', async () => {
+    const gone = await publish(s.managerId, segment({ who: 'families' }));
+    await prisma.story.update({ where: { id: gone }, data: { deletedAt: new Date(), deletedReason: 'test', state: StoryState.DELETED } });
+    const old = await publish(s.managerId, segment({ who: 'families' }));
+    await prisma.story.update({ where: { id: old }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+    const { contactId } = await addFamily({ name: 'family_nolive', country: null, plan: null, children: 0 });
+    expect(live(await stories.feed(contactId))).toEqual([]);
+    expect(await prisma.storyRecipient.count({ where: { storyId: { in: [gone, old] }, actorId: contactId } })).toBe(0);
+  });
+
+  it('a story that cannot be judged is skipped with a WARNING and keeps the rows it has', async () => {
+    const id = await publish(s.managerId, [{ kind: StoryAudienceKind.FAMILY, refId: s.familyId }]);
+    const before = await recipientsOf(id);
+    // The family it names no longer exists in a form the resolver accepts (another organization's id).
+    await prisma.storyAudience.updateMany({ where: { storyId: id }, data: { refId: randomUUID() } });
+    const warn = jest.spyOn((stories as unknown as { log: { warn: (m: string) => void } }).log, 'warn').mockImplementation(() => undefined);
+    try {
+      const org = (await prisma.story.findUniqueOrThrow({ where: { id } })).organizationId;
+      await stories.topUpLiveAudiences(org);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`story ${id}: audience top-up skipped`));
+      expect(await recipientsOf(id)).toEqual(before);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('the dry run counts what the organization pass would add and drop, and changes nothing', async () => {
+    const id = await publish(superAdminId, segment({ who: 'everyone' }));
+    const t = await newTeacher();
+    const { contactId } = await addFamily({ name: 'family_dry', country: null, plan: null, children: 0 });
+    const org = (await prisma.story.findUniqueOrThrow({ where: { id } })).organizationId;
+    const before = await prisma.storyRecipient.count();
+    const report: import('@communication/stories/story.service').StoryAudienceSyncReport[] = [];
+    await stories.topUpLiveAudiences(org, { dryRun: true, report });
+    expect(await prisma.storyRecipient.count()).toBe(before);
+    expect(report).toHaveLength(1);
+    expect(report[0]).toMatchObject({ storyId: id, wouldAddTeachers: 1, wouldAddContacts: 1, wouldDrop: 0 });
+    // The real pass then adds exactly those two.
+    expect(await stories.topUpLiveAudiences(org)).toBe(2);
+    expect(await prisma.storyRecipient.count({ where: { storyId: id, actorId: { in: [t, contactId] } } })).toBe(2);
+  });
+});

@@ -18,6 +18,7 @@ import {
   ActorKind,
   STORY_BACKGROUNDS,
   StaffRole,
+  StoryAudienceKind,
   StoryCtaKind,
   StoryMediaKind,
   StoryState,
@@ -224,16 +225,31 @@ export interface StoryAnalytics {
  * Set only by server code, never from a request body: the certificate flow publishes a Story whose audience its CATEGORY
  * fixes (for example all teachers), whoever the requester is (see StoryAudienceResolver `certificateStory`).
  */
+/** One line of the backfill's dry run: what the whole-organization pass WOULD change for one live story. */
+export interface StoryAudienceSyncReport {
+  storyId: string;
+  audience: string[];
+  recipientsNow: number;
+  wouldAdd: number;
+  wouldAddTeachers: number;
+  wouldAddContacts: number;
+  wouldDrop: number;
+}
+
 export interface TrustedStoryCaller {
   certificate?: boolean;
 }
 
-/** A feed read re-checks the organization's live audiences at most this often. */
-const STORY_TOP_UP_MIN_MS = 30_000;
-/** ... and for an account's first read in this process. */
-const STORY_TOP_UP_FIRST_READ_MS = 5_000;
-/** The worker's own pass (the backfill, and accounts that are never read) at most this often. */
+/** A reader's own audience check (add what they now match, drop what they no longer match) runs at most this often per account in this process; the first read of an account is never throttled. */
+const STORY_READER_CHECK_MS = 60_000;
+/** The worker's whole-organization pass (accounts that are never read, and the backfill) at most this often. */
 const STORY_TOP_UP_WORKER_MS = 300_000;
+/** The audience clauses that name a property of people (not a fixed set of named records): a row they produced is dropped when the person stops matching. */
+const BROAD_STORY_CLAUSES: readonly string[] = [
+  StoryAudienceKind.ALL_FAMILIES,
+  StoryAudienceKind.ALL_TEACHERS,
+  StoryAudienceKind.SEGMENT,
+];
 
 @Injectable()
 export class StoryService {
@@ -682,17 +698,10 @@ export class StoryService {
     const decision = this.authz.canReadStories(actor);
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
 
-    // Somebody who joined after a story went out (a new teacher, a new family contact) is added to the live stories
-    // their audience clauses cover BEFORE the join below reads their rows. Throttled per organization.
-    // An account this process has not served yet (a brand-new one included) gets a fresher check than the rest.
-    if (actor.organizationId) {
-      const first = !this.feedSeen.has(actor.actorId);
-      if (first) {
-        if (this.feedSeen.size > 50_000) this.feedSeen.clear();
-        this.feedSeen.add(actor.actorId);
-      }
-      await this.topUpIfDue(actor.organizationId, first ? STORY_TOP_UP_FIRST_READ_MS : STORY_TOP_UP_MIN_MS);
-    }
+    // Somebody who joined after a story went out (a new teacher, a new family contact) is added to the live stories their
+    // audience covers BEFORE the join below reads their rows, and a story they no longer match is dropped. Judged on
+    // the audience as it was set at publish (never the publisher's current permissions), for this reader only.
+    await this.syncReader(actor);
 
     const pageSize = Number(await this.config.get('story.feed_page_size'));
     const now = new Date();
@@ -738,7 +747,9 @@ export class StoryService {
   // Late joiners
   // -------------------------------------------------------------------------
 
-  private readonly feedSeen = new Set<string>();
+  private readonly readerChecked = new Map<string, number>();
+  /** How often one account's own audience check may run; a test sets it to 0. */
+  readerCheckMs = STORY_READER_CHECK_MS;
   private readonly topUpLast = new Map<string, number>();
   private readonly topUpRunning = new Map<string, Promise<number>>();
 
@@ -764,15 +775,8 @@ export class StoryService {
     }
   }
 
-  /**
-   * The audience is resolved to people when a story is published (a snapshot), so an account created afterwards was
-   * never a recipient and never saw a story that is still live. This re-resolves every LIVE story's own audience clauses
-   * (the same resolver, under the publisher's live scope, with the same reply-scope rule) and ADDS the people who are
-   * missing. It never removes anyone, never revives an expired or deleted story, never touches a certificate Story (its
-   * audience is bound to a family's consent) and sends no notification. A story whose publisher can no longer address its
-   * audience is left as it was. Idempotent. Returns the number of recipient rows added.
-   */
-  async topUpLiveAudiences(organizationId: string): Promise<number> {
+  /** The live stories whose audience is judged after publish: not deleted, not expired, not a certificate story (its audience is bound to a family's consent). */
+  private async liveJudgedStories(organizationId: string) {
     const now = new Date();
     const live = await this.prisma.story.findMany({
       where: {
@@ -783,7 +787,7 @@ export class StoryService {
       },
       include: { audiences: true },
     });
-    if (live.length === 0) return 0;
+    if (live.length === 0) return [];
     const certificateStories = new Set(
       (
         await this.prisma.appreciationCertificate.findMany({
@@ -792,30 +796,172 @@ export class StoryService {
         })
       ).map((c) => c.storyId),
     );
-    let added = 0;
-    for (const story of live) {
-      if (certificateStories.has(story.id) || story.audiences.length === 0) continue;
+    return live.filter((l) => !certificateStories.has(l.id) && l.audiences.length > 0);
+  }
+
+  /**
+   * Who a live story's audience covers NOW, judged on the clauses as they were set at publish. The publisher's current
+   * permissions are deliberately not asked (they may have left, changed role or lost a learner): the clause says who
+   * matches. Only the publisher's id and organization are used (an `assigned_families` clause is, by definition, relative
+   * to the publisher's own learners). `onlyActorId` narrows the same judgement to one person.
+   */
+  private async judgeAudience(
+    story: { id: string; organizationId: string; publishedBy: string | null; createdBy: string; audiences: Array<{ kind: string; refId: string | null; filter: unknown }> },
+    onlyActorId?: string,
+  ): Promise<ResolvedRecipient[]> {
+    const clauses = story.audiences.map((a) => ({ kind: a.kind, refId: a.refId, filter: a.filter }));
+    const only = onlyActorId ? { onlyActorId } : {};
+    const publisherId = story.publishedBy ?? story.createdBy;
+    // A publisher who is still staff keeps the NARROWER scope they published under (a supervisor's "all families" is her
+    // own families; the Operations manager's is families only). Where that scope no longer permits the clause (the
+    // publisher lost the role or a learner, or was deactivated) the clause itself decides: nobody is hidden from a live
+    // story because of what its publisher may do today.
+    const current = await this.identity.resolveActor(publisherId).catch(() => null);
+    if (current && current.isActive && current.kind === ActorKind.STAFF) {
       try {
-        const author = await this.requireActor(story.publishedBy ?? story.createdBy);
-        this.requirePublisher(author);
-        const resolved = await this.audience.resolve(
-          author,
-          story.audiences.map((a) => ({ kind: a.kind, refId: a.refId, filter: a.filter })),
-        );
-        const { kept } = await this.applyReplyScope(author, resolved.recipients, story.ctaKind);
-        if (kept.length === 0) continue;
-        const result = await this.prisma.storyRecipient.createMany({
-          data: kept.map((r) => ({ storyId: story.id, actorId: r.actorId, actorKind: r.actorKind, matchedKind: r.matchedKind })),
-          skipDuplicates: true,
-        });
-        added += result.count;
+        return (await this.audience.resolve(current, clauses, { judge: only })).recipients;
       } catch (err) {
-        // The publisher left, lost the role or lost a family: this story keeps the audience it had.
-        this.log.debug?.(`story ${story.id}: audience top-up skipped: ${err instanceof Error ? err.message : 'unknown error'}`);
+        if (!(err instanceof CommError) || err.code !== CommErrorCode.STORY_AUDIENCE_INVALID) throw err;
       }
     }
-    if (added > 0) this.log.log(`story audiences topped up: ${added} recipient(s) added in organization ${organizationId}`);
+    const publisher = { actorId: publisherId, organizationId: story.organizationId } as Actor;
+    return (await this.audience.resolve(publisher, clauses, { judge: { snapshot: true, ...only } })).recipients;
+  }
+
+  /** The reply-scope rule of a "message the publisher" button, for people who are being ADDED (nobody is ever dropped by it). */
+  private async additionsInReplyScope(
+    story: { organizationId: string; publishedBy: string | null; createdBy: string; ctaKind: string | null },
+    additions: ResolvedRecipient[],
+  ): Promise<ResolvedRecipient[]> {
+    if (additions.length === 0) return additions;
+    const publisher = { actorId: story.publishedBy ?? story.createdBy, organizationId: story.organizationId } as Actor;
+    return (await this.applyReplyScope(publisher, additions, story.ctaKind)).kept;
+  }
+
+  /**
+   * The reader's own check, on opening the feed: for every live story of their organization, a person the audience now
+   * covers (an account created after the story went out included) is added at once, and a person a broad clause (everyone,
+   * families, teachers, a segment) no longer covers is dropped. Add-only for stories that name records (a family, a contact,
+   * a group): those rows are dropped only when the account is gone. A story whose audience cannot be judged is skipped,
+   * with a warning, and keeps the rows it has. Never breaks the feed.
+   */
+  private async syncReader(actor: Actor): Promise<void> {
+    if (!actor.organizationId) return;
+    const last = this.readerChecked.get(actor.actorId);
+    if (last !== undefined && Date.now() - last < this.readerCheckMs) return;
+    if (this.readerChecked.size > 50_000) this.readerChecked.clear();
+    this.readerChecked.set(actor.actorId, Date.now());
+    try {
+      const live = await this.liveJudgedStories(actor.organizationId);
+      if (live.length === 0) return;
+      const mine = new Map(
+        (
+          await this.prisma.storyRecipient.findMany({
+            where: { actorId: actor.actorId, storyId: { in: live.map((l) => l.id) } },
+            select: { storyId: true, matchedKind: true },
+          })
+        ).map((r) => [r.storyId, r.matchedKind]),
+      );
+      for (const story of live) {
+        const heldKind = mine.get(story.id);
+        // Already a recipient through a named record: nothing to re-judge for this reader.
+        if (heldKind !== undefined && !BROAD_STORY_CLAUSES.includes(heldKind)) continue;
+        try {
+          const matched = (await this.judgeAudience(story, actor.actorId)).find((r) => r.actorId === actor.actorId);
+          if (matched && heldKind === undefined) {
+            const [add] = await this.additionsInReplyScope(story, [matched]);
+            if (add) {
+              await this.prisma.storyRecipient.createMany({
+                data: [{ storyId: story.id, actorId: add.actorId, actorKind: add.actorKind, matchedKind: add.matchedKind }],
+                skipDuplicates: true,
+              });
+            }
+          } else if (!matched && heldKind !== undefined && !story.audiences.some((a) => a.kind === StoryAudienceKind.ASSIGNED_FAMILIES)) {
+            await this.prisma.storyRecipient.deleteMany({ where: { storyId: story.id, actorId: actor.actorId } });
+          }
+        } catch (err) {
+          this.log.warn(`story ${story.id}: audience check for one reader skipped: ${err instanceof Error ? err.message : 'unknown error'}`);
+        }
+      }
+    } catch (err) {
+      this.readerChecked.delete(actor.actorId);
+      this.log.warn(`story audience check for a reader failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }
+
+  /**
+   * The whole-organization pass (the worker, and the backfill): for every live story, ADD the people its audience covers
+   * and DROP those a broad clause no longer covers (judged as `syncReader` does, never by the publisher's current
+   * permissions). Never revives an expired or deleted story, never touches a certificate story, sends no notification.
+   * A story that cannot be judged is skipped with a warning and keeps its rows. Idempotent. Returns the rows added.
+   */
+  async topUpLiveAudiences(organizationId: string, opts: { dryRun?: boolean; report?: StoryAudienceSyncReport[] } = {}): Promise<number> {
+    const live = await this.liveJudgedStories(organizationId);
+    let added = 0;
+    let dropped = 0;
+    for (const story of live) {
+      try {
+        const resolved = await this.judgeAudience(story);
+        const have = await this.prisma.storyRecipient.findMany({
+          where: { storyId: story.id },
+          select: { actorId: true, actorKind: true, matchedKind: true },
+        });
+        const haveIds = new Set(have.map((h) => h.actorId));
+        const resolvedIds = new Set(resolved.map((r) => r.actorId));
+        const toAdd = await this.additionsInReplyScope(story, resolved.filter((r) => !haveIds.has(r.actorId)));
+        const judgeBroadOnly = !story.audiences.some((a) => a.kind === StoryAudienceKind.ASSIGNED_FAMILIES);
+        const stale = have.filter((h) => !resolvedIds.has(h.actorId));
+        // A row from a broad clause is dropped when the person stops matching; a row from a named record only when the account is gone.
+        const goneIds = await this.accountsGone(stale.filter((h) => !BROAD_STORY_CLAUSES.includes(h.matchedKind)));
+        const toDrop = judgeBroadOnly
+          ? stale.filter((h) => BROAD_STORY_CLAUSES.includes(h.matchedKind) || goneIds.has(h.actorId)).map((h) => h.actorId)
+          : [];
+        opts.report?.push({
+          storyId: story.id,
+          audience: story.audiences.map((a) => a.kind),
+          recipientsNow: have.length,
+          wouldAdd: toAdd.length,
+          wouldAddTeachers: toAdd.filter((r) => r.actorKind === ActorKind.TEACHER).length,
+          wouldAddContacts: toAdd.filter((r) => r.actorKind === ActorKind.CONTACT).length,
+          wouldDrop: toDrop.length,
+        });
+        if (opts.dryRun) continue;
+        if (toAdd.length > 0) {
+          const result = await this.prisma.storyRecipient.createMany({
+            data: toAdd.map((r) => ({ storyId: story.id, actorId: r.actorId, actorKind: r.actorKind, matchedKind: r.matchedKind })),
+            skipDuplicates: true,
+          });
+          added += result.count;
+        }
+        if (toDrop.length > 0) {
+          const result = await this.prisma.storyRecipient.deleteMany({ where: { storyId: story.id, actorId: { in: toDrop } } });
+          dropped += result.count;
+        }
+      } catch (err) {
+        // The audience could not be judged (a record it names is gone, a query failed): the story keeps the rows it has.
+        this.log.warn(`story ${story.id}: audience top-up skipped: ${err instanceof Error ? err.message : 'unknown error'}`);
+      }
+    }
+    if (added > 0 || dropped > 0) {
+      this.log.log(`story audiences synced: ${added} recipient(s) added, ${dropped} dropped in organization ${organizationId}`);
+    }
     return added;
+  }
+
+  /** Of these recipients, the ones whose own account is gone, deactivated or can no longer be messaged. */
+  private async accountsGone(rows: Array<{ actorId: string; actorKind: string }>): Promise<Set<string>> {
+    const contactIds = rows.filter((r) => r.actorKind === ActorKind.CONTACT).map((r) => r.actorId);
+    const teacherIds = rows.filter((r) => r.actorKind === ActorKind.TEACHER).map((r) => r.actorId);
+    const [contacts, teachers] = await Promise.all([
+      contactIds.length
+        ? this.prisma.contact.findMany({ where: { id: { in: contactIds }, isActive: true, canMessage: true }, select: { id: true } })
+        : Promise.resolve([]),
+      teacherIds.length
+        ? this.prisma.teacher.findMany({ where: { id: { in: teacherIds }, isActive: true, leftAt: null }, select: { id: true } })
+        : Promise.resolve([]),
+    ]);
+    const alive = new Set([...contacts, ...teachers].map((a) => a.id));
+    return new Set(rows.map((r) => r.actorId).filter((id) => !alive.has(id)));
   }
 
   /** The worker's pass: every organization, so existing accounts that missed a live story get it without waiting for a read. */
