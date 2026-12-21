@@ -918,6 +918,18 @@ describe('Who wrote it (WhatsApp layout)', () => {
     expect(within(screen.getByText('body m2').closest('li')!).queryByText(/covering/)).not.toBeInTheDocument()
   })
 
+  it('a cover written before the shown name was stamped never says "covering for" its own sender', async () => {
+    stubApi({
+      conversations: [conv('c1', { type: 'family_group', members: [ME, member('parent-1', 'contact', 'Parent One'), member('t1', 'teacher', 'Teacher One')], memberCount: 3 })],
+      messages: { c1: [msg('m1', 1, { authorKind: 'staff', authorId: 'sub-1', authorDisplayName: 'Maryam', attribution: { sender: { id: 'sub-1', name: 'Maryam' }, shownAs: null, viaCover: true, mine: false, underMyName: false } })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    const row = screen.getByText('body m1').closest('li')!
+    expect(within(row).getByText('Maryam, covering')).toBeInTheDocument()
+    expect(within(row).queryByText(/covering for/)).not.toBeInTheDocument()
+  })
+
   it('DEC-25: someone only reading a private chat of two others still sees who spoke', async () => {
     stubApi({
       conversations: [

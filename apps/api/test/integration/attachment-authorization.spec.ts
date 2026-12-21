@@ -109,15 +109,14 @@ describe('a member who may read but may not send is refused', () => {
     );
   });
 
-  it('refuses a department manager who may READ a supervisor\'s teacher channel but is not a party to it', async () => {
+  it('authorizes a department manager who may READ a supervisor\'s teacher channel without being a party to it (owner, 2026-12-21: never read-only)', async () => {
     // PD-8: manager_c runs Operations, so they read admin_a's Teacher<->Admin
-    // 1:1 -- which is what makes this the read-but-not-send case -- but it is
-    // a channel between two other people, answerable only by its members.
+    // 1:1. Since 2026-12-21 a manager is never read-only, so they may send in it too.
     const conv = await g.conversations.getOrCreateDirect(s.teacherId, s.ownerId);
     const manager = await g.conversations.requireActor(s.managerId);
     expect(await g.conversations.staffInScope(manager, conv)).toBe(true);
 
-    expect(await refusalCode(conv.id, s.managerId)).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
+    expect(await refusalCode(conv.id, s.managerId)).toBeNull();
   });
 
   it('refuses an admin outside the family\'s charge before anything else', async () => {

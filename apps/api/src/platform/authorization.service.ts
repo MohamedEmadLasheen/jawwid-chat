@@ -659,6 +659,13 @@ export class AuthorizationService {
       if (party) {
         return allow(OnBehalfMode.OWNER, Moderation.PUBLISHED);
       }
+      // Owner, 2026-12-21: a department manager and the super admin are NEVER read-only. In a private chat that is not
+      // theirs (staff <-> staff, teacher <-> staff) they write under their own name, recorded as a step-in (assist, or
+      // escalation when they ask), exactly as in a group. This lifts the old "members alone" rule (DEC-20/DEC-25) for
+      // these two roles only; a substitute or backup keeps the DEC-25 rule below.
+      if (basis === StaffAccessBasis.MANAGER || basis === StaffAccessBasis.SUPER_ADMIN) {
+        return allow(this.modeFor(basis, intent.requestedMode), Moderation.PUBLISHED);
+      }
       // DEC-25 (owner, 2026-12-10): the one exception to "members only" is a supervisor's private chat with a TEACHER
       // while a shift handover or a live supervisor cover of that supervisor is live -- the substitute answers the
       // teacher in her place, and loses the chat the moment the handover or cover ends (the basis is read live from
@@ -680,8 +687,9 @@ export class AuthorizationService {
     // A parent-facing private chat (a supervisor's direct with a parent) may be written by whoever works it AND, since
     // owner decision 2026-12-08, by the oversight roles: a department manager and the super admin speak into it under
     // their own name or -- by choice, per message (speakAs) -- the supervisor's, exactly as in the group. That is the
-    // ONLY private chat they write in: a staff-to-staff or teacher-to-staff direct (no family) is answerable by its two
-    // members alone and was settled above, for everyone, whatever their role.
+    // private chat they write in under the supervisor's name option. A staff-to-staff or teacher-to-staff direct (no
+    // family) was settled above: its members write in it, and so, since 2026-12-21, do a manager and the super admin
+    // (never read-only); nobody else does.
 
     // JC-005 - FAIL CLOSED. A client-supplied mode never grants anything and
     // never chooses an attribution the facts do not support: only a manager or
@@ -722,8 +730,10 @@ export class AuthorizationService {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || conv.archivedAt) return false;
     if (conv.type === ConversationType.DIRECT && conv.familyId === null) {
       if (isParty) return true;
-      if (!participantKinds.includes(ActorKind.TEACHER)) return false;
       const held = await this.staffAccess(actor, conv, now);
+      // Owner, 2026-12-21: a manager and the super admin are never read-only (see canSend).
+      if (held === StaffAccessBasis.MANAGER || held === StaffAccessBasis.SUPER_ADMIN) return true;
+      if (!participantKinds.includes(ActorKind.TEACHER)) return false;
       return held === StaffAccessBasis.HANDOVER || held === StaffAccessBasis.BACKUP;
     }
     const basis = await this.staffAccess(actor, conv, now);

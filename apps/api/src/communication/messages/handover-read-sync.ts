@@ -13,7 +13,7 @@
  * admin are not part of the group and keep their own position.
  */
 import { Prisma } from '@prisma/client';
-import { responsibleSupervisors } from '../conversations/responsible-supervisor';
+import { holdingSupervisors } from '../conversations/responsible-supervisor';
 
 interface Tx {
   $queryRaw<T = unknown>(query: TemplateStringsArray | Prisma.Sql, ...values: unknown[]): Promise<T>;
@@ -26,7 +26,7 @@ interface Tx {
  * the actor. Empty for anyone else (managers, the super admin, staff with no part in it).
  */
 export async function sharedReadPartners(db: Pick<Tx, '$queryRaw'>, conversationId: string, actorId: string): Promise<string[]> {
-  const primary = (await responsibleSupervisors(db, [conversationId])).get(conversationId);
+  const primary = (await holdingSupervisors(db, [conversationId])).get(conversationId);
   if (!primary) return [];
   const rows = await db.$queryRaw<Array<{ id: string }>>`
     SELECT ${primary}::uuid::text AS id

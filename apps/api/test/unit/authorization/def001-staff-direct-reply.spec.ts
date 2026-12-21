@@ -208,11 +208,11 @@ describe('DEF-001 — the boundaries membership must not widen', () => {
     if (d.allowed) expect(d.onBehalfMode).toBe('coverage');
   });
 
-  it('a department manager who may READ a supervisor teacher channel may not SEND into it', async () => {
+  it('a department manager who may READ a supervisor teacher channel may also SEND into it (owner, 2026-12-21: never read-only), as a step-in', async () => {
     const m = manager('manager-1');
     const d = await memberScope().canSend(m, staffDirect(), null, customer, NOW);
-    expect(d.allowed).toBe(false);
-    if (!d.allowed) expect(d.code).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
+    expect(d.allowed).toBe(true);
+    if (d.allowed) expect(d.onBehalfMode).toBe('assist');
   });
 
   it('a GROUP with no family is still decided by the group branch', async () => {

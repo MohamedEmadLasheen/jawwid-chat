@@ -1,6 +1,6 @@
 import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
-import { responsibleSupervisors } from '../conversations/responsible-supervisor';
+import { holdingSupervisors, responsibleSupervisors } from '../conversations/responsible-supervisor';
 import { sharedReadPartners, readStaffUpTo } from './handover-read-sync';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
@@ -1241,7 +1241,7 @@ export class MessageService {
     if (conversationIds.length === 0) return out;
     const me = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
     if (!me || !['admin', 'coverage', 'manager', 'super_admin'].includes(me.role)) return out;
-    const primaries = await responsibleSupervisors(this.prisma, conversationIds);
+    const primaries = await holdingSupervisors(this.prisma, conversationIds);
     if (primaries.size === 0) return out;
     const convIds = [...primaries.keys()];
     const primaryIds = convIds.map((c) => primaries.get(c)!);
