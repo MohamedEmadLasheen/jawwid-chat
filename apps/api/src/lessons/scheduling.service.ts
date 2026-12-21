@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Learner, Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
+import { teacherNotErased } from '../calendar/erased-teacher';
 import { AppConfigService } from '../platform/app-config.service';
 import { AuthorizationService, type LessonAct, type LessonStanding } from '../platform/authorization.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -272,7 +273,7 @@ export class SchedulingService {
     const theirs = {};
     const mayEdit = await this.lessons.timesEditor(actor);
     const [teachers, zones, learners, slots, pauses] = await Promise.all([
-      this.prisma.teacher.findMany({ where: { organizationId: org, ...ours }, select: { id: true, name: true, isActive: true, leftAt: true }, orderBy: { name: 'asc' } }),
+      this.prisma.teacher.findMany({ where: { organizationId: org, ...teacherNotErased, ...ours }, select: { id: true, name: true, isActive: true, leftAt: true }, orderBy: { name: 'asc' } }),
       // The zone a teacher's weekly times are read in (chat.teacher_zone: her work pattern's, else the academy's).
       this.prisma.$queryRaw<Array<{ teacherId: string; timezone: string | null }>>`SELECT t.id AS "teacherId", chat.teacher_zone(t.id) AS timezone FROM chat.teacher t WHERE t.organization_id = ${org}::uuid`,
       this.prisma.learner.findMany({
