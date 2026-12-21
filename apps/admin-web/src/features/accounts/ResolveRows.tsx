@@ -4,6 +4,7 @@ import { ApiError } from '@/core/api/errors'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { describeError, useCopy, type Pair } from './copy'
 import { usePurgeTargets, useResolveTask, useResolveTrial } from './hooks'
+import { useDateText } from '@/features/finance-hub/format'
 import { P, TASK_SOURCE_LABEL } from './purgeCopy'
 
 type Tx = ReturnType<typeof useCopy>
@@ -95,6 +96,7 @@ function Actions({
 export function TaskRow({ accountId, b }: { accountId: string; b: TaskBlocker }) {
   const tx = useCopy()
   const { locale } = useI18n()
+  const date = useDateText()
   const [mode, setMode] = useState<Mode>(null)
   const [to, setTo] = useState('')
   const [note, setNote] = useState('')
@@ -106,7 +108,7 @@ export function TaskRow({ accountId, b }: { accountId: string; b: TaskBlocker })
   const title = b.title ?? (source ? tx(source) : tx(P.untitledTask))
   const meta = [
     ...(b.state === 'awaiting_decision' ? [tx(P.awaiting)] : []),
-    ...(b.dueAt ? [tx(P.due, { date: new Date(b.dueAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB') })] : []),
+    ...(b.dueAt ? [tx(P.due, { date: date(b.dueAt) })] : []),
   ]
   const people = [
     ...(targets.data?.staff ?? []).map((s) => ({ value: `staff:${s.id}`, label: s.name, hint: tx(P.roleStaff) })),
