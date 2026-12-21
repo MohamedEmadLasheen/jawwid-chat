@@ -131,4 +131,28 @@ export class AccountAdminController {
   ) {
     return this.accounts.purge(actor, actorAccountId, accountId, body ?? {});
   }
+
+  /** PD-73 amendment 3: who a task or a trial chat of this account can be handed to. */
+  @Requires('accounts.administer')
+  @Get(':accountId/purge-targets')
+  @Header('Cache-Control', 'no-store')
+  purgeTargets(@CurrentActor() actor: Actor, @Param('accountId') accountId: string) {
+    return this.accounts.purgeTargets(actor, accountId);
+  }
+
+  /** PD-73 amendment 3. Body: `{ taskId, action: 'reassign' | 'close', to?: { kind, id }, note? }`. */
+  @Requires('accounts.administer')
+  @Post(':accountId/purge-resolve/task')
+  @HttpCode(200)
+  purgeResolveTask(@CurrentActor() actor: Actor, @Param('accountId') accountId: string, @Body() body: Record<string, unknown>) {
+    return this.accounts.purgeResolveTask(actor, accountId, body ?? {});
+  }
+
+  /** PD-73 amendment 3. Body: `{ conversationId, action: 'move' | 'close', toTeacherId?, note? }`. */
+  @Requires('accounts.administer')
+  @Post(':accountId/purge-resolve/trial')
+  @HttpCode(200)
+  purgeResolveTrial(@CurrentActor() actor: Actor, @Param('accountId') accountId: string, @Body() body: Record<string, unknown>) {
+    return this.accounts.purgeResolveTrial(actor, accountId, body ?? {});
+  }
 }

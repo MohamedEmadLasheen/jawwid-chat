@@ -221,4 +221,48 @@ describe('PD-73 over HTTP', () => {
     expect(refused.json.error?.detail?.blockers).toEqual([expect.objectContaining({ code: 'live_card_payment' })]);
     expect(await count(`select count(*) n from chat.account where id = '${accountId}'`)).toBe(1);
   });
+
+  it('a teacher with open work and a live trial chat: the owner resolves each item over HTTP, then deletes', async () => {
+    const t = m.teachers[7]!;
+    const other = m.teachers[8]!;
+    const account = await accountOf(t.subject);
+    const taskId = randomUUID();
+    await g.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`select set_config('chat.task_actor', '${ownerStaffId}', true)`);
+      await tx.$executeRawUnsafe(
+        `insert into chat.work_task (id, organization_id, kind, assignee_teacher_id, title, created_by) values ('${taskId}', '${orgId}', 'manual', '${t.id}', 'Call the family', '${ownerStaffId}')`,
+      );
+    });
+    const convId = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.conversation (id, organization_id, type, trial_teacher_id, title) values ('${convId}', '${orgId}', 'trial_group', '${t.id}', 'Trial chat')`);
+
+    const pre = await http(OWNER, 'GET', `/admin/accounts/${account}/purge-preview`);
+    expect(pre.status).toBe(200);
+    expect(pre.json.name).toBe(t.name);
+    expect(pre.json.blockers.map((b: { code: string }) => b.code).sort()).toEqual(['trial_conversation', 'work_task']);
+    const refused = await http(OWNER, 'POST', `/admin/accounts/${account}/purge`, { reason: 'test', confirmName: t.name });
+    expect(refused.status).toBe(409);
+    expect((refused.json.error?.detail?.blockers ?? []).map((b: { code: string }) => b.code).sort()).toEqual(['trial_conversation', 'work_task']);
+
+    // The pickers: live staff and teachers, never the person leaving.
+    const targets = await http(OWNER, 'GET', `/admin/accounts/${account}/purge-targets`);
+    expect(targets.status).toBe(200);
+    expect(targets.json.teachers.map((x: { id: string }) => x.id)).toContain(other.id);
+    expect(targets.json.teachers.map((x: { id: string }) => x.id)).not.toContain(t.id);
+    expect(targets.json.staff.length).toBeGreaterThan(0);
+
+    // Bad input is refused; the wrong department's manager may not resolve.
+    expect((await http(OWNER, 'POST', `/admin/accounts/${account}/purge-resolve/task`, { taskId, action: 'close' })).json.error?.detail).toEqual({ reason: 'note_required' });
+    expect((await http(OWNER, 'POST', `/admin/accounts/${account}/purge-resolve/task`, { taskId: 'nope', action: 'close', note: 'x' })).status).toBe(400);
+    expect((await http(m.operationsManager.subject, 'POST', `/admin/accounts/${account}/purge-resolve/task`, { taskId, action: 'close', note: 'x' })).status).toBe(403);
+
+    const handed = await http(OWNER, 'POST', `/admin/accounts/${account}/purge-resolve/task`, { taskId, action: 'reassign', to: { kind: 'teacher', id: other.id }, note: 'handed on' });
+    expect(handed.status).toBe(200);
+    const closed = await http(OWNER, 'POST', `/admin/accounts/${account}/purge-resolve/trial`, { conversationId: convId, action: 'close', note: 'الحصة اتلغت' });
+    expect(closed.status).toBe(200);
+    expect(await count(`select count(*) n from chat.work_task where id = '${taskId}' and assignee_teacher_id = '${other.id}'`)).toBe(1);
+
+    expect((await http(OWNER, 'GET', `/admin/accounts/${account}/purge-preview`)).json.blockers).toEqual([]);
+    expect((await http(OWNER, 'POST', `/admin/accounts/${account}/purge`, { reason: 'test', confirmName: t.name })).status).toBe(200);
+  });
 });
