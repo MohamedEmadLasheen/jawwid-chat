@@ -964,7 +964,12 @@ describe('Profile photos', () => {
     const img = row.querySelector('.cw-msg__avatar img') as HTMLImageElement
     expect(img).not.toBeNull()
     expect(img.getAttribute('src')).toBe('http://api.test/api/v1/media/avatars/contact.p.c1?s=x')
+    // A lost request is asked for again (twice) before the letters appear.
     fireEvent.error(img)
+    await waitFor(() => expect(row.querySelector('.cw-msg__avatar img')?.getAttribute('src')).toMatch(/&r=1$/), { timeout: 3000 })
+    fireEvent.error(row.querySelector('.cw-msg__avatar img')!)
+    await waitFor(() => expect(row.querySelector('.cw-msg__avatar img')?.getAttribute('src')).toMatch(/&r=2$/), { timeout: 3000 })
+    fireEvent.error(row.querySelector('.cw-msg__avatar img')!)
     await waitFor(() => expect(row.querySelector('.cw-msg__avatar img')).toBeNull())
     expect(within(row.querySelector('.cw-msg__avatar') as HTMLElement).getByText('PO')).toBeInTheDocument()
   })
