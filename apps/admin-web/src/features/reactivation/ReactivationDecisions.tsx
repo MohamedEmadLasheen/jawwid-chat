@@ -28,13 +28,15 @@ export interface DecisionLearner {
 export interface Decision {
   id: string
   familyId: string
+  /** The family's parent accounts: reactivating one of them opens this decision at once. */
+  accountIds: string[]
   familyName: string
   stoppedAt: string
   learners: DecisionLearner[]
 }
 
-const reactivationKeys = { all: ['reactivation-decisions'] as const }
-const reactivationApi = {
+export const reactivationKeys = { all: ['reactivation-decisions'] as const }
+export const reactivationApi = {
   waiting: () => api.get<{ decisions: Decision[] }>('/reactivation-decisions'),
   decide: (id: string, choice: 'continue' | 'new-subscription', learners: unknown[]) =>
     api.post<unknown>(`/reactivation-decisions/${id}/${choice}`, { learners }),
@@ -130,7 +132,7 @@ interface Draft {
   slots: Weekly[]
 }
 
-function ReactivationDialog({ decision, onClose }: { decision: Decision; onClose: () => void }) {
+export function ReactivationDialog({ decision, onClose }: { decision: Decision; onClose: () => void }) {
   const { locale, number } = useI18n()
   const tx = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
   const base = useId()

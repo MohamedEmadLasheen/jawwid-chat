@@ -117,7 +117,8 @@ describe('a stopped family account', () => {
 
     await stop(f.account.id, 'suspended', `now() - interval '1 day'`);
     const after = await drawn();
-    expect(after).toEqual(expect.arrayContaining([before, held, apology, mine]));
+    expect(after).toEqual(expect.arrayContaining([before, held, mine]));
+    expect(after).not.toContain(apology);
     expect(after).not.toContain(soon);
     expect(after).not.toContain(later);
     // Nothing is deleted.
@@ -126,7 +127,8 @@ describe('a stopped family account', () => {
     // Reactivating the account alone brings nothing back: a supervisor decides first (a later screen releases the hold).
     await reactivate(f.account.id);
     const reopened = await drawn();
-    expect(reopened).toEqual(expect.arrayContaining([before, held, apology, mine]));
+    expect(reopened).toEqual(expect.arrayContaining([before, held, mine]));
+    expect(reopened).not.toContain(apology);
     expect(reopened).not.toContain(soon);
     expect(reopened).not.toContain(later);
     expect(await total(f.learner.id)).toBe(5);
@@ -134,6 +136,21 @@ describe('a stopped family account', () => {
     // Releasing the hold (what that decision will do) restores them.
     await g.prisma.$executeRawUnsafe(`update chat.family_schedule_hold set released_at = now(), decision = 'continue' where family_id = '${f.family.id}'::uuid and released_at is null`);
     expect(await drawn()).toEqual(expect.arrayContaining([before, held, soon, later, apology, mine]));
+  });
+
+  it('hides the coming lessons that already carry an apology, and keeps the ones that were really taught', async () => {
+    const f = await newFamily('apology');
+    const apology = await lessonFor(f.learner.id, 3, 'student_apology');
+    const teacherApology = await lessonFor(f.learner.id, 4, 'teacher_apology');
+    const taught = await lessonFor(f.learner.id, -2, 'held');
+    const noShow = await lessonFor(f.learner.id, -1, 'student_no_show');
+    expect(await drawn()).toEqual(expect.arrayContaining([apology, teacherApology, taught, noShow]));
+    await stop(f.account.id, 'suspended', `now() - interval '3 days'`);
+    const after = await drawn();
+    expect(after).toEqual(expect.arrayContaining([taught, noShow]));
+    expect(after).not.toContain(apology);
+    expect(after).not.toContain(teacherApology);
+    expect(await total(f.learner.id)).toBe(4);
   });
 
   it('covers an account deactivated long ago, from the day it was stopped', async () => {

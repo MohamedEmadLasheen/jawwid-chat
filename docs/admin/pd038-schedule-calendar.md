@@ -213,3 +213,8 @@ When a stopped family's account is active again, `chat.family_schedule_hold` sta
 - **New subscription.** The old lessons not taken (no outcome, from the stop on) are deleted completely, with what hangs on them (`chat.delete_untaken_lessons`, audited), then the new weekly times and teacher are set. Every child needs times (an empty list for a child who does not return); nothing is deleted when they are missing or the new times are not free.
 
 Either choice releases the hold (`decision`, `decided_by`, `decided_at`).
+
+### Stopped families, second pass (2026-12-21)
+
+- A coming lesson that already carries an apology (`student_apology`, `teacher_apology`) is hidden by the hold like one with no outcome (migration `20261226100000`); lessons that really happened stay. A new subscription deletes those coming apology lessons too.
+- The "waiting for a decision" choice opens at once when an account is reactivated from Accounts (and the notice is also shown at the top of Accounts), not only on Teachers › Needs action.

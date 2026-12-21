@@ -26,6 +26,7 @@ const sent = (method: string, pattern: RegExp) =>
 const DECISION: Decision = {
   id: 'h-1',
   familyId: 'f-1',
+  accountIds: ['a-1'],
   familyName: 'Family One',
   stoppedAt: '2026-12-17T10:00:00Z',
   learners: [

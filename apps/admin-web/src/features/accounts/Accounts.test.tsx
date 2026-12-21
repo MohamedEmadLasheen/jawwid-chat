@@ -163,6 +163,38 @@ describe('PD-21: the Accounts page', () => {
     expect(within(sent).queryByRole('button', { name: 'نسخ الرمز' })).not.toBeInTheDocument()
   })
 
+  it('reactivating a family that waits for a decision asks the decision at once', async () => {
+    on('GET', /\/admin\/accounts(\?|$)/, () =>
+      json({ accounts: [account({ status: 'suspended', allowed: { resetPassword: true, suspend: false, reactivate: true, impersonate: false } })], truncated: false }),
+    )
+    on('POST', /\/admin\/accounts\/a-1\/reactivate$/, () => json(account(), 201))
+    on('GET', /\/reactivation-decisions$/, () =>
+      json({
+        decisions: [
+          {
+            id: 'h-1',
+            familyId: 'f-1',
+            accountIds: ['a-1'],
+            familyName: 'Family One',
+            stoppedAt: '2026-12-17T10:00:00Z',
+            learners: [{ id: 'k-1', name: 'Child One', teacher: null, slots: [], untaken: { upcoming: 3, past: 0 } }],
+          },
+        ],
+      }),
+    )
+    renderWithProviders(<AppRoutes />, { staff: finance, route: '/accounts' })
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions: Parent Alpha' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reactivate' }))
+    const dialog = screen.getByRole('dialog', { name: 'Reactivate Parent Alpha' })
+    await userEvent.type(within(dialog).getByRole('textbox'), 'back again')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reactivate' }))
+    // The choice is asked now, with the lessons not taken: not left for a page nobody opens.
+    const choice = await screen.findByRole('dialog', { name: 'Account reactivated: Family One' })
+    expect(within(choice).getByRole('radio', { name: /Continue the old lessons/ })).toBeInTheDocument()
+    expect(within(choice).getByRole('radio', { name: /New subscription/ })).toBeInTheDocument()
+    expect(within(choice).getByText(/3 lessons not taken/)).toBeInTheDocument()
+  })
+
   it('suspending needs a reason and says a refusal plainly', async () => {
     on('GET', /\/admin\/accounts(\?|$)/, () => json({ accounts: [account()], truncated: false }))
     on('POST', /\/admin\/accounts\/a-1\/suspend$/, () =>
