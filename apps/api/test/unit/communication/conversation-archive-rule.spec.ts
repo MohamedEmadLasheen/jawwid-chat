@@ -21,6 +21,22 @@ describe('archiveKindOf', () => {
   });
 });
 
+describe('a group whose parents are all gone', () => {
+  const base = { liveMembers: 3, closed: false, lastActivityAt: now, now, group: true };
+  it('is dead although the teacher and the supervisor are live', () => {
+    expect(archiveKindOf({ ...base, seatedParents: 1, liveParents: 0 })).toBe('dead');
+  });
+  it('is alive while one parent is live, or when no parent was ever seated, or for a private chat', () => {
+    expect(archiveKindOf({ ...base, seatedParents: 2, liveParents: 1 })).toBeNull();
+    expect(archiveKindOf({ ...base, seatedParents: 0, liveParents: 0 })).toBeNull();
+    expect(archiveKindOf({ ...base, group: false, seatedParents: 1, liveParents: 0 })).toBeNull();
+  });
+  it('a package lock is not an input: a locked group with a live parent is alive, and idle only after the window', () => {
+    expect(archiveKindOf({ ...base, seatedParents: 1, liveParents: 1 })).toBeNull();
+    expect(archiveKindOf({ ...base, seatedParents: 1, liveParents: 1, lastActivityAt: daysAgo(31) })).toBe('idle');
+  });
+});
+
 describe('mayDeleteArchived', () => {
   it('only the super admin and managers', () => {
     expect(mayDeleteArchived('super_admin')).toBe(true);

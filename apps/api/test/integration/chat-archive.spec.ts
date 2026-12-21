@@ -101,6 +101,26 @@ describe('a stopped account is as gone as a removed one', () => {
   });
 });
 
+describe('a family group whose parents are all gone is dead at once', () => {
+  const group = () => g.conversations.createFamilyGroup(s.ownerId, { learnerIds: [s.learnerId], contactIds: [s.parentId], teacherIds: [s.teacherId] });
+
+  it('a live parent keeps it in the main list', async () => {
+    const grp = await group();
+    expect(await mainIds(superId)).toContain(grp.id);
+    expect((await archiveOf(superId)).has(grp.id)).toBe(false);
+  });
+
+  it('the only parent stopped (or purged): dead, although the teacher and the supervisor are live; the other parent keeps it alive', async () => {
+    const grp = await group();
+    await g.prisma.$executeRawUnsafe(`update chat.contact set is_active = false where id = $1::uuid`, s.parentId);
+    expect((await archiveOf(superId)).get(grp.id)).toBe('dead');
+    expect(await mainIds(superId)).not.toContain(grp.id);
+    // A second seated parent who is live brings it back.
+    await g.prisma.$executeRawUnsafe(`insert into chat.conversation_member (conversation_id, actor_kind, actor_id, member_role, added_by) values ($1::uuid, 'contact', $2::uuid, 'parent', $3::uuid)`, grp.id, s.otherParentId, s.ownerId);
+    expect((await archiveOf(superId)).has(grp.id)).toBe(false);
+  });
+});
+
 describe('a manager or the super admin who writes in a chat is not made a member of it', () => {
   it('writing in a private chat they are not in sends the message and adds no member', async () => {
     const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
