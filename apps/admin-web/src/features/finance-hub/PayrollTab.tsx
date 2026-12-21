@@ -324,6 +324,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
                           <span className="fh-card__meta">
                             <StatusBadge status={s.status} />
                             {s.blockers.length > 0 && <Badge tone="warn">{tx(P.blocked)}</Badge>}
+                            {s.payee.kind === 'former' && <Badge tone="neutral">{tx(P.former)}</Badge>}
                           </span>
                         </span>
                         <span className="fh-card__net" aria-label={tx(P.net)}>

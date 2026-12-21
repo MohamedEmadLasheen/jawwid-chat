@@ -126,7 +126,7 @@ export class PayrollSummaryService {
 
   /** One payroll department's month, from the engine's own slips (the owner's view: every payee, a manager's own pay included). */
   private async month(w: Who, dept: PayDept, first: string): Promise<Month> {
-    const payees = await this.engine.deptPayees(w, dept);
+    const payees = await this.engine.deptPayees(w, dept, first);
     const views = await this.engine.viewsFor(w, first, payees);
     const conv = new Map<string, { slipPerUsd: number | null; egpPerUsd: number | null }>();
     const slips: SummarySlip[] = [];

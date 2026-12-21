@@ -9,7 +9,8 @@ import { invalid } from '../finance/finance-rules';
 
 export const PAY_DEPTS = ['teaching', 'sales', 'operations', 'supervision', 'marketing'] as const;
 export type PayDept = (typeof PAY_DEPTS)[number];
-export type PayeeKind = 'teacher' | 'staff';
+/** `former`: a payee whose person was deleted completely (PD-73) but whose slips stay: its id is the payee row's. */
+export type PayeeKind = 'teacher' | 'staff' | 'former';
 export type TimeKind = 'full' | 'part';
 
 export const isPayDept = (v: unknown): v is PayDept => typeof v === 'string' && (PAY_DEPTS as readonly string[]).includes(v);
@@ -18,8 +19,8 @@ export function parsePayDept(v: unknown): PayDept {
   throw invalid('department must be teaching, sales, operations, supervision or marketing');
 }
 export function parsePayeeKind(v: unknown): PayeeKind {
-  if (v === 'teacher' || v === 'staff') return v;
-  throw invalid('kind must be teacher or staff');
+  if (v === 'teacher' || v === 'staff' || v === 'former') return v;
+  throw invalid('kind must be teacher, staff or former');
 }
 export function parseTimeKind(v: unknown): TimeKind | null {
   if (v === undefined || v === null || v === '') return null;

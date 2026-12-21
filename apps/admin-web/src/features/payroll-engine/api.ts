@@ -56,7 +56,8 @@ export interface AdvanceInput {
   note?: string
 }
 
-export type PayeeKind = 'teacher' | 'staff'
+/** `former`: a person deleted completely whose slips stay; its id is the payee row's. Read and paid by the owner only. */
+export type PayeeKind = 'teacher' | 'staff' | 'former'
 export type TimeKind = 'full' | 'part'
 export type AwardKey = 'sales_commission' | 'renewal_3m' | 'renewal_6m' | 'cross_sell'
 export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey

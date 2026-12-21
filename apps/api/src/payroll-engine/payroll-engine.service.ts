@@ -223,8 +223,18 @@ export class PayrollEngineService {
   }
 
   /** The teacher or staff member a slip is for, with their settings; 404 for anyone outside the viewer's departments (a manager's own pay and other managers' included). */
-  async payeeOf(w: Who, kind: PayeeKind, id: string, deptHint?: PayDept): Promise<PayeeCtx> {
+  async payeeOf(w: Who, kind: PayeeKind, id: string, deptHint?: PayDept, opts: { former?: boolean } = {}): Promise<PayeeCtx> {
     parseUuid(id, 'id');
+    if (kind === 'former') {
+      // PD-73: the person was deleted completely; only their approved or paid slips remain, and only the owner reads or pays them.
+      const [f] = opts.former && isOwner(w.viewer)
+        ? await this.prisma.$queryRaw<{ id: string; name: string; dept: PayDept; time_kind: TimeKind | null }[]>`
+            select p.id::text as id, p.person_name as name, p.dept, p.time_kind from chat.payroll_payee p
+             where p.id = ${id}::uuid and p.organization_id = ${w.orgId}::uuid and p.purged_at is not null`
+        : [];
+      if (!f) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such payee', 404);
+      return { kind, id: f.id, name: f.name, dept: f.dept, staffId: null, role: null, isManager: false, rowId: f.id, timeKind: f.time_kind, currency: null, baseMinor: null };
+    }
     if (kind === 'teacher') {
       const [t] = await this.prisma.$queryRaw<{ id: string; name: string; row_id: string | null; time_kind: TimeKind | null }[]>`
         select t.id::text as id, t.name, p.id::text as row_id, p.time_kind
@@ -388,7 +398,7 @@ export class PayrollEngineService {
     const { w, dept } = await this.onDept(actorId, rawDept);
     const month = monthQuery || this.thisMonth();
     const first = parseMonth(month);
-    const payees = await this.deptPayees(w, dept);
+    const payees = await this.deptPayees(w, dept, first);
     const views = await this.viewsFor(w, first, payees);
     if (!isOwner(w.viewer)) {
       for (const p of payees.filter((x) => x.staffId !== null)) {
@@ -458,7 +468,19 @@ export class PayrollEngineService {
    * The people paid in a department: teaching is every active teacher; a staff department is whoever was set up in it. PD-86: a manager
    * gets only the people of the department(s) they manage, never a manager (their own pay included).
    */
-  async deptPayees(w: Who, dept: PayDept): Promise<PayeeCtx[]> {
+  async deptPayees(w: Who, dept: PayDept, first?: string): Promise<PayeeCtx[]> {
+    const live = await this.livePayees(w, dept);
+    if (!first || !isOwner(w.viewer)) return live;
+    // PD-73: a person deleted completely stays on the month their slips are in, so those slips are still seen and paid.
+    const former = await this.prisma.$queryRaw<{ id: string; name: string; time_kind: TimeKind | null }[]>`
+      select p.id::text as id, p.person_name as name, p.time_kind from chat.payroll_payee p
+       where p.organization_id = ${w.orgId}::uuid and p.dept = ${dept} and p.purged_at is not null
+         and exists (select 1 from chat.payroll_slip s where s.payee_id = p.id and s.month = ${first}::date)
+       order by p.person_name`;
+    return [...live, ...former.map((f) => ({ kind: 'former' as const, id: f.id, name: f.name, dept, staffId: null, role: null, isManager: false, rowId: f.id, timeKind: f.time_kind, currency: null, baseMinor: null }))];
+  }
+
+  private async livePayees(w: Who, dept: PayDept): Promise<PayeeCtx[]> {
     if (dept === 'teaching') {
       const rows = await this.prisma.$queryRaw<{ id: string; name: string; row_id: string | null; time_kind: TimeKind | null }[]>`
         select t.id::text as id, t.name, p.id::text as row_id, p.time_kind
@@ -498,7 +520,7 @@ export class PayrollEngineService {
 
   async slip(actorId: string, rawKind: unknown, id: string, monthQuery: string | undefined) {
     const w = await this.gate(actorId);
-    const payee = await this.payeeOf(w, parsePayeeKind(rawKind), id);
+    const payee = await this.payeeOf(w, parsePayeeKind(rawKind), id, undefined, { former: true });
     const month = monthQuery || this.thisMonth();
     const [view] = await this.viewsFor(w, parseMonth(month), [payee], { detail: true });
     return { month, locked: await this.isLocked(w.orgId, parseMonth(month)), slip: view };
@@ -600,7 +622,7 @@ export class PayrollEngineService {
           netMinor: toNum(s.net_minor), blockers: [], warnings: [],
           usd: { rateUnitsPerUsd: Number(s.rate_units_per_usd), netUsdMinor: toNum(s.net_usd_minor) },
           approvedAt: s.approved_at, paidAt: s.paid_at, items: [], rate: s.currency === 'EGP' ? { egpPerUsd: Number(s.rate_units_per_usd), date: null, source: null, frozen: true } : null,
-          canApprove: false, canUnapprove: !locked && s.status === 'approved' && isOwner(w.viewer), canMarkPaid: !locked && s.status === 'approved' && isOwner(w.viewer),
+          canApprove: false, canUnapprove: !locked && s.status === 'approved' && isOwner(w.viewer) && p.kind !== 'former', canMarkPaid: !locked && s.status === 'approved' && isOwner(w.viewer),
         };
       }
       const d = drafts.get(p.id)!;
@@ -1230,7 +1252,7 @@ export class PayrollEngineService {
 
   async markPaid(actorId: string, rawKind: unknown, id: string, body: Record<string, unknown>) {
     const w = await this.gate(actorId);
-    const p = await this.payeeOf(w, parsePayeeKind(rawKind), id);
+    const p = await this.payeeOf(w, parsePayeeKind(rawKind), id, undefined, { former: true });
     if (!isOwner(w.viewer)) throw forbidden('only the owner marks a payslip paid');
     const first = parseMonth(body.month);
     if (await this.isLocked(w.orgId, first)) throw closed('that month is locked: it cannot change');

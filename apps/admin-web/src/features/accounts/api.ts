@@ -80,6 +80,18 @@ export interface PurgePreview {
   warnings: Array<{ code: string; count?: number }>
 }
 
+/** PD-73: who a task or a trial chat of the account can be handed to. */
+export interface PurgeTargets {
+  staff: Array<{ id: string; name: string }>
+  teachers: Array<{ id: string; name: string }>
+}
+export type TaskResolve =
+  | { taskId: string; action: 'reassign'; to: { kind: 'staff' | 'teacher'; id: string }; note?: string }
+  | { taskId: string; action: 'close'; note: string }
+export type TrialResolve =
+  | { conversationId: string; action: 'move'; toTeacherId: string; note?: string }
+  | { conversationId: string; action: 'close'; note: string }
+
 export const accountKeys = {
   all: ['accounts'] as const,
   list: (q: string, kind: string) => ['accounts', 'list', q, kind] as const,
@@ -99,6 +111,9 @@ export const accountsApi = {
   suspend: (id: string, reason: string) => api.post<AccountSummary>(`${path(id)}/suspend`, { reason }),
   reactivate: (id: string, reason: string) => api.post<AccountSummary>(`${path(id)}/reactivate`, { reason }),
   purgePreview: (id: string) => api.get<PurgePreview>(`${path(id)}/purge-preview`),
+  purgeTargets: (id: string) => api.get<PurgeTargets>(`${path(id)}/purge-targets`),
+  resolveTask: (id: string, body: TaskResolve) => api.post<{ ok: true }>(`${path(id)}/purge-resolve/task`, body),
+  resolveTrial: (id: string, body: TrialResolve) => api.post<{ ok: true }>(`${path(id)}/purge-resolve/trial`, body),
   purge: (id: string, body: { reason: string; confirmName: string }) =>
     api.post<{ deleted: true; kind: string; name: string }>(`${path(id)}/purge`, body),
 }
