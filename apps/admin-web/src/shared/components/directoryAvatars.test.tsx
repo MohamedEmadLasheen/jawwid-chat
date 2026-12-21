@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe('generated pictures on list screens', () => {
   it('asks once for everyone on screen, then shows the picture; letters while waiting and when there is none', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ urls: { [`staff:${A}`]: '/media/avatars/staff.a?x=1', [`teacher:${B}`]: null } }), { status: 200, headers: { 'content-type': 'application/json' } }))
+    const fetchMock = vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify({ urls: { [`staff:${A}`]: '/media/avatars/staff.a?x=1', [`teacher:${B}`]: null } }), { status: 200, headers: { 'content-type': 'application/json' } }))
     vi.stubGlobal('fetch', fetchMock)
     const { container } = render(
       <>
@@ -25,7 +25,7 @@ describe('generated pictures on list screens', () => {
     expect(container.querySelectorAll('img')).toHaveLength(0)
     expect(screen.getAllByText('D').length).toBeGreaterThan(0)
     await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(2))
-    const calls = fetchMock.mock.calls.filter(([u]) => /avatars\/resolve/.test(String(u as string)))
+    const calls = fetchMock.mock.calls.filter(([u]) => /avatars\/resolve/.test(String(u)))
     expect(calls).toHaveLength(1)
     expect(container.textContent).toContain('Z')
   })
