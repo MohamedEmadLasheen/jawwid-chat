@@ -299,7 +299,7 @@ export function PayslipPage() {
   const money = useMoneyText()
   const date = useDateText()
   const { kind: rawKind = '', id = '' } = useParams()
-  const kind: PayeeKind = rawKind === 'staff' ? 'staff' : 'teacher'
+  const kind: PayeeKind = rawKind === 'staff' ? 'staff' : rawKind === 'former' ? 'former' : 'teacher'
   const [params] = useSearchParams()
   const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month')! : currentMonth()
   const dept = (params.get('dept') as PayDept | null) ?? undefined
@@ -461,7 +461,7 @@ export function PayslipPage() {
                     {paid.isPending ? tx(S.paying) : tx(S.markPaid)}
                   </button>
                 )}
-                {(slip.status === 'approved' || slip.status === 'paid') && (
+                {kind !== 'former' && (slip.status === 'approved' || slip.status === 'paid') && (
                   <button type="button" className="btn" disabled={sender.state.phase === 'sending'} onClick={() => void sender.send()}>
                     {sender.state.phase === 'sending' ? tx(S.sending) : tx(S.send)}
                   </button>
@@ -477,7 +477,7 @@ export function PayslipPage() {
                   <ErrorLine error={sender.state.error} />
                 </>
               )}
-              {(slip.status === 'approved' || slip.status === 'paid') && sender.state.phase === 'idle' && <p className="fh-hint">{tx(S.sendHint)}</p>}
+              {kind !== 'former' && (slip.status === 'approved' || slip.status === 'paid') && sender.state.phase === 'idle' && <p className="fh-hint">{tx(S.sendHint)}</p>}
 
               {dialog === 'bonus' || dialog === 'deduction' ? <LineDialog kind={kind} slip={slip} line={dialog} onClose={() => setDialog(null)} /> : null}
               {dialog === 'return' && (
@@ -491,7 +491,7 @@ export function PayslipPage() {
               {dialog === 'crosssell' && <CrossSellDialog slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'unapprove' && <UnapproveDialog kind={kind} slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'setup' && (
-                <PayeeDialog dept={slip.payee.dept} kind={kind} month={slip.month} person={{ id: slip.payee.id, name: slip.payee.name }} current={{ timeKind: slip.payee.timeKind }} onClose={() => setDialog(null)} />
+                <PayeeDialog dept={slip.payee.dept} kind={kind === 'staff' ? 'staff' : 'teacher'} month={slip.month} person={{ id: slip.payee.id, name: slip.payee.name }} current={{ timeKind: slip.payee.timeKind }} onClose={() => setDialog(null)} />
               )}
             </>
           )}

@@ -30,6 +30,7 @@ export const P = {
   addPerson: { en: 'Add a person', ar: 'إضافة شخص' },
   open: { en: 'Open the payslip', ar: 'فتح القسيمة' },
   blocked: { en: 'Needs setup', ar: 'يحتاج إعدادًا' },
+  former: { en: 'Deleted account', ar: 'حساب محذوف' },
   locked: { en: 'This month is locked: nothing changes.', ar: 'هذا الشهر مقفل: لا شيء يتغير فيه.' },
   net: { en: 'Net', ar: 'الصافي' },
   loadFail: { en: 'Could not load.', ar: 'تعذّر التحميل.' },

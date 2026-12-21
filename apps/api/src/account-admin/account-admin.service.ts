@@ -386,6 +386,74 @@ export class AccountAdminService {
     return { deleted: true, kind: row.kind, name };
   }
 
+  /**
+   * PD-73 amendment 3: the people a task or a trial chat can be handed to (live staff and teachers of the organisation,
+   * never the person being deleted). The pickers of the delete dialog read this once.
+   */
+  async purgeTargets(actor: Actor, accountId: string): Promise<{ staff: Array<{ id: string; name: string }>; teachers: Array<{ id: string; name: string }> }> {
+    const { row } = await this.authorize(actor, accountId, 'purge');
+    const staff = await this.prisma.$queryRaw<Array<{ id: string; name: string }>>`
+      SELECT s.id::text AS id, s.name FROM chat.staff s
+       WHERE s.organization_id = ${row.organizationId}::uuid AND s.is_active AND s.left_at IS NULL
+         AND s.account_id IS DISTINCT FROM ${row.id}::uuid
+       ORDER BY s.name LIMIT 1000`;
+    const teachers = await this.prisma.$queryRaw<Array<{ id: string; name: string }>>`
+      SELECT t.id::text AS id, t.name FROM chat.teacher t
+       WHERE t.organization_id = ${row.organizationId}::uuid AND t.is_active AND t.left_at IS NULL
+         AND t.account_id IS DISTINCT FROM ${row.id}::uuid
+       ORDER BY t.name LIMIT 2000`;
+    return { staff, teachers };
+  }
+
+  /**
+   * Hands a task of the person on to a live staff member or teacher, or closes it with a written note.
+   * Body: `{ taskId, action: 'reassign' | 'close', to?: { kind: 'staff' | 'teacher', id }, note? }`.
+   */
+  async purgeResolveTask(actor: Actor, accountId: string, body: Record<string, unknown>): Promise<{ ok: true }> {
+    const { row } = await this.authorize(actor, accountId, 'purge');
+    const taskId = requireUuid(body.taskId, 'taskId');
+    const action = body.action === 'reassign' || body.action === 'close' ? body.action : null;
+    if (!action) throw new CommError(CommErrorCode.VALIDATION, 'action: reassign or close', 400);
+    const to = body.to as { kind?: unknown; id?: unknown } | undefined;
+    const toKind = action === 'reassign' ? (to?.kind === 'staff' || to?.kind === 'teacher' ? to.kind : null) : null;
+    const toId = action === 'reassign' ? requireUuid(to?.id, 'to.id') : null;
+    if (action === 'reassign' && !toKind) throw new CommError(CommErrorCode.VALIDATION, 'to.kind: staff or teacher', 400);
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    await this.prisma
+      .$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT chat.account_purge_resolve_task(${row.id}::uuid, ${actor.actorId}::uuid, ${taskId}::uuid, ${action},
+                                                 ${toKind}, ${toId}::uuid, ${note || null}) AS r`;
+      })
+      .catch((error) => {
+        throw resolveFailure(error);
+      });
+    return { ok: true };
+  }
+
+  /**
+   * Moves a trial chat of the teacher to another teacher, or closes it with a written note.
+   * Body: `{ conversationId, action: 'move' | 'close', toTeacherId?, note? }`.
+   */
+  async purgeResolveTrial(actor: Actor, accountId: string, body: Record<string, unknown>): Promise<{ ok: true }> {
+    const { row } = await this.authorize(actor, accountId, 'purge');
+    const conversationId = requireUuid(body.conversationId, 'conversationId');
+    const action = body.action === 'move' || body.action === 'close' ? body.action : null;
+    if (!action) throw new CommError(CommErrorCode.VALIDATION, 'action: move or close', 400);
+    const toTeacherId = action === 'move' ? requireUuid(body.toTeacherId, 'toTeacherId') : null;
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    await this.prisma
+      .$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT chat.account_purge_resolve_trial(${row.id}::uuid, ${actor.actorId}::uuid, ${conversationId}::uuid, ${action},
+                                                  ${toTeacherId}::uuid, ${note || null}) AS r`;
+      })
+      .catch((error) => {
+        throw resolveFailure(error);
+      });
+    return { ok: true };
+  }
+
   /** After the suspension committed: enforce the session revocation. */
   async afterSuspend(actor: Actor, accountId: string, outcome: { changed: boolean; revoked: number }): Promise<void> {
     await this.auth.enforceAccountRevocation(accountId, outcome.revoked > 0);
@@ -714,6 +782,20 @@ function toPurgePreview(accountId: string, raw: PurgeRaw): PurgePreviewDto {
 function sameName(typed: string, name: string): boolean {
   const norm = (x: string) => x.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
   return name.length > 0 && norm(typed) === norm(name);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function requireUuid(raw: unknown, field: string): string {
+  if (typeof raw !== 'string' || !UUID_RE.test(raw)) throw new CommError(CommErrorCode.VALIDATION, `${field}: a valid id is required`, 400);
+  return raw;
+}
+
+/** A resolve action the database refused: its reason is a code the Admin Web words in Arabic. */
+function resolveFailure(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error);
+  const refused = /PURGE_RESOLVE: ([a-z_]+)/.exec(message);
+  if (refused) return new CommError(CommErrorCode.ACCOUNT_ADMIN_STATE, `cannot resolve: ${refused[1]}`, 409, { reason: refused[1] });
+  return error;
 }
 
 /** The database refused: a blocker (named), or a limit; anything else is an unexpected error. */
