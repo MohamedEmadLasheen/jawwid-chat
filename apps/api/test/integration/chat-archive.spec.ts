@@ -93,6 +93,9 @@ describe('a stopped account is as gone as a removed one', () => {
     await g.prisma.$executeRawUnsafe(`insert into chat.account (id, subject, kind, status, is_active) values ($1::uuid, $2, 'family', 'active', true)`, accountId, `parent-${accountId}@example.test`);
     await g.prisma.$executeRawUnsafe(`update chat.contact set account_id = $1::uuid where id = $2::uuid`, accountId, s.parentId);
     expect((await archiveOf(superId)).has(direct.id)).toBe(false);
+    // A login that has not been used yet (provisioned) is not a stopped one: the chat stays alive.
+    await g.prisma.$executeRawUnsafe(`update chat.account set status = 'provisioned', is_active = false where id = $1::uuid`, accountId);
+    expect((await archiveOf(superId)).has(direct.id)).toBe(false);
     await g.prisma.$executeRawUnsafe(`update chat.account set status = 'suspended', is_active = false where id = $1::uuid`, accountId);
     expect((await archiveOf(superId)).get(direct.id)).toBe('dead');
   });
@@ -105,6 +108,14 @@ describe('a manager or the super admin who writes in a chat is not made a member
     await send(superId, direct.id, 'a word from the owner');
     expect(await g.prisma.message.count({ where: { conversationId: direct.id } })).toBe(1);
     expect(await g.prisma.conversationMember.count({ where: { conversationId: direct.id } })).toBe(before);
+  });
+
+  it('a manager or the super admin who is an ORIGINAL member (opened the chat, nobody added them) still counts', async () => {
+    const managerId = await seedManagerOf(g.prisma, 'sales');
+    const direct = await g.conversations.getOrCreateDirect(managerId, s.teacherId);
+    const kinds = await archiveOf(superId);
+    expect(kinds.has(direct.id)).toBe(false);
+    expect(await mainIds(superId)).toContain(direct.id);
   });
 
   it('a chat stays dead when a manager or the super admin sits in it as a visitor (self-added)', async () => {

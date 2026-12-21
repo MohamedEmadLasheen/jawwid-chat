@@ -41,16 +41,16 @@ export const LIVE_MEMBERS_SQL = Prisma.sql`(SELECT count(*)::int FROM chat.conve
                -- Visitors never count: someone who stepped in through an open seat, or a manager / the super admin who put
                -- themselves in (added_by = themselves). Only the original members decide whether a chat is still alive.
                AND NOT EXISTS (SELECT 1 FROM chat.conversation_seat st WHERE st.member_id = cm.id AND st.left_at IS NULL)
-               AND NOT (cm.actor_kind = 'staff' AND cm.added_by = cm.actor_id
+               AND NOT (cm.actor_kind = 'staff' AND cm.added_by IS NOT NULL AND cm.added_by = cm.actor_id
                         AND EXISTS (SELECT 1 FROM chat.staff v WHERE v.id = cm.actor_id AND v.role IN ('manager', 'super_admin')))
                AND CASE cm.actor_kind
                      WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
                                                   WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL
-                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = k.account_id AND NOT a.is_active))
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = k.account_id AND a.status IN ('suspended', 'deactivated')))
                      WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL
-                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = t.account_id AND NOT a.is_active))
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = t.account_id AND a.status IN ('suspended', 'deactivated')))
                      WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL
-                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = s.account_id AND NOT a.is_active))
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = s.account_id AND a.status IN ('suspended', 'deactivated')))
                      ELSE false
                    END)`;
 export const LAST_ACTIVITY_SQL = Prisma.sql`COALESCE((SELECT max(m.created_at) FROM chat.message m WHERE m.conversation_id = c.id), c.created_at)`;
