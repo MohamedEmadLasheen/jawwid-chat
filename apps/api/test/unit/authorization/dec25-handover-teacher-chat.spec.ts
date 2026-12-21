@@ -1,7 +1,8 @@
 /**
  * DEC-25 (owner, 2026-12-10): a shift handover or a live supervisor cover gives the substitute the primary's PRIVATE CHATS
  * WITH TEACHERS. DEC-20 stands for everything else: a direct with no family is answered by its members alone -- a
- * staff-to-staff chat has no such exception, and nobody else (manager, super admin) writes into a teacher chat.
+ * staff-to-staff chat has no such exception. The one later change (owner, 2026-12-21): a department manager and the super
+ * admin are NEVER read-only, so they write in any private chat they can read, whoever its members are.
  *
  * The basis is read from the database on every send, so "loses it the moment it ends" is the database's answer
  * (chat.handover_primary needs ended_at is null); proved end to end in private-substitute.spec.ts.
@@ -29,10 +30,23 @@ describe('DEC-25: who may write in a private chat with a teacher that is not her
   it.each([
     ['a department manager', manager('m-1'), StaffAccessBasis.MANAGER],
     ['the super admin', admin('sa-1'), StaffAccessBasis.SUPER_ADMIN],
-    ['a staff member with no basis (the handover ended)', admin('sub-1', 'coverage'), null],
-  ] as const)('%s may NOT (DEC-20 stands for them)', async (_who, actor, basis) => {
-    const scope = basis ? { [actor.actorId]: basis } : {};
-    const d = await authzWithScope(scope).canSend(actor, teacherChat(), null, customer, NOW, null, kinds.teacherChat);
+  ] as const)('%s is never read-only: may write in a teacher chat and in a staff-to-staff chat, plainly or as a note (owner, 2026-12-21)', async (_who, actor, basis) => {
+    const authz = authzWithScope({ [actor.actorId]: basis });
+    for (const members of [kinds.teacherChat, kinds.staffChat]) {
+      for (const visibility of ['customer', 'internal']) {
+        const d = await authz.canSend(actor, teacherChat(), null, { visibility } as never, NOW, null, members);
+        expect(d.allowed).toBe(true);
+        if (d.allowed) expect(d.onBehalfMode).toBe('assist');
+      }
+      expect(await authz.staffMayWrite(actor, teacherChat(), false, NOW, members)).toBe(true);
+    }
+    const d = await authz.canSend(actor, teacherChat(), null, { visibility: 'customer', requestedMode: 'escalation' }, NOW, null, kinds.staffChat);
+    expect(d.allowed && d.onBehalfMode).toBe('escalation');
+  });
+
+  it('a staff member with no basis (the handover ended) may NOT (DEC-20 stands for them)', async () => {
+    const actor = admin('sub-1', 'coverage');
+    const d = await authzWithScope({}).canSend(actor, teacherChat(), null, customer, NOW, null, kinds.teacherChat);
     expect(d.allowed).toBe(false);
   });
 
@@ -66,13 +80,6 @@ describe('DEC-25: the composer the screen offers matches the send', () => {
     expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW, kinds.teacherChat)).toBe(true);
     expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW, kinds.staffChat)).toBe(false);
     expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW)).toBe(false);
-  });
-
-  it('staffMayWrite: a manager or the super admin never writes in a teacher chat', async () => {
-    const m = manager('m-1');
-    expect(await authzWithScope({ 'm-1': StaffAccessBasis.MANAGER }).staffMayWrite(m, teacherChat(), false, NOW, kinds.teacherChat)).toBe(false);
-    const sa = admin('sa-1');
-    expect(await authzWithScope({ 'sa-1': StaffAccessBasis.SUPER_ADMIN }).staffMayWrite(sa, teacherChat(), false, NOW, kinds.teacherChat)).toBe(false);
   });
 
   it('staffMayWrite: a member always may', async () => {

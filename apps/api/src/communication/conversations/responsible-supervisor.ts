@@ -31,3 +31,28 @@ export async function responsibleSupervisors(db: RawQuery, conversationIds: read
   for (const r of rows) if (r.sup) out.set(r.id, r.sup);
   return out;
 }
+
+/**
+ * Who HOLDS each conversation for the purpose of the shared read state (a handover substitute and a standing backup read
+ * the chats of the person they stand in for as one reader with her): everyone `responsibleSupervisors` names, plus the one
+ * live staff member of a supervisor's private chat with a TEACHER (a direct with no family and a teacher in it) -- the chat
+ * a substitute or backup also holds (DEC-25; chat.handover_primary agrees). `responsibleSupervisors` itself stays as it is:
+ * nobody speaks as anybody in a teacher chat, so the name a message is shown under is never decided from this.
+ */
+export async function holdingSupervisors(db: RawQuery, conversationIds: readonly string[]): Promise<Map<string, string>> {
+  const out = await responsibleSupervisors(db, conversationIds);
+  const rest = conversationIds.filter((id) => !out.has(id));
+  if (rest.length === 0) return out;
+  const rows = await db.$queryRaw<Array<{ id: string; sup: string }>>`
+    SELECT c.id::text AS id, min(cm.actor_id::text) AS sup
+      FROM chat.conversation c
+      JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff' AND cm.left_at IS NULL
+      JOIN chat.staff s ON s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL
+     WHERE c.id = ANY(${[...rest]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NULL
+       AND EXISTS (SELECT 1 FROM chat.conversation_member t
+                    WHERE t.conversation_id = c.id AND t.actor_kind = 'teacher' AND t.left_at IS NULL)
+     GROUP BY c.id
+    HAVING count(*) = 1`;
+  for (const r of rows) out.set(r.id, r.sup);
+  return out;
+}

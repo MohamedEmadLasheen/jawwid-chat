@@ -132,6 +132,8 @@ export const chatCopy = {
     sentBySubstitute: (name: string, supervisor: string) => `${name}، بدلًا من ${supervisor}`,
     sentByForYou: (name: string) => `أرسلتها ${name} نيابةً عنكِ`,
     sentByYouCovering: (supervisor: string) => `أنتِ، بدلًا من ${supervisor}`,
+    // A cover written before the shown name was stamped: nobody to say "instead of" about, so only that it was a cover.
+    sentByCovering: (name: string) => `${name}، تغطية`,
     supTabs: 'المشرفون',
     unreadOf: (n: number) => `${n} غير مقروءة`,
     handoverOpen: 'تسليم المحادثات',
@@ -559,6 +561,7 @@ export const chatCopy = {
     sentBySubstitute: (name: string, supervisor: string) => `${name}, covering for ${supervisor}`,
     sentByForYou: (name: string) => `Sent by ${name} for you`,
     sentByYouCovering: (supervisor: string) => `You, covering for ${supervisor}`,
+    sentByCovering: (name: string) => `${name}, covering`,
     supTabs: 'Supervisors',
     unreadOf: (n: number) => `${n} unread`,
     handoverOpen: 'Hand over chats',

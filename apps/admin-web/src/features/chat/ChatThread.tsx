@@ -1314,11 +1314,13 @@ function MessageItem({
           {m.attribution?.viaCover ? (
             <span className="cw-forwarded cw-support" title={m.attribution.sender.name ?? undefined} data-attribution={m.attribution.mine ? 'mine-covering' : m.attribution.underMyName ? 'under-my-name' : 'covering'}>
               <Icon name="info" size={12} />
-              {m.attribution.mine
-                ? copy.sentByYouCovering(m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')
-                : m.attribution.underMyName
-                  ? copy.sentByForYou(m.attribution.sender.name ?? '')
-                  : copy.sentBySubstitute(m.attribution.sender.name ?? '', m.attribution.shownAs?.name ?? m.authorDisplayName ?? '')}
+              {!m.attribution.shownAs?.name
+                ? copy.sentByCovering(m.attribution.sender.name ?? m.authorDisplayName ?? '')
+                : m.attribution.mine
+                  ? copy.sentByYouCovering(m.attribution.shownAs.name)
+                  : m.attribution.underMyName
+                    ? copy.sentByForYou(m.attribution.sender.name ?? '')
+                    : copy.sentBySubstitute(m.attribution.sender.name ?? '', m.attribution.shownAs.name)}
             </span>
           ) : (
             m.sentBy && (

@@ -294,20 +294,20 @@ describe('staff private chats: any staff member, from their own account -- a han
     await expect(conversations.getOrCreateDirect(ids.sub, randomUUID())).rejects.toBeTruthy();
   });
 
-  it('G: an observer (a manager who is not a party) cannot inject an internal note into a staff direct between two others', async () => {
+  it('an observer who may read a staff direct between two others (a manager) writes in it too -- never read-only (owner, 2026-12-21)', async () => {
     const direct = await conversations.getOrCreateDirect(ids.sub, ids.sa);
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky', visibility: 'internal' })).rejects.toBeTruthy();
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'sneaky' })).rejects.toBeTruthy();
-    expect(await prisma.message.count({ where: { conversationId: direct.id, authorId: ids.manager } })).toBe(0);
+    const note = await messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'a manager note', visibility: 'internal' });
+    const plain = await messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'a manager message' });
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: note.id } })).authorId).toBe(ids.manager);
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: plain.id } })).onBehalfMode).toBe('assist');
   });
 
-  it('G: nor can an observer who CAN read it (the super admin) write into it, internal note or not -- a handover is no exception', async () => {
+  it('the super admin writes in it as well; the substitute holding the primary\'s chats still gets none of her staff chats (a handover is no exception)', async () => {
     await makeSubstitute();
     const direct = await conversations.getOrCreateDirect(ids.staff, ids.manager); // the primary's own private chat with a colleague
     expect((await messages.list({ conversationId: direct.id, actorId: ids.sa })).messages).toBeDefined(); // she can read
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'note', visibility: 'internal' })).rejects.toBeTruthy();
-    await expect(messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'plain' })).rejects.toBeTruthy();
-    // and the substitute holding the primary's chats does not get her staff chats: a handover is no exception
+    await messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'note', visibility: 'internal' });
+    await messages.send({ conversationId: direct.id, senderId: ids.sa, body: 'plain' });
     await expect(messages.list({ conversationId: direct.id, actorId: ids.sub })).rejects.toBeTruthy();
     await expect(messages.send({ conversationId: direct.id, senderId: ids.sub, body: 'not mine' })).rejects.toBeTruthy();
   });
@@ -363,11 +363,31 @@ describe('DEC-25: a live handover covers the primary\'s private chats with teach
     await expect(messages.send({ conversationId: other.id, senderId: ids.sub, body: 'no' })).rejects.toBeTruthy();
   });
 
-  it('the super admin and the manager still do not write into the primary\'s teacher chat', async () => {
+  it('the super admin and the manager are never read-only: they write in the primary\'s teacher chat, and the list tells the screen so', async () => {
     await makeSubstitute();
     const withTeacher = await conversations.getOrCreateDirect(ids.staff, ids.teacher);
-    await expect(messages.send({ conversationId: withTeacher.id, senderId: ids.sa, body: 'no' })).rejects.toBeTruthy();
-    await expect(messages.send({ conversationId: withTeacher.id, senderId: ids.manager, body: 'no' })).rejects.toBeTruthy();
+    await messages.send({ conversationId: withTeacher.id, senderId: ids.sa, body: 'from the super admin' });
+    await messages.send({ conversationId: withTeacher.id, senderId: ids.manager, body: 'from the manager' });
+    for (const who of [ids.sa, ids.manager]) {
+      const actor = await identity.resolveActor(who);
+      expect(await authz.staffMayWrite(actor!, withTeacher as never, false, new Date(), ['staff', 'teacher'])).toBe(true);
+    }
+  });
+
+  it('a new teacher message is unread for the primary AND the substitute; either one reading clears it for both', async () => {
+    await makeSubstitute();
+    const withTeacher = await conversations.getOrCreateDirect(ids.staff, ids.teacher);
+    const unread = async (who: string) => (await messages.unreadCountsFor([withTeacher.id], who)).get(withTeacher.id) ?? 0;
+    const lastSeq = async () => String((await prisma.message.findFirstOrThrow({ where: { conversationId: withTeacher.id }, orderBy: { seq: 'desc' } })).seq);
+    await messages.send({ conversationId: withTeacher.id, senderId: ids.teacher, body: 'a question from the teacher' });
+    expect(await unread(ids.staff)).toBeGreaterThanOrEqual(1);
+    expect(await unread(ids.sub)).toBeGreaterThanOrEqual(1);
+    await messages.markReadUpTo(withTeacher.id, ids.sub, await lastSeq());
+    expect(await unread(ids.sub)).toBe(0);
+    expect(await unread(ids.staff)).toBe(0);
+    await messages.send({ conversationId: withTeacher.id, senderId: ids.teacher, body: 'another one' });
+    expect(await unread(ids.staff)).toBe(1);
+    expect(await unread(ids.sub)).toBe(1);
   });
 
   it('the family mask is unchanged: in a parent chat the substitute is still stamped as the primary', async () => {

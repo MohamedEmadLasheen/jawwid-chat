@@ -161,14 +161,18 @@ describe('canSend resolves the basis itself (no caller can forget it)', () => {
     expect((await send(admin('bak', 'coverage'))).allowed).toBe(true);
   });
 
-  it('...but never in a private chat with no family: only its two members, plainly or as an internal note', async () => {
+  it('...and, since 2026-12-21, a private chat with no family too: managers and the super admin are never read-only; a backup still is', async () => {
     const staffOnly = conversation({ familyId: null });
-    for (const who of [manager(), superAdmin(), admin('bak', 'coverage')]) {
+    for (const who of [manager(), superAdmin()]) {
       for (const visibility of ['customer', 'internal']) {
         const d = await authz.canSend(who, staffOnly, null, { visibility } as never, NOW);
-        expect(d.allowed).toBe(false);
-        if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
+        expect(d.allowed).toBe(true);
       }
+    }
+    for (const visibility of ['customer', 'internal']) {
+      const d = await authz.canSend(admin('bak', 'coverage'), staffOnly, null, { visibility } as never, NOW);
+      expect(d.allowed).toBe(false);
+      if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
     }
   });
 
