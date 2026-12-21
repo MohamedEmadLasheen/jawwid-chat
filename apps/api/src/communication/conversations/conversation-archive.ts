@@ -1,0 +1,66 @@
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../../platform/prisma.service';
+
+/**
+ * The chat archive (owner, 2026-12-21). A conversation is archived by RULE, not by a stored flag, so it cannot drift from the
+ * facts and a new message brings an idle one back by itself:
+ *
+ *   dead  nobody is left to answer: fewer than two LIVE members (a member left, or the account was removed, purged or
+ *         deactivated), or the conversation was closed (`archived_at`, e.g. a student who left).
+ *   idle  two or more live members, but no message for IDLE_DAYS days (a conversation with no message counts from its creation).
+ *
+ * A member is live when they have not left AND their own account is still usable: a parent is active and neither they nor their
+ * family is purged; a teacher or staff member is active and has not left. Messages are never touched by this rule.
+ */
+export type ArchiveKind = 'dead' | 'idle';
+
+export const IDLE_DAYS = 30;
+
+/** The pure rule, kept apart from the query so it can be tested on its own. */
+export function archiveKindOf(f: { liveMembers: number; closed: boolean; lastActivityAt: Date; now: Date }): ArchiveKind | null {
+  if (f.closed || f.liveMembers < 2) return 'dead';
+  if (f.now.getTime() - f.lastActivityAt.getTime() > IDLE_DAYS * 86_400_000) return 'idle';
+  return null;
+}
+
+/** The staff who may delete an archived conversation for good: the owner and the department managers. */
+export function mayDeleteArchived(staffRole: string | null | undefined): boolean {
+  return staffRole === 'super_admin' || staffRole === 'manager';
+}
+
+interface Row {
+  id: string;
+  live_members: number;
+  closed: boolean;
+  last_activity_at: Date;
+}
+
+/** One statement for any number of conversations. Only ids the caller was already authorized for are passed in. */
+export async function archiveKinds(
+  db: Pick<PrismaService, '$queryRaw'>,
+  ids: readonly string[],
+  now: Date = new Date(),
+): Promise<Map<string, ArchiveKind>> {
+  const out = new Map<string, ArchiveKind>();
+  if (ids.length === 0) return out;
+  const rows = await db.$queryRaw<Row[]>(Prisma.sql`
+    SELECT c.id::text AS id,
+           (SELECT count(*)::int FROM chat.conversation_member cm
+             WHERE cm.conversation_id = c.id AND cm.left_at IS NULL
+               AND CASE cm.actor_kind
+                     WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
+                                                  WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL)
+                     WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL)
+                     WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL)
+                     ELSE false
+                   END) AS live_members,
+           (c.archived_at IS NOT NULL) AS closed,
+           COALESCE((SELECT max(m.created_at) FROM chat.message m WHERE m.conversation_id = c.id), c.created_at) AS last_activity_at
+      FROM chat.conversation c
+     WHERE c.id = ANY(${ids as string[]}::uuid[])`);
+  for (const r of rows) {
+    const kind = archiveKindOf({ liveMembers: r.live_members, closed: r.closed, lastActivityAt: r.last_activity_at, now });
+    if (kind) out.set(r.id, kind);
+  }
+  return out;
+}
