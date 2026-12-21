@@ -622,7 +622,7 @@ export class PayrollEngineService {
           netMinor: toNum(s.net_minor), blockers: [], warnings: [],
           usd: { rateUnitsPerUsd: Number(s.rate_units_per_usd), netUsdMinor: toNum(s.net_usd_minor) },
           approvedAt: s.approved_at, paidAt: s.paid_at, items: [], rate: s.currency === 'EGP' ? { egpPerUsd: Number(s.rate_units_per_usd), date: null, source: null, frozen: true } : null,
-          canApprove: false, canUnapprove: !locked && s.status === 'approved' && isOwner(w.viewer), canMarkPaid: !locked && s.status === 'approved' && isOwner(w.viewer),
+          canApprove: false, canUnapprove: !locked && s.status === 'approved' && isOwner(w.viewer) && p.kind !== 'former', canMarkPaid: !locked && s.status === 'approved' && isOwner(w.viewer),
         };
       }
       const d = drafts.get(p.id)!;

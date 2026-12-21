@@ -89,3 +89,19 @@ html[lang='ar'] .acct-sub > :not(:last-child)::after { content: '،'; }
   text-align: center;
   user-select: all;
 }
+
+/* PD-73: each blocker is a card with its own actions; stacked, full-width and tappable on a phone. */
+.purge-hint { margin: 0 0 var(--space-2, 8px); color: var(--color-text-muted, #5b6470); }
+.purge-sub { margin: var(--space-3, 12px) 0 var(--space-1, 4px); font-size: 0.95rem; }
+.purge-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.purge-row { border: 1px solid var(--color-border, #d9dde3); border-radius: 10px; padding: var(--space-3, 12px); display: grid; gap: var(--space-2, 8px); min-width: 0; }
+.purge-row__what { display: grid; gap: 2px; min-width: 0; }
+.purge-row__title { overflow-wrap: anywhere; }
+.purge-row__meta { font-size: 0.85rem; color: var(--color-text-muted, #5b6470); }
+.purge-row__actions, .purge-row__form { display: grid; gap: var(--space-2, 8px); min-width: 0; }
+.purge-row__choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2, 8px); }
+.purge-row__choices .btn, .purge-row__form .btn { min-height: 44px; white-space: normal; }
+.purge-row__form .select, .purge-row__form .textarea { width: 100%; }
+@media (max-width: 480px) {
+  .purge-row__choices { grid-template-columns: 1fr; }
+}

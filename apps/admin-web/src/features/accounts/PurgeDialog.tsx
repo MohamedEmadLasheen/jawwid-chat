@@ -6,7 +6,8 @@ import { moneyParts } from '@/features/instalments/copy'
 import type { AccountSummary, PurgePreview } from './api'
 import { describeError, useCopy } from './copy'
 import { usePurge, usePurgePreview } from './hooks'
-import { KEPT_LABEL, P, TABLE_LABEL } from './purgeCopy'
+import { HELD_LABEL, KEPT_LABEL, P, TABLE_LABEL } from './purgeCopy'
+import { TaskRow, TrialRow, type TaskBlocker, type TrialBlocker } from './ResolveRows'
 
 /** The same comparison the server makes: ignoring case and repeated spaces. */
 export function sameName(typed: string, name: string): boolean {
@@ -28,7 +29,12 @@ export function PurgeDialog({ account, onClose }: { account: AccountSummary; onC
   const [reason, setReason] = useState('')
   const data = preview.data
   const blocked = (data?.blockers.length ?? 0) > 0
-  const ready = data !== undefined && !blocked && sameName(typed, data.name) && reason.trim().length > 0
+  const tasks = (data?.blockers ?? []).filter((b) => b.code === 'work_task') as unknown as TaskBlocker[]
+  const trials = (data?.blockers ?? []).filter((b) => b.code === 'trial_conversation') as unknown as TrialBlocker[]
+  const others = (data?.blockers ?? []).filter((b) => b.code !== 'work_task' && b.code !== 'trial_conversation')
+  // The refusal can come back without the person's name (it did once, and the label read "undefined"): the list row has it.
+  const name = data?.name || account.name
+  const ready = data !== undefined && !blocked && sameName(typed, name) && reason.trim().length > 0
 
   const money = (minor: number, currency: string) => {
     const m = moneyParts(minor, currency, locale)
@@ -69,11 +75,37 @@ export function PurgeDialog({ account, onClose }: { account: AccountSummary; onC
           {blocked && (
             <section aria-label={tx(P.blockedHead)}>
               <h3>{tx(P.blockedHead)}</h3>
-              <ul>
-                {data.blockers.map((b, i) => (
-                  <li key={i}>{blockerText(b, tx, money)}</li>
-                ))}
-              </ul>
+              {(tasks.length > 0 || trials.length > 0) && <p className="purge-hint">{tx(P.resolveHint)}</p>}
+              {tasks.length > 0 && (
+                <>
+                  <h4 className="purge-sub">{tx(P.taskHead, { n: tasks.length })}</h4>
+                  <ul className="purge-rows">
+                    {tasks.map((b) => (
+                      <TaskRow key={b.taskId} accountId={account.accountId} b={b} />
+                    ))}
+                  </ul>
+                </>
+              )}
+              {trials.length > 0 && (
+                <>
+                  <h4 className="purge-sub">{tx(P.trialHead, { n: trials.length })}</h4>
+                  <ul className="purge-rows">
+                    {trials.map((b) => (
+                      <TrialRow key={b.conversationId} accountId={account.accountId} b={b} />
+                    ))}
+                  </ul>
+                </>
+              )}
+              {others.length > 0 && (
+                <>
+                  {(tasks.length > 0 || trials.length > 0) && <h4 className="purge-sub">{tx(P.otherBlockers)}</h4>}
+                  <ul>
+                    {others.map((b, i) => (
+                      <li key={i}>{blockerText(b, tx, money)}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </section>
           )}
           <section aria-label={tx(P.willDelete)}>
@@ -103,7 +135,7 @@ export function PurgeDialog({ account, onClose }: { account: AccountSummary; onC
             </section>
           )}
           <label className="field">
-            <span className="field__label">{tx(P.typeName, { name: data.name })}</span>
+            <span className="field__label">{tx(P.typeName, { name })}</span>
             <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" disabled={blocked} />
           </label>
           <label className="field">
@@ -153,6 +185,15 @@ function blockerText(b: { code: string; [k: string]: unknown }, tx: Tx, money: (
       date: String(b.paidOn ?? ''),
       last4: String(b.cardLast4 ?? '••••'),
     })
+  }
+  if (b.code === 'cannot_detach') {
+    const held = HELD_LABEL[String(b.table)]
+    return tx(pair, { table: held ? tx(held) : String(b.table ?? ''), n: Number(b.count ?? 0) })
+  }
+  if (b.code === 'still_referenced') {
+    const named = /on table "([a-z_]+)"/.exec(String(b.detail ?? ''))?.[1] ?? ''
+    const held = HELD_LABEL[named]
+    return tx(pair, { table: held ? tx(held) : named })
   }
   return tx(pair, { table: String(b.table ?? ''), detail: String(b.detail ?? '') })
 }
