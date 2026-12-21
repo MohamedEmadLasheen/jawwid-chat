@@ -52,8 +52,8 @@ describe('generated avatars: rendering', () => {
   });
 
   it('follows the initial rules', () => {
-    expect(initialOf('أ. سلمى')).toBe('ف');
-    expect(initialOf('م. سامي')).toBe('خ');
+    expect(initialOf('أ. سلمى')).toBe('س');
+    expect(initialOf('م. سامي')).toBe('س');
     expect(initialOf('عبد الله')).toBe('ع');
     expect(initialOf('عبدالرحمن')).toBe('ع');
     expect(initialOf('نور')).toBe('ن');
