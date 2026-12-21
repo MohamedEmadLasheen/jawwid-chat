@@ -44,6 +44,15 @@
   border: 1px solid var(--line);
   color: var(--ink-muted);
 }
+/* A generated picture has its name inside the circle: the kind tab sits further out, smaller, so it never covers a letter. */
+.cw .typed-avatar:has(.avatar--photo) .typed-avatar__glyph {
+  inset-block-end: -8px;
+  inset-inline-end: -9px;
+  inline-size: 17px;
+  block-size: 17px;
+  border-radius: 5px;
+}
+.cw .typed-avatar:has(.avatar--photo) .typed-avatar__glyph svg { inline-size: 11px; block-size: 11px; }
 
 /* =================================================================== layout */
 

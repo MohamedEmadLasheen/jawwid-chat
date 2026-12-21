@@ -8,3 +8,6 @@ a group with no supervisor (teal), family groups of 2 and of 3 children (the sam
 
 Regenerate: `cd apps/api && npx tsx <script that calls renderAvatarPng(spec, 'large' | 'small')>`; the specs are in
 `test/unit/avatars/`. Fonts: Amiri Bold and Aref Ruqaa Bold (SIL OFL, `apps/api/assets/fonts/`).
+
+## In-app check (390x844, light and dark)
+Screenshots of Admin Web at phone width are in `in-app/` (chat list, headers for a single-child group, 2- and 3-child family groups and a logo room, parent profile, teacher file). The iOS Simulator run was not completed (see PR notes).

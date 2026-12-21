@@ -878,7 +878,9 @@ html[lang='ar'] .side__item { font-size: 14.5px; }
 .avatar--sm { inline-size: 28px; block-size: 28px; border-radius: 8px; font-size: 12px; }
 .avatar--lg { inline-size: 56px; block-size: 56px; border-radius: 14px; font-size: 20px; }
 .avatar--t1, .avatar--t2, .avatar--t3, .avatar--t4, .avatar--t5 { background: var(--avatar-bg); color: var(--ink-2); }
-.avatar--photo { overflow: hidden; background: var(--surface-2); }
+.avatar--photo { overflow: hidden; background: transparent; }
+/* The system draws every picture as a circle with its own edge (generated avatars): no tile behind it. */
+.avatar--photo, .avatar--photo.avatar--sm, .avatar--photo.avatar--lg { border-radius: 50%; }
 .avatar--photo img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
 
 /* ================================================================ tables */
