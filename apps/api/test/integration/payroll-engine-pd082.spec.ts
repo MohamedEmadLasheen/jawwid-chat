@@ -336,6 +336,24 @@ describe('F. draft -> approved -> paid', () => {
     expect((await engine.markPaid(ownerId, 'staff', salesStaff, { month: MONTH })).slip).toMatchObject({ status: 'paid', canUnapprove: false });
     expect(await codeOf(engine.unapprove(ownerId, 'staff', salesStaff, { month: MONTH, reason: 'x' }))).toBe(CommErrorCode.FINANCE_CLOSED);
   });
+  it('PD-73: a staff member deleted completely: the approved slip stays under their name, the owner still reads and pays it; nobody else sees it', async () => {
+    await engine.approve(ownerId, 'staff', salesStaff, { month: MONTH });
+    const [{ id: account }] = await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `insert into chat.account (organization_id, subject, kind, status, is_active) values (chat.default_organization_id(), 'former.sales@pd73.test', 'staff', 'active', true) returning id::text`);
+    await prisma.$executeRawUnsafe(`update chat.staff set account_id = $1::uuid where id = $2::uuid`, account, salesStaff);
+    const [{ r }] = await prisma.$queryRawUnsafe<{ r: { deleted: boolean } }[]>(`select chat.account_purge($1::uuid, $2::uuid, 'test account') as r`, account, ownerId);
+    expect(r.deleted).toBe(true);
+    const row = (await prisma.$queryRawUnsafe<{ id: string; person_name: string; staff_id: string | null }[]>(`select id::text, person_name, staff_id::text from chat.payroll_payee where purged_at is not null`))[0]!;
+    expect(row).toMatchObject({ person_name: 'sales_staff_engine', staff_id: null });
+    const listed = (await engine.list(ownerId, 'sales', MONTH)).slips.find((x) => x.payee.kind === 'former')!;
+    expect(listed).toMatchObject({ status: 'approved', netMinor: 800000, payee: { id: row.id, name: 'sales_staff_engine', dept: 'sales' } });
+    // Not in the month it has no slip; not for a manager; never changed, only paid.
+    expect((await engine.list(ownerId, 'sales', NEXT)).slips.some((x) => x.payee.kind === 'former')).toBe(false);
+    expect((await engine.list(salesMgr, 'sales', MONTH)).slips.some((x) => x.payee.kind === 'former')).toBe(false);
+    expect(await codeOf(engine.slip(salesMgr, 'former', row.id, MONTH))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+    expect(await codeOf(engine.unapprove(ownerId, 'former', row.id, { month: MONTH, reason: 'x' }))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+    expect((await engine.markPaid(ownerId, 'former', row.id, { month: MONTH })).slip).toMatchObject({ status: 'paid' });
+  });
   it('un-approve: the owner only, a reason is required, the history is kept, and the slip is a draft again', async () => {
     await engine.approve(ownerId, 'staff', salesStaff, { month: MONTH });
     expect(await codeOf(engine.unapprove(salesMgr, 'staff', salesStaff, { month: MONTH, reason: 'x' }))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
