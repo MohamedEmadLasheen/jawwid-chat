@@ -325,7 +325,7 @@ function Row({ row, plan, view, canAssign, onAssign }: { row: Instalment; plan: 
   return (
     <li className={`in-row in-row--${row.status}`}>
       <div className="in-row__who entity" title={row.account.name !== row.family.name ? row.family.name : undefined}>
-        <Avatar name={row.account.name} seed={row.account.id ?? row.family.id} size="sm" />
+        <Avatar name={row.account.name} seed={row.account.id ?? row.family.id} size="sm" kind="contact" id={row.account.id} />
         <div className="entity__text">
           <span className="entity__name">
             <bdi>{row.account.name}</bdi>

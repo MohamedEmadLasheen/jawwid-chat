@@ -212,7 +212,7 @@ function StaffAccountsList({ withViews }: { withViews: boolean }) {
                           <tr key={a.staffId} className={current ? 'dir-row md-row md-row--current' : 'dir-row md-row'} onClick={rowOpens(() => open(a.staffId))}>
                             <td className="dir-cell-who">
                               <span className="dir-who">
-                                <Avatar name={a.name} seed={a.staffId} />
+                                <Avatar name={a.name} seed={a.staffId} kind="staff" id={a.staffId} />
                                 <span className="dir-who__text">
                                   <button type="button" className="sa-name md__open" aria-current={current ? 'true' : undefined} onClick={() => open(a.staffId)}>
                                     <bdi>{a.name}</bdi>
@@ -378,7 +378,7 @@ function StaffAccountPane({
   return (
     <section className="sheet md-pane" aria-labelledby={`${id}-name`}>
       <header className="md-pane__head">
-        <Avatar name={account.name} seed={account.staffId} size="lg" />
+        <Avatar name={account.name} seed={account.staffId} size="lg" kind="staff" id={account.staffId} />
         <div className="md-pane__who">
           <h2 id={`${id}-name`} className="md-pane__title">
             <bdi>{account.name}</bdi>

@@ -157,7 +157,7 @@ function TeacherDetailView({
     <div className="tsx-full">
       <PageHeader
         back={{ to: `?${back.toString()}`, label: tx(T.back) }}
-        lead={d ? <Avatar name={monogramName(d.teacher.name)} seed={d.teacher.id} size="lg" /> : undefined}
+        lead={d ? <Avatar name={monogramName(d.teacher.name)} seed={d.teacher.id} size="lg" kind="teacher" id={d.teacher.id} /> : undefined}
         title={d?.teacher.name ?? tx(T.title)}
         subtitle={tx(T.detailSubtitle, { month: fmt.month(month) })}
         actions={

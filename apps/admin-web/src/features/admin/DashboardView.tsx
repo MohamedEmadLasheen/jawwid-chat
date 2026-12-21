@@ -314,7 +314,7 @@ function RecentActivity({ query }: { query: ConversationsQuery }) {
                 <tr key={c.id}>
                   <td>
                     <Link to={`/chat/${encodeURIComponent(c.id)}`} className="entity entity--link">
-                      <Avatar name={name} seed={c.id} size="sm" />
+                      <Avatar name={name} seed={c.id} size="sm" kind="conversation" id={c.id} />
                       <span className="entity__text">
                         <span className="entity__name">{name}</span>
                         <span className="entity__sub">{label(CONVERSATION_TYPE, c.type)}</span>

@@ -111,7 +111,9 @@ const supervisor = makeStaff({ id: 's-1', name: 'Supervisor One', role: 'admin',
 const manager = makeStaff({ id: 'm-1', name: 'Manager One', role: 'manager', permissions: ['whiteboards.view', 'whiteboards.retention'] })
 const noKey = makeStaff({ id: 'x-1', name: 'Staff One', role: 'admin', permissions: ['teacher_supervision.view'] })
 
-const writes = () => fetchMock.mock.calls.filter(([, i]) => ((i as RequestInit)?.method ?? 'GET') !== 'GET')
+// The picture lookup is a POST that only reads.
+const writes = () =>
+  fetchMock.mock.calls.filter(([u, i]) => ((i as RequestInit)?.method ?? 'GET') !== 'GET' && !/\/avatars\/resolve/.test(String(u)))
 
 describe('PD-39 boards hidden (flag off)', () => {
   it('has no Boards tab, and the board addresses go to /teachers', async () => {

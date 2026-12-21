@@ -93,7 +93,7 @@ export function LeaveSection({ basePath, teacherId }: { basePath: string; teache
                   {rows.map((t) => (
                     <tr key={t.id}>
                       <td className="rw-who">
-                        <Avatar name={t.name ?? ''} seed={t.id} />
+                        <Avatar name={t.name ?? ''} seed={t.id} kind="teacher" id={t.id} />
                         <span className="rw-who__text">
                           <span className="rw-name">
                             <TeacherName basePath={basePath} teacher={t} />

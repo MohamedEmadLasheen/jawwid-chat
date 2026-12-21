@@ -360,7 +360,7 @@ function Row({
     <tr className={`tsx-row tsx-row--${level}`} hidden={folded} onClick={onOpen}>
       <th scope="row">
         <div className="tsx-who">
-          <Avatar name={monogramName(name)} seed={row.teacher.id} />
+          <Avatar name={monogramName(name)} seed={row.teacher.id} kind="teacher" id={row.teacher.id} />
           <div className="tsx-who__text">
             <span className="tsx-who__line">
               <button type="button" className="tsx-name" dir="auto" onClick={(e) => (e.stopPropagation(), onOpen())}>

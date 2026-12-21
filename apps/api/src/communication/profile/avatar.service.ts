@@ -17,6 +17,7 @@ import { ConversationService } from '../conversations/conversation.service';
 import { PermissionService } from '../../platform/permissions/permission.service';
 import { signAvatar } from './avatar-urls';
 import { AvatarSyncService } from '../../avatars/avatar-sync.service';
+import { isGeneratedKey } from '../../avatars/avatar-subjects';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -99,7 +100,7 @@ export class AvatarService {
     if (parts.length !== 3) throw absent();
     const [kind, targetId, context] = parts as [string, string, string];
     if (!AVATAR_KINDS.has(kind) || !UUID.test(targetId)) throw absent();
-    if (context !== 'self' && context !== 'profile' && !UUID.test(context)) throw absent();
+    if (context !== 'self' && context !== 'profile' && context !== 'directory' && !UUID.test(context)) throw absent();
 
     const viewer = await this.conversations.requireActor(viewerId).catch(() => null);
     if (!viewer?.organizationId) throw absent();
@@ -110,11 +111,66 @@ export class AvatarService {
     const allowed =
       context === 'self'
         ? this.isSelfOrOwnChild(viewer, kind as AvatarKind, target)
+        : context === 'directory'
+          ? viewer.kind === 'staff' && kind !== 'learner' && isGeneratedKey(target.avatarObjectKey)
         : context === 'profile'
           ? await this.onProfile(viewer, kind as AvatarKind, targetId)
           : await this.isSeenIn(viewer, kind as AvatarKind, targetId, context);
     if (!allowed) throw absent();
     return { objectKey: target.avatarObjectKey };
+  }
+
+  /**
+   * The generated pictures of people and groups as a list screen shows them (accounts, schedule, payroll ...). A staff
+   * caller gets a link for each subject of their own organization that has a GENERATED picture (a custom group picture
+   * is served only inside its own group); anyone else gets none. The link is signed for the viewer, and the read is
+   * re-checked per request (context `directory`).
+   */
+  async directoryUrls(viewerId: string, subjects: ReadonlyArray<{ kind: string; id: string }>): Promise<Record<string, string | null>> {
+    const out: Record<string, string | null> = {};
+    const viewer = await this.conversations.requireActor(viewerId).catch(() => null);
+    if (!viewer?.organizationId || viewer.kind !== 'staff') return out;
+    const wanted = new Map<AvatarKind, string[]>();
+    const accounts: string[] = [];
+    for (const s of subjects.slice(0, 300)) {
+      if (s.kind === 'account' && UUID.test(s.id)) {
+        accounts.push(s.id);
+        continue;
+      }
+      if (!AVATAR_KINDS.has(s.kind) || s.kind === 'learner' || !UUID.test(s.id)) continue;
+      wanted.set(s.kind as AvatarKind, [...(wanted.get(s.kind as AvatarKind) ?? []), s.id]);
+    }
+    for (const [kind, ids] of wanted) {
+      const where = { id: { in: ids }, organizationId: viewer.organizationId };
+      const select = { id: true, avatarObjectKey: true } as const;
+      const rows: Array<{ id: string; avatarObjectKey: string | null }> =
+        kind === 'staff'
+          ? await this.prisma.staff.findMany({ where, select })
+          : kind === 'teacher'
+            ? await this.prisma.teacher.findMany({ where, select })
+            : kind === 'contact'
+              ? await this.prisma.contact.findMany({ where, select })
+              : await this.prisma.conversation.findMany({ where, select });
+      for (const r of rows) {
+        out[`${kind}:${r.id}`] = isGeneratedKey(r.avatarObjectKey) ? signAvatar(kind, r.id, 'directory', viewerId, r.avatarObjectKey) : null;
+      }
+    }
+    // An account screen knows the login, not the person: the staff member, teacher or parent behind it.
+    if (accounts.length) {
+      const where = { accountId: { in: accounts }, organizationId: viewer.organizationId };
+      const select = { id: true, accountId: true, avatarObjectKey: true } as const;
+      const found: Array<[AvatarKind, { id: string; accountId: string | null; avatarObjectKey: string | null }]> = [
+        ...(await this.prisma.staff.findMany({ where, select })).map((r) => ['staff', r] as [AvatarKind, typeof r]),
+        ...(await this.prisma.teacher.findMany({ where, select })).map((r) => ['teacher', r] as [AvatarKind, typeof r]),
+        ...(await this.prisma.contact.findMany({ where, select })).map((r) => ['contact', r] as [AvatarKind, typeof r]),
+      ];
+      for (const [kind, r] of found) {
+        const k = `account:${r.accountId}`;
+        if (out[k]) continue;
+        out[k] = isGeneratedKey(r.avatarObjectKey) ? signAvatar(kind, r.id, 'directory', viewerId, r.avatarObjectKey) : null;
+      }
+    }
+    return out;
   }
 
   private async onProfile(viewer: Actor, kind: AvatarKind, targetId: string): Promise<boolean> {

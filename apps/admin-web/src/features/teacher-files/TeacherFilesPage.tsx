@@ -136,7 +136,7 @@ export function TeacherFilesPage({ basePath, eyebrow }: { basePath: string; eyeb
                       return (
                         <tr key={row.id}>
                           <td className="rw-who">
-                            <Avatar name={row.name} seed={row.id} />
+                            <Avatar name={row.name} seed={row.id} kind="teacher" id={row.id} />
                             <span className="rw-who__text">
                               <Link className="rw-name" to={to}>
                                 <bdi>{row.name}</bdi>

@@ -369,7 +369,7 @@ export function CallsPage() {
             const n = name(c)
             return (
               <li className="cp-row" key={c.id} data-testid="favorite-row">
-                <Avatar name={n} seed={c.id} size="sm" />
+                <Avatar name={n} seed={c.id} size="sm" kind="conversation" id={c.id} />
                 <span className="cp-row__body">
                   <span className="cp-row__name">
                     <bdi>{n}</bdi> {isTrialGroup(c) && <TrialBadge />}

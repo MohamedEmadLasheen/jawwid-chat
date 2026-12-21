@@ -8,6 +8,7 @@
  * A new write route must be gated, or added here with a reason a reviewer can check.
  */
 export const UNGATED_WRITES: Readonly<Record<string, string>> = {
+  'POST /avatars/resolve': 'a read sent as POST (a list of ids is too long for a URL); writes nothing and returns signed picture links only',
   'POST /admin/access-roles': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/access-roles/:roleId': 'staff administration of accounts, roles and support sessions; not content families see',
   'POST /admin/access-roles/:roleId/archive': 'staff administration of accounts, roles and support sessions; not content families see',

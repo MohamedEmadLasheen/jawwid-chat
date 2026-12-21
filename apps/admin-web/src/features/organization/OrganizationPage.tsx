@@ -500,7 +500,7 @@ function DepartmentSheet({ department, all }: { department: Department; all: Dep
               <tr key={m.id} className="dir-row">
                 <td className="dir-cell-who">
                   <span className="dir-who">
-                    <Avatar name={m.name} seed={m.id} />
+                    <Avatar name={m.name} seed={m.id} kind="staff" id={m.id} />
                     <span className="dir-who__text">
                       <Link to={profilePath(m.id)} className="dir-name">
                         <bdi>{m.name}</bdi>

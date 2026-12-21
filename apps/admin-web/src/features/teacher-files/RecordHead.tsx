@@ -45,7 +45,7 @@ export function RecordIdentity({
     <div className="tf-head__row">
       <div className="tf-head__lead">
         <div className="tf-head__who">
-          <Avatar name={t.name} seed={t.id} size="lg" />
+          <Avatar name={t.name} seed={t.id} size="lg" kind="teacher" id={t.id} />
           <div className="tf-head__text">
             <h1 className="tf-head__name" dir="auto">
               {t.name}

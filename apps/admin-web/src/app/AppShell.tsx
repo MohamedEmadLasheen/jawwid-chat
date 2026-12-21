@@ -672,7 +672,7 @@ function AccountBlock({ folded }: { folded: boolean }) {
         align="start"
         trigger={
           <span className="side__me">
-            <Avatar name={staff.name} seed={staff.id} size="sm" />
+            <Avatar name={staff.name} seed={staff.id} size="sm" kind="staff" id={staff.id} />
             <span className="side__me-text">
               <span className="side__me-name" dir="auto">{staff.name}</span>
               <span className="side__me-role">{superAdmin ? t('role.super_admin') : tx(TEXT.operations)}</span>
@@ -847,7 +847,7 @@ function Topbar({
         <Menu
           label={tx(ACCOUNT_LABEL)}
           className="topbar__account"
-          trigger={<Avatar name={staff.name} seed={staff.id} size="sm" />}
+          trigger={<Avatar name={staff.name} seed={staff.id} size="sm" kind="staff" id={staff.id} />}
           header={() => (
             <>
               <p className="menu__who">

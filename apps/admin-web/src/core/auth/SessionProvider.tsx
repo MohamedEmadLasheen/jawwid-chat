@@ -1,3 +1,4 @@
+import { resetDirectoryAvatars } from '@/shared/components/directoryAvatars'
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -113,6 +114,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
  * last page still visible. Setting `me` to null is what re-renders the login.
  */
 function endSession(queryClient: QueryClient): void {
+  resetDirectoryAvatars()
   const me = JSON.stringify(qk.me)
   queryClient.removeQueries({ predicate: (query) => JSON.stringify(query.queryKey) !== me })
   queryClient.setQueryData(qk.me, null)

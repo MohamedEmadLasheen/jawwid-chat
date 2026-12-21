@@ -154,7 +154,7 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
           {(c.summoned ?? []).map((x) => (
             <li key={`summoned-${x.actorId}`} className="cw-member cw-member--summoned">
               <span className="cw-who cw-who--staff">
-                <Avatar name={x.displayName || '?'} seed={x.actorId} size="sm" />
+                <Avatar name={x.displayName || '?'} seed={x.actorId} size="sm" kind="staff" id={x.actorId} />
               </span>
               <span className="cw-member__name">
                 <span dir="auto">{x.displayName}</span>
@@ -411,7 +411,7 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
               >
                 <span className="cw-member">
                   <span className={`cw-who cw-who--${toneOfKind(p.kind)}`}>
-                    <Avatar name={p.name} seed={p.id} size="sm" />
+                    <Avatar name={p.name} seed={p.id} size="sm" kind={p.kind} id={p.id} />
                   </span>
                   <span dir="auto" className="dc-person__name">{p.name}</span>
                 </span>

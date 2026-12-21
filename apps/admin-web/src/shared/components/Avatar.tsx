@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDirectoryAvatar, type DirectoryKind } from './directoryAvatars'
 
 /**
  * A person's picture: their photo when the server supplies one (`src`, a
@@ -29,13 +30,20 @@ export function Avatar({
   seed,
   size = 'md',
   src,
+  kind,
+  id,
 }: {
   name: string
   seed?: string
   size?: 'sm' | 'md' | 'lg'
   src?: string | null
+  /** With `id`: no `src` given, the system's generated picture of this person or group is looked up. */
+  kind?: DirectoryKind
+  id?: string | null
 }) {
   const [failed, setFailed] = useState<string | null>(null)
+  const looked = useDirectoryAvatar(src ? undefined : kind, id)
+  src = src || looked
   const sizeClass = size === 'md' ? '' : ` avatar--${size}`
   const photo = src && failed !== src ? src : null
   // A malformed or partial record must not take the page down with it.
