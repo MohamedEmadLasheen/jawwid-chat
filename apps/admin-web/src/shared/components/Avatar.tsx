@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDirectoryAvatar, type DirectoryKind } from './directoryAvatars'
 
 /**
@@ -9,6 +9,10 @@ import { useDirectoryAvatar, type DirectoryKind } from './directoryAvatars'
  * the same colour across screens.
  */
 const TONES = 5
+
+/** A picture that fails to load is asked for again this many times (one lost request must not leave letters up). */
+export const AVATAR_RETRIES = 2
+const RETRY_PAUSE_MS = 600
 
 export function initials(name: string): string {
   // Only words with a letter in them: "Parent — Salem family" is "PS", not "P—".
@@ -42,15 +46,27 @@ export function Avatar({
   id?: string | null
 }) {
   const [failed, setFailed] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState<{ src: string | null; n: number }>({ src: null, n: 0 })
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const looked = useDirectoryAvatar(src ? undefined : kind, id)
   src = src || looked
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), [])
   const sizeClass = size === 'md' ? '' : ` avatar--${size}`
   const photo = src && failed !== src ? src : null
+  const tries = attempt.src === src ? attempt.n : 0
+  // The same link with a throw-away parameter, so a failure is not answered from a cached failure. The server
+  // reads only its own parameters.
+  const shown = photo && tries > 0 ? `${photo}${photo.includes('?') ? '&' : '?'}r=${tries}` : photo
+  const retry = () => {
+    if (!photo) return
+    if (tries >= AVATAR_RETRIES) return setFailed(photo)
+    timer.current = setTimeout(() => setAttempt({ src: photo, n: tries + 1 }), RETRY_PAUSE_MS * (tries + 1))
+  }
   // A malformed or partial record must not take the page down with it.
   const label = typeof name === 'string' ? name : ''
   return (
     <span className={`avatar avatar--t${toneFor(seed || label)}${sizeClass}${photo ? ' avatar--photo' : ''}`} aria-hidden="true">
-      {photo ? <img src={photo} alt="" loading="lazy" onError={() => setFailed(photo)} /> : initials(label)}
+      {shown ? <img src={shown} alt="" loading="lazy" onError={retry} /> : initials(label)}
     </span>
   )
 }

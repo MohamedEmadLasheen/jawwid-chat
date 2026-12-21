@@ -14,7 +14,9 @@
 import { createServer, get, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { serveAuthorizedMedia, type MediaServeDeps, type ResponseLike } from '@communication/api/media-serve';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AVATAR_CACHE_CONTROL, serveAuthorizedMedia, type MediaServeDeps, type ResponseLike } from '@communication/api/media-serve';
 
 jest.mock('../../../src/platform/liveness', () => ({ actorIsLive: async () => true }));
 
@@ -209,6 +211,21 @@ it("a kind's own Cache-Control is sent as given", async () => {
   res.resume();
   await new Promise((r) => res.once('end', r));
   expect(res.headers['cache-control']).toBe('private, max-age=300');
+});
+
+it('avatars, and only avatars, are cached for an hour (private); every other media kind keeps no-store', async () => {
+  expect(AVATAR_CACHE_CONTROL).toBe('private, max-age=3600');
+  object = new CountingObject(64 * 1024);
+  cacheControl = AVATAR_CACHE_CONTROL;
+  const { res } = await request();
+  res.resume();
+  await new Promise((r) => res.once('end', r));
+  expect(res.headers['cache-control']).toBe('private, max-age=3600');
+  // The wiring: exactly one route passes it, and it is the avatars one.
+  const src = readFileSync(join(__dirname, '../../../src/communication/api/media.controller.ts'), 'utf8');
+  expect(src.match(/AVATAR_CACHE_CONTROL,\n/g)).toHaveLength(1);
+  const avatarRoute = src.slice(src.indexOf("@Get('avatars/:id')"), src.indexOf("@Get('wallpapers/:id')"));
+  expect(avatarRoute).toContain('AVATAR_CACHE_CONTROL');
 });
 
 it('a reader that leaves while storage is still answering: the storage stream is destroyed the moment it arrives', async () => {

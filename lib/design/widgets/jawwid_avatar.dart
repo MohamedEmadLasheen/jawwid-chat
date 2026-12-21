@@ -1,8 +1,11 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
+import 'avatar_loader.dart';
 
 /// An identity avatar.
 ///
@@ -12,7 +15,7 @@ import '../tokens.dart';
 ///
 /// Deliberately cheap to build: no shadows, no animation, and images are decoded at display
 /// size so a long chat list stays affordable on low-end Android (§47).
-class JawwidAvatar extends StatelessWidget {
+class JawwidAvatar extends StatefulWidget {
   const JawwidAvatar({
     super.key,
     required this.displayName,
@@ -29,31 +32,100 @@ class JawwidAvatar extends StatelessWidget {
   final Widget? badge;
 
   @override
+  State<JawwidAvatar> createState() => _JawwidAvatarState();
+}
+
+class _JawwidAvatarState extends State<JawwidAvatar> with WidgetsBindingObserver {
+  Uint8List? _bytes;
+  bool _failed = false;
+  String? _loadedFor;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(JawwidAvatar old) {
+    super.didUpdateWidget(old);
+    if (old.imageUrl != widget.imageUrl) _start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the foreground: a picture that failed while the app was away (offline, a restart on the
+  /// server) is asked for again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _failed) _start();
+  }
+
+  void _start() {
+    final url = widget.imageUrl;
+    if (kIsWeb || url == null || url.isEmpty) {
+      setState(() {
+        _bytes = null;
+        _failed = false;
+        _loadedFor = null;
+      });
+      return;
+    }
+    _loadedFor = url;
+    setState(() => _failed = false);
+    AvatarLoader.load(url).then((bytes) {
+      if (!mounted || _loadedFor != url) return;
+      setState(() {
+        _bytes = bytes;
+        _failed = bytes == null;
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final url = imageUrl;
+    final url = widget.imageUrl;
+    final size = widget.size;
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    Widget initials() => _Initials(displayName: widget.displayName, size: size);
 
-    final avatar = ClipOval(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: url == null || url.isEmpty
-            ? _Initials(displayName: displayName, size: size)
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                cacheWidth: pixels,
-                cacheHeight: pixels,
-                errorBuilder: (context, _, _) =>
-                    _Initials(displayName: displayName, size: size),
-                loadingBuilder: (context, child, progress) => progress == null
-                    ? child
-                    : ColoredBox(color: JawwidTokens.of(context).colorSurfaceMuted),
-              ),
-      ),
-    );
+    Widget content;
+    if (url == null || url.isEmpty) {
+      content = initials();
+    } else if (kIsWeb) {
+      // The browser has its own cache and retries.
+      content = Image.network(
+        url,
+        fit: BoxFit.cover,
+        cacheWidth: pixels,
+        cacheHeight: pixels,
+        errorBuilder: (context, _, _) => initials(),
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : ColoredBox(color: JawwidTokens.of(context).colorSurfaceMuted),
+      );
+    } else if (_bytes != null) {
+      content = Image.memory(
+        _bytes!,
+        fit: BoxFit.cover,
+        cacheWidth: pixels,
+        cacheHeight: pixels,
+        gaplessPlayback: true,
+        errorBuilder: (context, _, _) => initials(),
+      );
+    } else if (_failed) {
+      content = initials();
+    } else {
+      content = ColoredBox(color: JawwidTokens.of(context).colorSurfaceMuted);
+    }
 
-    if (badge == null) {
+    final avatar = ClipOval(child: SizedBox(width: size, height: size, child: content));
+
+    if (widget.badge == null) {
       // The name is already rendered next to the avatar in every current usage, so the
       // image itself is decorative to a screen reader (§53).
       return ExcludeSemantics(child: avatar);
@@ -64,7 +136,7 @@ class JawwidAvatar extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           avatar,
-          PositionedDirectional(bottom: -2, end: -2, child: badge!),
+          PositionedDirectional(bottom: -2, end: -2, child: widget.badge!),
         ],
       ),
     );
