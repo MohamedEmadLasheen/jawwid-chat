@@ -241,7 +241,20 @@ export interface InputLine {
 }
 export interface AdvanceState {
   id: string; amountMinor: number; installmentMinor: number; startMonth: string; remainingMinor: number; note: string | null;
+  /** The currency the three amounts are in: EGP for every advance recorded since staff advances; an older teacher advance keeps its salary currency. */
+  currency?: string;
 }
+
+/** The currencies an advance may be typed in. It is stored in EGP at that day's rate. */
+export const ADVANCE_CURRENCIES = ['EGP', 'USD', 'AED'] as const;
+export type AdvanceCurrency = (typeof ADVANCE_CURRENCIES)[number];
+export function parseAdvanceCurrency(v: unknown): AdvanceCurrency {
+  if (v === undefined || v === null || v === '') return 'EGP';
+  if (typeof v === 'string' && (ADVANCE_CURRENCIES as readonly string[]).includes(v)) return v as AdvanceCurrency;
+  throw new Error('currency must be EGP, USD or AED');
+}
+/** An advance typed in `currency`, in EGP minor units at the day's rates (units per USD); null when a rate is missing. */
+export const advanceToEgp = (minor: number, currency: AdvanceCurrency, perUsd: PerUsd): number | null => convertMinor(minor, currency, 'EGP', perUsd);
 /** Units of the slip currency per 1 USD, and EGP per 1 USD; null where no rate is known. */
 export interface Conversion { slipPerUsd: number | null; egpPerUsd: number | null }
 
@@ -391,9 +404,15 @@ export function buildSlip(i: SlipInput): Slip {
   for (const a of [...i.advances].sort((x, y) => x.startMonth.localeCompare(y.startMonth) || x.id.localeCompare(y.id))) {
     if (a.startMonth.slice(0, 7) > i.month || a.remainingMinor <= 0) continue;
     const taken = Math.min(a.installmentMinor, a.remainingMinor);
+    // The advance is in EGP (or, for an older one, its own currency); the line is in the slip currency. The amounts of the advance stay in
+    // its currency in `detail` (and are what approval records), so the balance never drifts with the rate.
+    const advCurrency = a.currency ?? i.currency;
+    let slipAmount: number | null = taken;
+    if (advCurrency !== i.currency) slipAmount = advCurrency === 'EGP' ? egpToSlip(taken, i.currency, i.conversion) : null;
+    if (slipAmount === null) { blockers.add('no_rate'); continue; }
     lines.push({
-      key: 'advance', sign: -1, amountMinor: taken,
-      detail: { advanceId: a.id, advanceMinor: a.amountMinor, takenMinor: taken, remainingMinor: a.remainingMinor - taken, note: a.note },
+      key: 'advance', sign: -1, amountMinor: slipAmount,
+      detail: { advanceId: a.id, advanceMinor: a.amountMinor, takenMinor: taken, remainingMinor: a.remainingMinor - taken, note: a.note, advanceCurrency: advCurrency },
     });
   }
 
@@ -409,7 +428,7 @@ export { rateDayFor } from '../payroll-tabs/payroll-tabs-rules';
 
 /** What approving the slip records of each advance: the lines named 'advance'. */
 export const advanceInstallments = (s: Slip): { advanceId: string; amountMinor: number }[] =>
-  s.lines.filter((l) => l.key === 'advance').map((l) => ({ advanceId: String(l.detail.advanceId), amountMinor: l.amountMinor }));
+  s.lines.filter((l) => l.key === 'advance').map((l) => ({ advanceId: String(l.detail.advanceId), amountMinor: Number(l.detail.takenMinor ?? l.amountMinor) }));
 
 // ---------------------------------------------------------------- who may do what
 
@@ -428,6 +447,8 @@ export const DEPT_KIND: Readonly<Record<PayDept, 'sales' | 'operations' | 'teach
 };
 
 export const isOwner = (v: EngineViewer) => v.role === 'super_admin';
+/** Changing the monthly installment of an advance once it is set (a teacher's too): the owner alone. */
+export const canSetInstallment = isOwner;
 
 /**
  * PD-86. Owner: every department. The manager of a department: the payroll departments of the kind they manage (Teachers: the

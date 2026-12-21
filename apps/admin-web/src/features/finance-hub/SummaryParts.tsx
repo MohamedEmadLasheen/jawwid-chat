@@ -3,7 +3,7 @@ import { Badge } from '@/shared/components/Badge'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { useI18n } from '@/core/i18n/I18nProvider'
-import type { AcademySummary, DeptSummary, PayDept, SummaryMetric, SummaryStatuses } from '@/features/payroll-engine/api'
+import type { AcademySummary, DeptSummary, PayDept, SummaryAdvances, SummaryMetric, SummaryStatuses } from '@/features/payroll-engine/api'
 import { useAcademySummary, useDeptSummary } from '@/features/payroll-engine/hooks'
 import { M, P, monthLabel, useCopy, type Pair } from './copy'
 import { useMoneyText } from './format'
@@ -76,6 +76,18 @@ function StatusFigures({ statuses, people, compareMonth }: { statuses: SummarySt
   )
 }
 
+/** Advances (EGP): what is still owed, and what this month's payslips took. */
+function AdvanceFigures({ advances, compareMonth }: { advances?: SummaryAdvances; compareMonth: string | null }) {
+  const tx = useCopy()
+  if (!advances) return null
+  return (
+    <div className="fh-sum__grid" role="group" aria-label={tx(M.advOutstanding)} data-testid="fh-sum-advances">
+      <Figure label={tx(M.advOutstanding)} metric={advances.outstanding} unit="money" compareMonth={compareMonth} />
+      <Figure label={tx(M.advDeducted)} metric={advances.deducted} unit="money" compareMonth={compareMonth} />
+    </div>
+  )
+}
+
 /** The compare-with picker: any earlier month, or none. A SearchableSelect, never a native select. */
 export function ComparePicker({ month, value, onChange }: { month: string; value: string | null; onChange: (v: string | null) => void }) {
   const tx = useCopy()
@@ -106,6 +118,7 @@ export function AcademyTotal({ month, compare, onCompare }: { month: string; com
           <>
             <Figure big label={tx(M.total)} metric={d.total} unit="money" compareMonth={d.compareMonth} />
             <StatusFigures statuses={d.statuses} people={d.people} compareMonth={d.compareMonth} />
+            <AdvanceFigures advances={d.advances} compareMonth={d.compareMonth} />
             {d.noRate > 0 && <p className="fh-note" role="status">{tx(M.noRate, { n: d.noRate })}</p>}
           </>
         )}
@@ -130,6 +143,7 @@ export function DeptSummaryView({ dept, month, compare }: { dept: PayDept; month
             {d.compareMonth && <p className="fh-hint" data-testid="fh-comparing">{tx(M.comparing, { month: monthLabel(d.compareMonth, locale) })}</p>}
             <Figure big label={tx(M.deptTotal)} metric={d.total} unit="money" compareMonth={d.compareMonth} />
             <StatusFigures statuses={d.statuses} people={d.people} compareMonth={d.compareMonth} />
+            <AdvanceFigures advances={d.advances} compareMonth={d.compareMonth} />
             {d.noRate > 0 && <p className="fh-note" role="status">{tx(M.noRate, { n: d.noRate })}</p>}
             {d.hours && (
               <section className="fh-sum__block" aria-label={tx(M.hoursTitle)} data-testid="fh-hours">

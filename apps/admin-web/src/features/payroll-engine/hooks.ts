@@ -12,7 +12,7 @@ export function useCanSeeTeacherAdvances(enabled = true): boolean {
 }
 
 export function useAdvances(kind: 'teacher' | 'staff', id: string, enabled = true) {
-  return useQuery({ queryKey: payrollEngineKeys.advances(kind, id), queryFn: () => payrollEngineApi.advances(kind, id), enabled })
+  return useQuery({ queryKey: payrollEngineKeys.advances(kind, id), queryFn: () => payrollEngineApi.advances(kind, id), enabled, retry: false })
 }
 
 function useInvalidating<V>(fn: (v: V) => Promise<unknown>) {
@@ -25,6 +25,7 @@ function useInvalidating<V>(fn: (v: V) => Promise<unknown>) {
   })
 }
 export const useAddAdvance = () => useInvalidating((v: AdvanceInput) => payrollEngineApi.addAdvance(v))
+export const useSetAdvanceInstallment = () => useInvalidating((v: { id: string; installment: string }) => payrollEngineApi.setAdvanceInstallment(v.id, v.installment))
 export const useRemoveAdvance = () => useInvalidating((id: string) => payrollEngineApi.removeAdvance(id))
 
 // ---- the الحسابات page: department lists, one payslip, its inputs and its steps

@@ -145,3 +145,25 @@ export const addStatuses = (a: StatusCounts, b: StatusCounts): StatusCounts => (
   draft: a.draft + b.draft, submitted: a.submitted + b.submitted, approved: a.approved + b.approved, paid: a.paid + b.paid,
 });
 export { emptyStatuses };
+
+/**
+ * Advances (EGP), for the owner's summary. `outstanding`: what is still owed at the end of the month (the amounts of the advances begun
+ * by then, less the installments of slips of that month or earlier: an installment counts only once its slip is approved). `deducted`:
+ * the installments on the month's slips (a draft's computed one included, as the payslip shows it).
+ */
+export interface AdvanceRow { currency: string; amountMinor: number; takenMinor: number }
+/** `toEgp` converts an amount of a currency to EGP minor units (null without a rate: the amount is left out). */
+export function outstandingAdvancesEgp(rows: readonly AdvanceRow[], toEgp: (minor: number, currency: string) => number | null): number {
+  let total = 0;
+  for (const r of rows) {
+    const left = Math.max(r.amountMinor - r.takenMinor, 0);
+    const egp = r.currency === 'EGP' ? left : toEgp(left, r.currency);
+    if (egp !== null) total += egp;
+  }
+  return total;
+}
+/** The installment one slip line took, in EGP: an EGP advance carries it in `takenMinor`; an older one is the line's own amount in the slip currency. */
+export function advanceLineEgp(l: Pick<SlipLine, 'amountMinor' | 'detail'>, slipCurrency: string, toEgp: (minor: number, currency: string) => number | null): number | null {
+  if (l.detail.advanceCurrency === 'EGP') return Number(l.detail.takenMinor ?? l.amountMinor);
+  return slipCurrency === 'EGP' ? l.amountMinor : toEgp(l.amountMinor, slipCurrency);
+}

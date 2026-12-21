@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseFilters } from '@nestjs/common';
 import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
@@ -120,6 +120,13 @@ export class PayrollEngineController {
   @Post('advances')
   addAdvance(@ActorId() actorId: string, @Body() body: unknown) {
     return this.advances.add(actorId, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Patch('advances/:id')
+  setAdvanceInstallment(@ActorId() actorId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.advances.setInstallment(actorId, id, obj(body));
   }
 
   @Requires('chat.use')

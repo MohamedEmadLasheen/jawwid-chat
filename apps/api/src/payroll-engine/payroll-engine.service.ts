@@ -527,6 +527,14 @@ export class PayrollEngineService {
     return (egp) => ({ USD: 1, AED: aed, SAR: sar, EGP: egp ?? live });
   }
 
+  /** Today's units per USD for EGP, USD and AED: the one source the departments' items use (the owner's override of today wins). Null where unknown. */
+  async fxToday(orgId: string): Promise<PerUsd> {
+    const first = parseMonth(this.thisMonth());
+    const live = (await this.egpRateInfo(orgId, first))?.egpPerUsd ?? null;
+    const all = (await this.perUsdFor(orgId, first, live))(null);
+    return { USD: 1, EGP: all.EGP ?? null, AED: all.AED ?? null };
+  }
+
   async conversionFor(orgId: string, currency: string, first: string): Promise<Conversion> {
     const [slipPerUsd, egpPerUsd] = await Promise.all([this.unitsPerUsd(orgId, currency, first), currency === 'EGP' ? null : this.unitsPerUsd(orgId, 'EGP', first)]);
     return { slipPerUsd, egpPerUsd: currency === 'EGP' ? slipPerUsd : egpPerUsd };
@@ -789,13 +797,13 @@ export class PayrollEngineService {
 
   /** Each advance with what is still owed (amount minus the installments recorded by approved slips). */
   async advanceStates(rowIds: string[]): Promise<(AdvanceState & { payeeRowId: string })[]> {
-    const rows = await this.prisma.$queryRaw<{ id: string; payee_id: string; amount_minor: bigint; installment_minor: bigint; start_month: string; note: string | null; taken: bigint }[]>`
-      select a.id::text, a.payee_id::text, a.amount_minor, a.installment_minor, to_char(a.start_month, 'YYYY-MM-DD') as start_month, a.note,
+    const rows = await this.prisma.$queryRaw<{ id: string; payee_id: string; amount_minor: bigint; installment_minor: bigint; start_month: string; note: string | null; taken: bigint; currency: string }[]>`
+      select a.id::text, a.payee_id::text, a.amount_minor, a.installment_minor, to_char(a.start_month, 'YYYY-MM-DD') as start_month, a.note, a.currency,
              coalesce((select sum(d.amount_minor) from chat.payroll_advance_deduction d where d.advance_id = a.id), 0)::bigint as taken
         from chat.payroll_advance a where a.payee_id = any(${rowIds}::uuid[]) order by a.start_month, a.created_at`;
     return rows.map((a) => ({
       id: a.id, payeeRowId: a.payee_id, amountMinor: toNum(a.amount_minor), installmentMinor: toNum(a.installment_minor), startMonth: a.start_month,
-      remainingMinor: toNum(a.amount_minor) - toNum(a.taken), note: a.note,
+      remainingMinor: toNum(a.amount_minor) - toNum(a.taken), note: a.note, currency: a.currency,
     }));
   }
 
@@ -1200,8 +1208,9 @@ export class PayrollEngineService {
           insert into chat.payroll_slip (payee_id, dept, month, currency, lines, net_minor, rate_units_per_usd, net_usd_minor, approved_by)
           values (${row}::uuid, ${p.dept}, ${first}::date, ${d.currency}, ${JSON.stringify(d.slip.lines)}::jsonb, ${d.slip.netMinor}, ${rate}, ${netUsd}, ${w.staffId}::uuid)
           returning id::text`;
+        // The installment is recorded in the advance's own currency (EGP), not the slip's: the balance never drifts with a rate.
         for (const l of d.slip.lines.filter((x) => x.key === 'advance')) {
-          await tx.$executeRaw`insert into chat.payroll_advance_deduction (advance_id, slip_id, amount_minor) values (${String(l.detail.advanceId)}::uuid, ${s.id}::uuid, ${l.amountMinor})`;
+          await tx.$executeRaw`insert into chat.payroll_advance_deduction (advance_id, slip_id, amount_minor) values (${String(l.detail.advanceId)}::uuid, ${s.id}::uuid, ${Number(l.detail.takenMinor ?? l.amountMinor)})`;
         }
         // PD-84: each subscription that paid a bonus on this slip is recorded, so it can never pay twice (a unique key backs this).
         for (const l of d.slip.lines.filter((x) => x.detail.rateSet === true && x.amountMinor > 0)) {
