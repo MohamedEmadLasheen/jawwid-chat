@@ -51,14 +51,6 @@ const _goodPdf = PendingAttachment(
   fileName: 'ok.pdf',
 );
 
-const _goodImage = PendingAttachment(
-  filePath: '/tmp/face.jpg',
-  kind: MessageKind.image,
-  mimeType: 'image/jpeg',
-  byteSize: 2000,
-  fileName: 'face.jpg',
-);
-
 void main() {
   ProfileCertificate certificate({
     String id = 'c1',
@@ -406,125 +398,13 @@ void main() {
       expect(avatar.imageUrl, 'https://api.example/media/avatars/teacher.t1.self?s=abc');
     });
 
-    testWidgets('choosing a photo sets the ONE account photo, then shows it',
-        (tester) async {
-      final repository = FakeTeacherProfileRepository(profile: profile());
-      final photos = _FakePhotos(repository)..delay = const Duration(milliseconds: 80);
+    testWidgets('pictures are generated: there is no control to choose or remove a photo', (tester) async {
       await pumpScreen(tester, harness(
-          repository: repository,
-          photos: photos,
-          picker: FakeCertificatePicker(file: _goodImage),
+          repository: FakeTeacherProfileRepository(profile: profile(photoUrl: 'https://api.example/media/avatars/teacher.t1.self?s=abc')),
         ));
 
-      await tester.tap(find.byTooltip('Profile photo'));
-      await tester.pump();
-
-      // Mid-upload: the teacher is told something is happening.
-      expect(find.byType(LinearProgressIndicator), findsWidgets);
-      await tester.pumpAndSettle();
-
-      // Through /me/avatar -- the writer every chat surface reads -- and not
-      // through any teacher-profile photo route, which no longer exists.
-      expect(photos.setCalls.single.filePath, '/tmp/face.jpg');
-      final avatar = tester.widget<JawwidAvatar>(find.byType(JawwidAvatar).first);
-      expect(avatar.imageUrl, _FakePhotos.newUrl,
-          reason: 'the profile is re-read for the new link');
-    });
-
-    testWidgets('a photo the server refuses says so', (tester) async {
-      final repository = FakeTeacherProfileRepository(profile: profile());
-      final photos = _FakePhotos(repository)
-        ..error = const AppError(AppErrorKind.validation, code: 'COMM.PROFILE_PHOTO_INVALID');
-      await pumpScreen(tester, harness(
-          repository: repository,
-          photos: photos,
-          picker: FakeCertificatePicker(file: _goodPdf),
-        ));
-
-      await tester.tap(find.byTooltip('Profile photo'));
-      await tester.pumpAndSettle();
-
-      expect(find.text(L10n.of(tester.element(find.byType(TeacherProfileScreen))).profilePhotoInvalid),
-          findsOneWidget);
-    });
-
-    testWidgets('a failed upload says so and leaves the old photo alone',
-        (tester) async {
-      final repository = FakeTeacherProfileRepository(
-        profile: profile(photoUrl: 'https://files.example/old?sig=a'),
-      );
-      final photos = _FakePhotos(repository)..error = Exception('socket closed');
-      await pumpScreen(tester, harness(
-          repository: repository,
-          photos: photos,
-          picker: FakeCertificatePicker(file: _goodImage),
-        ));
-
-      await tester.tap(find.byTooltip('Profile photo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Replace photo'));
-      await tester.pumpAndSettle();
-
-      final avatar = tester.widget<JawwidAvatar>(find.byType(JawwidAvatar).first);
-      expect(avatar.imageUrl, 'https://files.example/old?sig=a');
-      expect(find.text(L10n.of(tester.element(find.byType(TeacherProfileScreen))).profilePhotoFailed),
-          findsOneWidget);
-    });
-
-    testWidgets('removing the photo confirms first, then falls back to initials',
-        (tester) async {
-      final repository = FakeTeacherProfileRepository(
-        profile: profile(photoUrl: 'https://files.example/p?sig=a'),
-      );
-      final photos = _FakePhotos(repository);
-      await pumpScreen(tester, harness(repository: repository, photos: photos));
-
-      await tester.tap(find.byTooltip('Profile photo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove photo'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Remove your photo?'), findsOneWidget);
-      expect(find.text('Your profile will show your initials instead.'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(TextButton, 'Remove photo'));
-      await tester.pumpAndSettle();
-
-      expect(photos.removeCalls, 1);
-      final avatar = tester.widget<JawwidAvatar>(find.byType(JawwidAvatar).first);
-      expect(avatar.imageUrl, isNull);
-    });
-
-    testWidgets('cancelling the removal keeps the photo', (tester) async {
-      final repository = FakeTeacherProfileRepository(
-        profile: profile(photoUrl: 'https://files.example/p?sig=a'),
-      );
-      final photos = _FakePhotos(repository);
-      await pumpScreen(tester, harness(repository: repository, photos: photos));
-
-      await tester.tap(find.byTooltip('Profile photo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove photo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(photos.removeCalls, 0);
-    });
-
-    testWidgets('no storage path or object key is ever on screen', (tester) async {
-      await pumpScreen(tester, harness(
-          repository: FakeTeacherProfileRepository(
-            profile: profile(
-              photoUrl: 'https://files.example/teacher-photos/t1/abc?sig=a',
-              certificates: [certificate()],
-            ),
-          ),
-        ));
-
-      expect(find.textContaining('teacher-photos'), findsNothing);
-      expect(find.textContaining('teacher-certificates'), findsNothing);
-      expect(find.textContaining('files.example'), findsNothing);
+      expect(find.byTooltip('Profile photo'), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_rounded), findsNothing);
     });
   });
 

@@ -209,6 +209,13 @@ export class S3ObjectStorage implements ObjectStorage {
     );
   }
 
+  /** Bytes the API produced itself (generated avatars). */
+  async put(objectKey: string, mimeType: string, bytes: Buffer): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({ Bucket: this.bucket, Key: assertSafeObjectKey(objectKey), ContentType: mimeType, Body: bytes }),
+    );
+  }
+
   /** Server-side CopyObject within the bucket: no bytes pass through the API. */
   async copy(sourceKey: string, targetKey: string): Promise<boolean> {
     const source = assertSafeObjectKey(sourceKey);

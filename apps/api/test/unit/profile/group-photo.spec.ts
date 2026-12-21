@@ -1,8 +1,8 @@
 /**
  * A group's own photo (owner decision 2026-12-12).
  *
- * Who may set or remove it: a supervisor, a manager (and the super admin above them) and a
- * teacher -- never a parent. A group's own photo wins over the photo of the one child it is
+ * Generated avatars (2026-12-21): only management (a manager, the super admin above them) may set a custom picture on a group
+ * or reset it to the generated one -- never a supervisor, a teacher or a parent. A group's own photo wins over the photo of the one child it is
  * about; the child's stays the fallback; with neither the group has none. Exercised here
  * against fakes of exactly the reads and writes the service makes; the database CHECK and the
  * live routes are covered by the integration spec.
@@ -121,7 +121,7 @@ describe('the group photo key is structural, like every avatar key', () => {
 });
 
 describe('who may change a group photo -- decided by the API, not the client', () => {
-  it.each([['supervisor'], ['manager'], ['super_admin']])('a %s may set it, and the photo is stored on the conversation', async (tier) => {
+  it.each([['manager'], ['super_admin']])('management (%s) may set it, and the photo is stored on the conversation', async (tier) => {
     const w = world();
     const who = w.staff(tier);
     const g = w.group({}, [who]);
@@ -133,13 +133,15 @@ describe('who may change a group photo -- decided by the API, not the client', (
     expect(w.audits.map((a) => [a.action, a.entity, a.entityId])).toEqual([['group_photo.set', 'conversation', g.id]]);
   });
 
-  it('a teacher who can read the group may set it', async () => {
+  it.each([['supervisor'], ['teacher']])('a %s who can read the group may NOT set a custom picture -- and nothing is written', async (who) => {
     const w = world();
-    const teacher = w.person('teacher');
-    const g = w.group({}, [teacher]);
-    const key = w.upload(own(g.id).replace(/[^/]+$/, randomUUID()));
-    await expect(w.service.commit(teacher.actorId, { kind: 'group', conversationId: g.id }, { objectKey: key })).resolves.toBeTruthy();
-    expect(g.avatarObjectKey).toBe(key);
+    const a = who === 'teacher' ? w.person('teacher') : w.staff('supervisor');
+    const g = w.group({}, [a]);
+    const target = { kind: 'group', conversationId: g.id } as const;
+    await expect(w.service.authorizeUpload(a.actorId, target, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(denied);
+    await expect(w.service.commit(a.actorId, target, { objectKey: w.upload(own(g.id)) })).rejects.toEqual(denied);
+    await expect(w.service.remove(a.actorId, target)).rejects.toEqual(denied);
+    expect(w.updates).toHaveLength(0);
   });
 
   it('a parent may not set it, upload for it or remove it -- and nothing is written', async () => {
@@ -159,7 +161,7 @@ describe('who may change a group photo -- decided by the API, not the client', (
   it('staff below supervisor (a specialist, a legacy department seat, nobody) may not', async () => {
     const w = world();
     const g = w.group();
-    for (const tier of ['specialist', 'legacy_department', null]) {
+    for (const tier of ['specialist', 'legacy_department', 'supervisor', null]) {
       const s = w.staff(tier);
       w.readable.add(`${s.actorId}:${g.id}`);
       await expect(w.service.authorizeUpload(s.actorId, { kind: 'group', conversationId: g.id }, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(denied);
@@ -192,7 +194,7 @@ describe('who may change a group photo -- decided by the API, not the client', (
 
   it('refuses a key that is not this group\'s own upload, and bytes that are not an image', async () => {
     const w = world();
-    const sup = w.staff('supervisor');
+    const sup = w.staff('manager');
     const g = w.group({}, [sup]);
     const target = { kind: 'group', conversationId: g.id } as const;
     const other = w.group({}, [sup]);
@@ -203,9 +205,9 @@ describe('who may change a group photo -- decided by the API, not the client', (
     expect(g.avatarObjectKey).toBeNull();
   });
 
-  it('replacing deletes the old object; removing clears it and deletes the object', async () => {
+  it('replacing deletes the old object; removing (the reset) clears it and deletes the object', async () => {
     const w = world();
-    const sup = w.staff('supervisor');
+    const sup = w.staff('manager');
     const old = `avatars/conversation/${randomUUID()}/${randomUUID()}`;
     const g = w.group({}, [sup]);
     g.avatarObjectKey = `avatars/conversation/${g.id}/${randomUUID()}`;
@@ -223,12 +225,14 @@ describe('who may change a group photo -- decided by the API, not the client', (
 
   it('the server says who may change it, for the screens', async () => {
     const w = world();
-    const sup = w.staff('supervisor');
+    const sup = w.staff('manager');
+    const supervisor = w.staff('supervisor');
     const teacher = w.person('teacher');
     const parent = w.person('contact', { familyId: FAMILY });
-    const g = w.group({}, [sup, teacher, parent]);
+    const g = w.group({}, [sup, supervisor, teacher, parent]);
     await expect(w.service.mayChangeGroupPhoto(sup, g)).resolves.toBe(true);
-    await expect(w.service.mayChangeGroupPhoto(teacher, g)).resolves.toBe(true);
+    await expect(w.service.mayChangeGroupPhoto(supervisor, g)).resolves.toBe(false);
+    await expect(w.service.mayChangeGroupPhoto(teacher, g)).resolves.toBe(false);
     await expect(w.service.mayChangeGroupPhoto(parent, g)).resolves.toBe(false);
     await expect(w.service.mayChangeGroupPhoto(sup, w.group({ type: 'direct' }, [sup]))).resolves.toBe(false);
   });

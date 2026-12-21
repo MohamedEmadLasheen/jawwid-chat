@@ -225,8 +225,6 @@ function ParentFile({ profile, back }: { profile: ParentProfile; back: { to: str
     ...(canEdit ? [{ key: 'note', label: tx(P.editNote), icon: 'lockNote' as const, onSelect: () => setDialog({ kind: 'note' }) }] : []),
     ...(canDates ? [{ key: 'dates', label: tx(OD.editButton), icon: 'calendar' as const, onSelect: () => setDialog({ kind: 'dates' }) }] : []),
     ...(mayAddChild ? [{ key: 'child', label: tx(I.addChild), icon: 'plus' as const, onSelect: () => setAdding(true) }] : []),
-    ...(canEdit ? [{ key: 'photo', label: tx(profile.avatarUrl ? P.photoReplace : P.photoChoose), icon: 'imageSquare' as const, onSelect: photo.pick }] : []),
-    ...(canEdit && profile.avatarUrl ? [{ key: 'photo-remove', label: tx(P.photoRemove), icon: 'trash' as const, danger: true, onSelect: photo.remove }] : []),
   ]
 
   return (
@@ -283,7 +281,6 @@ function ParentFile({ profile, back }: { profile: ParentProfile; back: { to: str
         }
         tabs={<RecordTabs name="pf" label={tx(P.fileIndex)} tabs={tabs} value={tab} onChange={openTab} />}
       />
-      {canEdit && <PhotoBar photo={photo} />}
 
       <RecordPanel name="pf" tab="overview" value={tab}>
         <div className="split rec-split">
@@ -600,55 +597,6 @@ function usePhotoDraft(profile: ParentProfile) {
   }
 }
 
-function PhotoBar({ photo }: { photo: ReturnType<typeof usePhotoDraft> }) {
-  const tx = useCopy()
-  const { locale } = useI18n()
-  const hintId = `${photo.inputId}-hint`
-  return (
-    <>
-      <input
-        ref={photo.fileRef}
-        id={photo.inputId}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="sp-file-input"
-        aria-label={tx(P.photo)}
-        aria-describedby={photo.prepared ? hintId : undefined}
-        tabIndex={-1}
-        disabled={photo.busy}
-        onChange={(e) => void photo.choose(e.target.files?.[0])}
-      />
-      {(photo.prepared || photo.error || photo.notice) && (
-        <div className="rec-photo" role="group" aria-label={tx(P.photo)}>
-          {photo.prepared && (
-            <>
-              <span id={hintId} className="rec-photo__hint">
-                {tx(P.photoHint)}
-              </span>
-              <span className="rec-photo__buttons">
-                <button type="button" className="btn btn--sm" disabled={photo.busy} onClick={photo.use}>
-                  {photo.uploading ? tx(P.photoUploading) : tx(P.photoUse)}
-                </button>
-                <button type="button" className="btn btn--sm btn--ghost" disabled={photo.busy} onClick={photo.cancel}>
-                  {tx(P.cancel)}
-                </button>
-              </span>
-            </>
-          )}
-          {photo.error ? (
-            <span className="field__error" role="alert">
-              {describeError(photo.error, locale)}
-            </span>
-          ) : photo.notice ? (
-            <span className="sp-ok" role="status">
-              {photo.notice}
-            </span>
-          ) : null}
-        </div>
-      )}
-    </>
-  )
-}
 
 /* --------------------------------------------------------------- overview */
 

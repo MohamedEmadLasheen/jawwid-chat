@@ -56,13 +56,13 @@ describe('the group photo control', () => {
   it('is offered to a viewer the server allows, as "Add" when the group has no photo of its own, with no Remove', async () => {
     renderWithProviders(<ConversationInfo c={group({ viewerMayChangePhoto: true, hasOwnPhoto: false })} />, { staff: makeStaff({ id: 'sup-1', role: 'admin' }) })
     expect(await screen.findByRole('button', { name: 'Add group photo' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove group photo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset to the generated picture' })).not.toBeInTheDocument()
   })
 
   it('offers Change and Remove when the group has a photo of its own, and Remove calls DELETE', async () => {
     renderWithProviders(<ConversationInfo c={group({ viewerMayChangePhoto: true, hasOwnPhoto: true })} />, { staff: makeStaff({ id: 'sup-1', role: 'admin' }) })
     expect(await screen.findByRole('button', { name: 'Change group photo' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Remove group photo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to the generated picture' }))
     await waitFor(() => expect(calls('DELETE', /\/conversations\/c-1\/avatar$/)).toHaveLength(1))
   })
 

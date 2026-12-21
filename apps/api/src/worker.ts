@@ -13,6 +13,7 @@ import { AnnouncementService } from './communication/announcements/announcement.
 import { CallService } from './communication/calls/call.service';
 import { SchedulingService } from './lessons/scheduling.service';
 import { LifecycleService } from './lessons/lifecycle.service';
+import { AvatarSyncService } from './avatars/avatar-sync.service';
 import { ScheduledCallService } from './scheduled-calls/scheduled-call.service';
 import { ScheduledMessageService } from './scheduled-messages/scheduled-message.service';
 import { NotificationService } from './communication/notifications/notification.service';
@@ -224,6 +225,12 @@ const LESSON_ANNOUNCE_SWEEP_MS = Number(process.env.LESSON_ANNOUNCE_SWEEP_MS ?? 
 const DEPARTMENT_ROOM_SWEEP_MS = 5 * 60_000;
 
 /**
+ * Generated avatars: how often every picture is compared with the facts it is drawn from and redrawn when they differ. The
+ * hooks after a name, colour or supervisor change do this at once; this catches every writer that never heard of avatars.
+ */
+const AVATAR_SYNC_MS = Number(process.env.AVATAR_SYNC_MS ?? 60_000);
+
+/**
  * PD-39 §10 4c, 4d: purge the boards past their 30 days in trash or 12 months
  * kept, and tell the Teachers Manager and the super admin 30 days before a
  * departed teacher's boards go. Days-long deadlines: hourly is plenty.
@@ -320,6 +327,7 @@ async function bootstrap(): Promise<void> {
   const shield = app.get(ShieldService);
   const deletionRequests = app.get(TeacherDeletionRequestService);
   const prisma = app.get(PrismaService);
+  const avatars = app.get(AvatarSyncService);
 
   let running = true;
   let draining = false;
@@ -381,6 +389,7 @@ async function bootstrap(): Promise<void> {
   let nextLessonAnnounceSweep = 0;
   let lastTaskIssues = 0;
   let nextRoomSweep = 0;
+  let nextAvatarSync = 0;
   let nextWhiteboardSweep = 0;
   let nextScheduledCallRing = 0;
   let nextScheduledMessageSweep = 0;
@@ -685,6 +694,20 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextRoomSweep = Date.now() + DEPARTMENT_ROOM_SWEEP_MS;
+      }
+    }
+
+    // Generated avatars follow name, role, colour and primary supervisor.
+    if (Date.now() >= nextAvatarSync) {
+      draining = true;
+      try {
+        const r = await avatars.sync({}, true);
+        if (r.written || r.failed) log.log(`avatars: ${r.written} written, ${r.failed} failed of ${r.scanned}`);
+      } catch (e) {
+        report(log, 'avatar sync', 'avatars.sync', e);
+      } finally {
+        draining = false;
+        nextAvatarSync = Date.now() + AVATAR_SYNC_MS;
       }
     }
 

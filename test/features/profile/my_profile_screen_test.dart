@@ -364,112 +364,18 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('photos', () {
-    /// Tap the avatar on the card for [name]. The avatar IS the control.
-    Future<void> tapPhoto(WidgetTester tester, String name) async {
-      final card = find.ancestor(of: find.text(name), matching: find.byType(Card));
-      await tapVisible(
-        tester,
-        find.descendant(of: card, matching: find.byType(InkWell)).first,
-      );
-    }
-
-    testWidgets('adding the parent\'s photo sets the account photo and shows it', (tester) async {
+    testWidgets('pictures are generated: the avatar is shown but is not a control, and nothing can be uploaded', (tester) async {
       final photos = _Photos();
       await tester.pumpWidget(harness(repository: FakeProfileRepository(), photos: photos));
       await tester.pumpAndSettle();
 
-      final l10n = await strings();
-      await tapPhoto(tester, 'ولي أمر');
-      await tapVisible(tester, find.text(l10n.profilePhotoAdd));
-
-      expect(photos.sets, [null], reason: "the parent's own, through /me/avatar");
-      final avatar = tester.widget<JawwidAvatar>(find.byWidgetPredicate(
-        (w) => w is JawwidAvatar && w.displayName == 'ولي أمر',
-      ));
-      expect(avatar.imageUrl, isNotNull);
-    });
-
-    testWidgets('removing it returns to the initials fallback', (tester) async {
-      final photos = _Photos()..urls[null] = 'https://fake.test/a.jpg';
-      await tester.pumpWidget(harness(
-        repository: FakeProfileRepository(
-          initial: const ParentProfile(displayName: 'Parent', children: []),
-        ),
-        photos: photos,
-      ));
+      final card = find.ancestor(of: find.text('ولي أمر'), matching: find.byType(Card));
+      expect(find.descendant(of: card, matching: find.byIcon(Icons.photo_camera_rounded)), findsNothing);
+      expect(find.descendant(of: card, matching: find.byType(JawwidAvatar)), findsOneWidget);
+      await tester.tap(find.descendant(of: card, matching: find.byType(JawwidAvatar)).first);
       await tester.pumpAndSettle();
-
-      final l10n = await strings();
-      await tapPhoto(tester, 'Parent');
-      await tapVisible(tester, find.text(l10n.profilePhotoRemove));
-
-      expect(photos.removes, [null]);
-      final avatar = tester.widget<JawwidAvatar>(find.byWidgetPredicate(
-        (w) => w is JawwidAvatar && w.displayName == 'Parent',
-      ));
-      expect(avatar.imageUrl, isNull);
-    });
-
-    testWidgets('a child\'s photo is set on THAT child only', (tester) async {
-      final photos = _Photos();
-      await tester.pumpWidget(harness(repository: FakeProfileRepository(), photos: photos));
-      await tester.pumpAndSettle();
-
-      final l10n = await strings();
-      await tapPhoto(tester, 'أحمد');
-      await tapVisible(tester, find.text(l10n.profilePhotoAdd));
-
-      // Through /me/children/learner-1/avatar, and nobody else's.
-      expect(photos.sets, ['learner-1']);
-      final shown = tester.widgetList<JawwidAvatar>(find.byType(JawwidAvatar)).toList();
-      expect(shown.firstWhere((a) => a.displayName == 'أحمد').imageUrl, isNotNull);
-      expect(shown.firstWhere((a) => a.displayName == 'يوسف').imageUrl, isNull);
-      expect(shown.firstWhere((a) => a.displayName == 'ولي أمر').imageUrl, isNull);
-    });
-
-    testWidgets('cancelling the picker changes nothing and says nothing', (tester) async {
-      final photos = _Photos();
-      await tester.pumpWidget(harness(
-        repository: FakeProfileRepository(),
-        picker: _Picker(null), // the parent backed out
-        photos: photos,
-      ));
-      await tester.pumpAndSettle();
-
-      final l10n = await strings();
-      await tapPhoto(tester, 'ولي أمر');
-      await tapVisible(tester, find.text(l10n.profilePhotoAdd));
-
+      expect(find.byType(BottomSheet), findsNothing);
       expect(photos.sets, isEmpty);
-      expect(find.byType(SnackBar), findsNothing);
-    });
-
-    testWidgets('a failed upload says so and does not show a photo', (tester) async {
-      final photos = _Photos()..error = const AppError(AppErrorKind.network);
-      await tester.pumpWidget(harness(repository: FakeProfileRepository(), photos: photos));
-      await tester.pumpAndSettle();
-
-      final l10n = await strings();
-      await tapPhoto(tester, 'ولي أمر');
-      await tapVisible(tester, find.text(l10n.profilePhotoAdd));
-
-      expect(find.text(l10n.profilePhotoFailed), findsOneWidget);
-      final avatar = tester.widget<JawwidAvatar>(find.byWidgetPredicate(
-        (w) => w is JawwidAvatar && w.displayName == 'ولي أمر',
-      ));
-      expect(avatar.imageUrl, isNull);
-    });
-
-    testWidgets('a parent with no photo is offered Add, not Remove', (tester) async {
-      await tester.pumpWidget(harness(repository: FakeProfileRepository()));
-      await tester.pumpAndSettle();
-
-      final l10n = await strings();
-      await tapPhoto(tester, 'ولي أمر');
-
-      expect(find.text(l10n.profilePhotoAdd), findsOneWidget);
-      // Nothing to remove, so the control is absent rather than present and broken.
-      expect(find.text(l10n.profilePhotoRemove), findsNothing);
     });
   });
 
