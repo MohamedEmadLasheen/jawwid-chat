@@ -122,6 +122,16 @@ export interface StoryAudienceFacts {
  */
 export type AuthorReach = 'org' | 'supervisor' | 'operations' | 'teachers' | 'targeted';
 
+/**
+ * How a story's audience is re-judged AFTER publish. `snapshot` judges the audience clauses as they were set when the
+ * story went out: the clause says who matches (everyone / families / teachers / a segment), and the publisher's CURRENT
+ * permissions are not asked (a publisher who has since lost a role, a learner or left must not hide a live story from
+ * the people it was addressed to). Without `snapshot` the publisher's still-current scope applies, as at publish (a
+ * supervisor's "all families" stays her own families). `onlyActorId` narrows the judgement to one person (the reader
+ * opening the app).
+ */
+export type AudienceJudgement = { snapshot?: boolean; onlyActorId?: string };
+
 export interface ResolvedRecipient {
   actorId: string;
   actorKind: string;
@@ -193,7 +203,7 @@ export class StoryAudienceResolver {
   async resolve(
     author: Actor,
     clauses: AudienceClause[],
-    opts: { forceSupervisorScope?: boolean; forceReach?: AuthorReach; certificateStory?: boolean } = {},
+    opts: { forceSupervisorScope?: boolean; forceReach?: AuthorReach; certificateStory?: boolean; judge?: AudienceJudgement } = {},
   ): Promise<ResolvedAudience> {
     if (clauses.length === 0) {
       throw new CommError(
@@ -214,15 +224,18 @@ export class StoryAudienceResolver {
     const familyIds = new Set<string>();
 
     // A supervisor addresses only her own students' families (owner 2026-12-14): see `supervisorScopeOf`.
-    let reach = opts.forceReach ?? (opts.forceSupervisorScope ? 'supervisor' : await this.reachOf(author));
+    let reach: AuthorReach | 'snapshot' = opts.judge?.snapshot
+      ? 'snapshot'
+      : (opts.forceReach ?? (opts.forceSupervisorScope ? 'supervisor' : await this.reachOf(author)));
     // A certificate Story (server-set, never from a request) keeps its category-fixed audience for every publisher the
     // new broadcast rule would narrow (a no-learner admin, a department manager); a supervisor stays clamped.
     if (opts.certificateStory && (reach === 'targeted' || reach === 'operations' || reach === 'teachers')) reach = 'org';
     const mine = reach === 'supervisor' ? await this.supervisorScopeOf(author, true) : null;
 
     for (const clause of clauses) {
-      const matched = await this.resolveClause(author, clause, mine, reach);
+      const matched = await this.resolveClause(author, clause, mine, reach, opts.judge?.onlyActorId);
       for (const r of matched.recipients) {
+        if (opts.judge?.onlyActorId && r.actorId !== opts.judge.onlyActorId) continue;
         if (!byActor.has(r.actorId)) byActor.set(r.actorId, r);
       }
       for (const f of matched.familyIds) familyIds.add(f);
@@ -365,9 +378,10 @@ export class StoryAudienceResolver {
     author: Actor,
     clause: AudienceClause,
     mine: Set<string> | null,
-    reach: AuthorReach = 'org',
+    reach: AuthorReach | 'snapshot' = 'org',
+    onlyActorId?: string,
   ): Promise<{ recipients: ResolvedRecipient[]; familyIds: string[] }> {
-    this.assertClauseInReach(clause, reach);
+    if (reach !== 'snapshot') this.assertClauseInReach(clause, reach);
     // Every query below is filtered by the author's own organization. It is the
     // outermost scope and is applied even for the clauses that look global:
     // `all_families` means every family in THIS academy.
@@ -402,7 +416,7 @@ export class StoryAudienceResolver {
         if (mine && filter.who !== 'families') throw this.scopeRefusal(filter.who);
         if (filter.who === 'teachers') return this.teachersWhere(orgWhere, clause.kind);
         const families = await this.contactsWhere(
-          { ...orgWhere, ...(await this.segmentFamilyWhere(filter, org, mine)) },
+          { ...orgWhere, ...(await this.segmentFamilyWhere(filter, org, mine ?? (await this.onlyFamilyOf(onlyActorId)))) },
           clause.kind,
         );
         if (filter.who === 'families') return families;
@@ -535,7 +549,9 @@ export class StoryAudienceResolver {
    * May this author single out this family? A supervisor (`mine` set): only a family that has a learner assigned to
    * her. Everyone else: the ADMIN-003 staff reach.
    */
-  private async mayAddressFamily(author: Actor, familyId: string, mine: Set<string> | null, reach: AuthorReach = 'org'): Promise<boolean> {
+  private async mayAddressFamily(author: Actor, familyId: string, mine: Set<string> | null, reach: AuthorReach | 'snapshot' = 'org'): Promise<boolean> {
+    // A snapshot judgement asks what the clause said, not what the publisher may reach today.
+    if (reach === 'snapshot') return true;
     if (mine) return mine.has(familyId);
     // The Operations manager addresses every family of his organization (the family was already found in it).
     if (reach === 'operations') return true;
@@ -618,6 +634,17 @@ export class StoryAudienceResolver {
       )
       .map((f) => f.id);
     return { familyId: { in: ids } };
+  }
+
+  /**
+   * For a one-person judgement: the family of that person when they are a family contact, as a restriction on the
+   * (counted) family scan. Never an authorization input. Null = no restriction (the whole organization, or a teacher
+   * whom a families-only clause cannot match anyway).
+   */
+  private async onlyFamilyOf(actorId: string | undefined): Promise<Set<string> | null> {
+    if (!actorId) return null;
+    const c = await this.prisma.contact.findFirst({ where: { id: actorId }, select: { familyId: true } });
+    return new Set(c ? [c.familyId] : []);
   }
 
   private async contactsWhere(

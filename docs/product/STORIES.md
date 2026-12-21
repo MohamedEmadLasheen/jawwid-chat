@@ -90,9 +90,30 @@ per story per pull, cannot be usefully indexed, and — worse — makes "who was
 published to?" unanswerable after the fact, because the answer changes whenever
 somebody joins a group.
 
-The cost is that the audience is a **snapshot**: a family enrolled tomorrow does
-not retroactively receive today's story. That is the correct semantics for a
-publication, and it is a decision rather than an accident.
+The audience is resolved at publish, and then **kept in line with what the clauses say** (owner decision
+2026-12-21, superseding the earlier "snapshot, a family enrolled tomorrow does not receive today's story"): a LIVE story
+(published, not deleted, not expired; certificate stories excepted, their audience is bound to a family's consent) shows
+to every account its clauses cover, accounts created after it included, on the first open of the app, with no
+republishing.
+
+* **Judged by the clauses, not by the publisher today.** `everyone` / `families` / `teachers` / a segment decide who
+  matches. A publisher who has since left, been deactivated or lost the role does not hide the story from anyone. A
+  publisher who is still staff keeps the narrower scope they published under (a supervisor's "all families" stays her own
+  families); where that scope no longer permits the clause, the clause alone decides.
+* **When.** The reader's own check on the feed (add what they now match, drop what they no longer match; at most once a
+  minute per account, never for an account's first read), and the worker's whole-organization pass every 5 minutes (accounts
+  that are never read). `npm run stories:audience-sync` is the same pass on demand, a dry run unless `--apply`.
+* **Stops matching → stops seeing.** A row produced by a broad clause (everyone, families, teachers, a segment) is dropped
+  when the person no longer matches (a family changes country or plan, a teacher leaves). A row produced by a named record
+  (a family, a contact, a group) is dropped only when the account is gone (deactivated, cannot be messaged). A story with an
+  `assigned_families` clause is add-only (that clause is relative to the publisher's own learners).
+* **Never**: revives an expired or deleted story, sends a notification, or drops anybody because of the message-the-publisher
+  reply scope (that scope only limits who is ADDED).
+* **Unjudgeable story** (a record it names is gone, a query failed): skipped with a WARNING that names the story, and it
+  keeps the rows it has.
+
+"Who was this published to?" stays answerable at publish time (the audit entry carries the count); later additions and
+drops are logged as a count per organization.
 
 Holding the publisher role is **necessary and not sufficient**. The resolver
 independently refuses every clause outside the author's own organization, so a
