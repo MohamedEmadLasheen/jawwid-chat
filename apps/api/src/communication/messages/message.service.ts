@@ -1,6 +1,7 @@
 import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from '../conversations/responsible-supervisor';
+import { handoverReadPartners, readStaffUpTo } from './handover-read-sync';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -565,6 +566,10 @@ export class MessageService {
             skipDuplicates: true,
           });
         }
+        // Shift handover: a reply from the primary or the substitute is a read for both of them.
+        if (!held && actor.kind === ActorKind.STAFF) {
+          await this.shareHandoverRead(tx, conv.id, actor.actorId, seq, true);
+        }
         // PD-36: counted and written under the conversation lock held above,
         // so the rate limits are exact on every replica.
         if (this.mentions && !held) {
@@ -911,6 +916,20 @@ export class MessageService {
     await this.advanceCursor('read', conversationId, actorId, seq);
   }
 
+  /**
+   * Shift handover (owner, 2026-12-21): the primary supervisor and the substitute holding her chat share one read
+   * position. Moves the other side (and, for a reply, the sender too) to "read up to seq", in the caller's transaction,
+   * and tells the devices that moved. No-op for anyone who is not part of a live handover of this chat.
+   */
+  private async shareHandoverRead(tx: Prisma.TransactionClient, conversationId: string, actorId: string, seq: bigint, includeSelf: boolean): Promise<void> {
+    const partners = await handoverReadPartners(tx, conversationId, actorId);
+    if (partners.length === 0) return;
+    const moved = await readStaffUpTo(tx, conversationId, includeSelf ? [actorId, ...partners] : partners, seq);
+    for (const id of moved) {
+      await this.outbox.enqueue(tx, CommEvent.CONVERSATION_READ, { conversationId, actorId: id, lastReadSeq: seq.toString() });
+    }
+  }
+
   /** PD-37: this person's devices have the conversation up to `seq` (grey ✓✓ for its authors). */
   async markDeliveredUpTo(conversationId: string, actorId: string, seq: string): Promise<void> {
     await this.advanceCursor('delivered', conversationId, actorId, seq);
@@ -1036,6 +1055,11 @@ export class MessageService {
           actorId: actor.actorId,
           lastReadSeq: (target > from ? target : from).toString(),
         });
+      }
+
+      // Shift handover: the primary and the substitute holding her chat are one reader. Their positions follow this read.
+      if (kind === 'read' && actor.kind === ActorKind.STAFF) {
+        await this.shareHandoverRead(tx, conv.id, actor.actorId, target, false);
       }
 
       // A standing reader's first rows can cover messages BEHIND an older cursor: announce that window.

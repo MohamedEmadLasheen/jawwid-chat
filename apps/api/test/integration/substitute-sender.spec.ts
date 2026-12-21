@@ -684,13 +684,10 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
     await send(ids.parent, 'a new question');
     expect(await unread(groupId)).toBe(1);
     await send(ids.teacher, 'a teacher message');
-    await send(ids.staff, 'the primary answers');
+    await send(ids.parent, 'a second question');
     expect(await unread(groupId)).toBe(3);
     await messages.send({ conversationId: direct, senderId: ids.parent, body: 'a new private question' });
     expect(await unread(direct)).toBe(1);
-    // her own message never counts for her
-    await send(ids.sub, 'my own message');
-    expect(await unread(groupId)).toBe(3);
     // the list the tabs read: one batch, both chats
     const batch = await messages.unreadCountsFor([groupId, direct], ids.sub);
     expect([batch.get(groupId), batch.get(direct)]).toEqual([3, 1]);
@@ -704,14 +701,13 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
     expect(await unread(groupId)).toBe(1);
   });
 
-  it('it changes nothing for members\' counts: her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics), and the primary\'s own count is the receipt-based one', async () => {
+  it('her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics); the primary\'s own count stays receipt-based and follows the shared read (see the shared-read describe)', async () => {
     await startSub();
     const q = await send(ids.parent, 'a question');
-    // the primary (a member) keeps the receipt count, unaffected by the substitute reading
     const before = (await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0;
     expect(before).toBeGreaterThan(0);
     await messages.markReadUpTo(groupId, ids.sub, String(q.seq));
-    expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(before);
+    expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(0);
     // Chat basics (owner, 2026-12-18): staff reading by standing leave a receipt so the author's ticks move --
     // a read one, never one that could count as unread.
     const rows = await prisma.messageReceipt.findMany({ where: { actorId: ids.sub } });
@@ -727,6 +723,90 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
     expect(await unread(groupId)).toBe(0);
     // someone who holds nothing: no entry at all
     expect((await messages.unreadCountsFor([groupId], ids.manager)).get(groupId) ?? 0).toBe(0);
+  });
+});
+
+describe('shift handover: the primary and the substitute share one read state for the chats under the handover', () => {
+  const unread = async (chat: string, who: string) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
+  const lastSeq = async (chat: string) => String((await prisma.message.findFirstOrThrow({ where: { conversationId: chat }, orderBy: { seq: 'desc' } })).seq);
+
+  it('the substitute reads: it is no longer unread for the primary', async () => {
+    await startSub();
+    await send(ids.parent, 'a question');
+    await send(ids.parent, 'another');
+    expect(await unread(groupId, ids.staff)).toBeGreaterThanOrEqual(2); // she also still has the history from before
+    expect(await unread(groupId, ids.sub)).toBe(2);
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(0);
+  });
+
+  it('the primary reads: it is no longer unread for the substitute', async () => {
+    await startSub();
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId, ids.sub)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    expect(await unread(groupId, ids.sub)).toBe(0);
+  });
+
+  it('the primary replies: not unread for the substitute (and the other way round, for the primary)', async () => {
+    const direct = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
+    await startSub();
+    await send(ids.parent, 'a question');
+    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'a private question' });
+    expect(await unread(groupId, ids.sub)).toBe(1);
+    expect(await unread(direct, ids.sub)).toBe(1);
+    await send(ids.staff, 'the primary answers');
+    await messages.send({ conversationId: direct, senderId: ids.staff, body: 'the primary answers privately' });
+    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(direct, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    // she answers as the substitute: nothing is left unread for the primary
+    await send(ids.parent, 'a follow-up');
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    await send(ids.sub, 'the substitute answers');
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    expect(await unread(groupId, ids.sub)).toBe(0);
+  });
+
+  it('a new parent message afterwards is unread for both, as normal', async () => {
+    await startSub();
+    await send(ids.parent, 'a question');
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    await send(ids.parent, 'a new message');
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    expect(await unread(groupId, ids.sub)).toBe(1);
+    // and the read cursor only ever moves forward: a late, lower read changes nothing
+    await messages.markReadUpTo(groupId, ids.staff, '1');
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    expect(await unread(groupId, ids.sub)).toBe(1);
+  });
+
+  it('other staff keep their own position: the manager still has it unread after the pair read it', async () => {
+    await startSub();
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId, ids.manager)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    expect(await unread(groupId, ids.manager)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.manager, await lastSeq(groupId));
+    expect(await unread(groupId, ids.manager)).toBe(0);
+  });
+
+  it('the handover ends: what was read stays read for the primary, and what nobody read stays unread', async () => {
+    const made = await startSub();
+    await send(ids.parent, 'read by the substitute');
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    await send(ids.parent, 'read by no one');
+    await handovers.end(ids.manager, made.id);
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    expect(await unread(groupId, ids.sub)).toBe(0);
+    // with no handover any more, her read is hers alone
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    await send(ids.parent, 'after the handover');
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId)).catch(() => undefined);
+    expect(await unread(groupId, ids.staff)).toBe(1);
   });
 });
 
