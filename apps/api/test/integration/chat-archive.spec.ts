@@ -85,6 +85,28 @@ describe('dead: fewer than two live members', () => {
   });
 });
 
+describe('a manager or the super admin who writes in a chat is not made a member of it', () => {
+  it('writing in a private chat they are not in sends the message and adds no member', async () => {
+    const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
+    const before = await g.prisma.conversationMember.count({ where: { conversationId: direct.id } });
+    await send(superId, direct.id, 'a word from the owner');
+    expect(await g.prisma.message.count({ where: { conversationId: direct.id } })).toBe(1);
+    expect(await g.prisma.conversationMember.count({ where: { conversationId: direct.id } })).toBe(before);
+  });
+
+  it('a chat stays dead when a manager or the super admin sits in it as a visitor (self-added)', async () => {
+    const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
+    await send(s.ownerId, direct.id, 'hello');
+    // The teacher left; the database allows at most two participants of a private chat, so the visitor takes the freed place.
+    await g.prisma.$executeRawUnsafe(`delete from chat.conversation_member where conversation_id = $1::uuid and actor_id = $2::uuid`, direct.id, s.teacherId);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.conversation_member (conversation_id, actor_kind, actor_id, member_role, added_by) values ($1::uuid, 'staff', $2::uuid, 'admin', $2::uuid)`,
+      direct.id, superId,
+    );
+    expect((await archiveOf(superId)).get(direct.id)).toBe('dead');
+  });
+});
+
 describe('idle: two live members, no message for 30 days', () => {
   it('goes to the archive as idle, and a new message brings it back to the main list', async () => {
     const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
