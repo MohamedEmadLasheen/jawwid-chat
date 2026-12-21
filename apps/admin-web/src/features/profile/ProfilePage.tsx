@@ -30,12 +30,15 @@ import { useTeamLoadNote } from './LoadAgainstTeam'
 import { ActivitySection } from './ActivitySection'
 import { ActionLogSection } from './ActionLogSection'
 import { TeamSection } from './TeamSection'
+import { AdvancesTab } from '@/features/payroll-engine/AdvancesTab'
+import { A as ADV } from '@/features/payroll-engine/copy'
+import { useAdvances, usePayrollEngineAccess } from '@/features/payroll-engine/hooks'
 import { OrganizationPanel } from './OrganizationPanel'
 import { ReportingLineDialog } from './ReportingLineDialog'
 import { StaffAvatar } from './StaffAvatar'
 import './profile.css'
 
-type TabKey = 'overview' | 'activity' | 'team' | 'organization' | 'devices' | 'privacy'
+type TabKey = 'overview' | 'activity' | 'advances' | 'team' | 'organization' | 'devices' | 'privacy'
 /** A link's hash may name a section; it opens the tab that section sits in. */
 const SECTION_TAB: Record<string, TabKey> = {
   load: 'overview',
@@ -136,12 +139,17 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
   const highlights = useStaffHighlights(profile, showReports, own)
 
   const showActivity = access.canReadAudit || (logReadable ?? access.relation !== 'none')
+  // PD-82: the السلف tab of someone else's file, offered only when the server lets this viewer see that person's payroll (it answers 404 otherwise).
+  const payrollAccess = usePayrollEngineAccess(!own)
+  const advances = useAdvances('staff', profile.staffId, !own && payrollAccess.data?.enabled === true)
+  const showAdvances = !own && advances.isSuccess
   const showTeam = own && viewer.team && profile.role === 'manager'
   const showOrganization = own && viewer.organizationOverview
   const showPrivacy = own && !!privacy.data
   const tabs: Array<RecordTab<TabKey>> = [
     { key: 'overview', label: tx(T.recOverview) },
     ...(showActivity ? [{ key: 'activity' as const, label: tx(T.recActivity) }] : []),
+    ...(showAdvances ? [{ key: 'advances' as const, label: tx(ADV.tab) }] : []),
     ...(showTeam ? [{ key: 'team' as const, label: tx(T.myTeam) }] : []),
     ...(showOrganization ? [{ key: 'organization' as const, label: tx(T.recOrganization) }] : []),
     ...(own ? [{ key: 'devices' as const, label: tx(DEVICES.open) }] : []),
@@ -293,6 +301,11 @@ function StaffFile({ profile, refKey }: { profile: StaffProfile; refKey: string 
         </div>
       </RecordPanel>
 
+      {showAdvances && (
+        <RecordPanel name="sf" tab="advances" value={tab}>
+          {was('advances') && <AdvancesTab kind="staff" id={profile.staffId} />}
+        </RecordPanel>
+      )}
       {showTeam && (
         <RecordPanel name="sf" tab="team" value={tab}>
           {was('team') && <TeamSection />}

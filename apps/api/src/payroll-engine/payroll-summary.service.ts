@@ -7,10 +7,10 @@ import { PayrollEngineService } from './payroll-engine.service';
 import { type ItemKind, DEPT_KIND, PAY_DEPTS, type PayDept, isOwner, parsePayDept } from './payroll-rules';
 import {
   type ItemCompare, type ItemDef, type MonthSummary, type Metric, type StatusCompare, type SummarySlip,
-  addStatuses, compareItems, compareStatuses, emptyStatuses, metric, summarizeSlips,
+  addStatuses, advanceLineEgp, compareItems, compareStatuses, emptyStatuses, metric, outstandingAdvancesEgp, summarizeSlips,
 } from './payroll-summary-rules';
 
-type Month = MonthSummary & { taughtMinutes: number };
+type Month = MonthSummary & { taughtMinutes: number; advOutstanding: number; advDeducted: number };
 
 export interface DeptSummary {
   month: string;
@@ -29,6 +29,8 @@ export interface DeptSummary {
   hours: { taught: Metric; paid: Metric } | null;
   /** Slips of the month (or of the compared month) with no exchange rate: left out of the totals. */
   noRate: number;
+  /** Advances in EGP: what is still owed at the end of the month, and what the month's payslips took. */
+  advances: { outstanding: Metric; deducted: Metric };
 }
 
 export interface AcademySummary {
@@ -37,8 +39,9 @@ export interface AcademySummary {
   people: Metric;
   total: Metric;
   statuses: StatusCompare;
-  departments: Array<{ dept: PayDept; people: Metric; total: Metric }>;
+  departments: Array<{ dept: PayDept; people: Metric; total: Metric; advances: { outstanding: Metric; deducted: Metric } }>;
   noRate: number;
+  advances: { outstanding: Metric; deducted: Metric };
 }
 
 /**
@@ -74,8 +77,10 @@ export class PayrollSummaryService {
       statuses: compareStatuses(cur.statuses, prev?.statuses ?? null),
       departments: PAY_DEPTS.map((dept) => ({
         dept, people: metric(cur.byDept[dept].people, prev?.byDept[dept].people ?? null), total: metric(cur.byDept[dept].totalMinor, prev?.byDept[dept].totalMinor ?? null),
+        advances: { outstanding: metric(cur.byDept[dept].advOutstanding, prev?.byDept[dept].advOutstanding ?? null), deducted: metric(cur.byDept[dept].advDeducted, prev?.byDept[dept].advDeducted ?? null) },
       })),
       noRate: cur.noRate + (prev?.noRate ?? 0),
+      advances: { outstanding: metric(cur.advOutstanding, prev?.advOutstanding ?? null), deducted: metric(cur.advDeducted, prev?.advDeducted ?? null) },
     };
   }
 
@@ -98,6 +103,7 @@ export class PayrollSummaryService {
         ? { taught: metric(cur.taughtMinutes, prev?.taughtMinutes ?? null), paid: metric(cur.paidMinutes, prev?.paidMinutes ?? null) }
         : null,
       noRate: cur.noRate + (prev?.noRate ?? 0),
+      advances: { outstanding: metric(cur.advOutstanding, prev?.advOutstanding ?? null), deducted: metric(cur.advDeducted, prev?.advDeducted ?? null) },
     };
   }
 
@@ -107,12 +113,15 @@ export class PayrollSummaryService {
     let total = 0;
     let noRate = 0;
     let statuses = emptyStatuses();
+    let advOutstanding = 0;
+    let advDeducted = 0;
     for (const dept of PAY_DEPTS) {
       const m = await this.month(w, dept, first);
       byDept[dept] = m;
       people += m.people; total += m.totalMinor; noRate += m.noRate; statuses = addStatuses(statuses, m.statuses);
+      advOutstanding += m.advOutstanding; advDeducted += m.advDeducted;
     }
-    return { people, total, noRate, statuses, byDept };
+    return { people, total, noRate, statuses, byDept, advOutstanding, advDeducted };
   }
 
   /** One payroll department's month, from the engine's own slips (the owner's view: every payee, a manager's own pay included). */
@@ -121,6 +130,11 @@ export class PayrollSummaryService {
     const views = await this.engine.viewsFor(w, first, payees);
     const conv = new Map<string, { slipPerUsd: number | null; egpPerUsd: number | null }>();
     const slips: SummarySlip[] = [];
+    let advDeducted = 0;
+    const toEgp = (minor: number, currency: string): number | null => {
+      const c = conv.get(currency);
+      return !c || c.slipPerUsd === null || c.egpPerUsd === null ? null : Math.round((minor / c.slipPerUsd) * c.egpPerUsd);
+    };
     for (const v of views) {
       let net: number | null = v.netMinor;
       if (v.currency !== 'EGP') {
@@ -129,6 +143,7 @@ export class PayrollSummaryService {
         const usd = v.usd?.netUsdMinor ?? (c.slipPerUsd ? v.netMinor / c.slipPerUsd : null);
         net = usd === null || c.egpPerUsd === null ? null : Math.round(usd * c.egpPerUsd);
       }
+      for (const l of v.lines.filter((x) => x.key === 'advance')) advDeducted += advanceLineEgp(l, v.currency, toEgp) ?? 0;
       const hours = v.lines.find((l) => l.key === 'hours');
       slips.push({ status: v.status, netEgpMinor: net, lines: v.lines, paidMinutes: Number(hours?.detail.minutes ?? 0) });
     }
@@ -152,6 +167,17 @@ export class PayrollSummaryService {
         taught = r?.minutes ?? 0;
       }
     }
-    return { ...summary, taughtMinutes: taught };
+    // Advances still owed at the end of the month, in EGP (an older advance in another currency is converted at the month's rate).
+    const owed = await this.prisma.$queryRaw<{ currency: string; amount_minor: bigint; taken: bigint }[]>`
+      select a.currency, a.amount_minor,
+             coalesce((select sum(d.amount_minor) from chat.payroll_advance_deduction d join chat.payroll_slip s on s.id = d.slip_id
+                        where d.advance_id = a.id and s.month <= ${first}::date), 0)::bigint as taken
+        from chat.payroll_advance a join chat.payroll_payee p on p.id = a.payee_id
+       where p.dept = ${dept} and a.organization_id = ${w.orgId}::uuid and a.start_month <= ${first}::date`;
+    for (const c of new Set(owed.map((r) => r.currency))) {
+      if (c !== 'EGP' && !conv.has(c)) conv.set(c, await this.engine.conversionFor(w.orgId, c, first));
+    }
+    const advOutstanding = outstandingAdvancesEgp(owed.map((r) => ({ currency: r.currency, amountMinor: Number(r.amount_minor), takenMinor: Number(r.taken) })), toEgp);
+    return { ...summary, taughtMinutes: taught, advOutstanding, advDeducted };
   }
 }

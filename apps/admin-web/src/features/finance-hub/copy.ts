@@ -291,6 +291,8 @@ export const M = {
   same: { en: 'no change', ar: 'بدون تغيير' },
   statuses: { en: 'Payslip states', ar: 'حالة القسائم' },
   submitted: { en: 'With the owner', ar: 'عند المالك' },
+  advOutstanding: { en: 'Advances still owed', ar: 'السلف المتبقية' },
+  advDeducted: { en: 'Advances taken this month', ar: 'اتخصم من السلف الشهر ده' },
   deptTotal: { en: 'Department payroll', ar: 'إجمالي مرتبات القسم' },
   base: { en: 'Base salaries', ar: 'المرتبات الأساسية' },
   itemsTotal: { en: 'Items and extra lines', ar: 'البنود والبنود الإضافية' },

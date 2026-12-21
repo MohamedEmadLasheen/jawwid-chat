@@ -13,6 +13,7 @@ import { CommError, CommErrorCode } from '@platform/errors';
 import { PayrollTabsService } from '../../src/payroll-tabs/payroll-tabs.service';
 import { PayrollEngineService } from '../../src/payroll-engine/payroll-engine.service';
 import { PayrollItemsService } from '../../src/payroll-engine/payroll-items.service';
+import { PayrollAdvancesService } from '../../src/payroll-engine/payroll-advances.service';
 import { PayrollSummaryService } from '../../src/payroll-engine/payroll-summary.service';
 import { TeacherPayFeedReader } from '../../src/teacher-file/teacher-pay-feed.reader';
 import { MoneyOutService } from '../../src/money-out/money-out.service';
@@ -27,6 +28,7 @@ const pay = new TeacherPayFeedReader(prisma);
 const tabs = new PayrollTabsService(prisma, g.identity, g.audit, out);
 const engine = new PayrollEngineService(prisma, g.audit, tabs, pay);
 const items = new PayrollItemsService(prisma, g.audit, engine);
+const advances = new PayrollAdvancesService(prisma, g.audit, engine);
 const summary = new PayrollSummaryService(prisma, tabs, engine);
 
 const NOV = '2026-11';
@@ -263,6 +265,26 @@ describe('C. the teachers: hours taught, hours paid, the total pay', () => {
     const prev = await summary.department(ownerId, 'teaching', NOV, OCT);
     expect(prev.hours).toMatchObject({ taught: { value: 195, other: 0, diffPct: null }, paid: { value: 150, other: 0 } });
     expect((await summary.department(ownerId, 'operations', NOV, undefined)).hours).toBeNull();
+  });
+});
+
+describe('E. advances in the owner\'s summary (EGP)', () => {
+  it('per department: still owed at the end of the month and what the month took; the academy total adds the departments', async () => {
+    // 5000 EGP advance, 1000 a month, from November; the November slip is approved, December is not begun
+    await advances.add(opsMgr, { kind: 'staff', id: opsStaff, amount: '5000', installment: '1000', startMonth: NOV });
+    await advances.add(salesMgr, { kind: 'staff', id: salesStaff, amount: '200', currency: 'USD', installment: '500', startMonth: NOV });
+    await engine.approve(ownerId, 'staff', opsStaff, { month: NOV });
+    const ops = await summary.department(ownerId, 'operations', NOV, undefined);
+    // the approved slip took 1000; still owed 4000
+    expect(ops.advances).toMatchObject({ outstanding: { value: 400000 }, deducted: { value: 100000 } });
+    // a draft slip shows its installment as deducted, but nothing is taken from the balance until it is approved
+    const sales = await summary.department(ownerId, 'sales', NOV, undefined);
+    expect(sales.advances).toMatchObject({ outstanding: { value: 1000000 }, deducted: { value: 50000 } });
+    const academy = await summary.academy(ownerId, NOV, undefined);
+    expect(academy.advances).toMatchObject({ outstanding: { value: 1400000 }, deducted: { value: 150000 } });
+    expect(academy.departments.find((d) => d.dept === 'sales')!.advances).toMatchObject({ outstanding: { value: 1000000 } });
+    // before the advance began: nothing owed
+    expect((await summary.department(ownerId, 'operations', OCT, undefined)).advances).toMatchObject({ outstanding: { value: 0 }, deducted: { value: 0 } });
   });
 });
 

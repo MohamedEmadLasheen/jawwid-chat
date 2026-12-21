@@ -1,4 +1,3 @@
-import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -7,7 +6,7 @@ import type { AuditService } from '../platform/audit.service';
 import { ACADEMY_ZONE, localDay } from '../occasions/occasion-rules';
 import { closed, forbidden, invalid, optionalText, parseMinor, parseMonth, parseUuid } from '../finance/finance-rules';
 import { PayrollEngineService, type PayeeCtx } from './payroll-engine.service';
-import { canInputFor, parsePayeeKind } from './payroll-rules';
+import { advanceToEgp, canInputFor, canSetInstallment, parseAdvanceCurrency, parsePayeeKind, type AdvanceCurrency } from './payroll-rules';
 
 const toNum = (v: unknown) => Number(v ?? 0);
 
@@ -24,40 +23,43 @@ export class PayrollAdvancesService {
     private readonly prisma: PrismaService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly engine: PayrollEngineService,
-    private readonly pay: TeacherPayFeedReader,
   ) {}
-
-  /** The currency amounts of this payee are in: a teacher's pay terms of the latest month, a staff member's salary currency. */
-  private async currencyOf(p: PayeeCtx): Promise<string | null> {
-    if (p.kind === 'staff') return p.currency;
-    return this.pay.currencyOf(p.id);
-  }
 
   async list(actorId: string, rawKind: unknown, id: string) {
     const w = await this.engine.gate(actorId);
     const p = await this.engine.payeeOf(w, parsePayeeKind(rawKind), id);
-    const currency = await this.currencyOf(p);
     const states = p.rowId ? await this.engine.advanceStates([p.rowId]) : [];
+    const ids = states.map((a) => a.id);
     const used = states.length === 0 ? [] : await this.prisma.$queryRaw<{ advance_id: string; month: string; amount_minor: bigint }[]>`
       select d.advance_id::text, to_char(s.month, 'YYYY-MM') as month, d.amount_minor
         from chat.payroll_advance_deduction d join chat.payroll_slip s on s.id = d.slip_id
-       where d.advance_id = any(${states.map((a) => a.id)}::uuid[]) order by s.month`;
-    const created = states.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; created_at: Date; currency: string }[]>`
-      select id::text, created_at, currency from chat.payroll_advance where id = any(${states.map((a) => a.id)}::uuid[])`;
+       where d.advance_id = any(${ids}::uuid[]) order by s.month`;
+    const created = states.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; created_at: Date; currency: string; original_currency: string | null; original_minor: bigint | null; original_per_usd: string | null; egp_per_usd: string | null }[]>`
+      select id::text, created_at, currency, original_currency, original_minor, original_per_usd::text, egp_per_usd::text from chat.payroll_advance where id = any(${ids}::uuid[])`;
     const advances = states.map((a) => {
       const inst = used.filter((u) => u.advance_id === a.id).map((u) => ({ month: u.month, amountMinor: toNum(u.amount_minor) }));
+      const c = created.find((x) => x.id === a.id);
       return {
-        id: a.id, currency: created.find((c) => c.id === a.id)?.currency ?? currency, amountMinor: a.amountMinor, installmentMinor: a.installmentMinor,
+        id: a.id, currency: c?.currency ?? 'EGP', amountMinor: a.amountMinor, installmentMinor: a.installmentMinor,
         startMonth: a.startMonth.slice(0, 7), note: a.note, takenMinor: a.amountMinor - a.remainingMinor, remainingMinor: a.remainingMinor,
-        createdAt: created.find((c) => c.id === a.id)?.created_at ?? null, installments: inst, canDelete: inst.length === 0,
+        createdAt: c?.created_at ?? null, installments: inst, canDelete: inst.length === 0,
+        // What the person typed, when it was not EGP, and the rates of that day.
+        original: c?.original_currency && c.original_minor !== null ? { currency: c.original_currency, minor: toNum(c.original_minor), perUsd: c.original_per_usd === null ? null : Number(c.original_per_usd), egpPerUsd: c.egp_per_usd === null ? null : Number(c.egp_per_usd) } : null,
       };
     });
+    const mayInput = canInputFor(w.viewer, p.dept, p);
+    // A staff member without a salary file has no payroll row yet: nothing can be taken from a payslip that cannot exist.
+    const needsSalary = p.kind === 'staff' && p.rowId === null;
     return {
       payee: { kind: p.kind, id: p.id, name: p.name, dept: p.dept },
-      currency,
-      canInput: canInputFor(w.viewer, p.dept, p),
+      currency: 'EGP',
+      canInput: mayInput && !needsSalary,
+      needsSalary,
+      canSetInstallment: canSetInstallment(w.viewer),
+      /** Today's units per USD (EGP, USD, AED): the screen previews the conversion with them. The owner edits the EGP one on the payroll page. */
+      fx: mayInput ? await this.engine.fxToday(w.orgId) : null,
       advances,
-      remainingMinor: advances.reduce((n, a) => n + a.remainingMinor, 0),
+      remainingMinor: advances.filter((a) => a.currency === 'EGP').reduce((n, a) => n + a.remainingMinor, 0),
     };
   }
 
@@ -65,15 +67,21 @@ export class PayrollAdvancesService {
     const w = await this.engine.gate(actorId);
     const p = await this.engine.payeeOf(w, parsePayeeKind(body.kind), parseUuid(body.id, 'id'));
     if (!canInputFor(w.viewer, p.dept, p)) throw forbidden('you do not enter advances for this person');
-    const amount = parseMinor(body.amount, 'amount');
-    const installment = parseMinor(body.installment, 'installment');
+    if (p.kind === 'staff' && p.rowId === null) throw closed('record this person\'s salary first: an advance is taken from the payslip');
+    let currency: AdvanceCurrency;
+    try { currency = parseAdvanceCurrency(body.currency); } catch (e) { throw invalid(e instanceof Error ? e.message : 'bad currency'); }
+    const typed = Number(parseMinor(body.amount, 'amount'));
+    // The installment is always in EGP: the advance is stored, deducted and counted in EGP.
+    const installment = Number(parseMinor(body.installment, 'installment'));
+    const fx = await this.engine.fxToday(w.orgId);
+    const amount = advanceToEgp(typed, currency, fx);
+    if (amount === null || amount <= 0) throw new CommError(CommErrorCode.FINANCE_NO_RATE, `no ${currency} rate is known for today`, 409);
     if (installment > amount) throw invalid('the monthly installment cannot be more than the advance');
     const start = body.startMonth === undefined || body.startMonth === '' ? parseMonth(localDay(new Date(), ACADEMY_ZONE).slice(0, 7)) : parseMonth(body.startMonth, 'startMonth');
     const note = optionalText(body.note, 'note', 200);
-    const currency = await this.currencyOf(p);
-    if (!currency) throw closed('record this teacher\'s pay terms first: an advance is in the currency of the salary');
     if (await this.engine.isLocked(w.orgId, start)) throw closed('that month is locked: it cannot change');
     await this.engine.assertOpenForInput(w, p, start);
+    const original = currency === 'EGP' ? null : { currency, minor: typed, perUsd: fx[currency] ?? null, egp: fx.EGP ?? null };
     await this.prisma.$transaction(async (tx) => {
       if (p.rowId === null) {
         const [r] = await tx.$queryRaw<{ id: string }[]>`
@@ -83,10 +91,32 @@ export class PayrollAdvancesService {
       }
       await tx.$queryRaw`select 1 from chat.payroll_payee where id = ${p.rowId}::uuid for update`;
       const [a] = await tx.$queryRaw<{ id: string }[]>`
-        insert into chat.payroll_advance (payee_id, currency, amount_minor, installment_minor, start_month, note, created_by)
-        values (${p.rowId}::uuid, ${currency}, ${amount}, ${installment}, ${start}::date, ${note}, ${w.staffId}::uuid) returning id::text`;
-      await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.advance_added', entity: 'payroll_advance', entityId: a.id, after: { payee: p.name, startMonth: start.slice(0, 7) }, reason: 'advance recorded' });
+        insert into chat.payroll_advance (payee_id, currency, amount_minor, installment_minor, start_month, note, created_by, original_currency, original_minor, original_per_usd, egp_per_usd)
+        values (${p.rowId}::uuid, 'EGP', ${amount}, ${installment}, ${start}::date, ${note}, ${w.staffId}::uuid,
+                ${original?.currency ?? null}, ${original?.minor ?? null}, ${original?.perUsd ?? null}, ${original?.egp ?? null}) returning id::text`;
+      await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.advance_added', entity: 'payroll_advance', entityId: a.id, after: { payee: p.name, startMonth: start.slice(0, 7), currency }, reason: 'advance recorded' });
       return a.id;
+    });
+    return this.list(actorId, p.kind, p.id);
+  }
+
+  /** Change the monthly installment of an advance (EGP). The owner alone, a teacher's advance included; never more than the advance, never on one already paid off. */
+  async setInstallment(actorId: string, advanceId: string, body: Record<string, unknown>) {
+    const w = await this.engine.gate(actorId);
+    parseUuid(advanceId, 'id');
+    if (!canSetInstallment(w.viewer)) throw forbidden('only the owner changes the monthly installment');
+    const installment = Number(parseMinor(body.installment, 'installment'));
+    const [a] = await this.prisma.$queryRaw<{ teacher_id: string | null; staff_id: string | null; amount_minor: bigint; installment_minor: bigint }[]>`
+      select p.teacher_id::text, p.staff_id::text, a.amount_minor, a.installment_minor from chat.payroll_advance a join chat.payroll_payee p on p.id = a.payee_id
+       where a.id = ${advanceId}::uuid and a.organization_id = ${w.orgId}::uuid`;
+    if (!a) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such advance', 404);
+    const p = await this.engine.payeeOf(w, a.teacher_id ? 'teacher' : 'staff', (a.teacher_id ?? a.staff_id)!);
+    const [state] = (await this.engine.advanceStates(p.rowId ? [p.rowId] : [])).filter((x) => x.id === advanceId);
+    if (!state || state.remainingMinor <= 0) throw closed('this advance is paid off');
+    if (installment > toNum(a.amount_minor)) throw invalid('the monthly installment cannot be more than the advance');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`update chat.payroll_advance set installment_minor = ${installment}, installment_changed_by = ${w.staffId}::uuid, installment_changed_at = now() where id = ${advanceId}::uuid`;
+      await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.advance_installment_changed', entity: 'payroll_advance', entityId: advanceId, before: { installmentMinor: toNum(a.installment_minor) }, after: { payee: p.name, installmentMinor: installment }, reason: 'monthly installment changed' });
     });
     return this.list(actorId, p.kind, p.id);
   }

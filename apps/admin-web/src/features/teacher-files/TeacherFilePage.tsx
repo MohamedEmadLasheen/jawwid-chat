@@ -320,7 +320,7 @@ function FileSections({
       {tab === 'evaluations' && (
         <EvaluationsSection teacherId={file.teacher.id} canWrite={file.access.canWriteSupervision} canEditCriteria={file.access.canEditPersonal} />
       )}
-      {tab === 'advances' && <AdvancesTab teacherId={file.teacher.id} />}
+      {tab === 'advances' && <AdvancesTab kind="teacher" id={file.teacher.id} />}
       {tab === 'records' && (
         <>
           <Complaints file={file} onAdd={onAdd} />

@@ -77,9 +77,12 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
       return out(`${tx(S.deduction)}: ${String(d.reason ?? '')}`, d.source === 'manual' ? null : d.source === 'discipline' ? tx(S.fromDiscipline) : tx(S.fromFile), d.source === 'manual' ? String(d.id) : null)
     case 'advance':
       // "سلفة 5000، اتخصم 1000، باقي 4000"
-      return out(tx(S.advance), tx(A.summary, { amount: money(n(d.advanceMinor), currency), taken: money(n(d.takenMinor), currency), remaining: money(n(d.remainingMinor), currency) }))
+      // The advance's amounts are in EGP (or, for an older one, the slip's currency); the line itself is in the slip's.
+      return out(tx(S.advance), tx(A.summary, { amount: money(n(d.advanceMinor), advCur(d, currency)), taken: money(n(d.takenMinor), advCur(d, currency)), remaining: money(n(d.remainingMinor), advCur(d, currency)) }))
   }
 }
+
+const advCur = (d: Record<string, unknown>, slipCurrency: string) => (typeof d.advanceCurrency === 'string' ? d.advanceCurrency : slipCurrency)
 
 export function slipRows(s: SlipView, tx: Tx, money: MoneyText): SlipRow[] {
   return s.lines.map((l, i) => ({ key: `${l.key}-${i}`, ...describeLine(l, s.currency, tx, money) }))

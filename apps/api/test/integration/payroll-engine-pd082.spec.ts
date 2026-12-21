@@ -29,7 +29,7 @@ const out = new MoneyOutService(prisma, g.identity, g.audit, {} as never);
 const pay = new TeacherPayFeedReader(prisma);
 const tabs = new PayrollTabsService(prisma, g.identity, g.audit, out);
 const engine = new PayrollEngineService(prisma, g.audit, tabs, pay);
-const advances = new PayrollAdvancesService(prisma, g.audit, engine, pay);
+const advances = new PayrollAdvancesService(prisma, g.audit, engine);
 const result = new MonthResultService(prisma, g.identity, g.audit);
 
 const MONTH = '2026-11';
@@ -284,11 +284,33 @@ describe('E. advances', () => {
     expect(await rawError(prisma.$executeRawUnsafe(`delete from chat.payroll_advance where id = '${a.id}'::uuid`))).toMatch(/never deleted/);
   });
 
-  it('a teacher\'s advance is in the currency of their pay terms; without terms it is refused', async () => {
-    expect(await codeOf(advances.add(teachersMgr, { kind: 'teacher', id: s.teacherId, amount: '100', installment: '50' }))).toBe(CommErrorCode.FINANCE_CLOSED);
+  it('every advance is stored in EGP, a teacher\'s too (no pay terms needed); the owner alone changes the installment', async () => {
     await terms(s.teacherId, 'shift', '5000.00');
     const r = await advances.add(teachersMgr, { kind: 'teacher', id: s.teacherId, amount: '100', installment: '50', startMonth: MONTH });
-    expect(r).toMatchObject({ currency: 'EGP', remainingMinor: 10000 });
+    expect(r).toMatchObject({ currency: 'EGP', remainingMinor: 10000, canSetInstallment: false });
+    const id = r.advances[0].id;
+    expect(await codeOf(advances.setInstallment(teachersMgr, id, { installment: '60' }))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
+    const changed = await advances.setInstallment(ownerId, id, { installment: '60' });
+    expect(changed.advances[0]).toMatchObject({ installmentMinor: 6000, amountMinor: 10000 });
+    expect(await codeOf(advances.setInstallment(ownerId, id, { installment: '150' }))).toBe(CommErrorCode.FINANCE_INVALID);
+    // nothing but the installment can change in the database
+    expect(await rawError(prisma.$executeRawUnsafe(`update chat.payroll_advance set amount_minor = 1 where id = '${id}'::uuid`))).toMatch(/never edited/);
+  });
+
+  it('an advance typed in USD is stored in EGP at the day\'s rate and keeps what was typed; an unknown currency is refused', async () => {
+    await engine.setPayee(salesMgr, { kind: 'staff', id: salesStaff, dept: 'sales', base: '8000.00' });
+    const r = await advances.add(salesMgr, { kind: 'staff', id: salesStaff, amount: '100', currency: 'USD', installment: '1000', startMonth: MONTH });
+    expect(r.advances[0]).toMatchObject({ currency: 'EGP', amountMinor: 500000, installmentMinor: 100000, original: { currency: 'USD', minor: 10000, egpPerUsd: 50 } });
+    const aed = await advances.add(salesMgr, { kind: 'staff', id: salesStaff, amount: '100', currency: 'AED', installment: '50', startMonth: NEXT });
+    expect(aed.advances.find((a) => a.original?.currency === 'AED')).toMatchObject({ currency: 'EGP', original: { minor: 10000 } });
+    expect(await codeOf(advances.add(salesMgr, { kind: 'staff', id: salesStaff, amount: '100', currency: 'SAR', installment: '50' }))).toBe(CommErrorCode.FINANCE_INVALID);
+    // the payslip takes the EGP installment and approval records it in EGP
+    await engine.approve(ownerId, 'staff', salesStaff, { month: MONTH });
+    expect((await advances.list(salesMgr, 'staff', salesStaff)).advances.find((a) => a.original?.currency === 'USD')).toMatchObject({ takenMinor: 100000, remainingMinor: 400000 });
+  });
+
+  it('a manager never records an advance for themself', async () => {
+    expect(await codeOf(advances.add(salesMgr, { kind: 'staff', id: salesMgr, amount: '100', installment: '50' }))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
   });
 });
 

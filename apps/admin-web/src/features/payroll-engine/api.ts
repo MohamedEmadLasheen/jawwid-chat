@@ -28,11 +28,21 @@ export interface Advance {
   createdAt: string | null
   installments: AdvanceInstallment[]
   canDelete: boolean
+  /** What was typed, when it was not EGP, with the rates of that day. */
+  original?: { currency: string; minor: number; perUsd: number | null; egpPerUsd: number | null } | null
 }
+export type AdvanceCurrency = 'EGP' | 'USD' | 'AED'
 export interface AdvanceList {
   payee: { kind: 'teacher' | 'staff'; id: string; name: string; dept: PayDept }
+  /** Always EGP: an advance is stored, deducted and counted in EGP. */
   currency: string | null
   canInput: boolean
+  /** A staff member with no salary file yet: no advance can be taken from a payslip that does not exist. */
+  needsSalary?: boolean
+  /** Only the owner changes the monthly installment once it is set. */
+  canSetInstallment?: boolean
+  /** Today's units per USD (EGP, USD, AED), to preview the conversion; null for a viewer who cannot enter. */
+  fx?: Partial<Record<AdvanceCurrency, number | null>> | null
   advances: Advance[]
   remainingMinor: number
 }
@@ -40,6 +50,7 @@ export interface AdvanceInput {
   kind: 'teacher' | 'staff'
   id: string
   amount: string
+  currency?: AdvanceCurrency
   installment: string
   startMonth: string
   note?: string
@@ -236,15 +247,19 @@ export interface DeptSummary {
   /** Teachers: minutes taught / minutes paid on. */
   hours: { taught: SummaryMetric; paid: SummaryMetric } | null
   noRate: number
+  /** EGP minor units: advances still owed at the end of the month, and what the month's payslips took. */
+  advances?: SummaryAdvances
 }
+export interface SummaryAdvances { outstanding: SummaryMetric; deducted: SummaryMetric }
 export interface AcademySummary {
   month: string
   compareMonth: string | null
   people: SummaryMetric
   total: SummaryMetric
   statuses: SummaryStatuses
-  departments: Array<{ dept: PayDept; people: SummaryMetric; total: SummaryMetric }>
+  departments: Array<{ dept: PayDept; people: SummaryMetric; total: SummaryMetric; advances?: SummaryAdvances }>
   noRate: number
+  advances?: SummaryAdvances
 }
 
 export const payrollEngineKeys = {
@@ -273,6 +288,7 @@ export const payrollEngineApi = {
   setCrossSell: (body: { subscriptionId: string; marked: boolean }) => api.put<{ ok: true }>('/payroll-engine/cross-sell', body),
   advances: (kind: string, id: string) => api.get<AdvanceList>('/payroll-engine/advances', { kind, id }),
   addAdvance: (body: AdvanceInput) => api.post<AdvanceList>('/payroll-engine/advances', body),
+  setAdvanceInstallment: (id: string, installment: string) => api.patch<AdvanceList>(`/payroll-engine/advances/${encodeURIComponent(id)}`, { installment }),
   removeAdvance: (id: string) => api.delete<AdvanceList>(`/payroll-engine/advances/${encodeURIComponent(id)}`),
   dept: (dept: PayDept, month: string) => api.get<DeptList>(`/payroll-engine/departments/${dept}`, { month }),
   submit: (body: { month: string; departmentId?: string }) => api.post<{ departmentId: string; month: string; status: 'submitted' }>('/payroll-engine/submissions', body),
