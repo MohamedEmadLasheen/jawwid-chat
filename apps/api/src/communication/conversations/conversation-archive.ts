@@ -45,9 +45,12 @@ export const LIVE_MEMBERS_SQL = Prisma.sql`(SELECT count(*)::int FROM chat.conve
                         AND EXISTS (SELECT 1 FROM chat.staff v WHERE v.id = cm.actor_id AND v.role IN ('manager', 'super_admin')))
                AND CASE cm.actor_kind
                      WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
-                                                  WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL)
-                     WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL)
-                     WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL)
+                                                  WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = k.account_id AND NOT a.is_active))
+                     WHEN 'teacher' THEN EXISTS (SELECT 1 FROM chat.teacher t WHERE t.id = cm.actor_id AND t.is_active AND t.left_at IS NULL
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = t.account_id AND NOT a.is_active))
+                     WHEN 'staff'   THEN EXISTS (SELECT 1 FROM chat.staff s WHERE s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL
+                                                    AND NOT EXISTS (SELECT 1 FROM chat.account a WHERE a.id = s.account_id AND NOT a.is_active))
                      ELSE false
                    END)`;
 export const LAST_ACTIVITY_SQL = Prisma.sql`COALESCE((SELECT max(m.created_at) FROM chat.message m WHERE m.conversation_id = c.id), c.created_at)`;

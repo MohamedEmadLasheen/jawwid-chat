@@ -85,6 +85,19 @@ describe('dead: fewer than two live members', () => {
   });
 });
 
+describe('a stopped account is as gone as a removed one', () => {
+  it('a suspended parent login makes the private chat dead at once', async () => {
+    const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.parentId);
+    expect((await archiveOf(superId)).has(direct.id)).toBe(false);
+    const accountId = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.account (id, subject, kind, status, is_active) values ($1::uuid, $2, 'family', 'active', true)`, accountId, `parent-${accountId}@example.test`);
+    await g.prisma.$executeRawUnsafe(`update chat.contact set account_id = $1::uuid where id = $2::uuid`, accountId, s.parentId);
+    expect((await archiveOf(superId)).has(direct.id)).toBe(false);
+    await g.prisma.$executeRawUnsafe(`update chat.account set status = 'suspended', is_active = false where id = $1::uuid`, accountId);
+    expect((await archiveOf(superId)).get(direct.id)).toBe('dead');
+  });
+});
+
 describe('a manager or the super admin who writes in a chat is not made a member of it', () => {
   it('writing in a private chat they are not in sends the message and adds no member', async () => {
     const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
