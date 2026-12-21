@@ -4,14 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_presenter.dart';
-import '../../../core/media/media_picker.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/teacher_profile.dart';
 import '../../../shared/utils/text_direction.dart';
-import '../../profile/presentation/profile_photos_section.dart';
 import '../application/teacher_profile_controller.dart';
 
 /// The teacher's professional profile.
@@ -275,8 +273,6 @@ class _Header extends ConsumerStatefulWidget {
 }
 
 class _HeaderState extends ConsumerState<_Header> {
-  bool _busy = false;
-
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -300,24 +296,8 @@ class _HeaderState extends ConsumerState<_Header> {
                 imageUrl: widget.profile.photoUrl,
                 size: Sizes.avatarXl,
               ),
-              PositionedDirectional(
-                bottom: 0,
-                end: 0,
-                child: _PhotoButton(
-                  busy: _busy,
-                  hasPhoto: widget.profile.photoUrl != null,
-                  onPick: _pickPhoto,
-                  onRemove: _removePhoto,
-                ),
-              ),
             ],
           ),
-          if (_busy) ...[
-            const SizedBox(height: Spacing.spacing3),
-            const LinearProgressIndicator(),
-            const SizedBox(height: Spacing.spacing2),
-            Text(l10n.teacherProfilePhotoUploading),
-          ],
           const SizedBox(height: Spacing.spacing4),
           _NameField(name: widget.profile.name),
           const SizedBox(height: Spacing.spacing1),
@@ -329,114 +309,7 @@ class _HeaderState extends ConsumerState<_Header> {
       ),
     );
   }
-
-  /// The account photo, through the one writer every person shares. Then the
-  /// profile is re-read for its new link, and the Profile screen's copy is
-  /// dropped so it cannot show the old face.
-  Future<void> _runPhoto(Future<void> Function() action) async {
-    final l10n = L10n.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await action();
-      ref.invalidate(myPhotosProvider);
-      await ref.read(teacherProfileControllerProvider.notifier).refresh();
-    } on MediaPickException {
-      // The picker said why; nothing was sent.
-    } on AppError catch (error) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(error.code == 'COMM.PROFILE_PHOTO_INVALID'
-            ? l10n.profilePhotoInvalid
-            : ErrorPresenter.present(error, l10n).title),
-      ));
-    } catch (_) {
-      // A transport failure during the PUT is not an AppError.
-      messenger.showSnackBar(SnackBar(content: Text(l10n.profilePhotoFailed)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _pickPhoto() => _runPhoto(() async {
-        final picked = await ref.read(mediaPickerProvider).pickImage();
-        if (picked == null) return;
-        await ref.read(profilePhotoRepositoryProvider).set(picked);
-      });
-
-  Future<void> _removePhoto() async {
-    final l10n = L10n.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.teacherProfilePhotoRemoveTitle),
-        content: Text(l10n.teacherProfilePhotoRemoveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancelAction),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.teacherProfilePhotoRemove),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    await _runPhoto(() => ref.read(profilePhotoRepositoryProvider).remove());
-  }
 }
-
-class _PhotoButton extends StatelessWidget {
-  const _PhotoButton({
-    required this.busy,
-    required this.hasPhoto,
-    required this.onPick,
-    required this.onRemove,
-  });
-
-  final bool busy;
-  final bool hasPhoto;
-  final VoidCallback onPick;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
-    if (!hasPhoto) {
-      return IconButton.filled(
-        onPressed: busy ? null : onPick,
-        icon: const Icon(Icons.photo_camera_outlined),
-        tooltip: l10n.teacherProfilePhotoChoose,
-      );
-    }
-
-    // Replace and Remove are different enough to deserve separate choices, but
-    // not enough to deserve two buttons on an avatar.
-    return PopupMenuButton<_PhotoAction>(
-      enabled: !busy,
-      tooltip: l10n.teacherProfilePhotoChoose,
-      icon: const CircleAvatar(child: Icon(Icons.photo_camera_outlined, size: 18)),
-      onSelected: (action) => switch (action) {
-        _PhotoAction.replace => onPick(),
-        _PhotoAction.remove => onRemove(),
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _PhotoAction.replace,
-          child: Text(l10n.teacherProfilePhotoReplace),
-        ),
-        PopupMenuItem(
-          value: _PhotoAction.remove,
-          child: Text(l10n.teacherProfilePhotoRemove),
-        ),
-      ],
-    );
-  }
-}
-
-enum _PhotoAction { replace, remove }
 
 /// The editable name.
 ///

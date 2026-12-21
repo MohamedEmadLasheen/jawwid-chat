@@ -286,90 +286,37 @@ describe('who may SEE a photo -- decided per request', () => {
   });
 });
 
-describe('whose face you can WEAR -- the write path', () => {
-  const goodPhoto = () => {
-    const bytes = png(256, 256);
-    return { head: bytes, byteSize: bytes.length, contentType: 'image/png' };
-  };
+describe('nobody uploads a picture (generated avatars, 2026-12-21)', () => {
+  const denied = expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_DENIED, status: 403 });
 
-  it('a teacher uploads under their own prefix; staff are sent to their staff profile', async () => {
+  it.each([['teacher'], ['contact'], ['staff']] as const)('a %s cannot upload, commit or remove their own picture', async (kind) => {
     const w = world();
-    const teacher = w.person('teacher', {}, false);
-    const grant = await w.service.authorizeUpload(teacher.actorId, { kind: 'self' }, { mimeType: 'image/png', byteSize: 1000 });
-    expect(grant.objectKey.startsWith(`avatars/teacher/${teacher.actorId}/`)).toBe(true);
-    const admin = w.person('staff');
-    await expect(w.service.authorizeUpload(admin.actorId, { kind: 'self' }, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(
-      expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_DENIED, status: 403 }),
-    );
-  });
-
-  it('refuses a type or size outside the photo rules before anything is issued', async () => {
-    const w = world();
-    const parent = w.person('contact', { familyId: FAMILY }, false);
-    const invalid = expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_INVALID, status: 400 });
-    await expect(w.service.authorizeUpload(parent.actorId, { kind: 'self' }, { mimeType: 'image/gif', byteSize: 10 })).rejects.toEqual(invalid);
-    await expect(w.service.authorizeUpload(parent.actorId, { kind: 'self' }, { mimeType: 'image/png', byteSize: 3 * 1024 * 1024 })).rejects.toEqual(invalid);
-  });
-
-  it('a key lifted from someone else is never worn, and nothing is read or written', async () => {
-    const w = world();
-    const parent = w.person('contact', { familyId: FAMILY }, false);
-    const victim = w.person('contact', { familyId: OTHER_FAMILY });
-    const lifted = w.rows.contact.get(victim.actorId)!.avatarObjectKey!;
-    w.stored.set(lifted, goodPhoto());
-    await expect(w.service.commit(parent.actorId, { kind: 'self' }, { objectKey: lifted })).rejects.toEqual(
-      expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_INVALID }),
-    );
+    const me = w.person(kind, { familyId: FAMILY }, false);
+    const k = key(kind, me.actorId);
+    await expect(w.service.authorizeUpload(me.actorId, { kind: 'self' }, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(denied);
+    await expect(w.service.commit(me.actorId, { kind: 'self' }, { objectKey: k })).rejects.toEqual(denied);
+    await expect(w.service.remove(me.actorId, { kind: 'self' })).rejects.toEqual(denied);
     expect(w.updates).toHaveLength(0);
     expect(w.deleted).toHaveLength(0);
   });
 
-  it("a child's photo must sit under the child's own prefix, not the parent's", async () => {
+  it("a parent cannot upload a child's picture, and the rejection is the same for another family's child", async () => {
     const w = world();
     const parent = w.person('contact', { familyId: FAMILY }, false);
-    const kid = w.child(FAMILY, false);
-    const underParent = key('contact', parent.actorId);
-    w.stored.set(underParent, goodPhoto());
-    await expect(w.service.commit(parent.actorId, { kind: 'child', learnerId: kid }, { objectKey: underParent })).rejects.toEqual(
-      expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_INVALID }),
-    );
-    const grant = await w.service.authorizeUpload(parent.actorId, { kind: 'child', learnerId: kid }, { mimeType: 'image/png', byteSize: 900 });
-    expect(grant.objectKey.startsWith(`avatars/learner/${kid}/`)).toBe(true);
+    for (const learnerId of [w.child(FAMILY, false), w.child(randomUUID(), false)]) {
+      await expect(w.service.authorizeUpload(parent.actorId, { kind: 'child', learnerId }, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(denied);
+      await expect(w.service.commit(parent.actorId, { kind: 'child', learnerId }, { objectKey: key('learner', learnerId) })).rejects.toEqual(denied);
+    }
+    expect(w.updates).toHaveLength(0);
   });
 
-  it("another family's child, or a child seen by a teacher, cannot be changed", async () => {
+  it("administration cannot upload a parent's picture either", async () => {
     const w = world();
-    const parent = w.person('contact', { familyId: FAMILY });
-    const teacher = w.person('teacher');
-    const theirs = w.child(OTHER_FAMILY);
-    await expect(w.service.authorizeUpload(parent.actorId, { kind: 'child', learnerId: theirs }, { mimeType: 'image/png', byteSize: 9 })).rejects.toEqual(notFound);
-    await expect(w.service.remove(teacher.actorId, { kind: 'child', learnerId: theirs })).rejects.toEqual(notFound);
-    expect(w.rows.learner.get(theirs)!.avatarObjectKey).not.toBeNull();
-  });
-
-  it('commits a real photo: one column, one audit row, the old object deleted, a link for the owner', async () => {
-    const w = world();
-    const parent = w.person('contact', { familyId: FAMILY });
-    const previous = w.rows.contact.get(parent.actorId)!.avatarObjectKey!;
-    const next = key('contact', parent.actorId);
-    w.stored.set(next, goodPhoto());
-    const out = await w.service.commit(parent.actorId, { kind: 'self' }, { objectKey: next });
-    expect(w.rows.contact.get(parent.actorId)!.avatarObjectKey).toBe(next);
-    expect(w.updates).toEqual([{ kind: 'contact', where: { id: parent.actorId, organizationId: ORG }, data: { avatarObjectKey: next } }]);
-    expect(w.audits).toEqual([expect.objectContaining({ action: 'profile_photo.set', entity: 'contact', entityId: parent.actorId })]);
-    expect(w.deleted).toEqual([previous]);
-    expect(out.avatarUrl).toContain(`/media/avatars/contact.${parent.actorId}.self`);
-  });
-
-  it('judges the stored bytes, not the claim: a non-image is deleted and refused', async () => {
-    const w = world();
+    const admin = w.person('staff');
     const parent = w.person('contact', { familyId: FAMILY }, false);
-    const k = key('contact', parent.actorId);
-    w.stored.set(k, { head: Buffer.from('not an image at all'), byteSize: 19, contentType: 'image/png' });
-    await expect(w.service.commit(parent.actorId, { kind: 'self' }, { objectKey: k })).rejects.toEqual(
-      expect.objectContaining({ code: CommErrorCode.PROFILE_PHOTO_INVALID }),
-    );
-    expect(w.deleted).toEqual([k]);
-    expect(w.rows.contact.get(parent.actorId)!.avatarObjectKey).toBeNull();
+    await expect(w.service.authorizeUploadForContact(admin, parent.actorId, { mimeType: 'image/png', byteSize: 1000 })).rejects.toEqual(denied);
+    await expect(w.service.commitForContact(admin, parent.actorId, { objectKey: key('contact', parent.actorId) })).rejects.toEqual(denied);
+    await expect(w.service.removeForContact(admin, parent.actorId)).rejects.toEqual(denied);
+    expect(w.updates).toHaveLength(0);
   });
 });

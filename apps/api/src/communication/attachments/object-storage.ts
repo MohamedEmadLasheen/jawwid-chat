@@ -109,6 +109,11 @@ export interface ObjectStorage {
    */
   copy?(sourceKey: string, targetKey: string): Promise<boolean>;
   /**
+   * Write bytes the API itself produced (the generated avatars). Never used for client bytes: those go through
+   * `authorizeUpload`. Optional so a test double need not have it; a store without it cannot hold generated avatars.
+   */
+  put?(objectKey: string, mimeType: string, bytes: Buffer): Promise<void> | void;
+  /**
    * RT-037. The bytes, read by this API on behalf of a request it has just
    * authorized (the media route) -- so no storage URL has to be handed out.
    * Null when there is no such object; 'unsatisfiable' for a range outside it.
@@ -219,6 +224,10 @@ export class SignedLocalObjectStorage implements ObjectStorage {
    */
   async delete(objectKey: string): Promise<void> {
     await this.blobs.delete(objectKey);
+  }
+
+  async put(objectKey: string, mimeType: string, bytes: Buffer): Promise<void> {
+    await this.blobs.put(assertSafeObjectKey(objectKey), mimeType, bytes);
   }
 
   async copy(sourceKey: string, targetKey: string): Promise<boolean> {

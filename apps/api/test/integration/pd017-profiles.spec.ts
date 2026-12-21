@@ -410,15 +410,13 @@ describe('5. photos on a profile', () => {
     await expect(avatars.authorizeAvatarRead(otherTeacher.id, id)).rejects.toMatchObject({ code: CommErrorCode.PROFILE_PHOTO_NOT_FOUND });
   });
 
-  it('the administration may start a parent\'s photo change and remove it; the audit says who', async () => {
+  it('nobody changes a parent\'s photo, the administration included (generated avatars); nothing is written', async () => {
     const f = m.families[1]!;
-    const grant = await parents.authorizePhotoUpload(m.operationsManager.id, f.parent.id, { mimeType: 'image/webp', byteSize: 2048 });
-    expect(grant.objectKey.startsWith(`avatars/contact/${f.parent.id}/`)).toBe(true);
-    await g.prisma.contact.update({ where: { id: f.parent.id }, data: { avatarObjectKey: key('contact', f.parent.id) } });
-    await parents.removePhoto(m.operationsManager.id, f.parent.id);
-    expect((await g.prisma.contact.findUniqueOrThrow({ where: { id: f.parent.id } })).avatarObjectKey).toBeNull();
-    const row = await g.prisma.auditLog.findFirst({ where: { entityId: f.parent.id, action: 'profile_photo.removed' } });
-    expect(row).toMatchObject({ actorId: m.operationsManager.id, reason: 'removed by an administrator' });
+    const k = key('contact', f.parent.id);
+    await g.prisma.contact.update({ where: { id: f.parent.id }, data: { avatarObjectKey: k } });
+    expect(await code(parents.authorizePhotoUpload(m.operationsManager.id, f.parent.id, { mimeType: 'image/webp', byteSize: 2048 }))).toBe(CommErrorCode.PROFILE_PHOTO_DENIED);
+    expect(await code(parents.removePhoto(m.operationsManager.id, f.parent.id))).toBe(CommErrorCode.PROFILE_PHOTO_DENIED);
+    expect((await g.prisma.contact.findUniqueOrThrow({ where: { id: f.parent.id } })).avatarObjectKey).toBe(k);
   });
 });
 

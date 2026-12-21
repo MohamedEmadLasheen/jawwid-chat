@@ -1476,7 +1476,7 @@ export class AuthorizationService {
         relation: 'self',
         canView: true,
         canEditProfessional: has(StaffProfilePermission.SELF_EDIT),
-        canEditPhoto: has(StaffProfilePermission.SELF_EDIT),
+        canEditPhoto: false, // generated avatars (2026-12-21): nobody uploads a staff picture
         canEditDisplayName: has(StaffProfilePermission.ORG_EDIT_IDENTITY),
         canManageResponsibilities: has(StaffProfilePermission.ORG_RESPONSIBILITIES_MANAGE),
         // Never one's own: a staff member cannot choose who manages them.
@@ -1491,7 +1491,7 @@ export class AuthorizationService {
         relation: 'organization',
         canView: true,
         canEditProfessional: editable && has(StaffProfilePermission.ORG_EDIT_PROFESSIONAL),
-        canEditPhoto: editable && has(StaffProfilePermission.ORG_EDIT_IDENTITY),
+        canEditPhoto: false, // generated avatars (2026-12-21)
         canEditDisplayName: editable && has(StaffProfilePermission.ORG_EDIT_IDENTITY),
         canManageResponsibilities: editable && has(StaffProfilePermission.ORG_RESPONSIBILITIES_MANAGE),
         canManageReportingLine:

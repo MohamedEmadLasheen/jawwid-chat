@@ -55,12 +55,19 @@ async function fetchAvatar(url: string) {
   return r.state;
 }
 
-/** Upload real PNG bytes through the two-step flow and commit them. */
+/**
+ * Put a picture where the generator leaves one (generated avatars, 2026-12-21: nobody uploads): the bytes in storage and the key on
+ * the row, then the link the owner is given. The uploading flow itself is refused: see the last block.
+ */
 async function setPhoto(actorId: string, target: { kind: 'self' } | { kind: 'child'; learnerId: string }) {
-  const grant = await avatars.authorizeUpload(actorId, target, { mimeType: 'image/png', byteSize: photo.length });
-  await new LocalFsBlobStore().put(grant.objectKey, 'image/png', photo);
-  const out = await avatars.commit(actorId, target, { objectKey: grant.objectKey });
-  return { objectKey: grant.objectKey, avatarUrl: out.avatarUrl };
+  const { signAvatar } = await import('@communication/profile/avatar-urls');
+  const kind = target.kind === 'child' ? 'learner' : 'contact';
+  const id = target.kind === 'child' ? target.learnerId : actorId;
+  const objectKey = `avatars/${kind}/${id}/${randomUUID()}`;
+  await new LocalFsBlobStore().put(objectKey, 'image/png', photo);
+  if (kind === 'contact') await g.prisma.contact.update({ where: { id }, data: { avatarObjectKey: objectKey } });
+  else await g.prisma.learner.update({ where: { id }, data: { avatarObjectKey: objectKey } });
+  return { objectKey, avatarUrl: signAvatar(kind, id, 'self', actorId, objectKey) };
 }
 
 beforeAll(async () => { await g.prisma.$connect(); });
@@ -83,17 +90,12 @@ beforeEach(async () => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-describe('A · a parent sets their own photo, and the group sees it', () => {
-  it('commits under the parent prefix, audits it, and every member gets a working link', async () => {
+describe('A · a parent\'s picture, and the group sees it', () => {
+  it('sits under the parent prefix, and every member gets a working link', async () => {
     const { objectKey, avatarUrl } = await setPhoto(s.parentId, { kind: 'self' });
     expect(objectKey.startsWith(`avatars/contact/${s.parentId}/`)).toBe(true);
     const row = await g.prisma.contact.findUnique({ where: { id: s.parentId } });
     expect(row?.avatarObjectKey).toBe(objectKey);
-    const audit = await g.prisma.$queryRawUnsafe<Array<{ action: string }>>(
-      `select action from chat.audit_log where entity = 'contact' and entity_id = '${s.parentId}'::uuid`,
-    );
-    expect(audit.map((a) => a.action)).toContain('profile_photo.set');
-
     // The owner's own link serves the bytes.
     const own = await fetchAvatar(avatarUrl!);
     expect(own.status).toBe(200);
@@ -185,5 +187,16 @@ describe('D · the link is not the authorization', () => {
     const { avatarUrl } = await setPhoto(s.parentId, { kind: 'self' });
     const forged = avatarUrl!.replace(`contact.${s.parentId}.self`, `contact.${s.otherParentId}.self`);
     expect((await fetchAvatar(forged)).status).toBe(403);
+  });
+});
+
+describe('E · nobody uploads a picture', () => {
+  it('a parent, a teacher and staff are refused over the real database, and nothing is written', async () => {
+    const target = { kind: 'self' } as const;
+    for (const who of [s.parentId, s.teacherId, s.ownerId]) {
+      await expect(avatars.authorizeUpload(who, target, { mimeType: 'image/png', byteSize: photo.length })).rejects.toMatchObject({ status: 403 });
+    }
+    await expect(avatars.authorizeUpload(s.parentId, { kind: 'child', learnerId: s.learnerId }, { mimeType: 'image/png', byteSize: photo.length })).rejects.toMatchObject({ status: 403 });
+    expect((await g.prisma.contact.findUnique({ where: { id: s.parentId } }))?.avatarObjectKey).toBeNull();
   });
 });

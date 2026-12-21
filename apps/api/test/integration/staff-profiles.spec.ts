@@ -637,95 +637,27 @@ describe('workload numbers are counts of authoritative rows', () => {
 describe('profile photos', () => {
   const put = async (key: string, mime: string, bytes: Buffer) => blobs.put(key, mime, bytes);
 
-  it('uploads under the owner\'s prefix, is judged by its bytes, and replaces without an orphan', async () => {
-    const me = await actor(w.ownerId);
-    const photo = png(256, 256);
-    const grant = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: photo.length });
-    expect(grant.objectKey.startsWith(`avatars/staff/${w.ownerId}/`)).toBe(true);
-    await put(grant.objectKey, 'image/png', photo);
+  /** Where the generator leaves a staff picture: bytes in storage, key on the row. */
+  const generated = async (staffId: string) => {
+    const key = `avatars/staff/${staffId}/${randomUUID()}`;
+    await put(key, 'image/png', png(144, 144));
+    await g.prisma.$executeRawUnsafe(`update chat.staff set avatar_object_key = '${key}' where id = '${staffId}'::uuid`);
+    return key;
+  };
 
-    const set = await profiles.commitAvatar(me, 'me', { objectKey: grant.objectKey });
-    expect(set.avatarUrl).toMatch(STAFF_PHOTO_LINK); // RT-037: the media route, bound to the reader
-    expect((await g.prisma.staff.findUniqueOrThrow({ where: { id: w.ownerId } })).avatarObjectKey).toBe(grant.objectKey);
-
-    const next = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: photo.length });
-    await put(next.objectKey, 'image/png', photo);
-    await profiles.commitAvatar(me, 'me', { objectKey: next.objectKey });
-    expect(await blobs.get(grant.objectKey)).toBeNull(); // the replaced photo is gone
-    expect(await blobs.get(next.objectKey)).not.toBeNull();
-
-    const removed = await profiles.removeAvatar(me, 'me');
-    expect(removed.avatarUrl).toBeNull();
-    expect(await blobs.get(next.objectKey)).toBeNull();
-    expect((await g.prisma.auditLog.findMany({ where: { entityId: w.ownerId }, orderBy: { id: 'asc' } })).map((a) => a.action)).toEqual([
-      'staff_profile.photo_set',
-      'staff_profile.photo_set',
-      'staff_profile.photo_removed',
-    ]);
-  });
-
-  it('refuses HTML uploaded as image/png, deletes it, and keeps the existing photo', async () => {
-    const me = await actor(w.ownerId);
-    const good = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: 100 });
-    await put(good.objectKey, 'image/png', png(128, 128));
-    await profiles.commitAvatar(me, 'me', { objectKey: good.objectKey });
-
-    const html = Buffer.from('<!doctype html><script>alert(document.cookie)</script>');
-    const bad = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: html.length });
-    await put(bad.objectKey, 'image/png', html);
-    await expectCode(profiles.commitAvatar(me, 'me', { objectKey: bad.objectKey }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-    expect(await blobs.get(bad.objectKey)).toBeNull();
-    expect((await g.prisma.staff.findUniqueOrThrow({ where: { id: w.ownerId } })).avatarObjectKey).toBe(good.objectKey);
-  });
-
-  it('refuses oversized, wrong-type, tiny and type-mismatched photos', async () => {
-    const me = await actor(w.ownerId);
-    await expectCode(profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: 3 * 1024 * 1024 }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-    await expectCode(profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/gif', byteSize: 100 }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-    await expectCode(profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/svg+xml', byteSize: 100 }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-
-    const tiny = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: 100 });
-    await put(tiny.objectKey, 'image/png', png(16, 16));
-    await expectCode(profiles.commitAvatar(me, 'me', { objectKey: tiny.objectKey }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-
-    const lie = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/jpeg', byteSize: 100 });
-    await put(lie.objectKey, 'image/jpeg', png(128, 128));
-    await expectCode(profiles.commitAvatar(me, 'me', { objectKey: lie.objectKey }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-    expect((await g.prisma.staff.findUniqueOrThrow({ where: { id: w.ownerId } })).avatarObjectKey).toBeNull();
-  });
-
-  it('a key lifted from another profile cannot be committed as one\'s own photo', async () => {
-    const other = await actor(w.otherAdminId);
-    const theirs = await profiles.authorizeAvatarUpload(other, 'me', { mimeType: 'image/png', byteSize: 100 });
-    await put(theirs.objectKey, 'image/png', png(128, 128));
-    await profiles.commitAvatar(other, 'me', { objectKey: theirs.objectKey });
-
-    await expectCode(
-      profiles.commitAvatar(await actor(w.ownerId), 'me', { objectKey: theirs.objectKey }),
-      CommErrorCode.STAFF_PROFILE_EDIT_DENIED,
-      403,
-    );
-    expect((await g.prisma.staff.findUniqueOrThrow({ where: { id: w.ownerId } })).avatarObjectKey).toBeNull();
-    expect(await blobs.get(theirs.objectKey)).not.toBeNull(); // and their photo is untouched
-  });
-
-  it('nobody but the owner and the super admin may set a photo, and nobody may commit one that was never uploaded', async () => {
-    const sa = await actor(w.superAdminId);
-    const grant = await profiles.authorizeAvatarUpload(sa, w.ownerId, { mimeType: 'image/png', byteSize: 100 });
-    expect(grant.objectKey.startsWith(`avatars/staff/${w.ownerId}/`)).toBe(true);
-    await expectCode(profiles.commitAvatar(sa, w.ownerId, { objectKey: grant.objectKey }), CommErrorCode.STAFF_AVATAR_INVALID, 400);
-    await expectCode(
-      profiles.authorizeAvatarUpload(await actor(w.otherAdminId), w.ownerId, { mimeType: 'image/png', byteSize: 100 }),
-      CommErrorCode.STAFF_PROFILE_NOT_FOUND,
-      404,
-    );
+  it('nobody uploads, replaces or removes a staff picture (generated avatars): self and the super admin are refused, nothing is written', async () => {
+    const key = await generated(w.ownerId);
+    for (const who of [await actor(w.ownerId), await actor(w.superAdminId)]) {
+      await expectCode(profiles.authorizeAvatarUpload(who, w.ownerId, { mimeType: 'image/png', byteSize: 100 }), CommErrorCode.STAFF_PROFILE_EDIT_DENIED, 403);
+      await expectCode(profiles.commitAvatar(who, w.ownerId, { objectKey: `avatars/staff/${w.ownerId}/${randomUUID()}` }), CommErrorCode.STAFF_PROFILE_EDIT_DENIED, 403);
+      await expectCode(profiles.removeAvatar(who, w.ownerId), CommErrorCode.STAFF_PROFILE_EDIT_DENIED, 403);
+    }
+    expect((await g.prisma.staff.findUniqueOrThrow({ where: { id: w.ownerId } })).avatarObjectKey).toBe(key);
+    expect(await blobs.get(key)).not.toBeNull();
   });
 
   it('a photo URL is only minted for a viewer allowed to see the profile', async () => {
-    const me = await actor(w.ownerId);
-    const grant = await profiles.authorizeAvatarUpload(me, 'me', { mimeType: 'image/png', byteSize: 100 });
-    await put(grant.objectKey, 'image/png', png(128, 128));
-    await profiles.commitAvatar(me, 'me', { objectKey: grant.objectKey });
+    await generated(w.ownerId);
 
     expect((await profiles.profile(await actor(w.managerId), w.ownerId)).avatarUrl).toMatch(STAFF_PHOTO_LINK);
     await expectCode(profiles.profile(await actor(w.otherAdminId), w.ownerId), CommErrorCode.STAFF_PROFILE_NOT_FOUND, 404);
@@ -848,12 +780,11 @@ describe('RT-037 · profile photos through the access-checked media route', () =
     return state;
   }
   async function photoOf(staffId: string): Promise<{ key: string; bytes: Buffer }> {
-    const who = await actor(staffId);
     const bytes = png(160, 160);
-    const grant = await profiles.authorizeAvatarUpload(who, 'me', { mimeType: 'image/png', byteSize: bytes.length });
-    await blobs.put(grant.objectKey, 'image/png', bytes);
-    await profiles.commitAvatar(who, 'me', { objectKey: grant.objectKey });
-    return { key: grant.objectKey, bytes };
+    const key = `avatars/staff/${staffId}/${randomUUID()}`;
+    await blobs.put(key, 'image/png', bytes);
+    await g.prisma.$executeRawUnsafe(`update chat.staff set avatar_object_key = '${key}' where id = '${staffId}'::uuid`);
+    return { key, bytes };
   }
   const forged = (staffId: string, readerId: string, ttl = 300) => new MediaUrlSigner().url('staff', staffId, 'o', readerId, ttl);
 

@@ -11,6 +11,7 @@ import { ConversationExportService } from './export/conversation-export.service'
 import { ProfilePhotoController } from './api/profile-photo.controller';
 import { TimeZoneController } from './api/time-zone.controller';
 import { AvatarService } from './profile/avatar.service';
+import { AvatarSyncService } from '../avatars/avatar-sync.service';
 import { Module } from '@nestjs/common';
 import { PlatformModule } from '../platform/platform.module';
 import { AuthModule } from '../platform/auth/auth.module';
@@ -132,6 +133,7 @@ import { SeatController } from './seats/seat.controller';
     StoryService,
     AnnouncementService,
     AvatarService,
+    AvatarSyncService,
     StaffToolsService,
     ConversationExportService,
     ChatThemeService,
@@ -197,6 +199,7 @@ import { SeatController } from './seats/seat.controller';
     RealtimeRelay,
     // PD-17: the Parent and Student Profiles show and (for a parent) change photos.
     AvatarService,
+    AvatarSyncService,
     // PD-44: the Dashboard's Teachers section counts the credentials review queue.
     TeacherProfileService,
   ],

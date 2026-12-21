@@ -438,12 +438,12 @@ describe('the Parent Profile is a record: a masthead and tabs', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('the file menu holds the rest: the contact edit, the note, the photo', async () => {
+  it('the file menu holds the rest: the contact edit and the note (no photo: pictures are generated)', async () => {
     serve(billing(), parent({ avatarUrl: 'https://media.example.test/p-1.jpg' }))
     renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
     await userEvent.click(await screen.findByRole('button', { name: 'More actions: Parent Alpha' }))
     const menu = screen.getByRole('menu', { name: 'More actions: Parent Alpha' })
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit contact information', 'Edit the note', 'Replace photo', 'Remove photo'])
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit contact information', 'Edit the note'])
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Edit the note' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit the note' })
     // The rule stays with the note wherever it is edited.

@@ -63,7 +63,7 @@ describe('an admin / supervisor', () => {
 
   it('may view and edit their own professional fields and photo', () => {
     const a = authz.staffProfileAccess(me, self(me));
-    expect(a).toMatchObject({ relation: 'self', canView: true, canEditProfessional: true, canEditPhoto: true });
+    expect(a).toMatchObject({ relation: 'self', canView: true, canEditProfessional: true, canEditPhoto: false });
   });
 
   it('may NOT rename themselves, assign themselves responsibilities, or choose their manager', () => {
@@ -87,7 +87,7 @@ describe('an admin / supervisor', () => {
   it('departments get exactly the same self-service and nothing more', () => {
     for (const actor of [financeStaff(), academicStaff(), admin('cov-1', 'coverage')]) {
       const a = authz.staffProfileAccess(actor, self(actor));
-      expect(a).toMatchObject({ canEditProfessional: true, canEditPhoto: true, canManageResponsibilities: false });
+      expect(a).toMatchObject({ canEditProfessional: true, canEditPhoto: false, canManageResponsibilities: false });
       expect(authz.staffProfileAccess(actor, target())).toEqual(NO_PROFILE_ACCESS);
     }
   });
@@ -154,7 +154,7 @@ describe('the super admin', () => {
         relation: 'organization',
         canView: true,
         canEditProfessional: true,
-        canEditPhoto: true,
+        canEditPhoto: false,
         canEditDisplayName: true,
         canManageResponsibilities: true,
         canManageReportingLine: true,

@@ -93,16 +93,16 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const family = (learnerIds: string[]) => g.conversations.createFamilyGroup(s.ownerId, { learnerIds, contactIds: [s.parentId], teacherIds: [s.teacherId] });
 
-describe('A · a supervisor gives a group its own photo, and takes it away again', () => {
+describe('A · management gives a group a custom picture, and takes it away again', () => {
   it('on a family group with ONE child: the group photo replaces the child photo; removing it brings the child photo back', async () => {
     const childKey = await childWithPhoto();
     const group = await family([s.learnerId]);
-    const before = await detail(s.ownerId, group.id);
+    const before = await detail(s.managerId, group.id);
     expect(before.avatarUrl).toContain(`/media/avatars/learner.${s.learnerId}.${group.id}`);
     expect(before.viewerMayChangePhoto).toBe(true);
     expect(before.hasOwnPhoto).toBe(false);
 
-    const { objectKey, avatarUrl } = await setGroupPhoto(s.ownerId, group.id);
+    const { objectKey, avatarUrl } = await setGroupPhoto(s.managerId, group.id);
     expect(objectKey).toMatch(new RegExp(`^avatars/conversation/${group.id}/[0-9a-f-]{36}$`));
     expect((await g.prisma.conversation.findUnique({ where: { id: group.id } }))?.avatarObjectKey).toBe(objectKey);
     const audit = await g.prisma.$queryRawUnsafe<Array<{ action: string }>>(`select action from chat.audit_log where entity = 'conversation' and entity_id = '${group.id}'::uuid`);
@@ -113,19 +113,19 @@ describe('A · a supervisor gives a group its own photo, and takes it away again
       expect(await listPicture(viewer, group.id)).toContain(`/media/avatars/conversation.${group.id}.${group.id}`);
       expect((await detail(viewer, group.id)).avatarUrl).toContain(`conversation.${group.id}.${group.id}`);
     }
-    expect((await detail(s.ownerId, group.id)).hasOwnPhoto).toBe(true);
+    expect((await detail(s.managerId, group.id)).hasOwnPhoto).toBe(true);
     const served = await fetchAvatar((await detail(s.parentId, group.id)).avatarUrl!);
     expect(served.status).toBe(200);
     expect(Buffer.compare(served.body, groupPhoto)).toBe(0);
     expect(avatarUrl).toContain(`conversation.${group.id}.${group.id}`);
 
     // Removing it: the object is gone and the child's photo is the picture again.
-    await controller.photoRemove(s.ownerId, group.id);
+    await controller.photoRemove(s.managerId, group.id);
     expect((await g.prisma.conversation.findUnique({ where: { id: group.id } }))?.avatarObjectKey).toBeNull();
     const after = await g.prisma.$queryRawUnsafe<Array<{ action: string }>>(`select action from chat.audit_log where entity = 'conversation' and entity_id = '${group.id}'::uuid`);
     expect(after.map((a) => a.action)).toContain('group_photo.removed');
     expect(await listPicture(s.parentId, group.id)).toBe(signAvatar('learner', s.learnerId, group.id, s.parentId, childKey));
-    expect((await detail(s.ownerId, group.id)).hasOwnPhoto).toBe(false);
+    expect((await detail(s.managerId, group.id)).hasOwnPhoto).toBe(false);
     expect((await fetchAvatar(avatarUrl!)).status).toBe(404);
   });
 
@@ -133,25 +133,29 @@ describe('A · a supervisor gives a group its own photo, and takes it away again
     await childWithPhoto();
     const group = await family([s.learnerId, s.secondLearnerId]);
     expect(await listPicture(s.ownerId, group.id)).toBeNull();
-    await setGroupPhoto(s.ownerId, group.id);
+    await setGroupPhoto(s.managerId, group.id);
     expect(await listPicture(s.parentId, group.id)).toContain(`conversation.${group.id}.${group.id}`);
-    await controller.photoRemove(s.ownerId, group.id);
+    await controller.photoRemove(s.managerId, group.id);
     expect(await listPicture(s.parentId, group.id)).toBeNull();
   });
 
-  it('a manager and a teacher in the group may too; replacing deletes the old object', async () => {
+  it('replacing deletes the old object; a teacher and a supervisor may NOT (generated avatars: management only)', async () => {
     const group = await family([s.learnerId]);
-    const first = await setGroupPhoto(s.teacherId, group.id);
+    const first = await setGroupPhoto(s.managerId, group.id);
     const second = await setGroupPhoto(s.managerId, group.id);
     expect(second.objectKey).not.toBe(first.objectKey);
     expect(await new LocalFsBlobStore().get(first.objectKey).catch(() => null)).toBeNull();
+    for (const who of [s.teacherId, s.ownerId]) {
+      await expect(controller.photoUpload(who, group.id, { mimeType: 'image/png', byteSize: 100 })).rejects.toMatchObject({ status: 403 });
+      expect((await detail(who, group.id)).viewerMayChangePhoto).toBe(false);
+    }
   });
 });
 
 describe('B · a parent may not, on any route', () => {
   it('is refused (403), is told not to show the control, and nothing is written', async () => {
     const group = await family([s.learnerId]);
-    await setGroupPhoto(s.ownerId, group.id);
+    await setGroupPhoto(s.managerId, group.id);
     const row = await g.prisma.conversation.findUnique({ where: { id: group.id } });
     expect((await detail(s.parentId, group.id)).viewerMayChangePhoto).toBe(false);
     await expect(controller.photoUpload(s.parentId, group.id, { mimeType: 'image/png', byteSize: 100 })).rejects.toMatchObject({ status: 403 });

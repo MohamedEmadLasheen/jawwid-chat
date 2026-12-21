@@ -2,6 +2,7 @@ import { ShieldService } from '../../contact-shield/shield.service';
 import { StaffToolsService } from '../staff-tools/staff-tools.service';
 import { groupAvatarUrl, signAvatar } from '../profile/avatar-urls';
 import { AvatarService } from '../profile/avatar.service';
+import { isGeneratedKey } from '../../avatars/avatar-subjects';
 import { Body, Controller, Delete, Inject, Optional, Get, Param, Patch, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
 import { ActorKind } from '../contracts/vocab';
@@ -309,7 +310,7 @@ export class ConversationController {
         : null,
       avatarUrl: conversation.type === 'direct' ? null : groupAvatarUrl(conversation.id, actor.actorId, conversation.avatarObjectKey, child),
       ...(this.avatars && conversation.type !== 'direct' && (await this.avatars.mayChangeGroupPhoto(actor, conversation))
-        ? { viewerMayChangePhoto: true, hasOwnPhoto: conversation.avatarObjectKey !== null }
+        ? { viewerMayChangePhoto: true, hasOwnPhoto: isCustomGroupPicture(conversation.avatarObjectKey) }
         : this.avatars && conversation.type !== 'direct'
           ? { viewerMayChangePhoto: false }
           : {}),
@@ -582,4 +583,9 @@ function viewerState(
     theme: row?.theme ?? null,
     wallpaperUrl: signWallpaper(conversationId, viewerId, row?.wallpaperObjectKey),
   };
+}
+
+/** A picture management set on this group (an upload), as opposed to the one the system drew. */
+function isCustomGroupPicture(key: string | null | undefined): boolean {
+  return !!key && !isGeneratedKey(key);
 }
