@@ -294,8 +294,8 @@ describe('staff private chats: any staff member, from their own account -- a han
     await expect(conversations.getOrCreateDirect(ids.sub, randomUUID())).rejects.toBeTruthy();
   });
 
-  it('an observer who may read a staff direct between two others (a manager) writes in it too -- never read-only (owner, 2026-12-21)', async () => {
-    const direct = await conversations.getOrCreateDirect(ids.sub, ids.sa);
+  it('an observer who may read a supervisor\'s private chat (a manager over her department) writes in it too -- never read-only (owner, 2026-12-21)', async () => {
+    const direct = await conversations.getOrCreateDirect(ids.staff, ids.sa);
     const note = await messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'a manager note', visibility: 'internal' });
     const plain = await messages.send({ conversationId: direct.id, senderId: ids.manager, body: 'a manager message' });
     expect((await prisma.message.findUniqueOrThrow({ where: { id: note.id } })).authorId).toBe(ids.manager);

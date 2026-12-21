@@ -206,21 +206,22 @@ describe('a parent-facing private chat is writable by oversight, with the superv
   });
 });
 
-describe('every other private chat stays answerable by its two members only', () => {
-  it('the super admin and the manager cannot write in a staff-side private chat, plainly or as an internal note', async () => {
+describe('every other private chat: its two members write, and so do the manager and the super admin (never read-only, 2026-12-21)', () => {
+  it('the super admin and the manager write in a staff-side private chat, plainly or as an internal note; an unrelated staff member cannot', async () => {
     for (const who of [ids.sa, ids.manager]) {
       for (const visibility of [undefined, 'internal']) {
-        const err = await send(teacherDirect, who, 'not a party', visibility ? { visibility } : {}).catch((e) => e);
-        expect(err?.code).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
+        await expect(send(teacherDirect, who, 'not a party', visibility ? { visibility } : {})).resolves.toBeTruthy();
       }
     }
+    const err = await send(teacherDirect, ids.staff2, 'not a party').catch((e) => e);
+    expect(err?.code).toBeTruthy();
   });
 
-  it('speak-as is not offered there, and "may write" says no to everyone but its two members', async () => {
+  it('speak-as is not offered there, and "may write" says yes to its two members, the manager and the super admin only', async () => {
     const sa = await conversations.speakAsOptions((await identity.resolveActor(ids.sa)) as never, [teacherDirect]);
     expect(sa.size).toBe(0);
     const conv = await prisma.conversation.findUniqueOrThrow({ where: { id: teacherDirect } });
-    for (const [who, expected] of [[ids.sa, false], [ids.manager, false], [ids.staff2, false], [ids.staff, true]] as const) {
+    for (const [who, expected] of [[ids.sa, true], [ids.manager, true], [ids.staff2, false], [ids.staff, true]] as const) {
       const actor = (await identity.resolveActor(who)) as never;
       expect(await authz.staffMayWrite(actor, conv as never, who === ids.staff, new Date())).toBe(expected);
     }
