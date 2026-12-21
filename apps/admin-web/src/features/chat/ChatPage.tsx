@@ -206,6 +206,9 @@ export function ChatPage() {
             onOpenPerson={openPerson}
             // PD-44: the Dashboard's waiting tile lands here as /chat?view=waiting.
             initialView={params.get('view') === 'waiting' ? 'waiting' : undefined}
+            onArchiveDeleted={(id) => {
+              if (id === conversationId) navigate('/chat')
+            }}
             actions={
               <>
                 {canHandOver && (
