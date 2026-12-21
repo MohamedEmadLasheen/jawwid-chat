@@ -123,8 +123,9 @@ export class AvatarSyncService {
           id: c.id,
           type: c.type,
           title: c.title,
-          // several children: no single first name to show, so the group's own title stands
+          // several children: the family emblem (no name, no letters)
           childName: !several && learnerId ? (nameOf.get(learnerId) ?? null) : null,
+          severalChildren: several,
           supervisorColourKey: supervisorId ? (colourOf.get(supervisorId) ?? null) : null,
         });
       }

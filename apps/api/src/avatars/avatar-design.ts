@@ -23,6 +23,7 @@ export type Measure = (font: Font, text: string) => Ink;
 export type AvatarSpec =
   | { design: 'star'; colour: string; name: string }
   | { design: 'child'; colour: string; name: string }
+  | { design: 'family'; colour: string }
   | { design: 'teacher'; name: string }
   | { design: 'parent'; name: string }
   | { design: 'logo' };
@@ -156,6 +157,29 @@ function child(spec: Extract<AvatarSpec, { design: 'child' }>, variant: Variant,
   return wrap(body, variant);
 }
 
+/**
+ * A family group (more than one child): the same Shamsa, with a fixed emblem in place of any letter -- three interlaced
+ * eight-point stars. It depends on nothing but the colour, so it never changes when a child is added or removed.
+ */
+function family(spec: Extract<AvatarSpec, { design: 'family' }>, variant: Variant): string {
+  const L = variant === 'large';
+  const R = L ? 17 : 19;
+  const off = L ? 12 : 12.5;
+  const stars = [-90, 30, 150]
+    .map((deg) => {
+      const a = (deg * Math.PI) / 180;
+      return star8(50 + off * Math.cos(a), 50 + off * Math.sin(a), R, `fill="${BRAND.ivory}" fill-opacity="${L ? 0.16 : 0.2}" stroke="${BRAND.gold}" stroke-width="${L ? 1.1 : 2.4}" stroke-linejoin="round"`);
+    })
+    .join('');
+  const body =
+    `<circle cx="50" cy="50" r="50" fill="${spec.colour}"/>` +
+    star8(50, 50, 47, `fill="${BRAND.ivory}" fill-opacity="0.10"`) +
+    ring(variant) +
+    stars +
+    `<circle cx="50" cy="50" r="${L ? 2.2 : 3.2}" fill="${BRAND.ivory}"/>`;
+  return wrap(body, variant);
+}
+
 function teacher(spec: Extract<AvatarSpec, { design: 'teacher' }>, variant: Variant, measure: Measure): string {
   const L = variant === 'large';
   const count = L ? 48 : 24;
@@ -206,6 +230,8 @@ export function buildSvg(spec: AvatarSpec, variant: Variant, assets: DesignAsset
       return star(spec, variant, assets.measure);
     case 'child':
       return child(spec, variant, assets.measure);
+    case 'family':
+      return family(spec, variant);
     case 'teacher':
       return teacher(spec, variant, assets.measure);
     case 'parent':

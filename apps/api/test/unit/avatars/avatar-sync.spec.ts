@@ -13,6 +13,7 @@ function world() {
       { id: 'c2', type: 'student_group', title: null, learnerId: null, avatarObjectKey: 'avatars/conversation/c2/33333333-3333-4333-8333-333333333333' as string | null }, // manager-set
       { id: 'c3', type: 'official', title: 'Jawwid', learnerId: null, avatarObjectKey: null },
     ],
+    links: [] as Array<{ conversationId: string; learnerId: string }>,
     supervision: [{ learnerId: 'l1', supervisorId: 's1' }],
     colours: [{ staff_id: 's1', color_key: 'sky' }],
   };
@@ -25,7 +26,7 @@ function world() {
   });
   const prisma: any = {
     staff: model(db.staff), teacher: model(db.teacher), contact: model(db.contact), learner: model(db.learner), conversation: model(db.conversation),
-    conversationLearner: { findMany: async () => [] },
+    conversationLearner: { findMany: async () => db.links },
     learnerSupervision: { findMany: async () => db.supervision },
     $queryRaw: async () => db.colours,
     $executeRaw: async (_s: TemplateStringsArray, key: string, id: string) => { db.staff.find((s) => s.id === id)!.avatarObjectKey = key; },
@@ -65,6 +66,20 @@ describe('generated avatars: sync', () => {
     const r = await w.svc.sync({}, true);
     expect(r.customGroups).toBe(1);
     expect(w.db.conversation[1]!.avatarObjectKey).toBe('avatars/conversation/c2/33333333-3333-4333-8333-333333333333');
+  });
+
+  it('a group of several children gets the family emblem, which stays when a child is added', async () => {
+    const w = world();
+    w.db.conversation[0]!.learnerId = null;
+    w.db.learner.push({ id: 'l2', name: 'ليلى', avatarObjectKey: null });
+    w.db.links.push({ conversationId: 'c1', learnerId: 'l1' }, { conversationId: 'c1', learnerId: 'l2' });
+    await w.svc.sync({}, true);
+    const key = w.db.conversation[0]!.avatarObjectKey;
+    expect(key).toBe(generatedKey('conversation', 'c1', { design: 'family', colour: '#1f6fb5' }));
+    w.db.learner.push({ id: 'l3', name: 'نور', avatarObjectKey: null });
+    w.db.links.push({ conversationId: 'c1', learnerId: 'l3' });
+    expect((await w.svc.sync({}, true)).toWrite.filter((x) => x.kind === 'conversation')).toHaveLength(0);
+    expect(w.db.conversation[0]!.avatarObjectKey).toBe(key);
   });
 
   it('a reset (the key cleared) draws the generated picture again', async () => {

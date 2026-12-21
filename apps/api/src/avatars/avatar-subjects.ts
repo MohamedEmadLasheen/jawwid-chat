@@ -11,6 +11,7 @@ import { BRAND, colourForKey } from './palette';
  *       supervisor star; on HER palette colour when she has an offered one, on Jawwid teal otherwise
  *   teacher .................................... teacher shamsa
  *   parent (contact) ........................... parent
+ *   a group of several children ................ family emblem on its primary supervisor's colour (teal with none), no letters
  *   a child / family / class / trial group ..... child group on its primary supervisor's colour (teal with none)
  *   a management / official / internal group ... logo on ivory
  */
@@ -18,7 +19,7 @@ export type AvatarSubject =
   | { kind: 'staff'; id: string; name: string; isOfficialAcademy: boolean; colourKey: string | null }
   | { kind: 'teacher'; id: string; name: string }
   | { kind: 'contact'; id: string; name: string }
-  | { kind: 'conversation'; id: string; type: string; title: string | null; childName: string | null; supervisorColourKey: string | null };
+  | { kind: 'conversation'; id: string; type: string; title: string | null; childName: string | null; severalChildren?: boolean; supervisorColourKey: string | null };
 
 /** Group types that are the academy's own rooms, never about one child. */
 export const LOGO_GROUP_TYPES: ReadonlySet<string> = new Set(['official', 'department_room', 'staff_group', 'teacher_supervision']);
@@ -38,6 +39,8 @@ export function specFor(s: AvatarSubject): AvatarSpec {
       return { design: 'parent', name: s.name };
     case 'conversation': {
       if (LOGO_GROUP_TYPES.has(s.type)) return { design: 'logo' };
+      // More than one child: a fixed family emblem, no letters, nothing that changes when a child comes or goes.
+      if (s.severalChildren) return { design: 'family', colour: supervisorColour(s.supervisorColourKey) };
       const name = (s.childName ?? s.title ?? '').trim();
       if (!name) return { design: 'logo' };
       return { design: 'child', colour: supervisorColour(s.supervisorColourKey), name };

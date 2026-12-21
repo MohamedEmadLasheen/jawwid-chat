@@ -25,6 +25,17 @@ describe('generated avatars: which design for whom', () => {
     expect(specFor(group())).toEqual({ design: 'child', colour: colourForKey('sky'), name: 'يوسف' });
     expect(specFor(group({ supervisorColourKey: null }))).toMatchObject({ colour: BRAND.teal });
   });
+  it('a group of several children wears the fixed family emblem on its supervisor colour: no letters, no title, teal with none', () => {
+    expect(specFor(group({ childName: null, severalChildren: true, title: 'عائلة' }))).toEqual({ design: 'family', colour: colourForKey('sky') });
+    expect(specFor(group({ childName: null, severalChildren: true, supervisorColourKey: null }))).toEqual({ design: 'family', colour: BRAND.teal });
+  });
+  it('the family emblem does not change when children come or go, or the title changes', () => {
+    const k = (s: AvatarSubject) => generatedKey('conversation', s.id, specFor(s));
+    expect(k(group({ childName: null, severalChildren: true, title: 'a' }))).toBe(k(group({ childName: null, severalChildren: true, title: 'b' })));
+  });
+  it('a nameless group wears the logo', () => {
+    expect(specFor(group({ childName: null, title: null }))).toEqual({ design: 'logo' });
+  });
   it('management, official and internal staff groups wear the logo', () => {
     for (const type of ['official', 'department_room', 'staff_group', 'teacher_supervision']) expect(specFor(group({ type }))).toEqual({ design: 'logo' });
   });

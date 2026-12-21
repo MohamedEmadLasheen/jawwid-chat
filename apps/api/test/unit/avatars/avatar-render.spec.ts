@@ -43,6 +43,15 @@ describe('generated avatars: rendering', () => {
     expect(size).toBeLessThanOrEqual(40);
   });
 
+  it('draws the family emblem with no text, identical whatever the number of children', () => {
+    const fam: AvatarSpec = { design: 'family', colour: '#1f6fb5' };
+    for (const v of ['large', 'small'] as const) {
+      expect(avatarSvg(fam, v)).not.toContain('<text');
+      expect(dims(renderAvatarPng(fam, v)).w).toBe(AVATAR_PX[v]);
+    }
+    expect(renderAvatarPng(fam, 'small').equals(renderAvatarPng({ ...fam }, 'small'))).toBe(true);
+  });
+
   it('puts a compound name on two lines of one size', () => {
     expect(nameLines('عبد الرحمن هادي')).toEqual(['عبد', 'الرحمن']);
     expect(nameLines('يوسف هادي')).toEqual(['يوسف']);
