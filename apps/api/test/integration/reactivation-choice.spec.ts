@@ -164,16 +164,28 @@ describe('a new subscription', () => {
     const passed = await stoppedAndReactivated();
     const old = await mine(`and outcome is null`);
     expect(old).toContain(passed);
-    const [{ id: holdId }] = (await choice.waiting(tsupId)).decisions;
+    // An apology already recorded for a coming lesson is a lesson not taken too: counted, and deleted with the rest.
+    const apology = randomUUID();
+    await g.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`set local session_replication_role = replica`);
+      await tx.$executeRawUnsafe(
+        `insert into chat.lesson (id, organization_id, learner_id, teacher_id, kind, starts_at, ends_at, outcome, outcome_by_kind, outcome_by, outcome_at, created_by_kind, apology_timing)
+         values ('${apology}', chat.default_organization_id(), '${s.learnerId}', '${s.teacherId}', 'regular', now() + interval '20 days', now() + interval '20 days 30 minutes', 'student_apology', 'staff', '${s.ownerId}', now(), 'system', 'before_start')`,
+      );
+    });
+    const [{ id: holdId, accountIds, learners }] = (await choice.waiting(tsupId)).decisions;
+    expect(accountIds).toEqual([accountId]);
+    expect(learners.find((l) => l.id === s.learnerId)!.untaken.upcoming).toBe((await mine(`and starts_at > now() and (outcome is null or outcome = 'student_apology')`)).length);
     // The new times are required for every child, and nothing is deleted without them.
     expect(await code(choice.startNew(tsupId, holdId!, { learners: [] }))).toBe(CommErrorCode.VALIDATION);
-    expect((await mine()).length).toBe(old.length);
+    expect((await mine()).length).toBe(old.length + 1);
 
     const other = await weekdayIn(5);
     const r = await choice.startNew(tsupId, holdId!, { learners: [{ learnerId: s.learnerId, slots: [{ weekday: other, start: '16:00', durationMinutes: 30 }] }, { learnerId: s.secondLearnerId, slots: [] }] });
     expect(r.decision).toBe('new');
-    expect(r.deleted).toBe(old.length);
+    expect(r.deleted).toBe(old.length + 1);
     const left = await mine();
+    expect(left).not.toContain(apology);
     for (const id of old) expect(left).not.toContain(id);
     // The new weekly time has its lessons, drawn on the schedule.
     expect(left.length).toBeGreaterThan(0);

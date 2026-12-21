@@ -34,6 +34,7 @@ import '@/features/devices/devices.css'
 import { useAccountsTabs } from '@/features/staff-accounts/AccountsTabs'
 import { FamilyAccessRecord, GrantFamilyAccessDialog, useFamilyAccess } from './FamilyAccess'
 import { F } from './familyAccessCopy'
+import { ReactivationDecisions, ReactivationDialog, reactivationApi, reactivationKeys, type Decision } from '@/features/reactivation/ReactivationDecisions'
 import './accounts.css'
 
 type Kind = 'all' | 'family' | 'teacher' | 'staff'
@@ -94,6 +95,7 @@ export function AccountsPage({ eyebrow }: { eyebrow?: string }) {
       <div className="page__inner">
         <PageHeader eyebrow={eyebrow} title={tx(A.title)} tabs={tabs ?? undefined} />
         <LiveSupportStrip />
+        <ReactivationDecisions />
         <section className="sheet dir-sheet acct-sheet" aria-label={tx(A.title)}>
           {/* The answer first: how many sign-ins need a hand in this list, or that none does. */}
           {list.data && accounts.length > 0 && (
@@ -430,6 +432,16 @@ function StatusDialog({
   const suspend = useSuspend()
   const reactivate = useReactivate()
   const mutation = act === 'suspend' ? suspend : reactivate
+  const qc = useQueryClient()
+  // A reactivated family waits for a decision: ask it at once, here, not only on the Teachers page.
+  const [decide, setDecide] = useState<Decision | null>(null)
+  if (decide) return <ReactivationDialog decision={decide} onClose={onClose} />
+  const afterReactivation = async () => {
+    const r = await qc.fetchQuery({ queryKey: reactivationKeys.all, queryFn: reactivationApi.waiting, staleTime: 0 }).catch(() => null)
+    const d = r?.decisions.find((x) => x.accountIds.includes(account.accountId))
+    if (d) setDecide(d)
+    else onClose()
+  }
   return (
     <ReasonDialog
       title={tx(act === 'suspend' ? A.suspendTitle : A.reactivateTitle, { name: account.name })}
@@ -438,7 +450,7 @@ function StatusDialog({
       isPending={mutation.isPending}
       error={localized(mutation.error)}
       extra={<p>{tx(act === 'suspend' ? A.suspendExplain : A.reactivateExplain, { name: account.name })}</p>}
-      onConfirm={(reason) => mutation.mutate({ id: account.accountId, reason }, { onSuccess: onClose })}
+      onConfirm={(reason) => mutation.mutate({ id: account.accountId, reason }, { onSuccess: act === 'reactivate' ? () => void afterReactivation() : onClose })}
       onClose={onClose}
     />
   )

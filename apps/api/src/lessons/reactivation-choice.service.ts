@@ -50,9 +50,12 @@ export class ReactivationChoiceService {
     for (const h of holds) {
       const children = await this.children(actor, h.familyId, h.hiddenFrom);
       if (children === null) continue; // not the caller's to decide
+      const accounts = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT DISTINCT c.account_id::text AS id FROM chat.contact c WHERE c.family_id = ${h.familyId}::uuid AND c.is_active AND c.account_id IS NOT NULL`;
       out.push({
         id: h.id,
         familyId: h.familyId,
+        accountIds: accounts.map((a) => a.id),
         familyName: h.familyName,
         stoppedAt: h.hiddenFrom.toISOString(),
         learners: children,
@@ -82,7 +85,8 @@ export class ReactivationChoiceService {
         this.prisma.$queryRaw<Array<{ future: number; past: number }>>`
           SELECT count(*) FILTER (WHERE starts_at > now())::int AS future, count(*) FILTER (WHERE starts_at <= now())::int AS past
             FROM chat.lesson
-           WHERE learner_id = ${l.id}::uuid AND outcome IS NULL AND kind <> 'trial' AND starts_at >= ${hiddenFrom}::timestamptz`,
+           WHERE learner_id = ${l.id}::uuid AND kind <> 'trial' AND starts_at >= ${hiddenFrom}::timestamptz
+             AND (outcome IS NULL OR (outcome IN ('student_apology', 'teacher_apology') AND starts_at > now()))`,
       ]);
       out.push({
         id: l.id,
