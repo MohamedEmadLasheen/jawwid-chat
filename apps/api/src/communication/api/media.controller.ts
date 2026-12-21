@@ -1,7 +1,7 @@
 import { Controller, Get, Inject, Logger, Optional, Param, Query, Req, Res } from '@nestjs/common';
 import { Public } from '../../platform/auth/auth.guard';
 import { MediaUrlSigner, type MediaVariant } from '../../platform/media-url';
-import { serveAuthorizedMedia, type MediaServeDeps, type RequestLike, type ResponseLike } from './media-serve';
+import { AVATAR_CACHE_CONTROL, serveAuthorizedMedia, type MediaServeDeps, type RequestLike, type ResponseLike } from './media-serve';
 import { PrismaService } from '../../platform/prisma.service';
 import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../attachments/object-storage';
@@ -96,6 +96,7 @@ export class MediaController {
       this.avatars
         ? this.avatars.authorizeAvatarRead(actorId, id)
         : Promise.reject(new CommError(CommErrorCode.PROFILE_PHOTO_NOT_FOUND, 'not available', 404)),
+      AVATAR_CACHE_CONTROL,
     );
   }
 

@@ -48,6 +48,13 @@ export const MEDIA_STALL_TIMEOUT_MS = 30_000;
  * Then the object is read through the storage interface and streamed; no
  * storage key or provider URL is ever returned to the client.
  */
+/**
+ * Avatars only: a private cache of one hour. Safe because the picture's link carries a fingerprint of the stored
+ * picture (a changed picture is a new link) and the link itself expires within two hours; what is cached is a generated
+ * picture of about 7 KB. Everything else stays `private, no-store`.
+ */
+export const AVATAR_CACHE_CONTROL = 'private, max-age=3600';
+
 export async function serveAuthorizedMedia(
   deps: MediaServeDeps,
   kind: MediaKind,
