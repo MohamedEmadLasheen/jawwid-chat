@@ -12,7 +12,7 @@ import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.servi
 import {
   type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
   type SlipStatus, type SubmissionStatus,
-  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, inputsOpen, isOwner,
+  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, inferPayDept, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, inputsOpen, isOwner,
   parseItemCurrency, parseItemKind, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig,
 } from './payroll-rules';
 
@@ -223,7 +223,7 @@ export class PayrollEngineService {
   }
 
   /** The teacher or staff member a slip is for, with their settings; 404 for anyone outside the viewer's departments (a manager's own pay and other managers' included). */
-  async payeeOf(w: Who, kind: PayeeKind, id: string, deptHint?: PayDept): Promise<PayeeCtx> {
+  async payeeOf(w: Who, kind: PayeeKind, id: string, deptHint?: PayDept, inferDept = false): Promise<PayeeCtx> {
     parseUuid(id, 'id');
     if (kind === 'teacher') {
       const [t] = await this.prisma.$queryRaw<{ id: string; name: string; row_id: string | null; time_kind: TimeKind | null }[]>`
@@ -238,7 +238,14 @@ export class PayrollEngineService {
              p.id::text as row_id, p.dept, p.time_kind, p.currency, p.base_minor
         from chat.staff s left join chat.payroll_payee p on p.staff_id = s.id
        where s.id = ${id}::uuid and s.organization_id = ${w.orgId}::uuid and s.is_active and s.left_at is null`;
-    const dept = s?.dept ?? deptHint ?? null;
+    let dept = s?.dept ?? deptHint ?? null;
+    // Advances only: a person with no salary record yet still has a file; their department is read from where they belong.
+    if (s && !dept && inferDept) {
+      const kinds = await this.prisma.$queryRaw<{ kind: string }[]>`
+        select d.kind from chat.department_member m join chat.department d on d.id = m.department_id where m.staff_id = ${id}::uuid
+        union select d.kind from chat.department d where d.manager_id = ${id}::uuid`;
+      dept = inferPayDept(kinds.map((k) => k.kind));
+    }
     const facts = s ? { staffId: s.id, role: s.role, isManager: s.is_manager } : null;
     if (!s || !dept || !facts || !canSeePayee(w.viewer, dept, facts, isOwner(w.viewer) ? true : await this.inManagedDepartment(w, s.id, dept))) {
       throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such payee', 404);

@@ -1,5 +1,5 @@
 import {
-  DEFAULT_RATES, advanceInstallments, advanceToEgp, buildSlip, canInputFor, canSetInstallment, parseAdvanceCurrency,
+  DEFAULT_RATES, advanceInstallments, inferPayDept, advanceToEgp, buildSlip, canInputFor, canSetInstallment, parseAdvanceCurrency,
   type AdvanceState, type EngineViewer, type SlipInput,
 } from '../../../src/payroll-engine/payroll-rules';
 import { advanceLineEgp, outstandingAdvancesEgp } from '../../../src/payroll-engine/payroll-summary-rules';
@@ -129,5 +129,22 @@ describe('the owner\'s advances numbers (EGP)', () => {
     expect(advanceLineEgp({ amountMinor: 100, detail: { takenMinor: 5000, advanceCurrency: 'EGP' } }, 'USD', toEgp)).toBe(5000);
     expect(advanceLineEgp({ amountMinor: 2000, detail: { takenMinor: 2000 } }, 'EGP', toEgp)).toBe(2000);
     expect(advanceLineEgp({ amountMinor: 2000, detail: {} }, 'USD', toEgp)).toBe(100000);
+  });
+});
+
+describe('the department of a person with no salary record yet', () => {
+  it('is read from the departments they belong to or manage; anyone else is Marketing\'s (the owner\'s alone)', () => {
+    expect(inferPayDept(['operations'])).toBe('operations');
+    expect(inferPayDept(['sales'])).toBe('sales');
+    expect(inferPayDept(['teachers'])).toBe('supervision');
+    expect(inferPayDept(['general:finance'])).toBe('marketing');
+    expect(inferPayDept([])).toBe('marketing');
+  });
+  it('so only the owner and that department\'s manager are shown the person\'s advances', () => {
+    const p = { staffId: 'asmaa', role: 'admin', isManager: false };
+    expect(canInputFor(owner, inferPayDept(['operations']), p)).toBe(true);
+    expect(canInputFor(opsMgr, inferPayDept(['operations']), p)).toBe(true);
+    expect(canInputFor(salesMgr, inferPayDept(['operations']), p)).toBe(false);
+    expect(canInputFor(opsMgr, inferPayDept([]), p)).toBe(false);
   });
 });
