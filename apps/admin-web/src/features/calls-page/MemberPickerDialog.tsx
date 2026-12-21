@@ -105,7 +105,7 @@ export function MemberPickerDialog({
                   disabled={checking !== null || (mode === 'call' && actions.busy)}
                   onClick={() => choose(c)}
                 >
-                  <Avatar name={n} seed={c.id} size="sm" />
+                  <Avatar name={n} seed={c.id} size="sm" kind="conversation" id={c.id} />
                   <span className="cp-row__body">
                     <span className="cp-row__name">{n}</span>
                     <span className="cp-row__sub">{chat.kind[c.type] ?? c.type}</span>
@@ -130,7 +130,7 @@ export function MemberPickerDialog({
     return (
       <Dialog title={copy.pickerTitle.select} onClose={onClose}>
         <div className="cp-picked">
-          <Avatar name={n} seed={selected.id} />
+          <Avatar name={n} seed={selected.id} kind="conversation" id={selected.id} />
           <div className="cp-row__body">
             <span className="cp-row__name">{n}</span>
             <span className="cp-row__sub">{chat.kind[selected.type] ?? selected.type}</span>

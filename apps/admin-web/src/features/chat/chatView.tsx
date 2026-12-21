@@ -1,7 +1,7 @@
 import { ACADEMY_ZONE, clock12In, dayMonthIn, weekdayIn, zoneLabel } from '@/core/time/academyTime'
 import { Avatar } from '@/shared/components/Avatar'
 import { Icon, type IconName } from '@/shared/components/Icon'
-import type { ChatConversation, ChatLastMessage } from './chatApi'
+import type { ChatConversation, ChatLastMessage, ChatMember } from './chatApi'
 import type { ChatCopy } from './copy'
 
 /** Shared presentation helpers for the chat workspace (list, thread, info). */
@@ -114,6 +114,16 @@ export function conversationPhoto(c: ChatConversation, selfId: string | undefine
 }
 
 /**
+ * A private chat the viewer only oversees (a super admin looking at a supervisor and a parent): the two people it is
+ * between, each shown by their own picture. Null when the viewer is in the chat, or the chat is not between two.
+ */
+export function observedPair(c: ChatConversation, selfId: string | undefined): [ChatMember, ChatMember] | null {
+  if (c.type !== 'direct') return null
+  const others = (c.members ?? []).filter((m) => m.actorId !== selfId)
+  return others.length === 2 && others.length === (c.members ?? []).length ? [others[0]!, others[1]!] : null
+}
+
+/**
  * Who a monogram stands for, said by its tint: a parent (gold), a teacher
  * (teal), a family still on trial (lilac), or Jawwid's own staff and rooms
  * (neutral). The tint is never the only cue: the kind glyph and the role word
@@ -154,6 +164,22 @@ export function ConversationAvatar({
 }) {
   const glyph = TYPE_GLYPH[c.type]
   const photo = conversationPhoto(c, selfId)
+  const pair = observedPair(c, selfId)
+  if (pair) {
+    return (
+      <span className={`typed-avatar cw-who cw-who--${conversationTone(c, selfId)}`}>
+        <span className={`pair-avatar${size && size !== 'md' ? ` pair-avatar--${size}` : ''}`}>
+          <Avatar name={pair[0].displayName} seed={pair[0].actorId} size="sm" src={pair[0].avatarUrl} />
+          <Avatar name={pair[1].displayName} seed={pair[1].actorId} size="sm" src={pair[1].avatarUrl} />
+        </span>
+        {glyph && (
+          <span className="typed-avatar__glyph" aria-hidden="true">
+            <Icon name={glyph} size={13} />
+          </span>
+        )}
+      </span>
+    )
+  }
   return (
     <span className={`typed-avatar cw-who cw-who--${conversationTone(c, selfId)}`}>
       {photo || hasOwnName(c, selfId) ? <Avatar name={name} seed={c.id} size={size} src={photo} /> : <BlankMonogram size={size} />}

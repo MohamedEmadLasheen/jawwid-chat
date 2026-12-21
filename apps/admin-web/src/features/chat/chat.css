@@ -54,6 +54,18 @@
 }
 .cw .typed-avatar:has(.avatar--photo) .typed-avatar__glyph svg { inline-size: 11px; block-size: 11px; }
 
+/* A private chat between two other people (seen by an overseer): both pictures, overlapping, each with a ring in the surface colour so the circles stay apart on light and dark. */
+.cw .pair-avatar { position: relative; display: inline-block; flex: none; inline-size: 44px; block-size: 44px; }
+.cw .pair-avatar .avatar { position: absolute; inline-size: 26px; block-size: 26px; font-size: 11px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.cw .pair-avatar .avatar:first-child { inset-block-start: 0; inset-inline-start: 0; z-index: 1; }
+.cw .pair-avatar .avatar:last-child { inset-block-end: 0; inset-inline-end: 0; }
+.cw .pair-avatar--sm { inline-size: 36px; block-size: 36px; }
+.cw .pair-avatar--sm .avatar { inline-size: 21px; block-size: 21px; font-size: 9px; }
+.cw .pair-avatar--lg { inline-size: 62px; block-size: 62px; }
+.cw .pair-avatar--lg .avatar { inline-size: 36px; block-size: 36px; font-size: 14px; }
+.cw .typed-avatar:has(.pair-avatar) .typed-avatar__glyph { inset-block-end: -8px; inset-inline-end: -9px; inline-size: 17px; block-size: 17px; border-radius: 5px; }
+.cw .typed-avatar:has(.pair-avatar) .typed-avatar__glyph svg { inline-size: 11px; block-size: 11px; }
+
 /* =================================================================== layout */
 
 .cw.workspace { --panel-w: 312px; background: var(--chat-bg); }

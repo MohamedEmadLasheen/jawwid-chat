@@ -137,7 +137,7 @@ export function AccountsPage({ eyebrow }: { eyebrow?: string }) {
                   <tr key={a.accountId} className="dir-row">
                     <td className="dir-cell-who">
                       <span className="dir-who">
-                        <Avatar name={a.name} seed={a.accountId} />
+                        <Avatar name={a.name} seed={a.accountId} kind="account" id={a.accountId} />
                         <span className="dir-who__text">
                           {/* Where the account stands is said beside the name, and only when it is not the usual. */}
                           <span className="acct-name-line">

@@ -105,7 +105,7 @@ export function ScheduleCallDialog({
         <div className="field">
           <span className="field__label">{copy.conversation}</span>
           <div className="cp-picked">
-            <Avatar name={chatName} seed={conversation.id} size="sm" />
+            <Avatar name={chatName} seed={conversation.id} size="sm" kind="conversation" id={conversation.id} />
             <span className="cp-row__name">{chatName}</span>
             {onChangeConversation && (
               <button type="button" className="btn btn--sm btn--ghost cp-picked__change" onClick={onChangeConversation}>

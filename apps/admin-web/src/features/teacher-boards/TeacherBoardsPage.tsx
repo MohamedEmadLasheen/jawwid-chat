@@ -104,7 +104,7 @@ export function TeacherBoardsPage({ basePath }: { basePath: string }) {
                 {byNeed.map((t) => (
                   <li key={t.id} className="rowx">
                     <div className="rw-who">
-                      <Avatar name={t.name} seed={t.id} />
+                      <Avatar name={t.name} seed={t.id} kind="teacher" id={t.id} />
                       <span className="rw-who__text">
                         <span className="rw-name">
                           <bdi>{t.name}</bdi>

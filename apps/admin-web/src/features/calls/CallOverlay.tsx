@@ -213,7 +213,7 @@ export function CallOverlay() {
 
       <div className="call-window__identity">
         <span className="call-window__avatar">
-          <Avatar name={state.peerLabel || '?'} seed={state.conversationId ?? undefined} size="lg" />
+          <Avatar name={state.peerLabel || '?'} seed={state.conversationId ?? undefined} size="lg" kind="conversation" id={state.conversationId} />
         </span>
         <p className="call-window__name">{state.peerLabel}</p>
         {state.isGroup && !incoming && <p className="call-window__sub">{copy.groupCall}</p>}

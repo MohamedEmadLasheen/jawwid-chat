@@ -477,7 +477,7 @@ function FamilyAtAGlance({ family }: { family: NonNullable<StudentProfile['famil
       <ul className="rec-list">
         {family.parents.map((p) => (
           <li key={p.id} className="rec-kid rec-kid--compact">
-            <Avatar name={p.name} seed={p.id} size="sm" />
+            <Avatar name={p.name} seed={p.id} size="sm" kind="contact" id={p.id} />
             <Link className="rec-kid__name" to={parentPath(p.id)}>
               <bdi>{p.name}</bdi>
             </Link>
@@ -506,7 +506,7 @@ function ParentsSheet({ family }: { family: NonNullable<StudentProfile['family']
                 if (!(e.target as HTMLElement).closest('a, button')) navigate(parentPath(p.id))
               }}
             >
-              <Avatar name={p.name} seed={p.id} />
+              <Avatar name={p.name} seed={p.id} kind="contact" id={p.id} />
               <Link className="rec-kid__name" to={parentPath(p.id)}>
                 <bdi>{p.name}</bdi>
               </Link>

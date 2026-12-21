@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-779 routes.
+780 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -96,6 +96,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/auth/signup/legal` | public | `legal/legal.controller.ts#SignupLegalController.current` |
 | POST | `/api/v1/auth/signup/request` | public | `platform/auth/parent-signup.controller.ts#ParentSignupController.request` |
 | POST | `/api/v1/auth/signup/verify` | public | `platform/auth/parent-signup.controller.ts#ParentSignupController.verify` |
+| POST | `/api/v1/avatars/resolve` | self-service | `communication/api/avatar-directory.controller.ts#AvatarDirectoryController.resolve` |
 | GET | `/api/v1/billing/settings` | billing.view | `billing/payments.controller.ts#PaymentsController.settings` |
 | POST | `/api/v1/billing/settings` | billing.verify | `billing/payments.controller.ts#PaymentsController.setSettings` |
 | GET | `/api/v1/calendar` | self-service | `calendar/calendar.controller.ts#CalendarController.window` |

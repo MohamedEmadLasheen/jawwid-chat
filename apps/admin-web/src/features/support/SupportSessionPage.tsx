@@ -141,7 +141,7 @@ export function SupportSessionPage() {
           </span>
         </div>
         <PageHeader
-          lead={<Avatar name={session.target.name} seed={session.target.accountId} size="lg" />}
+          lead={<Avatar name={session.target.name} seed={session.target.accountId} size="lg" kind="account" id={session.target.accountId} />}
           title={session.target.name}
           tabs={
             family && (

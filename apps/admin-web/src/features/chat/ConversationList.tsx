@@ -351,7 +351,7 @@ export function ConversationList({
                       }}
                     >
                       <span className={`cw-who cw-who--${toneOfKind(p.kind)}`}>
-                        <Avatar name={p.displayName} seed={p.id} size="sm" />
+                        <Avatar name={p.displayName} seed={p.id} size="sm" kind={p.kind} id={p.id} />
                       </span>
                       <span className="cw-hit-row__main">
                         <span className="cw-hit-row__top">

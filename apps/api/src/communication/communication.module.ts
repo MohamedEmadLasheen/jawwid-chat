@@ -9,6 +9,7 @@ import { ChatThemeController } from './api/chat-theme.controller';
 import { ChatThemeService } from './themes/chat-theme.service';
 import { ConversationExportService } from './export/conversation-export.service';
 import { ProfilePhotoController } from './api/profile-photo.controller';
+import { AvatarDirectoryController } from './api/avatar-directory.controller';
 import { TimeZoneController } from './api/time-zone.controller';
 import { AvatarService } from './profile/avatar.service';
 import { AvatarSyncService } from '../avatars/avatar-sync.service';
@@ -99,6 +100,7 @@ import { SeatController } from './seats/seat.controller';
     StorageController,
     MediaController,
     ProfilePhotoController,
+    AvatarDirectoryController,
     TimeZoneController,
     StarredController,
     StaffToolsController,

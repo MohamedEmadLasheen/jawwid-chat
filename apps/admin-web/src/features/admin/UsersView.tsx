@@ -195,7 +195,7 @@ export function UsersView({ title, tabs }: { title: string; tabs?: ReactNode }) 
                   {visible.map((u) => (
                     <tr key={userKey(u)} onClick={() => setOpenKey(userKey(u))} aria-selected={openKey === userKey(u)}>
                       <td className="rw-who">
-                        <Avatar name={u.displayName} seed={u.id} />
+                        <Avatar name={u.displayName} seed={u.id} kind={u.principalKind} id={u.id} />
                         <span className="rw-who__text">
                           {/* The keyboard path to the row's details. */}
                           <span className="adm-user__name">
@@ -266,7 +266,7 @@ function UserSheet({ user: u, onClose }: { user: AdminUser; onClose: () => void 
   return (
     <Dialog variant="sheet" title={u.displayName} onClose={onClose}>
       <div className="sheet-hero">
-        <Avatar name={u.displayName} seed={u.id} size="lg" />
+        <Avatar name={u.displayName} seed={u.id} size="lg" kind={u.principalKind} id={u.id} />
         <div>
           <div className="sheet-hero__kind">{label(PRINCIPAL_KIND, u.principalKind)}</div>
           <ActiveBadge active={u.isActive} />

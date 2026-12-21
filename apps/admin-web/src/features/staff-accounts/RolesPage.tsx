@@ -292,7 +292,7 @@ function RolePane({
           <ul className="md-checks md-people">
             {holders.map((a) => (
               <li key={a.staffId} className="md-check">
-                <Avatar name={a.name} seed={a.staffId} size="sm" />
+                <Avatar name={a.name} seed={a.staffId} size="sm" kind="staff" id={a.staffId} />
                 <span className="md-check__text">
                   <Link to={`/accounts/staff?account=${encodeURIComponent(a.staffId)}`} className="md-person">
                     <bdi>{a.name}</bdi>

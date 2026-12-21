@@ -11,3 +11,6 @@ Regenerate: `cd apps/api && npx tsx <script that calls renderAvatarPng(spec, 'la
 
 ## In-app check (390x844, light and dark)
 Screenshots of Admin Web at phone width are in `in-app/` (chat list, headers for a single-child group, 2- and 3-child family groups and a logo room, parent profile, teacher file). The iOS Simulator run was not completed (see PR notes).
+
+## Pictures on every screen (admin web)
+Lists now draw the generated picture, not a letter tile, through one batched lookup (`POST /avatars/resolve`, staff only, own organization, generated pictures only). Screens changed: Accounts (login and permissions), Staff accounts and Roles, Directory/Users, Organization (department members), Teacher files, Teacher stats and boards, Teacher attendance, Calls (favourites, member picker, schedule, overlay), Chat (people search, member picker, summoned members), Dashboard, Instalments (payer), Student profile (parents), Support session header, top-bar account. Children and families have no generated picture and keep letters. Screenshots: `in-app/web-*-list-*`.
