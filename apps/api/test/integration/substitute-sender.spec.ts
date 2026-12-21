@@ -51,7 +51,7 @@ import { decodeEnvelope } from '../../src/infra/realtime/realtime-channel';
 import { TypingController } from '@communication/api/typing.controller';
 import { ActionScope, RATE_LIMITED_ACTION } from '@platform/auth/action-throttle.guard';
 import { CommErrorCode } from '@platform/errors';
-import { legacyTeacherParentDirect, PinnedCoverage, supervise, truncate, withAssignmentGate } from './harness';
+import { activateBackup, legacyTeacherParentDirect, PinnedCoverage, supervise, truncate, withAssignmentGate } from './harness';
 
 process.env.JWT_ACCESS_SECRET ??= 'integration-access-secret-32-chars-min!';
 process.env.JWT_REFRESH_SECRET ??= 'integration-refresh-secret-32-chars-min!';
@@ -806,6 +806,70 @@ describe('shift handover: the primary and the substitute share one read state fo
     expect(await unread(groupId, ids.staff)).toBe(0);
     await send(ids.parent, 'after the handover');
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId)).catch(() => undefined);
+    expect(await unread(groupId, ids.staff)).toBe(1);
+  });
+});
+
+describe('standing backup (no handover): the same shared read state with the main supervisor', () => {
+  const unread = async (chat: string, who: string) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
+  const lastSeq = async (chat: string) => String((await prisma.message.findFirstOrThrow({ where: { conversationId: chat }, orderBy: { seq: 'desc' } })).seq);
+  let backup: string;
+  let link: string;
+
+  beforeEach(async () => {
+    backup = randomUUID();
+    await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role) values ('${backup}'::uuid, '${ORG}'::uuid, 'Standing Backup', 'admin')`);
+    await supervise(prisma, backup, []); // same department as the primary
+    link = await activateBackup(prisma, ids.staff, backup);
+    // The link is older than the messages of each test (the app and database clocks differ by milliseconds).
+    await prisma.$executeRawUnsafe(`update chat.supervisor_backup set created_at = now() - interval '1 minute' where id = '${link}'::uuid`);
+    // Start each test with the chat fully read by the pair (it carries what earlier tests left in it).
+    await messages.markReadUpTo(groupId, backup, await lastSeq(groupId));
+  });
+  afterEach(async () => {
+    await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid and ended_at is null`);
+  });
+
+  it('counts for the backup like the primary does, and a read by either clears it for both', async () => {
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId, backup)).toBe(1);
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    await messages.markReadUpTo(groupId, backup, await lastSeq(groupId));
+    expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    await send(ids.parent, 'a new message');
+    expect(await unread(groupId, backup)).toBe(1);
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    expect(await unread(groupId, backup)).toBe(0);
+  });
+
+  it('a reply by either clears it for both', async () => {
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId, backup)).toBe(1);
+    await send(ids.staff, 'the primary answers');
+    expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    await send(ids.parent, 'a follow-up');
+    expect(await unread(groupId, ids.staff)).toBe(1);
+    await send(ids.parent, 'a follow-up');
+    await send(backup, 'the backup answers');
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    expect(await unread(groupId, backup)).toBe(0);
+  });
+
+  it('a backup, a handover substitute and the primary all share it; a retired link stops sharing', async () => {
+    await startSub();
+    await send(ids.parent, 'a question');
+    expect(await unread(groupId, backup)).toBe(1);
+    expect(await unread(groupId, ids.sub)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(0);
+    await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid`);
+    await send(ids.parent, 'after the link ended');
+    await messages.markReadUpTo(groupId, backup, await lastSeq(groupId)).catch(() => undefined);
     expect(await unread(groupId, ids.staff)).toBe(1);
   });
 });

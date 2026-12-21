@@ -1,17 +1,19 @@
 /**
- * Shared read state under a shift handover (owner, 2026-12-21).
+ * Shared read state for a supervisor's chats (owner, 2026-12-21).
  *
- * A primary supervisor and the substitute who holds her chats are, for those chats, one reader: if either reads a
- * chat or replies in it, it is no longer unread for the other. They used to be two readers with separate positions
- * (the primary a member counted from receipts, the substitute counted from her own cursor), so a chat the primary had
- * answered stayed unread for the backup and the other way round, until each opened it.
+ * A primary supervisor and the people who hold her chats for her -- a substitute under a live shift handover, and her
+ * standing backup supervisors (chat.supervisor_backup, no handover needed) -- are, for those chats, one reader: if any of
+ * them reads a chat or replies in it, it is no longer unread for the others. They used to be separate readers with
+ * separate positions (the primary a member counted from receipts, the others counted from their own cursor), so a chat
+ * one had answered stayed unread for the rest until each opened it.
  *
- * Written at the moment of the read or the reply, in the same transaction, onto each side's own read position:
- * the counts stay what they were (receipts for a member, a cursor for a substitute) and need no change, and nothing
- * stale is left behind when the handover ends. A message that arrives afterwards is above both positions: unread for
- * both, as normal. The operations manager and the super admin are not part of the pair and keep their own position.
+ * Written at the moment of the read or the reply, in the same transaction, onto each side's own read position: the counts
+ * stay what they were (receipts for a member, a cursor for the others) and nothing stale is left when a handover ends. A
+ * message that arrives afterwards is above every position: unread for all, as normal. The operations manager and the super
+ * admin are not part of the group and keep their own position.
  */
 import { Prisma } from '@prisma/client';
+import { responsibleSupervisors } from '../conversations/responsible-supervisor';
 
 interface Tx {
   $queryRaw<T = unknown>(query: TemplateStringsArray | Prisma.Sql, ...values: unknown[]): Promise<T>;
@@ -19,31 +21,27 @@ interface Tx {
 }
 
 /**
- * The other people who share `actorId`'s read state in this chat: the primary and every substitute holding it under a
- * LIVE handover, minus the actor. Empty for anyone else, and for any chat not under a live handover.
+ * The other people who share `actorId`'s read state in this chat: the chat's responsible supervisor, every substitute
+ * holding it under a LIVE handover and every standing backup of that supervisor -- when `actorId` is one of them -- minus
+ * the actor. Empty for anyone else (managers, the super admin, staff with no part in it).
  */
-export async function handoverReadPartners(db: Pick<Tx, '$queryRaw'>, conversationId: string, actorId: string): Promise<string[]> {
+export async function sharedReadPartners(db: Pick<Tx, '$queryRaw'>, conversationId: string, actorId: string): Promise<string[]> {
+  const primary = (await responsibleSupervisors(db, [conversationId])).get(conversationId);
+  if (!primary) return [];
   const rows = await db.$queryRaw<Array<{ id: string }>>`
-    WITH primary_of AS (
-      SELECT p.id FROM (
-        SELECT h.primary_staff_id AS id
-          FROM chat.shift_handover h
-         WHERE h.primary_staff_id = ${actorId}::uuid AND h.ended_at IS NULL
-           AND EXISTS (SELECT 1 FROM chat.shift_handover x
-                        WHERE x.primary_staff_id = h.primary_staff_id AND x.ended_at IS NULL
-                          AND chat.handover_primary(x.substitute_staff_id, ${conversationId}::uuid, now()) = h.primary_staff_id)
-        UNION
-        SELECT chat.handover_primary(${actorId}::uuid, ${conversationId}::uuid, now()) AS id
-      ) p WHERE p.id IS NOT NULL
-    )
-    SELECT id::text AS id FROM primary_of
+    SELECT ${primary}::uuid::text AS id
     UNION
     SELECT h.substitute_staff_id::text
       FROM chat.shift_handover h
-      JOIN primary_of po ON po.id = h.primary_staff_id
-     WHERE h.ended_at IS NULL
-       AND chat.handover_primary(h.substitute_staff_id, ${conversationId}::uuid, now()) = h.primary_staff_id`;
-  return rows.map((r) => r.id).filter((id) => id !== actorId);
+     WHERE h.primary_staff_id = ${primary}::uuid AND h.ended_at IS NULL
+       AND chat.handover_primary(h.substitute_staff_id, ${conversationId}::uuid, now()) = ${primary}::uuid
+    UNION
+    SELECT b.backup_id::text
+      FROM chat.supervisor_backup b
+     WHERE b.primary_id = ${primary}::uuid AND b.ended_at IS NULL
+       AND chat.backup_is_active(b.primary_id, b.backup_id, now())`;
+  const group = rows.map((r) => r.id);
+  return group.includes(actorId) ? group.filter((id) => id !== actorId) : [];
 }
 
 /**
