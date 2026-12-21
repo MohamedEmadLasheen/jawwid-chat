@@ -19,6 +19,7 @@ import {
   type CalendarFilters,
 } from './calendar-filters';
 import { PALETTE_KEYS } from './palette';
+import { teacherIsErased } from './erased-teacher';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
 type Query = Record<string, string | string[] | undefined>;
@@ -269,7 +270,7 @@ export class CalendarService {
           LEFT JOIN chat.teacher_work_pattern p
             ON p.teacher_id = t.id AND p.valid_from <= (now() AT TIME ZONE ${zone})::date
            AND (p.valid_to IS NULL OR (now() AT TIME ZONE ${zone})::date < p.valid_to)
-         WHERE t.organization_id = ${org}::uuid
+         WHERE t.organization_id = ${org}::uuid AND NOT ${teacherIsErased(Prisma.sql`t.id`)}
          ORDER BY t.name`,
       this.supervisors(org),
       this.prisma.$queryRaw<Array<{ id: string; name: string; teacher_id: string | null; family_name: string | null }>>`
@@ -493,7 +494,7 @@ export class CalendarService {
         FROM cap c
         JOIN occ_n o ON o.day = c.day
         JOIN chat.teacher te ON te.id = c.teacher_id
-       WHERE te.is_active
+       WHERE te.is_active AND NOT ${teacherIsErased(Prisma.sql`te.id`)}
        ORDER BY te.name, o.day`;
 
     const occurrences: Record<string, string[]> = {};
@@ -782,7 +783,8 @@ export class CalendarService {
                chat.mr_minutes(c.in_shift_paused) AS in_shift_paused_m, chat.mr_minutes(c.in_shift_leave) AS in_shift_leave_m,
                chat.mr_minutes(c.empty) AS empty_m, chat.mr_minutes(c.free) AS free_m, chat.mr_minutes(c.outside) AS outside_m
           FROM chat.calendar_capacity(${org}::uuid, ${f.teacherIds}::uuid[], ${f.from}::date, ${f.to}::date, ${zone}) c
-         WHERE ${f.weekdays}::int[] IS NULL OR extract(isodow FROM c.day)::int = ANY (${f.weekdays}::int[])
+         WHERE (${f.weekdays}::int[] IS NULL OR extract(isodow FROM c.day)::int = ANY (${f.weekdays}::int[]))
+           AND NOT ${teacherIsErased(Prisma.sql`c.teacher_id`)}
       ),
       cap_t AS (
         SELECT c.teacher_id,

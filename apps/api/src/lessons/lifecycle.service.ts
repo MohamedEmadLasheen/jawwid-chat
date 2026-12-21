@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { Learner, LearnerSuspension } from '@prisma/client';
+import { Learner, LearnerSuspension, Prisma } from '@prisma/client';
+import { teacherIsErased } from '../calendar/erased-teacher';
 import { PrismaService } from '../platform/prisma.service';
 import { AppConfigService } from '../platform/app-config.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -133,7 +134,7 @@ export class LifecycleService {
       SELECT t.id::text, t.name, (t.is_active AND t.left_at IS NULL) AS active, a.kind, a.until
         FROM chat.teacher t
         LEFT JOIN LATERAL chat.teacher_away(t.id, chat.academy_today()) a ON true
-       WHERE t.organization_id = ${actor.organizationId}::uuid
+       WHERE t.organization_id = ${actor.organizationId}::uuid AND NOT ${teacherIsErased(Prisma.sql`t.id`)}
        ORDER BY t.name`;
     const shown = rows.filter((r) => scopeCovers(scope, r.id));
     const leave = await this.leaveDatesOf(shown.map((r) => r.id));
