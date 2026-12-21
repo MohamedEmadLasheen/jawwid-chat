@@ -1,6 +1,7 @@
 import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from '../conversations/responsible-supervisor';
+import { sharedReadPartners, readStaffUpTo } from './handover-read-sync';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -565,6 +566,10 @@ export class MessageService {
             skipDuplicates: true,
           });
         }
+        // Shift handover: a reply from the primary or the substitute is a read for both of them.
+        if (!held && actor.kind === ActorKind.STAFF) {
+          await this.shareHandoverRead(tx, conv.id, actor.actorId, seq, true);
+        }
         // PD-36: counted and written under the conversation lock held above,
         // so the rate limits are exact on every replica.
         if (this.mentions && !held) {
@@ -911,6 +916,20 @@ export class MessageService {
     await this.advanceCursor('read', conversationId, actorId, seq);
   }
 
+  /**
+   * Shift handover (owner, 2026-12-21): the primary supervisor and the substitute holding her chat share one read
+   * position. Moves the other side (and, for a reply, the sender too) to "read up to seq", in the caller's transaction,
+   * and tells the devices that moved. No-op for anyone who is not part of a live handover of this chat.
+   */
+  private async shareHandoverRead(tx: Prisma.TransactionClient, conversationId: string, actorId: string, seq: bigint, includeSelf: boolean): Promise<void> {
+    const partners = await sharedReadPartners(tx, conversationId, actorId);
+    if (partners.length === 0) return;
+    const moved = await readStaffUpTo(tx, conversationId, includeSelf ? [actorId, ...partners] : partners, seq);
+    for (const id of moved) {
+      await this.outbox.enqueue(tx, CommEvent.CONVERSATION_READ, { conversationId, actorId: id, lastReadSeq: seq.toString() });
+    }
+  }
+
   /** PD-37: this person's devices have the conversation up to `seq` (grey ✓✓ for its authors). */
   async markDeliveredUpTo(conversationId: string, actorId: string, seq: string): Promise<void> {
     await this.advanceCursor('delivered', conversationId, actorId, seq);
@@ -1036,6 +1055,11 @@ export class MessageService {
           actorId: actor.actorId,
           lastReadSeq: (target > from ? target : from).toString(),
         });
+      }
+
+      // Shift handover: the primary and the substitute holding her chat are one reader. Their positions follow this read.
+      if (kind === 'read' && actor.kind === ActorKind.STAFF) {
+        await this.shareHandoverRead(tx, conv.id, actor.actorId, target, false);
       }
 
       // A standing reader's first rows can cover messages BEHIND an older cursor: announce that window.
@@ -1203,8 +1227,8 @@ export class MessageService {
   }
 
   /**
-   * Unread for chats UNDER A LIVE HANDOVER that this staff viewer reads without being a member: the substitute who holds
-   * them, and the operations manager (and the super admin) who oversee them. None of them has receipt rows (and none gets
+   * Unread for chats UNDER A LIVE HANDOVER or held by a STANDING BACKUP that this staff viewer reads without being a member: the
+   * substitute or backup who holds them, and the operations manager (and the super admin) who oversee them. None of them has receipt rows (and none gets
    * any: receipts feed authors' ticks), so the count comes from their own read position instead: messages other people
    * wrote after the handover began and after what the viewer has read (conversation_participant_state.last_read_seq, which
    * reading already advances for any reader). History before the handover is never unread. Only conversation messages count:
@@ -1228,21 +1252,36 @@ export class MessageService {
       WITH pairs AS (
         SELECT * FROM unnest(${convIds}::uuid[], ${primaryIds}::uuid[]) AS p(conversation_id, primary_id)
       ), since AS (
-        SELECT p.conversation_id, min(h.created_at) AS since
-          FROM pairs p
-          JOIN chat.shift_handover h ON h.primary_staff_id = p.primary_id AND h.ended_at IS NULL
-         WHERE (h.substitute_staff_id = ${actorId}::uuid
-                AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id)
-            OR ${oversight}
-         GROUP BY p.conversation_id
+        -- shares: this viewer holds the chat (handover substitute or standing backup) and so shares the primary's read state;
+        -- the oversight roles only look in and keep their own position.
+        SELECT x.conversation_id, min(x.since) AS since, bool_or(x.shares) AS shares
+          FROM (
+            SELECT p.conversation_id, h.created_at AS since,
+                   (h.substitute_staff_id = ${actorId}::uuid
+                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS shares
+              FROM pairs p
+              JOIN chat.shift_handover h ON h.primary_staff_id = p.primary_id AND h.ended_at IS NULL
+             WHERE (h.substitute_staff_id = ${actorId}::uuid
+                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id)
+                OR ${oversight}
+            UNION ALL
+            SELECT p.conversation_id, b.created_at AS since, true AS shares
+              FROM pairs p
+              JOIN chat.supervisor_backup b ON b.primary_id = p.primary_id AND b.backup_id = ${actorId}::uuid AND b.ended_at IS NULL
+             WHERE chat.backup_is_active(p.primary_id, ${actorId}::uuid, now())
+          ) x
+         GROUP BY x.conversation_id
       )
       SELECT s.conversation_id::text AS conversation_id, count(m.id)::int AS n
         FROM since s
+        JOIN pairs pp ON pp.conversation_id = s.conversation_id
         LEFT JOIN chat.conversation_participant_state ps ON ps.conversation_id = s.conversation_id AND ps.actor_id = ${actorId}::uuid
+        LEFT JOIN chat.conversation_participant_state pps ON pps.conversation_id = s.conversation_id AND pps.actor_id = pp.primary_id
         LEFT JOIN chat.message m ON m.conversation_id = s.conversation_id
                                 AND m.created_at > s.since
-                                AND m.seq > coalesce(ps.last_read_seq, 0)
+                                AND m.seq > greatest(coalesce(ps.last_read_seq, 0), CASE WHEN s.shares THEN coalesce(pps.last_read_seq, 0) ELSE 0 END)
                                 AND m.author_id IS DISTINCT FROM ${actorId}::uuid
+                                AND NOT (s.shares AND m.author_id IS NOT DISTINCT FROM pp.primary_id)
                                 AND m.deleted_for_all = false
                                 AND m.visibility = 'customer'
                                 AND m.type <> 'system'
