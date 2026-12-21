@@ -1399,6 +1399,90 @@ abstract class L10n {
   /// **'Hide archived'**
   String get archivedHide;
 
+  /// No description provided for @chatArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get chatArchiveTitle;
+
+  /// No description provided for @chatArchiveOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get chatArchiveOpen;
+
+  /// No description provided for @chatArchiveDeadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody left to answer'**
+  String get chatArchiveDeadTitle;
+
+  /// No description provided for @chatArchiveDeadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A member left, or an account was removed or deactivated.'**
+  String get chatArchiveDeadBody;
+
+  /// No description provided for @chatArchiveIdleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet for 30 days'**
+  String get chatArchiveIdleTitle;
+
+  /// No description provided for @chatArchiveIdleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Both people are still here but nobody wrote for 30 days. A new message brings the chat back to the main list.'**
+  String get chatArchiveIdleBody;
+
+  /// No description provided for @chatArchiveEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive is empty'**
+  String get chatArchiveEmptyTitle;
+
+  /// No description provided for @chatArchiveEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats nobody can answer, and chats quiet for 30 days, will appear here.'**
+  String get chatArchiveEmptyBody;
+
+  /// No description provided for @chatArchiveErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the archive'**
+  String get chatArchiveErrorTitle;
+
+  /// No description provided for @chatArchiveDeletePermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get chatArchiveDeletePermanently;
+
+  /// No description provided for @chatArchiveDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this chat permanently?'**
+  String get chatArchiveDeleteTitle;
+
+  /// The chat's name.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" will be deleted for good. This cannot be undone, and it removes all its messages and media.'**
+  String chatArchiveDeleteBody(String title);
+
+  /// No description provided for @chatArchiveDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat was deleted permanently.'**
+  String get chatArchiveDeleted;
+
+  /// No description provided for @chatArchiveDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the chat. Try again.'**
+  String get chatArchiveDeleteFailed;
+
   /// No description provided for @callHistoryEmptyBody.
   ///
   /// In en, this message translates to:

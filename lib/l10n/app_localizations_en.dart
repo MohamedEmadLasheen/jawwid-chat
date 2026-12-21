@@ -777,6 +777,53 @@ class L10nEn extends L10n {
   String get archivedHide => 'Hide archived';
 
   @override
+  String get chatArchiveTitle => 'Archive';
+
+  @override
+  String get chatArchiveOpen => 'Archive';
+
+  @override
+  String get chatArchiveDeadTitle => 'Nobody left to answer';
+
+  @override
+  String get chatArchiveDeadBody =>
+      'A member left, or an account was removed or deactivated.';
+
+  @override
+  String get chatArchiveIdleTitle => 'Quiet for 30 days';
+
+  @override
+  String get chatArchiveIdleBody =>
+      'Both people are still here but nobody wrote for 30 days. A new message brings the chat back to the main list.';
+
+  @override
+  String get chatArchiveEmptyTitle => 'The archive is empty';
+
+  @override
+  String get chatArchiveEmptyBody =>
+      'Chats nobody can answer, and chats quiet for 30 days, will appear here.';
+
+  @override
+  String get chatArchiveErrorTitle => 'Could not load the archive';
+
+  @override
+  String get chatArchiveDeletePermanently => 'Delete permanently';
+
+  @override
+  String get chatArchiveDeleteTitle => 'Delete this chat permanently?';
+
+  @override
+  String chatArchiveDeleteBody(String title) {
+    return '\"$title\" will be deleted for good. This cannot be undone, and it removes all its messages and media.';
+  }
+
+  @override
+  String get chatArchiveDeleted => 'The chat was deleted permanently.';
+
+  @override
+  String get chatArchiveDeleteFailed => 'Could not delete the chat. Try again.';
+
+  @override
   String get callHistoryEmptyBody => 'Calls you take part in will appear here.';
 
   @override

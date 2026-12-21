@@ -58,7 +58,7 @@ enum AppErrorKind {
 /// [debugDetail] is intentionally kept out of anything user-visible and out of logs that
 /// could contain tokens or message bodies (§56).
 class AppError implements Exception {
-  const AppError(this.kind, {this.code, this.debugDetail, this.retryAfter, this.detail});
+  const AppError(this.kind, {this.code, this.debugDetail, this.retryAfter, this.detail, this.serverMessage});
 
   final AppErrorKind kind;
 
@@ -77,6 +77,10 @@ class AppError implements Exception {
   /// The server's structured `error.detail`, when it sends one -- facts a client
   /// acts on (CHATSCHED-013: how an ended call ended), never text to show.
   final Map<String, Object?>? detail;
+
+  /// The server's own `error.message`, for the few refusals whose text IS the answer (the archive's permanent delete
+  /// names the record that blocks it). Shown only where a screen says so; never for a generic failure.
+  final String? serverMessage;
 
   /// Whether retrying the very same request could plausibly succeed.
   ///

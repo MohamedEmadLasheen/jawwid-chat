@@ -231,6 +231,13 @@ List<Override> _httpOverrides() {
         viewerActorId: session.actorId,
       ),
     ),
+    conversationArchiveRepositoryProvider.overrideWithValue(
+      HttpConversationArchiveRepository(
+        client: client,
+        viewerRole: session.role,
+        viewerActorId: session.actorId,
+      ),
+    ),
     messageRepositoryProvider.overrideWithValue(
       HttpMessageRepository(client: client, viewerActorId: session.actorId),
     ),

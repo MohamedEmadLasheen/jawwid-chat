@@ -1,3 +1,4 @@
+import '../../../shared/models/archived_conversation.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/models/user_role.dart';
 import '../../errors/app_error.dart';
@@ -187,6 +188,45 @@ class HttpConversationRepository implements ConversationRepository {
     await _client.post<Map<String, Object?>>(
       '/conversations/$conversationId/preferences',
       data: body,
+    );
+  }
+}
+
+/// `ConversationArchiveRepository` over `GET /conversations/archive` and `POST /conversations/:id/delete-permanently`
+/// (`apps/api/src/communication/api/conversation.controller.ts`). Staff only: the server refuses everyone else.
+class HttpConversationArchiveRepository implements ConversationArchiveRepository {
+  HttpConversationArchiveRepository({
+    required ApiClient client,
+    required UserRole Function() viewerRole,
+    String Function()? viewerActorId,
+  })  : _client = client,
+        _viewerRole = viewerRole,
+        _viewerActorId = viewerActorId ?? (() => '');
+
+  final ApiClient _client;
+  final UserRole Function() _viewerRole;
+  final String Function() _viewerActorId;
+
+  @override
+  Future<List<ArchivedConversation>> list() async {
+    final response = await _client.get<Map<String, Object?>>('/conversations/archive');
+    final rows = (response.data?['conversations'] as List?) ?? const [];
+    return [
+      for (final row in rows)
+        if (row is Map<String, Object?>)
+          WireMappers.archivedConversation(
+            row,
+            viewerRole: _viewerRole(),
+            viewerActorId: _viewerActorId(),
+          ),
+    ];
+  }
+
+  @override
+  Future<void> deletePermanently(String conversationId) async {
+    await _client.post<Map<String, Object?>>(
+      '/conversations/$conversationId/delete-permanently',
+      data: const {'confirm': true},
     );
   }
 }

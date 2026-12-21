@@ -1,3 +1,4 @@
+import '../../../shared/models/archived_conversation.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/models/message.dart';
@@ -365,6 +366,19 @@ abstract final class WireMappers {
       lessonLink: lessonLink(json['lessonLink']),
     );
   }
+
+  /// One row of `GET /conversations/archive`: the same shape as the list row, plus `archiveKind` and
+  /// `viewerMayDeleteArchived`.
+  static ArchivedConversation archivedConversation(
+    Map<String, Object?> json, {
+    required UserRole viewerRole,
+    String viewerActorId = '',
+  }) =>
+      ArchivedConversation(
+        conversation: conversation(json, viewerRole: viewerRole, viewerActorId: viewerActorId),
+        kind: ArchiveKind.parse(json['archiveKind']),
+        mayDelete: json['viewerMayDeleteArchived'] == true,
+      );
 
   /// PD-63 stage 4: `packageClosure` off `GET /conversations/:id`. Absent, null or not closed reads as open.
   static PackageClosure? packageClosure(Object? raw) {
