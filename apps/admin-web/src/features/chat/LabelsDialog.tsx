@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
+import { useSession } from '@/core/auth/SessionProvider'
 import { ApiError } from '@/core/api/errors'
 import { Dialog } from '@/shared/components/Dialog'
 import { Icon } from '@/shared/components/Icon'
@@ -25,13 +26,27 @@ export function LabelChip({ label }: { label: Pick<ChatLabel, 'name' | 'color'> 
  * PRIVATE to each staff member). Ticking applies at once; labels can be made,
  * renamed and deleted here too.
  */
-export function LabelsDialog({ conversationId, current, onClose }: { conversationId: string; current: ChatLabel[]; onClose: () => void }) {
+export function LabelsDialog({
+  conversationId,
+  current,
+  ownerId,
+  onClose,
+}: {
+  conversationId: string
+  current: ChatLabel[]
+  /** Whose labels these are: a supervisor the viewer covers (shared with her), or omitted for the viewer's own. */
+  ownerId?: string
+  onClose: () => void
+}) {
+  const { staff } = useSession()
+  const owner = ownerId ?? staff?.id
+  const ofOwner = (l: ChatLabel) => !l.ownerId || !owner || l.ownerId === owner
   const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const queryClient = useQueryClient()
   const nameId = useId()
   const labels = useQuery({ queryKey: chatKeys.labels, queryFn: chatApi.labels })
-  const [applied, setApplied] = useState<string[]>(current.map((l) => l.id))
+  const [applied, setApplied] = useState<string[]>(current.filter(ofOwner).map((l) => l.id))
   const [name, setName] = useState('')
   const [color, setColor] = useState<string>('1')
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -41,9 +56,9 @@ export function LabelsDialog({ conversationId, current, onClose }: { conversatio
     void queryClient.invalidateQueries({ queryKey: chatKeys.list })
     void queryClient.invalidateQueries({ queryKey: chatKeys.conversation(conversationId) })
   }
-  const apply = useMutation({ mutationFn: (ids: string[]) => chatApi.setLabels(conversationId, ids), onSettled: refresh })
+  const apply = useMutation({ mutationFn: (ids: string[]) => chatApi.setLabels(conversationId, ids, ownerId), onSettled: refresh })
   const create = useMutation({
-    mutationFn: () => chatApi.createLabel({ name: name.trim(), color }),
+    mutationFn: () => chatApi.createLabel({ name: name.trim(), color, ...(ownerId ? { ownerId } : {}) }),
     onSuccess: (label) => {
       setName('')
       const next = [...applied, label.id]
@@ -89,9 +104,9 @@ export function LabelsDialog({ conversationId, current, onClose }: { conversatio
         isEmpty={false}
         emptyTitle=""
       >
-        {(labels.data ?? []).length === 0 && <p className="field__hint">{copy.labelsNone}</p>}
+        {(labels.data ?? []).filter(ofOwner).length === 0 && <p className="field__hint">{copy.labelsNone}</p>}
         <ul className="cw-labels">
-          {(labels.data ?? []).map((l) => (
+          {(labels.data ?? []).filter(ofOwner).map((l) => (
             <li key={l.id} className="cw-labels__row">
               {renaming?.id === l.id ? (
                 <form

@@ -484,13 +484,12 @@ describe('the list search finds registered people, not only chats (2026-12-08)',
 
 describe('PD-80: held messages are red in the list (staff only)', () => {
   const SUP = { id: 'sup-d', name: 'Dina Supervisor' }
-  const hand = { id: 'h-d', primaryStaffId: SUP.id, primaryName: SUP.name, substituteStaffId: 'staff_a', substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }
   const chats = (held = 1) => [
     conv('g-held', { title: 'Held group', unreadCount: 0, supervisor: SUP, ...(held ? { shieldHeld: held } : {}), lastMessage: { seq: '3', type: 'text', text: null, systemKind: null, authorKind: 'contact', authorId: 'p1', deleted: false, createdAt: '2026-12-18T10:00:00.000Z', ...(held ? { held: true as const } : {}) } }),
     conv('g-calm', { title: 'Calm group', unreadCount: 0, supervisor: SUP }),
     conv('g-other', { title: 'Other group', unreadCount: 0, supervisor: { id: 'sup-x', name: 'Rehab Supervisor' } }),
   ]
-  const routes = () => ({ '/org/shift-handovers': [hand, { ...hand, id: 'h-x', primaryStaffId: 'sup-x', primaryName: 'Rehab Supervisor' }] })
+  const routes = () => ({ '/me/supervisor-tabs': { tabs: [{ ...SUP, canLabel: false }, { id: 'sup-x', name: 'Rehab Supervisor', canLabel: false }] } })
 
   it('the row is red with the fixed preview, the supervisor chip is red and counts it, and the Held tab counts chats', async () => {
     stubApi(chats(), routes())
@@ -532,9 +531,6 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
     { id: 'sup-a', name: 'Aisha Supervisor' },
     { id: 'sup-b', name: 'Bassma Supervisor' },
   ]
-  const hand = (primary: { id: string; name: string }, sub = 'staff_a') => ({
-    id: `h-${primary.id}`, primaryStaffId: primary.id, primaryName: primary.name, substituteStaffId: sub, substituteName: 'Me', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z',
-  })
   const chats = () => [
     ...SUPS.flatMap((p, i) => [
       conv(`g-${p.id}`, { title: `Group of ${p.name}`, unreadCount: i + 1, supervisor: p }),
@@ -544,7 +540,7 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
     conv('nobody', { title: 'Uncovered supervisor group', supervisor: { id: 'sup-z', name: 'Zainab Supervisor' } }),
     conv('stf', { type: 'direct', title: 'Teacher chat', supervisor: null }),
   ]
-  const routes = () => ({ '/org/shift-handovers': SUPS.map((p) => hand(p)) })
+  const routes = () => ({ '/me/supervisor-tabs': { tabs: SUPS.map((p) => ({ ...p, canLabel: true })) } })
 
   it('a fixed row: All first, then one tab per supervisor she holds in name order, each with a red unread count; none for an uncovered supervisor', async () => {
     stubApi(chats(), routes())
@@ -603,7 +599,7 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
 
   it('the operations manager sees the same tabs with the red counts, and each row carries its unread badge and the supervisor name', async () => {
     const manager = makeStaff({ id: 'mgr-1', role: 'manager' })
-    stubApi(chats(), { '/org/shift-handovers': SUPS.map((p) => hand(p, 'sub-1')) })
+    stubApi(chats(), { '/me/supervisor-tabs': { tabs: SUPS.map((p) => ({ ...p, canLabel: false })) } })
     renderChat('/chat', 'en', manager)
     const row = await screen.findByTestId('sup-tabs')
     const tabs = within(row).getAllByRole('tab')
@@ -616,17 +612,36 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
     expect(within(list).getAllByLabelText('4 unread').length).toBeGreaterThan(0) // the group row's own badge
   })
 
-  it('the primary supervisor never sees the tab row, even though others hold her chats (and the handovers of other supervisors are not hers to see)', async () => {
-    // staff_a is the PRIMARY here: a substitute holds her chats; she holds nobody's.
-    stubApi(chats(), { '/org/shift-handovers': [{ id: 'h-me', primaryStaffId: 'staff_a', primaryName: 'Me', substituteStaffId: 'sub-1', substituteName: 'Maryam', createdByName: 'Mgr', createdAt: '2026-12-08T10:00:00.000Z' }] })
+  it('a primary supervisor sees ONLY her own tab (the server names no other), and she never sees the colleagues\' tabs', async () => {
+    stubApi(chats(), { '/me/supervisor-tabs': { tabs: [{ id: 'staff_a', name: 'Me', canLabel: true }] } })
     renderChat()
-    expect((await screen.findAllByText('Group of Noor Supervisor')).length).toBeGreaterThan(0)
-    expect(screen.queryByTestId('sup-tabs')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    const tabs = within(await screen.findByTestId('sup-tabs')).getAllByRole('tab')
+    expect(tabs.map((t) => t.querySelector('bdi')!.textContent)).toEqual(['All', 'Me'])
   })
 
-  it('a supervisor nobody covers gets no tab, and with no handover at all there is no row', async () => {
-    stubApi(chats(), { '/org/shift-handovers': [] })
+  it('a backup keeps one tab per covered primary, and the chat list is filtered to the tab', async () => {
+    stubApi(chats(), { '/me/supervisor-tabs': { tabs: [{ ...SUPS[2]!, canLabel: true }] } })
+    renderChat()
+    const row = await screen.findByTestId('sup-tabs')
+    fireEvent.click(within(row).getByRole('tab', { name: /Aisha Supervisor/ }))
+    const list = document.getElementById('chat-list')!
+    expect(within(list).getByText('Group of Aisha Supervisor')).toBeInTheDocument()
+    expect(within(list).queryByText('Group of Noor Supervisor')).not.toBeInTheDocument()
+  })
+
+  it('a tab\'s labels are HER labels: under her tab only her labels filter, under All only the viewer\'s own', async () => {
+    const mine = { id: 'l-me', name: 'Mine', color: '1', ownerId: 'staff_a', canEdit: true }
+    const hers = { id: 'l-her', name: 'Hers', color: '2', ownerId: 'sup-a', canEdit: true }
+    stubApi([conv('g-sup-a', { title: 'Group of Aisha', supervisor: SUPS[2]!, labels: [mine, hers] })], { '/me/supervisor-tabs': { tabs: [{ ...SUPS[2]!, canLabel: true }] } })
+    renderChat()
+    const filter = async () => within(await screen.findByRole('group', { name: /label/i })).getAllByRole('button').map((b) => b.textContent)
+    expect(await filter()).toEqual(['Mine'])
+    fireEvent.click(within(await screen.findByTestId('sup-tabs')).getByRole('tab', { name: /Aisha Supervisor/ }))
+    expect(await filter()).toEqual(['Hers'])
+  })
+
+  it('a viewer the server gives no tabs gets no tab row', async () => {
+    stubApi(chats(), { '/me/supervisor-tabs': { tabs: [] } })
     renderChat()
     expect((await screen.findAllByText('Group of Noor Supervisor')).length).toBeGreaterThan(0)
     expect(screen.queryByTestId('sup-tabs')).not.toBeInTheDocument()

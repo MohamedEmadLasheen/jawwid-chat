@@ -1289,3 +1289,13 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
 .cw-row__held-mark { display: inline-flex; color: var(--urgent); flex: none; }
 .cw-sup-tab--held, .cw-sup-tab--held.cw-sup-tab--on { background: var(--urgent-solid); border-color: var(--urgent-solid); color: #fff; }
 .cw-sup-tab--held .count--urgent { background: #fff; color: var(--urgent-solid); }
+
+/* A web address in a message: tappable, in the bubble's own colour, never wrapped mid-word badly. */
+.cw-msglink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+.cw-msglink:hover { text-decoration-thickness: 2px; }
