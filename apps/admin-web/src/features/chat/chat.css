@@ -1299,3 +1299,23 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
   unicode-bidi: isolate;
 }
 .cw-msglink:hover { text-decoration-thickness: 2px; }
+
+/* Who reacted (owner, 2026-12-22): the quiet text button after the chips, and the list it opens. */
+.cw-reaction--who { color: var(--ink-2); border-style: dashed; }
+.cw-who { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cw-who__row { display: flex; align-items: center; gap: 10px; }
+.cw-who__emoji { font-size: 1.25em; }
+.cw-who__name { overflow-wrap: anywhere; }
+
+/* Archive tabs (owner, 2026-12-22): two equal columns at any width, so a phone never scrolls sideways to reach the second one. */
+.cw-archive-tabs .seg { display: grid; grid-template-columns: 1fr 1fr; overflow-x: visible; mask-image: none; padding-inline: 0; }
+.cw-archive-tabs .seg__item { min-inline-size: 0; justify-content: center; white-space: normal; text-align: center; padding-block: 6px; line-height: 1.25; }
+.cw-archive-tabs .seg__count { flex: none; }
+
+/* Who reacted: on a phone the list rises from the bottom edge, full width, thumb-reachable. */
+@media (max-width: 639px) {
+  .dialog-backdrop:has(.cw-who) { place-items: end stretch; padding: 0; }
+  .dialog:has(.cw-who) { inline-size: 100%; max-block-size: 70vh; border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-inline: 0; border-block-end: 0; padding-block-end: max(var(--space-5), env(safe-area-inset-bottom)); }
+}
+.cw-who__row { min-block-size: 44px; }
+.cw-reaction--who { min-block-size: 32px; }

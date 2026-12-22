@@ -20,6 +20,7 @@ import { chatCopyFor, systemText, type ChatCopy } from './copy'
 import { ChatComposer, type ComposerSend, type EditTarget, type ReplyTarget } from './ChatComposer'
 import { PackageClosedBanner, PackageExtrasBanner } from '@/features/subscriptions/PackageClosedBanner'
 import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
+import { Dialog } from '@/shared/components/Dialog'
 import { ForwardDialog } from './ForwardDialog'
 import { MessageInfoDialog, Ticks } from './receipts'
 import { useTypers } from './useTyping'
@@ -1174,6 +1175,7 @@ function MessageItem({
 }) {
   const { locale, time } = useI18n()
   const copy = chatCopyFor(locale)
+  const [who, setWho] = useState(false)
 
   if (side === 'system') {
     return (
@@ -1222,7 +1224,7 @@ function MessageItem({
   const caseCard = live && m.type === 'card' && m.card?.kind === 'case_escalated' ? readCaseEscalatedCard(m.card.payload) : null
   // A booked trial carries its instant: it is set here in the UI language, like a scheduled call.
   const trialCard = live && m.type === 'card' && m.card?.kind === 'trial_booked' ? readTrialBookedCard(m.card.payload) : null
-  const reactions = summarize(m.reactions ?? [], selfId)
+  const reactions = summarize(m.reactions ?? [], selfId, copy.reactionsYou, copy.reactionsUnknown)
   // A card is a reference, not something somebody typed: it is drawn as a ruled card, not a bubble.
   const isCard = live && m.type === 'card'
   const edge = isCard ? cardEdge(m.card?.kind) : null
@@ -1474,14 +1476,19 @@ function MessageItem({
               type="button"
               className={r.mine ? 'cw-reaction cw-reaction--mine' : 'cw-reaction'}
               aria-pressed={r.mine}
-              aria-label={`${r.emoji} ${r.count}`}
+              aria-label={`${r.emoji} ${r.count}: ${r.names.join('، ')}`}
+              title={r.names.join('، ')}
               onClick={() => onReact(r.emoji)}
             >
               {r.emoji} {r.count > 1 && <span>{r.count}</span>}
             </button>
           ))}
+          <button type="button" className="cw-reaction cw-reaction--who" onClick={() => setWho(true)}>
+            {copy.reactionsWho}
+          </button>
         </div>
       )}
+      {who && <ReactionsWho reactions={reactions} onClose={() => setWho(false)} />}
     </li>
   )
 }
@@ -1518,15 +1525,36 @@ function PlainCard({ title, lines, highlight, tone }: { title: string; lines: st
   )
 }
 
-function summarize(reactions: Array<{ actorId: string; emoji: string }>, selfId: string | undefined) {
-  const out = new Map<string, { emoji: string; count: number; mine: boolean }>()
+function summarize(reactions: Array<{ actorId: string; emoji: string; actorName?: string }>, selfId: string | undefined, you: string, unknown: string) {
+  const out = new Map<string, { emoji: string; count: number; mine: boolean; names: string[] }>()
   for (const r of reactions) {
-    const e = out.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false }
+    const e = out.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, names: [] }
     e.count += 1
     if (r.actorId === selfId) e.mine = true
+    e.names.push(r.actorId === selfId ? you : (r.actorName ?? unknown))
     out.set(r.emoji, e)
   }
   return [...out.values()]
+}
+
+/** WhatsApp-style: every person who reacted, with their emoji (owner, 2026-12-22). */
+function ReactionsWho({ reactions, onClose }: { reactions: Array<{ emoji: string; names: string[] }>; onClose: () => void }) {
+  const { locale } = useI18n()
+  const copy = chatCopyFor(locale)
+  return (
+    <Dialog title={copy.reactionsWho} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{copy.close}</button>}>
+      <ul className="cw-who">
+        {reactions.flatMap((r) =>
+          r.names.map((name, i) => (
+            <li key={`${r.emoji}-${i}`} className="cw-who__row">
+              <span className="cw-who__emoji" aria-hidden="true">{r.emoji}</span>
+              <bdi className="cw-who__name">{name}</bdi>
+            </li>
+          )),
+        )}
+      </ul>
+    </Dialog>
+  )
 }
 
 function AttachmentView({ a, copy }: { a: ChatAttachment; copy: ChatCopy }) {
