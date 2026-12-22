@@ -90,6 +90,19 @@ describe('the archive view', () => {
     expect(screen.getByTestId('archive-idle-count')).toHaveTextContent('(2)')
   })
 
+  it('on a phone width both tabs are still there, side by side in one row, each reachable by a tap', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    await openArchive()
+    const wrap = await screen.findByTestId('archive-tabs')
+    const tabs = within(wrap).getAllByRole('button')
+    expect(tabs).toHaveLength(2)
+    expect(tabs[0]!.parentElement).toBe(tabs[1]!.parentElement) // one row
+    await userEvent.click(tabs[1]!)
+    expect(screen.getByTestId('archive-idle')).toBeInTheDocument()
+    await userEvent.click(tabs[0]!)
+    expect(screen.getByTestId('archive-dead')).toBeInTheDocument()
+  })
+
   it('an empty kind still has its tab, with a zero count and an empty note', async () => {
     archive = [make('d-1', 'Dead team', 'dead', true)]
     await openArchive()

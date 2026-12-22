@@ -628,6 +628,22 @@ describe('Chat workspace: message, chat and group actions', () => {
     expect(await screen.findByText('This message was deleted', { selector: '.cw-quote__text' })).toBeInTheDocument()
   })
 
+  it('on a phone the who-reacted list opens by a TAP (no hover), as its own dialog with a close button', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    stubActions({
+      conversations: [conv('c1')],
+      messages: { c1: [msg('m1', 1, { reactions: [{ actorId: 'parent-1', emoji: '👍', actorName: 'Umm Yusuf' }] })] },
+    })
+    renderChat('/chat/c1')
+    await screen.findByText('body m1')
+    fireEvent.click(screen.getByRole('button', { name: 'Who reacted' }))
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('Umm Yusuf')).toBeInTheDocument()
+    expect(sheet.querySelector('.cw-who')).not.toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('reacts from the menu, and tapping your own reaction takes it back', async () => {
     const calls = stubActions({
       conversations: [conv('c1')],

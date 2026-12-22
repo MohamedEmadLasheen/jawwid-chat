@@ -50,7 +50,10 @@ export function ArchiveView({
   const shown = sections.filter((s) => s.kind === tab)
   return (
     <>
-      <FilterChips variant="tabs" options={options} value={tab} onChange={setTab} label={copy.archiveTabs} />
+      {/* Two tabs always fit side by side, even on a phone: they share the row instead of scrolling it. */}
+      <div className="cw-archive-tabs" data-testid="archive-tabs">
+        <FilterChips variant="tabs" options={options} value={tab} onChange={setTab} label={copy.archiveTabs} />
+      </div>
       {shown.map((s) => (
           <section key={s.kind} className="cw-sec" data-testid={`archive-${s.kind}`} aria-label={s.title}>
             <h2 className="cw-sec__title">
