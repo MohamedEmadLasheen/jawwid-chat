@@ -156,8 +156,8 @@ async function heldLessonOf(): Promise<string> {
 async function activeBackup() {
   const org = (await g.prisma.staff.findUniqueOrThrow({ where: { id: s.ownerId } })).organizationId;
   await g.prisma.$executeRawUnsafe(
-    `insert into chat.supervisor_backup (organization_id, primary_id, backup_id, activated_at)
-     values ($1::uuid, $2::uuid, $3::uuid, now() - interval '1 hour')`,
+    `insert into chat.supervisor_backup (organization_id, primary_id, backup_id, created_at, activated_at)
+     values ($1::uuid, $2::uuid, $3::uuid, now() - interval '1 hour', now() - interval '1 hour')`,
     org, s.ownerId, s.otherAdminId,
   );
 }

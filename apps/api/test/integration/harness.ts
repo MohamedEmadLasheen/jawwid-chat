@@ -391,8 +391,10 @@ export async function activateBackup(
   until: Date | null = null,
 ): Promise<string> {
   const rows = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
-    `insert into chat.supervisor_backup (organization_id, primary_id, backup_id, activated_at, active_until)
-     values (chat.default_organization_id(), $1::uuid, $2::uuid, now() - interval '1 second', $3::timestamptz)
+    // created_at is back-dated too: the rule is "created_at <= the moment asked", and the moment asked comes from the
+    // test process's clock, which can trail the database's by a few milliseconds (a race that made suites flaky).
+    `insert into chat.supervisor_backup (organization_id, primary_id, backup_id, created_at, activated_at, active_until)
+     values (chat.default_organization_id(), $1::uuid, $2::uuid, now() - interval '1 minute', now() - interval '1 second', $3::timestamptz)
      returning id::text as id`,
     primaryId,
     backupId,
