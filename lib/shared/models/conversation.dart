@@ -211,6 +211,7 @@ class Conversation {
     this.mayChangePhoto = false,
     this.hasOwnPhoto = false,
     this.lessonLink,
+    this.mayDeleteArchived = false,
   });
 
   final String id;
@@ -311,6 +312,10 @@ class Conversation {
   /// PD-80: the pinned lesson link; null when the server sends none (an older server, or no link).
   final LessonLink? lessonLink;
 
+  /// The chat is in the staff archive and the server says THIS viewer may delete it for good (super admin, managers).
+  /// Offered inside the open chat only, never on a list row; the server checks again.
+  final bool mayDeleteArchived;
+
   bool get hasUnread => unreadCount > 0;
 
   /// The name to show: the server's title, except for a supervision conversation, which
@@ -364,6 +369,7 @@ class Conversation {
       mayChangePhoto: mayChangePhoto,
       hasOwnPhoto: hasOwnPhoto,
       lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
+      mayDeleteArchived: mayDeleteArchived,
     );
   }
 }

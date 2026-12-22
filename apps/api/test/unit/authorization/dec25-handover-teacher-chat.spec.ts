@@ -51,12 +51,14 @@ describe('DEC-25: who may write in a private chat with a teacher that is not her
   });
 
   it.each([StaffAccessBasis.HANDOVER, StaffAccessBasis.BACKUP])(
-    'a staff-to-staff private chat is NOT opened by %s: no teacher in it, no exception',
+    'a staff-to-staff private chat is answered by %s too (owner, 2026-12-22), but never with an internal note',
     async (basis) => {
       const sub = admin('sub-1', 'coverage');
-      const d = await authzWithScope({ 'sub-1': basis }).canSend(sub, teacherChat(), null, customer, NOW, null, kinds.staffChat);
-      expect(d.allowed).toBe(false);
-      if (!d.allowed) expect(d.code).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
+      const authz = authzWithScope({ 'sub-1': basis });
+      expect((await authz.canSend(sub, teacherChat(), null, customer, NOW, null, kinds.staffChat)).allowed).toBe(true);
+      const note = await authz.canSend(sub, teacherChat(), null, { visibility: 'internal' }, NOW, null, kinds.staffChat);
+      expect(note.allowed).toBe(false);
+      if (!note.allowed) expect(note.code).toBe(CommErrorCode.NOT_CONVERSATION_MEMBER);
     },
   );
 
@@ -66,20 +68,20 @@ describe('DEC-25: who may write in a private chat with a teacher that is not her
     expect(d.allowed).toBe(false);
   });
 
-  it('with no member kinds supplied (an older caller) it stays closed', async () => {
+  it('with no member kinds supplied the basis alone decides (the basis itself comes from the database)', async () => {
     const sub = admin('sub-1', 'coverage');
     const d = await authzWithScope({ 'sub-1': StaffAccessBasis.HANDOVER }).canSend(sub, teacherChat(), null, customer, NOW);
-    expect(d.allowed).toBe(false);
+    expect(d.allowed).toBe(true);
   });
 });
 
 describe('DEC-25: the composer the screen offers matches the send', () => {
-  it('staffMayWrite: a substitute holding a handover, in a teacher chat, may; in a staff chat, may not', async () => {
+  it('staffMayWrite: a substitute holding a handover, in a teacher chat and in a staff chat, may', async () => {
     const sub = admin('sub-1', 'coverage');
     const authz = authzWithScope({ 'sub-1': StaffAccessBasis.HANDOVER });
     expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW, kinds.teacherChat)).toBe(true);
-    expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW, kinds.staffChat)).toBe(false);
-    expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW)).toBe(false);
+    expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW, kinds.staffChat)).toBe(true);
+    expect(await authz.staffMayWrite(sub, teacherChat(), false, NOW)).toBe(true);
   });
 
   it('staffMayWrite: a member always may', async () => {

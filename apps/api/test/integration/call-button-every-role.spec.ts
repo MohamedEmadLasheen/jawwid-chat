@@ -55,7 +55,7 @@ let superId: string;
 let group: string; // the student group: the teacher, the parent and the supervisor are members
 let parentDirect: string; // the supervisor's private chat with the parent
 let teacherDirect: string; // the supervisor's private chat with the teacher (staff-private, DEC-20; open to a handover's substitute, DEC-25)
-let staffDirect: string; // the supervisor's private chat with a colleague (staff-private: two members alone, even for a substitute)
+let staffDirect: string; // the supervisor's private chat with a colleague (a cover of either member opens it too, since 2026-12-22)
 
 beforeAll(async () => {
   await g.prisma.$connect();
@@ -136,10 +136,10 @@ describe('the call button exists in every conversation a role can open', () => {
         await new ShiftHandoverService(g.prisma, g.conversations, g.authz, g.audit).start(s.ownerId, { primaryStaffId: s.ownerId, substituteStaffId: SUB });
         return SUB;
       },
-      // A live handover covers the primary's private chats with a teacher (DEC-25, merged after this spec was written), so the
-      // substitute opens that one and gets the button; a staff-to-staff chat is still open to its two members alone (DEC-20).
-      () => [group, parentDirect, teacherDirect],
-      () => [staffDirect],
+      // A live handover covers ALL the primary's private chats (teacher chats: DEC-25; staff chats too since owner 2026-12-22),
+      // so the substitute opens them and gets the button.
+      () => [group, parentDirect, teacherDirect, staffDirect],
+      () => [],
     ],
     [
       'substitute supervisor (PD-33 cover backup)',
@@ -149,7 +149,7 @@ describe('the call button exists in every conversation a role can open', () => {
       },
       // An ACTIVE backup and the department manager may READ the supervisor's teacher channel (a scope basis), so they
       // open it, and with it get the button: a 1:1 between two other people (a group call, below).
-      () => [group, parentDirect, teacherDirect],
+      () => [group, parentDirect, teacherDirect, staffDirect],
       () => [],
     ],
     ['department manager', async () => s.managerId, () => [group, parentDirect, teacherDirect], () => []],

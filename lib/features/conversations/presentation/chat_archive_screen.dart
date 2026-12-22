@@ -8,6 +8,7 @@ import '../../../design/tokens.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/archived_conversation.dart';
+import '../../../shared/models/conversation.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../application/chat_archive_controller.dart';
 import '../application/conversations_controller.dart' show asAppError;
@@ -18,8 +19,8 @@ import 'conversation_tile.dart';
 /// 1. [ArchiveKind.dead]: nobody left to answer.
 /// 2. [ArchiveKind.idle]: still two live members, no message for 30 days.
 ///
-/// A row opens the chat read-only, as today. "Delete permanently" is offered here and nowhere else, only on rows the
-/// server marked `viewerMayDeleteArchived`, behind a confirmation that names the chat.
+/// Both sections are always shown with their counts, even when empty. A row opens the chat read-only, as today.
+/// "Delete permanently" is not on the rows: it is an option inside the opened chat ([confirmAndDeleteArchivedChat]).
 class ChatArchiveScreen extends ConsumerWidget {
   const ChatArchiveScreen({super.key, this.onOpenConversation});
 
@@ -48,19 +49,7 @@ class ChatArchiveScreen extends ConsumerWidget {
       body: switch (state) {
         AsyncLoading() => JawwidLoadingView(label: l10n.chatArchiveTitle),
         AsyncError(:final error) => _error(context, ref, l10n, error),
-        AsyncData(:final value) => value.isEmpty
-            ? ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  const SizedBox(height: Spacing.spacing9),
-                  JawwidEmptyView(
-                    icon: Icons.archive_outlined,
-                    title: l10n.chatArchiveEmptyTitle,
-                    body: l10n.chatArchiveEmptyBody,
-                  ),
-                ],
-              )
-            : _Sections(rows: value, onOpen: (id) => _open(context, id)),
+        AsyncData(:final value) => _Sections(rows: value, onOpen: (id) => _open(context, id)),
       },
     );
   }
@@ -112,10 +101,8 @@ class _Sections extends ConsumerWidget {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          if (dead.isNotEmpty)
-            section(const ValueKey('archive-section-dead'), l10n.chatArchiveDeadTitle, l10n.chatArchiveDeadBody, dead),
-          if (idle.isNotEmpty)
-            section(const ValueKey('archive-section-idle'), l10n.chatArchiveIdleTitle, l10n.chatArchiveIdleBody, idle),
+          section(const ValueKey('archive-section-dead'), l10n.chatArchiveDeadTitle, l10n.chatArchiveDeadBody, dead),
+          section(const ValueKey('archive-section-idle'), l10n.chatArchiveIdleTitle, l10n.chatArchiveIdleBody, idle),
           const SliverToBoxAdapter(child: SizedBox(height: Spacing.spacing5)),
         ],
       ),
@@ -161,7 +148,7 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _ArchivedRow extends ConsumerWidget {
+class _ArchivedRow extends StatelessWidget {
   const _ArchivedRow({required this.row, required this.now, required this.onOpen});
 
   final ArchivedConversation row;
@@ -169,67 +156,50 @@ class _ArchivedRow extends ConsumerWidget {
   final void Function(String conversationId) onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = L10n.of(context);
+  Widget build(BuildContext context) {
     final conversation = row.conversation;
-    return Column(
+    return KeyedSubtree(
       key: ValueKey('archive-row-${conversation.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ConversationTile(conversation: conversation, now: now, onTap: () => onOpen(conversation.id)),
-        if (row.mayDelete)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: Spacing.spacing3),
-              child: TextButton.icon(
-                key: ValueKey('archive-delete-${conversation.id}'),
-                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: Text(l10n.chatArchiveDeletePermanently),
-                onPressed: () => _confirmAndDelete(context, ref),
-              ),
-            ),
-          ),
-      ],
+      child: ConversationTile(conversation: conversation, now: now, onTap: () => onOpen(conversation.id)),
     );
   }
+}
 
-  Future<void> _confirmAndDelete(BuildContext context, WidgetRef ref) async {
-    final l10n = L10n.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final title = row.conversation.title;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.chatArchiveDeleteTitle),
-        content: Text(l10n.chatArchiveDeleteBody(title)),
-        actions: [
-          TextButton(
-            key: const ValueKey('archive-delete-cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancelAction),
-          ),
-          TextButton(
-            key: const ValueKey('archive-delete-confirm'),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(dialogContext).colorScheme.error),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.chatArchiveDeletePermanently),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    try {
-      await ref.read(chatArchiveControllerProvider.notifier).deletePermanently(row.conversation.id);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.chatArchiveDeleted)));
-    } catch (error) {
-      final app = asAppError(error);
-      // The 409s say why in the server's own words (a record that must be handled first); anything else is generic.
-      final text = archiveRefusalCarriesMessage(app) ? app.serverMessage! : l10n.chatArchiveDeleteFailed;
-      messenger.showSnackBar(SnackBar(content: Text(text)));
-    }
+/// "Delete permanently" for an archived chat, from inside the open chat (its ⋮ menu): confirmation naming the chat,
+/// then the server call. Returns true when the chat is gone (the caller leaves the screen).
+Future<bool> confirmAndDeleteArchivedChat(BuildContext context, WidgetRef ref, Conversation conversation) async {
+  final l10n = L10n.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.chatArchiveDeleteTitle),
+      content: Text(l10n.chatArchiveDeleteBody(conversation.title)),
+      actions: [
+        TextButton(
+          key: const ValueKey('archive-delete-cancel'),
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(l10n.cancelAction),
+        ),
+        TextButton(
+          key: const ValueKey('archive-delete-confirm'),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(dialogContext).colorScheme.error),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(l10n.chatArchiveDeletePermanently),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return false;
+  try {
+    await ref.read(chatArchiveControllerProvider.notifier).deletePermanently(conversation.id);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.chatArchiveDeleted)));
+    return true;
+  } catch (error) {
+    final app = asAppError(error);
+    // The 409s say why in the server's own words (a record that must be handled first); anything else is generic.
+    final text = archiveRefusalCarriesMessage(app) ? app.serverMessage! : l10n.chatArchiveDeleteFailed;
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+    return false;
   }
 }

@@ -61,6 +61,16 @@ export async function displayedAsPrimary(
         FROM chat.supervisor_cover sc JOIN principals p ON p.staff_id = sc.primary_id
        WHERE sc.backup_id::text = ANY(${ids}::text[])
          AND sc.starts_at <= ${at}::timestamptz AND coalesce(sc.ended_at, sc.ends_at) > ${at}::timestamptz
+      UNION ALL
+      -- a standing backup link (owner, 2026-12-22): the backup of a supervisor who is a principal of the conversation answers
+      -- as her, while the link is live and she is not herself a member of the chat
+      SELECT b.backup_id, b.primary_id, b.created_at
+        FROM chat.supervisor_backup b JOIN principals p ON p.staff_id = b.primary_id
+       WHERE b.backup_id::text = ANY(${ids}::text[]) AND b.ended_at IS NULL
+         AND chat.backup_is_active(b.primary_id, b.backup_id, ${at}::timestamptz)
+         AND NOT EXISTS (SELECT 1 FROM chat.conversation_member bm
+                          WHERE bm.conversation_id = ${conversationId}::uuid AND bm.actor_id = b.backup_id
+                            AND bm.actor_kind = 'staff' AND bm.left_at IS NULL)
     )
     SELECT DISTINCT ON (staff_id) staff_id::text AS staff_id, primary_id::text AS primary_id
       FROM stands_in ORDER BY staff_id, since`;

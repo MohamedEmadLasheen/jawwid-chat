@@ -151,6 +151,18 @@ describe('a manager or the super admin who writes in a chat is not made a member
   });
 });
 
+describe('the open chat says it is archived (the delete option lives there)', () => {
+  it('archiveKindOfOne: null in the main list, dead or idle once archived', async () => {
+    const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);
+    await send(s.ownerId, direct.id, 'hello');
+    expect(await g.conversations.archiveKindOfOne(direct.id)).toBeNull();
+    await backdate(direct.id, 40);
+    expect(await g.conversations.archiveKindOfOne(direct.id)).toBe('idle');
+    await g.prisma.$executeRawUnsafe(`update chat.teacher set is_active = false where id = $1::uuid`, s.teacherId);
+    expect(await g.conversations.archiveKindOfOne(direct.id)).toBe('dead');
+  });
+});
+
 describe('idle: two live members, no message for 30 days', () => {
   it('goes to the archive as idle, and a new message brings it back to the main list', async () => {
     const direct = await g.conversations.getOrCreateDirect(s.ownerId, s.teacherId);

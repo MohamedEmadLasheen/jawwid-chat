@@ -161,7 +161,7 @@ describe('canSend resolves the basis itself (no caller can forget it)', () => {
     expect((await send(admin('bak', 'coverage'))).allowed).toBe(true);
   });
 
-  it('...and, since 2026-12-21, a private chat with no family too: managers and the super admin are never read-only; a backup still is', async () => {
+  it('...and, since 2026-12-21, a private chat with no family too: managers and the super admin are never read-only; a backup answers too, but never with a note (owner, 2026-12-22)', async () => {
     const staffOnly = conversation({ familyId: null });
     for (const who of [manager(), superAdmin()]) {
       for (const visibility of ['customer', 'internal']) {
@@ -169,11 +169,12 @@ describe('canSend resolves the basis itself (no caller can forget it)', () => {
         expect(d.allowed).toBe(true);
       }
     }
-    for (const visibility of ['customer', 'internal']) {
-      const d = await authz.canSend(admin('bak', 'coverage'), staffOnly, null, { visibility } as never, NOW);
-      expect(d.allowed).toBe(false);
-      if (!d.allowed) expect(d.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
-    }
+    // (the scope here resolves 'bak' as a backup)
+    const reply = await authz.canSend(admin('bak', 'coverage'), staffOnly, null, { visibility: 'customer' } as never, NOW);
+    expect(reply.allowed).toBe(true);
+    const note = await authz.canSend(admin('bak', 'coverage'), staffOnly, null, { visibility: 'internal' } as never, NOW);
+    expect(note.allowed).toBe(false);
+    if (!note.allowed) expect(note.code).toBe('COMM.NOT_CONVERSATION_MEMBER');
   });
 
   it('an unrelated admin is refused before anything else runs', async () => {

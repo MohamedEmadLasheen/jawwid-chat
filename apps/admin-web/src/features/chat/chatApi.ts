@@ -157,6 +157,9 @@ export interface ChatConversation {
   lastMessage?: ChatLastMessage | null
   /** A group's picture: its own photo, else its one child's, signed for this viewer; null otherwise. */
   avatarUrl?: string | null
+  /** Detail route, staff: set when the chat is in the archive; the delete option lives inside the open chat. */
+  archiveKind?: 'dead' | 'idle' | null
+  viewerMayDeleteArchived?: boolean
   /** PD-71, detail route, groups: this viewer may set or remove the group's own photo (the API decides again on every write). */
   viewerMayChangePhoto?: boolean
   /** A family group, for staff: this viewer manages it and may rename it (the server decides again on save). */
