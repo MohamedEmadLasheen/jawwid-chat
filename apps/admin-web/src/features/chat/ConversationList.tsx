@@ -11,7 +11,7 @@ import { Menu } from '@/shared/components/Menu'
 import { SearchField } from '@/shared/components/SearchField'
 import { conversationMatches, useParentHits } from './conversationSearch'
 import { SUPERVISION_SEAT } from './SeatParts'
-import { useShiftHandovers } from './ShiftHandover'
+import { labelOwnerFor, useSupervisorTabs } from './supervisorTabs'
 import { chatApi, chatKeys, type ChatConversation, type ChatLabel, type PersonHit, type SearchKind } from './chatApi'
 import { Highlighted, SEARCH_ACROSS_MIN, searchable, snippetAround, useDebounced } from './search'
 import { SearchKindChips, todayLocal } from './SearchKindChips'
@@ -71,26 +71,22 @@ export function ConversationList({
 
   // The viewer's labels in use, from the list itself: a label on no chat has
   // nothing to filter. Labels are private, so these are only ever one's own.
-  const usedLabels = useMemo(() => {
-    const byId = new Map<string, ChatLabel>()
-    for (const c of conversations) for (const l of c.labels ?? []) byId.set(l.id, l)
-    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
-  }, [conversations])
-  const activeLabel = labelId && usedLabels.some((l) => l.id === labelId) ? labelId : null
-
-  // One tab per supervisor whose chats someone holds: the substitute sees the supervisors SHE holds; the operations manager
-  // and the super admin see every supervisor with a live handover. A supervisor nobody covers has no tab. The order is by
-  // name, so it never reshuffles when the list moves.
-  const handovers = useShiftHandovers(!!staff && ['admin', 'coverage', 'manager', 'super_admin'].includes(staff.role))
-  const supTabs = useMemo(() => {
-    const rows = Array.isArray(handovers.data) ? handovers.data : []
-    const wanted = staff && (staff.role === 'admin' || staff.role === 'coverage') ? rows.filter((h) => h.substituteStaffId === staff.id) : rows
-    const byPrimary = new Map<string, string>()
-    for (const h of wanted) byPrimary.set(h.primaryStaffId, h.primaryName)
-    return [...byPrimary].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-  }, [handovers.data, staff])
+  const staffIsStaff = !!staff && ['admin', 'coverage', 'manager', 'super_admin'].includes(staff.role)
+  const tabsQuery = useSupervisorTabs(staffIsStaff)
+  // By name, so the row never reshuffles when the list moves.
+  const supTabs = useMemo(() => (Array.isArray(tabsQuery.data) ? [...tabsQuery.data] : []).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [tabsQuery.data])
   const [supTab, setSupTab] = useState('all')
   const activeSup = supTab !== 'all' && supTabs.some((t) => t.id === supTab) ? supTab : 'all'
+  // Under a supervisor's tab: HER labels (shared with her cover). Under "All": the viewer's own.
+  const labelsOf = (l: ChatLabel) => (activeSup === 'all' ? !l.ownerId || l.ownerId === staff?.id : l.ownerId === activeSup)
+  const usedLabels = useMemo(() => {
+    const byId = new Map<string, ChatLabel>()
+    for (const c of conversations) for (const l of c.labels ?? []) if (labelsOf(l)) byId.set(l.id, l)
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations, activeSup, staff?.id])
+  const activeLabel = labelId && usedLabels.some((l) => l.id === labelId) ? labelId : null
+
   const supUnread = useMemo(() => {
     const m = new Map<string, number>()
     for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + (c.unreadCount ?? 0) + ((c.shieldHeld ?? 0) > 0 ? 1 : 0))
@@ -422,6 +418,7 @@ export function ConversationList({
       {labelling && conversations.some((c) => c.id === labelling) && (
         <LabelsDialog
           conversationId={labelling}
+          ownerId={labelOwnerFor(conversations.find((c) => c.id === labelling), supTabs, staff?.id)}
           current={conversations.find((c) => c.id === labelling)!.labels ?? []}
           onClose={() => setLabelling(null)}
         />
