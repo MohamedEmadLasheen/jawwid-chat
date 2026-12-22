@@ -27,6 +27,7 @@ import { TypingBubble } from './TypingBubble'
 import { usePresence } from './usePresence'
 import { liveCopyFor } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
+import { labelOwnerFor, useSupervisorTabs } from './supervisorTabs'
 import { ExportDialog } from './ExportDialog'
 import { ThemeDialog } from './ThemeDialog'
 import { ThreadSearch } from './ThreadSearch'
@@ -230,6 +231,7 @@ export function ChatThread({
   // PD-37: the message whose Message info is open.
   const [infoOf, setInfoOf] = useState<string | null>(null)
   const [labeling, setLabeling] = useState(false)
+  const supTabsQuery = useSupervisorTabs(!!staff && ['admin', 'coverage', 'manager', 'super_admin'].includes(staff.role))
   const [linkDialog, setLinkDialog] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [fullRecord, setFullRecord] = useState(false)
@@ -1078,7 +1080,7 @@ export function ChatThread({
       )}
 
       {labeling && conv && (
-        <LabelsDialog conversationId={conv.id} current={conv.labels ?? []} onClose={() => setLabeling(false)} />
+        <LabelsDialog conversationId={conv.id} ownerId={labelOwnerFor(conv, supTabsQuery.data, staff?.id)} current={conv.labels ?? []} onClose={() => setLabeling(false)} />
       )}
 
       {forwarding && (

@@ -198,6 +198,16 @@ export interface ChatLabel {
   id: string
   name: string
   color: string
+  /** The supervisor the label belongs to; a cover shares it with her. Older servers omit it (then it is the viewer's own). */
+  ownerId?: string
+  canEdit?: boolean
+}
+
+/** One supervisor tab at the top of the chat list. `canLabel`: the viewer may change this supervisor's labels. */
+export interface SupervisorTab {
+  id: string
+  name: string
+  canLabel: boolean
 }
 
 export interface QuickReply {
@@ -520,12 +530,14 @@ export const chatApi = {
   forward: (id: string, messageIds: string[], toConversationIds: string[]) =>
     api.post<{ sent: ChatMessage[] }>(`${conv(id)}/messages/forward`, { messageIds, toConversationIds }),
   labels: () => api.get<{ labels: Array<ChatLabel & { conversationCount: number }> }>('/me/labels').then((r) => r.labels),
-  createLabel: (input: { name: string; color: string }) => api.post<ChatLabel>('/me/labels', input),
+  supervisorTabs: () => api.get<{ tabs: SupervisorTab[] }>('/me/supervisor-tabs').then((r) => r.tabs),
+  createLabel: (input: { name: string; color: string; ownerId?: string }) => api.post<ChatLabel>('/me/labels', input),
   updateLabel: (labelId: string, input: { name?: string; color?: string }) =>
     api.patch<ChatLabel>(`/me/labels/${encodeURIComponent(labelId)}`, input),
   deleteLabel: (labelId: string) => api.delete<{ ok: boolean }>(`/me/labels/${encodeURIComponent(labelId)}`),
   /** Replace the viewer's own labels on a chat. */
-  setLabels: (id: string, labelIds: string[]) => api.put<{ labels: ChatLabel[] }>(`${conv(id)}/labels`, { labelIds }),
+  setLabels: (id: string, labelIds: string[], ownerId?: string) =>
+    api.put<{ labels: ChatLabel[] }>(`${conv(id)}/labels`, { labelIds, ...(ownerId ? { ownerId } : {}) }),
   quickReplies: () => api.get<{ team: QuickReply[]; mine: QuickReply[] }>('/quick-replies'),
   createQuickReply: (input: { shortcut: string; body: string; scope: 'team' | 'mine' }) =>
     api.post<QuickReply>('/quick-replies', input),
@@ -697,6 +709,7 @@ export const chatKeys = {
   pins: (id: string) => ['chat', 'pins', id] as const,
   starred: ['chat', 'starred'] as const,
   labels: ['chat', 'labels'] as const,
+  supervisorTabs: ['chat', 'supervisor-tabs'] as const,
   quickReplies: ['chat', 'quick-replies'] as const,
   search: (id: string, q: string, kind?: string) => ['chat', 'search', id, q, kind ?? ''] as const,
   searchAll: (q: string, kind?: string, day?: string) => ['chat', 'search-all', q, kind ?? '', day ?? ''] as const,

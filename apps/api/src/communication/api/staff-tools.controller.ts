@@ -8,6 +8,13 @@ import { Requires } from '../../platform/permissions/route-access';
 export class StaffToolsController {
   constructor(private readonly tools: StaffToolsService) {}
 
+  /** The supervisor tabs at the top of the chat list: who this viewer sees a tab for. */
+  @Requires('chat.use')
+  @Get('me/supervisor-tabs')
+  supervisorTabs(@ActorId() actorId: string) {
+    return this.tools.supervisorTabs(actorId);
+  }
+
   @Requires('chat.use')
   @Get('me/labels')
   labels(@ActorId() actorId: string) {
@@ -16,8 +23,8 @@ export class StaffToolsController {
 
   @Requires('chat.use')
   @Post('me/labels')
-  createLabel(@ActorId() actorId: string, @Body() body: { name?: unknown; color?: unknown }) {
-    return this.tools.createLabel(actorId, body ?? {});
+  createLabel(@ActorId() actorId: string, @Body() body: { name?: unknown; color?: unknown; ownerId?: unknown }) {
+    return this.tools.createLabel(actorId, body ?? {}, body?.ownerId);
   }
 
   @Requires('chat.use')
@@ -36,8 +43,8 @@ export class StaffToolsController {
   /** Replace the caller's own labels on a conversation they can open. */
   @Requires('chat.use')
   @Put('conversations/:id/labels')
-  setLabels(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { labelIds?: unknown }) {
-    return this.tools.setConversationLabels(actorId, id, body?.labelIds);
+  setLabels(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { labelIds?: unknown; ownerId?: unknown }) {
+    return this.tools.setConversationLabels(actorId, id, body?.labelIds, body?.ownerId);
   }
 
   @Requires('chat.use')
