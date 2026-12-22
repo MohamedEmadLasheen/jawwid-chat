@@ -42,7 +42,6 @@ export function ConversationList({
   onOpenPerson,
   actions,
   initialView = 'all',
-  onArchiveDeleted,
 }: {
   conversations: ChatConversation[]
   selectedId: string | null
@@ -56,7 +55,6 @@ export function ConversationList({
   /** PD-44: the view to open on (the Dashboard's tile opens Waiting for a reply). */
   initialView?: View
   /** A chat was deleted for good from the archive (the page leaves it if it is the open one). */
-  onArchiveDeleted?: (id: string) => void
 }) {
   const { locale, number } = useI18n()
   const copy = chatCopyFor(locale)
@@ -296,7 +294,7 @@ export function ConversationList({
       </div>
       <div className="workspace__scroll">
         {view === 'archive' ? (
-          <ArchiveView search={search} selectedId={selectedId} onSelect={onSelect} onDeleted={onArchiveDeleted} />
+          <ArchiveView search={search} selectedId={selectedId} onSelect={onSelect} />
         ) : conversations.length === 0 ? (
           <EmptyState compact icon="conversations" title={copy.empty} />
         ) : filtered && textSearch ? null : rows.length === 0 ? (

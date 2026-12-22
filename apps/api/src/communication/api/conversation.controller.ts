@@ -356,8 +356,15 @@ export class ConversationController {
         ? { viewerMayWrite: await this.authz.staffMayWrite(actor, conversation, false, new Date(), members.map((m) => m.actorKind)) }
         : {}),
       ...(this.mentions ? { summoned } : {}),
+      // Archive (2026-12-22): an archived chat says so, and who may delete it for good, INSIDE the chat (not on a list row).
+      ...(actor.kind === 'staff' ? await this.archiveFacts(actor, conversation.id) : {}),
     });
     return { ...dto, paymentLock, packageClosure, ...(packageExtras ? { packageExtras } : {}) };
+  }
+
+  private async archiveFacts(actor: { staffRole?: string | null }, conversationId: string) {
+    const kind = await this.conversations.archiveKindOfOne(conversationId);
+    return kind ? { archiveKind: kind, viewerMayDeleteArchived: mayDeleteArchived(actor.staffRole) } : {};
   }
 
   /**

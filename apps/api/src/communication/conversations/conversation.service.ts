@@ -2361,6 +2361,11 @@ export class ConversationService {
     return { rows: kept, kinds: new Map([...kinds].filter(([id]) => wanted.has(id))) };
   }
 
+  /** The archive kind of one conversation the caller has already been authorized for, or null when it is in the main list. */
+  async archiveKindOfOne(conversationId: string): Promise<ArchiveKind | null> {
+    return (await archiveKinds(this.prisma, [conversationId])).get(conversationId) ?? null;
+  }
+
   private async listForActorUnfiltered(actorId: string, mode: 'main' | 'archive' = 'main'): Promise<ConversationWithLearner[]> {
     const actor = await this.requireActor(actorId);
 

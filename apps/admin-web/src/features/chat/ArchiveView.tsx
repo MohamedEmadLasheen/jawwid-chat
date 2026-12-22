@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
-import { ApiError } from '@/core/api/errors'
 import { listTime } from '@/features/admin/copy'
-import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States'
+import { ErrorState, LoadingState } from '@/shared/components/States'
 import { chatApi, chatKeys, type ArchivedConversation } from './chatApi'
 import { chatCopyFor } from './copy'
 import { ConversationAvatar, conversationName, previewParts } from './chatView'
@@ -20,17 +18,14 @@ export function ArchiveView({
   search,
   selectedId,
   onSelect,
-  onDeleted,
 }: {
   search: string
   selectedId: string | null
   onSelect: (id: string) => void
-  onDeleted?: (id: string) => void
 }) {
   const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const { staff } = useSession()
-  const [deleting, setDeleting] = useState<ArchivedConversation | null>(null)
   const archive = useQuery({ queryKey: chatKeys.archive, queryFn: chatApi.archive })
 
   const needle = search.trim().toLowerCase()
@@ -48,15 +43,15 @@ export function ArchiveView({
 
   if (archive.isLoading) return <LoadingState />
   if (archive.error) return <ErrorState error={archive.error} onRetry={() => void archive.refetch()} />
-  if ((archive.data ?? []).length === 0) return <EmptyState compact icon="conversations" title={copy.archiveEmpty} />
 
   return (
     <>
-      {sections
-        .filter((s) => s.rows.length > 0)
-        .map((s) => (
+      {sections.map((s) => (
           <section key={s.kind} className="cw-sec" data-testid={`archive-${s.kind}`} aria-label={s.title}>
-            <h2 className="cw-sec__title">{s.title}</h2>
+            <h2 className="cw-sec__title">
+              {s.title} <span data-testid={`archive-${s.kind}-count`}>({s.rows.length})</span>
+            </h2>
+            {s.rows.length === 0 && <p className="cw-sec__empty">{copy.archiveSectionEmpty}</p>}
             <ul className="conv-list" aria-label={s.title}>
               {s.rows.map((c) => (
                 <ArchiveRow
@@ -64,23 +59,11 @@ export function ArchiveView({
                   c={c}
                   selected={c.id === selectedId}
                   onSelect={() => onSelect(c.id)}
-                  onDelete={() => setDeleting(c)}
                 />
               ))}
             </ul>
           </section>
         ))}
-      {deleting && (
-        <DeletePermanentlyDialog
-          c={deleting}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            const id = deleting.id
-            setDeleting(null)
-            onDeleted?.(id)
-          }}
-        />
-      )}
     </>
   )
 }
@@ -89,12 +72,10 @@ function ArchiveRow({
   c,
   selected,
   onSelect,
-  onDelete,
 }: {
   c: ArchivedConversation
   selected: boolean
   onSelect: () => void
-  onDelete: () => void
 }) {
   const { locale } = useI18n()
   const copy = chatCopyFor(locale)
@@ -127,57 +108,6 @@ function ArchiveRow({
           </span>
         </span>
       </button>
-      {c.viewerMayDeleteArchived && (
-        <button type="button" className="btn btn--ghost btn--sm" data-testid="archive-delete" aria-label={`${copy.deletePermanently}: ${name}`} onClick={onDelete}>
-          {copy.deletePermanently}
-        </button>
-      )}
     </li>
-  )
-}
-
-function DeletePermanentlyDialog({
-  c,
-  onClose,
-  onDeleted,
-}: {
-  c: ArchivedConversation
-  onClose: () => void
-  onDeleted: () => void
-}) {
-  const { locale, t } = useI18n()
-  const copy = chatCopyFor(locale)
-  const { staff } = useSession()
-  const client = useQueryClient()
-  const name = conversationName(c, staff?.id, copy)
-  const remove = useMutation({
-    mutationFn: () => chatApi.deletePermanently(c.id),
-    onSuccess: () => {
-      client.setQueryData<ArchivedConversation[]>(chatKeys.archive, (old) => (old ?? []).filter((x) => x.id !== c.id))
-      void client.invalidateQueries({ queryKey: chatKeys.list })
-      onDeleted()
-    },
-  })
-  const error = remove.error
-  return (
-    <Dialog
-      title={copy.deletePermanentlyTitle(name)}
-      onClose={onClose}
-      footer={
-        <>
-          <DialogCancelButton onClick={onClose} disabled={remove.isPending} />
-          <button type="button" className="btn btn--danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            {remove.isPending ? t('common.loading') : copy.deletePermanentlyConfirm}
-          </button>
-        </>
-      }
-    >
-      <p>{copy.deletePermanentlyBody}</p>
-      {error != null && (
-        <div className="field__error" role="alert">
-          {error instanceof ApiError ? error.localized(locale) : t('common.offline')}
-        </div>
-      )}
-    </Dialog>
   )
 }

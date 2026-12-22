@@ -181,13 +181,14 @@ describe('a parent-facing private chat is writable by oversight, with the superv
     expect(options.size).toBe(0);
   });
 
-  it("the supervisor's PD-33 cover (an active backup) writes in it under her own name, as before", async () => {
+  it("the supervisor's PD-33 cover (an active backup) writes in it as the supervisor, since 2026-12-22", async () => {
     await supervise(prisma, ids.sub, [], { managerId: ids.manager }); // a backup belongs to the primary's department
     await activateBackup(prisma, ids.staff, ids.sub);
     const m = await send(parentDirect, ids.sub, 'backup here');
     const row = await prisma.message.findUniqueOrThrow({ where: { id: m.id } });
     expect(row.authorId).toBe(ids.sub);
-    expect(row.displayAuthorId).toBeNull();
+    // owner, 2026-12-22: a backup answers as the supervisor she covers, whatever the link
+    expect(row.displayAuthorId).toBe(ids.staff);
   });
 
   it('with no handover and no cover, the would-be substitute has no access at all (the production state today)', async () => {
@@ -308,8 +309,8 @@ describe('staff-to-staff and staff-to-teacher chats are open to any staff member
     await send(withColleague, ids.staff, 'a private word with a colleague');
     await send(withTeacher, ids.staff, 'a private word with the teacher');
     await startSubstitution();
-    // a staff-to-staff chat: closed to every outsider, the substitute included (no exception)
-    for (const outsider of [ids.parent, ids.staff2, ids.sub]) {
+    // a staff-to-staff chat: closed to every outsider -- except the substitute holding the handover (owner, 2026-12-22)
+    for (const outsider of [ids.parent, ids.staff2]) {
       await expect(messages.list({ conversationId: withColleague, actorId: outsider })).rejects.toBeTruthy();
       await expect(send(withColleague, outsider, 'let me in')).rejects.toBeTruthy();
       await expect(send(withColleague, outsider, 'let me in', { visibility: 'internal' })).rejects.toBeTruthy();
@@ -331,7 +332,7 @@ describe('staff-to-staff and staff-to-teacher chats are open to any staff member
     expect((await read(withColleague, ids.manager)).map((m) => m.body)).toContain('a private word with a colleague');
     expect((await read(withTeacher, ids.teacher)).map((m) => m.body)).toContain('answering for the supervisor');
     // and the cross-chat message search never surfaces a staff chat to an outsider
-    for (const outsider of [ids.staff2, ids.sub]) {
+    for (const outsider of [ids.staff2]) {
       const hits = await messages.searchAll({ actorId: outsider, q: 'colleague' }).catch(() => ({ hits: [] as unknown[] }));
       expect(JSON.stringify(hits)).not.toContain('a private word with a colleague');
     }

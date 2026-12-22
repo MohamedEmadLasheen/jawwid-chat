@@ -33,6 +33,26 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { LabelChip } from './LabelsDialog'
 import { RemoveStaffMember, StaffGroupManage, useStaffGroupsEnabled } from './StaffGroupParts'
 import { GroupPhotoControl } from './GroupPhotoControl'
+import { DeletePermanentlyDialog } from './DeletePermanentlyDialog'
+
+/** An archived chat, for the people the server allows (super admin, managers): delete it for good, after a confirmation. */
+function ArchivedDelete({ c }: { c: ChatConversation }) {
+  const { locale } = useI18n()
+  const copy = chatCopyFor(locale)
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="dp-section">
+      <div className="cw-info__actions">
+        <button type="button" className="btn btn--danger btn--sm" data-testid="archive-delete" onClick={() => setOpen(true)}>
+          <Icon name="trash" size={14} />
+          {copy.deletePermanently}
+        </button>
+      </div>
+      {open && <DeletePermanentlyDialog c={c} onClose={() => setOpen(false)} onDeleted={() => navigate('/chat')} />}
+    </section>
+  )
+}
 
 /** Owner, 2026-12-17: whoever manages a family group (its supervisor, backup, manager, the super admin) renames it. */
 function FamilyGroupRename({ c }: { c: ChatConversation }) {
@@ -222,6 +242,8 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
           </button>
         </div>
       </section>
+
+      {c.archiveKind && c.viewerMayDeleteArchived && <ArchivedDelete c={c} />}
 
       {(c.labels ?? []).length > 0 && (
         <section className="dp-section">
