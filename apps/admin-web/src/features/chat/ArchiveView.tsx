@@ -1,15 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
 import { listTime } from '@/features/admin/copy'
+import { FilterChips } from '@/shared/components/FilterChips'
 import { ErrorState, LoadingState } from '@/shared/components/States'
 import { chatApi, chatKeys, type ArchivedConversation } from './chatApi'
 import { chatCopyFor } from './copy'
 import { ConversationAvatar, conversationName, previewParts } from './chatView'
 
 /**
- * The server's archive, in two labelled sections: chats nobody can answer any more (`dead`) and chats still
+ * The server's archive, in two TABS side by side (owner, 2026-12-22: never stacked, so nothing is reached by scrolling to the bottom): chats nobody can answer any more (`dead`) and chats still
  * between two live members that were idle for 30 days (`idle`, a new message brings them back). A chat opens
  * read-only as always (the server decides writing). "Delete permanently" appears here only, and only when the
  * server says this viewer may (`viewerMayDeleteArchived`); it needs an explicit confirmation.
@@ -26,6 +27,7 @@ export function ArchiveView({
   const { locale } = useI18n()
   const copy = chatCopyFor(locale)
   const { staff } = useSession()
+  const [tab, setTab] = useState<'dead' | 'idle'>('dead')
   const archive = useQuery({ queryKey: chatKeys.archive, queryFn: chatApi.archive })
 
   const needle = search.trim().toLowerCase()
@@ -44,9 +46,15 @@ export function ArchiveView({
   if (archive.isLoading) return <LoadingState />
   if (archive.error) return <ErrorState error={archive.error} onRetry={() => void archive.refetch()} />
 
+  const options = sections.map((s) => ({ value: s.kind, label: s.kind === 'dead' ? copy.archiveDeadTab : copy.archiveIdleTab, count: s.rows.length }))
+  const shown = sections.filter((s) => s.kind === tab)
   return (
     <>
-      {sections.map((s) => (
+      {/* Two tabs always fit side by side, even on a phone: they share the row instead of scrolling it. */}
+      <div className="cw-archive-tabs" data-testid="archive-tabs">
+        <FilterChips variant="tabs" options={options} value={tab} onChange={setTab} label={copy.archiveTabs} />
+      </div>
+      {shown.map((s) => (
           <section key={s.kind} className="cw-sec" data-testid={`archive-${s.kind}`} aria-label={s.title}>
             <h2 className="cw-sec__title">
               {s.title} <span data-testid={`archive-${s.kind}-count`}>({s.rows.length})</span>

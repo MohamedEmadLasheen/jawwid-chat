@@ -73,32 +73,53 @@ const openArchive = async () => {
 }
 
 describe('the archive view', () => {
-  it('lists both kinds under their own labelled sections, with counts', async () => {
+  it('shows the two kinds as TABS side by side, each with its count; one section at a time', async () => {
     await openArchive()
-    const dead = await screen.findByTestId('archive-dead')
-    const idle = screen.getByTestId('archive-idle')
-    expect(within(dead).getByText('Dead team')).toBeInTheDocument()
-    expect(within(idle).getByText('Idle team')).toBeInTheDocument()
-    expect(within(idle).getByText('Idle two')).toBeInTheDocument()
-    expect(within(dead).queryByText('Idle team')).not.toBeInTheDocument()
-    expect(screen.getByTestId('archive-dead-count')).toHaveTextContent('(1)')
+    const tabs = await screen.findByRole('group', { name: /Archive sections|أقسام الأرشيف/ })
+    const [dead, idle] = within(tabs).getAllByRole('button')
+    expect(dead).toHaveAttribute('aria-pressed', 'true')
+    expect(dead).toHaveTextContent('1')
+    expect(idle).toHaveTextContent('2')
+    expect(within(screen.getByTestId('archive-dead')).getByText('Dead team')).toBeInTheDocument()
+    expect(screen.queryByTestId('archive-idle')).not.toBeInTheDocument()
+    await userEvent.click(idle!)
+    const idleSection = screen.getByTestId('archive-idle')
+    expect(within(idleSection).getByText('Idle team')).toBeInTheDocument()
+    expect(within(idleSection).getByText('Idle two')).toBeInTheDocument()
+    expect(screen.queryByText('Dead team')).not.toBeInTheDocument()
     expect(screen.getByTestId('archive-idle-count')).toHaveTextContent('(2)')
   })
 
-  it('shows both sections even when one is empty', async () => {
+  it('on a phone width both tabs are still there, side by side in one row, each reachable by a tap', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    await openArchive()
+    const wrap = await screen.findByTestId('archive-tabs')
+    const tabs = within(wrap).getAllByRole('button')
+    expect(tabs).toHaveLength(2)
+    expect(tabs[0]!.parentElement).toBe(tabs[1]!.parentElement) // one row
+    await userEvent.click(tabs[1]!)
+    expect(screen.getByTestId('archive-idle')).toBeInTheDocument()
+    await userEvent.click(tabs[0]!)
+    expect(screen.getByTestId('archive-dead')).toBeInTheDocument()
+  })
+
+  it('an empty kind still has its tab, with a zero count and an empty note', async () => {
     archive = [make('d-1', 'Dead team', 'dead', true)]
     await openArchive()
-    await screen.findByTestId('archive-dead')
-    expect(screen.getByTestId('archive-idle')).toBeInTheDocument()
+    const tabs = await screen.findByRole('group', { name: /Archive sections|أقسام الأرشيف/ })
+    const idle = within(tabs).getAllByRole('button')[1]!
+    expect(idle).toHaveTextContent('0')
+    await userEvent.click(idle)
     expect(screen.getByTestId('archive-idle-count')).toHaveTextContent('(0)')
     archive = []
   })
 
-  it('shows both sections when the whole archive is empty', async () => {
+  it('shows both tabs when the whole archive is empty', async () => {
     archive = []
     await openArchive()
+    const tabs = await screen.findByRole('group', { name: /Archive sections|أقسام الأرشيف/ })
+    expect(within(tabs).getAllByRole('button')).toHaveLength(2)
     expect(await screen.findByTestId('archive-dead')).toBeInTheDocument()
-    expect(screen.getByTestId('archive-idle')).toBeInTheDocument()
   })
 
   it('has no Delete permanently button on any list row', async () => {

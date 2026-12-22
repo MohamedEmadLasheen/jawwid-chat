@@ -269,7 +269,7 @@ export interface ChatMessage {
   /** The author's profile photo, signed for this viewer in this conversation; null when none. */
   authorAvatarUrl?: string | null
   /** One reaction per actor (server unique index). */
-  reactions?: Array<{ actorId: string; emoji: string }>
+  reactions?: Array<{ actorId: string; emoji: string; /** Who reacted, by name (owner, 2026-12-22). Older servers omit it. */ actorName?: string }>
   /**
    * Present only when `type` is `card`: what the server recorded, for the
    * client to draw (PD-11 lessons, PD-13 scheduled calls). `body` still carries
