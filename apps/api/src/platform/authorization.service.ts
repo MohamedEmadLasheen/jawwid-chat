@@ -671,10 +671,11 @@ export class AuthorizationService {
       // teacher in her place, and loses the chat the moment the handover or cover ends (the basis is read live from
       // the database). Staff-to-staff private chats have no such exception.
       // She answers the teacher; an internal note (invisible to the teacher) is not part of that.
+      // Owner, 2026-12-22: the cover answers in EVERY private chat of the person she covers -- a teacher's, and another
+      // staff member's too (shown under the primary's name).
       if (
         intent.visibility !== Visibility.INTERNAL &&
-        (basis === StaffAccessBasis.HANDOVER || basis === StaffAccessBasis.BACKUP) &&
-        participantKinds.includes(ActorKind.TEACHER)
+        (basis === StaffAccessBasis.HANDOVER || basis === StaffAccessBasis.BACKUP)
       ) {
         return allow(this.modeFor(basis), Moderation.PUBLISHED);
       }
@@ -733,7 +734,7 @@ export class AuthorizationService {
       const held = await this.staffAccess(actor, conv, now);
       // Owner, 2026-12-21: a manager and the super admin are never read-only (see canSend).
       if (held === StaffAccessBasis.MANAGER || held === StaffAccessBasis.SUPER_ADMIN) return true;
-      if (!participantKinds.includes(ActorKind.TEACHER)) return false;
+      // Owner, 2026-12-22: a cover answers every private chat of the person she covers, not only a teacher's.
       return held === StaffAccessBasis.HANDOVER || held === StaffAccessBasis.BACKUP;
     }
     const basis = await this.staffAccess(actor, conv, now);

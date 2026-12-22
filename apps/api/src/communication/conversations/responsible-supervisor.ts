@@ -54,5 +54,21 @@ export async function holdingSupervisors(db: RawQuery, conversationIds: readonly
      GROUP BY c.id
     HAVING count(*) = 1`;
   for (const r of rows) out.set(r.id, r.sup);
+  // Owner, 2026-12-22: a staff-to-staff private chat is held too, by whichever of its two members is being covered right now
+  // (a live shift handover or a live backup link). If both are covered, the lower id holds it (one primary per chat).
+  const still = rest.filter((id) => !out.has(id));
+  if (still.length === 0) return out;
+  const staffRows = await db.$queryRaw<Array<{ id: string; sup: string }>>`
+    SELECT c.id::text AS id, min(cm.actor_id::text) AS sup
+      FROM chat.conversation c
+      JOIN chat.conversation_member cm ON cm.conversation_id = c.id AND cm.actor_kind = 'staff' AND cm.left_at IS NULL
+      JOIN chat.staff s ON s.id = cm.actor_id AND s.is_active AND s.left_at IS NULL
+     WHERE c.id = ANY(${[...still]}::uuid[]) AND c.type = 'direct' AND c.family_id IS NULL
+       AND (EXISTS (SELECT 1 FROM chat.shift_handover h WHERE h.primary_staff_id = cm.actor_id AND h.ended_at IS NULL)
+            OR EXISTS (SELECT 1 FROM chat.supervisor_backup b
+                        WHERE b.primary_id = cm.actor_id AND b.ended_at IS NULL
+                          AND chat.backup_is_active(b.primary_id, b.backup_id, now())))
+     GROUP BY c.id`;
+  for (const r of staffRows) out.set(r.id, r.sup);
   return out;
 }
