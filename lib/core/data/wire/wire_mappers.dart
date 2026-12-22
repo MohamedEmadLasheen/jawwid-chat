@@ -364,6 +364,7 @@ abstract final class WireMappers {
       mayChangePhoto: json['viewerMayChangePhoto'] == true,
       hasOwnPhoto: json['hasOwnPhoto'] == true,
       lessonLink: lessonLink(json['lessonLink']),
+      mayDeleteArchived: json['archiveKind'] != null && json['viewerMayDeleteArchived'] == true,
     );
   }
 

@@ -34,6 +34,7 @@ import '../../calls/domain/call_timeline.dart';
 import '../../calls/presentation/call_card.dart';
 import '../../calls/presentation/calls_actions.dart';
 import '../../conversations/application/conversations_controller.dart';
+import '../../conversations/presentation/chat_archive_screen.dart' show confirmAndDeleteArchivedChat;
 import '../../lessons/domain/lesson_menu.dart';
 import '../../lessons/presentation/lesson_ticket_sheet.dart';
 import '../../lessons/presentation/teacher_schedule_screen.dart';
@@ -2039,7 +2040,10 @@ class _ChatMoreMenu extends ConsumerWidget {
     // PD-80: staff may set this chat's own lesson link (the server decides who really may).
     final canSetLink = _viewerIsStaff(ref) &&
         (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
-    if (!canSchedule && onOpenTheme == null && !canSetLink && onOpenScheduled == null) return const SizedBox.shrink();
+    final canDeleteArchived = conversation.mayDeleteArchived;
+    if (!canSchedule && onOpenTheme == null && !canSetLink && onOpenScheduled == null && !canDeleteArchived) {
+      return const SizedBox.shrink();
+    }
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -2050,6 +2054,12 @@ class _ChatMoreMenu extends ConsumerWidget {
         if (choice == 'theme') onOpenTheme?.call();
         if (choice == 'lessonLink') unawaited(editLessonLink(context, ref, conversation));
         if (choice == 'scheduled') onOpenScheduled?.call();
+        if (choice == 'deleteArchived') {
+          unawaited(() async {
+            final gone = await confirmAndDeleteArchivedChat(context, ref, conversation);
+            if (gone && context.mounted) Navigator.of(context).maybePop();
+          }());
+        }
       },
       itemBuilder: (context) => [
         if (onOpenTheme != null)
@@ -2077,6 +2087,15 @@ class _ChatMoreMenu extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule_send_outlined),
               title: Text(l10n.scheduledListTitle),
+            ),
+          ),
+        if (canDeleteArchived)
+          PopupMenuItem<String>(
+            value: 'deleteArchived',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
+              title: Text(l10n.chatArchiveDeletePermanently),
             ),
           ),
         if (canSchedule)

@@ -110,76 +110,91 @@ void main() {
     expect(opened, 'd1');
   });
 
-  testWidgets('delete is offered only where the server allows it', (tester) async {
-    final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true), row('i1', ArchiveKind.idle)]);
+  testWidgets('no row carries a delete button, even where the server allows deleting', (tester) async {
+    final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true), row('i1', ArchiveKind.idle, mayDelete: true)]);
     await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: archive));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('archive-delete-d1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('archive-delete-i1')), findsNothing);
-    expect(find.text('حذف نهائي'), findsOneWidget);
-  });
-
-  testWidgets('no delete anywhere when nobody may', (tester) async {
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: _Archive([row('d1', ArchiveKind.dead)])));
     await tester.pumpAndSettle();
     expect(find.text('حذف نهائي'), findsNothing);
+    expect(find.byKey(const ValueKey('archive-delete-d1')), findsNothing);
   });
 
-  testWidgets('confirmation names the chat; cancel deletes nothing', (tester) async {
-    final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true)]);
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: archive));
+  testWidgets('both sections show with their counts when one or both are empty', (tester) async {
+    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: _Archive([row('d1', ArchiveKind.dead)])));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('archive-delete-d1')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Chat d1'), findsWidgets);
-    expect(find.textContaining('لا يمكن التراجع'), findsOneWidget);
-    expect(find.textContaining('الرسائل والوسائط'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('archive-delete-cancel')));
-    await tester.pumpAndSettle();
-    expect(archive.deleted, isEmpty);
-    expect(find.byType(ConversationTile), findsOneWidget);
+    expect(find.text('لا أحد متاح للرد (1)'), findsOneWidget);
+    expect(find.text('بلا رسائل منذ 30 يومًا (0)'), findsOneWidget);
   });
 
-  testWidgets('confirming deletes and drops the row', (tester) async {
-    final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true), row('d2', ArchiveKind.dead, mayDelete: true)]);
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: archive));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('archive-delete-d1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('archive-delete-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(archive.deleted, ['d1']);
-    expect(find.byKey(const ValueKey('archive-row-d1')), findsNothing);
-    expect(find.byKey(const ValueKey('archive-row-d2')), findsOneWidget);
-  });
-
-  testWidgets('a 409 shows the server message and keeps the row', (tester) async {
-    const message = 'this conversation holds a record (lesson) that must be handled first';
-    final archive = _Archive(
-      [row('d1', ArchiveKind.dead, mayDelete: true)],
-      failWith: const AppError(AppErrorKind.unknown, code: 'COMM.ARCHIVE_DELETE_BLOCKED', serverMessage: message),
-    );
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: archive));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('archive-delete-d1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('archive-delete-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(find.text(message), findsOneWidget);
-    expect(find.byKey(const ValueKey('archive-row-d1')), findsOneWidget);
-  });
-
-  testWidgets('empty archive says so', (tester) async {
+  testWidgets('both sections show even when the whole archive is empty', (tester) async {
     await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: _Archive([])));
     await tester.pumpAndSettle();
-    expect(find.text('الأرشيف فارغ'), findsOneWidget);
+    expect(find.text('لا أحد متاح للرد (0)'), findsOneWidget);
+    expect(find.text('بلا رسائل منذ 30 يومًا (0)'), findsOneWidget);
+  });
+
+  group('Delete permanently from inside the open chat', () {
+    Widget opener(Conversation c, _Archive archive, {void Function(bool)? onResult}) => harness(
+          Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                key: const ValueKey('go'),
+                onPressed: () async => onResult?.call(await confirmAndDeleteArchivedChat(context, ref, c)),
+                child: const Text('go'),
+              ),
+            ),
+          ),
+          archive: archive,
+        );
+    final chat = Conversation(
+      id: 'd1',
+      kind: ConversationKind.adminDirect,
+      title: 'Chat d1',
+      updatedAt: now,
+      mayDeleteArchived: true,
+    );
+
+    testWidgets('confirmation names the chat; cancel deletes nothing', (tester) async {
+      final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true)]);
+      bool? result;
+      await tester.pumpWidget(opener(chat, archive, onResult: (r) => result = r));
+      await tester.tap(find.byKey(const ValueKey('go')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Chat d1'), findsWidgets);
+      expect(find.textContaining('لا يمكن التراجع'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('archive-delete-cancel')));
+      await tester.pumpAndSettle();
+      expect(archive.deleted, isEmpty);
+      expect(result, false);
+    });
+
+    testWidgets('confirming deletes through the server', (tester) async {
+      final archive = _Archive([row('d1', ArchiveKind.dead, mayDelete: true)]);
+      bool? result;
+      await tester.pumpWidget(opener(chat, archive, onResult: (r) => result = r));
+      await tester.tap(find.byKey(const ValueKey('go')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('archive-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(archive.deleted, ['d1']);
+      expect(result, true);
+    });
+
+    testWidgets('a 409 shows the server message and the chat stays', (tester) async {
+      const message = 'this conversation holds a record (lesson) that must be handled first';
+      final archive = _Archive(
+        [row('d1', ArchiveKind.dead, mayDelete: true)],
+        failWith: const AppError(AppErrorKind.unknown, code: 'COMM.ARCHIVE_DELETE_BLOCKED', serverMessage: message),
+      );
+      bool? result;
+      await tester.pumpWidget(opener(chat, archive, onResult: (r) => result = r));
+      await tester.tap(find.byKey(const ValueKey('go')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('archive-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(result, false);
+    });
   });
 
   group('the entry on the chats screen', () {
