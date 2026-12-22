@@ -210,7 +210,7 @@ describe('D · supervisor tabs and labels shared with the cover (owner, 2026-12-
     // The backup sees the primary she covers, and nothing else.
     expect(await names(backup)).toEqual([s.ownerId]);
     expect((await tools.supervisorTabs(backup)).tabs[0]!.canLabel).toBe(true);
-    expect((await tools.supervisorTabs(s.managerId)).tabs.every((t) => t.canLabel === false)).toBe(true);
+    expect((await tools.supervisorTabs(s.managerId)).tabs.every((t) => t.canLabel === true)).toBe(true);
     // The department manager sees both supervisors of her department.
     expect((await names(s.managerId)).sort()).toEqual([s.ownerId, s.otherAdminId].sort());
     // The super admin sees every supervisor.
@@ -222,12 +222,26 @@ describe('D · supervisor tabs and labels shared with the cover (owner, 2026-12-
     expect(await names(other)).toEqual([]);
   });
 
-  it('a manager and the super admin READ the primary\'s labels but cannot change them', async () => {
+  it('a manager (her department) and the super admin (all) EDIT the primary\'s labels and members; another department\'s manager cannot', async () => {
     const lab = await tools.createLabel(s.ownerId, { name: 'Escalated', color: '4' });
     await tools.setConversationLabels(s.ownerId, groupId, [lab.id]);
-    const seen = (await tools.labelsFor(s.managerId, [groupId])).get(groupId)!;
-    expect(seen).toEqual([expect.objectContaining({ id: lab.id, canEdit: false })]);
-    await expect(tools.updateLabel(s.managerId, lab.id, { name: 'x' })).rejects.toEqual(code(CommErrorCode.STAFF_TOOL_NOT_FOUND));
+    expect((await tools.labelsFor(s.managerId, [groupId])).get(groupId)).toEqual([expect.objectContaining({ id: lab.id, canEdit: true })]);
+    const made = await tools.createLabel(s.managerId, { name: 'Mgr made', color: '2' }, s.ownerId);
+    expect(made.ownerId).toBe(s.ownerId);
+    await tools.setConversationLabels(s.managerId, groupId, [lab.id, made.id], s.ownerId);
+    expect((await tools.labelsFor(s.ownerId, [groupId])).get(groupId)!.map((l) => l.name)).toEqual(['Escalated', 'Mgr made']);
+    await tools.updateLabel(s.managerId, made.id, { name: 'Renamed' });
+    await tools.deleteLabel(s.managerId, made.id);
+
+    const sa = await addStaff('sa2', 'super_admin');
+    await tools.updateLabel(sa, lab.id, { name: 'By super admin' });
+    await tools.setConversationLabels(sa, groupId, [], s.ownerId);
+    expect((await tools.labelsFor(s.ownerId, [groupId])).get(groupId)).toBeUndefined();
+
+    const other = await addStaff('mgr_t2', 'manager');
+    await g.prisma.$executeRawUnsafe(`insert into chat.department (kind, display_name, manager_id) values ('teachers', 'teachers', $1::uuid)`, other);
+    await expect(tools.updateLabel(other, lab.id, { name: 'x' })).rejects.toEqual(code(CommErrorCode.STAFF_TOOL_NOT_FOUND));
+    await expect(tools.createLabel(other, { name: 'y', color: '1' }, s.ownerId)).rejects.toEqual(code(CommErrorCode.STAFF_TOOL_NOT_FOUND));
   });
 
   it('a handover substitute keeps the tab after the shift ends, but no longer writes the labels', async () => {

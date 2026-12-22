@@ -489,7 +489,7 @@ describe('PD-80: held messages are red in the list (staff only)', () => {
     conv('g-calm', { title: 'Calm group', unreadCount: 0, supervisor: SUP }),
     conv('g-other', { title: 'Other group', unreadCount: 0, supervisor: { id: 'sup-x', name: 'Rehab Supervisor' } }),
   ]
-  const routes = () => ({ '/me/supervisor-tabs': { tabs: [{ ...SUP, canLabel: false }, { id: 'sup-x', name: 'Rehab Supervisor', canLabel: false }] } })
+  const routes = () => ({ '/me/supervisor-tabs': { tabs: [{ ...SUP, canLabel: true }, { id: 'sup-x', name: 'Rehab Supervisor', canLabel: true }] } })
 
   it('the row is red with the fixed preview, the supervisor chip is red and counts it, and the Held tab counts chats', async () => {
     stubApi(chats(), routes())
@@ -599,7 +599,7 @@ describe('supervisor tabs when one substitute holds several supervisors', () => 
 
   it('the operations manager sees the same tabs with the red counts, and each row carries its unread badge and the supervisor name', async () => {
     const manager = makeStaff({ id: 'mgr-1', role: 'manager' })
-    stubApi(chats(), { '/me/supervisor-tabs': { tabs: SUPS.map((p) => ({ ...p, canLabel: false })) } })
+    stubApi(chats(), { '/me/supervisor-tabs': { tabs: SUPS.map((p) => ({ ...p, canLabel: true })) } })
     renderChat('/chat', 'en', manager)
     const row = await screen.findByTestId('sup-tabs')
     const tabs = within(row).getAllByRole('tab')
