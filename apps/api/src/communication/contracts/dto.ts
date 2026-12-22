@@ -390,6 +390,10 @@ export interface ConversationDto {
    * deciding from membership as before.
    */
   viewerMayWrite?: boolean;
+  /** Archive list only: `dead` = nobody left to answer, `idle` = two live members but quiet for 30 days. Absent in the main list. */
+  archiveKind?: 'dead' | 'idle' | null;
+  /** Archive list only: whether THIS viewer is offered "delete permanently" (super admin and department managers). */
+  viewerMayDeleteArchived?: boolean;
   /**
    * Detail only, and only on a group: whether THIS viewer may set or remove the group's own photo (a supervisor, a manager or a
    * teacher in it). The API enforces the rule on every write; this only tells the screens whether to show the control.
@@ -588,6 +592,8 @@ export function toConversationDto(
     cover?: ConversationCoverDto | null;
     speakAs?: { supervisorId: string; supervisorName: string } | null;
     viewerMayWrite?: boolean;
+    archiveKind?: 'dead' | 'idle' | null;
+    viewerMayDeleteArchived?: boolean;
     viewerMayChangePhoto?: boolean;
     viewerMayRename?: boolean;
     hasOwnPhoto?: boolean;
@@ -644,6 +650,7 @@ export function toConversationDto(
     ...(extra?.cover !== undefined ? { cover: extra.cover } : {}),
     ...(extra?.speakAs ? { speakAs: extra.speakAs } : {}),
     ...(extra?.viewerMayWrite !== undefined ? { viewerMayWrite: extra.viewerMayWrite } : {}),
+    ...(extra?.archiveKind !== undefined ? { archiveKind: extra.archiveKind, viewerMayDeleteArchived: extra.viewerMayDeleteArchived === true } : {}),
     ...(extra?.viewerMayChangePhoto !== undefined ? { viewerMayChangePhoto: extra.viewerMayChangePhoto } : {}),
     ...(extra?.viewerMayRename !== undefined ? { viewerMayRename: extra.viewerMayRename } : {}),
     ...(extra?.hasOwnPhoto !== undefined ? { hasOwnPhoto: extra.hasOwnPhoto } : {}),

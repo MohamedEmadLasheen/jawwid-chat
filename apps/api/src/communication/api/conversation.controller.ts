@@ -5,6 +5,8 @@ import { AvatarService } from '../profile/avatar.service';
 import { isGeneratedKey } from '../../avatars/avatar-subjects';
 import { Body, Controller, Delete, Inject, Optional, Get, Param, Patch, Post, Query, UseFilters } from '@nestjs/common';
 import { ConversationService } from '../conversations/conversation.service';
+import { ConversationArchiveService } from '../conversations/conversation-archive.service';
+import { mayDeleteArchived } from '../conversations/conversation-archive';
 import { ActorKind } from '../contracts/vocab';
 import { MessageService } from '../messages/message.service';
 import { CallService } from '../calls/call.service';
@@ -49,6 +51,8 @@ export class ConversationController {
     @Optional() private readonly avatars?: AvatarService,
     // PD-80: the pinned lesson link. Optional like the rest.
     @Optional() private readonly shield?: ShieldService,
+    // The archive's permanent deletion. Optional like the rest.
+    @Optional() private readonly archives?: ConversationArchiveService,
   ) {}
 
   /**
@@ -65,8 +69,34 @@ export class ConversationController {
   @Requires('chat.use')
   @Get()
   async list(@ActorId() actorId: string, @Query('q') q?: string) {
+    return this.buildList(actorId, q, false);
+  }
+
+  /**
+   * The archive (2026-12-21): what the archive rule holds back from the main list, for staff, within the access they already
+   * have. Two sections, told apart by `archiveKind`: `dead` (nobody left to answer) and `idle` (two live members, quiet for 30
+   * days). `viewerMayDeleteArchived` says whether to offer "delete permanently" (super admin and managers only).
+   */
+  @Requires('chat.use')
+  @Get('archive')
+  async archive(@ActorId() actorId: string, @Query('q') q?: string) {
+    return this.buildList(actorId, q, true);
+  }
+
+  /** Permanent deletion of one ARCHIVED conversation, with all its messages and media. The body must carry `confirm: true`. */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post(':id/delete-permanently')
+  async deletePermanently(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { confirm?: unknown }) {
+    if (!this.archives) throw new Error('the archive is not wired in this build');
+    return this.archives.deletePermanently(actorId, id, body?.confirm);
+  }
+
+  private async buildList(actorId: string, q: string | undefined, archive: boolean) {
     const actor = await this.conversations.requireActor(actorId);
-    const rows = await this.conversations.listForActor(actorId);
+    const archived = archive ? await this.conversations.listArchiveForActor(actorId) : null;
+    const rows = archived ? archived.rows : await this.conversations.listForActor(actorId);
+    const mayDelete = archive && mayDeleteArchived(actor.staffRole);
     const ids = rows.map((c) => c.id);
     // Every per-row fact is computed for exactly the ids listForActor
     // authorized, each in one batch: unread counts (the caller's own
@@ -145,6 +175,7 @@ export class ConversationController {
           speakAs: speakAs.get(c.id) ?? null,
           ...(mayWrite.has(c.id) ? { viewerMayWrite: mayWrite.get(c.id) } : {}),
           ...(actor.kind === 'staff' ? { supervisor: supervisors.get(c.id) ?? null } : {}),
+          ...(archived ? { archiveKind: archived.kinds.get(c.id) ?? null, viewerMayDeleteArchived: mayDelete } : {}),
         }),
       ),
     };

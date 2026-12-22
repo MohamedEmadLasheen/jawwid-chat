@@ -796,6 +796,53 @@ class L10nAr extends L10n {
   String get archivedHide => 'إخفاء المؤرشفة';
 
   @override
+  String get chatArchiveTitle => 'الأرشيف';
+
+  @override
+  String get chatArchiveOpen => 'الأرشيف';
+
+  @override
+  String get chatArchiveDeadTitle => 'لا أحد متاح للرد';
+
+  @override
+  String get chatArchiveDeadBody =>
+      'غادر أحد الأعضاء، أو حُذف أو عُطّل أحد الحسابات.';
+
+  @override
+  String get chatArchiveIdleTitle => 'بلا رسائل منذ 30 يومًا';
+
+  @override
+  String get chatArchiveIdleBody =>
+      'الطرفان ما زالا موجودين لكن لم يكتب أحد منذ 30 يومًا. أي رسالة جديدة تعيد المحادثة إلى القائمة الرئيسية.';
+
+  @override
+  String get chatArchiveEmptyTitle => 'الأرشيف فارغ';
+
+  @override
+  String get chatArchiveEmptyBody =>
+      'المحادثات التي لا أحد يستطيع الرد فيها، والمحادثات الهادئة منذ 30 يومًا، تظهر هنا.';
+
+  @override
+  String get chatArchiveErrorTitle => 'تعذّر تحميل الأرشيف';
+
+  @override
+  String get chatArchiveDeletePermanently => 'حذف نهائي';
+
+  @override
+  String get chatArchiveDeleteTitle => 'حذف هذه المحادثة نهائيًا؟';
+
+  @override
+  String chatArchiveDeleteBody(String title) {
+    return 'سيتم حذف «$title» نهائيًا. لا يمكن التراجع عن ذلك، وسيُحذف معها كل الرسائل والوسائط.';
+  }
+
+  @override
+  String get chatArchiveDeleted => 'تم حذف المحادثة نهائيًا.';
+
+  @override
+  String get chatArchiveDeleteFailed => 'تعذّر حذف المحادثة. حاول مرة أخرى.';
+
+  @override
   String get callHistoryEmptyBody => 'ستظهر هنا المكالمات التي تشارك فيها.';
 
   @override

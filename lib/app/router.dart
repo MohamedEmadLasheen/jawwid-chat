@@ -13,6 +13,7 @@ import '../features/calls/presentation/active_call_screen.dart';
 import '../features/calls/presentation/calls_screen.dart';
 import '../features/conversations/application/chat_realtime.dart';
 import '../features/conversations/application/realtime_keeper.dart';
+import '../features/conversations/presentation/chat_archive_screen.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
@@ -83,6 +84,7 @@ abstract final class Routes {
   /// there is no Profile tab, and there never will be.
   static String conversationProfile(String id) => '/chats/$id/info';
   static const newStaffGroup = '/staff-groups/new';
+  static const chatArchive = '/chat-archive';
   static String staffGroupInfo(String id) => '/staff-groups/$id';
 
   /// What has been shared in one conversation. Secondary navigation, reached only from
@@ -315,6 +317,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // PD-39: a board opens full screen, above the tab bar: the page needs the room.
+      // The staff archive: chats nobody can answer, and chats quiet for 30 days.
+      GoRoute(
+        path: Routes.chatArchive,
+        pageBuilder: (context, state) => _page(state, const ChatArchiveScreen()),
+      ),
       GoRoute(
         path: Routes.newStaffGroup,
         pageBuilder: (context, state) => _page(state, const NewStaffGroupScreen()),

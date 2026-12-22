@@ -73,6 +73,7 @@ abstract final class ErrorMapper {
       code: code,
       retryAfter: _retryAfterOf(response),
       detail: _detailOf(response.data),
+      serverMessage: _messageOf(response.data),
     );
   }
 
@@ -171,6 +172,15 @@ abstract final class ErrorMapper {
 
     final flat = body['code'] ?? body['error_code'] ?? nested;
     return flat is String && flat.isNotEmpty ? flat : null;
+  }
+
+  /// The envelope's `error.message`, when it is a non-empty string.
+  static String? _messageOf(Object? body) {
+    if (body is List<int>) body = _jsonOf(body);
+    if (body is! Map) return null;
+    final nested = body['error'];
+    final message = nested is Map ? nested['message'] : null;
+    return message is String && message.trim().isNotEmpty ? message.trim() : null;
   }
 
   /// The communication engine's `error.detail`, when it is an object; null otherwise.

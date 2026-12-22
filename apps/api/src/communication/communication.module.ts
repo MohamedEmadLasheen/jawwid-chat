@@ -25,6 +25,7 @@ import {
 } from '../platform/tokens';
 
 import { ConversationService } from './conversations/conversation.service';
+import { ConversationArchiveService } from './conversations/conversation-archive.service';
 import { MessageService } from './messages/message.service';
 import { ShieldService } from '../contact-shield/shield.service';
 import { ShieldController } from '../contact-shield/shield.controller';
@@ -119,6 +120,7 @@ import { SeatController } from './seats/seat.controller';
     redisProvider,
     RedisClientShutdown,
     ConversationService,
+    ConversationArchiveService,
     // PD-35: the visible seat; features register their reasons' policies.
     SeatPolicyRegistry,
     ConversationSeatService,
@@ -180,6 +182,7 @@ import { SeatController } from './seats/seat.controller';
   ],
   exports: [
     ConversationService,
+    ConversationArchiveService,
     // PD-36: the worker's sweep, and PD-35's 'mention' seat policy.
     MentionService,
     SeatPolicyRegistry,

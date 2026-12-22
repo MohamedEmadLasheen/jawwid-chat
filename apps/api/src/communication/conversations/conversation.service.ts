@@ -27,6 +27,7 @@ import { StaffAccessBasis as Basis, type StaffAccessBasis } from '../../platform
 import { isStandingBackup } from '../../platform/standing-backup';
 import { Actor, SYSTEM_ACTOR, isConversationStaff } from '../../platform/types';
 import { OutboxService } from '../outbox/outbox.service';
+import { archiveKinds, notArchivedSql, type ArchiveKind } from './conversation-archive';
 import { dashboardTile, type DashboardTile } from '../../dashboard/dashboard-tile';
 import type { ConversationCoverDto, ConversationWithLearner, MemberAwayDto, ResolvedMember } from '../contracts/dto';
 import { CommEvent } from '../contracts/events';
@@ -723,7 +724,9 @@ export class ConversationService {
     const organizationId = a.organizationId as string;
 
     const key = ConversationService.directKey(a.actorId, b.actorId);
-    const existing = await this.prisma.conversation.findUnique({ where: { directKey: key } });
+    const found = await this.prisma.conversation.findUnique({ where: { directKey: key } });
+    // Sending to a person always goes to the one LIVE chat between the two, and an archived (dead) one is never reused.
+    const existing = found && (await this.retireIfDead(found)) ? null : found;
     if (existing) return existing;
 
     // The family context is whichever side is a family contact.
@@ -779,6 +782,18 @@ export class ConversationService {
       }
       throw e;
     }
+  }
+
+  /**
+   * A private chat that has lost a side (fewer than two live members, or closed) is archived and keeps its messages, but must
+   * not be handed out again: its `direct_key` is released (the column is NOT NULL for a direct, so it is renamed, never cleared)
+   * and the caller creates a fresh chat. Returns true when it did. A chat with two live members is never touched.
+   */
+  private async retireIfDead(conv: Pick<Conversation, 'id' | 'type' | 'directKey'>): Promise<boolean> {
+    if (conv.type !== ConversationType.DIRECT || !conv.directKey || conv.directKey.startsWith('archived:')) return false;
+    if ((await archiveKinds(this.prisma, [conv.id])).get(conv.id) !== 'dead') return false;
+    await this.prisma.conversation.update({ where: { id: conv.id }, data: { directKey: `archived:${conv.id}` } });
+    return true;
   }
 
   private static roleFor(actor: Actor): string {
@@ -1340,7 +1355,8 @@ export class ConversationService {
     for (const contactId of contactIds) {
       try {
         const key = ConversationService.directKey(staffId, contactId);
-        if (await this.prisma.conversation.findUnique({ where: { directKey: key }, select: { id: true } })) continue;
+        const there = await this.prisma.conversation.findUnique({ where: { directKey: key } });
+        if (there && !(await this.retireIfDead(there))) continue;
         await this.getOrCreateDirect(staffId, contactId);
         opened += 1;
       } catch {
@@ -2327,7 +2343,25 @@ export class ConversationService {
     return (await this.authz.staffGroupsEnabled(actorId)) ? rows : rows.filter((c) => c.type !== ConversationType.STAFF_GROUP);
   }
 
-  private async listForActorUnfiltered(actorId: string): Promise<ConversationWithLearner[]> {
+  /**
+   * The archive (owner, 2026-12-21): the conversations this staff member can reach that the archive rule holds back from the main
+   * list, each with its kind -- `dead` (nobody left to answer) or `idle` (two live members, no message for 30 days). Only ids the
+   * normal scope already returns, so the archive never widens anyone's access. Everyone who is not staff has no archive.
+   */
+  async listArchiveForActor(actorId: string): Promise<{ rows: ConversationWithLearner[]; kinds: Map<string, ArchiveKind> }> {
+    const actor = await this.requireActor(actorId);
+    if (actor.kind !== ActorKind.STAFF) return { rows: [], kinds: new Map() };
+    let rows = await this.listForActorUnfiltered(actorId, 'archive');
+    if (rows.some((c) => c.type === ConversationType.STAFF_GROUP) && !(await this.authz.staffGroupsEnabled(actorId))) {
+      rows = rows.filter((c) => c.type !== ConversationType.STAFF_GROUP);
+    }
+    const kinds = await archiveKinds(this.prisma, rows.map((c) => c.id));
+    const kept = rows.filter((c) => kinds.has(c.id));
+    const wanted = new Set(kept.map((c) => c.id));
+    return { rows: kept, kinds: new Map([...kinds].filter(([id]) => wanted.has(id))) };
+  }
+
+  private async listForActorUnfiltered(actorId: string, mode: 'main' | 'archive' = 'main'): Promise<ConversationWithLearner[]> {
     const actor = await this.requireActor(actorId);
 
     if (actor.kind === ActorKind.STAFF) {
@@ -2343,7 +2377,10 @@ export class ConversationService {
       if (!actor.organizationId) return [];
 
       const now = new Date();
-      const ids = await this.authz.visibleConversationIds(actor, now);
+      const scoped = await this.authz.visibleConversationIds(actor, now);
+      // The archive rule, applied before the cap so an archived chat never takes a place from a live one.
+      const held = await archiveKinds(this.prisma, scoped, now);
+      const ids = scoped.filter((id) => (mode === 'archive' ? held.has(id) : !held.has(id)));
       if (ids.length === 0) return [];
       const rows = await this.prisma.conversation.findMany({
         where: { id: { in: ids }, organizationId: actor.organizationId },
@@ -2382,12 +2419,17 @@ export class ConversationService {
     // and nothing else. The learner rides along on that join, so a learner can
     // only ever reach a caller who is already a member of the conversation it
     // belongs to -- there is no second, wider query to get it wrong in.
-    return this.prisma.conversation.findMany({
+    if (mode === 'archive') return [];
+    const mine = await this.prisma.conversation.findMany({
       where: { members: { some: { actorId: actor.actorId, leftAt: null } } },
       include: { learner: true },
       orderBy: { lastActivityAt: 'desc' },
       take: 200,
     });
+    // A parent or a teacher has no archive screen, so only a conversation nobody can answer leaves their list; an idle one stays
+    // where they can find it.
+    const held = await archiveKinds(this.prisma, mine.map((c) => c.id));
+    return mine.filter((c) => held.get(c.id) !== 'dead');
   }
 
   /**
@@ -2410,6 +2452,7 @@ export class ConversationService {
     if (!actor.isActive) throw new CommError(CommErrorCode.ACTOR_INACTIVE, 'actor is inactive');
     if (!isConversationStaff(actor) || !actor.organizationId) return [];
 
+    // The tile counts exactly what the main list shows, so a chat the archive rule holds back is not waiting for anyone.
     const ids = await this.authz.visibleConversationIds(actor, now);
     if (ids.length === 0) return [dashboardTile('chats.waiting', 0)];
     const [row] = await this.prisma.$queryRaw<Array<{ count: number; oldest: Date | null }>>`
@@ -2418,6 +2461,7 @@ export class ConversationService {
        WHERE c.id = ANY(${ids}::uuid[])
          AND c.organization_id = ${actor.organizationId}::uuid
          AND c.archived_at IS NULL
+         AND ${notArchivedSql(now)}
          AND c.resolved_at IS NULL
          AND c.last_customer_message_at IS NOT NULL
          AND (c.last_staff_message_at IS NULL OR c.last_customer_message_at > c.last_staff_message_at)`;

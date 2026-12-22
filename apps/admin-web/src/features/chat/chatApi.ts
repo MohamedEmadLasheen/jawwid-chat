@@ -440,6 +440,12 @@ async function uploadWallpaper(conversationId: string, blob: Blob): Promise<{ wa
   return api.post<{ wallpaperUrl: string }>(`${conv(conversationId)}/wallpaper`, { objectKey: grant.objectKey })
 }
 
+/** The server's archive: chats nobody can answer (`dead`) or that were idle 30 days (`idle`). */
+export interface ArchivedConversation extends ChatConversation {
+  archiveKind: 'dead' | 'idle'
+  viewerMayDeleteArchived: boolean
+}
+
 export interface StaffGroupMember {
   actorId: string
   actorKind: 'staff' | 'teacher'
@@ -453,6 +459,10 @@ export interface StaffGroupPerson extends StaffGroupMember {
 export const chatApi = {
   list: () => api.get<{ conversations: ChatConversation[] }>('/conversations').then((r) => r.conversations),
   get: (id: string) => api.get<ChatConversation>(conv(id)),
+  /** The server's archive (same shape as `list`, plus archiveKind and viewerMayDeleteArchived). */
+  archive: () => api.get<{ conversations: ArchivedConversation[] }>('/conversations/archive').then((r) => r.conversations),
+  /** Deletes an archived chat for good, with every message and media. The server decides who may and refuses a blocked one (409). */
+  deletePermanently: (id: string) => api.post<unknown>(`${conv(id)}/delete-permanently`, { confirm: true }),
   /** PD-71: a group's own photo -- a signed PUT grant, then the commit once the bytes are stored; the server decides who may. */
   authorizeGroupPhoto: (id: string, mimeType: string, byteSize: number) =>
     api.post<{ objectKey: string; uploadUrl: string; method: string; headers: Record<string, string> }>(`${conv(id)}/avatar/upload`, { mimeType, byteSize }),
@@ -677,6 +687,7 @@ export interface PersonHit {
 export const chatKeys = {
   all: ['chat'] as const,
   list: ['chat', 'conversations'] as const,
+  archive: ['chat', 'archive'] as const,
   conversation: (id: string) => ['chat', 'conversation', id] as const,
   messages: (id: string) => ['chat', 'messages', id] as const,
   shieldView: (id: string, messageId: string) => ['chat', 'shield-view', id, messageId] as const,

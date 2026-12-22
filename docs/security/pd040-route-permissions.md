@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-780 routes.
+782 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -181,6 +181,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/conversations/:id/avatar` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoCommit` |
 | POST | `/api/v1/conversations/:id/avatar/upload` | chat.use | `communication/api/conversation.controller.ts#ConversationController.photoUpload` |
 | GET | `/api/v1/conversations/:id/call-capability` | calls.use | `communication/api/conversation.controller.ts#ConversationController.callCapability` |
+| POST | `/api/v1/conversations/:id/delete-permanently` | chat.use | `communication/api/conversation.controller.ts#ConversationController.deletePermanently` |
 | POST | `/api/v1/conversations/:id/join` | chat.use | `communication/seats/seat.controller.ts#SeatController.join` |
 | PUT | `/api/v1/conversations/:id/labels` | chat.use | `communication/api/staff-tools.controller.ts#StaffToolsController.setLabels` |
 | GET | `/api/v1/conversations/:id/learners` | chat.use | `lessons/journey.controller.ts#JourneyController.groupLearners` |
@@ -199,6 +200,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/conversations/:id/teacher-preview` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.groupPreview` |
 | PATCH | `/api/v1/conversations/:id/title` | chat.use | `communication/api/conversation.controller.ts#ConversationController.renameGroup` |
 | GET | `/api/v1/conversations/:id/trial-tickets` | chat.use | `lessons/trial.controller.ts#TrialTicketsController.tickets` |
+| GET | `/api/v1/conversations/archive` | chat.use | `communication/api/conversation.controller.ts#ConversationController.archive` |
 | POST | `/api/v1/conversations/direct` | chat.use | `communication/api/conversation.controller.ts#ConversationController.direct` |
 | GET | `/api/v1/conversations/direct-candidates` | chat.use | `communication/api/conversation.controller.ts#ConversationController.directCandidates` |
 | POST | `/api/v1/conversations/family-group` | chat.manage | `communication/api/conversation.controller.ts#ConversationController.familyGroup` |

@@ -23,9 +23,10 @@ import { LabelChip, LabelsDialog } from './LabelsDialog'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { waitTone, waitedFor, type QueueSection } from './queue'
+import { ArchiveView } from './ArchiveView'
 import { TrialBadge, isTrialGroup } from '@/shared/components/TrialBadge'
 
-export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'waiting' | 'held'
+export type View = 'all' | 'unread' | 'favorites' | 'groups' | 'joined' | 'archived' | 'archive' | 'waiting' | 'held'
 
 /**
  * The conversation list. What is in it is exactly what the server returned
@@ -41,6 +42,7 @@ export function ConversationList({
   onOpenPerson,
   actions,
   initialView = 'all',
+  onArchiveDeleted,
 }: {
   conversations: ChatConversation[]
   selectedId: string | null
@@ -53,6 +55,8 @@ export function ConversationList({
   actions?: ReactNode
   /** PD-44: the view to open on (the Dashboard's tile opens Waiting for a reply). */
   initialView?: View
+  /** A chat was deleted for good from the archive (the page leaves it if it is the open one). */
+  onArchiveDeleted?: (id: string) => void
 }) {
   const { locale, number } = useI18n()
   const copy = chatCopyFor(locale)
@@ -195,6 +199,8 @@ export function ConversationList({
     ...(archived.length > 0 || view === 'archived'
       ? [{ value: 'archived' as const, label: copy.filterArchived, count: archived.length }]
       : []),
+    // The server's archive (WhatsApp style): chats nobody can answer, or idle 30 days. Always offered; loaded when opened.
+    { value: 'archive' as const, label: copy.filterArchive },
   ]
 
   return (
@@ -289,7 +295,9 @@ export function ConversationList({
         )}
       </div>
       <div className="workspace__scroll">
-        {conversations.length === 0 ? (
+        {view === 'archive' ? (
+          <ArchiveView search={search} selectedId={selectedId} onSelect={onSelect} onDeleted={onArchiveDeleted} />
+        ) : conversations.length === 0 ? (
           <EmptyState compact icon="conversations" title={copy.empty} />
         ) : filtered && textSearch ? null : rows.length === 0 ? (
           !textSearch && !peopleSearch && <EmptyState compact icon="search" title={copy.noMatches} />

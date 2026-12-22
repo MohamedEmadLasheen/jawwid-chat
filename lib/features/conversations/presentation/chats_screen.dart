@@ -140,7 +140,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               fontWeight: FontWeight.w700,
             ),
         // PD-34: the Notification Center, with the unread count.
-        actions: const [_NewStaffGroupButton(), NotificationBell(), _OverflowMenu()],
+        actions: const [_ArchiveButton(), _NewStaffGroupButton(), NotificationBell(), _OverflowMenu()],
       ),
       body: Column(
         children: [
@@ -694,6 +694,24 @@ Future<void> _run(
   } on AppError catch (error) {
     final message = ErrorPresenter.present(error, l10n);
     messenger.showSnackBar(SnackBar(content: Text(message.title)));
+  }
+}
+
+/// "الأرشيف": the staff archive, WhatsApp's "Archived". Staff only (the app's staff role is Sales, the super admin
+/// included); the server refuses anyone else on its own.
+class _ArchiveButton extends ConsumerWidget {
+  const _ArchiveButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(currentRoleProvider) != UserRole.sales) return const SizedBox.shrink();
+    final l10n = L10n.of(context);
+    return IconButton(
+      key: const ValueKey('open-chat-archive'),
+      tooltip: l10n.chatArchiveOpen,
+      icon: const Icon(Icons.archive_outlined),
+      onPressed: () => context.push(Routes.chatArchive),
+    );
   }
 }
 

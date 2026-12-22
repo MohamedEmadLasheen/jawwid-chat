@@ -1,4 +1,5 @@
 import '../../features/lessons/domain/lesson_reason.dart';
+import '../../shared/models/archived_conversation.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
 import '../../shared/models/legal.dart';
@@ -693,6 +694,30 @@ class NoAccountRecoveryRepository implements AccountRecoveryRepository {
   @override
   Future<List<String>> verifyEmailCode({required String phone, required String code}) =>
       throw UnsupportedError('no recovery server in this build');
+}
+
+/// The staff archive: chats the main list holds back, and the permanent deletion of one.
+///
+/// A separate interface from [ConversationRepository] on purpose: the archive is a staff-only surface, and keeping it
+/// apart leaves the many test doubles of the main repository untouched.
+abstract interface class ConversationArchiveRepository {
+  /// `GET /conversations/archive`. Staff only; the server refuses anyone else.
+  Future<List<ArchivedConversation>> list();
+
+  /// `POST /conversations/:id/delete-permanently` with `{confirm: true}`. Removes the chat with all its messages and
+  /// media, for good. A refusal keeps its code and the server's message (`COMM.ARCHIVE_DELETE_BLOCKED` names a record).
+  Future<void> deletePermanently(String conversationId);
+}
+
+/// What the archive is before a real backend is wired in (the fixture build, most tests): empty, and nothing to delete.
+class EmptyConversationArchiveRepository implements ConversationArchiveRepository {
+  const EmptyConversationArchiveRepository();
+
+  @override
+  Future<List<ArchivedConversation>> list() async => const [];
+
+  @override
+  Future<void> deletePermanently(String conversationId) async {}
 }
 
 abstract interface class ConversationRepository {

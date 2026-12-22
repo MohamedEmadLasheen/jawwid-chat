@@ -62,6 +62,11 @@ final conversationRepositoryProvider = Provider<ConversationRepository>((ref) {
   throw UnimplementedError('conversationRepositoryProvider must be overridden');
 });
 
+/// The staff archive. Defaults to an empty one so the fixture build and tests need no wiring; bootstrap supplies the HTTP one.
+final conversationArchiveRepositoryProvider = Provider<ConversationArchiveRepository>(
+  (ref) => const EmptyConversationArchiveRepository(),
+);
+
 final messageRepositoryProvider = Provider<MessageRepository>((ref) {
   throw UnimplementedError('messageRepositoryProvider must be overridden');
 });

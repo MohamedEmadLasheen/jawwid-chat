@@ -73,6 +73,12 @@ export enum CommErrorCode {
   UNKNOWN_ACTOR = 'COMM.UNKNOWN_ACTOR',
   CONVERSATION_NOT_FOUND = 'COMM.CONVERSATION_NOT_FOUND',
   CONVERSATION_ARCHIVED = 'COMM.CONVERSATION_ARCHIVED',
+  /** Archive (2026-12-21): permanent deletion is for the super admin and department managers only. */
+  ARCHIVE_DELETE_FORBIDDEN = 'COMM.ARCHIVE_DELETE_FORBIDDEN',
+  /** Permanent deletion reaches archived conversations only. */
+  CONVERSATION_NOT_ARCHIVED = 'COMM.CONVERSATION_NOT_ARCHIVED',
+  /** The archived conversation holds a record of the academy that must be handled first. */
+  ARCHIVE_DELETE_BLOCKED = 'COMM.ARCHIVE_DELETE_BLOCKED',
   MESSAGE_NOT_FOUND = 'COMM.MESSAGE_NOT_FOUND',
   REPLY_TARGET_CROSS_CONVERSATION = 'COMM.REPLY_TARGET_CROSS_CONVERSATION',
   EMPTY_MESSAGE = 'COMM.EMPTY_MESSAGE',
