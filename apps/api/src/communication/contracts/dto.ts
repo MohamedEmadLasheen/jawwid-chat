@@ -129,7 +129,8 @@ export interface MessageDto {
   /** When the author last edited it; null when never edited. `body` is the current wording. */
   editedAt: string | null;
   attachments: AttachmentDto[];
-  reactions: Array<{ actorId: string; emoji: string }>;
+  /** `actorName`: who reacted, as this viewer is shown them (a parent is shown the supervisor, never the cover). */
+  reactions: Array<{ actorId: string; emoji: string; actorName?: string }>;
   /** A copy forwarded by its author; shown as "Forwarded". The source is never named. */
   forwarded: boolean;
   /**
@@ -916,7 +917,10 @@ export function toMessageDto(
           const signed = signedUrls.get(a.id);
           return toAttachmentDto(a, signed?.url ?? null, signed?.thumbnailUrl ?? null);
         }),
-    reactions: (m.reactions ?? []).map((r) => ({ actorId: r.actorId, emoji: r.emoji })),
+    reactions: (m.reactions ?? []).map((r) => {
+      const actorName = (r as { actorName?: string }).actorName;
+      return { actorId: r.actorId, emoji: r.emoji, ...(actorName ? { actorName } : {}) };
+    }),
     status: messageStatus(m, receiptView),
     card:
       !hidden && m.card

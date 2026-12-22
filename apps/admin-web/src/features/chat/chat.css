@@ -1299,3 +1299,10 @@ mark.cw-hit { background: var(--teal-tint-2); color: inherit; border-radius: 3px
   unicode-bidi: isolate;
 }
 .cw-msglink:hover { text-decoration-thickness: 2px; }
+
+/* Who reacted (owner, 2026-12-22): the quiet text button after the chips, and the list it opens. */
+.cw-reaction--who { color: var(--ink-2); border-style: dashed; }
+.cw-who { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cw-who__row { display: flex; align-items: center; gap: 10px; }
+.cw-who__emoji { font-size: 1.25em; }
+.cw-who__name { overflow-wrap: anywhere; }

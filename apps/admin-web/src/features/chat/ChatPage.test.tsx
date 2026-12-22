@@ -631,12 +631,18 @@ describe('Chat workspace: message, chat and group actions', () => {
   it('reacts from the menu, and tapping your own reaction takes it back', async () => {
     const calls = stubActions({
       conversations: [conv('c1')],
-      messages: { c1: [msg('m1', 1, { reactions: [{ actorId: ADMIN.id, emoji: '❤️' }, { actorId: 'parent-1', emoji: '❤️' }] })] },
+      messages: { c1: [msg('m1', 1, { reactions: [{ actorId: ADMIN.id, emoji: '❤️', actorName: 'Admin A' }, { actorId: 'parent-1', emoji: '❤️', actorName: 'Umm Yusuf' }] })] },
     })
     renderChat('/chat/c1')
     await screen.findByText('body m1')
-    // Two people reacted with the same emoji: one chip, counted, marked as mine.
-    const chip = screen.getByRole('button', { name: '❤️ 2' })
+    // Two people reacted with the same emoji: one chip, counted, marked as mine, and it says WHO.
+    const chip = screen.getByRole('button', { name: /^❤️ 2/ })
+    expect(chip).toHaveAttribute('title', 'You، Umm Yusuf')
+    fireEvent.click(screen.getByRole('button', { name: 'Who reacted' }))
+    const who = await screen.findByRole('dialog')
+    expect(within(who).getByText('Umm Yusuf')).toBeInTheDocument()
+    expect(within(who).getByText('You')).toBeInTheDocument()
+    fireEvent.click(within(who).getByRole('button', { name: 'Close' }))
     expect(chip).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Message options' }))

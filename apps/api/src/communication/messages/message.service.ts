@@ -1361,7 +1361,27 @@ export class MessageService {
 
   /** Mutates the given rows' reactions in place (they are this request's own copies). Staff viewers see the truth. */
   private async aliasReactors(rows: ReadonlyArray<MessageWithRelations>, viewer: Actor): Promise<void> {
-    if (viewer.kind !== ActorKind.CONTACT) return; // only the parent is masked: staff and the teacher see who reacted
+    if (viewer.kind === ActorKind.CONTACT) await this.maskReactors(rows); // only the parent is masked: staff and the teacher see who reacted
+    await this.nameReactors(rows);
+  }
+
+  /** Owner, 2026-12-22: it must be clear WHO reacted. Each reaction carries the name of its (already masked) actor. One query per kind. */
+  private async nameReactors(rows: ReadonlyArray<MessageWithRelations>): Promise<void> {
+    const ids = [...new Set(rows.flatMap((m) => (m.reactions ?? []).map((r) => r.actorId)))];
+    if (ids.length === 0) return;
+    const [staff, contacts, teachers] = await Promise.all([
+      this.prisma.staff.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
+      this.prisma.contact.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
+      this.prisma.teacher.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
+    ]);
+    const names = new Map([...teachers, ...contacts, ...staff].map((x) => [x.id, x.name]));
+    for (const m of rows) {
+      if (!m.reactions?.length) continue;
+      m.reactions = m.reactions.map((r) => (names.has(r.actorId) ? { ...r, actorName: names.get(r.actorId)! } : r)) as typeof m.reactions;
+    }
+  }
+
+  private async maskReactors(rows: ReadonlyArray<MessageWithRelations>): Promise<void> {
     const withReactions = rows.filter((m) => m.conversationId && (m.reactions?.length ?? 0) > 0);
     if (withReactions.length === 0) return;
     const staff = await this.staffAmong(withReactions.flatMap((m) => (m.reactions ?? []).map((r) => r.actorId)));
