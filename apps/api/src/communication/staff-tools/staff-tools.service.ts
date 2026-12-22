@@ -19,7 +19,7 @@ export interface LabelDto {
 export interface SupervisorTabDto {
   id: string;
   name: string;
-  /** The viewer may change this supervisor's labels (her own tab, or one she covers). The super admin and a manager only read. */
+  /** The viewer may change this supervisor's labels (her own tab, or one she covers). The super admin (all) and a department manager (her department's) edit them too. */
   canLabel?: boolean;
 }
 
@@ -46,7 +46,7 @@ const invalid = (message: string) => new CommError(CommErrorCode.STAFF_TOOL_INVA
  * LABELS belong to ONE staff member and are never shown to a family, a teacher or an unrelated colleague. Owner
  * decision 2026-12-22: a supervisor's labels are SHARED with whoever covers her (a standing backup link or a live shift
  * handover) with full parity -- the cover sees them, applies and removes them, creates, renames and deletes them in the
- * supervisor's name -- and are READ by the super admin and by the manager of her department (the supervisor tabs).
+ * supervisor's name -- and are EDITED the same way by the super admin (all supervisors) and by the manager of her department.
  * Anyone else's label reads as absent (404), never as forbidden.
  *
  * QUICK REPLIES: one TEAM library per organization -- any staff member may add,
@@ -90,14 +90,15 @@ export class StaffToolsService {
 
   /**
    * Whose labels this person may read and write. WRITE = her own plus every supervisor she covers right now (a standing
-   * backup link or a live handover: the same questions the chat access asks). READ adds, for the super admin, every
-   * supervisor of the organization and, for a department manager, the supervisors of her department.
+   * backup link or a live handover: the same questions the chat access asks), plus, for the super admin, every
+   * supervisor of the organization and, for a department manager, the supervisors of her department. READ = WRITE.
    */
   async labelScope(staff: Actor & { organizationId: string }): Promise<{ read: string[]; write: string[] }> {
     const covered = await this.coveredNow(staff.actorId);
-    const write = [staff.actorId, ...covered];
     const watched = await this.watchedSupervisors(staff);
-    return { write, read: [...new Set([...write, ...watched.map((w) => w.id)])] };
+    // Owner, 2026-12-22: the super admin (all supervisors) and a department manager (her department's) edit the labels too.
+    const write = [...new Set([staff.actorId, ...covered, ...watched.map((w) => w.id)])];
+    return { write, read: write };
   }
 
   /** Primary supervisors this person stands in for right now. */
@@ -146,7 +147,7 @@ export class StaffToolsService {
          SELECT h.primary_staff_id FROM chat.shift_handover h WHERE h.substitute_staff_id = ${staff.actorId}::uuid)`;
     const byId = new Map<string, SupervisorTabDto>();
     for (const t of [...watched, ...own, ...covered]) byId.set(t.id, t);
-    const writable = new Set([staff.actorId, ...(await this.coveredNow(staff.actorId))]);
+    const writable = new Set((await this.labelScope(staff)).write);
     return {
       tabs: [...byId.values()]
         .map((t) => ({ id: t.id, name: t.name, canLabel: writable.has(t.id) }))
@@ -219,7 +220,7 @@ export class StaffToolsService {
   private async writableOwner(staff: Actor & { organizationId: string }, ownerId: unknown): Promise<string> {
     if (ownerId === undefined || ownerId === null || ownerId === staff.actorId) return staff.actorId;
     if (typeof ownerId !== 'string' || !isUuid(ownerId)) throw notFound();
-    if (!(await this.coveredNow(staff.actorId)).includes(ownerId)) throw notFound();
+    if (!(await this.labelScope(staff)).write.includes(ownerId)) throw notFound();
     return ownerId;
   }
 
