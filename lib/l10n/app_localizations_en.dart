@@ -2976,10 +2976,10 @@ class L10nEn extends L10n {
 
   @override
   String get signupCodeInvalid =>
-      'That code is not valid or has expired. Ask for a new one.';
+      'The e-mail and the code do not match. Check that the e-mail is typed correctly and that you are using the code you were sent.';
 
   @override
-  String get signupNewCode => 'Send a new code';
+  String get signupNewCode => 'Send my code again';
 
   @override
   String get signupTooMany => 'Too many attempts. Try again in a few minutes.';
@@ -5651,7 +5651,7 @@ class L10nEn extends L10n {
 
   @override
   String get signupCodeResent =>
-      'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
+      'If a parent code is waiting for this e-mail, it has been sent again. It is the same code and it does not expire. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.';
 
   @override
   String get conversationObservedTag =>

@@ -467,12 +467,25 @@ describe('4. the parent signs up', () => {
     expect(await noticeAcks()).toEqual([]);
   });
 
-  it('five wrong tries spend the code; a code from before PD-32 keeps its expiry; a new request supersedes the old', async () => {
+  it('a resend sends the SAME live code and cancels nothing; the e-mail copy and the staff page agree', async () => {
     await enrolment.assign(s.managerId, trialId, { supervisorId: s.ownerId });
     await signup.request(EMAIL);
     const first = await g.prisma.parentSignupCode.findFirstOrThrow({ where: { usedAt: null, supersededAt: null } });
     await signup.request(EMAIL);
-    expect((await g.prisma.parentSignupCode.findUniqueOrThrow({ where: { id: first.id } })).supersededAt).not.toBeNull();
+    await signup.request(EMAIL);
+    const all = await g.prisma.parentSignupCode.findMany({ where: { accountId: first.accountId } });
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: first.id, relayCode: first.relayCode, supersededAt: null, usedAt: null, expiresAt: null });
+    expect((await enrolment.page(s.ownerId)).students[0].enrolment?.parentSignup).toMatchObject({ state: 'code_waiting', code: first.relayCode });
+    // The code the parent already holds still finishes the sign-up after the resends.
+    expect(await signup.verify(EMAIL, first.relayCode as string, PASSWORD)).toEqual({ ok: true });
+    // A used code is refused.
+    expect(await code(signup.verify(EMAIL, first.relayCode as string, PASSWORD))).toBe(AuthErrorCode.SIGNUP_CODE_INVALID);
+  });
+
+  it('five wrong tries spend the code; a code that carries an old expiry date still works; a new request after spending issues a fresh one', async () => {
+    await enrolment.assign(s.managerId, trialId, { supervisorId: s.ownerId });
+    await signup.request(EMAIL);
     const live = await g.prisma.parentSignupCode.findFirstOrThrow({ where: { usedAt: null, supersededAt: null } });
     const wrong = live.relayCode === '000000' ? '111111' : '000000';
     for (let i = 0; i < 5; i++) expect(await code(signup.verify(EMAIL, wrong, PASSWORD))).toBe(AuthErrorCode.SIGNUP_CODE_INVALID);
@@ -480,14 +493,12 @@ describe('4. the parent signs up', () => {
 
     await signup.request(EMAIL);
     const next = await g.prisma.parentSignupCode.findFirstOrThrow({ where: { usedAt: null, supersededAt: null } });
-    await g.prisma.$executeRawUnsafe(
-      `update chat.parent_signup_code set attempts = attempts where id = $1::uuid`, next.id,
-    );
-    // Age it past its life (a fixture: the guard keeps expires_at, so the row is recreated already expired).
+    expect(next.id).not.toBe(live.id);
+    // A row left over from before PD-32 (a fixture: the guard keeps expires_at, so the row is rewritten with the guard off).
     await g.prisma.$executeRawUnsafe(`alter table chat.parent_signup_code disable trigger parent_signup_code_is_coherent`);
     await g.prisma.$executeRawUnsafe(`update chat.parent_signup_code set created_at = now() - interval '20 minutes', expires_at = now() - interval '10 minutes' where id = $1::uuid`, next.id);
     await g.prisma.$executeRawUnsafe(`alter table chat.parent_signup_code enable trigger parent_signup_code_is_coherent`);
-    expect(await code(signup.verify(EMAIL, next.relayCode as string, PASSWORD))).toBe(AuthErrorCode.SIGNUP_CODE_INVALID);
+    expect(await signup.verify(EMAIL, next.relayCode as string, PASSWORD)).toEqual({ ok: true });
   });
 
   it('answers alike for an unknown e-mail, issues nothing for it, and never for staff or teachers', async () => {
