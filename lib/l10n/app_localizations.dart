@@ -5218,13 +5218,13 @@ abstract class L10n {
   /// No description provided for @signupCodeInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That code is not valid or has expired. Ask for a new one.'**
+  /// **'The e-mail and the code do not match. Check that the e-mail is typed correctly and that you are using the code you were sent.'**
   String get signupCodeInvalid;
 
   /// No description provided for @signupNewCode.
   ///
   /// In en, this message translates to:
-  /// **'Send a new code'**
+  /// **'Send my code again'**
   String get signupNewCode;
 
   /// No description provided for @signupTooMany.
@@ -9694,7 +9694,7 @@ abstract class L10n {
   /// No description provided for @signupCodeResent.
   ///
   /// In en, this message translates to:
-  /// **'If a parent code is waiting for this e-mail, a new one has been issued. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
+  /// **'If a parent code is waiting for this e-mail, it has been sent again. It is the same code and it does not expire. It reaches you by e-mail or from your supervisor. Teachers and staff: ask your supervisor for a new code.'**
   String get signupCodeResent;
 
   /// No description provided for @conversationObservedTag.

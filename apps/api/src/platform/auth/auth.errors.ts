@@ -85,7 +85,7 @@ const MESSAGES: Record<AuthErrorCode, string> = {
   // not -- a rate-limit response that differs would enumerate accounts just as
   // effectively as a login response that differs.
   [AuthErrorCode.RATE_LIMITED]: 'too many attempts; try again later',
-  [AuthErrorCode.SIGNUP_CODE_INVALID]: 'the code is not valid; ask for a new one',
+  [AuthErrorCode.SIGNUP_CODE_INVALID]: 'the e-mail and the code do not match; check the e-mail is typed correctly',
   [AuthErrorCode.SIGNUP_LOCKED]: 'too many wrong codes; please contact your supervisor',
   [AuthErrorCode.PASSWORD_TOO_WEAK]: 'choose a password of at least 4 characters',
   [AuthErrorCode.PASSWORD_UNCHANGED]: 'choose a password different from the current one',
