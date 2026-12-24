@@ -391,3 +391,78 @@ describe('the library import', () => {
     expect(section.id).toBeTruthy();
   });
 });
+
+describe('optional sound (PR 4)', () => {
+  const voiceInto = async (conversationId: string, ms = 2500) => {
+    const bytes = Buffer.alloc(900, 3);
+    const objectKey = buildObjectKey(conversationPrefix(conversationId));
+    await g.storage.put(objectKey, 'audio/mp4', bytes);
+    return { kind: 'voice', objectKey, mimeType: 'audio/mp4', byteSize: bytes.length, durationMs: ms };
+  };
+  const createWithSound = async (senderId: string, text: string | null = 'ما شاء الله') => {
+    const picture = await uploadInto(groupId, webp());
+    const sound = await voiceInto(groupId);
+    return messages.send({ conversationId: groupId, senderId, body: text, sticker: { create: true }, attachments: [picture, sound], clientMessageId: randomUUID() });
+  };
+
+  it('a made sticker arrives with its recording as a second attachment and is saved with it', async () => {
+    const m = await createWithSound(s.parentId);
+    expect(m.sticker).toBe(true);
+    expect(m.attachments.map((a) => a.kind).sort()).toEqual(['image', 'voice']);
+    const mine = (await stickers.home(s.parentId)).mine;
+    expect(mine).toHaveLength(1);
+    expect(mine[0].sound).toEqual({ durationMs: 2500 });
+    // the sound belongs to the made sticker, not to the library
+    const { stickers: lib } = await libraryStickers(1);
+    expect((await stickers.home(s.parentId)).sections).toBeDefined();
+    expect((await stickers.section(s.parentId, lib[0].sectionId!)).stickers[0].sound).toBeNull();
+  });
+
+  it('sending it again copies the recording into that chat; saving a received one keeps the sound', async () => {
+    const m = await createWithSound(s.ownerId);
+    const saved = await stickers.saveReceived(s.parentId, await messages.stickerSource(m.id, s.parentId));
+    expect(saved.sound).toEqual({ durationMs: 2500 });
+    const again = await sendReady(s.parentId, saved.id);
+    expect(again.attachments.map((a) => a.kind).sort()).toEqual(['image', 'voice']);
+    const keys = (await g.prisma.messageAttachment.findMany({ where: { messageId: again.id } })).map((a) => a.objectKey);
+    for (const k of keys) expect(k.startsWith(`conversations/${groupId}/`)).toBe(true);
+  });
+
+  it('the recording obeys the voice-note rules: wrong type, too long, a second recording, a second picture are refused', async () => {
+    const picture = await uploadInto(groupId, webp());
+    const bad = { ...(await voiceInto(groupId)), mimeType: 'audio/flac' };
+    expect((await refusal(messages.send({ conversationId: groupId, senderId: s.parentId, sticker: { create: true }, attachments: [picture, bad] })))?.code).toBe(CommErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED);
+    const long = await voiceInto(groupId, 11 * 60 * 1000);
+    expect(await refusal(messages.send({ conversationId: groupId, senderId: s.parentId, sticker: { create: true }, attachments: [picture, long] }))).not.toBeNull();
+    const two = [await uploadInto(groupId, webp()), await voiceInto(groupId), await voiceInto(groupId)];
+    expect(await refusal(messages.send({ conversationId: groupId, senderId: s.parentId, sticker: { create: true }, attachments: two }))).not.toBeNull();
+    const pics = [await uploadInto(groupId, webp()), await uploadInto(groupId, webp())];
+    expect((await refusal(messages.send({ conversationId: groupId, senderId: s.parentId, sticker: { create: true }, attachments: pics })))?.code).toBe(CommErrorCode.STICKER_INVALID);
+    expect(await g.prisma.sticker.count()).toBe(0);
+  });
+
+  it('a recording is held with its words by the shield like the rest of the sticker', async () => {
+    await mode('enforce');
+    const m = await createWithSound(s.parentId, `اتصل ${NUMBER}`);
+    expect(m.moderation).toBe('pending');
+  });
+
+  it('staff delete: the recording goes with the sticker, in every saved copy', async () => {
+    const m = await createWithSound(s.parentId);
+    const saved = await stickers.saveReceived(s.teacherId, await messages.stickerSource(m.id, s.teacherId));
+    const rows = await g.prisma.sticker.findMany({ where: { id: { in: [saved.id] } } });
+    const soundKey = rows[0].soundObjectKey!;
+    expect(await g.storage.readHead(soundKey, 1)).not.toBeNull();
+    await messages.deleteForEveryone(m.id, s.ownerId, 'moderation');
+    expect(await g.storage.readHead(soundKey, 1)).toBeNull();
+    expect((await stickers.home(s.teacherId)).mine).toEqual([]);
+    expect((await visibleTo(s.teacherId)).find((x) => x.id === m.id)?.attachments).toEqual([]);
+  });
+
+  it('removing it from My stickers does not touch the sent message or its recording', async () => {
+    const m = await createWithSound(s.parentId);
+    await stickers.removeMine(s.parentId, (await stickers.home(s.parentId)).mine[0].id);
+    const still = (await visibleTo(s.teacherId)).find((x) => x.id === m.id)!;
+    expect(still.attachments.map((a) => a.kind).sort()).toEqual(['image', 'voice']);
+  });
+});

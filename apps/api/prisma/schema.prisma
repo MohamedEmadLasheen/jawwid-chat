@@ -3713,6 +3713,11 @@ model Sticker {
   rootId         String?         @map("root_id") @db.Uuid
   objectKey      String          @unique @map("object_key")
   thumbObjectKey String?         @map("thumb_object_key")
+  /// PD-90 PR 4: an optional recording (create-your-own only), copied with the picture.
+  soundObjectKey  String?        @unique @map("sound_object_key")
+  soundMimeType   String?        @map("sound_mime_type")
+  soundByteSize   Int?           @map("sound_byte_size")
+  soundDurationMs Int?           @map("sound_duration_ms")
   mimeType       String          @default("image/webp") @map("mime_type")
   byteSize       Int             @map("byte_size")
   width          Int?

@@ -10554,6 +10554,108 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Sticker preview'**
   String get stickerPreviewLabel;
+
+  /// No description provided for @stickerSoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a sound'**
+  String get stickerSoundTitle;
+
+  /// No description provided for @stickerSoundOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. The sound only plays when the sticker is tapped.'**
+  String get stickerSoundOptional;
+
+  /// No description provided for @stickerSoundRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record'**
+  String get stickerSoundRecord;
+
+  /// No description provided for @stickerSoundStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to stop'**
+  String get stickerSoundStop;
+
+  /// No description provided for @stickerSoundRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording… {duration}'**
+  String stickerSoundRecording(String duration);
+
+  /// No description provided for @stickerSoundListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get stickerSoundListen;
+
+  /// No description provided for @stickerSoundPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stickerSoundPause;
+
+  /// No description provided for @stickerSoundRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get stickerSoundRedo;
+
+  /// No description provided for @stickerSoundRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get stickerSoundRemove;
+
+  /// No description provided for @stickerSoundAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound added ({duration})'**
+  String stickerSoundAdded(String duration);
+
+  /// No description provided for @stickerSoundTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Record at least one second.'**
+  String get stickerSoundTooShort;
+
+  /// No description provided for @stickerSoundPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access in your device settings to record a sound.'**
+  String get stickerSoundPermission;
+
+  /// No description provided for @stickerSoundUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device cannot record sound.'**
+  String get stickerSoundUnsupported;
+
+  /// No description provided for @stickerSoundFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t record. Please try again.'**
+  String get stickerSoundFailed;
+
+  /// No description provided for @stickerWithSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker with sound, tap to listen'**
+  String get stickerWithSound;
+
+  /// No description provided for @stickerSoundStopPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker with sound, tap to stop the sound'**
+  String get stickerSoundStopPlaying;
+
+  /// No description provided for @stickerHasSoundMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Has sound'**
+  String get stickerHasSoundMark;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

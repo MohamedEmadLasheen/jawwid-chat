@@ -6147,4 +6147,62 @@ class L10nEn extends L10n {
 
   @override
   String get stickerPreviewLabel => 'Sticker preview';
+
+  @override
+  String get stickerSoundTitle => 'Add a sound';
+
+  @override
+  String get stickerSoundOptional =>
+      'Optional. The sound only plays when the sticker is tapped.';
+
+  @override
+  String get stickerSoundRecord => 'Tap to record';
+
+  @override
+  String get stickerSoundStop => 'Tap to stop';
+
+  @override
+  String stickerSoundRecording(String duration) {
+    return 'Recording… $duration';
+  }
+
+  @override
+  String get stickerSoundListen => 'Listen';
+
+  @override
+  String get stickerSoundPause => 'Stop';
+
+  @override
+  String get stickerSoundRedo => 'Redo';
+
+  @override
+  String get stickerSoundRemove => 'Remove';
+
+  @override
+  String stickerSoundAdded(String duration) {
+    return 'Sound added ($duration)';
+  }
+
+  @override
+  String get stickerSoundTooShort => 'Record at least one second.';
+
+  @override
+  String get stickerSoundPermission =>
+      'Allow microphone access in your device settings to record a sound.';
+
+  @override
+  String get stickerSoundUnsupported => 'This device cannot record sound.';
+
+  @override
+  String get stickerSoundFailed => 'Couldn\'t record. Please try again.';
+
+  @override
+  String get stickerWithSound => 'Sticker with sound, tap to listen';
+
+  @override
+  String get stickerSoundStopPlaying =>
+      'Sticker with sound, tap to stop the sound';
+
+  @override
+  String get stickerHasSoundMark => 'Has sound';
 }

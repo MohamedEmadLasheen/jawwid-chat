@@ -2369,5 +2369,22 @@
   "stickerExportFailed": "تعذّر تجهيز الستيكر. جرّب صورة أخرى أو كلامًا أقصر.",
   "stickerFileNotSupported": "اختر ملفًا بصيغة WebP أو PNG.",
   "stickerPickFailed": "تعذّر فتح الصورة. جرّب صورة أخرى.",
-  "stickerPreviewLabel": "معاينة الستيكر"
+  "stickerPreviewLabel": "معاينة الستيكر",
+  "stickerSoundTitle": "إضافة صوت",
+  "stickerSoundOptional": "اختياري. الصوت لا يعمل إلا عند الضغط على الستيكر.",
+  "stickerSoundRecord": "اضغط للتسجيل",
+  "stickerSoundStop": "اضغط للإيقاف",
+  "stickerSoundRecording": "جارٍ التسجيل… {duration}",
+  "stickerSoundListen": "استمع",
+  "stickerSoundPause": "إيقاف",
+  "stickerSoundRedo": "إعادة",
+  "stickerSoundRemove": "إزالة",
+  "stickerSoundAdded": "تمت إضافة صوت ({duration})",
+  "stickerSoundTooShort": "سجّل ثانية على الأقل.",
+  "stickerSoundPermission": "اسمح بالوصول إلى الميكروفون من إعدادات الجهاز لتسجيل صوت.",
+  "stickerSoundUnsupported": "لا يمكن لهذا الجهاز تسجيل الصوت.",
+  "stickerSoundFailed": "تعذّر التسجيل. حاول مرة أخرى.",
+  "stickerWithSound": "ستيكر بصوت، اضغط للاستماع",
+  "stickerSoundStopPlaying": "ستيكر بصوت، اضغط لإيقاف الصوت",
+  "stickerHasSoundMark": "بصوت"
 }

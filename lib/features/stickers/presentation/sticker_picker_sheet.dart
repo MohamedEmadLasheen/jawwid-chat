@@ -8,6 +8,7 @@ import '../application/sticker_providers.dart';
 import '../domain/sticker.dart';
 import '../domain/sticker_layout.dart';
 import 'sticker_image.dart';
+import 'sticker_sound.dart';
 
 /// What the person did in the panel.
 sealed class StickerPickerResult {
@@ -391,10 +392,22 @@ class StickerTile extends ConsumerWidget {
         child: Semantics(
           button: true,
           label: sticker.text.isNotEmpty ? sticker.text : L10n.of(context).stickerLabel,
-          child: StickerImage(
-            key: ValueKey('sticker-tile-${sticker.id}'),
-            id: sticker.id,
-            url: sticker.thumbUrl,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              StickerImage(
+                key: ValueKey('sticker-tile-${sticker.id}'),
+                id: sticker.id,
+                url: sticker.thumbUrl,
+              ),
+              // A sticker with a sound carries the small mark (it plays in the chat, when tapped).
+              if (sticker.hasSound)
+                const PositionedDirectional(
+                  bottom: 2,
+                  end: 2,
+                  child: StickerSoundMark(key: ValueKey('sticker-tile-sound'), size: 20),
+                ),
+            ],
           ),
         ),
       ),

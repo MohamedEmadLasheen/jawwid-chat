@@ -332,7 +332,12 @@ class OutgoingMessage {
     this.mentions = const [],
     this.stickerId,
     this.stickerCreate = false,
+    this.stickerSound,
   });
+
+  /// PD-90 4/4: the optional recording of a sticker being created. Uploaded like a voice note (after
+  /// the picture) and sent as the second attachment.
+  final PendingVoiceNote? stickerSound;
 
   /// PD-90: send this ready sticker (from the library or My stickers). No attachment: the server
   /// copies the picture and takes its words.
@@ -366,21 +371,26 @@ class OutgoingMessage {
   /// of someone the sender may not reach refuses the send.
   final List<MessageMention> mentions;
 
-  bool get needsUpload => voiceNote != null || pendingAttachment != null;
+  bool get needsUpload => voiceNote != null || pendingAttachment != null || stickerSound != null;
 
-  /// Promote a finished upload. The pending payload is dropped, so a later
-  /// retry re-sends the object key rather than pushing the bytes a second time.
-  OutgoingMessage withUploaded(UploadedAttachment attachment) => OutgoingMessage(
-        clientMessageId: clientMessageId,
-        conversationId: conversationId,
-        kind: kind,
-        body: body,
-        replyToMessageId: replyToMessageId,
-        attachments: [...attachments, attachment],
-        mentions: mentions,
-        stickerId: stickerId,
-        stickerCreate: stickerCreate,
-      );
+  /// Promote a finished upload. The pending payload it came from is dropped, so a later retry
+  /// re-sends the object key rather than pushing the bytes a second time. A sticker with a sound has
+  /// two (the picture first, then the sound); each is dropped as its own upload finishes.
+  OutgoingMessage withUploaded(UploadedAttachment attachment) {
+    return OutgoingMessage(
+      clientMessageId: clientMessageId,
+      conversationId: conversationId,
+      kind: kind,
+      body: body,
+      replyToMessageId: replyToMessageId,
+      attachments: [...attachments, attachment],
+      mentions: mentions,
+      stickerId: stickerId,
+      stickerCreate: stickerCreate,
+      // The picture just went up: the sound is still to come. Otherwise the sound went up.
+      stickerSound: pendingAttachment != null ? stickerSound : null,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------------------

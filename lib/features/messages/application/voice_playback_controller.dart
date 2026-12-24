@@ -94,6 +94,14 @@ class VoicePlaybackController extends Notifier<VoicePlaybackSession> {
     await _player.play();
   }
 
+  /// Stop and forget the loaded note (a sticker's sound: tap again and it stops, and the next tap
+  /// starts it from the beginning, rather than resuming part-way as a voice note does).
+  Future<void> stop() async {
+    await _player.stop();
+    if (!ref.mounted) return;
+    state = const VoicePlaybackSession();
+  }
+
   /// Scrub within the loaded note. Ignored for any other, so a stray drag on a
   /// bubble that is not playing cannot move the one that is.
   Future<void> seek(String attachmentId, Duration position) async {

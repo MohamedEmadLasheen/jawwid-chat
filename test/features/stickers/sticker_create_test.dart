@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/app.dart';
+import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/core/media/background_remover.dart';
 import 'package:jawwid_chat/core/media/media_picker.dart' show MediaPickException, MediaPickFailure;
 import 'package:jawwid_chat/design/theme.dart';
@@ -19,6 +20,8 @@ import 'package:jawwid_chat/features/stickers/domain/sticker.dart';
 import 'package:jawwid_chat/features/stickers/domain/sticker_export_policy.dart';
 import 'package:jawwid_chat/features/stickers/presentation/sticker_create_screen.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
+
+import '../messages/fake_voice_devices.dart';
 
 /// A [side] x [side] picture: opaque red, or with the outer ring transparent (a cut-out).
 Future<Uint8List> makePng({int side = 64, bool cutOut = false, bool allClear = false}) async {
@@ -272,6 +275,8 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           stickerSourcePickerProvider.overrideWithValue(picker),
+          // The optional sound row is on both screens: no suite touches the real microphone plugin.
+          voiceRecorderProvider.overrideWithValue(FakeVoiceRecorder()),
           backgroundRemoverProvider.overrideWithValue(remover),
           stickerExporterProvider.overrideWithValue(
             StickerExporter(encoder: (png, q) async => Uint8List.fromList(List.filled(900, 7)), tempDir: () async => dir),
