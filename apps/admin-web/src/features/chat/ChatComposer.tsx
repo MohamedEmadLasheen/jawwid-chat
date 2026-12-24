@@ -11,6 +11,9 @@ import { chatApi, chatKeys, type MentionCandidates, type SendMention } from './c
 import { activeMentionQuery, insertMention, spansFor, type PickedMention } from './mentions'
 import { useTypingSignal } from './useTyping'
 import { ScheduleMenu } from './ScheduledSend'
+import { StickerPanel, useStickerHome } from './StickerPanel'
+import { StickerMaker } from './StickerMaker'
+import { stickerCopyFor } from './stickerCopy'
 import { MESSAGE_COUNTER_FROM, MESSAGE_MAX_CHARACTERS, messageLength, messageTooLong } from './messageLength'
 
 export interface ComposerSend {
@@ -21,6 +24,8 @@ export interface ComposerSend {
   mentions: SendMention[]
   /** PD-61: 'supervisor' = shown under the responsible supervisor's name, for this message only. */
   speakAs?: 'supervisor'
+  /** PD-90: a ready sticker by id, or a new one (`create`, the one WebP is in `files`, its words in `body`). */
+  sticker?: { id: string } | { create: true }
 }
 
 /** One row of the @ list: a person, or (never for staff, but drawn if offered) a role. */
@@ -122,6 +127,26 @@ export function ChatComposer({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // PD-90: the sticker button shows only where the server says stickers are on for this account.
+  const stickerHome = useStickerHome()
+  const stickersOn = stickerHome.data?.enabled === true && !editing
+  const stickerCopy = stickerCopyFor(locale)
+  const [stickerOpen, setStickerOpen] = useState(false)
+  const [maker, setMaker] = useState(false)
+  const stickerAnchor = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!stickerOpen) return
+    const down = (e: PointerEvent) => {
+      if (stickerAnchor.current && !stickerAnchor.current.contains(e.target as Node) && !(e.target as Element).closest?.('.stk-ctx')) setStickerOpen(false)
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setStickerOpen(false)
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('keydown', key)
+    }
+  }, [stickerOpen])
   const media = useRef<HTMLInputElement>(null)
   const doc = useRef<HTMLInputElement>(null)
   const [quickOpen, setQuickOpen] = useState(false)
@@ -572,6 +597,33 @@ export function ChatComposer({
             <Icon name="bolt" size={20} />
           </button>
         )}
+        {stickersOn && (
+          <div className="stk-anchor" ref={stickerAnchor}>
+            <button
+              type="button"
+              className="btn btn--ghost btn--icon cw-composer__sticker"
+              aria-label={stickerCopy.button}
+              title={stickerCopy.button}
+              aria-expanded={stickerOpen}
+              onClick={() => setStickerOpen((v) => !v)}
+            >
+              <Icon name="smile" size={20} />
+            </button>
+            {stickerOpen && (
+              <StickerPanel
+                onPick={(item) => {
+                  setStickerOpen(false)
+                  onSend({ body: '', visibility, files: [], mentions: [], sticker: { id: item.id } })
+                }}
+                onCreate={() => {
+                  setStickerOpen(false)
+                  setMaker(true)
+                }}
+                onClose={() => setStickerOpen(false)}
+              />
+            )}
+          </div>
+        )}
         {!editing && (
           <VoiceRecorder
             conversationId={conversationId}
@@ -629,6 +681,16 @@ export function ChatComposer({
         <p className="cw-composer__over" role="alert">
           {copy.tooLong(MESSAGE_MAX_CHARACTERS)}
         </p>
+      )}
+      {maker && (
+        <StickerMaker
+          shapes={stickerHome.data?.shapes ?? []}
+          onClose={() => setMaker(false)}
+          onMade={({ file, body: words }) => {
+            setMaker(false)
+            onSend({ body: words, visibility, files: [file], mentions: [], sticker: { create: true } })
+          }}
+        />
       )}
       {quickOpen && (
         <QuickRepliesDialog
