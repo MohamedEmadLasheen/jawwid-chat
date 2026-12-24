@@ -29,6 +29,7 @@ class Sticker {
     this.width = 512,
     this.height = 512,
     this.favourite = false,
+    this.soundMs,
   });
 
   final String id;
@@ -49,6 +50,13 @@ class Sticker {
   final int height;
   final bool favourite;
 
+  /// PD-90 4/4: the length of the sound that goes with this sticker (a sticker the person made with
+  /// a recording), or null. The library is silent. Only a small mark in the panel; it plays in the
+  /// chat, when tapped.
+  final int? soundMs;
+
+  bool get hasSound => soundMs != null;
+
   Sticker copyWith({bool? favourite}) => Sticker(
         id: id,
         isLibrary: isLibrary,
@@ -60,6 +68,7 @@ class Sticker {
         width: width,
         height: height,
         favourite: favourite ?? this.favourite,
+        soundMs: soundMs,
       );
 
   static Sticker? tryParse(Object? raw) {
@@ -82,7 +91,15 @@ class Sticker {
       width: (raw['width'] as num?)?.toInt() ?? 512,
       height: (raw['height'] as num?)?.toInt() ?? 512,
       favourite: raw['favourite'] == true,
+      soundMs: _soundMs(raw['sound']),
     );
+  }
+
+  /// `sound: {durationMs}` or null. A malformed value is "no sound", never an error.
+  static int? _soundMs(Object? raw) {
+    if (raw is! Map) return null;
+    final ms = raw['durationMs'];
+    return ms is num && ms > 0 ? ms.toInt() : null;
   }
 
   static List<Sticker> parseList(Object? raw) => [

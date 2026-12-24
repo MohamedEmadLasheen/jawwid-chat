@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
@@ -257,6 +259,23 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
     await _recorder.cancel();
     if (!_alive) return;
     state = const VoiceComposerState();
+  }
+
+  /// Abandon the recording OR a reviewed draft and delete its file. [cancel] only deletes a
+  /// recording still being made; a finished draft's file is otherwise left to the OS to reclaim.
+  /// Used where the person redoes, removes or leaves (a sticker's optional sound). Safe to call
+  /// after the provider is gone (it then does nothing).
+  Future<void> discard() async {
+    if (!ref.mounted) return;
+    final path = state.draft?.filePath;
+    await cancel();
+    if (path == null || kIsWeb) return;
+    try {
+      final file = File(path);
+      if (file.existsSync()) file.deleteSync();
+    } catch (_) {
+      // An undeleted temp file is not worth an error; the OS reclaims the cache directory.
+    }
   }
 
   /// Slide-up: keep recording hands-free. Only meaningful while recording.

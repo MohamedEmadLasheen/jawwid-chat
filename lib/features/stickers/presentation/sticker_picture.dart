@@ -4,6 +4,7 @@ import '../../../core/media/local_image.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/message.dart';
+import 'sticker_sound.dart';
 
 /// How wide a sticker is drawn in a chat, in logical points (the owner asked for 140-160).
 const double kStickerChatWidth = 150;
@@ -16,9 +17,16 @@ class StickerPicture extends StatelessWidget {
     required this.attachment,
     this.isSending = false,
     this.hasFailed = false,
+    this.sound,
+    this.conversationId,
   });
 
   final Attachment attachment;
+
+  /// PD-90 4/4: the sticker's sound (a voice attachment on the message), if it has one. The sticker
+  /// stays silent; a tap on it plays the sound.
+  final Attachment? sound;
+  final String? conversationId;
   final bool isSending;
   final bool hasFailed;
 
@@ -27,13 +35,7 @@ class StickerPicture extends StatelessWidget {
     final l10n = L10n.of(context);
     final tokens = JawwidTokens.of(context);
 
-    return Semantics(
-      image: true,
-      label: l10n.stickerLabel,
-      child: SizedBox.square(
-        key: const ValueKey('sticker-picture'),
-        dimension: kStickerChatWidth,
-        child: Stack(
+    final picture = Stack(
           alignment: Alignment.center,
           fit: StackFit.expand,
           children: [
@@ -48,8 +50,16 @@ class StickerPicture extends StatelessWidget {
             if (hasFailed)
               Center(child: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error)),
           ],
-        ),
-      ),
+    );
+
+    final voice = sound;
+    final withSound = voice != null && conversationId != null && !hasFailed;
+    return SizedBox.square(
+      key: const ValueKey('sticker-picture'),
+      dimension: kStickerChatWidth,
+      child: withSound
+          ? StickerSoundTap(conversationId: conversationId!, sound: voice, child: picture)
+          : Semantics(image: true, label: l10n.stickerLabel, child: picture),
     );
   }
 

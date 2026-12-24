@@ -510,7 +510,16 @@ class MessagesController extends Notifier<MessagesState> {
   /// PD-90: send a sticker the person just made: the one 512x512 WebP goes up exactly like a photo
   /// (authorize, PUT, then the message), and [words] -- its text, possibly empty -- are checked by
   /// the contact shield on the server. The server also saves it to My stickers.
-  String sendCreatedSticker(PendingAttachment webp, {String words = '', ReplyPreview? replyTo}) {
+  ///
+  /// PD-90 4/4: [sound] is the optional recording made inside create-your-own. It goes up exactly
+  /// like a voice note and rides as the second attachment; the sticker arrives silent with a small
+  /// sound mark.
+  String sendCreatedSticker(
+    PendingAttachment webp, {
+    String words = '',
+    PendingVoiceNote? sound,
+    ReplyPreview? replyTo,
+  }) {
     final clientMessageId = _uuid.v4();
     final now = AppClock.now();
 
@@ -532,10 +541,20 @@ class MessagesController extends Notifier<MessagesState> {
           mimeType: webp.mimeType,
           byteSize: webp.byteSize,
         ),
+        if (sound != null)
+          Attachment(
+            id: '$clientMessageId-sound',
+            kind: MessageKind.voice,
+            url: sound.filePath,
+            mimeType: sound.mimeType,
+            byteSize: sound.byteSize,
+            durationMs: sound.duration.inMilliseconds,
+          ),
       ],
     );
 
     _pendingAttachmentFiles[clientMessageId] = webp.filePath;
+    if (sound != null) _pendingVoiceFiles[clientMessageId] = sound.filePath;
     _enqueue(
       echo: echo,
       outgoing: OutgoingMessage(
@@ -546,6 +565,7 @@ class MessagesController extends Notifier<MessagesState> {
         replyToMessageId: replyTo?.messageId,
         pendingAttachment: webp,
         stickerCreate: true,
+        stickerSound: sound,
       ),
       now: now,
     );
@@ -607,24 +627,27 @@ class MessagesController extends Notifier<MessagesState> {
       // Upload first, then send. Storing the result back into the queue is what
       // makes a retry cheap: the second attempt re-sends an object key instead
       // of pushing the same bytes again.
-      if (outbound.needsUpload) {
+      // A sticker with a sound has two uploads (the picture, then the sound); every other message
+      // has one. Each finished upload is stored back, so a retry only repeats what is left.
+      while (outbound.needsUpload) {
         final note = outbound.voiceNote;
         final attachment = outbound.pendingAttachment;
+        final sound = outbound.stickerSound;
 
         uploading = true;
         final cancel = _uploadCancels[entry.clientMessageId] = UploadCancel();
         final UploadedAttachment uploaded;
         try {
-          uploaded = note != null
-              ? await _messages.uploadVoiceNote(
+          uploaded = attachment != null
+              ? await _messages.uploadAttachment(
                   conversationId: conversationId,
-                  note: note,
-                )
-              : await _messages.uploadAttachment(
-                  conversationId: conversationId,
-                  attachment: attachment!,
+                  attachment: attachment,
                   onProgress: (sent, total) => _progress(entry.clientMessageId, sent, total),
                   cancel: cancel,
+                )
+              : await _messages.uploadVoiceNote(
+                  conversationId: conversationId,
+                  note: (note ?? sound)!,
                 );
         } finally {
           _uploadCancels.remove(entry.clientMessageId);

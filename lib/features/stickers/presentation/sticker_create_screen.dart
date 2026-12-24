@@ -6,21 +6,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/repositories.dart' show PendingAttachment;
+import '../../../core/data/repositories.dart' show PendingAttachment, PendingVoiceNote;
 import '../../../core/media/media_picker.dart' show MediaPickException, MediaPickFailure;
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../messages/application/voice_composer_controller.dart';
 import '../application/sticker_providers.dart';
 import '../data/sticker_art.dart';
 import '../data/sticker_images.dart';
 import '../domain/sticker.dart';
 import '../domain/sticker_export_policy.dart';
+import 'sticker_sound.dart';
 
 /// A sticker the person made, ready to send: the WebP upload and the words on it.
 class CreatedSticker {
-  const CreatedSticker({required this.webp, required this.words});
+  const CreatedSticker({required this.webp, required this.words, this.sound});
   final PendingAttachment webp;
   final String words;
+
+  /// PD-90 4/4: the optional recording made on the create screen (null: a silent sticker).
+  final PendingVoiceNote? sound;
 }
 
 /// Create-your-own (PD-90). Two big choices, "من صورة" and "كلام بس"; no settings.
@@ -324,6 +329,10 @@ class _StickerPhotoEditorState extends ConsumerState<StickerPhotoEditor> {
     }
   }
 
+  /// A recording in progress must be stopped before sending (the sound is optional, never half-made).
+  bool get _recordingSound => ref.watch(voiceComposerProvider(kStickerSoundKey)).isActive &&
+      !ref.watch(voiceComposerProvider(kStickerSoundKey)).isReviewing;
+
   StickerSpec get _spec => StickerSpec(photo: _art, text: _text.text);
 
   Future<void> _send() async {
@@ -338,7 +347,10 @@ class _StickerPhotoEditorState extends ConsumerState<StickerPhotoEditor> {
         setState(() => _busy = false);
         return;
       }
-      Navigator.of(context).pop(CreatedSticker(webp: webp, words: _text.text.trim()));
+      // The recording (if any) leaves the screen with the sticker: taking it also stops this
+      // screen from throwing it away when it closes.
+      final sound = ref.read(voiceComposerProvider(kStickerSoundKey).notifier).takeDraft();
+      Navigator.of(context).pop(CreatedSticker(webp: webp, words: _text.text.trim(), sound: sound));
     } on Object {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l10n.stickerExportFailed), behavior: SnackBarBehavior.floating));
@@ -408,7 +420,9 @@ class _StickerPhotoEditorState extends ConsumerState<StickerPhotoEditor> {
                         ),
                       ),
                       const SizedBox(height: Spacing.spacing4),
-                      _SendBar(enabled: true, busy: _busy, onSend: _send),
+                      const StickerSoundRow(),
+                      const SizedBox(height: Spacing.spacing4),
+                      _SendBar(enabled: !_recordingSound, busy: _busy, onSend: _send),
                     ],
                   ),
       ),
@@ -472,6 +486,10 @@ class _StickerWordsEditorState extends ConsumerState<StickerWordsEditor> {
     }
   }
 
+  /// A recording in progress must be stopped before sending (the sound is optional, never half-made).
+  bool get _recordingSound => ref.watch(voiceComposerProvider(kStickerSoundKey)).isActive &&
+      !ref.watch(voiceComposerProvider(kStickerSoundKey)).isReviewing;
+
   StickerSpec get _spec {
     final shapes = _shapes;
     final shape = shapes[_shape.clamp(0, shapes.length - 1)];
@@ -496,7 +514,10 @@ class _StickerWordsEditorState extends ConsumerState<StickerWordsEditor> {
         setState(() => _busy = false);
         return;
       }
-      Navigator.of(context).pop(CreatedSticker(webp: webp, words: _text.text.trim()));
+      // The recording (if any) leaves the screen with the sticker: taking it also stops this
+      // screen from throwing it away when it closes.
+      final sound = ref.read(voiceComposerProvider(kStickerSoundKey).notifier).takeDraft();
+      Navigator.of(context).pop(CreatedSticker(webp: webp, words: _text.text.trim(), sound: sound));
     } on Object {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l10n.stickerExportFailed), behavior: SnackBarBehavior.floating));
@@ -594,7 +615,9 @@ class _StickerWordsEditorState extends ConsumerState<StickerWordsEditor> {
               ],
             ),
             const SizedBox(height: Spacing.spacing5),
-            _SendBar(enabled: _text.text.trim().isNotEmpty, busy: _busy, onSend: _send),
+            const StickerSoundRow(),
+            const SizedBox(height: Spacing.spacing5),
+            _SendBar(enabled: _text.text.trim().isNotEmpty && !_recordingSound, busy: _busy, onSend: _send),
           ],
         ),
       ),

@@ -6244,4 +6244,61 @@ class L10nAr extends L10n {
 
   @override
   String get stickerPreviewLabel => 'معاينة الستيكر';
+
+  @override
+  String get stickerSoundTitle => 'إضافة صوت';
+
+  @override
+  String get stickerSoundOptional =>
+      'اختياري. الصوت لا يعمل إلا عند الضغط على الستيكر.';
+
+  @override
+  String get stickerSoundRecord => 'اضغط للتسجيل';
+
+  @override
+  String get stickerSoundStop => 'اضغط للإيقاف';
+
+  @override
+  String stickerSoundRecording(String duration) {
+    return 'جارٍ التسجيل… $duration';
+  }
+
+  @override
+  String get stickerSoundListen => 'استمع';
+
+  @override
+  String get stickerSoundPause => 'إيقاف';
+
+  @override
+  String get stickerSoundRedo => 'إعادة';
+
+  @override
+  String get stickerSoundRemove => 'إزالة';
+
+  @override
+  String stickerSoundAdded(String duration) {
+    return 'تمت إضافة صوت ($duration)';
+  }
+
+  @override
+  String get stickerSoundTooShort => 'سجّل ثانية على الأقل.';
+
+  @override
+  String get stickerSoundPermission =>
+      'اسمح بالوصول إلى الميكروفون من إعدادات الجهاز لتسجيل صوت.';
+
+  @override
+  String get stickerSoundUnsupported => 'لا يمكن لهذا الجهاز تسجيل الصوت.';
+
+  @override
+  String get stickerSoundFailed => 'تعذّر التسجيل. حاول مرة أخرى.';
+
+  @override
+  String get stickerWithSound => 'ستيكر بصوت، اضغط للاستماع';
+
+  @override
+  String get stickerSoundStopPlaying => 'ستيكر بصوت، اضغط لإيقاف الصوت';
+
+  @override
+  String get stickerHasSoundMark => 'بصوت';
 }

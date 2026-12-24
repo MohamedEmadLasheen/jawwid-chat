@@ -322,7 +322,8 @@ class MessageBubble extends StatelessWidget {
                       ),
                     )
                   else ...[
-                    if (voiceAttachment != null)
+                    // A sticker's sound is not a voice note: it is the small mark on the sticker itself.
+                    if (voiceAttachment != null && !isStickerBubble)
                       VoiceMessagePlayer(
                         conversationId: message.conversationId,
                         attachment: voiceAttachment,
@@ -331,6 +332,8 @@ class MessageBubble extends StatelessWidget {
                     if (isStickerBubble)
                       StickerPicture(
                         attachment: photos.first,
+                        sound: voiceAttachment,
+                        conversationId: message.conversationId,
                         isSending: message.isPending,
                         hasFailed: failed,
                       )
