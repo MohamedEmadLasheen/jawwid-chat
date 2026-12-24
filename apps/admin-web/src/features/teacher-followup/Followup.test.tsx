@@ -42,7 +42,9 @@ const row = (teacherId: string, name: string, n: number) => ({
   completed: { count: 4 * n, minutes: 120 * n },
   upcoming: 1 + n,
   trials: 2 + n,
+  trialsSubscribed: 1 + n,
   studentApology: 3 + n,
+  studentApologyMadeUp: 2 + n,
   teacherApology: 4 + n,
   studentNoShow: 5 + n,
   teacherNoShow: 6 + n,
@@ -58,7 +60,7 @@ const SUMMARY: MonthSummary = {
   timezone: 'Africa/Cairo',
   hoursBasis: 'scheduled',
   rows: [row('t-1', 'Teacher One', 1), row('t-2', 'Teacher Two', 2)],
-  totals: { ...row('x', 'x', 0), completed: { count: 12, minutes: 360 }, upcoming: 5, trials: 7, studentApology: 9, teacherApology: 11, studentNoShow: 13, teacherNoShow: 15, noReport: 17, lateness: 19, leaves: 21, complaints: 23, praise: 25 },
+  totals: { ...row('x', 'x', 0), completed: { count: 12, minutes: 360 }, upcoming: 5, trials: 7, trialsSubscribed: 5, studentApology: 9, studentApologyMadeUp: 6, teacherApology: 11, studentNoShow: 13, teacherNoShow: 15, noReport: 17, lateness: 19, leaves: 21, complaints: 23, praise: 25 },
 }
 
 const empty: OutcomeGroup = { byLength: [], total: { classes: 0, totalMinutes: 0 } }
@@ -158,12 +160,14 @@ describe('the Month summary tab', () => {
       'Teacher',
       'Completed (count · hours)',
       'Upcoming',
+      'Past lessons with no report (not completed)',
       'Trials',
+      'Trial lessons the student subscribed after',
       'Student apology',
+      'Make-up lessons',
       'Teacher apology',
       'Student no-show',
       'Teacher no-show',
-      'Past lessons with no report (not completed)',
       'Lateness',
       'Leaves',
       'Complaints',
@@ -171,13 +175,67 @@ describe('the Month summary tab', () => {
     ])
     expect(screen.queryByText(/cancel/i)).not.toBeInTheDocument()
 
-    const one = within(table).getByRole('link', { name: /Teacher One/ }).closest('tr')!
-    // 4 completed lessons of 120 scheduled minutes = 2 hours.
-    expect(within(one).getAllByRole('cell').map((c) => c.textContent)).toEqual(['42 h', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
+    const one = within(table).getByRole('link', { name: /Teacher One/ }).closest('[role="row"]') as HTMLElement
+    // 4 completed lessons of 120 scheduled minutes = 2 hours; then upcoming, no report, trials, subscribed, excused, made up, ...
+    expect(within(one).getAllByRole('cell').map((c) => c.textContent)).toEqual(['42 h', '2', '8', '3', '2', '4', '3', '5', '6', '7', '9', '10', '11', '12'])
     expect(within(table).getByText('Teacher Two')).toBeInTheDocument()
-    const total = within(table).getByRole('rowheader', { name: 'Total' }).closest('tr')!
-    expect(within(total).getAllByRole('cell')[0]).toHaveTextContent('126 h')
+    const total = within(table).getByRole('rowheader', { name: /^Total/ }).closest('[role="row"]') as HTMLElement
+    const totals = within(total).getAllByRole('cell').map((c) => c.textContent)
+    expect(totals[0]).toBe('126 h')
+    // the new figures: subscribed trials (5), made-up excuses (6), in the Total row
+    expect(totals[4]).toBe('5')
+    expect(totals[6]).toBe('6')
     expect(screen.getByText(/Hours = scheduled length \(end minus start\)/)).toBeInTheDocument()
+  })
+
+  it('keeps zeros quiet but readable by a screen reader, and shows the empty month', async () => {
+    followupOn()
+    on('GET', /\/teacher-followup\/month/, () =>
+      json({ ...SUMMARY, rows: [{ ...row('t-9', 'Zero Teacher', 0), completed: { count: 0, minutes: 0 }, upcoming: 0, trials: 0, trialsSubscribed: 0, studentApology: 0, studentApologyMadeUp: 0, teacherApology: 0, studentNoShow: 0, teacherNoShow: 0, noReport: 0, lateness: 0, leaves: 0, complaints: 0, praise: 0 }] }),
+    )
+    const { unmount } = renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance' })
+    const table = await screen.findByRole('table', { name: 'Month summary for all teachers' })
+    const zero = within(table).getByRole('link', { name: /Zero Teacher/ }).closest('[role="row"]') as HTMLElement
+    const cells = within(zero).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('·0')
+    expect(cells[1]!.querySelector('.sr-only')).toHaveTextContent('0')
+    unmount()
+    on('GET', /\/teacher-followup\/month/, () => json({ ...SUMMARY, rows: [], totals: { ...SUMMARY.totals, completed: { count: 0, minutes: 0 } } }))
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance' })
+    expect(await screen.findByText('No teachers this month.')).toBeInTheDocument()
+  })
+
+  it('follows the page teacher filter: the server is asked for that teacher only', async () => {
+    followupOn()
+    renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance?teacher=t-1' })
+    await screen.findByRole('table', { name: 'Month summary for all teachers' })
+    expect(fetchMock.mock.calls.some(([u]) => /teacher-followup\/month\?(?=.*month=)(?=.*teacherId=t-1)/.test(String(u)))).toBe(true)
+  })
+
+  it('on a phone: no table, one card per teacher, a tap opens the rest (make-ups and subscribed trials included)', async () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 390, height: 800, top: 0, left: 0, right: 390, bottom: 800, x: 0, y: 0, toJSON: () => ({}) })
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    try {
+      followupOn()
+      renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance' })
+      const list = await screen.findByRole('list', { name: 'Month summary for all teachers' })
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const items = within(list).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
+      expect(items).toHaveLength(3) // the academy total, then two teachers
+      expect(within(items[0]).getByText('Academy total')).toBeInTheDocument()
+      // the one-line summary on the card: excused and made up, trials and subscribed
+      expect(within(items[1]).getByText('Excused 4 · made up 3 · Trials 3 (2 subscribed)')).toBeInTheDocument()
+      await userEvent.click(within(items[1]).getByRole('button', { name: 'Details of Teacher One' }))
+      const sheet = await screen.findByRole('dialog')
+      const make = within(sheet).getByText('Make-up lessons').closest('div') as HTMLElement
+      expect(make).toHaveTextContent('3')
+      expect(within(within(sheet).getByText('Trial lessons the student subscribed after').closest('div') as HTMLElement).getByText('2')).toBeInTheDocument()
+      expect(within(sheet).getByRole('link', { name: 'Open the file of Teacher One' })).toHaveAttribute('href', '/admin/teachers/t-1?tab=followup&month=2026-11')
+    } finally {
+      rect.mockRestore()
+      vi.unstubAllGlobals()
+      vi.stubGlobal('fetch', fetchMock)
+    }
   })
 
   it("opens the teacher's file on its follow-up tab, for the same month", async () => {

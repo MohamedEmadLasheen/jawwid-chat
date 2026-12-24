@@ -139,14 +139,19 @@ export class TeacherFollowupService {
     return { enabled, canViewAll: kind === 'all' };
   }
 
-  async month(actorId: string, monthParam?: string): Promise<FollowupMonth> {
+  async month(actorId: string, monthParam?: string, teacherParam?: string): Promise<FollowupMonth> {
     const gate = await this.gate(actorId);
     const month = this.requireMonth(monthParam);
     const range = cairoMonthRange(month);
     const org = gate.actor.organizationId as string;
 
     const teachers = await this.prisma.teacher.findMany({
-      where: { organizationId: org, ...(gate.page.teachers.all ? {} : { id: { in: [...gate.page.teachers.teacherIds] } }) },
+      where: {
+        organizationId: org,
+        ...(gate.page.teachers.all ? {} : { id: { in: [...gate.page.teachers.teacherIds] } }),
+        // The page's teacher filter: one teacher, still inside the caller's own scope (an id outside it matches nothing).
+        ...(teacherParam ? (isUuid(teacherParam) ? { AND: [{ id: teacherParam }] } : { id: NO_TEACHER }) : {}),
+      },
       select: { id: true, name: true, isActive: true, leftAt: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
@@ -155,16 +160,24 @@ export class TeacherFollowupService {
     const lessons = ids.length
       ? await this.prisma.lesson.findMany({
           where: { organizationId: org, teacherId: { in: ids }, startsAt: { gte: range.from, lt: range.to } },
-          select: { teacherId: true, kind: true, outcome: true, startsAt: true, endsAt: true, report: { select: { deletedAt: true } } },
+          select: { id: true, teacherId: true, kind: true, outcome: true, startsAt: true, endsAt: true, report: { select: { deletedAt: true } } },
         })
       : [];
     const records = await this.records(gate, ids, month, range);
 
     const byTeacher = new Map<string, MonthCounts>(ids.map((id) => [id, emptyCounts()]));
+    const excused: Array<{ id: string; teacherId: string }> = [];
+    const trialLessons: Array<{ id: string; teacherId: string }> = [];
     for (const l of lessons) {
       const bucket = classifyLesson({ ...l, hasLiveReport: !!l.report && l.report.deletedAt === null }, now);
       if (bucket) addLesson(byTeacher.get(l.teacherId) as MonthCounts, bucket, scheduledMinutes(l));
+      if (bucket === 'studentApology') excused.push({ id: l.id, teacherId: l.teacherId });
+      if (bucket === 'trial') trialLessons.push({ id: l.id, teacherId: l.teacherId });
     }
+    // The two "of which" numbers, each a subset of the column beside it, so they can never exceed it.
+    const [madeUp, subscribed] = await Promise.all([this.madeUpExcuses(org, excused), this.subscribedTrials(org, trialLessons)]);
+    for (const id of madeUp) (byTeacher.get(id.teacherId) as MonthCounts).studentApologyMadeUp += 1;
+    for (const id of subscribed) (byTeacher.get(id.teacherId) as MonthCounts).trialsSubscribed += 1;
     for (const [key, list] of [['lateness', records.lateness], ['leaves', records.leaves], ['complaints', records.complaints], ['praise', records.praise]] as const) {
       for (const r of list) (byTeacher.get(r.teacherId) as MonthCounts)[key] += 1;
     }
@@ -175,6 +188,37 @@ export class TeacherFollowupService {
       .filter((r) => r.active || hasActivity(r.row))
       .map((r) => r.row);
     return { month, timezone: FOLLOWUP_ZONE, hoursBasis: HOURS_BASIS, rows, totals: sumCounts(rows) };
+  }
+
+  /**
+   * Of the student-excused lessons of the month, the ones made up: a make-up lesson linked to the excused one
+   * (lesson.makeup_for, always set for a make-up) that was actually HELD. A booked one does not count. Each excused lesson
+   * counts once (the database allows one live make-up per lesson), and it counts in the month of the EXCUSED lesson,
+   * whenever the make-up took place.
+   */
+  private async madeUpExcuses(org: string, excused: Array<{ id: string; teacherId: string }>) {
+    const done = new Set<string>();
+    for (const part of chunks(excused.map((e) => e.id))) {
+      const rows = await this.prisma.lesson.findMany({
+        where: { organizationId: org, kind: 'makeup', outcome: 'held', makeupFor: { in: part } },
+        select: { makeupFor: true },
+      });
+      for (const r of rows) if (r.makeupFor) done.add(r.makeupFor);
+    }
+    return excused.filter((e) => done.has(e.id));
+  }
+
+  /**
+   * Of the trial lessons of the month, the ones whose student subscribed: Sales' trial_outcome.result = 'subscribed',
+   * the same rule as chat.teacher_trial_stats (the Teacher Statistics screen) and the payroll summary, so the numbers match.
+   */
+  private async subscribedTrials(org: string, trialLessons: Array<{ id: string; teacherId: string }>) {
+    const done = new Set<string>();
+    for (const part of chunks(trialLessons.map((e) => e.id))) {
+      const rows = await this.prisma.trialOutcome.findMany({ where: { organizationId: org, result: 'subscribed', lessonId: { in: part } }, select: { lessonId: true } });
+      for (const r of rows) done.add(r.lessonId);
+    }
+    return trialLessons.filter((e) => done.has(e.id));
   }
 
   async teacher(actorId: string, teacherId: string, monthParam?: string): Promise<FollowupTeacherMonth> {
@@ -433,6 +477,10 @@ export class TeacherFollowupService {
     };
   }
 }
+
+/** An id no teacher has: the filter named something that is not a teacher id. */
+const NO_TEACHER = '00000000-0000-0000-0000-000000000000';
+const chunks = <T,>(xs: T[], size = 5000): T[][] => Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size));
 
 const hasActivity = (c: MonthCounts): boolean =>
   c.completed.count + c.upcoming + c.trials + c.studentApology + c.teacherApology + c.studentNoShow + c.teacherNoShow + c.noReport + c.lateness + c.leaves + c.complaints + c.praise > 0;

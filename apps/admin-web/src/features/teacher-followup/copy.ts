@@ -16,6 +16,21 @@ export const F = {
   totals: { ar: 'الإجمالي', en: 'Total' },
   summaryLabel: { ar: 'ملخص الشهر لكل المعلمين', en: 'Month summary for all teachers' },
   none: { ar: 'لا شيء', en: 'None' },
+  groupLessons: { ar: 'الحصص', en: 'Lessons' },
+  groupTrials: { ar: 'التجريبية', en: 'Trials' },
+  groupExcuses: { ar: 'الأعذار والتعويض والغياب', en: 'Excuses, make-ups and absences' },
+  groupAttendance: { ar: 'الحضور', en: 'Attendance' },
+  groupComplaints: { ar: 'الشكاوى والمنح', en: 'Complaints and grants' },
+  academy: { ar: 'إجمالي الأكاديمية', en: 'Academy total' },
+  teachersCount: { ar: '{n} معلم', en: '{n} teachers' },
+  teacherSingle: { ar: 'معلم واحد', en: '1 teacher' },
+  excusedLine: { ar: 'اعتذار {n} · تعويضية {m}', en: 'Excused {n} · made up {m}' },
+  noExcusesLine: { ar: 'بلا اعتذارات', en: 'No excuses' },
+  trialLine: { ar: 'تجريبية {n} (اشترك {m})', en: 'Trials {n} ({m} subscribed)' },
+  barLegend: { ar: 'الشريط: مكتملة · اعتذار الطالب · غياب الطالب واعتذار المعلم · غياب المعلم وبلا تقرير', en: 'Bar: completed · student apology · student no-show and teacher apology · teacher no-show and no report' },
+  openDetails: { ar: 'تفاصيل {name}', en: 'Details of {name}' },
+  attention: { ar: 'يحتاج متابعة', en: 'Needs attention' },
+  zero: { ar: 'صفر', en: 'zero' },
   noRows: { ar: 'لا يوجد معلمون في هذا الشهر.', en: 'No teachers this month.' },
   noSource: { ar: 'لا يوجد مصدر لهذا السجل بعد.', en: 'No record source yet.' },
   deletedAccount: { ar: 'حساب محذوف', en: 'Deleted account' },
@@ -42,13 +57,15 @@ export const F = {
 } satisfies Record<string, Pair>
 
 export const COLUMN: Record<
-  'completed' | 'upcoming' | 'trials' | 'studentApology' | 'teacherApology' | 'studentNoShow' | 'teacherNoShow' | 'noReport' | 'lateness' | 'leaves' | 'complaints' | 'praise',
+  'completed' | 'upcoming' | 'trials' | 'trialsSubscribed' | 'studentApology' | 'studentApologyMadeUp' | 'teacherApology' | 'studentNoShow' | 'teacherNoShow' | 'noReport' | 'lateness' | 'leaves' | 'complaints' | 'praise',
   Pair
 > = {
   completed: { ar: 'المكتملة (العدد · الساعات)', en: 'Completed (count · hours)' },
   upcoming: { ar: 'القادمة', en: 'Upcoming' },
   trials: { ar: 'التجريبية', en: 'Trials' },
+  trialsSubscribed: { ar: 'الحصص التجريبية اللي الطالب اشترك فيها', en: 'Trial lessons the student subscribed after' },
   studentApology: { ar: 'اعتذار الطالب', en: 'Student apology' },
+  studentApologyMadeUp: { ar: 'الحصص التعويضية', en: 'Make-up lessons' },
   teacherApology: { ar: 'اعتذار المعلم', en: 'Teacher apology' },
   studentNoShow: { ar: 'غياب الطالب', en: 'Student no-show' },
   teacherNoShow: { ar: 'غياب المعلم', en: 'Teacher no-show' },

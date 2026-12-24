@@ -7,3 +7,58 @@
 .fu-tally__hours { font-size: var(--fs-xs, 0.75rem); opacity: 0.7; }
 .tf-section > .table-wrap.fu-scroll:last-child { overflow-x: auto; }
 .fu-scroll th[scope='row'] { position: sticky; inset-inline-start: 0; background: var(--surface); }
+
+/* ---- Month summary: soft strips (wide) and one card per teacher (narrow). Tokens only, so dark follows. ---- */
+.ms { min-inline-size: 0; }
+.ms-legend { margin-block: 0 var(--space-3); }
+.ms-table { --ms-cols: minmax(180px, 2fr) 64px repeat(2, minmax(46px, 1fr)) minmax(46px, 1fr) minmax(86px, 1.7fr) repeat(9, minmax(46px, 1fr)); font-size: var(--fs-md, 0.9375rem); }
+.ms-groups, .ms-row { display: grid; grid-template-columns: var(--ms-cols); column-gap: 4px; align-items: center; }
+.ms-head { position: sticky; inset-block-start: 0; z-index: 2; background: var(--canvas); padding-block-end: 6px; }
+.ms-groups { padding-inline: 14px; margin-block-end: 4px; }
+.ms-gh { text-align: center; font-weight: 700; font-size: var(--fs-sm, 0.8125rem); color: var(--teal); border-block-end: 2px solid var(--gold); padding-block-end: 3px; margin-inline: 2px; }
+.ms-row { padding: 9px 14px; margin-block-end: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ms-row:not(.ms-row--head):hover { border-color: var(--teal-tint-2); }
+.ms-row--head { background: none; border: 0; padding-block: 0; margin: 0; align-items: end; }
+.ms-row--total { background: var(--teal-tint); border-color: var(--teal-tint-2); }
+.ms-h { text-align: center; font-size: 12px; line-height: 1.25; font-weight: 500; color: var(--ink-muted); overflow-wrap: anywhere; }
+.ms-h--name { text-align: start; }
+.ms-c { text-align: center; }
+.ms-name { display: flex; flex-direction: column; min-inline-size: 0; font-weight: 600; }
+.ms-name a, .ms-name b { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-name a:hover { color: var(--teal); text-decoration: underline; }
+.ms-name small, .ms-card small { font-weight: 400; font-size: var(--fs-sm, 0.8125rem); color: var(--ink-muted); }
+.ms-n { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-inline-size: 30px; line-height: 1.2; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ms-n__sub { font-size: 12px; font-weight: 400; color: var(--ink-muted); }
+.ms-n--done { color: var(--teal-dark); }
+.ms-n--amber { color: var(--waiting); }
+.ms-n--green { color: var(--done); }
+.ms-n--teal { color: var(--teal); }
+.ms-n--zero { font-weight: 400; color: var(--ink-muted); opacity: 0.55; }
+/* The soft circles: what needs a call to the parent or a look (red), and a subscription (green). */
+.ms-n--circle-red, .ms-n--circle-green { flex-direction: row; min-inline-size: 30px; block-size: 30px; border-radius: 999px; }
+.ms-n--circle-red { background: var(--urgent-tint); color: var(--urgent); }
+.ms-n--circle-green { background: var(--done-tint); color: var(--done); }
+.ms-bar { display: flex; block-size: 5px; margin-block-start: 6px; margin-inline-end: 8px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.ms-bar i { display: block; }
+.ms-bar__0 { background: var(--teal); } .ms-bar__1 { background: var(--gold); } .ms-bar__2 { background: var(--waiting); } .ms-bar__3 { background: var(--urgent); }
+.ms-empty { padding: var(--space-4); color: var(--ink-muted); }
+/* Narrow: no table. */
+.ms-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.ms-total { position: sticky; inset-block-start: 0; z-index: 2; background: var(--canvas); padding-block-end: 2px; }
+.ms-total .ms-card { background: var(--teal-tint); border-color: var(--teal-tint-2); border-radius: var(--radius-lg); }
+.ms-list { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+.ms-list > div + div { border-block-start: 1px solid var(--line-2); }
+.ms-card { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 60px; padding: 8px 14px; font: inherit; color: var(--ink); text-align: start; background: var(--surface); border: 1px solid transparent; cursor: pointer; }
+.ms-list .ms-card { border: 0; border-radius: 0; }
+.ms-card:hover { background: var(--surface-hover); }
+.ms-card__main { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
+.ms-card__main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-dot { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--urgent); flex: none; }
+.ms-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.ms-sheet .btn { white-space: normal; text-align: center; }
+.ms-sheet h3 { margin: 0 0 6px; font-size: var(--fs-sm, 0.8125rem); color: var(--teal); }
+.ms-sheet dl { margin: 0; padding: 2px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ms-kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--line-2); }
+.ms-kv:last-child { border-block-end: 0; }
+.ms-kv dt { margin: 0; }
+.ms-kv dd { margin: 0; font-weight: 600; text-align: end; }

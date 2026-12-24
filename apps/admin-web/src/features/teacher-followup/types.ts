@@ -18,7 +18,11 @@ export interface MonthRow {
   completed: Tally
   upcoming: number
   trials: number
+  /** Of `trials`: the month's trial lessons whose student then subscribed. */
+  trialsSubscribed: number
   studentApology: number
+  /** Of `studentApology`: excused lessons of the month that were made up (a make-up actually held). Never above `studentApology`. */
+  studentApologyMadeUp: number
   teacherApology: number
   studentNoShow: number
   teacherNoShow: number
