@@ -36,6 +36,10 @@ import { Highlighted, searchable } from './search'
 import { ConversationAvatar, callWhen, cardFallbackText, conversationName, isGroup, isMuted, isObserved, showsSenderNames, toneOfKind, westernDigits } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { VoiceNotePlayer } from './VoiceRecorder'
+import { stickerApi, stickerKeys } from './stickerApi'
+import { stickerCopyFor } from './stickerCopy'
+import { ContextMenu, menuPoint } from './StickerContextMenu'
+import './sticker.css'
 import { CallButton, CallHistoryDialog } from './ThreadCalls'
 import { FamilyFact } from './FamilyContext'
 import { useCallCapability } from '@/features/calls/useCallCapability'
@@ -104,6 +108,8 @@ interface PendingSend {
   mentions?: SendMention[]
   /** PD-61: shown under the responsible supervisor's name, for this message only. */
   speakAs?: 'supervisor'
+  /** PD-90: a sticker send (a ready one by id, or a new one whose WebP is in `files`). */
+  sticker?: { id: string } | { create: true }
   /** Uploaded once; a retry re-sends the message without uploading again. */
   uploaded?: UploadedAttachment[]
   /** Files already uploaded, in order, while the rest still go: a retry resumes after them and orphans nothing. */
@@ -164,6 +170,7 @@ function authorName(m: ChatMessage, copy: ChatCopy): string {
 
 function bodyPreview(m: ChatMessage, copy: ChatCopy): string {
   if (m.deletedForAll) return copy.deleted
+  if (m.sticker) return copy.preview.sticker ?? copy.attachment
   if (m.body) return m.body
   const kind = m.attachments[0]?.kind ?? m.type
   return copy.preview[kind] ?? copy.attachment
@@ -523,12 +530,15 @@ export function ChatThread({
         attachments: uploaded,
         mentions: p.mentions,
         speakAs: p.speakAs,
+        sticker: p.sticker,
       })
     },
     onSuccess: async (saved, p) => {
       // PD-36: over a mention limit the message still went; say who was not pinged.
       if (saved.mentionsLimited) flash(copy.mentionsLimited)
       await queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) })
+      // PD-90: a sticker sent changes Most used (and a new one lands in My stickers).
+      if (p.sticker) void queryClient.invalidateQueries({ queryKey: stickerKeys.all })
       setPending((all) => all.filter((x) => x.clientMessageId !== p.clientMessageId))
       void queryClient.invalidateQueries({ queryKey: chatKeys.list })
     },
@@ -566,6 +576,7 @@ export function ChatThread({
       replyToMessageId: reply?.messageId,
       mentions: input.mentions,
       speakAs: input.speakAs,
+      sticker: input.sticker,
       status: 'sending',
     }
     setReply(null)
@@ -856,6 +867,13 @@ export function ChatThread({
                     onDeleteForEveryone={() => void act(() => chatApi.deleteForEveryone(conversationId, m.id))}
                     onEdit={() => setEditing({ messageId: m.id, body: m.body ?? '' })}
                     onInfo={() => setInfoOf(m.id)}
+                    onSaveSticker={() =>
+                      void act(async () => {
+                        await stickerApi.save(m.id)
+                        void queryClient.invalidateQueries({ queryKey: stickerKeys.all })
+                        flash(stickerCopyFor(locale).saved)
+                      })
+                    }
                     onOpenLesson={lessonIdOf(m) ? () => setRecordOf(lessonIdOf(m)) : undefined}
                   />
                 </Fragment>
@@ -868,8 +886,12 @@ export function ChatThread({
                 data-pending={p.status}
               >
                 <div className="bubble" style={{ opacity: p.status === 'sending' ? 0.6 : 1 }}>
-                  {p.body && <span dir="auto">{p.body}</span>}
-                  {p.files.map((f, i) => (
+                  {p.sticker ? (
+                    <span dir="auto">{copy.preview.sticker}</span>
+                  ) : (
+                    p.body && <span dir="auto">{p.body}</span>
+                  )}
+                  {!p.sticker && p.files.map((f, i) => (
                     <span key={i} className="bubble__attachment">
                       <Icon name="paperclip" size={14} />
                       <span dir="auto">{f.name}</span>
@@ -1139,6 +1161,7 @@ function MessageItem({
   onDeleteForEveryone,
   onEdit,
   onInfo,
+  onSaveSticker,
   onOpenLesson,
 }: {
   m: ChatMessage
@@ -1172,10 +1195,13 @@ function MessageItem({
   onOpenLesson?: () => void
   /** PD-37: who read it, who has it (the server answers staff and the author). */
   onInfo: () => void
+  /** PD-90: "حفظ الستيكر" -- keep this sticker in My stickers. */
+  onSaveSticker: () => void
 }) {
   const { locale, time } = useI18n()
   const copy = chatCopyFor(locale)
   const [who, setWho] = useState(false)
+  const [stickerMenu, setStickerMenu] = useState<{ x: number; y: number } | null>(null)
 
   if (side === 'system') {
     return (
@@ -1198,6 +1224,10 @@ function MessageItem({
     m.moderation === 'published' &&
     !!m.body
   const live = !m.deletedForAll
+  // PD-90: a sticker is its picture alone, no bubble, no caption (its words are on the picture). One this client
+  // cannot draw (no readable picture) falls back to the ordinary message below.
+  const stickerImage = live && m.sticker === true && m.type !== 'card' ? m.attachments.find((a) => a.kind === 'image' && !!a.url) : undefined
+  const isSticker = !!stickerImage
   // PD-13: a scheduled-call card is drawn with its Join button; any other card
   // (or one this client cannot read) keeps showing its plain-text body.
   const readCall =
@@ -1244,6 +1274,9 @@ function MessageItem({
         // Only what may leave its conversation; the server re-checks both ends.
         ...(m.moderation === 'published' && m.type !== 'card'
           ? [{ key: 'forward', label: copy.forward, icon: 'forward' as const, onSelect: onForward }]
+          : []),
+        ...(isSticker && m.moderation === 'published'
+          ? [{ key: 'save-sticker', label: stickerCopyFor(locale).save, icon: 'download' as const, onSelect: onSaveSticker }]
           : []),
         { key: 'select', label: copy.select, icon: 'checkSquare' as const, onSelect: onSelectStart },
         { key: 'star', label: m.starred ? copy.unstar : copy.star, icon: 'star' as const, onSelect: onStar },
@@ -1292,7 +1325,7 @@ function MessageItem({
           </span>
         )}
         {identity === 'follow' && <span className="cw-msg__avatar" aria-hidden="true" />}
-        <div className="bubble">
+        <div className={isSticker ? 'bubble bubble--sticker' : 'bubble'}>
           {identity === 'lead' && (
             <span className="cw-sender">
               <span className={`cw-sender__name cw-sender__name--${tone}`} dir="auto">
@@ -1386,6 +1419,31 @@ function MessageItem({
               highlight={highlight}
               tone="act"
             />
+          ) : isSticker && stickerImage ? (
+            <>
+              <img
+                className="stk-image"
+                src={stickerImage.thumbnailUrl ?? stickerImage.url ?? undefined}
+                alt={m.body || copy.preview.sticker || ''}
+                loading="lazy"
+                data-testid="sticker-image"
+                onContextMenu={(e) => {
+                  if (m.moderation !== 'published') return
+                  e.preventDefault()
+                  setStickerMenu(menuPoint(e))
+                }}
+              />
+              {m.shield && m.body && <ShieldText body={m.body} spans={m.shield.spans ?? []} />}
+              {m.shield && <ShieldPanel message={m} />}
+              {stickerMenu && (
+                <ContextMenu
+                  at={stickerMenu}
+                  label={stickerCopyFor(locale).sticker}
+                  items={[{ key: 'save', label: stickerCopyFor(locale).save, onSelect: onSaveSticker }]}
+                  onClose={() => setStickerMenu(null)}
+                />
+              )}
+            </>
           ) : (
             <>
               {m.attachments.map((a) => (
@@ -1627,7 +1685,7 @@ function PinnedBar({ conversationId, scroller }: { conversationId: string; scrol
       <span className="cw-pinned__text">
         <span className="cw-pinned__label">{copy.pinnedBar(position, list.length)}</span>
         <span className="cw-pinned__body" dir="auto">
-          {m.body || (copy.preview[m.attachments[0]?.kind ?? m.type] ?? copy.attachment)}
+          {m.sticker ? copy.preview.sticker : m.body || (copy.preview[m.attachments[0]?.kind ?? m.type] ?? copy.attachment)}
         </span>
       </span>
     </button>

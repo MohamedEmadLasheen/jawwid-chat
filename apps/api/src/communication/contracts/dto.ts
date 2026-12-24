@@ -133,6 +133,8 @@ export interface MessageDto {
   reactions: Array<{ actorId: string; emoji: string; actorName?: string }>;
   /** A copy forwarded by its author; shown as "Forwarded". The source is never named. */
   forwarded: boolean;
+  /** PD-90: this picture message is a sticker; draw it without a bubble. Its text is `body`. Older apps ignore this and show the picture. */
+  sticker: boolean;
   /**
    * PD-21: an administrator sent it in a support session, acting as its author.
    * Every client shows it as "Sent by support"; who the administrator was is in
@@ -449,6 +451,8 @@ export interface ConversationViewerStateDto {
 export interface LastMessageDto {
   seq: string | null;
   type: string;
+  /** PD-90: a picture that is a sticker; the row says "ستيكر". Older apps ignore it and say "صورة". */
+  sticker?: true;
   /** The text of a text message; null for media, system events and deleted messages. */
   text: string | null;
   /** For a system message, its event kind (e.g. `group.created`); the client words it. */
@@ -485,6 +489,7 @@ export function toLastMessageDto(
   return {
     seq: m.seq?.toString() ?? null,
     type: m.type,
+    ...(m.stickerId && !deleted && !held ? { sticker: true as const } : {}),
     text: !held && !deleted && !system && m.type === 'text' && m.body ? m.body.slice(0, 160) : null,
     ...(held ? { held: true as const } : {}),
     systemKind: system && !deleted ? (parseSystemEvent(m.body)?.kind as string | undefined) ?? null : null,
@@ -904,6 +909,7 @@ export function toMessageDto(
     origin: m.origin,
     replyToMessageId: m.replyToMessageId,
     forwarded: m.forwarded,
+    sticker: !hidden && !!m.stickerId,
     sentBySupport: m.impersonationId !== null,
     // Only its author gets the idempotency key back: it is a client-chosen id that other members' logs must not key on.
     clientMessageId: receiptView?.viewerId !== undefined && receiptView.viewerId === m.authorId ? m.clientMessageId : null,

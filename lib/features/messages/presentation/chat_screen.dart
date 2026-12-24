@@ -43,6 +43,9 @@ import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/block_actions.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../../presence/application/presence.dart';
+import '../../stickers/application/sticker_providers.dart';
+import '../../stickers/presentation/sticker_create_screen.dart';
+import '../../stickers/presentation/sticker_picker_sheet.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
 import '../../trials/presentation/trial_report_sheet.dart';
 import '../application/chat_activity.dart';
@@ -439,6 +442,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (_isAwayFromBottom) _jumpToNewest();
   }
 
+  /// PD-90: the sticker panel. A tap sends the sticker at once (the same outbox, idempotency key and
+  /// order as any message); "make a sticker" opens create-your-own and sends what it makes.
+  Future<void> _openStickers() async {
+    final controller = ref.read(messagesControllerProvider(widget.conversationId).notifier);
+    final result = await showStickerPicker(context);
+    if (!mounted || result == null) return;
+
+    switch (result) {
+      case StickerChosen(:final sticker):
+        controller.sendSticker(sticker, replyTo: _replyingTo);
+      case StickerCreateRequested():
+        final made = await showStickerCreate(context);
+        if (!mounted || made == null) return;
+        controller.sendCreatedSticker(made.webp, words: made.words, sound: made.sound, replyTo: _replyingTo);
+    }
+    setState(() => _replyingTo = null);
+    if (_isAwayFromBottom) _jumpToNewest();
+  }
+
+  /// PD-90: "حفظ الستيكر" on a received sticker.
+  Future<void> _saveSticker(Message message) async {
+    final id = message.id;
+    if (id == null) return;
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(stickerRepositoryProvider).saveReceived(id);
+      // Its place in "My stickers" is read again the next time the panel opens.
+      unawaited(ref.read(stickerHomeProvider.notifier).refresh());
+      messenger.showSnackBar(SnackBar(content: Text(l10n.stickerSaved), behavior: SnackBarBehavior.floating));
+    } on Object {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.stickerSaveFailed), behavior: SnackBarBehavior.floating));
+    }
+  }
+
   /// PD-81 "Send later": staff and teachers only (the server refuses everyone else), and only where this
   /// build has the routes.
   bool get _canSendLater {
@@ -618,6 +656,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         if (id != null) setState(() => _editing = EditTarget(messageId: id, body: message.body));
       case MessageAction.open:
         _openFirstAttachment(message);
+      case MessageAction.saveSticker:
+        await _saveSticker(message);
       case MessageAction.info:
         await _showInfo(message);
       case MessageAction.report:
@@ -829,7 +869,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return ReplyPreview(
       messageId: message.id ?? message.clientMessageId,
       authorName: message.authorName,
-      excerpt: body.isNotEmpty
+      // PD-90: a sticker is quoted as "ستيكر", not by the words on it.
+      excerpt: message.isSticker
+          ? l10n.stickerLabel
+          : body.isNotEmpty
           ? body
           : switch (message.attachments.firstOrNull?.kind ?? message.kind) {
               MessageKind.image => l10n.attachmentPhotoLabel,
@@ -1542,6 +1585,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             kind: widget.conversation?.kind,
             child: MessageComposer(
             onAttach: widget.isReadOnly ? null : _attach,
+            // PD-90: the sticker button, only where the server's feature flag is on for this account.
+            onSticker: widget.isReadOnly || !ref.watch(stickersEnabledProvider) ? null : _openStickers,
             onSend: (body) {
               controller.send(body, replyTo: _replyingTo);
               setState(() => _replyingTo = null);

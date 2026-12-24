@@ -57,6 +57,7 @@ import { ListCursor, parseListCursor } from './list-cursor';
 import { MESSAGE_MAX_CHARACTERS, messageTooLong } from './message-length';
 import { NOT_SHIELDED, ShieldService } from '../../contact-shield/shield.service';
 import { SHIELD_TEXT } from '../../contact-shield/contact-shield.config';
+import { newScratch, StickerService, type StickerScratch } from '../stickers/sticker.service';
 import { BLOCK_HIDEABLE_MESSAGE_TYPES, blockedBy, hasBlocked, hideableByBlock, notHiddenByBlock } from '../../platform/blocks';
 
 export interface AttachmentInput {
@@ -74,6 +75,15 @@ export interface AttachmentInput {
 
 export interface SendMessageInput {
   conversationId: string;
+  /**
+   * PD-90: a sticker. `{ id }` sends one from the library or the sender's My stickers (its picture is copied into this
+   * conversation, its words become the body); `{ create: true }` sends the one WebP attachment as a new sticker of the
+   * sender's and saves it to My stickers. Either way it is an ordinary picture message with `sticker` set, and its words
+   * go through the contact shield as any body does.
+   */
+  sticker?: { id?: string; create?: boolean };
+  /** SERVER-ONLY: a forward of a sticker stays a sticker (set by forward() after it authorized the source). */
+  forwardedStickerId?: string;
   senderId: string;
   type?: string;
   body?: string | null;
@@ -167,6 +177,8 @@ export class MessageService {
     @Optional() private readonly contentFilter: ContentFilterService = new ContentFilterService(config),
     // PD-80. Optional like the two above: absent, nothing is held or logged.
     @Optional() private readonly shield?: ShieldService,
+    // PD-90. Optional like the others: absent, `sticker` on a send is refused.
+    @Optional() private readonly stickers?: StickerService,
   ) {}
 
   /**
@@ -254,11 +266,20 @@ export class MessageService {
    * retryable 503 (DATABASE_UNAVAILABLE), never a 500.
    */
   async send(input: SendMessageInput): Promise<MessageDto> {
-    return retryOnTransactionConflict(() => this.sendOnce(input));
+    const scratch = newScratch();
+    try {
+      return await retryOnTransactionConflict(() => this.sendOnce(input, scratch));
+    } catch (e) {
+      // PD-90: a refused sticker send leaves no copy and no half-made sticker behind.
+      await this.stickers?.discard(scratch);
+      throw e;
+    }
   }
 
-  private async sendOnce(input: SendMessageInput): Promise<MessageDto> {
+  private async sendOnce(input: SendMessageInput, scratch: StickerScratch = newScratch()): Promise<MessageDto> {
     const now = new Date();
+    // A retry after a deadlock starts from nothing: what the first attempt made is removed.
+    await this.stickers?.discard(scratch);
     const actor = await this.conversations.requireActor(input.senderId);
     const conv = await this.conversations.requireConversation(input.conversationId);
     // RT-030: the sender must belong to the conversation's organization, and
@@ -288,7 +309,16 @@ export class MessageService {
     // post something that reads as coming from Jawwid itself. A CARD is
     // refused outright (PD-11): it is a ticket's record, written only by the
     // service that wrote the record, so one sent here would be a forgery.
-    const requestedType = input.type ?? MessageType.TEXT;
+    // PD-90: a sticker is a picture message, whatever the client calls it.
+    if (input.sticker) {
+      if (!this.stickers) throw new CommError(CommErrorCode.STICKER_NOT_ENABLED, 'stickers are not available', 403);
+      if (input.type && input.type !== MessageType.IMAGE) throw new CommError(CommErrorCode.VALIDATION, 'a sticker is sent as a picture', 400);
+      if (!input.sticker.id === !input.sticker.create) throw new CommError(CommErrorCode.VALIDATION, 'send a sticker by id, or create one', 400);
+      if (input.sticker.id && (input.attachments?.length ?? 0) > 0) throw new CommError(CommErrorCode.VALIDATION, 'a ready sticker carries no attachment', 400);
+      const n = input.attachments?.length ?? 0;
+      if (input.sticker.create && (n < 1 || n > 2)) throw new CommError(CommErrorCode.VALIDATION, 'a new sticker carries one picture and at most one recording', 400);
+    }
+    const requestedType = input.sticker ? MessageType.IMAGE : (input.type ?? MessageType.TEXT);
     if (requestedType === MessageType.CARD) {
       throw new CommError(CommErrorCode.VALIDATION, 'a card is written by its ticket, never sent', 400);
     }
@@ -345,10 +375,28 @@ export class MessageService {
     );
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
 
+    // PD-90: a ready sticker's picture is copied into THIS conversation now that the sender may post here; the words on
+    // it become the body, so everything below (content filter, contact shield, held, released, rejected) treats them as
+    // the message text -- on every send, including of a sticker someone saved.
+    let stickerId: string | null = input.forwardedStickerId && input.forwardedFromMessageId ? input.forwardedStickerId : null;
+    let stickerUsed: string | null = null;
+    if (input.sticker?.id && this.stickers) {
+      const ready = await this.stickers.prepareSend(actor.actorId, input.sticker.id, conv.id, scratch);
+      for (const a of ready.attachments) this.attachments.validate(a.kind, a.mimeType, a.byteSize, a.durationMs);
+      input = { ...input, attachments: ready.attachments, body: ready.body };
+      stickerId = ready.stickerId;
+      stickerUsed = ready.stickerId;
+    }
+
     // PARENT-023: and each object is really there, as authorized -- else the
     // message would point at nothing and its bubble could never open. After
     // canSend, so only a sender learns whether an object is in storage.
     await this.attachments.assertUploaded(input.attachments ?? []);
+    if (input.sticker?.create && this.stickers) {
+      stickerId = await this.stickers.prepareCreate(actor.actorId, conv.id, input.attachments ?? [], input.body, scratch);
+      stickerUsed = stickerId;
+      input = { ...input, body: input.body?.trim() ? input.body.trim() : null };
+    }
 
     this.validateContent(type, input);
     // LD-12 / MG-3: a text and a caption alike (a forward is a send, so its
@@ -517,6 +565,7 @@ export class MessageService {
             clientMessageId: input.clientMessageId ?? null,
             forwarded: !!input.forwardedFromMessageId,
             forwardedFromMessageId: input.forwardedFromMessageId ?? null,
+            stickerId,
             // PD-21: written by an administrator in a support session -- labelled to every reader.
             impersonationId: currentImpersonationId(),
             attachmentsJson: [],
@@ -635,6 +684,8 @@ export class MessageService {
         return message;
       });
 
+      scratch.done = true;
+      if (stickerUsed && this.stickers) await this.stickers.recordUse(actor.actorId, stickerUsed);
       // Sign this message's attachment URLs too. Without it a sender's own
       // voice note comes back with url: null and is unplayable until the thread
       // is re-fetched -- the message is there, but it cannot be heard.
@@ -666,7 +717,10 @@ export class MessageService {
           input.clientMessageId,
           actor.kind,
         );
-        if (existing) return existing;
+        if (existing) {
+          await this.stickers?.discard(scratch);
+          return existing;
+        }
       }
       throw e;
     }
@@ -2038,6 +2092,7 @@ export class MessageService {
               clientMessageId: typeof key === 'string' ? key : undefined,
               attachments: copies,
               forwardedFromMessageId: m.id,
+              forwardedStickerId: m.stickerId ?? undefined,
             }),
           );
         } catch (error) {
@@ -2115,9 +2170,37 @@ export class MessageService {
       }
     }
 
-    await this.prisma.$transaction((tx) =>
-      this.writeDeletedForAll(tx, message, actor.actorId, reason, moderating ? { moderatedAuthorKind: message.authorType } : undefined),
-    );
+    // PD-90: someone else deleting a sticker stops every saved copy of it; its author deleting their own does not.
+    let revoked: string[] = [];
+    await this.prisma.$transaction(async (tx) => {
+      await this.writeDeletedForAll(tx, message, actor.actorId, reason, moderating ? { moderatedAuthorKind: message.authorType } : undefined);
+      if (!isAuthor && message.stickerId && this.stickers) revoked = await this.stickers.revokeLineage(tx as never, message.stickerId);
+    });
+    if (revoked.length) await this.stickers?.deleteObjects(revoked);
+  }
+
+  /**
+   * PD-90: the sticker behind a received message, for "حفظ الستيكر": only when the viewer may read the message now (the
+   * attachment read rules: conversation, visibility, deletion, blocks) -- the same decision that serves its bytes.
+   */
+  async stickerSource(messageId: string, actorId: string) {
+    const { message } = await this.loadForActor(messageId, actorId);
+    if (!message.stickerId || message.deletedForAll) throw new CommError(CommErrorCode.STICKER_NOT_FOUND, 'sticker not found', 404);
+    const attachment = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'image' }, orderBy: { createdAt: 'asc' } });
+    if (!attachment) throw new CommError(CommErrorCode.STICKER_NOT_FOUND, 'sticker not found', 404);
+    const readable = await this.authorizeAttachmentRead(attachment.id, actorId, 'o');
+    // PD-90 PR 4: saving keeps the sound -- the message's recording, read by the same rules as its picture.
+    const voice = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'voice' }, orderBy: { createdAt: 'asc' } });
+    const sound = voice ? { ...(await this.authorizeAttachmentRead(voice.id, actorId, 'o')), mimeType: voice.mimeType, byteSize: voice.byteSize, durationMs: voice.durationMs } : null;
+    return {
+      sound,
+      stickerId: message.stickerId,
+      objectKey: readable.objectKey,
+      byteSize: attachment.byteSize,
+      width: attachment.width,
+      height: attachment.height,
+      text: message.body,
+    };
   }
 
   /**
@@ -2151,6 +2234,8 @@ export class MessageService {
       moderatedAuthorKind: message.authorType,
       reportId: input.reportId,
     });
+    // PD-90: a reported sticker stops working in everyone's saved lists (its bytes are swept with the account or later).
+    if (message.stickerId && this.stickers) await this.stickers.revokeLineage(tx as never, message.stickerId);
   }
 
   private async writeDeletedForAll(
@@ -2471,7 +2556,7 @@ function searchFilter(
 
   const parts: Prisma.Sql[] = [];
   if (kind === null) parts.push(Prisma.sql`body IS NOT NULL AND type NOT IN ('system', 'card')`);
-  else if (kind === 'media') parts.push(Prisma.sql`type IN ('image', 'video')`);
+  else if (kind === 'media') parts.push(Prisma.sql`type IN ('image', 'video') AND sticker_id IS NULL`);
   else if (kind === 'files') parts.push(Prisma.sql`type = 'file'`);
   else if (kind === 'voice') parts.push(Prisma.sql`type = 'voice'`);
   else parts.push(Prisma.sql`type NOT IN ('system', 'card') AND body ~* '(https?://|www[.])'`);

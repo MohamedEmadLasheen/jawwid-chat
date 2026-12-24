@@ -141,6 +141,10 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     // NotificationCompat.CallStyle (the incoming-call notification) is core 1.9+.
     implementation("androidx.core:core-ktx:1.13.1")
+    // PD-90 stickers: Google ML Kit subject segmentation, to cut the subject out of a photo ON THE PHONE
+    // (the "unbundled" variant: the model comes from Google Play services, so the app grows by a few KB, not tens of MB).
+    // There is no `com.google.mlkit:subject-segmentation` artifact; this is the one Google publishes.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     // PD-32: the JVM unit tests of the push payload rules (src/test).
     testImplementation("junit:junit:4.13.2")
 }

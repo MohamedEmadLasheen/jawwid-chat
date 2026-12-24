@@ -392,6 +392,7 @@ String previewText(Conversation conversation, L10n l10n) {
   // RQA-F4: a card (a lesson report, a make-up booked, ...) is named, never a blank row.
   if (kind.startsWith('card:')) return cardPreviewTitle(kind.substring('card:'.length), l10n) ?? l10n.systemUpdate;
   return switch (kind) {
+    'sticker' => l10n.stickerLabel,
     'image' => l10n.attachmentPhotoLabel,
     'voice' => l10n.attachmentVoiceLabel,
     'video' => l10n.attachmentVideoLabel,

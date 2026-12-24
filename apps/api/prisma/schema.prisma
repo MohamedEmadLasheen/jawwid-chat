@@ -316,6 +316,8 @@ model Message {
   origin     String  @default("user")
   /// PD-80: the contact-shield hold this message is part of (SQL owns chat.shield_hold).
   shieldHoldId String? @map("shield_hold_id") @db.Uuid
+  /// PD-90: set when this picture message is a sticker (SQL owns chat.sticker). Older apps just see the picture.
+  stickerId String? @map("sticker_id") @db.Uuid
 
   seq BigInt?
 
@@ -3678,5 +3680,93 @@ model FamilyOccasionSetting {
   updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
   @@map("family_occasion_setting")
+  @@schema("chat")
+}
+
+/// PD-90: a section of the sticker library (SQL owns the DDL).
+model StickerSection {
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique
+  nameAr    String    @map("name_ar")
+  sortOrder Int       @default(0) @map("sort_order")
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  stickers  Sticker[]
+
+  @@map("sticker_section")
+  @@schema("chat")
+}
+
+/// PD-90: a library sticker or a person's own (created in a chat, or saved from one).
+model Sticker {
+  id             String          @id @default(uuid()) @db.Uuid
+  kind           String
+  libraryKey     String?         @unique @map("library_key")
+  sectionId      String?         @map("section_id") @db.Uuid
+  section        StickerSection? @relation(fields: [sectionId], references: [id])
+  sortOrder      Int             @default(0) @map("sort_order")
+  text           String?
+  version        String?
+  audience       String?
+  style          String?
+  ownerId        String?         @map("owner_id") @db.Uuid
+  rootId         String?         @map("root_id") @db.Uuid
+  objectKey      String          @unique @map("object_key")
+  thumbObjectKey String?         @map("thumb_object_key")
+  /// PD-90 PR 4: an optional recording (create-your-own only), copied with the picture.
+  soundObjectKey  String?        @unique @map("sound_object_key")
+  soundMimeType   String?        @map("sound_mime_type")
+  soundByteSize   Int?           @map("sound_byte_size")
+  soundDurationMs Int?           @map("sound_duration_ms")
+  mimeType       String          @default("image/webp") @map("mime_type")
+  byteSize       Int             @map("byte_size")
+  width          Int?
+  height         Int?
+  active         Boolean         @default(true)
+  removedAt      DateTime?       @map("removed_at") @db.Timestamptz
+  revokedAt      DateTime?       @map("revoked_at") @db.Timestamptz
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("sticker")
+  @@schema("chat")
+}
+
+model StickerShape {
+  id        String   @id @default(uuid()) @db.Uuid
+  shapeKey  String   @unique @map("shape_key")
+  nameAr    String?  @map("name_ar")
+  objectKey String   @unique @map("object_key")
+  textX     Decimal  @map("text_x") @db.Decimal
+  textY     Decimal  @map("text_y") @db.Decimal
+  textW     Decimal  @map("text_w") @db.Decimal
+  textH     Decimal  @map("text_h") @db.Decimal
+  textColor String   @default("#000000") @map("text_color")
+  sortOrder Int      @default(0) @map("sort_order")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("sticker_shape")
+  @@schema("chat")
+}
+
+model StickerFavourite {
+  actorId   String   @map("actor_id") @db.Uuid
+  stickerId String   @map("sticker_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([actorId, stickerId])
+  @@map("sticker_favourite")
+  @@schema("chat")
+}
+
+model StickerUsage {
+  actorId    String   @map("actor_id") @db.Uuid
+  stickerId  String   @map("sticker_id") @db.Uuid
+  useCount   Int      @default(0) @map("use_count")
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz
+
+  @@id([actorId, stickerId])
+  @@map("sticker_usage")
   @@schema("chat")
 }

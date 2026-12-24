@@ -6127,4 +6127,178 @@ class L10nAr extends L10n {
 
   @override
   String get lessonStoppedUntilRenewal => 'متوقف لحين التجديد';
+
+  @override
+  String get stickerLabel => 'ستيكر';
+
+  @override
+  String get composerSticker => 'ستيكرات';
+
+  @override
+  String get stickerSaveAction => 'حفظ الستيكر';
+
+  @override
+  String get stickerSaved => 'تم حفظ الستيكر في ستيكراتي';
+
+  @override
+  String get stickerSaveFailed => 'تعذّر حفظ الستيكر. حاول مرة أخرى.';
+
+  @override
+  String get stickerAddFavourite => 'أضف للمفضلة';
+
+  @override
+  String get stickerRemoveFavourite => 'إزالة من المفضلة';
+
+  @override
+  String get stickerRemoveMine => 'حذف من ستيكراتي';
+
+  @override
+  String get stickerActionFailed => 'تعذّر تنفيذ ذلك. حاول مرة أخرى.';
+
+  @override
+  String get stickerTabFavourites => 'المفضلة';
+
+  @override
+  String get stickerTabMostUsed => 'الأكثر استخدامًا';
+
+  @override
+  String get stickerTabMine => 'ستيكراتي';
+
+  @override
+  String get stickerEmptyFavourites =>
+      'اضغط مطولًا على أي ستيكر ثم اختر «أضف للمفضلة».';
+
+  @override
+  String get stickerEmptyMostUsed => 'الستيكرات التي ترسلها كثيرًا تظهر هنا.';
+
+  @override
+  String get stickerEmptyMine => 'الستيكرات التي تصنعها أو تحفظها تظهر هنا.';
+
+  @override
+  String get stickerEmptySection => 'لا توجد ستيكرات هنا بعد.';
+
+  @override
+  String get stickerLoadFailed => 'تعذّر تحميل الستيكرات.';
+
+  @override
+  String get stickerRetry => 'حاول مرة أخرى';
+
+  @override
+  String get stickerCreateButton => 'اصنع ستيكر';
+
+  @override
+  String get stickerCreateTitle => 'اصنع ستيكرك';
+
+  @override
+  String get stickerFromPhoto => 'من صورة';
+
+  @override
+  String get stickerWordsOnly => 'كلام بس';
+
+  @override
+  String get stickerFromFile => 'من ملف (ستيكر جاهز)';
+
+  @override
+  String get stickerChooseGallery => 'اختر من الصور';
+
+  @override
+  String get stickerTakePhoto => 'التقط صورة';
+
+  @override
+  String get stickerTextOptionalHint => 'اكتب كلامًا على الستيكر (اختياري)';
+
+  @override
+  String get stickerWordsHint => 'اكتب كلامك هنا';
+
+  @override
+  String get stickerShapeLabel => 'الشكل';
+
+  @override
+  String get stickerFontLabel => 'الخط';
+
+  @override
+  String get stickerSendNow => 'إرسال';
+
+  @override
+  String get stickerMoveHint => 'حرّك الصورة بإصبعك وكبّرها بإصبعين إن أردت';
+
+  @override
+  String get stickerRemovingBackground => 'جارٍ إزالة الخلفية…';
+
+  @override
+  String get stickerBackgroundKept =>
+      'لم نتمكن من إزالة الخلفية، فاستخدمنا الصورة بحواف مدوّرة.';
+
+  @override
+  String get stickerPreparing => 'جارٍ تجهيز الستيكر…';
+
+  @override
+  String get stickerExportFailed =>
+      'تعذّر تجهيز الستيكر. جرّب صورة أخرى أو كلامًا أقصر.';
+
+  @override
+  String get stickerFileNotSupported => 'اختر ملفًا بصيغة WebP أو PNG.';
+
+  @override
+  String get stickerPickFailed => 'تعذّر فتح الصورة. جرّب صورة أخرى.';
+
+  @override
+  String get stickerPreviewLabel => 'معاينة الستيكر';
+
+  @override
+  String get stickerSoundTitle => 'إضافة صوت';
+
+  @override
+  String get stickerSoundOptional =>
+      'اختياري. الصوت لا يعمل إلا عند الضغط على الستيكر.';
+
+  @override
+  String get stickerSoundRecord => 'اضغط للتسجيل';
+
+  @override
+  String get stickerSoundStop => 'اضغط للإيقاف';
+
+  @override
+  String stickerSoundRecording(String duration) {
+    return 'جارٍ التسجيل… $duration';
+  }
+
+  @override
+  String get stickerSoundListen => 'استمع';
+
+  @override
+  String get stickerSoundPause => 'إيقاف';
+
+  @override
+  String get stickerSoundRedo => 'إعادة';
+
+  @override
+  String get stickerSoundRemove => 'إزالة';
+
+  @override
+  String stickerSoundAdded(String duration) {
+    return 'تمت إضافة صوت ($duration)';
+  }
+
+  @override
+  String get stickerSoundTooShort => 'سجّل ثانية على الأقل.';
+
+  @override
+  String get stickerSoundPermission =>
+      'اسمح بالوصول إلى الميكروفون من إعدادات الجهاز لتسجيل صوت.';
+
+  @override
+  String get stickerSoundUnsupported => 'لا يمكن لهذا الجهاز تسجيل الصوت.';
+
+  @override
+  String get stickerSoundFailed => 'تعذّر التسجيل. حاول مرة أخرى.';
+
+  @override
+  String get stickerWithSound => 'ستيكر بصوت، اضغط للاستماع';
+
+  @override
+  String get stickerSoundStopPlaying => 'ستيكر بصوت، اضغط لإيقاف الصوت';
+
+  @override
+  String get stickerHasSoundMark => 'بصوت';
 }

@@ -40,7 +40,8 @@ export type MediaKind =
   | 'teacher-certificates'
   | 'payment-receipts'
   | 'invoices'
-  | 'report-evidence';
+  | 'report-evidence'
+  | 'stickers';
 
 const MEDIA_KINDS: ReadonlySet<string> = new Set<MediaKind>([
   'attachments',
@@ -52,6 +53,7 @@ const MEDIA_KINDS: ReadonlySet<string> = new Set<MediaKind>([
   'payment-receipts',
   'invoices',
   'report-evidence',
+  'stickers',
 ]);
 
 export interface MediaUrlClaims {

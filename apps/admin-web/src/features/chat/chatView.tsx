@@ -73,8 +73,8 @@ export function previewParts(
   // A card has no text of its own: it is named by its family (a call, a lesson, a case...);
   // one this client does not know leaves the line to the row's fallback.
   const family = m.type === 'card' ? CARD_FAMILIES.find((f) => m.cardKind?.startsWith(`${f}_`)) : undefined
-  const kind = family ? `card.${family}` : m.type
-  const text = m.text ?? (m.systemKind ? (copy.system[m.systemKind] ?? copy.system.fallback)!({}) : copy.preview[kind] ?? '')
+  const kind = family ? `card.${family}` : m.sticker ? 'sticker' : m.type
+  const text = m.sticker ? (copy.preview.sticker ?? '') : m.text ?? (m.systemKind ? (copy.system[m.systemKind] ?? copy.system.fallback)!({}) : copy.preview[kind] ?? '')
   if (text === '' || !m.authorId || m.systemKind || m.authorKind === 'system') return { who: null, text }
   if (m.authorId === selfId) return { who: copy.you, text }
   const author = members?.find((x) => x.actorId === m.authorId)?.displayName

@@ -74,6 +74,7 @@ import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
 import '../features/staff_groups/application/staff_groups_providers.dart';
 import '../features/staff_groups/data/staff_group_repository.dart';
+import '../features/stickers/data/sticker_repository.dart';
 import '../features/tasks/application/task_signal_channel.dart';
 import '../features/whiteboards/data/board_draft_files.dart';
 import '../features/whiteboards/data/quran_text_repository.dart';
@@ -312,6 +313,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-57 (WP-2B): blocking and unblocking a person, and the user's own blocks.
     blockRepositoryProvider.overrideWithValue(HttpBlockRepository(client: client)),
+    // PD-90: stickers (the server's feature flag decides whether the button shows).
+    stickerRepositoryProvider.overrideWithValue(HttpStickerRepository(client: client)),
     // PD-39: the teacher's boards (the whiteboard).
     whiteboardsRepositoryProvider.overrideWithValue(
       HttpWhiteboardsRepository(client: client),

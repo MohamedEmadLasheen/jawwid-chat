@@ -1,0 +1,10 @@
+/*
+ * PD-90: the six fonts a words-only sticker can use, all SIL Open Font License 1.1 (licence texts beside the files in
+ * public/fonts/sticker/OFL-*.txt). Served from the console's own origin (font-src 'self'), loaded only when used.
+ */
+@font-face { font-family: 'Sticker Tajawal'; src: url('/fonts/sticker/Tajawal-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sticker Amiri'; src: url('/fonts/sticker/Amiri-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sticker Aref Ruqaa'; src: url('/fonts/sticker/ArefRuqaa-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sticker Rakkas'; src: url('/fonts/sticker/Rakkas-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Sticker Katibeh'; src: url('/fonts/sticker/Katibeh-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Sticker Harmattan'; src: url('/fonts/sticker/Harmattan-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }

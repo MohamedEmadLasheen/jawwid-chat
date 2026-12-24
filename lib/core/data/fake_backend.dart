@@ -435,6 +435,7 @@ class FakeBackend {
       deliveryState: DeliveryState.sent,
       approvalState: approval,
       isMine: true,
+      isSticker: outgoing.isSticker,
     );
 
     _messages.putIfAbsent(outgoing.conversationId, () => []).add(message);

@@ -6028,4 +6028,181 @@ class L10nEn extends L10n {
 
   @override
   String get lessonStoppedUntilRenewal => 'Stopped until renewal';
+
+  @override
+  String get stickerLabel => 'Sticker';
+
+  @override
+  String get composerSticker => 'Stickers';
+
+  @override
+  String get stickerSaveAction => 'Save sticker';
+
+  @override
+  String get stickerSaved => 'Sticker saved to My stickers';
+
+  @override
+  String get stickerSaveFailed => 'Couldn\'t save the sticker. Try again.';
+
+  @override
+  String get stickerAddFavourite => 'Add to favourites';
+
+  @override
+  String get stickerRemoveFavourite => 'Remove from favourites';
+
+  @override
+  String get stickerRemoveMine => 'Remove from My stickers';
+
+  @override
+  String get stickerActionFailed => 'That didn\'t work. Try again.';
+
+  @override
+  String get stickerTabFavourites => 'Favourites';
+
+  @override
+  String get stickerTabMostUsed => 'Most used';
+
+  @override
+  String get stickerTabMine => 'My stickers';
+
+  @override
+  String get stickerEmptyFavourites =>
+      'Press and hold any sticker, then choose “Add to favourites”.';
+
+  @override
+  String get stickerEmptyMostUsed => 'Stickers you send often appear here.';
+
+  @override
+  String get stickerEmptyMine => 'Stickers you make or save appear here.';
+
+  @override
+  String get stickerEmptySection => 'No stickers here yet.';
+
+  @override
+  String get stickerLoadFailed => 'Couldn\'t load the stickers.';
+
+  @override
+  String get stickerRetry => 'Try again';
+
+  @override
+  String get stickerCreateButton => 'Make a sticker';
+
+  @override
+  String get stickerCreateTitle => 'Make your sticker';
+
+  @override
+  String get stickerFromPhoto => 'From a photo';
+
+  @override
+  String get stickerWordsOnly => 'Words only';
+
+  @override
+  String get stickerFromFile => 'From a file (a ready sticker)';
+
+  @override
+  String get stickerChooseGallery => 'Choose a photo';
+
+  @override
+  String get stickerTakePhoto => 'Take a photo';
+
+  @override
+  String get stickerTextOptionalHint => 'Add words to the sticker (optional)';
+
+  @override
+  String get stickerWordsHint => 'Type your words here';
+
+  @override
+  String get stickerShapeLabel => 'Shape';
+
+  @override
+  String get stickerFontLabel => 'Font';
+
+  @override
+  String get stickerSendNow => 'Send';
+
+  @override
+  String get stickerMoveHint =>
+      'Drag the picture, or pinch to resize, if you like';
+
+  @override
+  String get stickerRemovingBackground => 'Removing the background…';
+
+  @override
+  String get stickerBackgroundKept =>
+      'We couldn\'t remove the background, so we used the picture with rounded corners.';
+
+  @override
+  String get stickerPreparing => 'Preparing the sticker…';
+
+  @override
+  String get stickerExportFailed =>
+      'Couldn\'t prepare the sticker. Try another picture or shorter words.';
+
+  @override
+  String get stickerFileNotSupported => 'Choose a WebP or PNG file.';
+
+  @override
+  String get stickerPickFailed =>
+      'Couldn\'t open that picture. Try another one.';
+
+  @override
+  String get stickerPreviewLabel => 'Sticker preview';
+
+  @override
+  String get stickerSoundTitle => 'Add a sound';
+
+  @override
+  String get stickerSoundOptional =>
+      'Optional. The sound only plays when the sticker is tapped.';
+
+  @override
+  String get stickerSoundRecord => 'Tap to record';
+
+  @override
+  String get stickerSoundStop => 'Tap to stop';
+
+  @override
+  String stickerSoundRecording(String duration) {
+    return 'Recording… $duration';
+  }
+
+  @override
+  String get stickerSoundListen => 'Listen';
+
+  @override
+  String get stickerSoundPause => 'Stop';
+
+  @override
+  String get stickerSoundRedo => 'Redo';
+
+  @override
+  String get stickerSoundRemove => 'Remove';
+
+  @override
+  String stickerSoundAdded(String duration) {
+    return 'Sound added ($duration)';
+  }
+
+  @override
+  String get stickerSoundTooShort => 'Record at least one second.';
+
+  @override
+  String get stickerSoundPermission =>
+      'Allow microphone access in your device settings to record a sound.';
+
+  @override
+  String get stickerSoundUnsupported => 'This device cannot record sound.';
+
+  @override
+  String get stickerSoundFailed => 'Couldn\'t record. Please try again.';
+
+  @override
+  String get stickerWithSound => 'Sticker with sound, tap to listen';
+
+  @override
+  String get stickerSoundStopPlaying =>
+      'Sticker with sound, tap to stop the sound';
+
+  @override
+  String get stickerHasSoundMark => 'Has sound';
 }

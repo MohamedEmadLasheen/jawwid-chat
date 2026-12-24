@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-783 routes.
+790 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -446,6 +446,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/media/payment-receipts/:receiptId` | public | `billing/billing-media.controller.ts#BillingMediaController.receipt` |
 | GET | `/api/v1/media/report-evidence/:id` | public | `moderation/moderation-media.controller.ts#ModerationMediaController.evidence` |
 | GET | `/api/v1/media/staff/:staffId` | public | `staff-profile/staff-photo.controller.ts#StaffPhotoController.photo` |
+| GET | `/api/v1/media/stickers/:stickerId` | public | `communication/api/media.controller.ts#MediaController.sticker` |
 | GET | `/api/v1/media/stories/:storyId` | public | `communication/api/media.controller.ts#MediaController.story` |
 | GET | `/api/v1/media/teacher-certificates/:certificateId` | public | `communication/api/teacher-media.controller.ts#TeacherMediaController.certificate` |
 | GET | `/api/v1/media/wallpapers/:id` | public | `communication/api/media.controller.ts#MediaController.wallpaper` |
@@ -640,6 +641,12 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/stats/me` | self-service | `lessons/stats.controller.ts#StatsController.mine` |
 | GET | `/api/v1/stats/teachers` | reports.view | `lessons/stats.controller.ts#StatsController.teachers` |
 | GET | `/api/v1/stats/teachers/:id` | reports.view | `lessons/stats.controller.ts#StatsController.teacher` |
+| DELETE | `/api/v1/stickers/:stickerId` | chat.use | `communication/api/sticker.controller.ts#StickerController.remove` |
+| DELETE | `/api/v1/stickers/:stickerId/favourite` | chat.use | `communication/api/sticker.controller.ts#StickerController.unfavourite` |
+| POST | `/api/v1/stickers/:stickerId/favourite` | chat.use | `communication/api/sticker.controller.ts#StickerController.favourite` |
+| GET | `/api/v1/stickers/home` | chat.use | `communication/api/sticker.controller.ts#StickerController.home` |
+| GET | `/api/v1/stickers/library/:sectionId` | chat.use | `communication/api/sticker.controller.ts#StickerController.section` |
+| POST | `/api/v1/stickers/save` | chat.use | `communication/api/sticker.controller.ts#StickerController.save` |
 | GET | `/api/v1/storage/:objectKey` | public | `communication/api/storage.controller.ts#StorageController.download` |
 | PUT | `/api/v1/storage/:objectKey` | public | `communication/api/storage.controller.ts#StorageController.upload` |
 | GET | `/api/v1/stories` | stories.publish | `communication/api/story.controller.ts#StoryController.list` |

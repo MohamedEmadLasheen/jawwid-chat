@@ -39,6 +39,7 @@ class MessageComposer extends StatefulWidget {
     this.replyingTo,
     this.onCancelReply,
     this.onAttach,
+    this.onSticker,
     this.onStartRecording,
     this.onReleaseRecording,
     this.onLockRecording,
@@ -109,6 +110,10 @@ class MessageComposer extends StatefulWidget {
   final ReplyPreview? replyingTo;
   final VoidCallback? onCancelReply;
   final VoidCallback? onAttach;
+
+  /// PD-90: opens the sticker panel. Null hides the button (the feature is off for this account,
+  /// or the chat is read-only).
+  final VoidCallback? onSticker;
   final VoidCallback? onStartRecording;
 
   /// Finger lifted on a hold-recording: send it.
@@ -441,6 +446,13 @@ class _MessageComposerState extends State<MessageComposer> {
                     // means "more" to everyone.
                     icon: const Icon(Icons.add),
                     tooltip: l10n.composerAttach,
+                  ),
+                if (widget.onSticker != null && !(widget.voice?.isHolding ?? false))
+                  IconButton(
+                    key: const ValueKey('composer-sticker'),
+                    onPressed: widget.onSticker,
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    tooltip: l10n.composerSticker,
                   ),
                 Expanded(
                   key: const ValueKey('composer-input'),

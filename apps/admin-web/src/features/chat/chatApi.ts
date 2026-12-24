@@ -118,6 +118,8 @@ export interface ChatLastMessage {
   createdAt: string
   /** PD-80, staff only: the newest message is held by the contact shield; `text` is null. */
   held?: true
+  /** PD-90: the newest message is a sticker: the row says "Sticker". */
+  sticker?: boolean
 }
 
 /** PD-80: the lesson link pinned in a family or lesson chat; `overridden` = this chat has its own. */
@@ -278,6 +280,8 @@ export interface ChatMessage {
   card?: { kind: string; payload: Record<string, unknown> } | null
   /** A copy forwarded by its author; shown as "Forwarded" (the source is never named). */
   forwarded?: boolean
+  /** PD-90: a sticker (type is `image`, one WebP attachment, `body` is its words): drawn without a bubble. */
+  sticker?: boolean
   /** The viewer's private bookmark. */
   starred?: boolean
   /** Pinned for everyone in this conversation (at most three). */
@@ -377,6 +381,8 @@ export interface SendInput {
   mentions?: SendMention[]
   /** PD-61: be shown under the responsible supervisor's name for this message (default: the sender's own). */
   speakAs?: 'supervisor'
+  /** PD-90: a ready sticker by id, or a new one (`create`, with its one WebP in `attachments`). */
+  sticker?: { id: string } | { create: true }
 }
 
 /** PD-36: one "@..." in the text being sent: a person, or (parents only) a role. */
@@ -497,7 +503,8 @@ export const chatApi = {
   send: (id: string, input: SendInput) => {
     const first = input.attachments?.[0]
     return api.post<ChatMessage>(`${conv(id)}/messages`, {
-      type: first ? first.kind : 'text',
+      type: input.sticker ? 'image' : first ? first.kind : 'text',
+      ...(input.sticker ? { sticker: input.sticker } : {}),
       ...(input.body ? { body: input.body } : {}),
       visibility: input.visibility,
       clientMessageId: input.clientMessageId,
