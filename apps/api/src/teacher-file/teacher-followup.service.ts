@@ -18,6 +18,7 @@ import {
   addLesson,
   cairoDate,
   cairoMonthRange,
+  cairoTime,
   classifyLesson,
   decideFollowupScope,
   emptyCounts,
@@ -68,6 +69,25 @@ export interface FollowupMonth {
   totals: MonthCounts;
 }
 
+/** The lists behind the one-teacher page's numbers: one line per lesson, the same classification the counts use. */
+export const LESSON_LIST_KEYS = ['noReport', 'studentNoShow', 'teacherNoShow', 'studentApology', 'teacherApology', 'madeUp', 'subscribedTrials'] as const;
+export type LessonListKey = (typeof LESSON_LIST_KEYS)[number];
+export interface LessonLine {
+  id: string;
+  /** Cairo date and time of the lesson (for a make-up: of the EXCUSED lesson, with `madeUpDate` the day it was held). */
+  date: string;
+  time: string;
+  /** The child (or, for a trial, the prospect); null when the family's record was erased. */
+  student: string | null;
+  madeUpDate?: string;
+}
+/** `total` is the number the page shows (it equals the count); `items` are the lines this caller may see; `hidden` = total - items.length. */
+export interface LessonList {
+  total: number;
+  hidden: number;
+  items: LessonLine[];
+}
+
 export type FollowupLessonGroups = Record<LessonBucket, BucketGroups>;
 export interface FollowupTeacherMonth {
   month: string;
@@ -75,6 +95,8 @@ export interface FollowupTeacherMonth {
   hoursBasis: typeof HOURS_BASIS;
   teacher: { id: string; name: string };
   lessons: FollowupLessonGroups;
+  /** Dated lines behind the numbers (the one-teacher page). */
+  lists: Record<LessonListKey, LessonList>;
   lateness: FollowupItem[];
   apologies: FollowupItem[];
   leaves: FollowupItem[];
@@ -139,14 +161,19 @@ export class TeacherFollowupService {
     return { enabled, canViewAll: kind === 'all' };
   }
 
-  async month(actorId: string, monthParam?: string): Promise<FollowupMonth> {
+  async month(actorId: string, monthParam?: string, teacherParam?: string): Promise<FollowupMonth> {
     const gate = await this.gate(actorId);
     const month = this.requireMonth(monthParam);
     const range = cairoMonthRange(month);
     const org = gate.actor.organizationId as string;
 
     const teachers = await this.prisma.teacher.findMany({
-      where: { organizationId: org, ...(gate.page.teachers.all ? {} : { id: { in: [...gate.page.teachers.teacherIds] } }) },
+      where: {
+        organizationId: org,
+        ...(gate.page.teachers.all ? {} : { id: { in: [...gate.page.teachers.teacherIds] } }),
+        // The page's teacher filter: one teacher, still inside the caller's own scope (an id outside it matches nothing).
+        ...(teacherParam ? (isUuid(teacherParam) ? { AND: [{ id: teacherParam }] } : { id: NO_TEACHER }) : {}),
+      },
       select: { id: true, name: true, isActive: true, leftAt: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
@@ -155,16 +182,24 @@ export class TeacherFollowupService {
     const lessons = ids.length
       ? await this.prisma.lesson.findMany({
           where: { organizationId: org, teacherId: { in: ids }, startsAt: { gte: range.from, lt: range.to } },
-          select: { teacherId: true, kind: true, outcome: true, startsAt: true, endsAt: true, report: { select: { deletedAt: true } } },
+          select: { id: true, teacherId: true, kind: true, outcome: true, startsAt: true, endsAt: true, report: { select: { deletedAt: true } } },
         })
       : [];
     const records = await this.records(gate, ids, month, range);
 
     const byTeacher = new Map<string, MonthCounts>(ids.map((id) => [id, emptyCounts()]));
+    const excused: Array<{ id: string; teacherId: string }> = [];
+    const trialLessons: Array<{ id: string; teacherId: string }> = [];
     for (const l of lessons) {
       const bucket = classifyLesson({ ...l, hasLiveReport: !!l.report && l.report.deletedAt === null }, now);
       if (bucket) addLesson(byTeacher.get(l.teacherId) as MonthCounts, bucket, scheduledMinutes(l));
+      if (bucket === 'studentApology') excused.push({ id: l.id, teacherId: l.teacherId });
+      if (bucket === 'trial') trialLessons.push({ id: l.id, teacherId: l.teacherId });
     }
+    // The two "of which" numbers, each a subset of the column beside it, so they can never exceed it.
+    const [madeUp, subscribed] = await Promise.all([this.madeUpExcuses(org, excused), this.subscribedTrials(org, trialLessons)]);
+    for (const id of madeUp) (byTeacher.get(id.teacherId) as MonthCounts).studentApologyMadeUp += 1;
+    for (const id of subscribed) (byTeacher.get(id.teacherId) as MonthCounts).trialsSubscribed += 1;
     for (const [key, list] of [['lateness', records.lateness], ['leaves', records.leaves], ['complaints', records.complaints], ['praise', records.praise]] as const) {
       for (const r of list) (byTeacher.get(r.teacherId) as MonthCounts)[key] += 1;
     }
@@ -175,6 +210,37 @@ export class TeacherFollowupService {
       .filter((r) => r.active || hasActivity(r.row))
       .map((r) => r.row);
     return { month, timezone: FOLLOWUP_ZONE, hoursBasis: HOURS_BASIS, rows, totals: sumCounts(rows) };
+  }
+
+  /**
+   * Of the student-excused lessons of the month, the ones made up: a make-up lesson linked to the excused one
+   * (lesson.makeup_for, always set for a make-up) that was actually HELD. A booked one does not count. Each excused lesson
+   * counts once (the database allows one live make-up per lesson), and it counts in the month of the EXCUSED lesson,
+   * whenever the make-up took place.
+   */
+  private async madeUpExcuses(org: string, excused: Array<{ id: string; teacherId: string }>) {
+    const done = new Set<string>();
+    for (const part of chunks(excused.map((e) => e.id))) {
+      const rows = await this.prisma.lesson.findMany({
+        where: { organizationId: org, kind: 'makeup', outcome: 'held', makeupFor: { in: part } },
+        select: { makeupFor: true },
+      });
+      for (const r of rows) if (r.makeupFor) done.add(r.makeupFor);
+    }
+    return excused.filter((e) => done.has(e.id));
+  }
+
+  /**
+   * Of the trial lessons of the month, the ones whose student subscribed: Sales' trial_outcome.result = 'subscribed',
+   * the same rule as chat.teacher_trial_stats (the Teacher Statistics screen) and the payroll summary, so the numbers match.
+   */
+  private async subscribedTrials(org: string, trialLessons: Array<{ id: string; teacherId: string }>) {
+    const done = new Set<string>();
+    for (const part of chunks(trialLessons.map((e) => e.id))) {
+      const rows = await this.prisma.trialOutcome.findMany({ where: { organizationId: org, result: 'subscribed', lessonId: { in: part } }, select: { lessonId: true } });
+      for (const r of rows) done.add(r.lessonId);
+    }
+    return trialLessons.filter((e) => done.has(e.id));
   }
 
   async teacher(actorId: string, teacherId: string, monthParam?: string): Promise<FollowupTeacherMonth> {
@@ -200,12 +266,15 @@ export class TeacherFollowupService {
     });
     const minutes = Object.fromEntries(LESSON_BUCKETS.map((b) => [b, [] as number[]])) as Record<LessonBucket, number[]>;
     const apologyLessons: typeof lessons = [];
+    const byBucket = Object.fromEntries(LESSON_BUCKETS.map((b) => [b, [] as typeof lessons])) as Record<LessonBucket, typeof lessons>;
     for (const l of lessons) {
       const bucket = classifyLesson({ ...l, hasLiveReport: !!l.report && l.report.deletedAt === null }, now);
       if (!bucket) continue;
       minutes[bucket].push(scheduledMinutes(l));
+      byBucket[bucket].push(l);
       if (bucket === 'studentApology' || bucket === 'teacherApology') apologyLessons.push(l);
     }
+    const lists = await this.lessonLists(gate.page, org, teacher.id, byBucket);
 
     const records = await this.records(gate, [teacher.id], month, range);
     const [apologies, certificates] = await Promise.all([
@@ -219,6 +288,7 @@ export class TeacherFollowupService {
       hoursBasis: HOURS_BASIS,
       teacher: { id: teacher.id, name: teacher.name },
       lessons: Object.fromEntries(LESSON_BUCKETS.map((b) => [b, groupByLength(minutes[b])])) as FollowupLessonGroups,
+      lists,
       lateness: items(records.lateness),
       apologies,
       leaves: items(records.leaves),
@@ -229,6 +299,75 @@ export class TeacherFollowupService {
       // parent feedback, appreciation certificates); none lacks a source.
       missing: [],
     };
+  }
+
+  /**
+   * One line per lesson behind a number of the one-teacher page. The totals are the month's own counts (same buckets,
+   * same make-up and subscription rules); the lines are narrowed to what this caller may already see (pageRowVisible: an
+   * Operations supervisor sees their own learners only), and `hidden` says how many they may not, with no name or date.
+   */
+  private async lessonLists(
+    page: PageScope,
+    org: string,
+    teacherId: string,
+    by: Record<LessonBucket, Array<{ id: string; startsAt: Date; learnerId: string | null; prospectId: string | null }>>,
+  ): Promise<Record<LessonListKey, LessonList>> {
+    type L = { id: string; startsAt: Date; learnerId: string | null; prospectId: string | null };
+    const excused = by.studentApology;
+    const [subscribed, madeUpAt] = await Promise.all([
+      this.subscribedTrials(org, by.trial.map((l) => ({ id: l.id, teacherId }))),
+      this.madeUpDates(org, excused.map((l) => l.id)),
+    ]);
+    const subscribedIds = new Set(subscribed.map((s) => s.id));
+    const sources: Record<LessonListKey, L[]> = {
+      noReport: by.noReport,
+      studentNoShow: by.studentNoShow,
+      teacherNoShow: by.teacherNoShow,
+      studentApology: by.studentApology,
+      teacherApology: by.teacherApology,
+      madeUp: excused.filter((l) => madeUpAt.has(l.id)),
+      subscribedTrials: by.trial.filter((l) => subscribedIds.has(l.id)),
+    };
+    const seen = LESSON_LIST_KEYS.flatMap((k) => sources[k]).filter((l) => pageRowVisible(page, teacherId, { learnerId: l.learnerId, prospectId: l.prospectId }));
+    const learnerIds = [...new Set(seen.map((l) => l.learnerId).filter((x): x is string => !!x))];
+    const prospectIds = [...new Set(seen.map((l) => l.prospectId).filter((x): x is string => !!x))];
+    const [learners, prospects] = await Promise.all([
+      learnerIds.length ? this.prisma.learner.findMany({ where: { id: { in: learnerIds } }, select: { id: true, name: true, purgedAt: true } }) : [],
+      prospectIds.length ? this.prisma.trialProspect.findMany({ where: { id: { in: prospectIds } }, select: { id: true, displayName: true } }) : [],
+    ]);
+    const studentOf = new Map<string, string | null>([
+      ...learners.map((x) => [x.id, x.purgedAt || !x.name ? null : x.name] as const),
+      ...prospects.map((x) => [x.id, x.displayName || null] as const),
+    ]);
+    const build = (key: LessonListKey): LessonList => {
+      const all = sources[key];
+      const mine = all.filter((l) => pageRowVisible(page, teacherId, { learnerId: l.learnerId, prospectId: l.prospectId }));
+      return {
+        total: all.length,
+        hidden: all.length - mine.length,
+        items: mine.map((l) => ({
+          id: l.id,
+          date: cairoDate(l.startsAt),
+          time: cairoTime(l.startsAt),
+          student: studentOf.get((l.learnerId ?? l.prospectId) as string) ?? null,
+          ...(key === 'madeUp' ? { madeUpDate: cairoDate(madeUpAt.get(l.id) as Date) } : {}),
+        })),
+      };
+    };
+    return Object.fromEntries(LESSON_LIST_KEYS.map((k) => [k, build(k)])) as Record<LessonListKey, LessonList>;
+  }
+
+  /** Excused lesson id -> the day its (held) make-up took place. The same rule as `madeUpExcuses`. */
+  private async madeUpDates(org: string, excusedIds: string[]): Promise<Map<string, Date>> {
+    const out = new Map<string, Date>();
+    for (const part of chunks(excusedIds)) {
+      const rows = await this.prisma.lesson.findMany({
+        where: { organizationId: org, kind: 'makeup', outcome: 'held', makeupFor: { in: part } },
+        select: { makeupFor: true, startsAt: true },
+      });
+      for (const r of rows) if (r.makeupFor && !out.has(r.makeupFor)) out.set(r.makeupFor, r.startsAt);
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------
@@ -433,6 +572,10 @@ export class TeacherFollowupService {
     };
   }
 }
+
+/** An id no teacher has: the filter named something that is not a teacher id. */
+const NO_TEACHER = '00000000-0000-0000-0000-000000000000';
+const chunks = <T,>(xs: T[], size = 5000): T[][] => Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size));
 
 const hasActivity = (c: MonthCounts): boolean =>
   c.completed.count + c.upcoming + c.trials + c.studentApology + c.teacherApology + c.studentNoShow + c.teacherNoShow + c.noReport + c.lateness + c.leaves + c.complaints + c.praise > 0;
