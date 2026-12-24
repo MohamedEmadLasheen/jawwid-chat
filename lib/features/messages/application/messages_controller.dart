@@ -14,6 +14,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/message.dart';
 import '../../../shared/utils/app_clock.dart';
+import '../../stickers/domain/sticker.dart' show Sticker;
 import '../data/pending_message_store.dart';
 import '../domain/message_log.dart';
 import '../domain/outbox.dart';
@@ -463,6 +464,88 @@ class MessagesController extends Notifier<MessagesState> {
         body: body,
         replyToMessageId: replyTo?.messageId,
         pendingAttachment: attachment,
+      ),
+      now: now,
+    );
+    return clientMessageId;
+  }
+
+  /// PD-90: send a ready sticker (library or My stickers) by its id. It takes the ordinary path --
+  /// same outbox, idempotency key, order and retry -- with no upload: the server copies the
+  /// picture into this conversation and takes its words (which pass the contact shield).
+  ///
+  /// The echo shows the sticker's own picture while the server's copy is on its way.
+  String sendSticker(Sticker sticker, {ReplyPreview? replyTo}) {
+    final clientMessageId = _uuid.v4();
+    final now = AppClock.now();
+
+    final echo = Message(
+      clientMessageId: clientMessageId,
+      conversationId: conversationId,
+      kind: MessageKind.image,
+      createdAt: now,
+      deliveryState: DeliveryState.queued,
+      isMine: true,
+      isSticker: true,
+      replyTo: replyTo,
+      attachments: [
+        Attachment(id: clientMessageId, kind: MessageKind.image, url: sticker.url, mimeType: 'image/webp'),
+      ],
+    );
+
+    _enqueue(
+      echo: echo,
+      outgoing: OutgoingMessage(
+        clientMessageId: clientMessageId,
+        conversationId: conversationId,
+        kind: MessageKind.image,
+        replyToMessageId: replyTo?.messageId,
+        stickerId: sticker.id,
+      ),
+      now: now,
+    );
+    return clientMessageId;
+  }
+
+  /// PD-90: send a sticker the person just made: the one 512x512 WebP goes up exactly like a photo
+  /// (authorize, PUT, then the message), and [words] -- its text, possibly empty -- are checked by
+  /// the contact shield on the server. The server also saves it to My stickers.
+  String sendCreatedSticker(PendingAttachment webp, {String words = '', ReplyPreview? replyTo}) {
+    final clientMessageId = _uuid.v4();
+    final now = AppClock.now();
+
+    final echo = Message(
+      clientMessageId: clientMessageId,
+      conversationId: conversationId,
+      kind: MessageKind.image,
+      body: words,
+      createdAt: now,
+      deliveryState: DeliveryState.queued,
+      isMine: true,
+      isSticker: true,
+      replyTo: replyTo,
+      attachments: [
+        Attachment(
+          id: clientMessageId,
+          kind: MessageKind.image,
+          url: webp.filePath,
+          mimeType: webp.mimeType,
+          byteSize: webp.byteSize,
+        ),
+      ],
+    );
+
+    _pendingAttachmentFiles[clientMessageId] = webp.filePath;
+    _enqueue(
+      echo: echo,
+      outgoing: OutgoingMessage(
+        clientMessageId: clientMessageId,
+        conversationId: conversationId,
+        kind: MessageKind.image,
+        body: words,
+        replyToMessageId: replyTo?.messageId,
+        pendingAttachment: webp,
+        stickerCreate: true,
       ),
       now: now,
     );

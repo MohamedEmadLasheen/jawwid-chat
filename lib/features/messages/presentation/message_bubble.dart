@@ -16,6 +16,7 @@ import '../../../shared/utils/text_direction.dart';
 import '../../calls/presentation/scheduled_call_card_view.dart';
 import '../../lessons/presentation/lesson_card_view.dart';
 import '../../moderation/presentation/block_actions.dart';
+import '../../stickers/presentation/sticker_picture.dart';
 import '../../supervision/presentation/supervision_card_view.dart';
 import '../../trials/presentation/trial_card_view.dart';
 import 'shield_widgets.dart';
@@ -163,6 +164,10 @@ class MessageBubble extends StatelessWidget {
     final photos = message.attachments
         .where((a) => a.kind == MessageKind.image)
         .toList(growable: false);
+    // PD-90: a sticker is drawn without a bubble and without a caption. Only a picture message the
+    // server flagged: an older server (no flag) or a picture without one stays an ordinary photo.
+    final isStickerBubble =
+        message.isSticker && !message.isDeleted && photos.isNotEmpty && cardView == null;
     final documents = message.attachments
         .where((a) => a.kind == MessageKind.file)
         .toList(growable: false);
@@ -323,15 +328,22 @@ class MessageBubble extends StatelessWidget {
                         attachment: voiceAttachment,
                         foreground: foreground,
                       ),
-                    for (final photo in photos)
-                      _PhotoAttachment(
-                        attachment: photo,
+                    if (isStickerBubble)
+                      StickerPicture(
+                        attachment: photos.first,
                         isSending: message.isPending,
                         hasFailed: failed,
-                        onTap: onOpenAttachment == null
-                            ? null
-                            : () => onOpenAttachment!(photo),
-                      ),
+                      )
+                    else
+                      for (final photo in photos)
+                        _PhotoAttachment(
+                          attachment: photo,
+                          isSending: message.isPending,
+                          hasFailed: failed,
+                          onTap: onOpenAttachment == null
+                              ? null
+                              : () => onOpenAttachment!(photo),
+                        ),
                     for (final video in videos)
                       _VideoAttachment(
                         attachment: video,
@@ -358,7 +370,9 @@ class MessageBubble extends StatelessWidget {
                     // Message bodies resolve their own base direction, so a
                     // mixed Arabic/English message reads correctly either way
                     // (§4).
-                    else if (message.body.isNotEmpty)
+                    // A sticker's words are on the picture; they are written out only for the people
+                    // who must decide on a held one (staff) or see why it was refused (its sender).
+                    else if (message.body.isNotEmpty && (!isStickerBubble || shield != null))
                       Padding(
                         padding: EdgeInsets.only(
                           top: message.attachments.isEmpty
@@ -405,7 +419,7 @@ class MessageBubble extends StatelessWidget {
                       onRetry: onRetry,
                       onDiscard: onDiscard,
                     ),
-                ], mentionsMe: message.mentionsMe && !message.isDeleted),
+                ], mentionsMe: message.mentionsMe && !message.isDeleted, sticker: isStickerBubble && shield == null),
               ),
               if (message.reactions.isNotEmpty && !message.isDeleted)
                 _ReactionChips(
@@ -484,6 +498,7 @@ class MessageBubble extends StatelessWidget {
     bool mine,
     List<Widget> children, {
     bool mentionsMe = false,
+    bool sticker = false,
   }) {
     final tokens = JawwidTokens.of(context);
 
@@ -502,11 +517,19 @@ class MessageBubble extends StatelessWidget {
               horizontal: Spacing.spacing4,
               vertical: Spacing.spacing1,
             ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.spacing4,
-        vertical: Spacing.spacing3,
-      ),
-      decoration: BoxDecoration(
+      padding: sticker
+          ? const EdgeInsets.symmetric(horizontal: Spacing.spacing1, vertical: Spacing.spacing1)
+          : const EdgeInsets.symmetric(
+              horizontal: Spacing.spacing4,
+              vertical: Spacing.spacing3,
+            ),
+      decoration: sticker
+          // PD-90: no bubble. A jumped-to sticker still gets the brand tint so the eye lands on it.
+          ? BoxDecoration(
+              color: isHighlighted ? tokens.colorBrandSubtle : null,
+              borderRadius: const BorderRadius.all(Radii.radiusLg),
+            )
+          : BoxDecoration(
         // A bubble jumped to from a reply is tinted for a moment, then settles
         // back. The tint is the brand's own subtle fill rather than a yellow
         // highlighter: it has to read as "this one" without reading as "this

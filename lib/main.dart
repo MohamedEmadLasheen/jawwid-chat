@@ -41,6 +41,23 @@ Future<void> main() async {
     );
   });
 
+  // PD-90: the six sticker fonts, SIL OFL 1.1 each.
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, file) in const [
+      ('Tajawal', 'tajawal'),
+      ('Amiri', 'amiri'),
+      ('Aref Ruqaa', 'arefruqaa'),
+      ('Rakkas', 'rakkas'),
+      ('Katibeh', 'katibeh'),
+      ('Harmattan', 'harmattan'),
+    ]) {
+      yield LicenseEntryWithLineBreaks(
+        [name],
+        await rootBundle.loadString('assets/fonts/sticker/OFL-$file.txt'),
+      );
+    }
+  });
+
   final overrides = await bootstrap();
 
   // Own the container so the stored session can be read before the first frame's

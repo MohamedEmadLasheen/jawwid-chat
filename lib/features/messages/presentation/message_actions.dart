@@ -11,7 +11,7 @@ import '../../../shared/utils/text_direction.dart';
 /// A choice, not a command: the sheet decides *what was asked for* and the chat
 /// screen decides what to do about it. Keeping the two apart is what lets the
 /// sheet be tested without a controller, a repository or a network.
-enum MessageAction { reply, forward, select, star, pin, copy, edit, open, info, report, deleteForMe, deleteForEveryone }
+enum MessageAction { reply, forward, select, star, pin, copy, edit, open, saveSticker, info, report, deleteForMe, deleteForEveryone }
 
 /// How long the author may still edit a text message (the server enforces the same window).
 const kEditWindow = Duration(minutes: 15);
@@ -121,10 +121,13 @@ List<MessageAction> actionsFor(
   bool withReport = false,
   DateTime? now,
 }) {
-  final hasText = message.body.trim().isNotEmpty;
-  final openable = message.attachments.any(
-    (a) => a.kind == MessageKind.image || a.kind == MessageKind.file,
-  );
+  // PD-90: a sticker's body is the words printed on it; copying them is not offered, and a
+  // sticker is not "opened" full-screen like a photo.
+  final hasText = message.body.trim().isNotEmpty && !message.isSticker;
+  final openable = !message.isSticker &&
+      message.attachments.any(
+        (a) => a.kind == MessageKind.image || a.kind == MessageKind.file,
+      );
 
   return [
     MessageAction.reply,
@@ -137,6 +140,8 @@ List<MessageAction> actionsFor(
     if (hasText) MessageAction.copy,
     if (mayEditMessage(message, now: now)) MessageAction.edit,
     if (openable) MessageAction.open,
+    // PD-90: "حفظ الستيكر" on someone else's published sticker.
+    if (maySaveSticker(message)) MessageAction.saveSticker,
     // PD-37: who read it -- one's OWN published message only; the server
     // answers the author and refuses anyone else.
     if (withInfo && message.isMine && message.approvalState == ApprovalState.notRequired)
@@ -150,6 +155,16 @@ List<MessageAction> actionsFor(
       MessageAction.deleteForEveryone,
   ];
 }
+
+/// Whether "Save sticker" may be offered on [message] (PD-90): someone else's, published, not
+/// deleted and not held by the contact shield. The server decides again.
+bool maySaveSticker(Message message) =>
+    message.isSticker &&
+    !message.isMine &&
+    message.id != null &&
+    !message.isDeleted &&
+    message.shield == null &&
+    message.approvalState == ApprovalState.notRequired;
 
 /// Whether Report may be offered on [message] (PD-57 §5): someone else's, delivered, and not
 /// a server-written `system` or `card` message.
@@ -256,6 +271,7 @@ class _MessageActionsSheet extends StatelessWidget {
         MessageAction.copy => Icons.copy_outlined,
         MessageAction.edit => Icons.edit_outlined,
         MessageAction.open => Icons.open_in_new,
+        MessageAction.saveSticker => Icons.bookmark_add_outlined,
         MessageAction.info => Icons.info_outline,
         MessageAction.report => Icons.flag_outlined,
         MessageAction.deleteForMe => Icons.delete_outline,
@@ -271,6 +287,7 @@ class _MessageActionsSheet extends StatelessWidget {
         MessageAction.copy => l10n.copyAction,
         MessageAction.edit => l10n.editMessageAction,
         MessageAction.open => l10n.openAction,
+        MessageAction.saveSticker => l10n.stickerSaveAction,
         MessageAction.info => l10n.messageInfoAction,
         MessageAction.report => l10n.reportAction,
         MessageAction.deleteForMe => l10n.deleteForMeAction,
@@ -282,6 +299,8 @@ class _MessageActionsSheet extends StatelessWidget {
   /// A voice note or a photo has no body, and heading the sheet with a blank
   /// line leaves the user unsure which bubble they hit.
   static String _preview(Message message, L10n l10n) {
+    // PD-90: a sticker is named, never quoted by its words (the picture shows them).
+    if (message.isSticker) return l10n.stickerLabel;
     final body = message.body.trim();
     if (body.isNotEmpty) return body;
 

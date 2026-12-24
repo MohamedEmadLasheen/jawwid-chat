@@ -10326,6 +10326,234 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Stopped until renewal'**
   String get lessonStoppedUntilRenewal;
+
+  /// Names a sticker where a message has no text (chat list, quoted reply).
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get stickerLabel;
+
+  /// Tooltip of the sticker button beside the message box.
+  ///
+  /// In en, this message translates to:
+  /// **'Stickers'**
+  String get composerSticker;
+
+  /// Long-press menu on a received sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Save sticker'**
+  String get stickerSaveAction;
+
+  /// No description provided for @stickerSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker saved to My stickers'**
+  String get stickerSaved;
+
+  /// No description provided for @stickerSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the sticker. Try again.'**
+  String get stickerSaveFailed;
+
+  /// No description provided for @stickerAddFavourite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favourites'**
+  String get stickerAddFavourite;
+
+  /// No description provided for @stickerRemoveFavourite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favourites'**
+  String get stickerRemoveFavourite;
+
+  /// No description provided for @stickerRemoveMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from My stickers'**
+  String get stickerRemoveMine;
+
+  /// No description provided for @stickerActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Try again.'**
+  String get stickerActionFailed;
+
+  /// No description provided for @stickerTabFavourites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourites'**
+  String get stickerTabFavourites;
+
+  /// No description provided for @stickerTabMostUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most used'**
+  String get stickerTabMostUsed;
+
+  /// No description provided for @stickerTabMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My stickers'**
+  String get stickerTabMine;
+
+  /// No description provided for @stickerEmptyFavourites.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold any sticker, then choose “Add to favourites”.'**
+  String get stickerEmptyFavourites;
+
+  /// No description provided for @stickerEmptyMostUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stickers you send often appear here.'**
+  String get stickerEmptyMostUsed;
+
+  /// No description provided for @stickerEmptyMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Stickers you make or save appear here.'**
+  String get stickerEmptyMine;
+
+  /// No description provided for @stickerEmptySection.
+  ///
+  /// In en, this message translates to:
+  /// **'No stickers here yet.'**
+  String get stickerEmptySection;
+
+  /// No description provided for @stickerLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the stickers.'**
+  String get stickerLoadFailed;
+
+  /// No description provided for @stickerRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get stickerRetry;
+
+  /// Button in the picker that opens create-your-own.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a sticker'**
+  String get stickerCreateButton;
+
+  /// No description provided for @stickerCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make your sticker'**
+  String get stickerCreateTitle;
+
+  /// No description provided for @stickerFromPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'From a photo'**
+  String get stickerFromPhoto;
+
+  /// No description provided for @stickerWordsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Words only'**
+  String get stickerWordsOnly;
+
+  /// A single .webp or .png chosen from the normal file picker.
+  ///
+  /// In en, this message translates to:
+  /// **'From a file (a ready sticker)'**
+  String get stickerFromFile;
+
+  /// No description provided for @stickerChooseGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo'**
+  String get stickerChooseGallery;
+
+  /// No description provided for @stickerTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get stickerTakePhoto;
+
+  /// No description provided for @stickerTextOptionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add words to the sticker (optional)'**
+  String get stickerTextOptionalHint;
+
+  /// No description provided for @stickerWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your words here'**
+  String get stickerWordsHint;
+
+  /// No description provided for @stickerShapeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get stickerShapeLabel;
+
+  /// No description provided for @stickerFontLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get stickerFontLabel;
+
+  /// No description provided for @stickerSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get stickerSendNow;
+
+  /// No description provided for @stickerMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the picture, or pinch to resize, if you like'**
+  String get stickerMoveHint;
+
+  /// No description provided for @stickerRemovingBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the background…'**
+  String get stickerRemovingBackground;
+
+  /// Shown when the on-device cut-out is unavailable and the rounded-corner fallback is used.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t remove the background, so we used the picture with rounded corners.'**
+  String get stickerBackgroundKept;
+
+  /// No description provided for @stickerPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the sticker…'**
+  String get stickerPreparing;
+
+  /// No description provided for @stickerExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t prepare the sticker. Try another picture or shorter words.'**
+  String get stickerExportFailed;
+
+  /// No description provided for @stickerFileNotSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a WebP or PNG file.'**
+  String get stickerFileNotSupported;
+
+  /// No description provided for @stickerPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open that picture. Try another one.'**
+  String get stickerPickFailed;
+
+  /// No description provided for @stickerPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker preview'**
+  String get stickerPreviewLabel;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

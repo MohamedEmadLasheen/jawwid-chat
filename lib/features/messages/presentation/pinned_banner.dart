@@ -100,6 +100,8 @@ class _PinnedBannerState extends ConsumerState<PinnedBanner> {
   }
 
   static String _preview(Message message, L10n l10n) {
+    // PD-90: a sticker is named, never quoted by its words (the picture shows them).
+    if (message.isSticker) return l10n.stickerLabel;
     final body = message.body.trim();
     if (body.isNotEmpty) return body;
     return switch (message.attachments.firstOrNull?.kind ?? message.kind) {
