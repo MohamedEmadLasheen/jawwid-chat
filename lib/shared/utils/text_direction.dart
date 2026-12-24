@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../design/tokens.dart';
+import 'linkify.dart';
 import 'search_fold.dart';
 
 /// Paragraph direction for a string whose language is not known in advance.
@@ -81,6 +83,7 @@ class ContentText extends StatelessWidget {
     this.chips = const [],
     this.marks = const [],
     this.strike = false,
+    this.linkify = false,
   });
 
   final String data;
@@ -101,6 +104,9 @@ class ContentText extends StatelessWidget {
   /// PD-80: draw the whole text struck through (a message the Shield refused).
   final bool strike;
 
+  /// Any http(s)/www address in [data] is a tappable link. Set it only where a message's own text is shown.
+  final bool linkify;
+
   final TextStyle? style;
   final int? maxLines;
   final TextOverflow? overflow;
@@ -120,6 +126,29 @@ class ContentText extends StatelessWidget {
         (direction == null
             ? null
             : (direction == Directionality.of(context) ? TextAlign.start : TextAlign.end));
+
+    final links = linkify && !strike ? findLinks(data) : const <LinkRange>[];
+    if (links.isNotEmpty) {
+      final tokens = JawwidTokens.of(context);
+      return _LinkedText(
+        data: data,
+        links: links,
+        ranges: ranges,
+        chips: highlight != null ? const [] : chips,
+        style: style,
+        maxLines: maxLines,
+        overflow: overflow,
+        direction: direction,
+        align: align,
+        markStyle: TextStyle(
+          backgroundColor: tokens.colorStatusWarningBg,
+          color: tokens.colorStatusWarningFg,
+          fontWeight: FontWeight.w600,
+        ),
+        chipStyle: TextStyle(fontWeight: FontWeight.w700, color: tokens.colorAccentStrong),
+        linkStyle: TextStyle(color: tokens.colorAccentStrong, decoration: TextDecoration.underline),
+      );
+    }
 
     if (ranges.isNotEmpty) {
       // The warning pair: its foreground is checked against its background,
@@ -217,4 +246,107 @@ List<(int, int)> _cleanMarks(List<(int, int)> marks, int length) {
     last = m.$2;
   }
   return out;
+}
+
+/// Text with tappable links, layered with search/shield marks and mention chips. Stateful only to own (and dispose)
+/// the tap recognisers.
+class _LinkedText extends StatefulWidget {
+  const _LinkedText({
+    required this.data,
+    required this.links,
+    required this.ranges,
+    required this.chips,
+    required this.style,
+    required this.maxLines,
+    required this.overflow,
+    required this.direction,
+    required this.align,
+    required this.markStyle,
+    required this.chipStyle,
+    required this.linkStyle,
+  });
+
+  final String data;
+  final List<LinkRange> links;
+  final List<(int, int)> ranges;
+  final List<({int start, int length, bool mine})> chips;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextDirection? direction;
+  final TextAlign? align;
+  final TextStyle markStyle;
+  final TextStyle chipStyle;
+  final TextStyle linkStyle;
+
+  @override
+  State<_LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<_LinkedText> {
+  final List<TapGestureRecognizer> _taps = [];
+
+  @override
+  void dispose() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+    final d = widget.data;
+    final cuts = <int>{0, d.length};
+    for (final l in widget.links) {
+      cuts..add(l.start)..add(l.end);
+    }
+    for (final (s, e) in widget.ranges) {
+      cuts..add(s)..add(e);
+    }
+    final chips = [
+      for (final c in widget.chips)
+        if (c.start >= 0 && c.length > 0 && c.start + c.length <= d.length) c,
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    for (final c in chips) {
+      cuts..add(c.start)..add(c.start + c.length);
+    }
+    final points = cuts.where((c) => c >= 0 && c <= d.length).toList()..sort();
+    final spans = <InlineSpan>[];
+    for (var i = 0; i + 1 < points.length; i++) {
+      final a = points[i], b = points[i + 1];
+      if (a == b) continue;
+      LinkRange? link;
+      for (final l in widget.links) {
+        if (a >= l.start && b <= l.end) link = l;
+      }
+      final marked = widget.ranges.any((r) => a >= r.$1 && b <= r.$2);
+      final chip = chips.any((c) => a >= c.start && b <= c.start + c.length);
+      var style = const TextStyle();
+      if (chip) style = style.merge(widget.chipStyle);
+      if (link != null) style = style.merge(widget.linkStyle);
+      if (marked) style = style.merge(widget.markStyle);
+      TapGestureRecognizer? tap;
+      if (link != null) {
+        final uri = Uri.tryParse(link.href);
+        if (uri != null) {
+          tap = TapGestureRecognizer()..onTap = () => linkLauncher(uri);
+          _taps.add(tap);
+        }
+      }
+      spans.add(TextSpan(text: d.substring(a, b), style: style, recognizer: tap));
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      style: widget.style,
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+      textDirection: widget.direction,
+      textAlign: widget.align,
+    );
+  }
 }
