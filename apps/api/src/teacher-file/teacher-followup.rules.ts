@@ -106,6 +106,11 @@ export function cairoMonthRange(month: string): { from: Date; to: Date } {
   return { from: cairoMidnight(y, m - 1), to: cairoMidnight(m === 12 ? y + 1 : y, m === 12 ? 0 : m) };
 }
 
+/** The Cairo wall-clock time (HH:mm) of an instant, for a lesson's line in a list. */
+export function cairoTime(at: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: FOLLOWUP_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+}
+
 /** The Cairo calendar date (YYYY-MM-DD) of an instant, for list dates. */
 export function cairoDate(at: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: FOLLOWUP_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
@@ -154,7 +159,15 @@ export interface MonthCounts {
   completed: { count: number; minutes: number };
   upcoming: number;
   trials: number;
+  /** Of `trials`: the trial lessons of the month whose student ended up subscribing (trial_outcome.result = 'subscribed'). */
+  trialsSubscribed: number;
   studentApology: number;
+  /**
+   * Of `studentApology`: the lessons excused in this month that were made up -- a make-up (makeup_for = the excused
+   * lesson) that was actually HELD. Tied to the original lesson, so a January make-up of a December excuse counts in
+   * December. Never above `studentApology` (one live make-up per excused lesson).
+   */
+  studentApologyMadeUp: number;
   teacherApology: number;
   studentNoShow: number;
   teacherNoShow: number;
@@ -169,7 +182,9 @@ export const emptyCounts = (): MonthCounts => ({
   completed: { count: 0, minutes: 0 },
   upcoming: 0,
   trials: 0,
+  trialsSubscribed: 0,
   studentApology: 0,
+  studentApologyMadeUp: 0,
   teacherApology: 0,
   studentNoShow: 0,
   teacherNoShow: 0,
@@ -206,7 +221,7 @@ export function sumCounts(rows: ReadonlyArray<MonthCounts>): MonthCounts {
   for (const r of rows) {
     t.completed.count += r.completed.count;
     t.completed.minutes += r.completed.minutes;
-    for (const k of ['upcoming', 'trials', 'studentApology', 'teacherApology', 'studentNoShow', 'teacherNoShow', 'noReport', 'lateness', 'leaves', 'complaints', 'praise'] as const) {
+    for (const k of ['upcoming', 'trials', 'trialsSubscribed', 'studentApology', 'studentApologyMadeUp', 'teacherApology', 'studentNoShow', 'teacherNoShow', 'noReport', 'lateness', 'leaves', 'complaints', 'praise'] as const) {
       t[k] += r[k];
     }
   }
