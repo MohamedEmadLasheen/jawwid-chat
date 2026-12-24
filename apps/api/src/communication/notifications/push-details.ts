@@ -66,6 +66,8 @@ export interface MessageFacts {
   /** text | image | video | voice | file | card | system */
   type: string;
   body: string | null;
+  /** PD-90: a picture message that is a sticker; the push says "ستيكر", whatever its text. */
+  sticker?: boolean;
   /** The first attachment, when the message has one. */
   attachment?: { kind: string; originalName?: string | null; durationMs?: number | null } | null;
 }
@@ -81,6 +83,7 @@ export function firstLine(text: string, max = 140): string {
  * word for a kind of thing: صورة / فيديو / رسالة صوتية / ملف. A photo or video with a caption shows the caption's first line.
  */
 export function messagePreview(m: MessageFacts): string {
+  if (m.sticker) return 'ستيكر';
   const caption = m.body ? firstLine(m.body) : '';
   const kind = m.type === 'text' && m.attachment?.kind ? m.attachment.kind : m.type;
   switch (kind) {

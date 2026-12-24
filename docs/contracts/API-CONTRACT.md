@@ -407,6 +407,7 @@ MessageDto {
                                                   // IdentityService.resolveActors.
   onBehalfMode: 'owner'|'coverage'|'assist'|'escalation'|null,
   type: 'text'|'image'|'video'|'voice'|'file'|'system', body: string|null,
+  sticker: boolean,                               // PD-90: this picture is a sticker (its words are `body`)
   visibility: 'customer'|'internal', moderation: 'published'|'pending'|'rejected',
   origin: 'user'|'automation'|'broadcast', replyToMessageId: string|null,
   clientMessageId: string|null, deletedAt: string|null, deletedForAll: boolean, createdAt,
@@ -805,6 +806,18 @@ Every route below first requires that the caller can read the conversation (`can
   - A file whose object key is outside this conversation's namespace is never read, whatever row points at it (the media route's rule). It is listed as `<file missing: …>`.
 - **Format:** stored entries (no compression) with UTF-8 names and no ZIP64. If the archive would pass 4 GiB, the remaining files are listed in the transcript as not included.
 - **CORS:** `Content-Disposition` is exposed so the browser can read the file name.
+
+### Stickers (PD-90, 2026-12-24; behind `chat.config feature.stickers`, on for Jawwid Management only)
+
+A sticker in a chat is an ordinary `image` message with one WebP attachment (its own copy in that conversation) and `sticker: true` on `MessageDto`; its words are `body`. An older app shows a picture. Push and the chat-list row say "ستيكر" (`LastMessageDto.sticker`).
+
+- `GET /stickers/home` -> `{ enabled, favourites[], mostUsed[], mine[], sections[{id,slug,nameAr,count}], shapes[] }`. `enabled:false` (not listed in the flag) hides the button; the lists belong to the account.
+- `GET /stickers/library/:sectionId` -> `{ id, nameAr, stickers[] }` in order. Item: `{ id, kind:'library'|'user', group, version:'boy'|'girl'|'both'|null, text, thumbUrl, url, width, height, favourite }`; `group` ties `18`, `18-f`, `18-b` together. The links stay the same for an hour (cache by sticker id).
+- `POST|DELETE /stickers/:id/favourite`, `DELETE /stickers/:id` (remove from My stickers; sent messages untouched), `POST /stickers/save { messageId }` ("حفظ الستيكر").
+- Send: `POST /conversations/:id/messages` with `sticker: { id }` (no attachments; picture and words come from the sticker) or `sticker: { create: true }` + exactly one `image/webp` attachment (<= 100 KB, <= 120 characters of `body`); it is also saved to My stickers. Words go through the contact shield on every send.
+- Delete: the ordinary message delete. When someone other than the author deletes a sticker message, every saved copy of that sticker stops working and leaves every list.
+- Errors: `COMM.STICKER_NOT_ENABLED` 403, `COMM.STICKER_NOT_FOUND` 404, `COMM.STICKER_INVALID` 400.
+- Bytes: `GET /media/stickers/:id` (signed, re-checked per request; library for anyone with the feature, a person's own only for them). A sticker sent in a chat is read through its message attachment.
 
 ### Starred and pinned messages (2026-10-19, owner decisions: anyone who can write may pin; at most 3)
 

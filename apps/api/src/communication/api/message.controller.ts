@@ -61,6 +61,8 @@ export class MessageController {
       requestedMode?: string;
       /** PD-61: 'supervisor' = under the responsible supervisor's name (management and supervisors only). */
       speakAs?: 'self' | 'supervisor';
+      /** PD-90: `{ id }` sends a ready sticker, `{ create: true }` makes one of the attached WebP. */
+      sticker?: { id?: string; create?: boolean };
       /** PD-36: `[{ start, length, actorId } | { start, length, role }]`, validated by MentionService. */
       mentions?: unknown;
       attachments?: Array<{
@@ -97,6 +99,7 @@ export class MessageController {
       speakAs: body.speakAs === 'supervisor' ? 'supervisor' : undefined,
       attachments: body.attachments,
       mentions: body.mentions,
+      sticker: body.sticker && typeof body.sticker === 'object' ? { id: typeof body.sticker.id === 'string' ? body.sticker.id : undefined, create: body.sticker.create === true } : undefined,
     });
   }
 

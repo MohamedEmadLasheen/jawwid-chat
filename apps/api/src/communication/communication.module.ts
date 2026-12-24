@@ -1,6 +1,8 @@
 import { StaffToolsController } from './api/staff-tools.controller';
 import { StaffToolsService } from './staff-tools/staff-tools.service';
 import { StarredController } from './api/starred.controller';
+import { StickerController } from './api/sticker.controller';
+import { StickerService } from './stickers/sticker.service';
 import { PresenceController } from './api/presence.controller';
 import { TypingController } from './api/typing.controller';
 import { PresencePolicy } from './realtime/presence-policy';
@@ -104,6 +106,7 @@ import { SeatController } from './seats/seat.controller';
     AvatarDirectoryController,
     TimeZoneController,
     StarredController,
+    StickerController,
     StaffToolsController,
     ExportController,
     ChatThemeController,
@@ -127,6 +130,7 @@ import { SeatController } from './seats/seat.controller';
     TeacherProfileService,
     MentionService,
     MessageService,
+    StickerService,
     ShieldService,
     ApprovalService,
     CallService,

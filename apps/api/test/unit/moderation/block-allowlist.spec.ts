@@ -57,7 +57,7 @@ describe('PD-57: what a block hides', () => {
       id: 'm1', conversationId: 'c1', seq: '4', authorKind: 'teacher', authorId: 't1', authorDisplayName: 'T', authorAvatarUrl: null,
       onBehalfMode: null, type: 'text', body: 'secret words', systemEvent: null, visibility: 'customer', moderation: 'published',
       origin: 'app', replyToMessageId: null, clientMessageId: null, deletedAt: null, deletedForAll: false, createdAt: '2026-11-06T00:00:00Z',
-      editedAt: '2026-11-06T00:01:00Z', attachments: [{ id: 'a' }] as never, reactions: [{ actorId: 'x', emoji: 'x' }], forwarded: false,
+      editedAt: '2026-11-06T00:01:00Z', attachments: [{ id: 'a' }] as never, reactions: [{ actorId: 'x', emoji: 'x' }], forwarded: false, sticker: false,
       sentBySupport: false, status: null, card: null, mentions: [{}] as never, mentionsViewer: true,
     } as MessageDto;
     const hidden = hideForBlock(dto);
