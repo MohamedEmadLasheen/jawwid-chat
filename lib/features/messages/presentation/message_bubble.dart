@@ -372,6 +372,7 @@ class MessageBubble extends StatelessWidget {
                               ? [for (final sp in shield.spans) (sp.start, sp.end)]
                               : const [],
                           strike: shieldRefused,
+                          linkify: true,
                           // PD-36: "@..." as chips; the viewer's own is drawn stronger.
                           chips: [
                             for (final m in message.mentions)
@@ -782,6 +783,7 @@ class _QuotedMessage extends StatelessWidget {
           ),
           ContentText(
             reply.excerpt,
+            linkify: true,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall,
