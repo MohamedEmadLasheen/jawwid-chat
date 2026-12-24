@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/core/api/client'
 import { ACADEMY_ZONE } from '@/core/time/academyTime'
-import { OUTCOMES, type FollowupAccess, type FollowupItem, type LengthGroup, type MonthSummary, type TeacherFollowup } from './types'
+import { OUTCOMES, type FollowupAccess, type FollowupItem, type LengthGroup, type MonthRow, type MonthSummary, type MonthTotals, type TeacherFollowup } from './types'
 
 /** The server's one teacher-month, as `GET /teacher-followup/teachers/:id` sends it. */
 interface ServerItem {
@@ -15,6 +15,8 @@ interface ServerItem {
 }
 interface ServerTeacherMonth {
   month: string
+  teacher?: { id: string; name: string }
+  lists?: TeacherFollowup['lists']
   lessons: Record<string, { groups: LengthGroup[]; total: { classes: number; totalMinutes: number } }>
   lateness: ServerItem[]
   apologies: ServerItem[]
@@ -43,6 +45,8 @@ export function toTeacherFollowup(s: ServerTeacherMonth): TeacherFollowup {
   }
   return {
     month: s.month,
+    ...(s.teacher ? { teacherName: s.teacher.name } : {}),
+    ...(s.lists ? { lists: s.lists } : {}),
     groups,
     lateness: s.lateness.map(item),
     apologies: s.apologies.map(item),
@@ -56,14 +60,19 @@ export function toTeacherFollowup(s: ServerTeacherMonth): TeacherFollowup {
 
 export const followupApi = {
   access: () => api.get<FollowupAccess>('/teacher-followup/access'),
-  month: (month: string) => api.get<MonthSummary>('/teacher-followup/month', { month }),
+  month: async (month: string, teacherId?: string): Promise<MonthSummary> => {
+    const m = await api.get<MonthSummary>('/teacher-followup/month', teacherId ? { month, teacherId } : { month })
+    // An older server does not send the two "of which" figures yet: read them as none, never as a broken page.
+    const fill = <R extends Partial<Pick<MonthRow, 'trialsSubscribed' | 'studentApologyMadeUp'>>>(r: R) => ({ ...r, trialsSubscribed: r.trialsSubscribed ?? 0, studentApologyMadeUp: r.studentApologyMadeUp ?? 0 })
+    return { ...m, rows: m.rows.map(fill) as MonthRow[], totals: fill(m.totals) as MonthTotals }
+  },
   teacher: async (teacherId: string, month: string) =>
     toTeacherFollowup(await api.get<ServerTeacherMonth>(`/teacher-followup/teachers/${encodeURIComponent(teacherId)}`, { month })),
 }
 
 const keys = {
   access: ['teacher-followup', 'access'] as const,
-  month: (m: string) => ['teacher-followup', 'month', m] as const,
+  month: (m: string, teacherId = '') => ['teacher-followup', 'month', m, teacherId] as const,
   teacher: (id: string, m: string) => ['teacher-followup', 'teacher', id, m] as const,
 }
 
@@ -77,8 +86,8 @@ export function useFollowupAccess() {
   }
 }
 
-export function useMonthSummary(month: string, enabled: boolean) {
-  return useQuery({ queryKey: keys.month(month), queryFn: () => followupApi.month(month), enabled, staleTime: 15_000 })
+export function useMonthSummary(month: string, enabled: boolean, teacherId = '') {
+  return useQuery({ queryKey: keys.month(month, teacherId), queryFn: () => followupApi.month(month, teacherId || undefined), enabled, staleTime: 15_000 })
 }
 
 export function useTeacherFollowup(teacherId: string, month: string, enabled: boolean) {

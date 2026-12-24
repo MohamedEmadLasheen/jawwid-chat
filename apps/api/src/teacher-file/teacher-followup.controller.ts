@@ -25,8 +25,8 @@ export class TeacherFollowupController {
   @SelfService()
   @Get('teacher-followup/month')
   @Header('Cache-Control', 'no-store')
-  month(@ActorId() actorId: string, @Query('month') month?: string) {
-    return this.followup.month(actorId, month);
+  month(@ActorId() actorId: string, @Query('month') month?: string, @Query('teacherId') teacherId?: string) {
+    return this.followup.month(actorId, month, teacherId);
   }
 
   @SelfService()
