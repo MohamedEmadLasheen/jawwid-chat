@@ -205,11 +205,50 @@ describe('the Month summary tab', () => {
     expect(await screen.findByText('No teachers this month.')).toBeInTheDocument()
   })
 
-  it('follows the page teacher filter: the server is asked for that teacher only', async () => {
+  it('one teacher picked: that teacher alone, in their own page with a list behind each number; "All teachers" brings the table back', async () => {
     followupOn()
+    const line = (id: string, date: string, student: string | null, extra: object = {}) => ({ id, date, time: '10:00', student, ...extra })
+    const empty = { total: 0, hidden: 0, items: [] }
+    on('GET', /\/teacher-followup\/teachers\/t-1\?/, () =>
+      json({
+        ...asServer(FOLLOWUP),
+        teacher: { id: 't-1', name: 'Teacher One' },
+        complaints: [{ id: 'c-1', date: '2026-11-08', label: 'complaint', status: 'open', note: null, author: null, authorDeleted: false }],
+        lists: {
+          noReport: { total: 1, hidden: 0, items: [line('n1', '2026-11-04', 'Child Three')] },
+          studentApology: { total: 4, hidden: 1, items: [line('a1', '2026-11-03', 'Child One'), line('a2', '2026-11-09', 'Child Two'), line('a3', '2026-11-30', 'Child One')] },
+          madeUp: { total: 2, hidden: 0, items: [line('a1', '2026-11-03', 'Child One', { madeUpDate: '2026-12-02' }), line('a2', '2026-11-09', 'Child Two', { madeUpDate: '2026-11-12' })] },
+          subscribedTrials: { total: 1, hidden: 0, items: [line('t1', '2026-11-06', 'Prospect One')] },
+          teacherApology: empty, studentNoShow: empty, teacherNoShow: empty,
+        },
+      }),
+    )
     renderWithProviders(<AppRoutes />, { staff: owner, route: '/admin/teacher-attendance?teacher=t-1' })
-    await screen.findByRole('table', { name: 'Month summary for all teachers' })
-    expect(fetchMock.mock.calls.some(([u]) => /teacher-followup\/month\?(?=.*month=)(?=.*teacherId=t-1)/.test(String(u)))).toBe(true)
+    const excused = await screen.findByRole('region', { name: 'Student apology' })
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u]) => /teacher-followup\/teachers\/t-1\?month=/.test(String(u)))).toBe(true)
+    // the number, the lines behind it, and the lines the caller may not see counted apart: 3 shown + 1 hidden = 4
+    expect(within(excused).getByText('4')).toBeInTheDocument()
+    expect(within(excused).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(excused).getByText(/1 you cannot see/)).toBeInTheDocument()
+    expect(within(excused).getByText('2 of 4 made up')).toBeInTheDocument()
+    // the make-up list: the excused lesson's day and the day it was held, with the student
+    const makeUps = screen.getByRole('region', { name: 'Make-up lessons' })
+    expect(within(makeUps).getByText('2')).toBeInTheDocument()
+    expect(within(makeUps).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(makeUps).getByText('Child One')).toBeInTheDocument()
+    expect(within(makeUps).getByText(/made up on 2 December/)).toBeInTheDocument()
+    // subscribed trials: named, and the trial count beside it
+    const subscribed = screen.getByRole('region', { name: 'Trial lessons the student subscribed after' })
+    expect(within(subscribed).getByText('Prospect One')).toBeInTheDocument()
+    // records keep their own sections; a subject with nothing says so quietly
+    expect(within(screen.getByRole('region', { name: 'Complaints' })).getByText('Open')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Teacher no-show' })).getByText('Nothing this month')).toBeInTheDocument()
+    expect(screen.queryByText('Teacher Two')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /All teachers/ }))
+    expect(await screen.findByRole('table', { name: 'Month summary for all teachers' })).toBeInTheDocument()
+    expect(screen.getByText('Teacher Two')).toBeInTheDocument()
   })
 
   it('on a phone: no table, one card per teacher, a tap opens the rest (make-ups and subscribed trials included)', async () => {

@@ -5,6 +5,7 @@ import { Dialog } from '@/shared/components/Dialog'
 import { QueryBoundary } from '@/shared/components/States'
 import { teacherFilePath } from '@/features/supervision/TeachersTabs'
 import { useMonthSummary, cairoMonth } from './api'
+import { OneTeacherView } from './OneTeacherView'
 import { COLUMN, F, useCopy } from './copy'
 import { useCounts } from './useHours'
 import type { MonthRow, MonthTotals } from './types'
@@ -63,11 +64,13 @@ function useWide(ref: React.RefObject<HTMLElement | null>, px: number): boolean 
  * Wide: rows as soft strips under grouped headings, zeros quiet, the figures that need action in soft circles.
  * Narrow: one card per teacher with the main figure, a tap for the rest.
  */
-export function MonthSummaryPanel({ basePath, opensFile, teacherId = '' }: { basePath: string; opensFile: boolean; teacherId?: string }) {
+export function MonthSummaryPanel({ basePath, opensFile, teacherId = '', onAllTeachers }: { basePath: string; opensFile: boolean; teacherId?: string; onAllTeachers?: () => void }) {
   const tx = useCopy()
   const { number, hoursFigure } = useCounts()
   const [month, setMonth] = useState(cairoMonth)
-  const q = useMonthSummary(month, true, teacherId)
+  // One teacher chosen: their own page (OneTeacherView) in place of the table, so the summary request is not made.
+  const one = teacherId !== ''
+  const q = useMonthSummary(month, !one, teacherId)
   const box = useRef<HTMLElement>(null)
   const wide = useWide(box, WIDE_PX)
   const [open, setOpen] = useState<MonthRow | MonthTotals | null>(null)
@@ -121,6 +124,15 @@ export function MonthSummaryPanel({ basePath, opensFile, teacherId = '' }: { bas
       <p className="tf-muted">
         {tx(F.hoursNote)} · {tx(F.timezoneNote)}
       </p>
+      {one && (
+        <OneTeacherView
+          teacherId={teacherId}
+          month={month}
+          fileHref={opensFile ? `${teacherFilePath(basePath, teacherId)}?tab=followup&month=${encodeURIComponent(month)}` : null}
+          onAllTeachers={() => onAllTeachers?.()}
+        />
+      )}
+      {!one && (
       <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
         {q.data && wide && (
           <>
@@ -207,6 +219,7 @@ export function MonthSummaryPanel({ basePath, opensFile, teacherId = '' }: { bas
           </div>
         )}
       </QueryBoundary>
+      )}
       {open && q.data && (
         <Dialog title={'name' in open ? open.name : tx(F.academy)} variant="sheet" onClose={() => setOpen(null)}>
           <div className="ms-sheet">

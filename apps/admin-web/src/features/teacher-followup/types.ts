@@ -79,8 +79,30 @@ export interface FollowupItem {
 export const ITEM_SECTIONS = ['lateness', 'apologies', 'leaves', 'complaints', 'praise', 'certificates'] as const
 export type ItemSection = (typeof ITEM_SECTIONS)[number]
 
+/** One dated line behind a number (the one-teacher page). */
+export interface LessonLine {
+  id: string
+  /** Cairo date `YYYY-MM-DD` and time `HH:mm` of the lesson (a make-up: of the EXCUSED lesson, `madeUpDate` is the day it was held). */
+  date: string
+  time: string
+  /** The child or prospect; null when the family record was erased. */
+  student: string | null
+  madeUpDate?: string
+}
+/** `total` is the number shown; `items` are the lines this caller may see; `hidden` = the rest (counted, never named). */
+export interface LessonList {
+  total: number
+  hidden: number
+  items: LessonLine[]
+}
+export const LESSON_LIST_KEYS = ['noReport', 'studentNoShow', 'teacherNoShow', 'studentApology', 'teacherApology', 'madeUp', 'subscribedTrials'] as const
+export type LessonListKey = (typeof LESSON_LIST_KEYS)[number]
+
 export interface TeacherFollowup {
   month: string
+  teacherName?: string
+  /** Absent on an older server. */
+  lists?: Record<LessonListKey, LessonList>
   groups: Record<Outcome, OutcomeGroup>
   lateness: FollowupItem[]
   apologies: FollowupItem[]

@@ -15,6 +15,8 @@ interface ServerItem {
 }
 interface ServerTeacherMonth {
   month: string
+  teacher?: { id: string; name: string }
+  lists?: TeacherFollowup['lists']
   lessons: Record<string, { groups: LengthGroup[]; total: { classes: number; totalMinutes: number } }>
   lateness: ServerItem[]
   apologies: ServerItem[]
@@ -43,6 +45,8 @@ export function toTeacherFollowup(s: ServerTeacherMonth): TeacherFollowup {
   }
   return {
     month: s.month,
+    ...(s.teacher ? { teacherName: s.teacher.name } : {}),
+    ...(s.lists ? { lists: s.lists } : {}),
     groups,
     lateness: s.lateness.map(item),
     apologies: s.apologies.map(item),

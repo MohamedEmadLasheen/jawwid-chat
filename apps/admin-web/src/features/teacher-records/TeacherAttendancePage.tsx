@@ -131,7 +131,7 @@ export function TeacherAttendancePage({ basePath, eyebrow }: { basePath: string;
           {section === 'reports' && <ReportsPage embedded />}
           {section === 'grants' && <RewardsSection basePath={basePath} canRecord={a.grants.record} requireAbout={sales} />}
           {section === 'testimonials' && <TestimonialsSection canRecord={a.grants.record} teacher={teacher || undefined} requireAbout={sales} />}
-          {section === 'summary' && <MonthSummaryPanel basePath={basePath} opensFile={a.opensFile} teacherId={teacher || undefined} />}
+          {section === 'summary' && <MonthSummaryPanel basePath={basePath} opensFile={a.opensFile} teacherId={teacher || undefined} onAllTeachers={() => setTeacher('')} />}
           {section === 'leave' && <LeaveSection basePath={basePath} teacherId={teacher || undefined} />}
           {section === 'lateness' && <LatenessSection {...rights} />}
           {section === 'excuses' && <ExcusesSection {...rights} />}

@@ -18,6 +18,7 @@ import {
   addLesson,
   cairoDate,
   cairoMonthRange,
+  cairoTime,
   classifyLesson,
   decideFollowupScope,
   emptyCounts,
@@ -68,6 +69,25 @@ export interface FollowupMonth {
   totals: MonthCounts;
 }
 
+/** The lists behind the one-teacher page's numbers: one line per lesson, the same classification the counts use. */
+export const LESSON_LIST_KEYS = ['noReport', 'studentNoShow', 'teacherNoShow', 'studentApology', 'teacherApology', 'madeUp', 'subscribedTrials'] as const;
+export type LessonListKey = (typeof LESSON_LIST_KEYS)[number];
+export interface LessonLine {
+  id: string;
+  /** Cairo date and time of the lesson (for a make-up: of the EXCUSED lesson, with `madeUpDate` the day it was held). */
+  date: string;
+  time: string;
+  /** The child (or, for a trial, the prospect); null when the family's record was erased. */
+  student: string | null;
+  madeUpDate?: string;
+}
+/** `total` is the number the page shows (it equals the count); `items` are the lines this caller may see; `hidden` = total - items.length. */
+export interface LessonList {
+  total: number;
+  hidden: number;
+  items: LessonLine[];
+}
+
 export type FollowupLessonGroups = Record<LessonBucket, BucketGroups>;
 export interface FollowupTeacherMonth {
   month: string;
@@ -75,6 +95,8 @@ export interface FollowupTeacherMonth {
   hoursBasis: typeof HOURS_BASIS;
   teacher: { id: string; name: string };
   lessons: FollowupLessonGroups;
+  /** Dated lines behind the numbers (the one-teacher page). */
+  lists: Record<LessonListKey, LessonList>;
   lateness: FollowupItem[];
   apologies: FollowupItem[];
   leaves: FollowupItem[];
@@ -244,12 +266,15 @@ export class TeacherFollowupService {
     });
     const minutes = Object.fromEntries(LESSON_BUCKETS.map((b) => [b, [] as number[]])) as Record<LessonBucket, number[]>;
     const apologyLessons: typeof lessons = [];
+    const byBucket = Object.fromEntries(LESSON_BUCKETS.map((b) => [b, [] as typeof lessons])) as Record<LessonBucket, typeof lessons>;
     for (const l of lessons) {
       const bucket = classifyLesson({ ...l, hasLiveReport: !!l.report && l.report.deletedAt === null }, now);
       if (!bucket) continue;
       minutes[bucket].push(scheduledMinutes(l));
+      byBucket[bucket].push(l);
       if (bucket === 'studentApology' || bucket === 'teacherApology') apologyLessons.push(l);
     }
+    const lists = await this.lessonLists(gate.page, org, teacher.id, byBucket);
 
     const records = await this.records(gate, [teacher.id], month, range);
     const [apologies, certificates] = await Promise.all([
@@ -263,6 +288,7 @@ export class TeacherFollowupService {
       hoursBasis: HOURS_BASIS,
       teacher: { id: teacher.id, name: teacher.name },
       lessons: Object.fromEntries(LESSON_BUCKETS.map((b) => [b, groupByLength(minutes[b])])) as FollowupLessonGroups,
+      lists,
       lateness: items(records.lateness),
       apologies,
       leaves: items(records.leaves),
@@ -273,6 +299,75 @@ export class TeacherFollowupService {
       // parent feedback, appreciation certificates); none lacks a source.
       missing: [],
     };
+  }
+
+  /**
+   * One line per lesson behind a number of the one-teacher page. The totals are the month's own counts (same buckets,
+   * same make-up and subscription rules); the lines are narrowed to what this caller may already see (pageRowVisible: an
+   * Operations supervisor sees their own learners only), and `hidden` says how many they may not, with no name or date.
+   */
+  private async lessonLists(
+    page: PageScope,
+    org: string,
+    teacherId: string,
+    by: Record<LessonBucket, Array<{ id: string; startsAt: Date; learnerId: string | null; prospectId: string | null }>>,
+  ): Promise<Record<LessonListKey, LessonList>> {
+    type L = { id: string; startsAt: Date; learnerId: string | null; prospectId: string | null };
+    const excused = by.studentApology;
+    const [subscribed, madeUpAt] = await Promise.all([
+      this.subscribedTrials(org, by.trial.map((l) => ({ id: l.id, teacherId }))),
+      this.madeUpDates(org, excused.map((l) => l.id)),
+    ]);
+    const subscribedIds = new Set(subscribed.map((s) => s.id));
+    const sources: Record<LessonListKey, L[]> = {
+      noReport: by.noReport,
+      studentNoShow: by.studentNoShow,
+      teacherNoShow: by.teacherNoShow,
+      studentApology: by.studentApology,
+      teacherApology: by.teacherApology,
+      madeUp: excused.filter((l) => madeUpAt.has(l.id)),
+      subscribedTrials: by.trial.filter((l) => subscribedIds.has(l.id)),
+    };
+    const seen = LESSON_LIST_KEYS.flatMap((k) => sources[k]).filter((l) => pageRowVisible(page, teacherId, { learnerId: l.learnerId, prospectId: l.prospectId }));
+    const learnerIds = [...new Set(seen.map((l) => l.learnerId).filter((x): x is string => !!x))];
+    const prospectIds = [...new Set(seen.map((l) => l.prospectId).filter((x): x is string => !!x))];
+    const [learners, prospects] = await Promise.all([
+      learnerIds.length ? this.prisma.learner.findMany({ where: { id: { in: learnerIds } }, select: { id: true, name: true, purgedAt: true } }) : [],
+      prospectIds.length ? this.prisma.trialProspect.findMany({ where: { id: { in: prospectIds } }, select: { id: true, displayName: true } }) : [],
+    ]);
+    const studentOf = new Map<string, string | null>([
+      ...learners.map((x) => [x.id, x.purgedAt || !x.name ? null : x.name] as const),
+      ...prospects.map((x) => [x.id, x.displayName || null] as const),
+    ]);
+    const build = (key: LessonListKey): LessonList => {
+      const all = sources[key];
+      const mine = all.filter((l) => pageRowVisible(page, teacherId, { learnerId: l.learnerId, prospectId: l.prospectId }));
+      return {
+        total: all.length,
+        hidden: all.length - mine.length,
+        items: mine.map((l) => ({
+          id: l.id,
+          date: cairoDate(l.startsAt),
+          time: cairoTime(l.startsAt),
+          student: studentOf.get((l.learnerId ?? l.prospectId) as string) ?? null,
+          ...(key === 'madeUp' ? { madeUpDate: cairoDate(madeUpAt.get(l.id) as Date) } : {}),
+        })),
+      };
+    };
+    return Object.fromEntries(LESSON_LIST_KEYS.map((k) => [k, build(k)])) as Record<LessonListKey, LessonList>;
+  }
+
+  /** Excused lesson id -> the day its (held) make-up took place. The same rule as `madeUpExcuses`. */
+  private async madeUpDates(org: string, excusedIds: string[]): Promise<Map<string, Date>> {
+    const out = new Map<string, Date>();
+    for (const part of chunks(excusedIds)) {
+      const rows = await this.prisma.lesson.findMany({
+        where: { organizationId: org, kind: 'makeup', outcome: 'held', makeupFor: { in: part } },
+        select: { makeupFor: true, startsAt: true },
+      });
+      for (const r of rows) if (r.makeupFor && !out.has(r.makeupFor)) out.set(r.makeupFor, r.startsAt);
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------

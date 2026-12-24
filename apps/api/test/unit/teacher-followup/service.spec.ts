@@ -29,14 +29,14 @@ function build(a: ReturnType<typeof actor>, bases: Bases, opsTeachers: string[] 
     { teacherId: T1, kind: 'regular', outcome: 'held', startsAt: D(3), endsAt: end(D(3), 45), report: { deletedAt: null } },
     { teacherId: T1, kind: 'regular', outcome: 'held', startsAt: D(4), endsAt: end(D(4)), report: { deletedAt: new Date() } },
     { teacherId: T1, kind: 'regular', outcome: null, startsAt: D(5), endsAt: end(D(5)), report: null },
-    { id: 'ex-madeup', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(6), endsAt: end(D(6)), report: null },
+    { id: 'ex-madeup', learnerId: 'l1', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(6), endsAt: end(D(6)), report: null },
     // excused with no make-up at all / with a make-up only booked / with a make-up held next month
-    { id: 'ex-none', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(16), endsAt: end(D(16)), report: null },
-    { id: 'ex-booked', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(17), endsAt: end(D(17)), report: null },
-    { id: 'ex-next-month', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(18), endsAt: end(D(18)), report: null },
+    { id: 'ex-none', learnerId: 'l2', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(16), endsAt: end(D(16)), report: null },
+    { id: 'ex-booked', learnerId: 'l1', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(17), endsAt: end(D(17)), report: null },
+    { id: 'ex-next-month', learnerId: 'l2', teacherId: T1, kind: 'regular', outcome: 'student_apology', startsAt: D(18), endsAt: end(D(18)), report: null },
     { teacherId: T1, kind: 'regular', outcome: 'teacher_no_show', startsAt: D(7), endsAt: end(D(7)), report: null },
-    { id: 'trial-sub', teacherId: T1, kind: 'trial', outcome: null, startsAt: D(8), endsAt: end(D(8)), report: null },
-    { id: 'trial-not-sub', teacherId: T1, kind: 'trial', outcome: null, startsAt: D(19), endsAt: end(D(19)), report: null },
+    { id: 'trial-sub', prospectId: 'p1', teacherId: T1, kind: 'trial', outcome: null, startsAt: D(8), endsAt: end(D(8)), report: null },
+    { id: 'trial-not-sub', prospectId: 'p2', teacherId: T1, kind: 'trial', outcome: null, startsAt: D(19), endsAt: end(D(19)), report: null },
     { teacherId: T1, kind: 'regular', outcome: 'admin_cancelled', startsAt: D(9), endsAt: end(D(9)), report: null },
     // T2 one completed hour
     { teacherId: T2, kind: 'regular', outcome: 'held', startsAt: D(2), endsAt: end(D(2), 60), report: { deletedAt: null } },
@@ -51,9 +51,9 @@ function build(a: ReturnType<typeof actor>, bases: Bases, opsTeachers: string[] 
   ];
   // Make-up lessons, by the excused lesson they replace (makeup_for). The held one in April belongs to a March excuse.
   const makeups = [
-    { makeupFor: 'ex-madeup', outcome: 'held' },
+    { makeupFor: 'ex-madeup', outcome: 'held', startsAt: D(25) },
     { makeupFor: 'ex-booked', outcome: null },
-    { makeupFor: 'ex-next-month', outcome: 'held' },
+    { makeupFor: 'ex-next-month', outcome: 'held', startsAt: new Date(Date.UTC(2026, 3, 2, 10)) },
     { makeupFor: 'ex-t2', outcome: 'student_no_show' },
   ];
   const subscribedTrials = ['trial-sub'];
@@ -75,6 +75,8 @@ function build(a: ReturnType<typeof actor>, bases: Bases, opsTeachers: string[] 
       }),
     },
     trialOutcome: { findMany: jest.fn(async ({ where }: any) => subscribedTrials.filter((id) => where.lessonId.in.includes(id)).map((lessonId) => ({ lessonId }))) },
+    learner: { findMany: jest.fn(async () => [{ id: 'l1', name: 'Child One', purgedAt: null }, { id: 'l2', name: 'Child Two', purgedAt: null }]) },
+    trialProspect: { findMany: jest.fn(async () => [{ id: 'p1', displayName: 'Prospect One' }, { id: 'p2', displayName: 'Prospect Two' }]) },
     teacherViolation: { findMany: jest.fn(async () => []) },
     teacherDayOff: { findMany: jest.fn(async () => [{ id: 'd1', teacherId: T1, day: new Date(Date.UTC(2026, 2, 12)), unpaid: false, reason: null, createdBy: STAFF_GONE }]) },
     teacherSupervisionEntry: {
@@ -227,6 +229,39 @@ describe('month', () => {
   it('rejects a malformed month with 400', async () => {
     const { svc } = build(MANAGER, TEACHERS_MGR);
     await expect(svc.month(MANAGER.actorId, '2026-13')).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('teacher month: the lists behind the numbers', () => {
+  it('each list has the same total as the count, dated, with the student', async () => {
+    const { svc } = build(MANAGER, TEACHERS_MGR);
+    const month = (await svc.month(MANAGER.actorId, MONTH)).rows.find((x) => x.teacherId === T1)!;
+    const r = await svc.teacher(MANAGER.actorId, T1, MONTH);
+    expect(r.lists.studentApology.total).toBe(month.studentApology);
+    expect(r.lists.madeUp.total).toBe(month.studentApologyMadeUp);
+    expect(r.lists.subscribedTrials.total).toBe(month.trialsSubscribed);
+    expect(r.lists.noReport.total).toBe(month.noReport);
+    expect(r.lists.teacherNoShow.total).toBe(month.teacherNoShow);
+    for (const l of Object.values(r.lists)) expect(l.items.length + l.hidden).toBe(l.total);
+    expect(r.lists.subscribedTrials.items).toEqual([{ id: 'trial-sub', date: '2026-03-08', time: '12:00', student: 'Prospect One' }]);
+    // a make-up held next month is listed under the EXCUSED lesson's date, with the day it was held
+    expect(r.lists.madeUp.items).toEqual([
+      { id: 'ex-madeup', date: '2026-03-06', time: '12:00', student: 'Child One', madeUpDate: '2026-03-25' },
+      { id: 'ex-next-month', date: '2026-03-18', time: '12:00', student: 'Child Two', madeUpDate: '2026-04-02' },
+    ]);
+    expect(r.lists.studentApology.items.map((i) => i.id)).toEqual(['ex-madeup', 'ex-none', 'ex-booked', 'ex-next-month']);
+  });
+
+  it('an Operations supervisor sees only the lines of learners they may see; the rest is only counted', async () => {
+    const a = actor(StaffRole.ADMIN);
+    const { svc } = build(a, { ...NONE, operations: true }, [T1]); // their learners: l1 only
+    const r = await svc.teacher(a.actorId, T1, MONTH);
+    expect(r.lists.studentApology.total).toBe(4);
+    expect(r.lists.studentApology.items.map((i) => i.student)).toEqual(['Child One', 'Child One']);
+    expect(r.lists.studentApology.hidden).toBe(2);
+    // trials are about prospects, which this supervisor cannot see: counted, never named
+    expect(r.lists.subscribedTrials).toMatchObject({ total: 1, hidden: 1, items: [] });
+    expect(JSON.stringify(r.lists)).not.toMatch(/Child Two|Prospect/);
   });
 });
 

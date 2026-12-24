@@ -106,6 +106,11 @@ export function cairoMonthRange(month: string): { from: Date; to: Date } {
   return { from: cairoMidnight(y, m - 1), to: cairoMidnight(m === 12 ? y + 1 : y, m === 12 ? 0 : m) };
 }
 
+/** The Cairo wall-clock time (HH:mm) of an instant, for a lesson's line in a list. */
+export function cairoTime(at: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: FOLLOWUP_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+}
+
 /** The Cairo calendar date (YYYY-MM-DD) of an instant, for list dates. */
 export function cairoDate(at: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: FOLLOWUP_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
