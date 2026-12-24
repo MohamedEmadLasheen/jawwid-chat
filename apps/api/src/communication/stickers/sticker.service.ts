@@ -31,6 +31,8 @@ export interface StickerItemDto {
   width: number | null;
   height: number | null;
   favourite: boolean;
+  /** PD-90 PR 4: a made sticker may carry a short recording; it is silent until tapped. Null for the library. */
+  sound: { durationMs: number | null } | null;
 }
 
 export interface StickerHomeDto {
@@ -58,7 +60,7 @@ export interface StickerScratch {
   /** Copies made into the conversation's namespace for this send. */
   copies: string[];
   /** A sticker row (and its object) made for this send by create-your-own. */
-  created: { id: string; objectKey: string } | null;
+  created: { id: string; objectKey: string; soundObjectKey: string | null } | null;
   /** The message was committed: nothing here may be removed any more. */
   done: boolean;
 }
@@ -77,6 +79,10 @@ type StickerRow = {
   byteSize: number;
   width: number | null;
   height: number | null;
+  soundObjectKey: string | null;
+  soundMimeType: string | null;
+  soundByteSize: number | null;
+  soundDurationMs: number | null;
 };
 
 /** `18-f` and `18-b` are the girl and boy versions of `18`. */
@@ -221,21 +227,27 @@ export class StickerService {
     const key = buildObjectKey(conversationPrefix(conversationId));
     if (!(await this.storage.copy(s.objectKey, key))) throw notFound();
     scratch.copies.push(key);
-    return {
-      stickerId: s.id,
-      body: s.text ?? null,
-      attachment: {
+    const attachments = [
+      {
         kind: 'image',
         objectKey: key,
         mimeType: s.mimeType,
         byteSize: s.byteSize,
-        checksumSha256: null,
-        originalName: null,
-        durationMs: null,
+        checksumSha256: null as string | null,
+        originalName: null as string | null,
+        durationMs: null as number | null,
         width: s.width,
         height: s.height,
       },
-    };
+    ];
+    // Saving keeps the sound, and so does sending it: the recording is copied into this chat beside the picture.
+    if (s.soundObjectKey && s.soundMimeType && s.soundByteSize) {
+      const soundKey = buildObjectKey(conversationPrefix(conversationId));
+      if (!(await this.storage.copy(s.soundObjectKey, soundKey))) throw notFound();
+      scratch.copies.push(soundKey);
+      attachments.push({ kind: 'voice', objectKey: soundKey, mimeType: s.soundMimeType, byteSize: s.soundByteSize, checksumSha256: null, originalName: null, durationMs: s.soundDurationMs, width: null, height: null });
+    }
+    return { stickerId: s.id, body: s.text ?? null, attachments };
   }
 
   /**
@@ -246,11 +258,17 @@ export class StickerService {
   async prepareCreate(
     actorId: string,
     conversationId: string,
-    attachment: { objectKey: string; mimeType: string; byteSize: number; width?: number | null; height?: number | null },
+    attachments: ReadonlyArray<{ kind: string; objectKey: string; mimeType: string; byteSize: number; durationMs?: number | null; width?: number | null; height?: number | null }>,
     text: string | null | undefined,
     scratch: StickerScratch,
   ): Promise<string> {
     await this.assertEnabled(actorId);
+    // The picture, and at most one recording (voice-note limits apply: the send path already validated each attachment).
+    const pictures = attachments.filter((a) => a.kind === 'image');
+    const sounds = attachments.filter((a) => a.kind === 'voice');
+    if (pictures.length !== 1 || sounds.length > 1 || pictures.length + sounds.length !== attachments.length) throw invalid('a new sticker is one picture and at most one recording');
+    const attachment = pictures[0]!;
+    const sound = sounds[0] ?? null;
     if (attachment.mimeType.toLowerCase() !== 'image/webp') throw invalid('a sticker is a WebP picture');
     if (attachment.byteSize > STICKER_MAX_BYTES) throw invalid(`a sticker is at most ${STICKER_MAX_BYTES / 1024} KB`);
     for (const edge of [attachment.width, attachment.height]) {
@@ -264,7 +282,13 @@ export class StickerService {
     const id = randomUUID();
     const key = `stickers/user/${actorId}/${randomUUID()}`;
     if (!(await this.storage.copy(attachment.objectKey, key))) throw invalid('the picture was not uploaded');
-    scratch.created = { id, objectKey: key };
+    scratch.created = { id, objectKey: key, soundObjectKey: null };
+    let soundKey: string | null = null;
+    if (sound) {
+      soundKey = `stickers/user/${actorId}/${randomUUID()}`;
+      if (!(await this.storage.copy(sound.objectKey, soundKey))) throw invalid('the recording was not uploaded');
+      scratch.created.soundObjectKey = soundKey;
+    }
     await this.prisma.sticker.create({
       data: {
         id,
@@ -277,6 +301,7 @@ export class StickerService {
         byteSize: attachment.byteSize,
         width: attachment.width ?? 512,
         height: attachment.height ?? 512,
+        ...(sound && soundKey ? { soundObjectKey: soundKey, soundMimeType: sound.mimeType, soundByteSize: sound.byteSize, soundDurationMs: sound.durationMs ?? null } : {}),
       },
     });
     return id;
@@ -305,6 +330,7 @@ export class StickerService {
     if (created) {
       await this.prisma.sticker.deleteMany({ where: { id: created.id } }).catch(() => undefined);
       await this.storage.delete(created.objectKey).catch(() => undefined);
+      if (created.soundObjectKey) await this.storage.delete(created.soundObjectKey).catch(() => undefined);
     }
   }
 
@@ -316,7 +342,16 @@ export class StickerService {
    */
   async saveReceived(
     actorId: string,
-    source: { stickerId: string; objectKey: string; byteSize: number; width: number | null; height: number | null; text: string | null },
+    source: {
+      stickerId: string;
+      objectKey: string;
+      byteSize: number;
+      width: number | null;
+      height: number | null;
+      text: string | null;
+      /** The recording of the received sticker, if it has one: saving keeps the sound. */
+      sound?: { objectKey: string; mimeType: string; byteSize: number; durationMs: number | null } | null;
+    },
   ): Promise<StickerItemDto> {
     await this.assertEnabled(actorId);
     const origin = await this.prisma.sticker.findUnique({ where: { id: source.stickerId } });
@@ -330,6 +365,14 @@ export class StickerService {
     if (!this.storage.copy) throw new CommError(CommErrorCode.STICKER_INVALID, 'this deployment cannot save stickers', 503);
     const key = `stickers/user/${actorId}/${randomUUID()}`;
     if (!(await this.storage.copy(source.objectKey, key))) throw notFound();
+    let soundKey: string | null = null;
+    if (source.sound) {
+      soundKey = `stickers/user/${actorId}/${randomUUID()}`;
+      if (!(await this.storage.copy(source.sound.objectKey, soundKey))) {
+        await this.storage.delete(key).catch(() => undefined);
+        throw notFound();
+      }
+    }
     try {
       const row = await this.prisma.sticker.create({
         data: {
@@ -342,11 +385,13 @@ export class StickerService {
           byteSize: source.byteSize,
           width: source.width,
           height: source.height,
+          ...(source.sound && soundKey ? { soundObjectKey: soundKey, soundMimeType: source.sound.mimeType, soundByteSize: source.sound.byteSize, soundDurationMs: source.sound.durationMs } : {}),
         },
       });
       return this.toItem(row, actorId, false);
     } catch (e) {
       await this.storage.delete(key).catch(() => undefined);
+      if (soundKey) await this.storage.delete(soundKey).catch(() => undefined);
       throw e;
     }
   }
@@ -361,10 +406,10 @@ export class StickerService {
     const origin = await tx.sticker.findUnique({ where: { id: stickerId }, select: { id: true, kind: true, rootId: true } });
     if (!origin || origin.kind !== 'user') return [];
     const root = origin.rootId ?? origin.id;
-    const rows = await tx.sticker.findMany({ where: { kind: 'user', revokedAt: null, OR: [{ id: root }, { rootId: root }] }, select: { id: true, objectKey: true } });
+    const rows = await tx.sticker.findMany({ where: { kind: 'user', revokedAt: null, OR: [{ id: root }, { rootId: root }] }, select: { id: true, objectKey: true, soundObjectKey: true } });
     if (rows.length === 0) return [];
     await tx.sticker.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { revokedAt: new Date(), updatedAt: new Date() } });
-    return rows.map((r) => r.objectKey);
+    return rows.flatMap((r) => (r.soundObjectKey ? [r.objectKey, r.soundObjectKey] : [r.objectKey]));
   }
 
   /** After the delete committed: the revoked copies' bytes. */
@@ -413,6 +458,7 @@ export class StickerService {
       width: r.width,
       height: r.height,
       favourite,
+      sound: r.soundObjectKey ? { durationMs: r.soundDurationMs } : null,
     };
   }
 }

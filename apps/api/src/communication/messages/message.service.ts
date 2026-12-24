@@ -315,7 +315,8 @@ export class MessageService {
       if (input.type && input.type !== MessageType.IMAGE) throw new CommError(CommErrorCode.VALIDATION, 'a sticker is sent as a picture', 400);
       if (!input.sticker.id === !input.sticker.create) throw new CommError(CommErrorCode.VALIDATION, 'send a sticker by id, or create one', 400);
       if (input.sticker.id && (input.attachments?.length ?? 0) > 0) throw new CommError(CommErrorCode.VALIDATION, 'a ready sticker carries no attachment', 400);
-      if (input.sticker.create && (input.attachments?.length ?? 0) !== 1) throw new CommError(CommErrorCode.VALIDATION, 'a new sticker carries exactly one picture', 400);
+      const n = input.attachments?.length ?? 0;
+      if (input.sticker.create && (n < 1 || n > 2)) throw new CommError(CommErrorCode.VALIDATION, 'a new sticker carries one picture and at most one recording', 400);
     }
     const requestedType = input.sticker ? MessageType.IMAGE : (input.type ?? MessageType.TEXT);
     if (requestedType === MessageType.CARD) {
@@ -381,8 +382,8 @@ export class MessageService {
     let stickerUsed: string | null = null;
     if (input.sticker?.id && this.stickers) {
       const ready = await this.stickers.prepareSend(actor.actorId, input.sticker.id, conv.id, scratch);
-      this.attachments.validate(ready.attachment.kind, ready.attachment.mimeType, ready.attachment.byteSize, null);
-      input = { ...input, attachments: [ready.attachment], body: ready.body };
+      for (const a of ready.attachments) this.attachments.validate(a.kind, a.mimeType, a.byteSize, a.durationMs);
+      input = { ...input, attachments: ready.attachments, body: ready.body };
       stickerId = ready.stickerId;
       stickerUsed = ready.stickerId;
     }
@@ -392,7 +393,7 @@ export class MessageService {
     // canSend, so only a sender learns whether an object is in storage.
     await this.attachments.assertUploaded(input.attachments ?? []);
     if (input.sticker?.create && this.stickers) {
-      stickerId = await this.stickers.prepareCreate(actor.actorId, conv.id, input.attachments![0], input.body, scratch);
+      stickerId = await this.stickers.prepareCreate(actor.actorId, conv.id, input.attachments ?? [], input.body, scratch);
       stickerUsed = stickerId;
       input = { ...input, body: input.body?.trim() ? input.body.trim() : null };
     }
@@ -2188,7 +2189,11 @@ export class MessageService {
     const attachment = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'image' }, orderBy: { createdAt: 'asc' } });
     if (!attachment) throw new CommError(CommErrorCode.STICKER_NOT_FOUND, 'sticker not found', 404);
     const readable = await this.authorizeAttachmentRead(attachment.id, actorId, 'o');
+    // PD-90 PR 4: saving keeps the sound -- the message's recording, read by the same rules as its picture.
+    const voice = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'voice' }, orderBy: { createdAt: 'asc' } });
+    const sound = voice ? { ...(await this.authorizeAttachmentRead(voice.id, actorId, 'o')), mimeType: voice.mimeType, byteSize: voice.byteSize, durationMs: voice.durationMs } : null;
     return {
+      sound,
       stickerId: message.stickerId,
       objectKey: readable.objectKey,
       byteSize: attachment.byteSize,
