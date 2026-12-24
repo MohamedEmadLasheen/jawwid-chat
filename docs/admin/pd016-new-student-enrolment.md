@@ -33,7 +33,7 @@ PD-32 staff actions (the children's supervisor, the Operations manager, the supe
 - `chat.enrol_learner` (server-side only; Operations manager or super admin) is the only new writer of `learner.teacher_id`; it opens the assignment gate for its own insert.
 - `chat.student_enrolment` links the form to the family; only its group is added later, once.
 - `trial_subscription_frozen_once_enrolled`: an enrolled form never changes.
-- `chat.parent_signup_code`: one live code per account, at most 5 tries, no time expiry since PD-32 (`expires_at` null; codes issued before keep theirs), hashed; superseded too when any password is set or the account stops being active (triggers); `relay_code` is cleared when the code is used or superseded.
+- `chat.parent_signup_code`: one live code per account, at most 5 tries, no time expiry (PD-32; and no code is refused for an old `expires_at` any more), hashed; a resend or "send my code again" returns the SAME live code and supersedes nothing (only use, 5 wrong tries, staff cancelling, a password set, or the account leaving active end it); superseded too when any password is set or the account stops being active (triggers); `relay_code` is cleared when the code is used or superseded.
 
 ## Connecting WhatsApp later
 

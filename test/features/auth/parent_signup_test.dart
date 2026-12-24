@@ -137,7 +137,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('signup-confirm')), 'long-password-1');
     await submit(tester);
     await tester.pumpAndSettle();
-    expect(find.text('هذا الرمز غير صالح أو انتهت صلاحيته. اطلب رمزًا جديدًا.'), findsOneWidget);
+    expect(find.text('البريد الإلكتروني والرمز غير متطابقين. تأكد أنك كتبت البريد بشكل صحيح وأنك تستخدم الرمز الذي وصلك.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('signup-new-code')));
     await tester.pumpAndSettle();
     expect(repo.requested, hasLength(1), reason: 'only the new-code ask: the first code was issued at registration');
@@ -148,9 +148,9 @@ void main() {
   // parent to their supervisor instead of repeating the invalid-code text.
   for (final (locale, locked, invalid) in [
     (const Locale('en'), 'Too many wrong codes. Please contact your supervisor.',
-        'That code is not valid or has expired. Ask for a new one.'),
+        'The e-mail and the code do not match. Check that the e-mail is typed correctly and that you are using the code you were sent.'),
     (const Locale('ar'), 'أدخلت رمزًا خاطئًا مرات كثيرة. تواصل مع المشرف.',
-        'هذا الرمز غير صالح أو انتهت صلاحيته. اطلب رمزًا جديدًا.'),
+        'البريد الإلكتروني والرمز غير متطابقين. تأكد أنك كتبت البريد بشكل صحيح وأنك تستخدم الرمز الذي وصلك.'),
   ]) {
     testWidgets('a locked sign-up says to contact the supervisor (${locale.languageCode})', (tester) async {
       final repo = _RecordingSignup(refuseVerifyWith: 'AUTH.SIGNUP_LOCKED', refuseKind: AppErrorKind.forbidden);
