@@ -59,6 +59,12 @@ export enum CommErrorCode {
    * audit_log NOT NULL constraint and fail as a 500.
    */
   VALIDATION = 'COMMON.VALIDATION',
+  /** PD-90: stickers are not switched on for this person. 403. */
+  STICKER_NOT_ENABLED = 'COMM.STICKER_NOT_ENABLED',
+  /** PD-90: no such sticker, or none this person may use (removed, revoked, someone else's). 404. */
+  STICKER_NOT_FOUND = 'COMM.STICKER_NOT_FOUND',
+  /** PD-90: the picture or its text is not an acceptable sticker (type, size, text length). 400. */
+  STICKER_INVALID = 'COMM.STICKER_INVALID',
   NOT_MESSAGE_AUTHOR = 'COMM.NOT_MESSAGE_AUTHOR',
   DELETE_WINDOW_EXPIRED = 'COMM.DELETE_WINDOW_EXPIRED',
   /** The author's edit window (`communication.edit_window_minutes`) has passed. */

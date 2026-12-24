@@ -9,6 +9,7 @@ import { MessageService } from '../messages/message.service';
 import { StoryService } from '../stories/story.service';
 import { AvatarService } from '../profile/avatar.service';
 import { ChatThemeService } from '../themes/chat-theme.service';
+import { StickerService } from '../stickers/sticker.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
 
 /**
@@ -45,6 +46,7 @@ export class MediaController {
     // does not shift; without it every photo link reads as absent.
     @Optional() private readonly avatars?: AvatarService,
     @Optional() private readonly themes?: ChatThemeService,
+    @Optional() private readonly stickers?: StickerService,
   ) {}
 
   @Get('attachments/:attachmentId')
@@ -59,6 +61,39 @@ export class MediaController {
   ): Promise<void> {
     return serveAuthorizedMedia(this.deps(), 'attachments', attachmentId, variant, actorId, expires, sig, req, res, () =>
       this.messages.authorizeAttachmentRead(attachmentId, actorId, variant as MediaVariant),
+    );
+  }
+
+  /**
+   * PD-90: a sticker's picture. A library sticker for anyone who has the feature, a person's own only for them; revoked or
+   * removed ones are absent. A sticker SENT into a chat is read through its message attachment, never from here. The link
+   * is bucketed (the same for an hour) and the bytes are cacheable privately, so a picker of hundreds opens fast.
+   */
+  @Get('stickers/:stickerId')
+  async sticker(
+    @Param('stickerId') stickerId: string,
+    @Query('v') variant: string,
+    @Query('a') actorId: string,
+    @Query('e') expires: string,
+    @Query('s') sig: string,
+    @Req() req: RequestLike,
+    @Res() res: ResponseLike,
+  ): Promise<void> {
+    return serveAuthorizedMedia(
+      this.deps(),
+      'stickers',
+      stickerId,
+      variant,
+      actorId,
+      expires,
+      sig,
+      req,
+      res,
+      () =>
+        this.stickers
+          ? this.stickers.authorizeRead(stickerId, actorId, variant as MediaVariant)
+          : Promise.reject(new CommError(CommErrorCode.STICKER_NOT_FOUND, 'not available', 404)),
+      'private, max-age=3600',
     );
   }
 

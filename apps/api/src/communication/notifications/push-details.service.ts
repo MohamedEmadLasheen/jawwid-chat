@@ -137,7 +137,7 @@ export class PushDetailsService {
     return composeMessagePush({
       sender: await this.senderName(n.conversationId, latest),
       group: conv && conv.type !== 'direct' ? conv.title : null,
-      message: { type: latest.type, body: latest.body, attachment: a ? { kind: a.kind, originalName: a.originalName, durationMs: a.durationMs } : null },
+      message: { type: latest.type, body: latest.body, sticker: !!latest.stickerId, attachment: a ? { kind: a.kind, originalName: a.originalName, durationMs: a.durationMs } : null },
       unread,
     });
   }
@@ -152,7 +152,7 @@ export class PushDetailsService {
     return composeMessagePush({
       sender: await this.senderName(n.conversationId, m),
       group: conv && conv.type !== 'direct' ? conv.title : null,
-      message: { type: m.type, body: m.body, attachment: a ? { kind: a.kind, originalName: a.originalName, durationMs: a.durationMs } : null },
+      message: { type: m.type, body: m.body, sticker: !!m.stickerId, attachment: a ? { kind: a.kind, originalName: a.originalName, durationMs: a.durationMs } : null },
       unread: 1,
       mention: true,
     });

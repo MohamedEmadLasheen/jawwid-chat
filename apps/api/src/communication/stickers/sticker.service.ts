@@ -1,0 +1,423 @@
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { MediaUrlSigner } from '../../platform/media-url';
+import { PrismaService } from '../../platform/prisma.service';
+import { CommError, CommErrorCode } from '../../platform/errors';
+import { OBJECT_STORAGE } from '../../platform/tokens';
+import type { ObjectStorage } from '../attachments/object-storage';
+import { buildObjectKey, conversationPrefix } from '../attachments/object-key';
+import { assertSafeObjectKey } from '../attachments/object-key';
+
+/** PD-90 limits. A sticker is a 512x512 transparent WebP of at most 100 KB; its words at most 120 characters. */
+export const STICKER_MAX_BYTES = 100 * 1024;
+export const STICKER_MAX_EDGE = 1024;
+export const STICKER_MAX_TEXT = 120;
+const MOST_USED_LIMIT = 30;
+const FAVOURITES_LIMIT = 200;
+const MINE_LIMIT = 300;
+const STICKER_URL_BUCKET_SECONDS = 3600;
+
+export interface StickerItemDto {
+  id: string;
+  kind: 'library' | 'user';
+  /** Library only: the id without its boy/girl suffix, so the two versions sit side by side. */
+  group: string | null;
+  version: 'boy' | 'girl' | 'both' | null;
+  text: string | null;
+  /** A small preview (the thumbnail when there is one), at a link that stays the same for an hour so the app's cache holds it. */
+  thumbUrl: string;
+  /** The full 512 picture. */
+  url: string;
+  width: number | null;
+  height: number | null;
+  favourite: boolean;
+}
+
+export interface StickerHomeDto {
+  enabled: boolean;
+  favourites: StickerItemDto[];
+  mostUsed: StickerItemDto[];
+  mine: StickerItemDto[];
+  sections: Array<{ id: string; slug: string; nameAr: string; count: number }>;
+  /** Ready shapes for words-only stickers. Empty until the artwork is imported; the app then uses its two plain ones. */
+  shapes: StickerShapeDto[];
+}
+
+export interface StickerShapeDto {
+  id: string;
+  key: string;
+  nameAr: string | null;
+  url: string;
+  /** Where the words go, as fractions of the picture. */
+  textArea: { x: number; y: number; w: number; h: number };
+  textColor: string;
+}
+
+/** What the send path holds while it works, so a refused send leaves nothing behind. */
+export interface StickerScratch {
+  /** Copies made into the conversation's namespace for this send. */
+  copies: string[];
+  /** A sticker row (and its object) made for this send by create-your-own. */
+  created: { id: string; objectKey: string } | null;
+  /** The message was committed: nothing here may be removed any more. */
+  done: boolean;
+}
+
+export const newScratch = (): StickerScratch => ({ copies: [], created: null, done: false });
+
+type StickerRow = {
+  id: string;
+  kind: string;
+  libraryKey: string | null;
+  version: string | null;
+  text: string | null;
+  objectKey: string;
+  thumbObjectKey: string | null;
+  mimeType: string;
+  byteSize: number;
+  width: number | null;
+  height: number | null;
+};
+
+/** `18-f` and `18-b` are the girl and boy versions of `18`. */
+export function stickerGroup(libraryKey: string | null): string | null {
+  return libraryKey ? libraryKey.replace(/-(b|f)$/, '') : null;
+}
+
+/** WebP is a RIFF container: "RIFF" size "WEBP". Nothing else is a sticker, whatever its declared type. */
+export function isWebp(head: Buffer): boolean {
+  return head.length >= 12 && head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP';
+}
+
+@Injectable()
+export class StickerService {
+  private readonly log = new Logger(StickerService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    @Optional() private readonly urls: MediaUrlSigner = new MediaUrlSigner(),
+  ) {}
+
+  // ---- the flag ----------------------------------------------------------
+
+  /** `chat.config feature.stickers` = {"actors": [ids]}. Off for everyone not listed (they still SEE stickers). */
+  async enabled(actorId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ on: boolean }>>`
+      SELECT coalesce((value -> 'actors') ? ${actorId}, false) AS "on" FROM chat.config WHERE key = 'feature.stickers'`;
+    return rows[0]?.on === true;
+  }
+
+  async assertEnabled(actorId: string): Promise<void> {
+    if (!(await this.enabled(actorId))) {
+      throw new CommError(CommErrorCode.STICKER_NOT_ENABLED, 'stickers are not available for this account', 403);
+    }
+  }
+
+  // ---- lists -------------------------------------------------------------
+
+  async home(actorId: string): Promise<StickerHomeDto> {
+    if (!(await this.enabled(actorId))) return { enabled: false, favourites: [], mostUsed: [], mine: [], sections: [], shapes: [] };
+    const favRows = await this.prisma.stickerFavourite.findMany({ where: { actorId }, orderBy: { createdAt: 'desc' }, take: FAVOURITES_LIMIT });
+    const favIds = new Set(favRows.map((f) => f.stickerId));
+    const usedRows = await this.prisma.stickerUsage.findMany({
+      where: { actorId },
+      orderBy: [{ useCount: 'desc' }, { lastUsedAt: 'desc' }],
+      take: MOST_USED_LIMIT * 2,
+    });
+    const mineRows = await this.prisma.sticker.findMany({
+      where: { kind: 'user', ownerId: actorId, removedAt: null, revokedAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: MINE_LIMIT,
+    });
+    const usable = async (ids: string[]) => {
+      if (ids.length === 0) return new Map<string, StickerRow>();
+      const rows = await this.prisma.sticker.findMany({
+        where: {
+          id: { in: ids },
+          revokedAt: null,
+          OR: [{ kind: 'library', active: true }, { kind: 'user', ownerId: actorId, removedAt: null }],
+        },
+      });
+      return new Map(rows.map((r) => [r.id, r]));
+    };
+    const byId = await usable([...new Set([...favRows.map((f) => f.stickerId), ...usedRows.map((u) => u.stickerId)])]);
+    const item = (r: StickerRow) => this.toItem(r, actorId, favIds.has(r.id));
+    const sections = await this.prisma.stickerSection.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
+    const counts = await this.prisma.sticker.groupBy({
+      by: ['sectionId'],
+      where: { kind: 'library', active: true, sectionId: { in: sections.map((s) => s.id) } },
+      _count: { _all: true },
+    });
+    const countOf = new Map(counts.map((c) => [c.sectionId, c._count._all]));
+    return {
+      enabled: true,
+      favourites: favRows.map((f) => byId.get(f.stickerId)).filter((r): r is StickerRow => !!r).map(item),
+      mostUsed: usedRows.map((u) => byId.get(u.stickerId)).filter((r): r is StickerRow => !!r).slice(0, MOST_USED_LIMIT).map(item),
+      mine: mineRows.map(item),
+      sections: sections.map((s) => ({ id: s.id, slug: s.slug, nameAr: s.nameAr, count: countOf.get(s.id) ?? 0 })),
+      shapes: (await this.prisma.stickerShape.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } })).map((h) => ({
+        id: h.id,
+        key: h.shapeKey,
+        nameAr: h.nameAr,
+        url: this.urls.urlBucketed('stickers', h.id, 'o', actorId, STICKER_URL_BUCKET_SECONDS),
+        textArea: { x: Number(h.textX), y: Number(h.textY), w: Number(h.textW), h: Number(h.textH) },
+        textColor: h.textColor,
+      })),
+    };
+  }
+
+  /** One section's stickers in their order. Loaded when its tab is opened, so a library of hundreds opens fast. */
+  async section(actorId: string, sectionId: string): Promise<{ id: string; nameAr: string; stickers: StickerItemDto[] }> {
+    await this.assertEnabled(actorId);
+    const section = isUuid(sectionId) ? await this.prisma.stickerSection.findUnique({ where: { id: sectionId } }) : null;
+    if (!section || !section.active) throw notFound();
+    const rows = await this.prisma.sticker.findMany({
+      where: { kind: 'library', sectionId, active: true, revokedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { libraryKey: 'asc' }],
+    });
+    const fav = new Set(
+      (await this.prisma.stickerFavourite.findMany({ where: { actorId, stickerId: { in: rows.map((r) => r.id) } } })).map((f) => f.stickerId),
+    );
+    return { id: section.id, nameAr: section.nameAr, stickers: rows.map((r) => this.toItem(r, actorId, fav.has(r.id))) };
+  }
+
+  // ---- favourites, removal ------------------------------------------------
+
+  async favourite(actorId: string, stickerId: string, on: boolean): Promise<void> {
+    await this.assertEnabled(actorId);
+    const s = await this.usableFor(actorId, stickerId);
+    if (on) {
+      await this.prisma.stickerFavourite.upsert({
+        where: { actorId_stickerId: { actorId, stickerId: s.id } },
+        create: { actorId, stickerId: s.id },
+        update: {},
+      });
+    } else {
+      await this.prisma.stickerFavourite.deleteMany({ where: { actorId, stickerId: s.id } });
+    }
+  }
+
+  /** Remove from My stickers. Messages already sent keep their picture: they hold their own copy. */
+  async removeMine(actorId: string, stickerId: string): Promise<void> {
+    await this.assertEnabled(actorId);
+    const s = isUuid(stickerId) ? await this.prisma.sticker.findUnique({ where: { id: stickerId } }) : null;
+    if (!s || s.kind !== 'user' || s.ownerId !== actorId || s.removedAt) throw notFound();
+    await this.prisma.sticker.update({ where: { id: s.id }, data: { removedAt: new Date(), updatedAt: new Date() } });
+    await this.prisma.stickerFavourite.deleteMany({ where: { stickerId: s.id } });
+  }
+
+  // ---- sending -----------------------------------------------------------
+
+  /**
+   * Send an existing sticker: validated, then its picture COPIED into the conversation's own namespace, so the sent message
+   * is governed by that chat's access rules and by delete like any picture. Returns the attachment for the message and the
+   * words on it, which become the message body (and so pass the contact shield, every time).
+   */
+  async prepareSend(actorId: string, stickerId: string, conversationId: string, scratch: StickerScratch) {
+    await this.assertEnabled(actorId);
+    const s = await this.usableFor(actorId, stickerId);
+    if (!this.storage.copy) throw new CommError(CommErrorCode.STICKER_INVALID, 'this deployment cannot send stickers', 503);
+    const key = buildObjectKey(conversationPrefix(conversationId));
+    if (!(await this.storage.copy(s.objectKey, key))) throw notFound();
+    scratch.copies.push(key);
+    return {
+      stickerId: s.id,
+      body: s.text ?? null,
+      attachment: {
+        kind: 'image',
+        objectKey: key,
+        mimeType: s.mimeType,
+        byteSize: s.byteSize,
+        checksumSha256: null,
+        originalName: null,
+        durationMs: null,
+        width: s.width,
+        height: s.height,
+      },
+    };
+  }
+
+  /**
+   * Create-your-own: the picture was uploaded like any photo (so it is in this conversation's namespace). Checked as a
+   * sticker -- WebP by its bytes, 100 KB, its words short -- then saved to the maker's My stickers as an own copy, and
+   * the sticker row is what the message points at.
+   */
+  async prepareCreate(
+    actorId: string,
+    conversationId: string,
+    attachment: { objectKey: string; mimeType: string; byteSize: number; width?: number | null; height?: number | null },
+    text: string | null | undefined,
+    scratch: StickerScratch,
+  ): Promise<string> {
+    await this.assertEnabled(actorId);
+    if (attachment.mimeType.toLowerCase() !== 'image/webp') throw invalid('a sticker is a WebP picture');
+    if (attachment.byteSize > STICKER_MAX_BYTES) throw invalid(`a sticker is at most ${STICKER_MAX_BYTES / 1024} KB`);
+    for (const edge of [attachment.width, attachment.height]) {
+      if (edge !== undefined && edge !== null && (!Number.isInteger(edge) || edge < 1 || edge > STICKER_MAX_EDGE)) throw invalid('the sticker size is not valid');
+    }
+    const words = (text ?? '').trim();
+    if ([...words].length > STICKER_MAX_TEXT) throw invalid(`the words on a sticker are at most ${STICKER_MAX_TEXT} characters`);
+    const head = await this.storage.readHead(attachment.objectKey, 16);
+    if (!head || !isWebp(head.head)) throw invalid('the picture is not a WebP file');
+    if (!this.storage.copy) throw new CommError(CommErrorCode.STICKER_INVALID, 'this deployment cannot save stickers', 503);
+    const id = randomUUID();
+    const key = `stickers/user/${actorId}/${randomUUID()}`;
+    if (!(await this.storage.copy(attachment.objectKey, key))) throw invalid('the picture was not uploaded');
+    scratch.created = { id, objectKey: key };
+    await this.prisma.sticker.create({
+      data: {
+        id,
+        kind: 'user',
+        ownerId: actorId,
+        rootId: id,
+        text: words || null,
+        objectKey: key,
+        mimeType: 'image/webp',
+        byteSize: attachment.byteSize,
+        width: attachment.width ?? 512,
+        height: attachment.height ?? 512,
+      },
+    });
+    return id;
+  }
+
+  /** The send went through: count the use (most used first). Never fails a send. */
+  async recordUse(actorId: string, stickerId: string): Promise<void> {
+    try {
+      await this.prisma.stickerUsage.upsert({
+        where: { actorId_stickerId: { actorId, stickerId } },
+        create: { actorId, stickerId, useCount: 1 },
+        update: { useCount: { increment: 1 }, lastUsedAt: new Date() },
+      });
+    } catch (e) {
+      this.log.warn(`sticker use not recorded: ${(e as Error).message}`);
+    }
+  }
+
+  /** The send was refused: take away what this attempt made. */
+  async discard(scratch: StickerScratch): Promise<void> {
+    if (scratch.done) return;
+    const copies = scratch.copies.splice(0);
+    for (const key of copies) await this.storage.delete(key).catch(() => undefined);
+    const created = scratch.created;
+    scratch.created = null;
+    if (created) {
+      await this.prisma.sticker.deleteMany({ where: { id: created.id } }).catch(() => undefined);
+      await this.storage.delete(created.objectKey).catch(() => undefined);
+    }
+  }
+
+  // ---- saving a received sticker -------------------------------------------
+
+  /**
+   * "حفظ الستيكر": a copy in the saver's My stickers, with its words (which are checked again on every send). Saving twice
+   * returns the same one; one the person removed comes back.
+   */
+  async saveReceived(
+    actorId: string,
+    source: { stickerId: string; objectKey: string; byteSize: number; width: number | null; height: number | null; text: string | null },
+  ): Promise<StickerItemDto> {
+    await this.assertEnabled(actorId);
+    const origin = await this.prisma.sticker.findUnique({ where: { id: source.stickerId } });
+    if (!origin || origin.revokedAt) throw notFound();
+    const root = origin.rootId ?? origin.id;
+    const have = await this.prisma.sticker.findFirst({ where: { kind: 'user', ownerId: actorId, rootId: root } });
+    if (have && !have.revokedAt) {
+      const row = have.removedAt ? await this.prisma.sticker.update({ where: { id: have.id }, data: { removedAt: null, createdAt: new Date(), updatedAt: new Date() } }) : have;
+      return this.toItem(row, actorId, false);
+    }
+    if (!this.storage.copy) throw new CommError(CommErrorCode.STICKER_INVALID, 'this deployment cannot save stickers', 503);
+    const key = `stickers/user/${actorId}/${randomUUID()}`;
+    if (!(await this.storage.copy(source.objectKey, key))) throw notFound();
+    try {
+      const row = await this.prisma.sticker.create({
+        data: {
+          kind: 'user',
+          ownerId: actorId,
+          rootId: root,
+          text: origin.text ?? source.text ?? null,
+          objectKey: key,
+          mimeType: 'image/webp',
+          byteSize: source.byteSize,
+          width: source.width,
+          height: source.height,
+        },
+      });
+      return this.toItem(row, actorId, false);
+    } catch (e) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  // ---- moderation ----------------------------------------------------------
+
+  /**
+   * Staff deleted a sticker from a chat: every saved copy of it (same lineage) stops working and leaves every list, and the
+   * copies' bytes go. Sent messages elsewhere are theirs to moderate. Called inside the delete's transaction.
+   */
+  async revokeLineage(tx: Pick<PrismaService, 'sticker' | '$queryRaw'>, stickerId: string): Promise<string[]> {
+    const origin = await tx.sticker.findUnique({ where: { id: stickerId }, select: { id: true, kind: true, rootId: true } });
+    if (!origin || origin.kind !== 'user') return [];
+    const root = origin.rootId ?? origin.id;
+    const rows = await tx.sticker.findMany({ where: { kind: 'user', revokedAt: null, OR: [{ id: root }, { rootId: root }] }, select: { id: true, objectKey: true } });
+    if (rows.length === 0) return [];
+    await tx.sticker.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { revokedAt: new Date(), updatedAt: new Date() } });
+    return rows.map((r) => r.objectKey);
+  }
+
+  /** After the delete committed: the revoked copies' bytes. */
+  async deleteObjects(keys: readonly string[]): Promise<void> {
+    for (const key of keys) await this.storage.delete(key).catch(() => undefined);
+  }
+
+  // ---- reading the bytes ---------------------------------------------------
+
+  /** The media route's decision: a library sticker for anyone who has the feature, a person's own only for them. */
+  async authorizeRead(stickerId: string, actorId: string, variant: 'o' | 't'): Promise<{ objectKey: string }> {
+    if (!isUuid(stickerId)) throw notFound();
+    if (!(await this.enabled(actorId))) throw notFound();
+    const shape = await this.prisma.stickerShape.findUnique({ where: { id: stickerId } });
+    if (shape) {
+      if (!shape.active) throw notFound();
+      return { objectKey: assertSafeObjectKey(shape.objectKey) };
+    }
+    const s = await this.prisma.sticker.findUnique({ where: { id: stickerId } });
+    if (!s || s.revokedAt) throw notFound();
+    const allowed = s.kind === 'library' ? s.active : s.ownerId === actorId && !s.removedAt;
+    if (!allowed) throw notFound();
+    const objectKey = variant === 't' && s.thumbObjectKey ? s.thumbObjectKey : s.objectKey;
+    return { objectKey: assertSafeObjectKey(objectKey) };
+  }
+
+  // ---- helpers -------------------------------------------------------------
+
+  private async usableFor(actorId: string, stickerId: string) {
+    const s = isUuid(stickerId) ? await this.prisma.sticker.findUnique({ where: { id: stickerId } }) : null;
+    if (!s || s.revokedAt) throw notFound();
+    const ok = s.kind === 'library' ? s.active : s.ownerId === actorId && !s.removedAt;
+    if (!ok) throw notFound();
+    return s;
+  }
+
+  private toItem(r: StickerRow, actorId: string, favourite: boolean): StickerItemDto {
+    return {
+      id: r.id,
+      kind: r.kind as 'library' | 'user',
+      group: stickerGroup(r.libraryKey),
+      version: (r.version as StickerItemDto['version']) ?? null,
+      text: r.text,
+      thumbUrl: this.urls.urlBucketed('stickers', r.id, 't', actorId, STICKER_URL_BUCKET_SECONDS),
+      url: this.urls.urlBucketed('stickers', r.id, 'o', actorId, STICKER_URL_BUCKET_SECONDS),
+      width: r.width,
+      height: r.height,
+      favourite,
+    };
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+const notFound = () => new CommError(CommErrorCode.STICKER_NOT_FOUND, 'sticker not found', 404);
+const invalid = (m: string) => new CommError(CommErrorCode.STICKER_INVALID, m, 400);
