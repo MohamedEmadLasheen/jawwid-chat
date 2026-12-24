@@ -25,21 +25,30 @@ const DAY_MS = 24 * 3_600_000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
- * Issues the parent's sign-up code: any earlier live code is superseded and a new 6-digit one is stored (hashed, and in
- * plain text only while live, for the staff who may read it out). The ONE place a code is made, whether the parent asked
- * for it ({@link ParentSignupService.request}) or the academy issued it when it registered the family
- * ({@link SignupCodeIssuer}). Returns the code, for the e-mail.
+ * Issues the parent's sign-up code: ONE code per parent account, which stays the same until it is used or staff
+ * cancel it. When a live code exists it is returned AS IT IS (a resend, a "send a new code", the academy registering
+ * again) and nothing is created or superseded, so the code the parent already holds, in an e-mail or on WhatsApp,
+ * keeps working. Only when none is live (never issued, used up, five wrong tries, staff cancelled) is a new 6-digit one
+ * stored (hashed, and in plain text only while live, for the staff who may read it out). The ONE place a code is made,
+ * whether the parent asked for it ({@link ParentSignupService.request}) or the academy issued it when it registered the
+ * family ({@link SignupCodeIssuer}). Returns the code, for the e-mail.
  */
 export async function issueSignupCode(
   prisma: Pick<PrismaService, '$transaction'>,
   account: { id: string; organizationId: string },
 ): Promise<string> {
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  await prisma.$transaction(async (tx) => {
-    await tx.parentSignupCode.updateMany({
+  return prisma.$transaction(async (tx) => {
+    // Two resends at once must agree on one code.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`signup-code-issue:${account.id}`}, 0))`;
+    const live = await tx.parentSignupCode.findFirst({
       where: { accountId: account.id, usedAt: null, supersededAt: null },
-      data: { supersededAt: new Date(), relayCode: null },
     });
+    if (live?.relayCode) return live.relayCode;
+    // A live code whose plain text was never kept cannot be sent again: only then is it replaced.
+    if (live) {
+      await tx.parentSignupCode.update({ where: { id: live.id }, data: { supersededAt: new Date(), relayCode: null } });
+    }
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await tx.parentSignupCode.create({
       data: {
         organizationId: account.organizationId,
@@ -50,8 +59,8 @@ export async function issueSignupCode(
         // PD-32: no time expiry.
       },
     });
+    return code;
   });
-  return code;
 }
 
 /** The message that carries the code: Arabic first, then English; the code alone on its line (never in the subject). */
@@ -82,8 +91,8 @@ export function parentSignupMail(code: string, signIn: string): { subject: strin
  * password, with a one-time code.
  *
  *   1. request(email)  -- the parent types the e-mail Sales recorded. If it is
- *      an enrolled parent who has not signed up, a 6-digit code is issued
- *      (5 tries); any earlier live code is superseded.
+ *      an enrolled parent who has not signed up, their 6-digit code (5 tries)
+ *      is sent again: the SAME live code, never a new one while one is live.
  *   2. verify(email, code, password) -- the code is checked and the password
  *      set. The client then signs in through POST /auth/login like anyone else,
  *      so a sign-up never opens a session of its own.
@@ -190,8 +199,8 @@ export class ParentSignupService {
 
       const live = account && /^[0-9]{6}$/.test(code)
         ? await tx.parentSignupCode.findFirst({
-            // Codes from before PD-32 keep their expiry; it is still honoured.
-            where: { accountId: account.id, usedAt: null, supersededAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+            // No time limit on any code: a code lives until it is used, spent by wrong tries, or cancelled by staff.
+            where: { accountId: account.id, usedAt: null, supersededAt: null },
           })
         : null;
       if (!account || !live || !sameHash(live.codeHash, codeHash(account.id, code))) {

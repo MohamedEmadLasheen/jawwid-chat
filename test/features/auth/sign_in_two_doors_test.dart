@@ -287,6 +287,6 @@ void main() {
     await tester.pumpAndSettle();
     await fillAndSubmit(tester, email: 'parent@example.test', code: '000000', password: 'long-password-1');
     expect(signIns, isEmpty);
-    expect(find.text('That code is not valid or has expired. Ask for a new one.'), findsOneWidget);
+    expect(find.text('The e-mail and the code do not match. Check that the e-mail is typed correctly and that you are using the code you were sent.'), findsOneWidget);
   });
 }
