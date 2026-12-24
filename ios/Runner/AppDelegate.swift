@@ -133,6 +133,8 @@ import UIKit
     }
 
     callKit.attach(messenger: engine.binaryMessenger)
+    // PD-90: the sticker background cut-out (Vision, on the phone).
+    StickerCutout.attach(messenger: engine.binaryMessenger)
 
     let opensChannel = FlutterMethodChannel(
       name: AppDelegate.opensChannelName,

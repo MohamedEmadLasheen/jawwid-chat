@@ -27,6 +27,7 @@ import '../features/messages/data/typing_repository.dart';
 import '../features/moderation/data/block_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
+import '../features/stickers/data/sticker_repository.dart';
 import '../features/tasks/application/task_signal_channel.dart';
 import '../shared/models/user_role.dart';
 
@@ -221,6 +222,11 @@ final moderationRepositoryProvider = Provider<ModerationRepository>((ref) {
 /// no Block entry, no Unblock on a hidden message and no Blocked people row.
 final blockRepositoryProvider = Provider<BlockRepository>((ref) {
   return const NoBlockRepository();
+});
+
+/// PD-90: stickers. A harmless default: a build without the routes offers no sticker button.
+final stickerRepositoryProvider = Provider<StickerRepository>((ref) {
+  return const NoStickerRepository();
 });
 
 /// PD-11 T4. A harmless default too: a build without a trial server offers no trial report.

@@ -172,6 +172,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         attached = this
+        // PD-90: the sticker background cut-out (ML Kit, on the phone).
+        StickerCutout.attach(flutterEngine.dartExecutor.binaryMessenger)
 
         val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

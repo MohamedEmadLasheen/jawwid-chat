@@ -240,6 +240,7 @@ class Message {
     this.mentionsMe = false,
     this.isHiddenByBlock = false,
     this.shield,
+    this.isSticker = false,
   });
 
   /// Server id. Null until the server has accepted the message.
@@ -339,6 +340,11 @@ class Message {
   /// PD-80 Contact Shield: set only when the server held or refused this message (sender and staff).
   final MessageShield? shield;
 
+  /// PD-90: a picture message that is a sticker (server `MessageDto.sticker`). Drawn without a
+  /// bubble; its [body] is the words on it, which the picture already shows. An older app (or a
+  /// message without the flag) shows it as an ordinary picture.
+  final bool isSticker;
+
   bool get isSystem => kind == MessageKind.system;
   bool get isPending => deliveryState.isInFlight;
   bool get canRetry => deliveryState == DeliveryState.failed;
@@ -385,6 +391,7 @@ class Message {
         mentionsMe: mentionsMe,
         isHiddenByBlock: isHiddenByBlock,
         shield: shield,
+        isSticker: isSticker,
       );
 
   Message copyWith({
@@ -436,6 +443,7 @@ class Message {
       mentionsMe: mentionsMe,
       isHiddenByBlock: isHiddenByBlock,
       shield: shield,
+      isSticker: isSticker,
     );
   }
 }

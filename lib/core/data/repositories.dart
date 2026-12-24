@@ -330,7 +330,19 @@ class OutgoingMessage {
     this.voiceNote,
     this.pendingAttachment,
     this.mentions = const [],
+    this.stickerId,
+    this.stickerCreate = false,
   });
+
+  /// PD-90: send this ready sticker (from the library or My stickers). No attachment: the server
+  /// copies the picture and takes its words.
+  final String? stickerId;
+
+  /// PD-90: send the one WebP attachment as a NEW sticker (the server also saves it to My
+  /// stickers). [body] is the words on it.
+  final bool stickerCreate;
+
+  bool get isSticker => stickerId != null || stickerCreate;
 
   /// Generated once at compose time and reused on every retry (§16, §17).
   final String clientMessageId;
@@ -366,6 +378,8 @@ class OutgoingMessage {
         replyToMessageId: replyToMessageId,
         attachments: [...attachments, attachment],
         mentions: mentions,
+        stickerId: stickerId,
+        stickerCreate: stickerCreate,
       );
 }
 

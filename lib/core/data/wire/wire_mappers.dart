@@ -291,6 +291,9 @@ abstract final class WireMappers {
         ? null
         : lastMessage['deleted'] == true
             ? 'deleted'
+            // PD-90: a sticker is a picture the row words "ستيكر" (older servers never send the flag).
+            : lastMessage['sticker'] == true
+                ? 'sticker'
             : lastMessage['type'] == 'system'
                 ? 'system:${lastMessage['systemKind'] ?? ''}'
                 // RQA-F4: a card is named by its kind (the server sends the kind, never wording).
@@ -580,6 +583,8 @@ abstract final class WireMappers {
       // PD-57: only a literal true hides; an absent field (an older server) never does.
       isHiddenByBlock: json['hiddenByBlock'] == true,
       shield: shield(json['shield']),
+      // PD-90: only a literal true; an older server never sends it.
+      isSticker: json['sticker'] == true,
     );
   }
 
