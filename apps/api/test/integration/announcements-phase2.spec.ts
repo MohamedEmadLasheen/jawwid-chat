@@ -26,7 +26,9 @@ const codeOf = async (p: Promise<unknown>): Promise<string> => {
 };
 const noPay = (label: string, v: unknown) => {
   const text = JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? String(x) : x));
-  for (const a of AMOUNTS) expect({ label, leaks: text.includes(a) ? a : null }).toEqual({ label, leaks: null });
+  // An amount counts as leaked only as a whole number: a random id or timestamp that happens to contain "4321" is not a pay figure.
+  const asNumber = (a: string) => new RegExp(`(?<![\\w.-])${a.replace('.', '\\.')}(?![\\w-])`);
+  for (const a of AMOUNTS) expect({ label, leaks: asNumber(a).test(text) ? a : null }).toEqual({ label, leaks: null });
   for (const w of ['monthly_amount', 'monthlyAmount', 'hourly_rate', 'hourlyRate', 'currency']) {
     expect({ label, leaks: text.includes(w) ? w : null }).toEqual({ label, leaks: null });
   }
