@@ -122,6 +122,24 @@ describe('the flag', () => {
     expect(seen.attachments).toHaveLength(1);
   });
 
+  it('{"all": true} opens it to every account, new ones too; anything else keeps it to the listed actors', async () => {
+    await enable();
+    expect((await refusal(stickers.assertEnabled(s.parentId)))?.status).toBe(403);
+    for (const v of [{ all: true }, { all: true, actors: [] }]) {
+      await g.prisma.$executeRaw`update chat.config set value = ${JSON.stringify(v)}::jsonb where key = 'feature.stickers'`;
+      expect(await stickers.enabled(s.parentId)).toBe(true);
+      expect(await stickers.enabled(s.teacherId)).toBe(true);
+      expect(await stickers.enabled(randomUUID())).toBe(true); // an account created after the switch
+    }
+    for (const v of [{ all: false }, { all: 'true' }, {}]) {
+      await g.prisma.$executeRaw`update chat.config set value = ${JSON.stringify(v)}::jsonb where key = 'feature.stickers'`;
+      expect(await stickers.enabled(s.parentId)).toBe(false);
+    }
+    await enable(s.parentId);
+    expect(await stickers.enabled(s.parentId)).toBe(true);
+    expect(await stickers.enabled(s.teacherId)).toBe(false);
+  });
+
   it('is seeded for the super admin named Jawwid Management alone (the migration)', async () => {
     const rows = await g.prisma.$queryRaw<Array<{ value: { actors: string[] } }>>`select value from chat.config where key = 'feature.stickers'`;
     expect(rows).toHaveLength(1);
