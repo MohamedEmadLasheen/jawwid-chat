@@ -137,6 +137,23 @@ const ZONE = { A: 'Africa/Cairo', B: 'America/New_York' };
 let sup: string;
 let supId: string;
 let teachers: SeedManifest['teachers'][number][];
+/**
+ * The first instant at or after `from` where this teacher and this learner have no lesson, for a lesson of
+ * `minutes`. The weekly schedules above materialise real lessons, so a fixed "N days from now" can land on one
+ * of them depending on the weekday and hour the suite runs; the test is about the apology rules, not the clock.
+ */
+const freeStart = async (teacherId: string, learnerId: string, from: Date, minutes: number) => {
+  for (let step = 0; step < 7 * 24 * 4; step++) {
+    const start = new Date(from.getTime() + step * 15 * 60_000);
+    const end = new Date(start.getTime() + minutes * 60_000);
+    const clash = await g.prisma.lesson.findFirst({
+      where: { OR: [{ teacherId }, { learnerId }], startsAt: { lt: end }, endsAt: { gt: start } },
+      select: { id: true },
+    });
+    if (!clash) return start;
+  }
+  throw new Error('no free slot found within a week');
+};
 let kids: Array<{ id: string; teacherId: string; parent: string; name: string }>;
 
 describe('the cast and the weekly schedules (real data, two time zones)', () => {
@@ -228,7 +245,7 @@ describe('flow 1: a session on the clock, an apology requested and approved, the
 
   it('a lesson ahead: the parent has no apology to raise; supervision raises it; counts and make-up follow', async () => {
     const k = kids[0];
-    const start = new Date(Date.now() + 3 * 24 * 3_600_000);
+    const start = await freeStart(k.teacherId, k.id, new Date(Date.now() + 3 * 24 * 3_600_000), 30);
     const ahead = (await addLesson(g, app.get(LessonService), supId, { learnerId: k.id, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 30 * 60_000).toISOString() })).id;
     const before = await balanceOf(k.id);
     expect((await http(k.parent, 'POST', `/lessons/${ahead}/apology`, { reasonCategory: 'travel' })).status).toBe(403);
@@ -321,7 +338,7 @@ describe('flow 3: a session the teacher cancels', () => {
   it('a teacher has no apology to raise; supervision raises it for the teacher: a make-up is owed and it never counts', async () => {
     const k = kids[1];
     const t = teachers.find((x) => x.id === k.teacherId)!;
-    const start = new Date(Date.now() + 4 * 24 * 3_600_000 + 3_600_000);
+    const start = await freeStart(k.teacherId, k.id, new Date(Date.now() + 4 * 24 * 3_600_000 + 3_600_000), 45);
     const id = (await addLesson(g, app.get(LessonService), supId, { learnerId: k.id, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 45 * 60_000).toISOString() })).id;
     const before = await balanceOf(k.id);
     const r = await http(t.subject, 'POST', `/lessons/${id}/teacher-apology`, { reason: 'a hospital visit', reasonCategory: 'illness' });
