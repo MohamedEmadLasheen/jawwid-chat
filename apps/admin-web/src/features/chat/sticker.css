@@ -1,5 +1,5 @@
 /* PD-90 stickers: the button, the panel, the maker, and a sticker in the thread (no bubble). Logical properties only: RTL first. */
-.stk-anchor { position: relative; display: inline-flex; }
+.stk-anchor { display: inline-flex; } /* not a containing block: the panel hangs from the whole message bar (.cw-composer__bar), so it can never leave the screen */
 .cw-composer__sticker {
   inline-size: 36px; min-block-size: 36px; block-size: 36px;
   border-color: transparent; border-radius: 8px; background: none; color: var(--ink-2);
@@ -8,8 +8,9 @@
 @media (pointer: coarse) { .cw-composer__sticker { inline-size: 44px; min-block-size: 44px; block-size: 44px; } }
 
 .stk-panel {
-  position: absolute; inset-block-end: calc(100% + 8px); inset-inline-end: 0; z-index: 40;
-  inline-size: min(420px, calc(100vw - 24px)); max-block-size: min(480px, 70vh);
+  position: absolute; inset-block-end: calc(100% + 4px); inset-inline-end: 8px; z-index: 40;
+  box-sizing: border-box; inline-size: min(420px, calc(100% - 16px)); max-block-size: min(480px, 70vh);
+  max-block-size: min(480px, 70dvh); overflow: hidden;
   display: flex; flex-direction: column;
   border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow);
   color: var(--text);
@@ -22,7 +23,7 @@
 }
 .stk-tab[aria-selected='true'] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .stk-create { flex: none; white-space: nowrap; }
-.stk-body { overflow-y: auto; padding: 8px 10px 12px; min-block-size: 140px; }
+.stk-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px 12px; min-block-size: 140px; }
 .stk-note { margin: 8px 0; color: var(--text-muted); font-size: var(--fs-sm); }
 .stk-group__title { margin: 8px 0 4px; font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; }
 .stk-grid { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -33,6 +34,21 @@
 .stk-item:hover, .stk-item:focus-visible { background: var(--surface-hover); }
 .stk-item img { inline-size: 100%; block-size: 100%; object-fit: contain; display: block; }
 .stk-ctx { min-inline-size: 180px; }
+
+/* A phone: the tabs get a row of their own (every section is a swipe away), and the stickers fill the width in even columns. */
+@media (max-width: 560px) {
+  .stk-panel { block-size: min(62dvh, 480px); }
+  .stk-body { flex: 1 1 auto; min-block-size: 0; }
+  .stk-panel__head { flex-wrap: wrap; }
+  .stk-panel__head .stk-create { margin-inline-start: auto; }
+  .stk-tabs { order: 3; flex: 1 0 100%; padding-block-end: 2px; scroll-snap-type: x proximity; }
+  .stk-tab { scroll-snap-align: center; min-block-size: 40px; }
+  .stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+  .stk-grid > li { min-inline-size: 0; }
+  .stk-pair { grid-column: span 2; display: flex; }
+  .stk-pair .stk-item { flex: 1 1 0; min-inline-size: 0; }
+  .stk-item { inline-size: 100%; block-size: auto; aspect-ratio: 1; }
+}
 
 /* A sticker in the thread: the picture alone, about 150px wide, no bubble. */
 .cw .bubble.bubble--sticker { background: none; border: 0; box-shadow: none; padding: 0; min-inline-size: 0; }

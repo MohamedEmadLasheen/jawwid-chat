@@ -624,7 +624,7 @@ export function ChatComposer({
               aria-expanded={stickerOpen}
               onClick={() => setStickerOpen((v) => !v)}
             >
-              <Icon name="smile" size={20} />
+              <Icon name="sticker" size={20} />
             </button>
             {stickerOpen && (
               <StickerPanel

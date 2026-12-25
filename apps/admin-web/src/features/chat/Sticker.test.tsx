@@ -93,6 +93,23 @@ describe('the sticker button', () => {
     renderChat()
     expect(await button()).toBeInTheDocument()
   })
+
+  it('is drawn as a sticker, not as the smiley the emoji button already uses', async () => {
+    setup()
+    renderChat()
+    const sticker = (await button()).querySelector('svg')!
+    const emoji = document.querySelector('.cw-composer__emoji svg')!
+    expect(sticker.getAttribute('class')).toContain('lucide-sticker')
+    expect(emoji.getAttribute('class')).toContain('lucide-smile')
+  })
+
+  it('opens its panel inside the message bar, so it hangs from the whole bar and cannot leave a phone screen', async () => {
+    setup()
+    renderChat()
+    fireEvent.click(await button())
+    const panel = await screen.findByRole('dialog', { name: S.panel })
+    expect(panel.closest('.cw-composer__bar')).not.toBeNull()
+  })
 })
 
 describe('the panel', () => {
