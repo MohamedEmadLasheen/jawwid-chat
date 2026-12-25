@@ -1,0 +1,4 @@
+{
+  "version": 17,
+  "note": "The newest Emoji version WhatsApp ships (checked 2026-12-25: 17.0; WhatsApp's 18.0 is expected for Android in Q1 2027). To move to the next one: set `version`, bump emojibase-data / cldr-annotations-full / cldr-annotations-derived-full / @fontsource/noto-color-emoji, run `npm run emoji:build`, then update EXPECTED in src/features/emoji/emojiData.test.ts."
+}

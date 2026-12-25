@@ -1,0 +1,79 @@
+/*
+ * Emoji, drawn on every laptop. The device's own colour-emoji font comes first; a letter it lacks (an emoji newer than the
+ * device) falls through to Noto Color Emoji, self-hosted below (SIL Open Font License 1.1, @fontsource/noto-color-emoji,
+ * licence text in public/emoji/OFL-NotoColorEmoji.txt), so no emoji is ever an empty square. The browser fetches a piece
+ * of the font only when a missing emoji is on screen (unicode-range), never otherwise.
+ */
+@import '@fontsource/noto-color-emoji/index.css';
+
+/* Windows draws a flag as two letters ("EG"): flags are always Noto's, listed first. */
+@font-face {
+  font-family: 'Jawwid Flags';
+  font-display: swap;
+  src: url('../../../node_modules/@fontsource/noto-color-emoji/files/noto-color-emoji-0-400-normal.woff2') format('woff2');
+  unicode-range: U+1f1e6-1f1ff;
+}
+
+:root {
+  --emoji-font: 'Jawwid Flags', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+/* :root:root beats the theme's `html[lang='ar'] body` whichever stylesheet loads last. */
+:root:root body, :root:root .cw-composer__input { font-family: var(--font), var(--emoji-font); }
+
+/* ---- The picker ---- */
+.emo-anchor { display: inline-flex; }
+/* The panel opens above the whole message bar, not just above its button. */
+.cw-composer__bar { position: relative; }
+.cw-composer__emoji {
+  inline-size: 36px; min-block-size: 36px; block-size: 36px;
+  border-color: transparent; border-radius: 8px; background: none; color: var(--ink-2);
+}
+.cw-composer__emoji:hover, .cw-composer__emoji[aria-expanded='true'] { background: var(--surface-hover); }
+@media (pointer: coarse) { .cw-composer__emoji { inline-size: 44px; min-block-size: 44px; block-size: 44px; } }
+
+.emo-panel {
+  position: absolute; inset-block-end: calc(100% + 4px); inset-inline-start: 8px; z-index: 40;
+  inline-size: min(352px, calc(100vw - 24px)); block-size: min(420px, 70vh);
+  display: flex; flex-direction: column;
+  border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow);
+  color: var(--text); overflow: hidden; font-family: var(--font), var(--emoji-font);
+}
+.emo-search { padding: 8px 10px 4px; }
+.emo-search input {
+  inline-size: 100%; box-sizing: border-box; min-block-size: 36px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm);
+}
+.emo-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.emo-tabs { display: flex; gap: 2px; padding: 2px 8px 0; border-block-end: 1px solid var(--border); }
+.emo-tab {
+  flex: 1; min-block-size: 36px; display: grid; place-items: center; border: 0; border-block-end: 2px solid transparent;
+  background: none; color: var(--text-muted); cursor: pointer;
+}
+.emo-tab:hover { color: var(--text); }
+.emo-tab[aria-selected='true'] { color: var(--text-link); border-block-end-color: var(--accent); }
+.emo-body { position: relative; flex: 1; overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; }
+.emo-section { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+.emo-section__title {
+  position: sticky; inset-block-start: 0; z-index: 1; margin: 0; padding: 8px 4px 4px; background: var(--surface);
+  color: var(--text-muted); font-size: var(--fs-sm); font-weight: 600;
+}
+.emo-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emo-btn {
+  position: relative; aspect-ratio: 1; min-block-size: 36px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: none; font-size: 24px; line-height: 1; cursor: pointer;
+  font-family: var(--emoji-font);
+}
+.emo-btn:hover, .emo-btn:focus-visible { background: var(--surface-hover); outline: none; }
+.emo-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.emo-btn[data-tones='true']::after {
+  content: ''; position: absolute; inset-block-end: 3px; inset-inline-end: 3px; inline-size: 4px; block-size: 4px;
+  border-radius: 50%; background: var(--text-muted); opacity: .6;
+}
+.emo-empty { margin: 24px 8px; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }
+.emo-tones {
+  position: absolute; z-index: 3; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); box-shadow: var(--shadow);
+}
+.emo-tones .emo-btn { inline-size: 36px; min-block-size: 36px; block-size: 36px; aspect-ratio: auto; }
+@media (prefers-reduced-motion: no-preference) { .emo-panel { animation: emo-in .12s ease-out; } }
+@keyframes emo-in { from { opacity: 0; transform: translateY(4px); } }
