@@ -807,7 +807,7 @@ Every route below first requires that the caller can read the conversation (`can
 - **Format:** stored entries (no compression) with UTF-8 names and no ZIP64. If the archive would pass 4 GiB, the remaining files are listed in the transcript as not included.
 - **CORS:** `Content-Disposition` is exposed so the browser can read the file name.
 
-### Stickers (PD-90, 2026-12-24; behind `chat.config feature.stickers`, on for Jawwid Management only)
+### Stickers (PD-90, 2026-12-24; behind `chat.config feature.stickers`: `{"actors":[ids]}` or `{"all":true}`)
 
 A sticker in a chat is an ordinary `image` message with one WebP attachment (its own copy in that conversation) and `sticker: true` on `MessageDto`; its words are `body`. An older app shows a picture. Push and the chat-list row say "ستيكر" (`LastMessageDto.sticker`).
 

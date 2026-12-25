@@ -107,10 +107,14 @@ export class StickerService {
 
   // ---- the flag ----------------------------------------------------------
 
-  /** `chat.config feature.stickers` = {"actors": [ids]}. Off for everyone not listed (they still SEE stickers). */
+  /**
+   * `chat.config feature.stickers` = {"actors": [ids]} or {"all": true}. `all: true` opens it to every signed-in account, today's
+   * and any created later (the app checks this per request, so a new account needs nothing). Otherwise it is on for the listed
+   * actors only; everyone else still SEES stickers others send. Absent or any other value: off.
+   */
   async enabled(actorId: string): Promise<boolean> {
     const rows = await this.prisma.$queryRaw<Array<{ on: boolean }>>`
-      SELECT coalesce((value -> 'actors') ? ${actorId}, false) AS "on" FROM chat.config WHERE key = 'feature.stickers'`;
+      SELECT (coalesce((value -> 'all') = 'true'::jsonb, false) OR coalesce((value -> 'actors') ? ${actorId}, false)) AS "on" FROM chat.config WHERE key = 'feature.stickers'`;
     return rows[0]?.on === true;
   }
 
