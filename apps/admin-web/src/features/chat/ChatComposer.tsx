@@ -12,6 +12,7 @@ import { activeMentionQuery, insertMention, spansFor, type PickedMention } from 
 import { useTypingSignal } from './useTyping'
 import { ScheduleMenu } from './ScheduledSend'
 import { StickerPanel, useStickerHome } from './StickerPanel'
+import { EmojiButton, insertAtCaret } from '../emoji'
 import { StickerMaker } from './StickerMaker'
 import { stickerCopyFor } from './stickerCopy'
 import { MESSAGE_COUNTER_FROM, MESSAGE_MAX_CHARACTERS, messageLength, messageTooLong } from './messageLength'
@@ -214,6 +215,21 @@ export function ChatComposer({
       if (!el) return
       el.focus()
       el.setSelectionRange(text.length, text.length)
+    })
+  }
+
+  // The emoji picker stays open: each pick goes in at the caret (over a selection), and the box keeps the focus.
+  function insertEmoji(emoji: string) {
+    const el = input.current
+    const next = insertAtCaret(body, el?.selectionStart ?? body.length, el?.selectionEnd ?? body.length, emoji)
+    setBody(next.text)
+    setCaret(next.caret)
+    if (!editing && !isInternal) typing.typed(next.text)
+    requestAnimationFrame(() => {
+      const box = input.current
+      if (!box) return
+      box.focus()
+      box.setSelectionRange(next.caret, next.caret)
     })
   }
 
@@ -492,6 +508,7 @@ export function ChatComposer({
             e.target.value = ''
           }}
         />
+        <EmojiButton locale={locale} label={copy.emoji} onInsert={insertEmoji} keepOpenOn=".cw-composer__input" />
         <textarea
           ref={input}
           rows={1}
