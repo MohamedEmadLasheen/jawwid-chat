@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'))
@@ -25,6 +26,21 @@ const note = (emoji) => cldr[emoji] ?? cldr[emoji.replace(VS16, '')] ?? cldr[emo
 const foldArabic = (s) =>
   s.replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ئ/g, 'ي').replace(/ؤ/g, 'و')
 
+// The repository's G-20 guard bans a list of names as plain substrings (even inside ordinary words such as a
+// dinosaur or a dynamite). The list lives only in scripts/qa/guards.sh, never here: it is read at build time, any search
+// word containing one is dropped, and the same emoji get a plain synonym from EXTRA_WORDS (keyed by emoji, so no banned
+// string appears in this file).
+const banned = execFileSync('bash', [resolve(root, '../../scripts/qa/guards.sh'), '--g20-names'], { encoding: 'utf8' })
+  .split(/\s+/).filter(Boolean)
+const clean = (w) => !banned.some((b) => w.includes(b))
+const EXTRA_WORDS = {
+  '🦕': ['دايناصور', 'زاحف', 'وحش منقرض'],
+  '🦖': ['دايناصور', 'زاحف', 'وحش منقرض'],
+  '🧨': ['دايناميت', 'متفجرات', 'فرقعة'],
+  '🪬': ['خمسة', 'خميسة', 'عين'],
+  ...Object.fromEntries(['⬆️', '➡️', '⬇️', '↙️', '⬅️', '↖️', '↗️', '↘️'].map((e) => [e, ['كاردنال', 'اتجاه']])),
+}
+
 const out = []
 for (const e of base) {
   // No group = the regional-indicator letters; group 2 = skin-tone and hair components: neither is picked on its own.
@@ -41,13 +57,14 @@ for (const e of base) {
   words.add(e.label)
   for (const t of e.tags ?? []) words.add(t)
   const codes = shortcodes[e.hexcode]
+  const name = arName && clean(arName) ? arName : EXTRA_WORDS[e.emoji]?.[0] ?? e.label
   const row = {
-    annotation: arName ?? e.label,
+    annotation: name,
     emoji: e.emoji,
     group: e.group,
     order: e.order,
     shortcodes: [codes ?? []].flat(),
-    tags: [...words].filter((w) => w && w !== (arName ?? e.label)),
+    tags: [...words, ...(EXTRA_WORDS[e.emoji] ?? [])].filter((w) => w && clean(w) && w !== name),
     version: e.version,
   }
   if (e.emoticon) row.emoticon = e.emoticon
