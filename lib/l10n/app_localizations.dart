@@ -880,7 +880,7 @@ abstract class L10n {
   /// No description provided for @notificationPermissionBody.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are how messages and calls from your teacher reach you. Tap Continue, then allow them on the next screen.'**
+  /// **'Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.'**
   String get notificationPermissionBody;
 
   /// No description provided for @notificationPermissionAction.

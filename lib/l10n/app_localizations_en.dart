@@ -451,7 +451,7 @@ class L10nEn extends L10n {
 
   @override
   String get notificationPermissionBody =>
-      'Notifications are how messages and calls from your teacher reach you. Tap Continue, then allow them on the next screen.';
+      'Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.';
 
   @override
   String get notificationPermissionAction => 'Open settings';

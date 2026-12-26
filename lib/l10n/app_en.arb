@@ -203,7 +203,7 @@
   "notificationsTitle": "Updates",
   "notificationsEmpty": "You are all caught up",
   "notificationPermissionTitle": "Turn on notifications",
-  "notificationPermissionBody": "Notifications are how messages and calls from your teacher reach you. Tap Continue, then allow them on the next screen.",
+  "notificationPermissionBody": "Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.",
   "notificationPermissionAction": "Open settings",
   "profileTitle": "Profile",
   "settingsTitle": "Settings",

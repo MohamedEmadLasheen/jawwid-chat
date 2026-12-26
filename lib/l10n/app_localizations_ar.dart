@@ -459,7 +459,7 @@ class L10nAr extends L10n {
 
   @override
   String get notificationPermissionBody =>
-      'الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.';
+      'الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم في جَوِّد. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.';
 
   @override
   String get notificationPermissionAction => 'فتح الإعدادات';
