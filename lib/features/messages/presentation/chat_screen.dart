@@ -453,9 +453,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       case StickerChosen(:final sticker):
         controller.sendSticker(sticker, replyTo: _replyingTo);
       case StickerCreateRequested():
-        final made = await showStickerCreate(context);
+        final made = await showStickerCreate(context, conversationId: widget.conversationId);
         if (!mounted || made == null) return;
-        controller.sendCreatedSticker(made.webp, words: made.words, sound: made.sound, replyTo: _replyingTo);
+        controller.sendCreatedSticker(made.webp, words: made.words, sound: made.sound, clip: made.clip, replyTo: _replyingTo);
     }
     setState(() => _replyingTo = null);
     if (_isAwayFromBottom) _jumpToNewest();

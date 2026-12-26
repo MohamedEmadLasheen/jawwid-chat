@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/media/background_remover.dart';
 import '../data/sticker_exporter.dart';
+import '../data/sticker_frame_source.dart';
 import '../data/sticker_image_loader.dart';
 import '../data/sticker_source_picker.dart';
+import '../data/sticker_video_picker.dart';
 import '../domain/sticker.dart';
+import 'sticker_video_maker.dart';
 
 /// PD-90: the account's sticker home (favourites, most used, My stickers, sections, shapes),
 /// read once per signed-in account and kept for the session. The lists belong to the account on
@@ -105,3 +108,16 @@ final stickerSourcePickerProvider = Provider<StickerSourcePicker>((ref) => Plugi
 final backgroundRemoverProvider = Provider<BackgroundRemover>((ref) => PlatformBackgroundRemover());
 
 final stickerExporterProvider = Provider<StickerExporter>((ref) => StickerExporter());
+
+/// PD-90 PR 5 (video stickers): the camera / library picker, the frame reader (the poster) and the
+/// maker, each a seam so no test opens a platform camera, a video decoder or an upload.
+final stickerVideoPickerProvider = Provider<StickerVideoPicker>((ref) => PluginStickerVideoPicker());
+
+final stickerFrameSourceProvider = Provider<StickerFrameSource>((ref) => platformStickerFrameSource());
+
+final stickerVideoMakerProvider = Provider<StickerVideoMaker>((ref) => StickerVideoMaker(
+      messages: ref.read(messageRepositoryProvider),
+      stickers: ref.read(stickerRepositoryProvider),
+      exporter: ref.read(stickerExporterProvider),
+      frames: ref.read(stickerFrameSourceProvider),
+    ));

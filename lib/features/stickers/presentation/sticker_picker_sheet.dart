@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../application/sticker_providers.dart';
 import '../domain/sticker.dart';
 import '../domain/sticker_layout.dart';
+import 'sticker_clip_view.dart';
 import 'sticker_image.dart';
 import 'sticker_sound.dart';
 
@@ -395,11 +396,26 @@ class StickerTile extends ConsumerWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              StickerImage(
-                key: ValueKey('sticker-tile-${sticker.id}'),
-                id: sticker.id,
-                url: sticker.thumbUrl,
-              ),
+              // A video sticker: the poster, with the clip playing muted on top for the few tiles
+              // that are on screen (at most four at a time; the rest stay still).
+              if (sticker.video != null)
+                StickerClipView(
+                  key: ValueKey('sticker-tile-clip-${sticker.id}'),
+                  video: sticker.video!,
+                  soundMark: false,
+                  tapToPlay: false,
+                  poster: StickerImage(
+                    key: ValueKey('sticker-tile-${sticker.id}'),
+                    id: sticker.id,
+                    url: sticker.thumbUrl,
+                  ),
+                )
+              else
+                StickerImage(
+                  key: ValueKey('sticker-tile-${sticker.id}'),
+                  id: sticker.id,
+                  url: sticker.thumbUrl,
+                ),
               // A sticker with a sound carries the small mark (it plays in the chat, when tapped).
               if (sticker.hasSound)
                 const PositionedDirectional(

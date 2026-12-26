@@ -176,3 +176,11 @@ Screenshots: [`evidence/pd28/`](evidence/pd28/).
 - **App icon**: none yet. It waits on the same artwork as the phone icon.
 - **Size**: about 37 MB on disk, mostly CanvasKit builds for other browsers. Only one
   CanvasKit is downloaded per visit.
+
+## Stickers in WebKit (PD-90)
+
+Safari and every iPhone browser cannot encode WebP from a canvas (they answer a PNG), so the sticker maker would upload
+a PNG named `image/webp` and the server refused it. `StickerExporter` now checks the bytes really are WebP
+(`looksLikeWebp`) and, in a browser that answers anything else, encodes with libwebp compiled to WebAssembly, shipped in
+`web/webp/` (`@jsquash/webp` 1.5.0, Apache-2.0) and loaded only when needed. The `/teacher/` policy already has
+`script-src 'wasm-unsafe-eval'`, so no nginx change is needed. Pictures: `docs/qa/stickers-teacher-webkit-2026-12-26/`.

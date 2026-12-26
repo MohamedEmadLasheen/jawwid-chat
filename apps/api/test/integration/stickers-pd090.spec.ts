@@ -59,6 +59,9 @@ const enable = async (...ids: string[]) => {
 const mode = async (m: 'off' | 'monitor' | 'enforce') => {
   await shield.saveSettings(await g.conversations.requireActor(superAdminId), { mode: m });
 };
+/** Library ids every kind of account may use (in the parent list and not in the teacher's "not for" list): these tests are not about roles. */
+const OPEN_LIBRARY_IDS = ['1', '1-b', '2', '3', '3-b', '4', '5', '5-b', '6', '7', '7-b', '13', '13-b', '14', '17', '17-b', '101', '102', '105', '107', '107-f', '134', '139', '140'];
+let libraryCounter = 0;
 const libraryStickers = async (n = 2, text: string | null = 'ما شاء الله') => {
   const section = await g.prisma.stickerSection.create({ data: { slug: `s-${randomUUID()}`, nameAr: 'قسم', sortOrder: 0 } });
   const out = [];
@@ -67,7 +70,7 @@ const libraryStickers = async (n = 2, text: string | null = 'ما شاء الل�
     await g.storage.put(key, 'image/webp', webp());
     out.push(
       await g.prisma.sticker.create({
-        data: { kind: 'library', libraryKey: `k${i}-${randomUUID().slice(0, 6)}`, sectionId: section.id, sortOrder: i, text, version: 'both', objectKey: key, byteSize: 600, width: 512, height: 512 },
+        data: { kind: 'library', libraryKey: OPEN_LIBRARY_IDS[libraryCounter++ % OPEN_LIBRARY_IDS.length]!, sectionId: section.id, sortOrder: i, text, version: 'both', objectKey: key, byteSize: 600, width: 512, height: 512 },
       }),
     );
   }

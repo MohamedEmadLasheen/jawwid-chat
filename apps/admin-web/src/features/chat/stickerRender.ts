@@ -93,7 +93,7 @@ export function loadShapeImage(url: string): Promise<HTMLImageElement> {
   })
 }
 
-function drawWords(
+export function drawWords(
   ctx: CanvasRenderingContext2D,
   text: string,
   area: { x: number; y: number; w: number; h: number },
@@ -147,7 +147,7 @@ export function drawWordsSticker(
   ctx.restore()
 }
 
-const PHOTO_TEXT_AREA = { x: 0.06, y: 0.74, w: 0.88, h: 0.2 }
+export const PHOTO_TEXT_AREA = { x: 0.06, y: 0.74, w: 0.88, h: 0.2 }
 
 /** Draws a photo sticker: the chosen square of the picture (transparency kept) and, optionally, words along the bottom. */
 export function drawPhotoSticker(

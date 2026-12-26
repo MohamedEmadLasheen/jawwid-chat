@@ -15,7 +15,7 @@ import { currentRequestOrigin } from './request-origin';
  * Works in an <img>, an <a href> and a media player without a bearer header,
  * which is why the binding lives in the URL rather than in a header.
  */
-export type MediaVariant = 'o' | 't'; // original, thumbnail
+export type MediaVariant = 'o' | 't' | 'v'; // original, thumbnail, 'v' = a video sticker's clip (kind 'stickers' only)
 /**
  * What the link addresses: a message attachment, a story's media, a staff
  * profile photo (the staff directory's rule), or a profile photo seen in a
@@ -130,7 +130,7 @@ export class MediaUrlSigner {
 
   verify(c: MediaUrlClaims, now = Date.now()): boolean {
     if (!MEDIA_KINDS.has(c.kind)) return false;
-    if (c.variant !== 'o' && c.variant !== 't') return false;
+    if (c.variant !== 'o' && c.variant !== 't' && !(c.variant === 'v' && c.kind === 'stickers')) return false;
     if (!Number.isInteger(c.expires) || c.expires < Math.floor(now / 1000)) return false;
     const expected = Buffer.from(this.mac(c.kind, c.attachmentId, c.variant, c.actorId, c.expires));
     const given = Buffer.from(String(c.sig));

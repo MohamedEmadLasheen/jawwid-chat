@@ -111,7 +111,8 @@ class HttpMessageRepository implements MessageRepository {
         if (message.mentions.isNotEmpty) 'mentions': [for (final m in message.mentions) m.toWire()],
         if (message.attachments.isNotEmpty)
           'attachments': [
-            for (final a in message.attachments)
+            // PD-90 PR 5: a video sticker goes as [poster, clip] whatever order the uploads finished in.
+            for (final a in _stickerOrder(message))
               {
                 'kind': _wireType(a.kind),
                 'objectKey': a.objectKey,
@@ -145,6 +146,17 @@ class HttpMessageRepository implements MessageRepository {
     return confirmed.clientMessageId == message.clientMessageId
         ? confirmed
         : confirmed.withClientMessageId(message.clientMessageId);
+  }
+
+  /// The attachments in send order. A made sticker's poster (an image) is first, then its clip.
+  static List<UploadedAttachment> _stickerOrder(OutgoingMessage message) {
+    if (!message.stickerCreate) return message.attachments;
+    int rank(UploadedAttachment a) => switch (a.kind) {
+          MessageKind.image => 0,
+          MessageKind.video => 1,
+          _ => 2,
+        };
+    return [...message.attachments]..sort((a, b) => rank(a).compareTo(rank(b)));
   }
 
   @override

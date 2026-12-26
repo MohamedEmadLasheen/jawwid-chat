@@ -10680,6 +10680,126 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Has sound'**
   String get stickerHasSoundMark;
+
+  /// No description provided for @stickerFromVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get stickerFromVideo;
+
+  /// No description provided for @stickerVideoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Video sticker'**
+  String get stickerVideoTitle;
+
+  /// No description provided for @stickerVideoRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record now'**
+  String get stickerVideoRecord;
+
+  /// No description provided for @stickerVideoPickGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from device'**
+  String get stickerVideoPickGallery;
+
+  /// No description provided for @stickerVideoUpToSix.
+  ///
+  /// In en, this message translates to:
+  /// **'A sticker is up to 6 seconds.'**
+  String get stickerVideoUpToSix;
+
+  /// No description provided for @stickerVideoTrimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the part you like (6 seconds)'**
+  String get stickerVideoTrimTitle;
+
+  /// No description provided for @stickerVideoTrimRange.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to {to}'**
+  String stickerVideoTrimRange(String from, String to);
+
+  /// No description provided for @stickerVideoTrimSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Start of the chosen part'**
+  String get stickerVideoTrimSlider;
+
+  /// No description provided for @stickerVideoWholeClip.
+  ///
+  /// In en, this message translates to:
+  /// **'The video is short, so all of it is used.'**
+  String get stickerVideoWholeClip;
+
+  /// No description provided for @stickerVideoPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video sticker preview'**
+  String get stickerVideoPreviewLabel;
+
+  /// No description provided for @stickerVideoMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the video… this can take a few seconds.'**
+  String get stickerVideoMaking;
+
+  /// No description provided for @stickerVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t prepare the video. Press Send to try again.'**
+  String get stickerVideoFailed;
+
+  /// No description provided for @stickerVideoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The video is too large. Choose a shorter one.'**
+  String get stickerVideoTooLarge;
+
+  /// No description provided for @stickerVideoOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet connection, then press Send again.'**
+  String get stickerVideoOffline;
+
+  /// No description provided for @stickerVideoOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this video. Try another one.'**
+  String get stickerVideoOpenFailed;
+
+  /// No description provided for @stickerVideoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another video'**
+  String get stickerVideoChange;
+
+  /// No description provided for @stickerVideoSoundPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Video sticker, tap to play the sound'**
+  String get stickerVideoSoundPlay;
+
+  /// No description provided for @stickerVideoSoundMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Video sticker, tap to mute the sound'**
+  String get stickerVideoSoundMute;
+
+  /// No description provided for @stickerVideoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video sticker'**
+  String get stickerVideoLabel;
+
+  /// No description provided for @stickerVideoTapToPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to play the sticker'**
+  String get stickerVideoTapToPlay;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
