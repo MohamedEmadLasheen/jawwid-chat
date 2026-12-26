@@ -1,7 +1,7 @@
 /// LR-11 (explain-first): the system notification prompt is never the first thing a
 /// person sees. Before the native `start` (which asks Android 13+ for POST_NOTIFICATIONS
 /// and iOS for notification authorization) the app explains what it notifies about, and
-/// only "Continue" lets the registrar call `start`. Tokens are never gated: the native
+/// only "Continue" (the one button) lets the registrar call `start`. Tokens are never gated: the native
 /// `register` (no prompt) is called at once, whatever the answer.
 ///
 /// These drive the registrar and the explainer together, without a widget: the screen
@@ -10,7 +10,7 @@
 /// THE DEVICE-LEVEL CHOICE (documented for the second-account case). The OS permission
 /// belongs to the app on this device, not to an account, so the explainer's memory does
 /// too: once anybody pressed Continue on this phone, the next account to sign in is never
-/// shown it; a "Not now" holds for this device for a day, whoever signs in during it.
+/// shown it; there is no "Not now": the one button is Continue.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,14 +25,10 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 import 'push_registration_test.dart' as h;
 
 void main() {
-  // A fixed instant, and offsets from it: never "today + N" (AGENTS.md).
-  final t0 = DateTime.utc(2026, 3, 10, 12);
-
   late h.FakeTokens tokens;
   late h.RecordingApi api;
   late h.ScriptedAuth auth;
   late FakePushExplainerStore store;
-  late DateTime now;
 
   ProviderContainer build({AuthState? initial, FakePushExplainerStore? reuse}) {
     tokens = h.FakeTokens();
@@ -49,15 +45,12 @@ void main() {
       pushTokensProvider.overrideWithValue(tokens),
       pushRegistrationApiProvider.overrideWithValue(api),
       pushExplainerStoreProvider.overrideWithValue(store),
-      pushExplainerClockProvider.overrideWithValue(() => now),
     ]);
     addTearDown(container.dispose);
     addTearDown(tokens.close);
     container.read(authControllerProvider);
     return container;
   }
-
-  setUp(() => now = t0);
 
   PushExplainer explainer(ProviderContainer c) => c.read(pushExplainerProvider.notifier);
 
@@ -75,14 +68,14 @@ void main() {
     c.read(pushRegistrarProvider);
     await h.settle();
 
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
     expect(tokens.starts, 1);
     expect(store.hasContinued, isTrue);
     expect(c.read(pushExplainerProvider), PushExplainerPhase.idle);
 
     // A second answer (a double tap) changes nothing.
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
     expect(tokens.starts, 1);
   });
@@ -91,42 +84,12 @@ void main() {
     final c = build();
     c.read(pushRegistrarProvider);
     await h.settle();
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
 
     tokens.emit(h.voipToken);
     await h.settle();
     expect(api.registered, [h.voipToken]);
-  });
-
-  test('Not now: start is not called this session, and the answer is persisted', () async {
-    final c = build();
-    c.read(pushRegistrarProvider);
-    await h.settle();
-
-    await explainer(c).answer(proceed: false);
-    await h.settle();
-
-    expect(tokens.starts, 0);
-    expect(store.hasContinued, isFalse);
-    expect(store.lastDeclined, t0);
-    expect(c.read(pushExplainerProvider), PushExplainerPhase.idle);
-  });
-
-  test('Not now still registers tokens: only the permission prompt is withheld', () async {
-    final c = build();
-    c.read(pushRegistrarProvider);
-    await h.settle();
-    expect(tokens.registers, 1, reason: 'tokens are requested before any answer');
-
-    await explainer(c).answer(proceed: false);
-    await h.settle();
-    tokens.emit(h.voipToken);
-    tokens.emit(h.standardToken);
-    await h.settle();
-
-    expect(api.registered, [h.voipToken, h.standardToken]);
-    expect(tokens.starts, 0);
   });
 
   test('a headless start (no screen, nobody to answer) registers without waiting', () async {
@@ -149,9 +112,9 @@ void main() {
     await h.settle();
     expect(tokens.starts, 0);
 
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
 
     expect(tokens.registers, 1);
@@ -168,50 +131,11 @@ void main() {
     expect(c.read(pushExplainerProvider), PushExplainerPhase.idle);
     expect(tokens.registers, 1);
     expect(tokens.starts, 0);
-    expect(store.lastDeclined, isNull);
     expect(store.hasContinued, isFalse);
 
     tokens.emit(h.standardToken);
     await h.settle();
     expect(api.registered, [h.standardToken]);
-  });
-
-  test('after Not now, the next app start within a day does not ask again', () async {
-    final first = build();
-    first.read(pushRegistrarProvider);
-    await h.settle();
-    await explainer(first).answer(proceed: false);
-    await h.settle();
-    final kept = store;
-
-    now = t0.add(const Duration(hours: 5));
-    final second = build(reuse: kept);
-    second.read(pushRegistrarProvider);
-    await h.settle();
-
-    expect(second.read(pushExplainerProvider), PushExplainerPhase.idle);
-    expect(tokens.starts, 0);
-  });
-
-  test('after Not now, an app start a day later asks again', () async {
-    final first = build();
-    first.read(pushRegistrarProvider);
-    await h.settle();
-    await explainer(first).answer(proceed: false);
-    await h.settle();
-    final kept = store;
-
-    now = t0.add(const Duration(hours: 25));
-    final second = build(reuse: kept);
-    second.read(pushRegistrarProvider);
-    await h.settle();
-
-    expect(second.read(pushExplainerProvider), PushExplainerPhase.waiting);
-    expect(tokens.starts, 0);
-
-    await explainer(second).answer(proceed: true);
-    await h.settle();
-    expect(tokens.starts, 1);
   });
 
   test('a person who already pressed Continue never sees it again', () async {
@@ -228,7 +152,7 @@ void main() {
     final c = build();
     c.read(pushRegistrarProvider);
     await h.settle();
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
     expect(tokens.starts, 1);
 
@@ -257,7 +181,7 @@ void main() {
 
     // One question for the device, still open, now answered by whoever is signed in.
     expect(c.read(pushExplainerProvider), PushExplainerPhase.waiting);
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
     expect(tokens.starts, 1, reason: 'only the live session asks the platform');
   });
@@ -269,7 +193,7 @@ void main() {
 
     auth.endSession();
     await h.settle();
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
 
     expect(tokens.starts, 0);
@@ -289,7 +213,7 @@ void main() {
     c.read(pushRegistrarProvider);
     await h.settle();
 
-    await explainer(c).answer(proceed: true);
+    await explainer(c).answer();
     await h.settle();
     expect(tokens.starts, 1);
   });
@@ -306,5 +230,39 @@ void main() {
     explainer(c).release();
     expect(c.read(pushExplainerProvider), PushExplainerPhase.waiting);
     expect(tokens.starts, 0);
+  });
+
+  test('tokens are registered even though nobody has answered yet', () async {
+    final c = build();
+    c.read(pushRegistrarProvider);
+    await h.settle();
+    expect(tokens.registers, 1);
+
+    tokens.emit(h.voipToken);
+    tokens.emit(h.standardToken);
+    await h.settle();
+    expect(api.registered, [h.voipToken, h.standardToken]);
+  });
+
+  test('the in-app bar may speak only once the question was asked or there was nothing to ask', () async {
+    final c = build();
+    c.read(pushRegistrarProvider);
+    await h.settle();
+    expect(c.read(pushPermissionSettledProvider), isFalse, reason: 'the explanation is still up');
+
+    await explainer(c).answer();
+    await h.settle();
+    expect(c.read(pushPermissionSettledProvider), isTrue);
+
+    final none = build();
+    tokens.promptPossible = false;
+    none.read(pushRegistrarProvider);
+    await h.settle();
+    expect(none.read(pushPermissionSettledProvider), isTrue, reason: 'already answered on the phone');
+
+    final again = build(reuse: FakePushExplainerStore(hasContinued: true));
+    again.read(pushRegistrarProvider);
+    await h.settle();
+    expect(again.read(pushPermissionSettledProvider), isTrue);
   });
 }

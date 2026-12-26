@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/app.dart';
 import 'package:jawwid_chat/core/push/device_push_state.dart';
 import 'package:jawwid_chat/core/push/phone_notification_settings.dart';
+import 'package:jawwid_chat/core/push/push_permission_explainer.dart';
 import 'package:jawwid_chat/core/push/push_registration.dart';
 import 'package:jawwid_chat/core/push/push_tokens.dart';
 import 'package:jawwid_chat/design/theme.dart';
@@ -53,17 +54,24 @@ class _Settings implements PhoneNotificationSettings {
   }
 }
 
+/// The permission question was already put to the person.
+class _Settled extends PushPermissionSettled {
+  @override
+  bool build() => true;
+}
+
 void main() {
   late _Tokens tokens;
   late _Settings settings;
 
-  Future<void> pump(WidgetTester tester, {Locale locale = const Locale('en')}) async {
+  Future<void> pump(WidgetTester tester, {Locale locale = const Locale('en'), bool settled = true}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           pushTokensProvider.overrideWithValue(tokens),
           phoneNotificationSettingsProvider.overrideWithValue(settings),
           pushRegistrarProvider.overrideWithValue(null),
+          if (settled) pushPermissionSettledProvider.overrideWith(_Settled.new),
         ],
         child: MaterialApp(
           locale: locale,
@@ -158,5 +166,28 @@ void main() {
 
     expect(tokens.reads, greaterThan(readsBefore));
     expect(find.byType(TextButton), findsNothing);
+  });
+
+  testWidgets('before the person was ever asked (or while the explanation is up) there is no strip; '
+      'once asked and refused, the strip appears and the app stays usable', (tester) async {
+    tokens.state = const DevicePushState(notificationsEnabled: false);
+    await pump(tester, settled: false);
+    expect(banner(PushIssue.notificationsOff), findsNothing);
+
+    // The answer was given at the system prompt and it was a refusal.
+    ProviderScope.containerOf(tester.element(find.byType(PushHealthBanner)))
+        .read(pushPermissionSettledProvider.notifier)
+        .settle();
+    await tester.pumpAndSettle();
+    expect(banner(PushIssue.notificationsOff), findsOneWidget);
+
+    // A strip, not a wall: the rest of the screen is still there to use.
+    expect(find.byType(Expanded), findsWidgets);
+  });
+
+  testWidgets('the strip says messages AND calls from the teacher will not arrive', (tester) async {
+    tokens.state = const DevicePushState(notificationsEnabled: false);
+    await pump(tester);
+    expect(find.textContaining('messages and calls from your teacher will not arrive'), findsOneWidget);
   });
 }

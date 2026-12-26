@@ -79,8 +79,7 @@ class _PushPermissionExplainerHostState extends ConsumerState<PushPermissionExpl
     if (!explainer.claim()) return;
     _claimed = explainer;
 
-    // Completes with true (Continue) or false (Not now, and System Back, which the
-    // dialog turns into Not now itself). NULL means nobody answered: the page below
+    // Completes with true (Continue, the only way out). NULL means nobody answered: the page below
     // was removed -- a sign-out's redirect removes the signed-in page, and the
     // router's navigator removes this pageless dialog with it, completing it with
     // null. (If the whole navigator goes instead, it may never complete; `dispose`
@@ -101,7 +100,7 @@ class _PushPermissionExplainerHostState extends ConsumerState<PushPermissionExpl
       explainer.release();
       return;
     }
-    await explainer.answer(proceed: proceed);
+    await explainer.answer();
   }
 
   @override
@@ -116,51 +115,29 @@ class _PushPermissionExplainerHostState extends ConsumerState<PushPermissionExpl
   }
 }
 
-/// What Jawwid notifies about, and why calls need it. Continue, then the system
-/// prompt; Not now, and nothing is asked.
+/// Why Jawwid wants notifications. One button, Continue, then the system prompt. Not
+/// dismissable by tapping outside or System Back: the person reaches the prompt.
 class PushPermissionExplainerDialog extends StatelessWidget {
   const PushPermissionExplainerDialog({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    // System Back is an answer: "Not now". Popped here with an explicit false, so a
-    // null result always means "removed unanswered" (see the host).
     return PopScope<bool>(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(false);
-      },
-      child: _dialog(context, l10n),
-    );
-  }
-
-  Widget _dialog(BuildContext context, L10n l10n) {
-    return AlertDialog(
-      key: const ValueKey('push-explainer'),
-      icon: const Icon(Icons.notifications_active_outlined),
-      title: Text(l10n.notificationPermissionTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.notificationPermissionBody),
-          const SizedBox(height: 8),
-          Text(l10n.notificationPermissionCallsNote),
+      child: AlertDialog(
+        key: const ValueKey('push-explainer'),
+        icon: const Icon(Icons.notifications_active_outlined),
+        title: Text(l10n.notificationPermissionTitle),
+        content: Text(l10n.notificationPermissionBody),
+        actions: [
+          FilledButton(
+            key: const ValueKey('push-explainer-continue'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.notificationPermissionContinue),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          key: const ValueKey('push-explainer-not-now'),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.notificationPermissionNotNow),
-        ),
-        FilledButton(
-          key: const ValueKey('push-explainer-continue'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.notificationPermissionContinue),
-        ),
-      ],
     );
   }
 }

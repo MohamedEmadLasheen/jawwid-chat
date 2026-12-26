@@ -196,7 +196,7 @@
   "notificationsTitle": "المستجدات",
   "notificationsEmpty": "لا يوجد جديد",
   "notificationPermissionTitle": "فعّل الإشعارات",
-  "notificationPermissionBody": "يستخدم جَوِّد الإشعارات لتذكيرات الحصص والرسائل والمكالمات.",
+  "notificationPermissionBody": "الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.",
   "notificationPermissionAction": "فتح الإعدادات",
   "profileTitle": "حسابي",
   "settingsTitle": "الإعدادات",
@@ -2225,7 +2225,7 @@
   "reportNoneOwed": "لا توجد حصة تنتظر تقريرًا الآن. بعد أن تبدأ الحصة يمكنك كتابة تقريرها من هنا (ومن جدولك).",
   "groupChildRequestedWaiting": "مطلوبة عند التسجيل. تُثبَّت فور أن يتوفر لها وقت خالٍ لدى المعلم.",
   "notificationSettingsOpenPhone": "افتح إعدادات إشعارات هذا التطبيق في هاتفك",
-  "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.",
+  "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن تصلك رسائل ومكالمات المعلّم. فعّلها من الإعدادات.",
   "pushIssueCallChannelMuted": "رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.",
   "pushIssueCallChannelLowered": "رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.",
   "pushIssueOpenSettings": "فتح الإعدادات",
@@ -2415,10 +2415,6 @@
   "stickerVideoSoundMute": "ستيكر فيديو، اضغط لكتم الصوت",
   "stickerVideoLabel": "ستيكر فيديو",
   "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر",
-  "notificationPermissionCallsNote": "لتظهر الرسائل والمكالمات والتطبيق مغلق.",
-  "@notificationPermissionCallsNote": {"description": "LR-11: second line of the explanation shown before the system notification prompt, under notificationPermissionBody."},
   "notificationPermissionContinue": "متابعة",
-  "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."},
-  "notificationPermissionNotNow": "ليس الآن",
-  "@notificationPermissionNotNow": {"description": "LR-11: the explanation's button that skips the system prompt; asked again at most once a day."}
+  "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."}
 }

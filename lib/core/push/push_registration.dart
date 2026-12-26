@@ -111,7 +111,7 @@ class PushRegistrar {
     required PushTokens tokens,
     required PushRegistrationApi api,
     RedactingLogger logger = const RedactingLogger(),
-    Future<bool> Function()? clearToStart,
+    Future<bool> Function({required bool promptPossible})? clearToStart,
   })  : _tokens = tokens,
         _api = api,
         _log = logger,
@@ -125,7 +125,7 @@ class PushRegistrar {
   /// the OS show its notification prompt. False means "not this session". Token
   /// registration (`PushTokens.register`) never waits for it. Null (a test of the
   /// registration alone) calls `start` straight away.
-  final Future<bool> Function()? _clearToStart;
+  final Future<bool> Function({required bool promptPossible})? _clearToStart;
 
   StreamSubscription<PushToken>? _sub;
   StreamSubscription<NativeRingReport>? _ringSub;
@@ -170,18 +170,15 @@ class PushRegistrar {
 
     final gate = _clearToStart;
     if (gate != null) {
-      if (!promptPossible) {
-        // Nothing for the OS to ask (Android before 13, already granted, iOS already
-        // answered): no explanation, and no `start`, because `register` did the rest.
-        return;
-      }
       bool clear;
       try {
-        clear = await gate();
+        // False when there is no prompt left to show (Android before 13, already granted or refused, iOS already
+        // answered): no explanation, and no `start`, because `register` did the rest.
+        clear = await gate(promptPossible: promptPossible);
       } catch (_) {
         // The explainer itself failed: push is not withheld over it. This is the
         // behaviour before LR-11, and the OS still asks only once.
-        clear = true;
+        clear = promptPossible;
       }
       if (!_started || generation != _generation) return;
       if (!clear) {

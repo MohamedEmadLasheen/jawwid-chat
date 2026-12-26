@@ -1,9 +1,9 @@
 /// LR-11 (explain-first), the screen half: the explanation appears in the signed-in app
-/// before the permission is asked for, Continue leads to exactly one native `start`, Not
-/// now (or System Back) to none, and it waits its turn behind the other first-run
+/// before the permission is asked for, Continue (the ONLY button) leads to exactly one native `start`, tapping
+/// outside or System Back does nothing, and it waits its turn behind the other first-run
 /// dialogs. Tokens are registered (native `register`) whatever happens here.
 ///
-/// The registrar-and-memory half (snooze, already continued, second account) is
+/// The registrar-and-memory half (already continued, second account) is
 /// `test/core/push/push_permission_explainer_test.dart`.
 library;
 
@@ -105,7 +105,6 @@ void main() {
       pushTokensProvider.overrideWithValue(tokens),
       pushRegistrationApiProvider.overrideWithValue(h.RecordingApi()),
       pushExplainerStoreProvider.overrideWithValue(store),
-      pushExplainerClockProvider.overrideWithValue(() => t0),
       appLockControllerProvider.overrideWith(() => lock = _QuietLock()),
       legalGateShownProvider.overrideWith((ref) => ref.watch(_legalUp)),
       // AppShell's unread badge, without a conversation list behind it.
@@ -140,8 +139,10 @@ void main() {
 
     expect(dialog, findsOneWidget);
     expect(find.text('Turn on notifications'), findsOneWidget);
-    expect(find.text('Jawwid uses notifications for class reminders, messages, and calls.'), findsOneWidget);
-    expect(find.text('So messages and calls appear while the app is closed.'), findsOneWidget);
+    expect(find.textContaining('messages and calls from your teacher'), findsOneWidget);
+    expect(find.text('Not now'), findsNothing, reason: 'Continue is the only button');
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
     expect(tokens.registers, 1);
     expect(tokens.starts, 0);
   });
@@ -150,9 +151,9 @@ void main() {
     await pump(tester, locale: const Locale('ar'));
 
     expect(find.text('فعّل الإشعارات'), findsOneWidget);
-    expect(find.text('لتظهر الرسائل والمكالمات والتطبيق مغلق.'), findsOneWidget);
+    expect(find.textContaining('رسائل ومكالمات المعلّم'), findsOneWidget);
     expect(find.text('متابعة'), findsOneWidget);
-    expect(find.text('ليس الآن'), findsOneWidget);
+    expect(find.text('ليس الآن'), findsNothing);
   });
 
   testWidgets('Continue: the dialog closes and start is called exactly once', (tester) async {
@@ -172,31 +173,21 @@ void main() {
     expect(tokens.starts, 1);
   });
 
-  testWidgets('Not now: the dialog closes, start is not called, the answer is kept',
+  testWidgets('System Back and a tap outside do nothing: the person reaches the system prompt',
       (tester) async {
-    await pump(tester);
-
-    await tester.tap(find.byKey(const ValueKey('push-explainer-not-now')));
-    await tester.pumpAndSettle();
-
-    expect(dialog, findsNothing);
-    expect(tokens.starts, 0);
-    expect(tokens.registers, 1, reason: 'tokens are registered whatever the answer');
-    expect(store.hasContinued, isFalse);
-    expect(store.lastDeclined, t0);
-  });
-
-  testWidgets('System Back on the explanation is Not now', (tester) async {
     await pump(tester);
     expect(dialog, findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
 
-    expect(dialog, findsNothing);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
     expect(tokens.starts, 0);
-    expect(store.lastDeclined, t0);
-    expect(container.read(pushExplainerProvider), PushExplainerPhase.idle);
+    expect(store.hasContinued, isFalse);
+    expect(container.read(pushExplainerProvider), PushExplainerPhase.onScreen);
   });
 
   testWidgets('already continued on this device: never shown, start called', (tester) async {
@@ -266,7 +257,6 @@ void main() {
 
     expect(dialog, findsNothing);
     expect(container.read(pushExplainerProvider), PushExplainerPhase.waiting);
-    expect(store.lastDeclined, isNull, reason: 'a sign-out is not an answer');
     expect(store.hasContinued, isFalse);
     expect(tokens.starts, 0);
 

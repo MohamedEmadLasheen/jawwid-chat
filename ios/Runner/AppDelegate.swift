@@ -136,6 +136,21 @@ import UIKit
           let promptPossible = settings.authorizationStatus == .notDetermined
           DispatchQueue.main.async { result(promptPossible) }
         }
+      case "deviceState":
+        // PD-64 / LR-11: only whether the phone lets this app show notifications, and only once iOS has been asked. While it
+        // has never been asked the key is left out, so the in-app bar stays quiet (nothing is "off" yet).
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          var state: [String: Any] = [:]
+          switch settings.authorizationStatus {
+          case .authorized, .provisional, .ephemeral:
+            state["notificationsEnabled"] = true
+          case .denied:
+            state["notificationsEnabled"] = false
+          default:
+            break
+          }
+          DispatchQueue.main.async { result(state) }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
