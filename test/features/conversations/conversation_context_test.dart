@@ -28,6 +28,9 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 /// is covered over a real socket in
 /// `test/core/data/http/conversation_context_over_http_test.dart`.
 class _DtoBackedRepository implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _DtoBackedRepository(this.payload);
 
   /// Raw DTO maps, exactly as the API sends them.

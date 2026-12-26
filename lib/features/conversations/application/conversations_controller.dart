@@ -87,7 +87,7 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
           ? loaded
           : [
               for (final c in loaded)
-                _readBeforeLoaded.contains(c.id) ? c.copyWith(unreadCount: 0) : c,
+                _readBeforeLoaded.contains(c.id) ? c.copyWith(unreadCount: 0, markedUnread: false) : c,
             ];
       _readBeforeLoaded.clear();
 
@@ -142,6 +142,20 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
             .setArchived(conversationId, archived),
       );
 
+  /// PD-91 "Mark as unread" / "Mark as read", applied at once and rolled back if the server refuses.
+  ///
+  /// Marking forgets what was reported read, so opening the chat again reports (and clears) it even when nothing newer
+  /// arrived. "Mark as read" reads the chat to its newest message on the server.
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {
+    _reportedThrough.remove(conversationId);
+    _readBeforeLoaded.remove(conversationId);
+    await _optimistic(
+      conversationId,
+      (c) => unread ? c.copyWith(markedUnread: true) : c.copyWith(markedUnread: false, unreadCount: 0),
+      () => ref.read(conversationRepositoryProvider).setMarkedUnread(conversationId, unread),
+    );
+  }
+
   /// Mark a conversation read up to [throughSequence].
   ///
   /// This lives here rather than on the chat screen's own controller because
@@ -167,10 +181,10 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
     // A conversation this controller has never heard of — opened straight from
     // a notification before the list loaded — has no badge to clear here. The
     // server is still told, because the parent did read the messages.
-    if (current != null && current.unreadCount > 0) {
+    if (current != null && (current.unreadCount > 0 || current.markedUnread)) {
       _conversations = [
         for (final c in _conversations)
-          c.id == conversationId ? c.copyWith(unreadCount: 0) : c,
+          c.id == conversationId ? c.copyWith(unreadCount: 0, markedUnread: false) : c,
       ];
       state = AsyncData(_sectioned());
     }
@@ -278,7 +292,8 @@ final totalUnreadProvider = Provider<int>((ref) {
     0,
     (sum, section) =>
         sum +
-        section.conversations.fold<int>(0, (inner, c) => inner + c.unreadCount),
+        // A chat marked unread with no new messages counts as one (the dot), like WhatsApp; real messages count themselves.
+        section.conversations.fold<int>(0, (inner, c) => inner + (c.unreadCount > 0 ? c.unreadCount : (c.markedUnread ? 1 : 0))),
   );
 });
 

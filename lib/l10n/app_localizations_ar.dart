@@ -110,6 +110,15 @@ class L10nAr extends L10n {
   String get archiveAction => 'أرشفة';
 
   @override
+  String get markUnreadAction => 'تحديد كغير مقروء';
+
+  @override
+  String get markReadAction => 'تحديد كمقروء';
+
+  @override
+  String get markedUnreadLabel => 'محدّدة كغير مقروءة';
+
+  @override
   String get unarchiveAction => 'إلغاء الأرشفة';
 
   @override

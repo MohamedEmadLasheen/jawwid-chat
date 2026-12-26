@@ -37,6 +37,9 @@ Conversation conv(
 
 /// The chat list, as given. Everything else is out of scope for these tests.
 class ListConversations implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   ListConversations(this.items);
 
   final List<Conversation> items;
