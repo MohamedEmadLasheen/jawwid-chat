@@ -203,7 +203,7 @@
   "notificationsTitle": "Updates",
   "notificationsEmpty": "You are all caught up",
   "notificationPermissionTitle": "Turn on notifications",
-  "notificationPermissionBody": "Jawwid uses notifications for class reminders, messages, and calls.",
+  "notificationPermissionBody": "Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.",
   "notificationPermissionAction": "Open settings",
   "profileTitle": "Profile",
   "settingsTitle": "Settings",
@@ -3659,7 +3659,7 @@
   "reportNoneOwed": "No lesson is owed a report right now. Once a lesson has started, its report is written here (and on your Schedule).",
   "groupChildRequestedWaiting": "Requested at registration. They are confirmed as soon as a time is free with the teacher.",
   "notificationSettingsOpenPhone": "Open this app's notification settings on your phone",
-  "pushIssueNotificationsOff": "Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.",
+  "pushIssueNotificationsOff": "Notifications are off for Jawwid, so messages and calls from your teacher will not arrive. Turn them on in Settings.",
   "pushIssueCallChannelMuted": "The Jawwid call ring is switched off in Settings, so calls will not ring.",
   "pushIssueCallChannelLowered": "The Jawwid call ring is turned down in Settings, so calls will arrive quietly.",
   "pushIssueOpenSettings": "Open settings",
@@ -3881,5 +3881,7 @@
   "stickerVideoSoundPlay": "Video sticker, tap to play the sound",
   "stickerVideoSoundMute": "Video sticker, tap to mute the sound",
   "stickerVideoLabel": "Video sticker",
-  "stickerVideoTapToPlay": "Tap to play the sticker"
+  "stickerVideoTapToPlay": "Tap to play the sticker",
+  "notificationPermissionContinue": "Continue",
+  "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."}
 }

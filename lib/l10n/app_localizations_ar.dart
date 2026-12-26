@@ -459,7 +459,7 @@ class L10nAr extends L10n {
 
   @override
   String get notificationPermissionBody =>
-      'يستخدم جَوِّد الإشعارات لتذكيرات الحصص والرسائل والمكالمات.';
+      'الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم في جَوِّد. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.';
 
   @override
   String get notificationPermissionAction => 'فتح الإعدادات';
@@ -5778,7 +5778,7 @@ class L10nAr extends L10n {
 
   @override
   String get pushIssueNotificationsOff =>
-      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.';
+      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن تصلك رسائل ومكالمات المعلّم. فعّلها من الإعدادات.';
 
   @override
   String get pushIssueCallChannelMuted =>
@@ -6377,4 +6377,7 @@ class L10nAr extends L10n {
 
   @override
   String get stickerVideoTapToPlay => 'اضغط لتشغيل الستيكر';
+
+  @override
+  String get notificationPermissionContinue => 'متابعة';
 }

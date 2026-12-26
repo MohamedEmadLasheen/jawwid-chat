@@ -4,8 +4,8 @@
 /// phone tells it: at registration and on every app start (the registrar), and the app reads the same values to warn the
 /// person when their own settings would keep a call from ringing (the banner).
 ///
-/// Android only: iOS has no per-app call channel to mute, and the system call screen is not ours to hide. There the source
-/// answers null and nothing here applies.
+/// iOS reports only the notification permission (no per-app call channel to mute; the system call screen is not ours to hide).
+/// Where a platform has nothing to report the source answers null and nothing here applies.
 library;
 
 /// A setting of the phone that would keep a call from ringing, worth telling the person about.

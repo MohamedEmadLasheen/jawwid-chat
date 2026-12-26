@@ -196,7 +196,7 @@
   "notificationsTitle": "المستجدات",
   "notificationsEmpty": "لا يوجد جديد",
   "notificationPermissionTitle": "فعّل الإشعارات",
-  "notificationPermissionBody": "يستخدم جَوِّد الإشعارات لتذكيرات الحصص والرسائل والمكالمات.",
+  "notificationPermissionBody": "الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم في جَوِّد. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.",
   "notificationPermissionAction": "فتح الإعدادات",
   "profileTitle": "حسابي",
   "settingsTitle": "الإعدادات",
@@ -2225,7 +2225,7 @@
   "reportNoneOwed": "لا توجد حصة تنتظر تقريرًا الآن. بعد أن تبدأ الحصة يمكنك كتابة تقريرها من هنا (ومن جدولك).",
   "groupChildRequestedWaiting": "مطلوبة عند التسجيل. تُثبَّت فور أن يتوفر لها وقت خالٍ لدى المعلم.",
   "notificationSettingsOpenPhone": "افتح إعدادات إشعارات هذا التطبيق في هاتفك",
-  "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.",
+  "pushIssueNotificationsOff": "الإشعارات متوقفة لتطبيق جوّد، لذلك لن تصلك رسائل ومكالمات المعلّم. فعّلها من الإعدادات.",
   "pushIssueCallChannelMuted": "رنين المكالمات في جوّد متوقف من الإعدادات، لذلك لن ترنّ المكالمات.",
   "pushIssueCallChannelLowered": "رنين المكالمات في جوّد منخفض من الإعدادات، لذلك ستصل المكالمات بصمت.",
   "pushIssueOpenSettings": "فتح الإعدادات",
@@ -2414,5 +2414,7 @@
   "stickerVideoSoundPlay": "ستيكر فيديو، اضغط لتشغيل الصوت",
   "stickerVideoSoundMute": "ستيكر فيديو، اضغط لكتم الصوت",
   "stickerVideoLabel": "ستيكر فيديو",
-  "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر"
+  "stickerVideoTapToPlay": "اضغط لتشغيل الستيكر",
+  "notificationPermissionContinue": "متابعة",
+  "@notificationPermissionContinue": {"description": "LR-11: the explanation's button that goes on to the system notification prompt."}
 }
