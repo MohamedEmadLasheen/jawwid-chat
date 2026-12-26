@@ -191,14 +191,10 @@ class _StickerVideoEditorState extends ConsumerState<StickerVideoEditor> {
                             fit: StackFit.expand,
                             children: [
                               if (ready && _player.surface != null)
-                                FittedBox(
-                                  fit: BoxFit.cover,
-                                  child: SizedBox(
-                                    key: const ValueKey('sticker-video-preview'),
-                                    width: 100 * value.aspectRatio,
-                                    height: 100,
-                                    child: _player.surface,
-                                  ),
+                                StickerSurfaceCover(
+                                  surfaceKey: const ValueKey('sticker-video-preview'),
+                                  aspectRatio: value.aspectRatio,
+                                  surface: _player.surface!,
                                 )
                               else
                                 const Center(child: CircularProgressIndicator()),

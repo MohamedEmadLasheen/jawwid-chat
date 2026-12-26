@@ -185,16 +185,10 @@ class _StickerClipViewState extends ConsumerState<StickerClipView> with WidgetsB
       children: [
         widget.poster,
         if (playing)
-          ClipRect(
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                key: const ValueKey('sticker-clip-surface'),
-                width: 100 * (value?.aspectRatio ?? 1),
-                height: 100,
-                child: surface,
-              ),
-            ),
+          StickerSurfaceCover(
+            surfaceKey: const ValueKey('sticker-clip-surface'),
+            aspectRatio: value?.aspectRatio ?? 1,
+            surface: surface,
           ),
         // Reduced motion: still picture with a small "play" mark until it is tapped.
         if (_reduceMotion && !_tapStarted && !failed && widget.tapToPlay)

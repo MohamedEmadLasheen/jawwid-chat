@@ -163,3 +163,47 @@ class VideoPlayerStickerClipPlayer implements StickerClipPlayer {
     _value.dispose();
   }
 }
+
+/// The clip's frames filling a box like `BoxFit.cover`, at real pixel size with no scale transform.
+///
+/// A browser's video element is a platform view. Scaling it (FittedBox) or letting it overflow a
+/// right-to-left page leaves a blank band: the page is `dir="rtl"`, so the browser anchors the
+/// view's slot to the right edge of its parent (parent width minus slot width) before Flutter's own
+/// offset is added. On the web that extra shift is taken back here; elsewhere it is zero.
+class StickerSurfaceCover extends StatelessWidget {
+  const StickerSurfaceCover({super.key, required this.surface, required this.aspectRatio, this.surfaceKey});
+
+  final Widget surface;
+  final double aspectRatio;
+  final Key? surfaceKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final pageWidth = MediaQuery.sizeOf(context).width;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final side = box.biggest.shortestSide;
+        final ratio = aspectRatio <= 0 ? 1.0 : aspectRatio;
+        final w = ratio >= 1 ? side * ratio : side;
+        final h = ratio >= 1 ? side : side / ratio;
+        return ClipRect(
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(
+                left: (box.maxWidth - w) / 2,
+                top: (box.maxHeight - h) / 2,
+                width: w,
+                height: h,
+                child: Transform.translate(
+                  offset: Offset(kIsWeb ? w - pageWidth : 0, 0),
+                  child: SizedBox(key: surfaceKey, width: w, height: h, child: surface),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
