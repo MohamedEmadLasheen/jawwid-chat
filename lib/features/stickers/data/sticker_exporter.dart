@@ -10,16 +10,22 @@ import 'package:uuid/uuid.dart';
 import '../../../core/data/repositories.dart';
 import '../../../shared/models/message.dart';
 import '../domain/sticker_export_policy.dart';
+import '../domain/webp_bytes.dart';
 import 'sticker_art.dart';
 import 'sticker_images.dart';
+import 'webp_wasm_stub.dart' if (dart.library.js_interop) 'webp_wasm_web.dart';
 
 /// PNG in, WebP out at a quality (1..100); null when it could not be encoded.
 typedef WebpEncoder = Future<Uint8List?> Function(Uint8List png, int quality);
 
 /// The real encoder. `flutter_image_compress` re-encodes from decoded pixels, so nothing from the
 /// original file -- EXIF, GPS location, camera model -- can survive into the sticker.
-Future<Uint8List?> encodeWebpWithPlugin(Uint8List png, int quality) {
-  return FlutterImageCompress.compressWithList(
+///
+/// In a browser the plugin asks the canvas for WebP; Chrome and Firefox answer WebP, but Safari and every iPhone
+/// browser (WebKit) answer a PNG. That PNG is never sent as `image/webp` (the server refuses it): when the answer is not
+/// WebP, the bundled libwebp (web/webp/) encodes it instead.
+Future<Uint8List?> encodeWebpWithPlugin(Uint8List png, int quality) async {
+  final bytes = await FlutterImageCompress.compressWithList(
     png,
     minWidth: kStickerEdge,
     minHeight: kStickerEdge,
@@ -27,6 +33,10 @@ Future<Uint8List?> encodeWebpWithPlugin(Uint8List png, int quality) {
     format: CompressFormat.webp,
     keepExif: false,
   );
+  if (looksLikeWebp(bytes)) return bytes;
+  if (!kIsWeb) return null;
+  final fromWasm = await encodeWebpWithWasm(png, quality);
+  return fromWasm != null && looksLikeWebp(fromWasm) ? fromWasm : null;
 }
 
 /// Makes the 512x512 transparent WebP (at most 100 KB, metadata stripped) a sticker is sent as.
