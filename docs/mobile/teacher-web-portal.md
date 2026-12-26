@@ -168,11 +168,9 @@ Screenshots: [`evidence/pd28/`](evidence/pd28/).
   encoder, or the server would need to transcode.
 - **No push** while the tab is closed. Web Push would need a service worker, VAPID keys and
   a server channel.
-- **Emoji show as boxes in the browser.** IBM Plex Sans Arabic (bundled) covers Arabic and
-  Latin. For anything else, Flutter fetches Noto fonts from `fonts.gstatic.com`, which the
-  CSP blocks (seen in testing). The message itself is stored and delivered intact; only the
-  browser cannot draw it. The fix is to self-host Noto Color Emoji (about 10 MB) under
-  `/teacher/`, or allow `https://fonts.gstatic.com` in `connect-src`.
+- **Emoji in the browser** are drawn with the bundled Noto Color Emoji (`/teacher/fonts/NotoColorEmoji.ttf`, the last font
+  fallback of every text style), because Flutter's own fallback fonts come from `fonts.gstatic.com`, which the CSP blocks.
+  The message box has the full emoji picker on the web only; see `docs/engineering/web-emoji-picker.md`.
 - **App icon**: none yet. It waits on the same artwork as the phone icon.
 - **Size**: about 37 MB on disk, mostly CanvasKit builds for other browsers. Only one
   CanvasKit is downloaded per visit.

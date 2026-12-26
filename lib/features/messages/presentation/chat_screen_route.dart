@@ -9,6 +9,7 @@ import '../../../core/errors/error_presenter.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
+import '../../group_staff/presentation/added_staff_seat_bar.dart';
 import '../../trials/presentation/trial_group_join_banner.dart';
 import 'chat_screen.dart';
 
@@ -140,6 +141,10 @@ class ChatScreenRoute extends ConsumerWidget {
           // PD-30: a parent's way out of a locked group -- the Subscriptions tab, at
           // the child. `go`, not `push`: Subscriptions is a tab, not a page over this.
           onOpenSubscriptions: (childId) => context.go(Routes.subscriptionsFor(childId)),
+          // A staff member a supervisor added to this group: members see them, they may leave at any time.
+          addedStaffBar: value.isAddedStaffSeat
+              ? AddedStaffSeatBar(conversationId: conversationId)
+              : null,
           // PD-20: Sales sees every trial group but must join one to take part in it.
           banner: value.isObserved
               ? _ObservedBanner(key: const ValueKey('observed-banner'), text: l10n.conversationObservedBanner)

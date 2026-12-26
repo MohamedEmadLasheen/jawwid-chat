@@ -52,26 +52,32 @@ class FakePresentation implements CallPresentation {
   Future<void> dismiss({
     required String callId,
     required CallDismissReason reason,
-  }) async =>
-      dismissals.add((callId, reason));
+  }) async => dismissals.add((callId, reason));
 
   final ongoing = <String>[];
 
   @override
-  Future<void> callConnected({required String callId, required String title}) async => ongoing.add('start:$callId');
+  Future<void> callConnected({
+    required String callId,
+    required String title,
+  }) async => ongoing.add('start:$callId');
 
   @override
-  Future<void> callFinished({required String callId}) async => ongoing.add('stop:$callId');
+  Future<void> callFinished({required String callId}) async =>
+      ongoing.add('stop:$callId');
 
   /// The platform reporting an action.
-  void emit(NativeCallActionKind kind, {String callId = 'call_1', String? conversationId}) =>
-      _actions.add(
-        NativeCallAction(
-          kind: kind,
-          callId: callId,
-          conversationId: conversationId,
-        ),
-      );
+  void emit(
+    NativeCallActionKind kind, {
+    String callId = 'call_1',
+    String? conversationId,
+  }) => _actions.add(
+    NativeCallAction(
+      kind: kind,
+      callId: callId,
+      conversationId: conversationId,
+    ),
+  );
 
   Future<void> close() => _actions.close();
 }
@@ -163,7 +169,11 @@ void main() {
     test('a call CallKit / the notification reported before the socket was up takes the caller\'s identity when call.incoming lands', () async {
       final container = await ready();
       // Cold wake / notification tap: native reports the call with NO identity (the push carries none).
-      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      native.emit(
+        NativeCallActionKind.incoming,
+        callId: 'call_9',
+        conversationId: 'conv_1',
+      );
       await settle();
       expect(stateOf(container).phase, CallUiPhase.incomingRinging);
       expect(stateOf(container).peerLabel, isNull);
@@ -172,7 +182,13 @@ void main() {
       // The server's event for THE SAME call arrives afterwards: it must fill the identity in, not be dropped.
       socket.emit(
         CallEventNames.incoming,
-        Frames.incoming(callId: 'call_9', conversationId: 'conv_1', initiatorName: 'Maryam', initiatorRole: 'admin', officialAcademy: true),
+        Frames.incoming(
+          callId: 'call_9',
+          conversationId: 'conv_1',
+          initiatorName: 'Maryam',
+          initiatorRole: 'admin',
+          officialAcademy: true,
+        ),
       );
       await settle();
 
@@ -187,9 +203,20 @@ void main() {
 
     test('...and an unflagged caller stays unflagged', () async {
       final container = await ready();
-      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      native.emit(
+        NativeCallActionKind.incoming,
+        callId: 'call_9',
+        conversationId: 'conv_1',
+      );
       await settle();
-      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Noor', initiatorRole: 'admin'));
+      socket.emit(
+        CallEventNames.incoming,
+        Frames.incoming(
+          callId: 'call_9',
+          initiatorName: 'Noor',
+          initiatorRole: 'admin',
+        ),
+      );
       await settle();
       expect(stateOf(container).peerLabel, 'Noor');
       expect(stateOf(container).peerOfficialAcademy, isFalse);
@@ -197,14 +224,28 @@ void main() {
 
     test('...but a LATER event never rewrites a call that is already answered or live', () async {
       final container = await ready();
-      native.emit(NativeCallActionKind.incoming, callId: 'call_9', conversationId: 'conv_1');
+      native.emit(
+        NativeCallActionKind.incoming,
+        callId: 'call_9',
+        conversationId: 'conv_1',
+      );
       await settle();
-      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Maryam', officialAcademy: true));
+      socket.emit(
+        CallEventNames.incoming,
+        Frames.incoming(
+          callId: 'call_9',
+          initiatorName: 'Maryam',
+          officialAcademy: true,
+        ),
+      );
       await settle();
       await controllerOf(container).accept();
       await settle();
       final before = stateOf(container);
-      socket.emit(CallEventNames.incoming, Frames.incoming(callId: 'call_9', initiatorName: 'Someone Else'));
+      socket.emit(
+        CallEventNames.incoming,
+        Frames.incoming(callId: 'call_9', initiatorName: 'Someone Else'),
+      );
       await settle();
       expect(stateOf(container).phase, before.phase);
       expect(stateOf(container).peerLabel, before.peerLabel);
@@ -213,17 +254,19 @@ void main() {
 
   // =======================================================================
   group('N2. a native action is FORWARDED, never acted on locally', () {
-    test('N2a. answer sends the server the same accept the button does',
-        () async {
-      final container = await ringing();
+    test(
+      'N2a. answer sends the server the same accept the button does',
+      () async {
+        final container = await ringing();
 
-      native.emit(NativeCallActionKind.answer);
-      await settle();
+        native.emit(NativeCallActionKind.answer);
+        await settle();
 
-      expect(calls.acceptCalls, ['call_1']);
-      // The fake room connects immediately, so this lands on `live`.
-      expect(stateOf(container).phase, CallUiPhase.live);
-    });
+        expect(calls.acceptCalls, ['call_1']);
+        // The fake room connects immediately, so this lands on `live`.
+        expect(stateOf(container).phase, CallUiPhase.live);
+      },
+    );
 
     test('N2b. decline sends the server decline', () async {
       await ringing();
@@ -248,21 +291,23 @@ void main() {
       expect(stateOf(container).callId, 'call_1');
     });
 
-    test("N2e. CallKit's END while RINGING is a DECLINE, not a hang-up",
-        () async {
-      // CallKit has one end action for both. They are different server
-      // operations: decline writes outcome `declined`, end on a ringing call
-      // writes `missed`. Sending the wrong one records a call the person
-      // deliberately refused as one they never saw -- the exact defect W6
-      // fixed on the server, reintroduced from the lock screen.
-      await ringing();
+    test(
+      "N2e. CallKit's END while RINGING is a DECLINE, not a hang-up",
+      () async {
+        // CallKit has one end action for both. They are different server
+        // operations: decline writes outcome `declined`, end on a ringing call
+        // writes `missed`. Sending the wrong one records a call the person
+        // deliberately refused as one they never saw -- the exact defect W6
+        // fixed on the server, reintroduced from the lock screen.
+        await ringing();
 
-      native.emit(NativeCallActionKind.end);
-      await settle();
+        native.emit(NativeCallActionKind.end);
+        await settle();
 
-      expect(calls.declineCalls, ['call_1']);
-      expect(calls.endCalls, isEmpty);
-    });
+        expect(calls.declineCalls, ['call_1']);
+        expect(calls.endCalls, isEmpty);
+      },
+    );
 
     test("N2f. CallKit's END on a live call IS a hang-up", () async {
       final container = await ringing();
@@ -301,10 +346,7 @@ void main() {
       // The engine started because of a VoIP push; the socket is not up yet.
       final container = await ready();
 
-      native.emit(
-        NativeCallActionKind.incoming,
-        conversationId: 'conv_1',
-      );
+      native.emit(NativeCallActionKind.incoming, conversationId: 'conv_1');
       await settle();
 
       final state = stateOf(container);
@@ -354,41 +396,54 @@ void main() {
   });
 
   // =======================================================================
-  group('N6. S-06: an answered call keeps its ongoing-call service until it ends', () {
-    test('N6a. answering starts it once; the call ending stops it once', () async {
-      await ringing();
-      expect(native.ongoing, isEmpty, reason: 'a ringing call holds no microphone');
+  group(
+    'N6. S-06: an answered call keeps its ongoing-call service until it ends',
+    () {
+      test(
+        'N6a. answering starts it once; the call ending stops it once',
+        () async {
+          await ringing();
+          expect(
+            native.ongoing,
+            isEmpty,
+            reason: 'a ringing call holds no microphone',
+          );
 
-      native.emit(NativeCallActionKind.answer);
-      await settle();
-      expect(native.ongoing, ['start:call_1']);
+          native.emit(NativeCallActionKind.answer);
+          await settle();
+          expect(native.ongoing, ['start:call_1']);
 
-      socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
-      await settle();
-      socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
-      await settle();
-      expect(native.ongoing, ['start:call_1', 'stop:call_1']);
-    });
+          socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
+          await settle();
+          socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
+          await settle();
+          expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+        },
+      );
 
-    test('N6b. a declined call never starts it, so there is nothing to stop', () async {
-      await ringing();
-      native.emit(NativeCallActionKind.decline);
-      await settle();
-      expect(native.ongoing, isEmpty);
-    });
+      test(
+        'N6b. a declined call never starts it, so there is nothing to stop',
+        () async {
+          await ringing();
+          native.emit(NativeCallActionKind.decline);
+          await settle();
+          expect(native.ongoing, isEmpty);
+        },
+      );
 
-    test('N6c. hanging up from the ongoing-call notification ends the call and stops it', () async {
-      await ringing();
-      native.emit(NativeCallActionKind.answer);
-      await settle();
-      socket.emit(CallEventNames.accepted, Frames.participant());
-      await settle();
-      native.emit(NativeCallActionKind.end);
-      await settle();
-      expect(calls.endCalls, ['call_1']);
-      expect(native.ongoing, ['start:call_1', 'stop:call_1']);
-    });
-  });
+      test('N6c. hanging up from the ongoing-call notification ends the call and stops it', () async {
+        await ringing();
+        native.emit(NativeCallActionKind.answer);
+        await settle();
+        socket.emit(CallEventNames.accepted, Frames.participant());
+        await settle();
+        native.emit(NativeCallActionKind.end);
+        await settle();
+        expect(calls.endCalls, ['call_1']);
+        expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+      });
+    },
+  );
 
   // =======================================================================
   // LR-74: Android 14+ refuses a MICROPHONE foreground service without
@@ -405,7 +460,11 @@ void main() {
       await settle();
       expect(mic.calls, 1, reason: 'the question is open');
       expect(stateOf(container).phase, CallUiPhase.connecting);
-      expect(native.ongoing, isEmpty, reason: 'no microphone service before the grant');
+      expect(
+        native.ongoing,
+        isEmpty,
+        reason: 'no microphone service before the grant',
+      );
 
       prompt.complete(MicrophoneAccess.granted);
       await settle();
@@ -413,16 +472,19 @@ void main() {
       expect(stateOf(container).phase, CallUiPhase.live);
     });
 
-    test('N7b. answering with the microphone refused never starts it', () async {
-      final container = await ringing();
-      mic.access = MicrophoneAccess.denied;
+    test(
+      'N7b. answering with the microphone refused never starts it',
+      () async {
+        final container = await ringing();
+        mic.access = MicrophoneAccess.denied;
 
-      native.emit(NativeCallActionKind.answer);
-      await settle();
+        native.emit(NativeCallActionKind.answer);
+        await settle();
 
-      expect(stateOf(container).failure, CallUiFailure.microphone);
-      expect(native.ongoing, isEmpty);
-    });
+        expect(stateOf(container).failure, CallUiFailure.microphone);
+        expect(native.ongoing, isEmpty);
+      },
+    );
 
     test('N7c. a call that ends while the prompt is open is never started (nothing could stop it)', () async {
       await ringing();
@@ -444,26 +506,34 @@ void main() {
       final prompt = Completer<MicrophoneAccess>();
       mic.pending = prompt;
 
-      final placing = controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
+      final placing = controllerOf(
+        container,
+      ).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: false);
       await settle();
       expect(mic.calls, 1);
-      expect(calls.startCalls, isEmpty, reason: 'nobody rings before the answer');
+      expect(
+        calls.startCalls,
+        isEmpty,
+        reason: 'nobody rings before the answer',
+      );
       expect(native.ongoing, isEmpty);
 
       prompt.complete(MicrophoneAccess.granted);
       await placing;
       expect(stateOf(container).phase, CallUiPhase.outgoingRinging);
-      expect(native.ongoing, ['start:call_1'],
-          reason: 'started in front, so the answer may arrive behind the lock screen');
+      expect(
+        native.ongoing,
+        ['start:call_1'],
+        reason:
+            'started in front, so the answer may arrive behind the lock screen',
+      );
 
       socket.emit(CallEventNames.accepted, Frames.participant());
       await settle();
       expect(stateOf(container).phase, CallUiPhase.live);
-      expect(native.ongoing, ['start:call_1'], reason: 'joining media does not start it again');
+      expect(native.ongoing, [
+        'start:call_1',
+      ], reason: 'joining media does not start it again');
 
       socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
       await settle();
@@ -474,11 +544,9 @@ void main() {
       final container = await ready();
       mic.access = MicrophoneAccess.denied;
 
-      await controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
+      await controllerOf(
+        container,
+      ).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: false);
 
       expect(stateOf(container).phase, CallUiPhase.failed);
       expect(stateOf(container).failure, CallUiFailure.microphone);
@@ -487,28 +555,29 @@ void main() {
       expect(native.ongoing, isEmpty);
     });
 
-    test('N7f. an outgoing call that is declined stops the service it started', () async {
-      final container = await ready();
-      await controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
+    test(
+      'N7f. an outgoing call that is declined stops the service it started',
+      () async {
+        final container = await ready();
+        await controllerOf(container).start(
+          conversationId: 'conv_1',
+          peerLabel: 'Mr. Ahmed',
+          isGroup: false,
+        );
 
-      socket.emit(CallEventNames.declined, Frames.participant());
-      await settle();
+        socket.emit(CallEventNames.declined, Frames.participant());
+        await settle();
 
-      expect(stateOf(container).phase, CallUiPhase.ended);
-      expect(native.ongoing, ['start:call_1', 'stop:call_1']);
-    });
+        expect(stateOf(container).phase, CallUiPhase.ended);
+        expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+      },
+    );
 
     test('N7g. leaving a FAILED call (a hang-up that never reached the server) stops it', () async {
       final container = await ready();
-      await controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
+      await controllerOf(
+        container,
+      ).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: false);
       // Answered and LIVE: the microphone is sending.
       socket.emit(CallEventNames.accepted, Frames.participant());
       await settle();
@@ -518,13 +587,20 @@ void main() {
       await controllerOf(container).hangUp();
       expect(stateOf(container).phase, CallUiPhase.failed);
       expect(native.ongoing, ['start:call_1']);
-      expect(room.disconnects, 0, reason: 'a failed hang-up leaves the media up until the screen is left');
+      expect(
+        room.disconnects,
+        0,
+        reason: 'a failed hang-up leaves the media up until the screen is left',
+      );
 
       controllerOf(container).dismiss();
       await settle();
       expect(native.ongoing, ['start:call_1', 'stop:call_1']);
-      expect(room.disconnects, 1,
-          reason: 'leaving the screen releases the microphone -- no hidden call keeps sending');
+      expect(
+        room.disconnects,
+        1,
+        reason: 'leaving the screen releases the microphone -- no hidden call keeps sending',
+      );
       expect(room.disposes, 1);
       expect(stateOf(container).phase, CallUiPhase.idle);
     });
@@ -558,11 +634,19 @@ void main() {
       // The other side answers while the question is still on screen.
       socket.emit(CallEventNames.accepted, Frames.participant());
       await settle();
-      expect(mic.calls, 1,
-          reason: 'the media join shares the open question -- a second concurrent '
-              'platform request would read "denied" on Android');
+      expect(
+        mic.calls,
+        1,
+        reason:
+            'the media join shares the open question -- a second concurrent '
+            'platform request would read "denied" on Android',
+      );
       expect(stateOf(container).phase, CallUiPhase.connecting);
-      expect(room.connects, isEmpty, reason: 'nothing is joined before the answer');
+      expect(
+        room.connects,
+        isEmpty,
+        reason: 'nothing is joined before the answer',
+      );
 
       prompt.complete(MicrophoneAccess.granted);
       await settle();
@@ -570,7 +654,9 @@ void main() {
       expect(stateOf(container).phase, CallUiPhase.live);
       expect(stateOf(container).failure, isNull);
       expect(calls.tokenCalls, ['call_1']);
-      expect(native.ongoing, ['start:call_1'], reason: 'started once, by whichever saw the grant first');
+      expect(native.ongoing, [
+        'start:call_1',
+      ], reason: 'started once, by whichever saw the grant first');
     });
 
     test('N7i. ...and a refusal of that one prompt fails the call as a microphone problem, asking nothing more', () async {
@@ -591,19 +677,88 @@ void main() {
       expect(native.ongoing, isEmpty);
     });
 
-    test('N7j. a session that goes away mid-call stops the ongoing-call service', () async {
-      final container = await ready();
-      await controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
-      expect(native.ongoing, ['start:call_1']);
+    test(
+      'N7j. a session that goes away mid-call stops the ongoing-call service',
+      () async {
+        final container = await ready();
+        await controllerOf(container).start(
+          conversationId: 'conv_1',
+          peerLabel: 'Mr. Ahmed',
+          isGroup: false,
+        );
+        expect(native.ongoing, ['start:call_1']);
 
-      container.invalidate(callControllerProvider);
+        container.invalidate(callControllerProvider);
+        await settle();
+        expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+      },
+    );
+  });
+
+  // =======================================================================
+  group('N7. the controller torn down mid-call lets go of the native side', () {
+    // Sign-out, or a session/socket rebuild, disposes the controller and drops
+    // the room. Without these, Android keeps the ongoing-call service running
+    // and keeps showing the app over the lock screen.
+    test('N7a. a live call: the ongoing-call service stops and the screen is dismissed', () async {
+      final container = await ringing();
+      native.emit(NativeCallActionKind.answer);
       await settle();
+      expect(native.ongoing, ['start:call_1']);
+      expect(native.dismissals, isEmpty);
+
+      auth.endSession();
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.idle);
+
       expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+      expect(native.dismissals, [('call_1', CallDismissReason.failed)]);
     });
+
+    test(
+      'N7b. a ringing call is dismissed; nothing was started, so nothing stops',
+      () async {
+        final container = await ringing();
+
+        auth.endSession();
+        await settle();
+        expect(stateOf(container).phase, CallUiPhase.idle);
+
+        expect(native.ongoing, isEmpty);
+        expect(native.dismissals, [('call_1', CallDismissReason.failed)]);
+      },
+    );
+
+    test('N7c. no call: nothing is sent', () async {
+      final container = await ready();
+
+      auth.endSession();
+      await settle();
+      expect(stateOf(container).phase, CallUiPhase.idle);
+
+      expect(native.ongoing, isEmpty);
+      expect(native.dismissals, isEmpty);
+    });
+
+    test(
+      'N7d. a call that already ended is not stopped or dismissed again',
+      () async {
+        final container = await ringing();
+        native.emit(NativeCallActionKind.answer);
+        await settle();
+        socket.emit(CallEventNames.ended, Frames.ended(outcome: 'answered'));
+        await settle();
+        expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+        expect(native.dismissals, [('call_1', CallDismissReason.remoteEnded)]);
+
+        auth.endSession();
+        await settle();
+        expect(stateOf(container).phase, CallUiPhase.idle);
+
+        expect(native.ongoing, ['start:call_1', 'stop:call_1']);
+        expect(native.dismissals, [('call_1', CallDismissReason.remoteEnded)]);
+      },
+    );
   });
 
   // =======================================================================
@@ -664,10 +819,9 @@ void main() {
       socket.emit(CallEventNames.accepted, Frames.participant());
       await settle();
 
-      expect(
-        native.dismissals,
-        [('call_1', CallDismissReason.answeredElsewhere)],
-      );
+      expect(native.dismissals, [
+        ('call_1', CallDismissReason.answeredElsewhere),
+      ]);
       expect(stateOf(container).phase, CallUiPhase.ended);
     });
 
@@ -687,11 +841,9 @@ void main() {
 
     test('N5c. the CALLER is not dismissed by the answer either', () async {
       final container = await ready();
-      await controllerOf(container).start(
-        conversationId: 'conv_1',
-        peerLabel: 'Mr. Ahmed',
-        isGroup: false,
-      );
+      await controllerOf(
+        container,
+      ).start(conversationId: 'conv_1', peerLabel: 'Mr. Ahmed', isGroup: false);
       await settle();
 
       socket.emit(CallEventNames.accepted, Frames.participant());
@@ -724,23 +876,24 @@ void main() {
       expect(stateOf(container).phase, CallUiPhase.incomingRinging);
     });
 
-    test('N5f. a terminal event after the answer still dismisses once',
-        () async {
-      await ringing();
-      socket.emit(CallEventNames.accepted, Frames.participant());
-      await settle();
+    test(
+      'N5f. a terminal event after the answer still dismisses once',
+      () async {
+        await ringing();
+        socket.emit(CallEventNames.accepted, Frames.participant());
+        await settle();
 
-      socket.emit(CallEventNames.ended, Frames.ended());
-      await settle();
+        socket.emit(CallEventNames.ended, Frames.ended());
+        await settle();
 
-      expect(native.dismissals, hasLength(1));
-    });
+        expect(native.dismissals, hasLength(1));
+      },
+    );
   });
 
   // =======================================================================
   group('N6. no second lifecycle', () {
-    test('N6a. a native answer that the SERVER refuses moves nothing',
-        () async {
+    test('N6a. a native answer that the SERVER refuses moves nothing', () async {
       // The call already ended: `accept` returns the W6 409 contract.
       final container = await ringing();
       calls.acceptError = const AppError(

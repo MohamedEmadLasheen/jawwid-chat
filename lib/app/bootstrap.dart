@@ -51,6 +51,8 @@ import '../features/calls/data/http_account_call_history.dart';
 import '../features/calls/data/http_scheduled_call_repository.dart';
 import '../features/calls/data/scheduled_call_repository.dart';
 import '../features/conversations/data/people_search_repository.dart';
+import '../features/group_staff/application/group_staff_providers.dart';
+import '../features/group_staff/data/group_staff_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
 import '../features/occasions/data/occasions_repository.dart';
@@ -247,6 +249,7 @@ List<Override> _httpOverrides() {
     groupRepositoryProvider.overrideWithValue(
       HttpGroupRepository(client: client),
     ),
+    groupStaffRepositoryProvider.overrideWithValue(HttpGroupStaffRepository(client: client)),
     staffGroupRepositoryProvider.overrideWithValue(
       HttpStaffGroupRepository(
         client: client,

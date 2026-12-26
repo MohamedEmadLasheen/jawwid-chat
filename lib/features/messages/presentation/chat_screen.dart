@@ -101,6 +101,7 @@ class ChatScreen extends ConsumerStatefulWidget {
     this.conversation,
     this.startVoiceRecording = false,
     this.banner,
+    this.addedStaffBar,
     this.onOpenSubscriptions,
   });
 
@@ -113,6 +114,9 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// A strip above the thread for something about THIS conversation (PD-20: Sales'
   /// "Join this group" on a trial group). Null for nothing.
   final Widget? banner;
+
+  /// The bar over the composer for a staff member a supervisor added to this group (their way out); null for everyone else.
+  final Widget? addedStaffBar;
 
   /// Open at this message (a search hit from the chats list): older history is
   /// loaded until it is on screen, then it is briefly highlighted.
@@ -1594,6 +1598,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               financial: ref.watch(currentRoleProvider) != UserRole.teacher,
               onOpenSubscriptions: widget.onOpenSubscriptions,
             ),
+          ?widget.addedStaffBar,
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
           if (_selecting && _iosSelect)
@@ -1660,11 +1665,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
-            onSendRecording: () {
-              // takeDraft() clears the draft as it hands it over, so a second
-              // press cannot enqueue the same recording twice.
-              final draft = voiceController.takeDraft();
-              if (draft == null) return;
+            onSendRecording: () async {
+              // stopAndTake() ends a locked recording first and then clears the
+              // draft as it hands it over, so a second press cannot enqueue the
+              // same recording twice.
+              final draft = await voiceController.stopAndTake();
+              if (draft == null || !mounted) return;
               controller.sendVoice(draft, replyTo: _replyingTo);
               setState(() => _replyingTo = null);
               if (_isAwayFromBottom) _jumpToNewest();

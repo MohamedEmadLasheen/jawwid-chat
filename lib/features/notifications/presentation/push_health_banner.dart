@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/push/device_push_state.dart';
 import '../../../core/push/phone_notification_settings.dart';
+import '../../../core/push/push_permission_explainer.dart';
 import '../../../core/push/push_registration.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
@@ -45,6 +46,10 @@ class _PushHealthBannerState extends ConsumerState<PushHealthBanner> with Widget
 
   @override
   Widget build(BuildContext context) {
+    // The question was just answered: read the phone again (the prompt's answer is not announced).
+    ref.listen(pushPermissionSettledProvider, (_, settled) {
+      if (settled) ref.invalidate(devicePushStateProvider);
+    });
     final issue = ref.watch(pushIssueProvider);
     if (issue == null) return const SizedBox.shrink();
 
