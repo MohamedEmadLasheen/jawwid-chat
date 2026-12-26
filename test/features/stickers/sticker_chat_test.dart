@@ -14,6 +14,7 @@ import 'package:jawwid_chat/features/messages/presentation/chat_screen.dart';
 import 'package:jawwid_chat/features/messages/presentation/message_actions.dart';
 import 'package:jawwid_chat/features/messages/presentation/message_bubble.dart';
 import 'package:jawwid_chat/features/stickers/data/sticker_repository.dart';
+import 'package:jawwid_chat/features/stickers/presentation/sticker_icon.dart';
 import 'package:jawwid_chat/features/stickers/presentation/sticker_picture.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/conversation.dart';
@@ -218,6 +219,14 @@ void main() {
       final button = tester.getCenter(find.byKey(const ValueKey('composer-sticker')));
       final field = tester.getCenter(find.byKey(const ValueKey('composer-input')));
       expect((button.dy - field.dy).abs(), lessThan(40));
+    });
+
+    testWidgets('the button is the sticker mark (square with a folded corner), not the emoji smiley', (tester) async {
+      await tester.pumpWidget(chat());
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(const ValueKey('composer-sticker')), matching: find.byType(StickerIcon)), findsOneWidget);
+      expect(find.byIcon(Icons.emoji_emotions_outlined), findsNothing);
+      expect(find.byIcon(Icons.emoji_emotions), findsNothing);
     });
 
     testWidgets('the button is HIDDEN when the flag is off for this account', (tester) async {
