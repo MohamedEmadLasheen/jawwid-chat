@@ -82,7 +82,7 @@ class VoiceRecorderBar extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 60,
+                  width: state.locked ? 40 : 60,
                   child: LevelBars(levels: state.levels, color: tokens.colorStatusDangerFg),
                 ),
                 const SizedBox(width: Spacing.spacing3),
@@ -91,6 +91,7 @@ class VoiceRecorderBar extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   child: Text(
                     DurationFormat.clock(state.elapsed),
+                    key: const ValueKey('voice-recording-timer'),
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -101,13 +102,32 @@ class VoiceRecorderBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Spacing.spacing2),
-        IconButton.filled(
-          // Disabled while the capture session is still opening, so a fast
-          // second tap cannot stop a recording that has not started.
-          onPressed: state.isRecording ? onStop : null,
-          icon: const Icon(Icons.stop),
-          tooltip: l10n.voiceStopRecording,
-        ),
+        // Disabled while the capture session is still opening, so a fast second tap
+        // cannot stop a recording that has not started.
+        //
+        // A locked (hands-free) recording also gets a send button, like WhatsApp: stop
+        // and send in one tap. Stop (to listen first) stays beside it.
+        if (state.locked)
+          IconButton(
+            key: const ValueKey('voice-stop'),
+            onPressed: state.isRecording ? onStop : null,
+            icon: const Icon(Icons.stop),
+            tooltip: l10n.voiceStopRecording,
+          )
+        else
+          IconButton.filled(
+            key: const ValueKey('voice-stop'),
+            onPressed: state.isRecording ? onStop : null,
+            icon: const Icon(Icons.stop),
+            tooltip: l10n.voiceStopRecording,
+          ),
+        if (state.locked)
+          IconButton.filled(
+            key: const ValueKey('voice-locked-send'),
+            onPressed: state.isRecording ? onSend : null,
+            icon: const Icon(Icons.send),
+            tooltip: l10n.voiceSendRecording,
+          ),
       ],
     );
   }
