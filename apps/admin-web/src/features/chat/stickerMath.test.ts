@@ -8,6 +8,7 @@ import {
   groupVersions,
   outlineFor,
   splitClusters,
+  textDirection,
   wrapLines,
   type Measure,
 } from './stickerMath'
@@ -92,7 +93,7 @@ describe('encodeWithinLimit (the 100 KB ladder)', () => {
       tried.push([a.scale, a.quality])
       return webp(tried.length < 4 ? STICKER_MAX_BYTES + 1 : STICKER_MAX_BYTES)
     })
-    expect(out?.blob.size).toBe(STICKER_MAX_BYTES)
+    expect(out.ok && out.blob.size).toBe(STICKER_MAX_BYTES)
     expect(tried).toHaveLength(4)
     expect(tried[0]).toEqual([1, 0.92])
   })
@@ -101,12 +102,13 @@ describe('encodeWithinLimit (the 100 KB ladder)', () => {
     await encodeWithinLimit(async () => (n++, webp(10)))
     expect(n).toBe(1)
   })
-  it('gives up (null) when nothing on the ladder fits', async () => {
-    expect(await encodeWithinLimit(async () => webp(STICKER_MAX_BYTES + 1))).toBeNull()
+  it('says "too-big" only when real WebP came back every time and nothing fitted', async () => {
+    expect(await encodeWithinLimit(async () => webp(STICKER_MAX_BYTES + 1))).toEqual({ ok: false, reason: 'too-big' })
   })
-  it('gives up when the browser cannot encode WebP (null, or a PNG answer)', async () => {
-    expect(await encodeWithinLimit(async () => null)).toBeNull()
-    expect(await encodeWithinLimit(async () => ({ size: 1, type: 'image/png' }) as Blob)).toBeNull()
+  it('says "unavailable", never "too-big", when the browser cannot encode WebP (null, or a PNG answer)', async () => {
+    expect(await encodeWithinLimit(async () => null)).toEqual({ ok: false, reason: 'unavailable' })
+    // A PNG is small: it must not be mistaken for a fit, and must not be called too big either.
+    expect(await encodeWithinLimit(async () => ({ size: 1, type: 'image/png' }) as Blob)).toEqual({ ok: false, reason: 'unavailable' })
   })
   it('the ladder shrinks monotonically in scale and quality within a scale', () => {
     const a = exportAttempts()
@@ -131,5 +133,15 @@ describe('groupVersions', () => {
       { id: 'd', group: null },
     ]
     expect(groupVersions(items).map((g) => g.map((x) => x.id))).toEqual([['a', 'c'], ['b'], ['d']])
+  })
+})
+
+describe('textDirection', () => {
+  it('Arabic reads right-to-left, English left-to-right, by the first letter', () => {
+    expect(textDirection('جَوِّد')).toBe('rtl')
+    expect(textDirection('!جود')).toBe('rtl')
+    expect(textDirection('Well done!')).toBe('ltr')
+    expect(textDirection('123 مرحبا')).toBe('rtl')
+    expect(textDirection('')).toBe('ltr')
   })
 })

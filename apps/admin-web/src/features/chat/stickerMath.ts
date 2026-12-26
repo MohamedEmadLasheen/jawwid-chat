@@ -55,6 +55,12 @@ export function wrapLines(text: string, maxWidth: number, fontPx: number, measur
   return lines
 }
 
+/** Which way the words read: right-to-left when the first letter is Arabic or Hebrew, otherwise left-to-right. */
+export function textDirection(text: string): 'rtl' | 'ltr' {
+  const first = /[\p{L}]/u.exec(text)?.[0]
+  return first !== undefined && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(first) ? 'rtl' : 'ltr'
+}
+
 /** Letters with their diacritics attached, so a break never separates a mark from its letter. */
 export function splitClusters(word: string): string[] {
   const out: string[] = []
@@ -129,21 +135,25 @@ export function exportAttempts(): ExportAttempt[] {
   return out
 }
 
+/** Why nothing was produced: the browser could not encode WebP at all, or every try on the ladder was over the limit. */
+export type EncodeFailure = 'unavailable' | 'too-big'
+
 /**
  * Walk the ladder until an encoding fits `limit` bytes. `encode` returns the bytes for one attempt (null when the
- * browser cannot encode WebP). Returns null when nothing fits or WebP is unavailable.
+ * browser cannot encode WebP; it may also throw, which the caller reports on its own). "Too big" is answered only when
+ * a real WebP came back on every try and none fitted; an encoder that cannot run is `unavailable`, never "too big".
  */
 export async function encodeWithinLimit(
   encode: (attempt: ExportAttempt) => Promise<Blob | null>,
   limit = STICKER_MAX_BYTES,
-): Promise<{ blob: Blob; attempt: ExportAttempt } | null> {
+): Promise<{ ok: true; blob: Blob; attempt: ExportAttempt } | { ok: false; reason: EncodeFailure }> {
   for (const attempt of exportAttempts()) {
     const blob = await encode(attempt)
-    if (!blob) return null
-    if (blob.type !== 'image/webp') return null // a browser that silently answers PNG cannot make a sticker
-    if (blob.size <= limit) return { blob, attempt }
+    if (!blob) return { ok: false, reason: 'unavailable' }
+    if (blob.type !== 'image/webp') return { ok: false, reason: 'unavailable' } // a browser that answers PNG cannot make a sticker
+    if (blob.size <= limit) return { ok: true, blob, attempt }
   }
-  return null
+  return { ok: false, reason: 'too-big' }
 }
 
 /** Black or white, whichever reads against `hex`: the outline that keeps words readable on light and dark chats. */

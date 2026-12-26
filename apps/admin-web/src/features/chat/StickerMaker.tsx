@@ -13,6 +13,7 @@ import {
   ensureFont,
   exportSticker,
   loadShapeImage,
+  type ExportResult,
   plainArt,
   type ShapeArt,
   type StickerFont,
@@ -31,11 +32,51 @@ type PlainShape = (typeof PLAIN_SHAPES)[number]
 
 const ACCEPTED = 'image/png,image/webp,image/jpeg,image/gif,image/*'
 
+/** The one message for each way making the sticker can fail: "too big" only when it really is. */
+function failureText(copy: ReturnType<typeof stickerCopyFor>, reason: Extract<ExportResult, { ok: false }>['reason']): string {
+  switch (reason) {
+    case 'too-big':
+      return copy.tooBig
+    case 'encoder-load':
+      return copy.encoderLoad
+    case 'canvas':
+      return copy.cannotDraw
+    default:
+      return copy.cannotMake
+  }
+}
+
+/**
+ * On a phone the keyboard and the browser's bars shrink what can be seen without shrinking the page. This keeps the maker
+ * exactly as tall as the visible area (and at its top), so its buttons are never behind the keyboard or the bottom bar.
+ */
+function useVisibleArea() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    const root = document.documentElement
+    if (!vv) return
+    const apply = () => {
+      root.style.setProperty('--stk-vv-h', `${Math.round(vv.height)}px`)
+      root.style.setProperty('--stk-vv-top', `${Math.round(vv.offsetTop)}px`)
+    }
+    apply()
+    vv.addEventListener('resize', apply)
+    vv.addEventListener('scroll', apply)
+    return () => {
+      vv.removeEventListener('resize', apply)
+      vv.removeEventListener('scroll', apply)
+      root.style.removeProperty('--stk-vv-h')
+      root.style.removeProperty('--stk-vv-top')
+    }
+  }, [])
+}
+
 /** Create your own: "من صورة" or "كلام بس". Everything is optional except the words (words-only) or the photo. */
 export function StickerMaker({ shapes, onClose, onMade }: { shapes: StickerShape[]; onClose: () => void; onMade: (made: MadeSticker) => void }) {
   const { locale } = useI18n()
   const copy = stickerCopyFor(locale)
   const [mode, setMode] = useState<'choose' | 'photo' | 'words'>('choose')
+  useVisibleArea()
   return (
     <Dialog title={copy.makeTitle} variant="sheet" onClose={onClose}>
       <div className="stk-maker" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
@@ -86,6 +127,24 @@ function FontPicker({ value, onChange, label }: { value: string; onChange: (key:
     </div>
   )
 }
+
+/** A small picture of a shape: the server's own artwork, or a plain shape drawn in code at thumbnail size. */
+function ShapeThumb({ choice }: { choice: Choice }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const plain = choice.plain
+  useEffect(() => {
+    const ctx = plain ? canvas.current?.getContext('2d') : null
+    if (!plain || !ctx) return
+    ctx.clearRect(0, 0, THUMB, THUMB)
+    ctx.save()
+    ctx.scale(THUMB / STICKER_SIZE, THUMB / STICKER_SIZE)
+    plain.draw(ctx)
+    ctx.restore()
+  }, [plain])
+  if (plain) return <canvas ref={canvas} className="stk-shape__pic" width={THUMB} height={THUMB} aria-hidden="true" />
+  return <img className="stk-shape__pic" src={choice.server!.url} alt="" width={THUMB} height={THUMB} loading="lazy" decoding="async" />
+}
+const THUMB = 96
 
 function Preview({ canvas }: { canvas: React.RefObject<HTMLCanvasElement> }) {
   return <canvas ref={canvas} className="stk-preview" width={STICKER_SIZE} height={STICKER_SIZE} aria-hidden="true" />
@@ -141,17 +200,17 @@ function WordsMaker({ shapes, onBack, onMade }: { shapes: StickerShape[]; onBack
     try {
       await ensureFont(font, text)
       const make = (a: ShapeArt) => exportSticker((ctx, scale) => drawWordsSticker(ctx, { text, art: a, font, scale }))
-      let file: File | null
+      let made: ExportResult
       try {
-        file = await make(art)
+        made = await make(art)
       } catch {
         // A server shape the browser would not let us export (cross-origin picture): the plain shape still works.
-        file = await make(plainArt())
+        made = await make(plainArt())
       }
-      if (!file) setError(copy.tooBig)
-      else onMade({ file, body: text.trim() })
+      if (made.ok) onMade({ file: made.file, body: text.trim() })
+      else setError(failureText(copy, made.reason))
     } catch {
-      setError(copy.cannotMake)
+      setError(copy.cannotDraw)
     } finally {
       setBusy(false)
     }
@@ -160,6 +219,7 @@ function WordsMaker({ shapes, onBack, onMade }: { shapes: StickerShape[]; onBack
   const tooLong = text.trim().length > STICKER_MAX_CHARACTERS
   return (
     <>
+      <div className="stk-scroll">
       <label className="stk-field">
         <span className="stk-field__label">{copy.typeWords}</span>
         <textarea
@@ -175,10 +235,11 @@ function WordsMaker({ shapes, onBack, onMade }: { shapes: StickerShape[]; onBack
       <Preview canvas={canvas} />
       <div className="stk-field">
         <span className="stk-field__label" id="stk-shape-label">{copy.shape}</span>
-        <div className="stk-chips" role="radiogroup" aria-labelledby="stk-shape-label">
+        <div className="stk-shapes" role="radiogroup" aria-labelledby="stk-shape-label">
           {choices.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={shapeId === c.id} className="stk-chip" onClick={() => setShapeId(c.id)}>
-              {c.nameAr}
+            <button key={c.id} type="button" role="radio" aria-checked={shapeId === c.id} className="stk-shape" onClick={() => setShapeId(c.id)}>
+              <ShapeThumb choice={c} />
+              <span className="stk-shape__name">{c.nameAr}</span>
             </button>
           ))}
         </div>
@@ -186,6 +247,7 @@ function WordsMaker({ shapes, onBack, onMade }: { shapes: StickerShape[]; onBack
       <FontPicker value={fontKey} onChange={setFontKey} label={copy.font} />
       {tooLong && <p role="alert" className="stk-note">{copy.tooLong(STICKER_MAX_CHARACTERS)}</p>}
       {error && <p role="alert" className="stk-note">{error}</p>}
+      </div>
       <div className="stk-actions">
         <button type="button" className="btn btn--ghost" onClick={onBack}>{copy.back}</button>
         <button type="button" className="btn btn--primary stk-send" disabled={busy || tooLong || text.trim() === ''} onClick={() => void send()}>
@@ -287,13 +349,13 @@ function PhotoMaker({ onBack, onMade }: { onBack: () => void; onMade: (m: MadeSt
     setError(null)
     try {
       await ensureFont(font, text)
-      const file = await exportSticker((ctx, scale) =>
+      const made = await exportSticker((ctx, scale) =>
         drawPhotoSticker(ctx, { image: loaded.image, width: loaded.width, height: loaded.height, crop, text, font, scale }),
       )
-      if (!file) setError(copy.tooBig)
-      else onMade({ file, body: text.trim() })
+      if (made.ok) onMade({ file: made.file, body: text.trim() })
+      else setError(failureText(copy, made.reason))
     } catch {
-      setError(copy.cannotMake)
+      setError(copy.cannotDraw)
     } finally {
       setBusy(false)
     }
@@ -302,6 +364,7 @@ function PhotoMaker({ onBack, onMade }: { onBack: () => void; onMade: (m: MadeSt
   const tooLong = text.trim().length > STICKER_MAX_CHARACTERS
   return (
     <>
+      <div className="stk-scroll">
       <input ref={input} type="file" accept={ACCEPTED} hidden data-testid="sticker-photo-input" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
       {!loaded ? (
         <button type="button" className="stk-choice stk-choice--wide" onClick={() => input.current?.click()}>
@@ -339,6 +402,7 @@ function PhotoMaker({ onBack, onMade }: { onBack: () => void; onMade: (m: MadeSt
       )}
       {tooLong && <p role="alert" className="stk-note">{copy.tooLong(STICKER_MAX_CHARACTERS)}</p>}
       {error && <p role="alert" className="stk-note">{error}</p>}
+      </div>
       <div className="stk-actions">
         <button type="button" className="btn btn--ghost" onClick={onBack}>{copy.back}</button>
         <button type="button" className="btn btn--primary stk-send" disabled={!loaded || busy || tooLong} onClick={() => void send()}>

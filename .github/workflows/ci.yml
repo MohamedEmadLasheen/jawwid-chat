@@ -204,6 +204,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      # PD-90: creating a sticker must give a real WebP in Chromium AND WebKit (Safari, every iPhone browser).
+      - name: Sticker export in real browsers
+        run: |
+          npx playwright install --with-deps chromium webkit
+          npm run test:e2e
+
       - name: Build
         run: npm run build
         env:

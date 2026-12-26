@@ -30,8 +30,12 @@ map $uri $jawwid_cache_control {
     default           "";
 }
 
-# PD-28: one policy per app on this origin. Admin Web keeps its policy byte for
-# byte; the teacher portal under /teacher/ (the Flutter web build, see
+# PD-90 stickers: Admin Web's policy gains ONE keyword, script-src 'wasm-unsafe-eval'. Safari and every iPhone browser
+# cannot encode WebP from a canvas, so the sticker maker ships libwebp as WebAssembly (a file served from this origin)
+# and compiling any WebAssembly under a CSP needs that keyword. It allows WebAssembly only: not eval(), not inline
+# script, and script-src stays 'self'. scripts/infra/check-web-headers.sh asserts exactly that.
+#
+# PD-28: one policy per app on this origin. Admin Web keeps its policy (plus the one keyword above); the teacher portal under /teacher/ (the Flutter web build, see
 # docs/mobile/teacher-web-portal.md) gets a copy with exactly three additions:
 #
 #   script-src 'wasm-unsafe-eval'   CanvasKit, Flutter's renderer, is WebAssembly,
@@ -70,7 +74,7 @@ map $uri $jawwid_cache_control {
 map $uri $jawwid_csp {
     ~^/legal(/|$)    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     ~^/teacher(/|$)  "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data: ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
-    default          "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
+    default          "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; frame-src ${API_ORIGIN} ${MATERIALS_FRAME_ORIGINS}; img-src 'self' data: blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; media-src 'self' blob: ${API_ORIGIN} ${STORAGE_ORIGIN}; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ${API_ORIGIN} ${REALTIME_ORIGIN} ${LIVEKIT_ORIGIN} ${STORAGE_ORIGIN}; form-action 'self'";
 }
 
 server {

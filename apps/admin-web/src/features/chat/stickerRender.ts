@@ -1,5 +1,6 @@
-import { STICKER_SIZE, cropSquare, encodeWithinLimit, fitText, outlineFor, type Crop, type ExportAttempt, type Measure } from './stickerMath'
+import { STICKER_SIZE, cropSquare, encodeWithinLimit, fitText, outlineFor, textDirection, type Crop, type ExportAttempt, type Measure } from './stickerMath'
 import type { StickerShape } from './stickerApi'
+import { WebpEncoderError, canvasToWebp } from './stickerWebp'
 
 /**
  * PD-90: drawing a sticker on a canvas and encoding it as a 512 x 512 transparent WebP. Re-encoding from pixels also
@@ -105,7 +106,8 @@ function drawWords(
     ctx.font = `${font.weight} ${px}px "${font.family}"`
     return ctx.measureText(t).width
   }
-  ctx.direction = 'rtl'
+  // English must not be laid out right-to-left (that moves its punctuation to the wrong end).
+  ctx.direction = textDirection(text)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const fitted = fitText(text, box, measure, { maxPx, minPx: 14 })
@@ -164,24 +166,33 @@ export function drawPhotoSticker(
   ctx.restore()
 }
 
-function blobOf(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/webp', quality))
-}
+/** What `exportSticker` answers: the file, or the one reason it could not be made (each has its own message). */
+export type ExportResult =
+  | { ok: true; file: File }
+  | { ok: false; reason: 'too-big' | 'encoder-load' | 'encoder-run' | 'canvas' }
 
 /**
  * Draw with `draw(ctx, attempt.scale)` on a fresh 512 x 512 canvas and step quality / size down until the WebP is within
- * the server's limit. Returns null if the browser cannot encode WebP or nothing fits.
+ * the server's limit. The WebP comes from the browser's own encoder, or from the bundled one where the browser has none
+ * (Safari, every iPhone browser). A browser or encoder that cannot do it is never reported as "too big".
+ * A picture the canvas refuses to export (cross-origin) is thrown to the caller, which can try another shape.
  */
-export async function exportSticker(draw: (ctx: CanvasRenderingContext2D, scale: number) => void): Promise<File | null> {
+export async function exportSticker(draw: (ctx: CanvasRenderingContext2D, scale: number) => void): Promise<ExportResult> {
   const canvas = document.createElement('canvas')
   canvas.width = STICKER_SIZE
   canvas.height = STICKER_SIZE
   const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  const result = await encodeWithinLimit(async (a: ExportAttempt) => {
-    draw(ctx, a.scale)
-    return blobOf(canvas, a.quality)
-  })
-  if (!result) return null
-  return new File([result.blob], 'sticker.webp', { type: 'image/webp' })
+  if (!ctx) return { ok: false, reason: 'canvas' }
+  let result
+  try {
+    result = await encodeWithinLimit(async (a: ExportAttempt) => {
+      draw(ctx, a.scale)
+      return canvasToWebp(canvas, a.quality)
+    })
+  } catch (e) {
+    if (e instanceof WebpEncoderError) return { ok: false, reason: e.kind === 'load' ? 'encoder-load' : 'encoder-run' }
+    throw e
+  }
+  if (!result.ok) return { ok: false, reason: result.reason === 'too-big' ? 'too-big' : 'encoder-run' }
+  return { ok: true, file: new File([result.blob], 'sticker.webp', { type: 'image/webp' }) }
 }
