@@ -218,6 +218,12 @@ export enum CommErrorCode {
   /** A greeting template is malformed: a field empty or too long, an unknown placeholder, or the academy's name misspelt (400). */
   OCCASION_TEMPLATE_INVALID = 'COMM.OCCASION_TEMPLATE_INVALID',
 
+  // --- App update notice ---
+  /** Not the super admin (403). */
+  APP_UPDATE_FORBIDDEN = 'COMM.APP_UPDATE_FORBIDDEN',
+  /** A platform, a version or a type is malformed (400). */
+  APP_UPDATE_INVALID = 'COMM.APP_UPDATE_INVALID',
+
   // --- PD-75 accounts (the academy's internal books) ---
   /** Not the super admin, or a money line / person / department outside the caller's scope (403). */
   FINANCE_FORBIDDEN = 'COMM.FINANCE_FORBIDDEN',
