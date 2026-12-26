@@ -38,6 +38,8 @@ import { useConversationPreferences } from './useChatActions'
 import { VoiceNotePlayer } from './VoiceRecorder'
 import { stickerApi, stickerKeys } from './stickerApi'
 import { stickerCopyFor } from './stickerCopy'
+import { StickerClipPlayer } from './StickerClipPlayer'
+import { stickerSendAttachments, type StickerClip } from './stickerVideo'
 import { ContextMenu, menuPoint } from './StickerContextMenu'
 import './sticker.css'
 import { CallButton, CallHistoryDialog } from './ThreadCalls'
@@ -110,6 +112,8 @@ interface PendingSend {
   speakAs?: 'supervisor'
   /** PD-90: a sticker send (a ready one by id, or a new one whose WebP is in `files`). */
   sticker?: { id: string } | { create: true }
+  /** PD-90 video stickers: the converted clip, sent after the poster WebP. */
+  clip?: StickerClip
   /** Uploaded once; a retry re-sends the message without uploading again. */
   uploaded?: UploadedAttachment[]
   /** Files already uploaded, in order, while the rest still go: a retry resumes after them and orphans nothing. */
@@ -527,7 +531,7 @@ export function ChatThread({
         clientMessageId: p.clientMessageId,
         visibility: p.visibility,
         replyToMessageId: p.replyToMessageId,
-        attachments: uploaded,
+        attachments: stickerSendAttachments(uploaded, p.clip),
         mentions: p.mentions,
         speakAs: p.speakAs,
         sticker: p.sticker,
@@ -577,6 +581,7 @@ export function ChatThread({
       mentions: input.mentions,
       speakAs: input.speakAs,
       sticker: input.sticker,
+      clip: input.clip,
       status: 'sending',
     }
     setReply(null)
@@ -1421,6 +1426,22 @@ function MessageItem({
             />
           ) : isSticker && stickerImage ? (
             <>
+              {m.stickerVideo?.url ? (
+                <span
+                  data-testid="sticker-video-bubble"
+                  onContextMenu={(e) => {
+                    if (m.moderation !== 'published') return
+                    e.preventDefault()
+                    setStickerMenu(menuPoint(e))
+                  }}
+                >
+                  <StickerClipPlayer
+                    video={{ url: m.stickerVideo.url, durationMs: m.stickerVideo.durationMs ?? undefined, hasAudio: m.stickerVideo.hasAudio }}
+                    poster={stickerImage.thumbnailUrl ?? stickerImage.url ?? undefined}
+                    alt={m.body || copy.preview.sticker || ''}
+                  />
+                </span>
+              ) : (
               <img
                 className="stk-image"
                 src={stickerImage.thumbnailUrl ?? stickerImage.url ?? undefined}
@@ -1433,6 +1454,7 @@ function MessageItem({
                   setStickerMenu(menuPoint(e))
                 }}
               />
+              )}
               {m.shield && m.body && <ShieldText body={m.body} spans={m.shield.spans ?? []} />}
               {m.shield && <ShieldPanel message={m} />}
               {stickerMenu && (
