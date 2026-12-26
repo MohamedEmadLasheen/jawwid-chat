@@ -46,6 +46,7 @@ void main() {
       'SUPPORT_URL',
       'SUPPORT_EMAIL',
       'JAWWID_LESSONS_ORIGIN',
+      'IOS_APP_STORE_ID',
       'SENTRY_DSN',
       'SENTRY_ENVIRONMENT',
     });

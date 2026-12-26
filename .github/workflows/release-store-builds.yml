@@ -616,6 +616,7 @@ jobs:
           SUPPORT_URL: ${{ vars.SUPPORT_URL }}
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
           LESSONS_ORIGIN: ${{ vars.LESSONS_ORIGIN }}
+          IOS_APP_STORE_ID: ${{ vars.ASC_APP_APPLE_ID }}
           SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'production' }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: bash scripts/mobile/build-store.sh ios-config
