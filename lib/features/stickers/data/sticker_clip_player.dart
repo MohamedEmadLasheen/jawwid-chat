@@ -190,8 +190,9 @@ class StickerSurfaceCover extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.hardEdge,
             children: [
-              Positioned(
-                left: (box.maxWidth - w) / 2,
+              // Centred, so start and left are the same number in either direction.
+              PositionedDirectional(
+                start: (box.maxWidth - w) / 2,
                 top: (box.maxHeight - h) / 2,
                 width: w,
                 height: h,
