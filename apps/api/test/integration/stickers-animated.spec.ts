@@ -57,10 +57,11 @@ async function library() {
   return section;
 }
 
+// These are about order, pairing and size, not about who may use which sticker (stickers-by-role.spec.ts): the supervisor sees the whole library.
 describe('animated library stickers', () => {
   it('each animated sticker sits right after its still twin in the same section; boy and girl pair; still and animated never share a group', async () => {
     const section = await library();
-    const opened = await stickers.section(s.parentId, section.id);
+    const opened = await stickers.section(s.ownerId, section.id);
     const ids = new Map((await g.prisma.sticker.findMany({ where: { kind: 'library' } })).map((r) => [r.id, r.libraryKey!]));
     const keys = opened.stickers.map((x) => ids.get(x.id));
     expect(keys).toEqual(['1', '1-a', '18', '18-a', '18-f', '18-f-a', '18-b', '18-b-a', '19']);
@@ -80,7 +81,7 @@ describe('animated library stickers', () => {
     const anim = (await g.prisma.sticker.findUnique({ where: { libraryKey: '18-a' } }))!;
     const conv = (await g.conversations.ensureStudentGroup(s.learnerId, s.ownerId)).id;
     const scratch = newScratch();
-    const out = await stickers.prepareSend(s.parentId, anim.id, conv, scratch);
+    const out = await stickers.prepareSend(s.ownerId, anim.id, conv, scratch);
     expect(out.attachments[0]).toMatchObject({ kind: 'image', mimeType: 'image/webp', byteSize: 300 * 1024 });
     const copied = await g.storage.readHead(out.attachments[0]!.objectKey, 16);
     expect(copied).toBeTruthy();
