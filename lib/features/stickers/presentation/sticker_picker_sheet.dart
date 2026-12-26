@@ -113,7 +113,13 @@ class _LoadFailed extends StatelessWidget {
         children: [
           Text(l10n.stickerLoadFailed),
           const SizedBox(height: Spacing.spacing3),
-          OutlinedButton(onPressed: onRetry, child: Text(l10n.stickerRetry)),
+          OutlinedButton(
+            key: const ValueKey('sticker-retry'),
+            onPressed: onRetry,
+            // The app theme gives buttons an unbounded minimum width: keep this one to its text.
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            child: Text(l10n.stickerRetry),
+          ),
         ],
       ),
     );

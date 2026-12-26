@@ -168,6 +168,98 @@ describe('sending and favouriting', () => {
   });
 });
 
+describe('money stickers are for staff only (owner, 2026-12-26)', () => {
+  it('"تم الدفع" (221) and "أرسلت صورة التحويل" (222): a parent never sees, favourites, uses, sends or downloads them; staff do; the rest of the section stays', async () => {
+    const sec = await g.prisma.stickerSection.create({ data: { slug: `s-${randomUUID()}`, nameAr: 'ردود ولي الأمر', sortOrder: 1 } });
+    const rows: Record<string, { id: string }> = {};
+    for (const [i, key] of ['1', '221', '222'].entries()) {
+      const objectKey = `stickers/library/${randomUUID()}`;
+      await g.storage.put(objectKey, 'image/webp', webp());
+      rows[key] = await g.prisma.sticker.create({
+        data: { kind: 'library', libraryKey: key, sectionId: sec.id, sortOrder: i, text: `t-${key}`, version: 'both', objectKey, byteSize: 600, width: 512, height: 512 },
+      });
+    }
+    // A parent who had them as a favourite and as most used from before the rule.
+    for (const k of ['1', '221', '222']) {
+      await g.prisma.stickerFavourite.create({ data: { actorId: s.parentId, stickerId: rows[k]!.id } });
+      await g.prisma.stickerUsage.create({ data: { actorId: s.parentId, stickerId: rows[k]!.id, useCount: 2 } });
+    }
+    const home = await stickers.home(s.parentId);
+    expect(home.sections.map((x) => [x.id, x.count])).toEqual([[sec.id, 1]]);
+    expect(await keysOf(s.parentId, sec.id)).toEqual(['1']);
+    expect(home.favourites.map((x) => x.id)).toEqual([rows['1']!.id]);
+    expect(home.mostUsed.map((x) => x.id)).toEqual([rows['1']!.id]);
+    for (const k of ['221', '222']) {
+      expect((await refusal(sendReady(s.parentId, rows[k]!.id)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.favourite(s.parentId, rows[k]!.id, true)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.authorizeRead(rows[k]!.id, s.parentId, 'o')))?.status).toBe(404);
+      expect((await refusal(stickers.authorizeRead(rows[k]!.id, s.teacherId, 'o')))?.status).toBe(404);
+      await expect(sendReady(s.ownerId, rows[k]!.id)).resolves.toBeDefined();
+    }
+    expect(await keysOf(s.ownerId, sec.id)).toEqual(['1', '221', '222']);
+  });
+});
+
+describe('a payment sticker received from management (owner, 2026-12-26)', () => {
+  const addMoney = async () => {
+    const sec = await g.prisma.stickerSection.create({ data: { slug: `s-${randomUUID()}`, nameAr: 'تذكير الدفع', sortOrder: 1 } });
+    const row = async (key: string, order: number) => {
+      const objectKey = `stickers/library/${randomUUID()}`;
+      await g.storage.put(objectKey, 'image/webp', webp());
+      return g.prisma.sticker.create({
+        data: { kind: 'library', libraryKey: key, sectionId: sec.id, sortOrder: order, text: `t-${key}`, version: 'both', objectKey, byteSize: 600, width: 512, height: 512 },
+      });
+    };
+    return { reminder: await row('149', 1), paid: await row('221', 2), reminderAnimated: await row('149-a', 3) };
+  };
+
+  it('a teacher or parent still SEES it in the chat, but cannot save it, so it never reaches favourites, most used or sending', async () => {
+    const m = await addMoney();
+    for (const sticker of [m.reminder, m.paid, m.reminderAnimated]) {
+      const sent = await sendReady(s.ownerId, sticker.id);
+      for (const viewer of [s.parentId, s.teacherId]) {
+        const seen = (await messages.list({ conversationId: groupId, actorId: viewer })).messages.find((x) => x.id === sent.id)!;
+        expect(seen.sticker).toBe(true);
+        expect(seen.attachments[0]?.url).toBeTruthy();
+        expect((await refusal(stickers.saveReceived(viewer, await messages.stickerSource(sent.id, viewer))))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+        expect((await stickers.home(viewer)).mine).toHaveLength(0);
+      }
+      // Management may keep it.
+      const kept = await stickers.saveReceived(s.ownerId, await messages.stickerSource(sent.id, s.ownerId));
+      expect(kept.kind).toBe('user');
+    }
+  });
+
+  it('a copy saved BEFORE this rule is hidden from a teacher or parent, cannot be favourited or sent or read; management still has theirs', async () => {
+    const m = await addMoney();
+    for (const who of [s.parentId, s.teacherId]) {
+      const copy = await g.prisma.sticker.create({
+        data: { kind: 'user', ownerId: who, rootId: m.reminder.id, text: 'old copy', objectKey: `stickers/user/${who}/${randomUUID()}`, byteSize: 600, width: 512, height: 512 },
+      });
+      await g.prisma.stickerFavourite.create({ data: { actorId: who, stickerId: copy.id } });
+      await g.prisma.stickerUsage.create({ data: { actorId: who, stickerId: copy.id, useCount: 4 } });
+      const home = await stickers.home(who);
+      expect([home.mine.length, home.favourites.length, home.mostUsed.length]).toEqual([0, 0, 0]);
+      expect((await refusal(sendReady(who, copy.id)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.favourite(who, copy.id, true)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.authorizeRead(copy.id, who, 'o')))?.status).toBe(404);
+    }
+    const staffKey = `stickers/user/${s.ownerId}/${randomUUID()}`;
+    await g.storage.put(staffKey, 'image/webp', webp());
+    const mine = await g.prisma.sticker.create({
+      data: { kind: 'user', ownerId: s.ownerId, rootId: m.reminder.id, text: 'staff copy', objectKey: staffKey, byteSize: 600, width: 512, height: 512 },
+    });
+    expect((await stickers.home(s.ownerId)).mine.map((x) => x.id)).toEqual([mine.id]);
+    await expect(sendReady(s.ownerId, mine.id)).resolves.toBeDefined();
+  });
+
+  it('a made sticker of the same words is not a money sticker: it stays open', async () => {
+    await addMoney();
+    await create(s.parentId, 'تم الدفع');
+    expect((await stickers.home(s.parentId)).mine).toHaveLength(1);
+  });
+});
+
 describe('what stays open', () => {
   it('a sticker already sent stays visible to everyone in the chat, whoever sent it', async () => {
     const lib = await seedLibrary();

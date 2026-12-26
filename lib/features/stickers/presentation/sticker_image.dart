@@ -68,6 +68,7 @@ class _StickerImageState extends ConsumerState<StickerImage> {
     }
     return _failed
         ? const Center(child: Icon(Icons.broken_image_outlined, size: 20))
-        : const SizedBox.expand();
+        // Still loading: a small quiet spinner, never an empty square.
+        : const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)));
   }
 }
