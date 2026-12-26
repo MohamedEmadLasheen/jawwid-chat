@@ -7,7 +7,6 @@ import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/core/data/fake_backend.dart';
 import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/design/theme.dart';
-import 'package:jawwid_chat/features/calls/presentation/calls_screen.dart';
 import 'package:jawwid_chat/features/conversations/application/conversations_controller.dart';
 import 'package:jawwid_chat/features/conversations/domain/chat_feed.dart';
 import 'package:jawwid_chat/features/conversations/presentation/chats_screen.dart';
