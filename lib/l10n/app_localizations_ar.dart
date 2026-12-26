@@ -765,6 +765,22 @@ class L10nAr extends L10n {
   String get filterGroups => 'المجموعات';
 
   @override
+  String get filterHeld => 'محجوزة';
+
+  @override
+  String get filterEmptyHeld => 'لا توجد رسائل محجوزة';
+
+  @override
+  String get filterEmptyHeldBody =>
+      'لا توجد محادثة بها رسالة محجوزة تنتظر القرار.';
+
+  @override
+  String get heldRowLabel => 'محجوزة';
+
+  @override
+  String get heldPreview => 'رسالة محجوزة للمراجعة';
+
+  @override
   String get filterFavorites => 'المفضلة';
 
   @override
