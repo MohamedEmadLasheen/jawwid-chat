@@ -385,6 +385,7 @@ String previewText(Conversation conversation, L10n l10n) {
       'cover.ended' => l10n.systemCoverEndedNoName,
       'seat.joined' => l10n.systemSeatJoinedNoName,
       'seat.stepped_in' => l10n.systemSeatSteppedInNoName,
+      'seat.added' => l10n.systemSeatAddedNoName,
       'seat.left' => l10n.systemSeatLeftNoName,
       _ => l10n.systemUpdate,
     };

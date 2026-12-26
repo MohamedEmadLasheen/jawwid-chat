@@ -10800,6 +10800,84 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Tap to play the sticker'**
   String get stickerVideoTapToPlay;
+
+  /// System line: a supervisor brought a staff member (from a department) into this student or family group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added from the {department} team'**
+  String systemSeatAdded(String name, String department);
+
+  /// No description provided for @systemSeatAddedNoDepartment.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added'**
+  String systemSeatAddedNoDepartment(String name);
+
+  /// No description provided for @systemSeatAddedNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'A team member was added'**
+  String get systemSeatAddedNoName;
+
+  /// System line: a staff member who was added to the group left it by themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} left the group'**
+  String systemSeatLeftGroup(String name);
+
+  /// No description provided for @addStaffToGroupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a team member'**
+  String get addStaffToGroupAction;
+
+  /// No description provided for @addStaffToGroupPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a team member'**
+  String get addStaffToGroupPickerTitle;
+
+  /// No description provided for @addStaffToGroupReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for adding'**
+  String get addStaffToGroupReasonLabel;
+
+  /// No description provided for @addStaffToGroupDefaultReason.
+  ///
+  /// In en, this message translates to:
+  /// **'To handle an issue'**
+  String get addStaffToGroupDefaultReason;
+
+  /// No description provided for @addStaffToGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addStaffToGroupConfirm;
+
+  /// No description provided for @addStaffToGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in the group will see this.'**
+  String get addStaffToGroupHint;
+
+  /// No description provided for @addedStaffSeatBar.
+  ///
+  /// In en, this message translates to:
+  /// **'You were added to this group to handle an issue. Members can see you, and you can leave at any time.'**
+  String get addedStaffSeatBar;
+
+  /// No description provided for @leaveAddedGroupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get leaveAddedGroupAction;
+
+  /// No description provided for @leaveAddedGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group? It will disappear from your chats.'**
+  String get leaveAddedGroupConfirm;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
