@@ -272,6 +272,22 @@ describe('Admin chat workspace', () => {
     expect((post.body as { clientMessageId: string }).clientMessageId).toMatch(/[0-9a-f-]{36}/)
   })
 
+  it('complex emoji go out whole and are shown whole: skin tone, family, flag, keycap, hair, rainbow flag', async () => {
+    const complex = '👍🏽 👨‍👩‍👧‍👦 🇪🇬 1️⃣ 🧑🏽‍🦱 🏳️‍🌈 🫪 🧑‍🩰 مرحبا 😀'
+    const incoming = '🫩 🧑🏿‍🤝‍🧑🏻 🏴󠁧󠁢󠁥󠁮󠁧󠁿 ❤️‍🔥'
+    const calls = stubApi({ conversations: [conv('c1')], messages: { c1: [msg('m1', 1, { body: incoming })] } })
+    renderChat('/chat/c1')
+    expect(await screen.findByText(incoming)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: complex } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() => expect(document.querySelector('[data-pending]')).toBeNull())
+    expect(screen.getAllByText(complex)).toHaveLength(1)
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/conversations/c1/messages')!
+    expect((post.body as { body: string }).body).toBe(complex)
+  })
+
   it('a refused send is shown as NOT sent with the server reason, and Retry reuses the same id', async () => {
     const state: Parameters<typeof stubApi>[0] = {
       conversations: [conv('c1')],
