@@ -106,6 +106,15 @@ class L10nEn extends L10n {
   String get archiveAction => 'Archive';
 
   @override
+  String get markUnreadAction => 'Mark as unread';
+
+  @override
+  String get markReadAction => 'Mark as read';
+
+  @override
+  String get markedUnreadLabel => 'Marked as unread';
+
+  @override
   String get unarchiveAction => 'Unarchive';
 
   @override
@@ -451,7 +460,7 @@ class L10nEn extends L10n {
 
   @override
   String get notificationPermissionBody =>
-      'Jawwid uses notifications for class reminders, messages, and calls.';
+      'Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.';
 
   @override
   String get notificationPermissionAction => 'Open settings';
@@ -734,6 +743,22 @@ class L10nEn extends L10n {
 
   @override
   String get filterGroups => 'Groups';
+
+  @override
+  String get filterHeld => 'Held';
+
+  @override
+  String get filterEmptyHeld => 'Nothing held';
+
+  @override
+  String get filterEmptyHeldBody =>
+      'No chat has a held message waiting for a decision.';
+
+  @override
+  String get heldRowLabel => 'Held';
+
+  @override
+  String get heldPreview => 'A message is held for review';
 
   @override
   String get filterFavorites => 'Favourites';
@@ -5679,7 +5704,7 @@ class L10nEn extends L10n {
 
   @override
   String get pushIssueNotificationsOff =>
-      'Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.';
+      'Notifications are off for Jawwid, so messages and calls from your teacher will not arrive. Turn them on in Settings.';
 
   @override
   String get pushIssueCallChannelMuted =>
@@ -6285,4 +6310,111 @@ class L10nEn extends L10n {
 
   @override
   String get stickerVideoTapToPlay => 'Tap to play the sticker';
+
+  @override
+  String get notificationPermissionContinue => 'Continue';
+
+  @override
+  String get composerEmoji => 'Emoji';
+
+  @override
+  String get emojiPickerRegion => 'Emoji picker';
+
+  @override
+  String get emojiSearchHint => 'Search emoji';
+
+  @override
+  String get emojiRecent => 'Recently used';
+
+  @override
+  String get emojiNoMatch => 'No emoji by that name';
+
+  @override
+  String get emojiLoading => 'Loading…';
+
+  @override
+  String get emojiLoadFailed => 'Could not load the emoji. Try again.';
+
+  @override
+  String get emojiRetry => 'Try again';
+
+  @override
+  String get emojiTones => 'Skin tone';
+
+  @override
+  String get emojiDefaultTone => 'Default (yellow)';
+
+  @override
+  String get emojiGroupSmileys => 'Smileys & emotion';
+
+  @override
+  String get emojiGroupPeople => 'People & body';
+
+  @override
+  String get emojiGroupAnimals => 'Animals & nature';
+
+  @override
+  String get emojiGroupFood => 'Food & drink';
+
+  @override
+  String get emojiGroupTravel => 'Travel & places';
+
+  @override
+  String get emojiGroupActivities => 'Activities';
+
+  @override
+  String get emojiGroupObjects => 'Objects';
+
+  @override
+  String get emojiGroupSymbols => 'Symbols';
+
+  @override
+  String get emojiGroupFlags => 'Flags';
+
+  @override
+  String systemSeatAdded(String name, String department) {
+    return '$name was added from the $department team';
+  }
+
+  @override
+  String systemSeatAddedNoDepartment(String name) {
+    return '$name was added';
+  }
+
+  @override
+  String get systemSeatAddedNoName => 'A team member was added';
+
+  @override
+  String systemSeatLeftGroup(String name) {
+    return '$name left the group';
+  }
+
+  @override
+  String get addStaffToGroupAction => 'Add a team member';
+
+  @override
+  String get addStaffToGroupPickerTitle => 'Add a team member';
+
+  @override
+  String get addStaffToGroupReasonLabel => 'Reason for adding';
+
+  @override
+  String get addStaffToGroupDefaultReason => 'To handle an issue';
+
+  @override
+  String get addStaffToGroupConfirm => 'Add';
+
+  @override
+  String get addStaffToGroupHint => 'Everyone in the group will see this.';
+
+  @override
+  String get addedStaffSeatBar =>
+      'You were added to this group to handle an issue. Members can see you, and you can leave at any time.';
+
+  @override
+  String get leaveAddedGroupAction => 'Leave group';
+
+  @override
+  String get leaveAddedGroupConfirm =>
+      'Leave this group? It will disappear from your chats.';
 }

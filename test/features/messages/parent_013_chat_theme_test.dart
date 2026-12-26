@@ -96,6 +96,9 @@ class _PrincipalHolder extends Notifier<String?> {
 
 /// Answers `byId` as the server does: the conversation with the CURRENT reader's own look.
 class _ThemeServer implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   final themes = <String, String?>{};
   final reads = <String?>[];
   String? reader;

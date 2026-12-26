@@ -110,6 +110,15 @@ class L10nAr extends L10n {
   String get archiveAction => 'أرشفة';
 
   @override
+  String get markUnreadAction => 'تحديد كغير مقروء';
+
+  @override
+  String get markReadAction => 'تحديد كمقروء';
+
+  @override
+  String get markedUnreadLabel => 'محدّدة كغير مقروءة';
+
+  @override
   String get unarchiveAction => 'إلغاء الأرشفة';
 
   @override
@@ -459,7 +468,7 @@ class L10nAr extends L10n {
 
   @override
   String get notificationPermissionBody =>
-      'يستخدم جَوِّد الإشعارات لتذكيرات الحصص والرسائل والمكالمات.';
+      'الإشعارات هي الطريقة التي تصلك بها رسائل ومكالمات المعلّم في جَوِّد. اضغط «متابعة» ثم اسمح بها في الشاشة التالية.';
 
   @override
   String get notificationPermissionAction => 'فتح الإعدادات';
@@ -754,6 +763,22 @@ class L10nAr extends L10n {
 
   @override
   String get filterGroups => 'المجموعات';
+
+  @override
+  String get filterHeld => 'محجوزة';
+
+  @override
+  String get filterEmptyHeld => 'لا توجد رسائل محجوزة';
+
+  @override
+  String get filterEmptyHeldBody =>
+      'لا توجد محادثة بها رسالة محجوزة تنتظر القرار.';
+
+  @override
+  String get heldRowLabel => 'محجوزة';
+
+  @override
+  String get heldPreview => 'رسالة محجوزة للمراجعة';
 
   @override
   String get filterFavorites => 'المفضلة';
@@ -5778,7 +5803,7 @@ class L10nAr extends L10n {
 
   @override
   String get pushIssueNotificationsOff =>
-      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن ترنّ المكالمات. فعّلها من الإعدادات.';
+      'الإشعارات متوقفة لتطبيق جوّد، لذلك لن تصلك رسائل ومكالمات المعلّم. فعّلها من الإعدادات.';
 
   @override
   String get pushIssueCallChannelMuted =>
@@ -6377,4 +6402,111 @@ class L10nAr extends L10n {
 
   @override
   String get stickerVideoTapToPlay => 'اضغط لتشغيل الستيكر';
+
+  @override
+  String get notificationPermissionContinue => 'متابعة';
+
+  @override
+  String get composerEmoji => 'إيموجي';
+
+  @override
+  String get emojiPickerRegion => 'اختيار الإيموجي';
+
+  @override
+  String get emojiSearchHint => 'ابحث عن إيموجي';
+
+  @override
+  String get emojiRecent => 'المستخدمة مؤخرًا';
+
+  @override
+  String get emojiNoMatch => 'مفيش إيموجي بالاسم ده';
+
+  @override
+  String get emojiLoading => 'جارٍ التحميل…';
+
+  @override
+  String get emojiLoadFailed => 'مقدرناش نحمّل الإيموجي. جرّب تاني.';
+
+  @override
+  String get emojiRetry => 'جرّب تاني';
+
+  @override
+  String get emojiTones => 'درجة البشرة';
+
+  @override
+  String get emojiDefaultTone => 'الأصفر الافتراضي';
+
+  @override
+  String get emojiGroupSmileys => 'الوجوه والمشاعر';
+
+  @override
+  String get emojiGroupPeople => 'الناس والجسم';
+
+  @override
+  String get emojiGroupAnimals => 'الحيوانات والطبيعة';
+
+  @override
+  String get emojiGroupFood => 'الطعام والشراب';
+
+  @override
+  String get emojiGroupTravel => 'السفر والأماكن';
+
+  @override
+  String get emojiGroupActivities => 'الأنشطة';
+
+  @override
+  String get emojiGroupObjects => 'الأشياء';
+
+  @override
+  String get emojiGroupSymbols => 'الرموز';
+
+  @override
+  String get emojiGroupFlags => 'الأعلام';
+
+  @override
+  String systemSeatAdded(String name, String department) {
+    return 'تم إضافة $name من فريق $department';
+  }
+
+  @override
+  String systemSeatAddedNoDepartment(String name) {
+    return 'تم إضافة $name';
+  }
+
+  @override
+  String get systemSeatAddedNoName => 'تم إضافة أحد أعضاء الفريق';
+
+  @override
+  String systemSeatLeftGroup(String name) {
+    return 'غادر $name المجموعة';
+  }
+
+  @override
+  String get addStaffToGroupAction => 'إضافة عضو من الفريق';
+
+  @override
+  String get addStaffToGroupPickerTitle => 'إضافة عضو من الفريق';
+
+  @override
+  String get addStaffToGroupReasonLabel => 'سبب الإضافة';
+
+  @override
+  String get addStaffToGroupDefaultReason => 'لمعالجة موضوع';
+
+  @override
+  String get addStaffToGroupConfirm => 'إضافة';
+
+  @override
+  String get addStaffToGroupHint => 'سيراها كل أعضاء المجموعة.';
+
+  @override
+  String get addedStaffSeatBar =>
+      'تمت إضافتك إلى هذه المجموعة لمعالجة موضوع. يراك الأعضاء، ويمكنك المغادرة في أي وقت.';
+
+  @override
+  String get leaveAddedGroupAction => 'مغادرة المجموعة';
+
+  @override
+  String get leaveAddedGroupConfirm =>
+      'هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك.';
 }

@@ -89,7 +89,7 @@ export function ConversationList({
 
   const supUnread = useMemo(() => {
     const m = new Map<string, number>()
-    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + (c.unreadCount ?? 0) + ((c.shieldHeld ?? 0) > 0 ? 1 : 0))
+    for (const c of conversations) if (c.supervisor && !c.viewerState?.archived) m.set(c.supervisor.id, (m.get(c.supervisor.id) ?? 0) + unreadWeight(c) + ((c.shieldHeld ?? 0) > 0 ? 1 : 0))
     return m
   }, [conversations])
   // PD-80: a supervisor whose chats hold an undecided held message turns fully red.
@@ -157,7 +157,7 @@ export function ConversationList({
     : v === 'waiting' ? waiting
     : v === 'archived' ? archived
     : v === 'joined' ? joined
-    : v === 'unread' ? active.filter((c) => (c.unreadCount ?? 0) > 0)
+    : v === 'unread' ? active.filter(isUnread)
     : v === 'favorites' ? active.filter((c) => c.viewerState?.favorite)
     : v === 'groups' ? active.filter(isGroup)
     : active
@@ -429,6 +429,11 @@ export function ConversationList({
 
 export { isUnseenSummons } from './queue'
 
+/** Unread for this viewer: real unread messages, or the chat marked unread by hand. */
+const isUnread = (c: ChatConversation) => (c.unreadCount ?? 0) > 0 || !!c.viewerState?.markedUnread
+/** What a chat adds to a tab's unread count: its real messages, or 1 for a bare mark. */
+const unreadWeight = (c: ChatConversation) => ((c.unreadCount ?? 0) > 0 ? (c.unreadCount ?? 0) : c.viewerState?.markedUnread ? 1 : 0)
+
 function ConversationRow({
   c,
   selected,
@@ -454,6 +459,8 @@ function ConversationRow({
   const prefs = useConversationPreferences()
   const name = conversationName(c, selfId, copy)
   const unread = c.unreadCount ?? 0
+  const marked = !!c.viewerState?.markedUnread
+  const isUnreadRow = unread > 0 || marked
   const pinned = !!c.viewerState?.pinned
   const muted = isMuted(c)
   const archived = !!c.viewerState?.archived
@@ -470,7 +477,7 @@ function ConversationRow({
     <li className="cw-row">
       <button
         type="button"
-        className={`${unread > 0 ? 'conv-row cw-row__main cw-row__main--unread' : 'conv-row cw-row__main'}${heldRow ? ' cw-row__main--held' : ''}`}
+        className={`${isUnreadRow ? 'conv-row cw-row__main cw-row__main--unread' : 'conv-row cw-row__main'}${heldRow ? ' cw-row__main--held' : ''}`}
         data-held={heldRow ? 'true' : undefined}
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}
@@ -561,11 +568,13 @@ function ConversationRow({
             {summoned ? (
               <Badge tone="info">{copy.mentionedBadge}</Badge>
             ) : (
-              unread > 0 && (
+              (unread > 0 ? (
                 <span className="cw-unread" aria-label={copy.unread(unread)}>
                   {number(unread)}
                 </span>
-              )
+              ) : (
+                marked && <span className="cw-unread-dot" role="img" aria-label={copy.markedUnreadMark} />
+              ))
             )}
           </span>
         </span>
@@ -574,6 +583,12 @@ function ConversationRow({
         label={`${copy.chatActions}: ${name}`}
         className="cw-row__menu"
         items={[
+          {
+            key: 'unread',
+            label: isUnreadRow ? copy.markRead : copy.markUnread,
+            icon: isUnreadRow ? 'eye' : 'eyeOff',
+            onSelect: () => void prefs.markUnread(c.id, !isUnreadRow).catch(() => undefined),
+          },
           { key: 'pin', label: pinned ? copy.unpin : copy.pin, icon: 'pin', onSelect: () => prefs.pin(c.id, !pinned) },
           { key: 'favorite', label: favorite ? copy.unfavorite : copy.favorite, icon: 'heart', onSelect: () => prefs.favorite(c.id, !favorite) },
           // Staff only server-side; the Admin Web viewer is always staff.

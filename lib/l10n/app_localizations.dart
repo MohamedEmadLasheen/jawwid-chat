@@ -253,6 +253,24 @@ abstract class L10n {
   /// **'Archive'**
   String get archiveAction;
 
+  /// No description provided for @markUnreadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get markUnreadAction;
+
+  /// No description provided for @markReadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get markReadAction;
+
+  /// No description provided for @markedUnreadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as unread'**
+  String get markedUnreadLabel;
+
   /// No description provided for @unarchiveAction.
   ///
   /// In en, this message translates to:
@@ -880,7 +898,7 @@ abstract class L10n {
   /// No description provided for @notificationPermissionBody.
   ///
   /// In en, this message translates to:
-  /// **'Jawwid uses notifications for class reminders, messages, and calls.'**
+  /// **'Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.'**
   String get notificationPermissionBody;
 
   /// No description provided for @notificationPermissionAction.
@@ -1320,6 +1338,36 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Groups'**
   String get filterGroups;
+
+  /// No description provided for @filterHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get filterHeld;
+
+  /// No description provided for @filterEmptyHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing held'**
+  String get filterEmptyHeld;
+
+  /// No description provided for @filterEmptyHeldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat has a held message waiting for a decision.'**
+  String get filterEmptyHeldBody;
+
+  /// No description provided for @heldRowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get heldRowLabel;
+
+  /// No description provided for @heldPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'A message is held for review'**
+  String get heldPreview;
 
   /// No description provided for @filterFavorites.
   ///
@@ -9736,7 +9784,7 @@ abstract class L10n {
   /// No description provided for @pushIssueNotificationsOff.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.'**
+  /// **'Notifications are off for Jawwid, so messages and calls from your teacher will not arrive. Turn them on in Settings.'**
   String get pushIssueNotificationsOff;
 
   /// No description provided for @pushIssueCallChannelMuted.
@@ -10800,6 +10848,204 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Tap to play the sticker'**
   String get stickerVideoTapToPlay;
+
+  /// LR-11: the explanation's button that goes on to the system notification prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get notificationPermissionContinue;
+
+  /// Tooltip of the emoji button beside the message box (web only).
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji'**
+  String get composerEmoji;
+
+  /// Accessibility label of the emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji picker'**
+  String get emojiPickerRegion;
+
+  /// Hint of the emoji panel's search box.
+  ///
+  /// In en, this message translates to:
+  /// **'Search emoji'**
+  String get emojiSearchHint;
+
+  /// Emoji panel section of the emoji used last.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get emojiRecent;
+
+  /// Emoji search found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No emoji by that name'**
+  String get emojiNoMatch;
+
+  /// Emoji panel while its data loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get emojiLoading;
+
+  /// Emoji panel when its data could not be fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the emoji. Try again.'**
+  String get emojiLoadFailed;
+
+  /// Retry button of the emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get emojiRetry;
+
+  /// Label of the skin-tone choices of an emoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin tone'**
+  String get emojiTones;
+
+  /// The un-toned emoji, in the skin-tone choices.
+  ///
+  /// In en, this message translates to:
+  /// **'Default (yellow)'**
+  String get emojiDefaultTone;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Smileys & emotion'**
+  String get emojiGroupSmileys;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'People & body'**
+  String get emojiGroupPeople;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals & nature'**
+  String get emojiGroupAnimals;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & drink'**
+  String get emojiGroupFood;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & places'**
+  String get emojiGroupTravel;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities'**
+  String get emojiGroupActivities;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Objects'**
+  String get emojiGroupObjects;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Symbols'**
+  String get emojiGroupSymbols;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Flags'**
+  String get emojiGroupFlags;
+
+  /// System line: a supervisor brought a staff member (from a department) into this student or family group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added from the {department} team'**
+  String systemSeatAdded(String name, String department);
+
+  /// No description provided for @systemSeatAddedNoDepartment.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added'**
+  String systemSeatAddedNoDepartment(String name);
+
+  /// No description provided for @systemSeatAddedNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'A team member was added'**
+  String get systemSeatAddedNoName;
+
+  /// System line: a staff member who was added to the group left it by themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} left the group'**
+  String systemSeatLeftGroup(String name);
+
+  /// No description provided for @addStaffToGroupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a team member'**
+  String get addStaffToGroupAction;
+
+  /// No description provided for @addStaffToGroupPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a team member'**
+  String get addStaffToGroupPickerTitle;
+
+  /// No description provided for @addStaffToGroupReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for adding'**
+  String get addStaffToGroupReasonLabel;
+
+  /// No description provided for @addStaffToGroupDefaultReason.
+  ///
+  /// In en, this message translates to:
+  /// **'To handle an issue'**
+  String get addStaffToGroupDefaultReason;
+
+  /// No description provided for @addStaffToGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addStaffToGroupConfirm;
+
+  /// No description provided for @addStaffToGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in the group will see this.'**
+  String get addStaffToGroupHint;
+
+  /// No description provided for @addedStaffSeatBar.
+  ///
+  /// In en, this message translates to:
+  /// **'You were added to this group to handle an issue. Members can see you, and you can leave at any time.'**
+  String get addedStaffSeatBar;
+
+  /// No description provided for @leaveAddedGroupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get leaveAddedGroupAction;
+
+  /// No description provided for @leaveAddedGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group? It will disappear from your chats.'**
+  String get leaveAddedGroupConfirm;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

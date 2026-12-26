@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -129,7 +130,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final sections = state.value ?? const <ConversationSection>[];
     // PD-32: Starred lives here now, for every role, behind the Settings row's old gate.
     final starredAvailable = ref.watch(messageMarksRepositoryProvider).isAvailable;
-    final filter = _filter == ChatFilter.starred && !starredAvailable ? ChatFilter.all : _filter;
+    final isStaff = role == UserRole.sales;
+    final heldChats = isStaff ? ChatFeed.count(sections: sections, filter: ChatFilter.held) : 0;
+    final filter = (_filter == ChatFilter.starred && !starredAvailable) || (_filter == ChatFilter.held && !isStaff)
+        ? ChatFilter.all
+        : _filter;
     final unreadChats =
         ChatFeed.count(sections: sections, filter: ChatFilter.unread);
 
@@ -185,6 +190,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   selected: filter,
                   unreadCount: unreadChats,
                   showStarred: starredAvailable,
+                  // PD-80: staff only, while something is held (or while this chip is open).
+                  showHeld: isStaff && (heldChats > 0 || filter == ChatFilter.held),
+                  heldCount: heldChats,
                   onSelected: (filter) => setState(() => _filter = filter),
                 ),
                 const SizedBox(height: Spacing.spacing2),
@@ -344,6 +352,8 @@ class _Feed extends ConsumerWidget {
                     activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
                     onTap: () => onOpen(conversation.id),
                     onLongPress: () => _showActions(context, ref, conversation),
+                    // The web has no long-press: a visible menu button opens the same actions.
+                    onMenu: kIsWeb ? () => _showActions(context, ref, conversation) : null,
                   ),
                 );
               },
@@ -610,6 +620,22 @@ Future<void> _showActions(
             ),
           ),
           const Divider(height: 1),
+          // PD-91: for every chat the person can open, whatever their role.
+          ListTile(
+            key: const ValueKey('chat-action-mark-unread'),
+            leading: Icon(
+              conversation.hasUnread ? Icons.mark_chat_read_outlined : Icons.mark_chat_unread_outlined,
+            ),
+            title: Text(conversation.hasUnread ? l10n.markReadAction : l10n.markUnreadAction),
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              _run(
+                messenger,
+                l10n,
+                () => controller.setMarkedUnread(conversation.id, !conversation.hasUnread),
+              );
+            },
+          ),
           ListTile(
             leading: Icon(
               conversation.isPinned ? Icons.star : Icons.star_outline,
@@ -803,6 +829,11 @@ class _EmptyState extends StatelessWidget {
           icon: Icons.mark_email_read_outlined,
           title: l10n.filterEmptyUnread,
           body: l10n.filterEmptyUnreadBody,
+        ),
+      ChatFilter.held => JawwidEmptyView(
+          icon: Icons.shield_outlined,
+          title: l10n.filterEmptyHeld,
+          body: l10n.filterEmptyHeldBody,
         ),
       ChatFilter.groups => JawwidEmptyView(
           icon: Icons.groups_outlined,

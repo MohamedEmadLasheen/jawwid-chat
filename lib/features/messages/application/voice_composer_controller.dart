@@ -294,6 +294,23 @@ class VoiceComposerController extends Notifier<VoiceComposerState> {
     return takeDraft();
   }
 
+  bool _finishing = false;
+
+  /// The send button of a locked (hands-free) recording: stop and hand the note
+  /// over in one go, no review step. Null when it was too short (the failure is
+  /// set), when there is nothing to send, or when a second press arrives while the
+  /// first is still stopping, so one tap-happy thumb cannot enqueue it twice.
+  Future<PendingVoiceNote?> stopAndTake() async {
+    if (_finishing) return null;
+    _finishing = true;
+    try {
+      if (state.isRecording) await stop();
+      return takeDraft();
+    } finally {
+      _finishing = false;
+    }
+  }
+
   /// Hand the reviewed draft to the caller and return to idle.
   ///
   /// Returns null when there is nothing to send, so a double tap on send cannot

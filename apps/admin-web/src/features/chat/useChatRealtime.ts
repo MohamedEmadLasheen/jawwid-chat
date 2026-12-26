@@ -31,6 +31,8 @@ const LIST_EVENTS = [
   'mention.updated',
   // PD-34/PD-37: this viewer read a chat on ANOTHER device or tab; its badge goes here too.
   'conversation.read',
+  // The viewer marked a chat unread (or took the mark off) on ANOTHER device or tab.
+  'conversation.unread_marked',
 ] as const
 
 /** At most one delivery cursor per conversation in this window. */

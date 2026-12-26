@@ -29,6 +29,7 @@ class ConversationTile extends StatelessWidget {
     required this.now,
     this.onTap,
     this.onLongPress,
+    this.onMenu,
     this.draft,
     this.activity,
   });
@@ -44,6 +45,9 @@ class ConversationTile extends StatelessWidget {
   final String? draft;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// The row's menu from a visible button, for the web where there is no long-press (the same actions as [onLongPress]).
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +75,8 @@ class ConversationTile extends StatelessWidget {
       if (conversation.isTrialGroup) l10n.trialBadge,
       if (conversation.handledByLabel != null)
         l10n.handledBy(conversation.handledByLabel!),
-      if (unread) l10n.unreadCount(conversation.unreadCount),
+      if (conversation.hasHeld) l10n.heldRowLabel,
+      if (conversation.unreadCount > 0) l10n.unreadCount(conversation.unreadCount) else if (conversation.markedUnread) l10n.markedUnreadLabel,
       if (conversation.isMentioned) l10n.mentionedMark,
       if (conversation.isPinned) l10n.favoriteLabel,
       if (conversation.isMuted) l10n.mutedLabel,
@@ -82,9 +87,15 @@ class ConversationTile extends StatelessWidget {
       button: true,
       label: semanticLabel,
       child: ExcludeSemantics(
-        child: InkWell(
+        child: Material(
+          // PD-80: a chat with an undecided held message is red (a tint AND a labelled shield: never colour alone).
+          color: conversation.hasHeld ? tokens.colorStatusDangerBg : Colors.transparent,
+          child: InkWell(
+          key: conversation.hasHeld ? const ValueKey('conversation-held-row') : null,
           onTap: onTap,
           onLongPress: onLongPress,
+          // A right-click opens the same menu on a laptop.
+          onSecondaryTap: onLongPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 76),
             child: Padding(
@@ -132,6 +143,10 @@ class ConversationTile extends StatelessWidget {
                             if (conversation.isTrialGroup) ...[
                               const SizedBox(width: Spacing.spacing2),
                               const TrialBadge(),
+                            ],
+                            if (conversation.hasHeld) ...[
+                              const SizedBox(width: Spacing.spacing2),
+                              _HeldMark(count: conversation.heldCount),
                             ],
                           ],
                         ),
@@ -214,17 +229,66 @@ class ConversationTile extends StatelessWidget {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          if (unread) _UnreadBadge(count: conversation.unreadCount),
+                          if (conversation.unreadCount > 0)
+                            _UnreadBadge(count: conversation.unreadCount)
+                          else if (conversation.markedUnread)
+                            // PD-91: marked unread by hand: a plain dot, no number.
+                            Container(
+                              key: const ValueKey('conversation-marked-unread-dot'),
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsetsDirectional.only(end: 4),
+                              decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
+                            ),
                         ],
                       ),
                     ],
                   ),
+                  if (onMenu != null)
+                    IconButton(
+                      key: const ValueKey('conversation-row-menu'),
+                      icon: const Icon(Icons.more_vert, size: 20),
+                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onMenu,
+                    ),
                 ],
               ),
             ),
           ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// PD-80: the small red label on a chat that has a held message waiting for a decision.
+class _HeldMark extends StatelessWidget {
+  const _HeldMark({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    return Row(
+      key: const ValueKey('conversation-held-mark'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.shield_outlined, size: 14, color: tokens.colorStatusDangerFg),
+        const SizedBox(width: Spacing.spacing1),
+        Text(
+          count > 1 ? '${l10n.heldRowLabel} $count' : l10n.heldRowLabel,
+          maxLines: 1,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: tokens.colorStatusDangerFg,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -385,6 +449,7 @@ String previewText(Conversation conversation, L10n l10n) {
       'cover.ended' => l10n.systemCoverEndedNoName,
       'seat.joined' => l10n.systemSeatJoinedNoName,
       'seat.stepped_in' => l10n.systemSeatSteppedInNoName,
+      'seat.added' => l10n.systemSeatAddedNoName,
       'seat.left' => l10n.systemSeatLeftNoName,
       _ => l10n.systemUpdate,
     };
@@ -398,6 +463,8 @@ String previewText(Conversation conversation, L10n l10n) {
     'video' => l10n.attachmentVideoLabel,
     'file' => l10n.attachmentFileLabel,
     'deleted' => l10n.messageDeleted,
+    // PD-80 (staff only): never what was found.
+    'held' => l10n.heldPreview,
     _ => '',
   };
 }

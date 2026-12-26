@@ -288,8 +288,14 @@ abstract final class WireMappers {
     final last = json['lastMessage'];
     final lastMessage = last is Map ? last : null;
     final lastText = lastMessage?['text'];
+    // PD-80: the newest message is held by the contact shield. Staff only (the server sends the flag to no one else, and
+    // this client reads it for no one else): the row says "held", never what was found.
+    final isStaff = viewerRole == UserRole.sales;
+    final lastHeld = isStaff && lastMessage?['held'] == true;
     final lastKind = lastMessage == null
         ? null
+        : lastHeld
+            ? 'held'
         : lastMessage['deleted'] == true
             ? 'deleted'
             // PD-90: a sticker is a picture the row words "ستيكر" (older servers never send the flag).
@@ -332,10 +338,13 @@ abstract final class WireMappers {
       lastMessagePreview:
           (lastText is String && lastMessage?['deleted'] != true) ? lastText : lastMessagePreview,
       lastMessageKind: lastKind,
+      heldCount: isStaff ? ((json['shieldHeld'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30) : 0,
       // Server-derived, per actor. Absent is treated as zero: the list route
       // always sends it, and a create/sync response that omits it is not
       // describing a badge.
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,
+      // PD-91: the viewer's own "marked unread" (absent from an older server: false).
+      markedUnread: viewerState?['markedUnread'] == true,
       isPinned: viewerState != null ? viewerState['pinned'] == true : isPinned,
       isMuted: viewerState != null
           ? (mutedUntil != null && mutedUntil.isAfter(DateTime.now()))
@@ -369,6 +378,9 @@ abstract final class WireMappers {
       hasOwnPhoto: json['hasOwnPhoto'] == true,
       lessonLink: lessonLink(json['lessonLink']),
       mayDeleteArchived: json['archiveKind'] != null && json['viewerMayDeleteArchived'] == true,
+      viewerSeatReason: viewerState?['seat'] is Map && (viewerState!['seat']! as Map)['reason'] is String
+          ? (viewerState['seat']! as Map)['reason'] as String
+          : null,
     );
   }
 

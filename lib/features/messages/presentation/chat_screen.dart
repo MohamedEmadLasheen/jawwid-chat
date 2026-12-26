@@ -101,6 +101,7 @@ class ChatScreen extends ConsumerStatefulWidget {
     this.conversation,
     this.startVoiceRecording = false,
     this.banner,
+    this.addedStaffBar,
     this.onOpenSubscriptions,
   });
 
@@ -113,6 +114,9 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// A strip above the thread for something about THIS conversation (PD-20: Sales'
   /// "Join this group" on a trial group). Null for nothing.
   final Widget? banner;
+
+  /// The bar over the composer for a staff member a supervisor added to this group (their way out); null for everyone else.
+  final Widget? addedStaffBar;
 
   /// Open at this message (a search hit from the chats list): older history is
   /// loaded until it is on screen, then it is briefly highlighted.
@@ -268,6 +272,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
+  /// PD-91: "Mark as unread" was chosen here. From that moment this screen reports nothing read (it would clear the mark
+  /// it just set) and it closes, back to the list.
+  bool _markingUnread = false;
+
+  Future<void> _markUnreadAndLeave() async {
+    if (_markingUnread) return;
+    setState(() => _markingUnread = true);
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(conversationsControllerProvider.notifier).setMarkedUnread(widget.conversationId, true);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _markingUnread = false);
+      messenger.showSnackBar(SnackBar(content: Text(ErrorPresenter.present(asAppError(error), l10n).title)));
+      return;
+    }
+    if (mounted) unawaited(Navigator.of(context).maybePop());
+  }
+
   /// Report the conversation read up to the newest message on screen.
   ///
   /// Called after the frame rather than during build, because it writes to the
@@ -277,7 +301,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// through history has not read what arrived above them, and clearing the
   /// badge there would hide the very message they came back for.
   void _reportRead(MessagesState state) {
-    if (!_openDecided || _isAwayFromBottom) return;
+    if (!_openDecided || _isAwayFromBottom || _markingUnread) return;
     // PD-37: and only while the app is in front. A chat left open on a phone in
     // a pocket has not "read" what arrives -- it would turn the author's ticks
     // blue. Coming back to the app re-reports (didChangeAppLifecycleState).
@@ -1530,9 +1554,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               icon: const Icon(Icons.group_outlined),
               tooltip: l10n.groupMembersTitle,
             ),
-          if (widget.conversation != null)
-            _ChatMoreMenu(
-              conversation: widget.conversation!,
+          _ChatMoreMenu(
+              conversationId: widget.conversationId,
+              conversation: widget.conversation,
+              onMarkUnread: () => unawaited(_markUnreadAndLeave()),
               onOpenTheme: ref.watch(chatThemeRepositoryProvider).isAvailable ? () => _openTheme() : null,
               // PD-81: this chat's scheduled messages (staff and teachers only).
               onOpenScheduled: _canSendLater
@@ -1573,6 +1598,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               financial: ref.watch(currentRoleProvider) != UserRole.teacher,
               onOpenSubscriptions: widget.onOpenSubscriptions,
             ),
+          ?widget.addedStaffBar,
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
           if (_selecting && _iosSelect)
@@ -1639,11 +1665,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
-            onSendRecording: () {
-              // takeDraft() clears the draft as it hands it over, so a second
-              // press cannot enqueue the same recording twice.
-              final draft = voiceController.takeDraft();
-              if (draft == null) return;
+            onSendRecording: () async {
+              // stopAndTake() ends a locked recording first and then clears the
+              // draft as it hands it over, so a second press cannot enqueue the
+              // same recording twice.
+              final draft = await voiceController.stopAndTake();
+              if (draft == null || !mounted) return;
               controller.sendVoice(draft, replyTo: _replyingTo);
               setState(() => _replyingTo = null);
               if (_isAwayFromBottom) _jumpToNewest();
@@ -2069,9 +2096,15 @@ bool _viewerIsStaff(WidgetRef ref) {
 }
 
 class _ChatMoreMenu extends ConsumerWidget {
-  const _ChatMoreMenu({required this.conversation, this.onOpenTheme, this.onOpenScheduled});
+  const _ChatMoreMenu({required this.conversationId, required this.conversation, required this.onMarkUnread, this.onOpenTheme, this.onOpenScheduled});
 
-  final Conversation conversation;
+  final String conversationId;
+
+  /// Null when the chat was opened without its list row (a notification): the menu then holds only what needs no row.
+  final Conversation? conversation;
+
+  /// PD-91: "Mark as unread" -- for every account that can open the chat. The screen closes after it.
+  final VoidCallback onMarkUnread;
 
   /// PD-81: "Scheduled messages"; null for anyone who cannot schedule (parents) or in a build without the routes.
   final VoidCallback? onOpenScheduled;
@@ -2081,32 +2114,41 @@ class _ChatMoreMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canSchedule = ref.watch(canCallProvider(conversation.id));
+    final conversation = this.conversation;
+    final canSchedule = ref.watch(canCallProvider(conversationId));
     // PD-80: staff may set this chat's own lesson link (the server decides who really may).
-    final canSetLink = _viewerIsStaff(ref) &&
+    final canSetLink = conversation != null &&
+        _viewerIsStaff(ref) &&
         (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
-    final canDeleteArchived = conversation.mayDeleteArchived;
-    if (!canSchedule && onOpenTheme == null && !canSetLink && onOpenScheduled == null && !canDeleteArchived) {
-      return const SizedBox.shrink();
-    }
+    final canDeleteArchived = conversation?.mayDeleteArchived ?? false;
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
       onSelected: (choice) {
         // The flow asks the server again, opens the sheet, and confirms that
         // the card was posted in this chat.
-        if (choice == 'schedule') unawaited(scheduleFlow(context, ref, conversation: conversation));
+        if (choice == 'markUnread') onMarkUnread();
+        if (choice == 'schedule' && conversation != null) unawaited(scheduleFlow(context, ref, conversation: conversation));
         if (choice == 'theme') onOpenTheme?.call();
-        if (choice == 'lessonLink') unawaited(editLessonLink(context, ref, conversation));
+        if (choice == 'lessonLink' && conversation != null) unawaited(editLessonLink(context, ref, conversation));
         if (choice == 'scheduled') onOpenScheduled?.call();
         if (choice == 'deleteArchived') {
           unawaited(() async {
-            final gone = await confirmAndDeleteArchivedChat(context, ref, conversation);
+            final gone = await confirmAndDeleteArchivedChat(context, ref, conversation!);
             if (gone && context.mounted) Navigator.of(context).maybePop();
           }());
         }
       },
       itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          key: const ValueKey('chat-menu-mark-unread'),
+          value: 'markUnread',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.mark_chat_unread_outlined),
+            title: Text(l10n.markUnreadAction),
+          ),
+        ),
         if (onOpenTheme != null)
           PopupMenuItem<String>(
             value: 'theme',

@@ -18,7 +18,7 @@ enum ChatSignalKind {
   /// so a catch-up "after my newest seq" would not see it.
   messageChanged,
 
-  /// `conversation.updated` — activity, state or handler moved.
+  /// `conversation.updated` — activity, state or handler moved; also `shield.changed` (staff only).
   conversationUpdated,
 
   /// `conversation.membership_changed` (members joined or left) and
@@ -79,6 +79,9 @@ abstract final class ChatEventNames {
   static const reactionRemoved = 'reaction.removed';
   static const approvalDecided = 'approval.decided';
   static const conversationUpdated = 'conversation.updated';
+
+  /// PD-80, STAFF ONLY: a held message appeared, was released or was refused. Names the chat, never a message.
+  static const shieldChanged = 'shield.changed';
   static const membershipChanged = 'conversation.membership_changed';
   static const conversationAdded = 'conversation.added';
   static const accessRevoked = 'conversation.access_revoked';
@@ -93,6 +96,9 @@ abstract final class ChatEventNames {
   /// PD-34: this account read the conversation on another device. Sent to the account's
   /// own room only; refetching the conversation clears its unread badge here too.
   static const conversationRead = 'conversation.read';
+
+  /// PD-91: this account marked a chat unread (or took the mark off) on another device; the list is re-read.
+  static const conversationUnreadMarked = 'conversation.unread_marked';
 
   /// PD-46: a lesson changed. A signal like every other: the client re-reads.
   static const lessonChanged = 'lesson.changed';
@@ -125,7 +131,10 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
     ChatEventNames.messageStatus =>
       ChatSignalKind.messageChanged,
     ChatEventNames.conversationUpdated ||
-    ChatEventNames.conversationRead =>
+    // PD-80: the list re-reads, so the red row, the chip count and the preview follow a hold or a decision.
+    ChatEventNames.shieldChanged ||
+    ChatEventNames.conversationRead ||
+    ChatEventNames.conversationUnreadMarked =>
       ChatSignalKind.conversationUpdated,
     ChatEventNames.membershipChanged ||
     ChatEventNames.conversationAdded =>

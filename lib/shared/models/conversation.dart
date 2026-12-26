@@ -189,6 +189,7 @@ class Conversation {
     this.lastMessageKind,
     this.lastMessageAt,
     this.unreadCount = 0,
+    this.markedUnread = false,
     this.isPinned = false,
     this.isMuted = false,
     this.isArchived = false,
@@ -212,6 +213,8 @@ class Conversation {
     this.hasOwnPhoto = false,
     this.lessonLink,
     this.mayDeleteArchived = false,
+    this.heldCount = 0,
+    this.viewerSeatReason,
   });
 
   final String id;
@@ -231,6 +234,10 @@ class Conversation {
   final DateTime? lastMessageAt;
   final DateTime updatedAt;
   final int unreadCount;
+
+  /// PD-91: the viewer marked this chat unread ("Mark as unread") and has not opened it since. Personal. Shown as a plain
+  /// dot and a bold name; real unread messages still show their number.
+  final bool markedUnread;
 
   /// Per-user preferences — never shared between users (§42).
   final bool isPinned;
@@ -316,7 +323,20 @@ class Conversation {
   /// Offered inside the open chat only, never on a list row; the server checks again.
   final bool mayDeleteArchived;
 
-  bool get hasUnread => unreadCount > 0;
+  /// PD-80, STAFF ONLY: held messages in this chat that nobody has decided yet. Zero for everyone else: the server sends
+  /// it to staff alone and the mapper reads it for staff alone.
+  final int heldCount;
+
+  bool get hasHeld => heldCount > 0;
+
+  bool get hasUnread => unreadCount > 0 || markedUnread;
+  /// PD-35: why the viewer holds an open visible seat here (server `viewerState.seat.reason`); null when they hold none.
+  final String? viewerSeatReason;
+
+  /// A supervisor brought the viewer (a staff member with no standing of their own) into this student or family group:
+  /// they may write, and may leave by themselves at any time.
+  bool get isAddedStaffSeat => viewerSeatReason == 'added';
+
 
   /// The name to show: the server's title, except for a supervision conversation, which
   /// the teacher reads under its own localized name ([supervisionLabel]).
@@ -331,6 +351,7 @@ class Conversation {
     bool? isMuted,
     bool? isArchived,
     int? unreadCount,
+    bool? markedUnread,
     String? themeKey,
     String? wallpaperUrl,
     bool? isMentioned,
@@ -347,6 +368,7 @@ class Conversation {
       lastMessageAt: lastMessageAt,
       updatedAt: updatedAt,
       unreadCount: unreadCount ?? this.unreadCount,
+      markedUnread: markedUnread ?? this.markedUnread,
       isPinned: isPinned ?? this.isPinned,
       isMuted: isMuted ?? this.isMuted,
       isArchived: isArchived ?? this.isArchived,
@@ -370,6 +392,8 @@ class Conversation {
       hasOwnPhoto: hasOwnPhoto,
       lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
       mayDeleteArchived: mayDeleteArchived,
+      heldCount: heldCount,
+      viewerSeatReason: viewerSeatReason,
     );
   }
 }
