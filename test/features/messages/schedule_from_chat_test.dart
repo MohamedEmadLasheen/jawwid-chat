@@ -89,7 +89,9 @@ void main() {
   testWidgets('absent, not disabled, when the server says this viewer may not call here', (tester) async {
     await tester.pumpWidget(app(canCall: false));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.more_vert), findsNothing);
+    // The menu itself stays (Mark as unread, PD-91); only the call entry is absent.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
     expect(find.text('Schedule call'), findsNothing);
   });
 }
