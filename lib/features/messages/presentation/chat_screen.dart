@@ -1660,11 +1660,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             },
             onCancelRecording: voiceController.cancel,
             onDismissVoiceFailure: voiceController.acknowledgeFailure,
-            onSendRecording: () {
-              // takeDraft() clears the draft as it hands it over, so a second
-              // press cannot enqueue the same recording twice.
-              final draft = voiceController.takeDraft();
-              if (draft == null) return;
+            onSendRecording: () async {
+              // stopAndTake() ends a locked recording first and then clears the
+              // draft as it hands it over, so a second press cannot enqueue the
+              // same recording twice.
+              final draft = await voiceController.stopAndTake();
+              if (draft == null || !mounted) return;
               controller.sendVoice(draft, replyTo: _replyingTo);
               setState(() => _replyingTo = null);
               if (_isAwayFromBottom) _jumpToNewest();
