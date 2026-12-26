@@ -136,6 +136,12 @@ export interface MessageDto {
   /** PD-90: this picture message is a sticker; draw it without a bubble. Its text is `body`. Older apps ignore this and show the picture. */
   sticker: boolean;
   /**
+   * PD-90 PR 5: a video sticker's clip (MP4, <= 6 s, square). It is NOT in `attachments`: that list holds only the still picture
+   * (the poster), so an older app, which knows nothing of clips, shows a still sticker and never meets a video it cannot place.
+   * Present only on a sticker message that has a clip. `hasAudio` says whether to show the sound mark.
+   */
+  stickerVideo?: AttachmentDto & { hasAudio: boolean };
+  /**
    * PD-21: an administrator sent it in a support session, acting as its author.
    * Every client shows it as "Sent by support"; who the administrator was is in
    * the audit record, not on the message.
@@ -919,10 +925,19 @@ export function toMessageDto(
     editedAt: hidden ? null : (m.editedAt?.toISOString() ?? null),
     attachments: hidden
       ? []
-      : (m.attachments ?? []).map((a) => {
-          const signed = signedUrls.get(a.id);
-          return toAttachmentDto(a, signed?.url ?? null, signed?.thumbnailUrl ?? null);
-        }),
+      : (m.attachments ?? [])
+          // PD-90 PR 5: a sticker's clip is served as `stickerVideo`, not as an attachment an older app would have to place.
+          .filter((a) => !(m.stickerId && a.kind === 'video'))
+          .map((a) => {
+            const signed = signedUrls.get(a.id);
+            return toAttachmentDto(a, signed?.url ?? null, signed?.thumbnailUrl ?? null);
+          }),
+    ...(() => {
+      const clip = hidden || !m.stickerId ? undefined : (m.attachments ?? []).find((a) => a.kind === 'video');
+      if (!clip) return {};
+      const signed = signedUrls.get(clip.id);
+      return { stickerVideo: { ...toAttachmentDto(clip, signed?.url ?? null, signed?.thumbnailUrl ?? null), hasAudio: clip.hasAudio === true } };
+    })(),
     reactions: (m.reactions ?? []).map((r) => {
       const actorName = (r as { actorName?: string }).actorName;
       return { actorId: r.actorId, emoji: r.emoji, ...(actorName ? { actorName } : {}) };
