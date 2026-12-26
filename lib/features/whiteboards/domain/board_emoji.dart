@@ -8,8 +8,8 @@
 /// that group.
 ///
 /// Every one is in the Noto Color Emoji the teacher portal bundles
-/// (web/fonts/NotoColorEmoji.ttf, version 1.39): newer emoji would draw as an
-/// empty box there, so none is listed.
+/// (web/fonts/NotoColorEmoji.ttf, Noto-COLRv1 of Unicode 18): the list is kept
+/// to old, plain emoji on purpose, whatever the font could draw.
 library;
 
 import 'package:flutter/foundation.dart';

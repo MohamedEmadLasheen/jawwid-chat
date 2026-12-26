@@ -10800,6 +10800,120 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Tap to play the sticker'**
   String get stickerVideoTapToPlay;
+
+  /// Tooltip of the emoji button beside the message box (web only).
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji'**
+  String get composerEmoji;
+
+  /// Accessibility label of the emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji picker'**
+  String get emojiPickerRegion;
+
+  /// Hint of the emoji panel's search box.
+  ///
+  /// In en, this message translates to:
+  /// **'Search emoji'**
+  String get emojiSearchHint;
+
+  /// Emoji panel section of the emoji used last.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get emojiRecent;
+
+  /// Emoji search found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No emoji by that name'**
+  String get emojiNoMatch;
+
+  /// Emoji panel while its data loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get emojiLoading;
+
+  /// Emoji panel when its data could not be fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the emoji. Try again.'**
+  String get emojiLoadFailed;
+
+  /// Retry button of the emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get emojiRetry;
+
+  /// Label of the skin-tone choices of an emoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin tone'**
+  String get emojiTones;
+
+  /// The un-toned emoji, in the skin-tone choices.
+  ///
+  /// In en, this message translates to:
+  /// **'Default (yellow)'**
+  String get emojiDefaultTone;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Smileys & emotion'**
+  String get emojiGroupSmileys;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'People & body'**
+  String get emojiGroupPeople;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals & nature'**
+  String get emojiGroupAnimals;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & drink'**
+  String get emojiGroupFood;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & places'**
+  String get emojiGroupTravel;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities'**
+  String get emojiGroupActivities;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Objects'**
+  String get emojiGroupObjects;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Symbols'**
+  String get emojiGroupSymbols;
+
+  /// Emoji section name.
+  ///
+  /// In en, this message translates to:
+  /// **'Flags'**
+  String get emojiGroupFlags;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

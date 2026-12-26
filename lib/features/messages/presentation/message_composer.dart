@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../design/tokens.dart';
@@ -11,11 +12,16 @@ import '../../../shared/models/trial.dart';
 import '../../lessons/presentation/lesson_ticket_sheet.dart';
 import '../../stickers/presentation/sticker_icon.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
+import '../../whiteboards/data/board_emoji_font.dart';
 import '../application/messages_controller.dart' show ContentRefusal;
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/mention_repository.dart';
 import '../domain/mentions.dart';
+import 'emoji/emoji_data.dart';
+import 'emoji/emoji_picker.dart';
+import 'emoji/emoji_source.dart';
+import 'emoji/emoji_store.dart';
 import 'voice_hold_button.dart';
 import 'voice_recorder_bar.dart';
 
@@ -65,6 +71,9 @@ class MessageComposer extends StatefulWidget {
     this.onSaveEdit,
     this.onCancelEdit,
     this.onScheduleSend,
+    this.showEmoji = kIsWeb,
+    this.emojiLoader,
+    this.emojiStore,
   });
 
   /// Edit mode: the own message being changed. Its text fills the field, a banner says so, and send SAVES it
@@ -143,6 +152,12 @@ class MessageComposer extends StatefulWidget {
 
   final int maxCharacters;
 
+  /// The emoji button and panel. On in the browser only (the teacher portal): a phone's own keyboard has emoji, so
+  /// the phone apps are unchanged. [emojiLoader] and [emojiStore] are for tests.
+  final bool showEmoji;
+  final EmojiLoader? emojiLoader;
+  final EmojiStore? emojiStore;
+
   @override
   State<MessageComposer> createState() => _MessageComposerState();
 }
@@ -150,6 +165,8 @@ class MessageComposer extends StatefulWidget {
 class _MessageComposerState extends State<MessageComposer> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  final _emojiSearchFocus = FocusNode();
+  bool _emojiOpen = false;
 
   // PD-36: who was picked from the @ list, and the list for the query being typed.
   final _picked = <PickedMention>[];
@@ -176,6 +193,8 @@ class _MessageComposerState extends State<MessageComposer> {
   @override
   void initState() {
     super.initState();
+    // The portal draws emoji in its bundled font; fetch it once (a phone has nothing to load).
+    if (widget.showEmoji) unawaited(loadBoardEmojiFont());
     _restore(widget.initialDraft);
     // Before the listener: putting the words back is not typing.
     _applyRefusal(widget.contentRefusal);
@@ -266,6 +285,7 @@ class _MessageComposerState extends State<MessageComposer> {
     _controller.removeListener(_onChanged);
     _controller.dispose();
     _focus.dispose();
+    _emojiSearchFocus.dispose();
     super.dispose();
   }
 
@@ -321,6 +341,18 @@ class _MessageComposerState extends State<MessageComposer> {
       selection: TextSelection.collapsed(offset: next.caret),
     );
     _focus.requestFocus();
+  }
+
+  /// Puts [emoji] where the caret is (replacing a selection), without closing the panel or touching the rest of the text.
+  /// The caret of a field that was never touched is the end. A message at its length limit takes no more.
+  void _insertEmoji(String emoji) {
+    final value = _controller.value;
+    final sel = value.selection;
+    final at = insertAtCaret(value.text, sel.start, sel.end, emoji);
+    if (at.text.length > widget.maxCharacters && at.text.length > value.text.length) return;
+    _controller.value = TextEditingValue(text: at.text, selection: TextSelection.collapsed(offset: at.caret));
+    // Back to the message box, unless the person is typing in the panel's search box.
+    if (!_emojiSearchFocus.hasFocus) _focus.requestFocus();
   }
 
   void _send() {
@@ -423,7 +455,19 @@ class _MessageComposerState extends State<MessageComposer> {
               onCancel: widget.onCancelRecording ?? () {},
               onSend: widget.onSendRecording ?? () {},
             )
-          else
+          else ...[
+          if (widget.showEmoji && _emojiOpen)
+            EmojiPicker(
+              searchFocus: _emojiSearchFocus,
+              loader: widget.emojiLoader,
+              store: widget.emojiStore,
+              height: (MediaQuery.sizeOf(context).height * 0.4).clamp(220.0, 320.0),
+              onPick: _insertEmoji,
+              onClose: () {
+                setState(() => _emojiOpen = false);
+                _focus.requestFocus();
+              },
+            ),
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: Spacing.spacing3,
@@ -454,6 +498,15 @@ class _MessageComposerState extends State<MessageComposer> {
                     onPressed: widget.onSticker,
                     icon: const StickerIcon(),
                     tooltip: l10n.composerSticker,
+                  ),
+                if (widget.showEmoji && !(widget.voice?.isHolding ?? false))
+                  IconButton(
+                    key: const ValueKey('composer-emoji'),
+                    onPressed: () => setState(() => _emojiOpen = !_emojiOpen),
+                    isSelected: _emojiOpen,
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    selectedIcon: const Icon(Icons.emoji_emotions),
+                    tooltip: l10n.composerEmoji,
                   ),
                 Expanded(
                   key: const ValueKey('composer-input'),
@@ -523,6 +576,7 @@ class _MessageComposerState extends State<MessageComposer> {
               ],
             ),
           ),
+          ],
         ],
       ),
     );
