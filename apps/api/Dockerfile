@@ -57,8 +57,11 @@ FROM mirror.gcr.io/library/node:24.18.0-bookworm-slim AS runtime
 # a real init, PID 1 ignores SIGTERM and the platform SIGKILLs us instead --
 # dropping in-flight requests and in-flight jobs every single deploy.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tini ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends tini ca-certificates ffmpeg \
+ && rm -rf /var/lib/apt/lists/* \
+ # PD-90 PR 5: video stickers are converted here (H.264 + AAC, <= 6 s, no metadata). The build FAILS if the encoders are missing.
+ && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264 && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' aac ' \
+ && ffprobe -version >/dev/null
 
 ENV NODE_ENV=production \
     PORT=3000 \

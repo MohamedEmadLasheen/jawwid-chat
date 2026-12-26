@@ -60,7 +60,7 @@ export class MediaController {
     @Res() res: ResponseLike,
   ): Promise<void> {
     return serveAuthorizedMedia(this.deps(), 'attachments', attachmentId, variant, actorId, expires, sig, req, res, () =>
-      this.messages.authorizeAttachmentRead(attachmentId, actorId, variant as MediaVariant),
+      this.messages.authorizeAttachmentRead(attachmentId, actorId, (variant === 't' ? 't' : 'o')),
     );
   }
 

@@ -408,6 +408,7 @@ MessageDto {
   onBehalfMode: 'owner'|'coverage'|'assist'|'escalation'|null,
   type: 'text'|'image'|'video'|'voice'|'file'|'system', body: string|null,
   sticker: boolean,                               // PD-90: this picture is a sticker (its words are `body`)
+  stickerVideo?: AttachmentDto & { hasAudio: boolean }, // PD-90 PR 5: a video sticker's clip (MP4, <= 6 s, 480x480). NOT in `attachments`
   visibility: 'customer'|'internal', moderation: 'published'|'pending'|'rejected',
   origin: 'user'|'automation'|'broadcast', replyToMessageId: string|null,
   clientMessageId: string|null, deletedAt: string|null, deletedForAll: boolean, createdAt,
@@ -818,6 +819,15 @@ A sticker in a chat is an ordinary `image` message with one WebP attachment (its
 - Delete: the ordinary message delete. When someone other than the author deletes a sticker message, every saved copy of that sticker stops working and leaves every list.
 - Errors: `COMM.STICKER_NOT_ENABLED` 403, `COMM.STICKER_NOT_FOUND` 404, `COMM.STICKER_INVALID` 400.
 - Bytes: `GET /media/stickers/:id` (signed, re-checked per request; library for anyone with the feature, a person's own only for them). A sticker sent in a chat is read through its message attachment.
+
+#### Video stickers (PD-90 PR 5, 2026-12-26)
+A made sticker may be a short clip. The still picture is still the sticker (`attachments` holds ONLY that WebP poster, so an older app shows a still sticker and never meets a video it cannot place); the clip is `MessageDto.stickerVideo` and, in the lists, `StickerItemDto.video: { url, durationMs, hasAudio, byteSize } | null`. It plays by itself, looping and MUTED; the sound mark shows only when `hasAudio`.
+- One format for every client: MP4, H.264 Main + AAC mono, 480x480 (centre-cropped), 24 fps, at most 6 s, at most 1.5 MB, no metadata of any kind (location, device, dates are removed by the server; the server never trusts a client's clip).
+- Make the clip: upload the original like any video (`POST /conversations/:id/attachments/authorize`, kind `video`, `video/mp4|quicktime|webm`, the existing 100 MB limit), optionally a words overlay as a PNG (<= 512 KB, kind `image`), then `POST /stickers/video { conversationId, objectKey, startMs, overlayObjectKey? }` -> `{ objectKey, mimeType:'video/mp4', byteSize, durationMs, width, height, hasAudio }`. The original and the overlay are removed. At most two conversions run at once (`VIDEO_CONVERT_CONCURRENCY`), each stopped after 40 s (`VIDEO_CONVERT_TIMEOUT_MS`).
+- Send: `sticker: { create: true }` with exactly the WebP poster (the frame, with the words) and the converted clip (kind `video`); words in `body` go through the contact shield as for any sticker. The server re-probes the clip: anything the converter did not make is refused (`COMM.STICKER_INVALID`). A clip and a separate recording cannot be combined.
+- Clip bytes: in a chat, the message attachment route (range requests, so Safari plays it); in My stickers/favourites/most used, `GET /media/stickers/:id?v=v`.
+- Saved, favourited, most used, forwarded and deleted like any sticker; a staff delete removes the clip from every saved copy.
+- Needs `ffmpeg` and `ffprobe` in the API image (installed in `apps/api/Dockerfile`; `FFMPEG_PATH` / `FFPROBE_PATH` override).
 
 ### Starred and pinned messages (2026-10-19, owner decisions: anyone who can write may pin; at most 3)
 
