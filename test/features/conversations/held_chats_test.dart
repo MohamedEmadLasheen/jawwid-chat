@@ -29,7 +29,7 @@ void main() {
         'title': 'مجموعة أحمد',
         'lastActivityAt': '2026-12-20T10:00:00Z',
         'members': const [],
-        if (held != null) 'shieldHeld': held,
+        'shieldHeld': ?held,
         'lastMessage': {
           'type': 'text',
           'text': lastHeld ? null : 'مرحبا',
