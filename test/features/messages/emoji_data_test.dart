@@ -125,7 +125,7 @@ void main() {
     });
 
     test('a damaged or blocked store is read as empty, never a crash', () {
-      final bad = KeyValueEmojiStore((_) => '{not json', (_, __) => throw StateError('blocked'));
+      final bad = KeyValueEmojiStore((_) => '{not json', (_, _) => throw StateError('blocked'));
       expect(bad.loadRecent(), isEmpty);
       expect(bad.loadTones(), isEmpty);
       expect(() => bad.pushRecent('😀'), returnsNormally);

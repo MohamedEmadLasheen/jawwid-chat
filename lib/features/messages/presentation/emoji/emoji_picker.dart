@@ -285,12 +285,9 @@ class _EmojiPickerState extends State<EmojiPicker> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    _hPad + 2,
-                    8,
-                    _hPad + 2,
-                    4,
-                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _hPad + 2,
+                  ).copyWith(top: 8, bottom: 4),
                   child: SizedBox(
                     height: 40,
                     child: TextField(
@@ -552,10 +549,10 @@ class _EmojiPickerState extends State<EmojiPicker> {
       (0, row.emoji),
       for (final s in row.skins) (s.tone, s.emoji),
     ];
-    return Positioned(
+    return PositionedDirectional(
       top: 4,
-      left: 0,
-      right: 0,
+      start: 0,
+      end: 0,
       child: Center(
         child: Material(
           key: const ValueKey('emoji-tones'),
