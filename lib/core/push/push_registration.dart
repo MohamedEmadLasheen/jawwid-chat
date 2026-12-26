@@ -253,11 +253,12 @@ class PushRegistrar {
     // Marked stopped BEFORE the first await, so an explanation answered while
     // this is still tearing down cannot start the platform for a dead session.
     final sub = _sub;
+    final ringSub = _ringSub;
     _sub = null;
-    await _ringSub?.cancel();
     _ringSub = null;
     _started = false;
     _generation++;
+    await ringSub?.cancel();
     await sub?.cancel();
 
     final retiring = List<PushToken>.of(_registered);

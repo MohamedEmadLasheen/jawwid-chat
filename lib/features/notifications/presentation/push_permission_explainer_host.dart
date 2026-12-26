@@ -7,7 +7,6 @@ import '../../../core/push/push_permission_explainer.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_lock/application/app_lock_controller.dart';
 import '../../legal/application/legal_gate_state.dart';
-import '../../settings/data/parent_notice_repository.dart';
 
 /// LR-11 (explain-first): shows [PushPermissionExplainerDialog] when a signed-in
 /// session is waiting on it (`PushExplainer.clearToStart`), then hands the answer
@@ -17,7 +16,7 @@ import '../../settings/data/parent_notice_repository.dart';
 /// the dialog has somewhere to open. Renders nothing itself.
 ///
 /// One first-run dialog at a time: it waits while the Terms of Use gate is up
-/// (PD-58), while the lesson-audio notice is being decided (PD-48) and while the
+/// (PD-58) and while the
 /// app-lock offer is undecided or on screen (PD-23), as the location prompt does. The
 /// offer, decided after lock settings are read, in turn stays hidden while this
 /// explanation is on screen (`AppLockGate`), so neither opens over the other.
@@ -67,11 +66,9 @@ class _PushPermissionExplainerHostState extends ConsumerState<PushPermissionExpl
   bool _othersClear({required bool watch}) {
     if (watch) {
       return !ref.watch(legalGateShownProvider) &&
-          !ref.watch(lessonAudioNoticeBusyProvider) &&
           !_lockBusy(ref.watch(appLockControllerProvider));
     }
     return !ref.read(legalGateShownProvider) &&
-        !ref.read(lessonAudioNoticeBusyProvider) &&
         !_lockBusy(ref.read(appLockControllerProvider));
   }
 

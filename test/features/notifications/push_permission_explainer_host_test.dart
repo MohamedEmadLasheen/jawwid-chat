@@ -23,7 +23,6 @@ import 'package:jawwid_chat/features/auth/domain/auth_state.dart';
 import 'package:jawwid_chat/features/conversations/application/conversations_controller.dart';
 import 'package:jawwid_chat/features/legal/application/legal_gate_state.dart';
 import 'package:jawwid_chat/features/notifications/presentation/push_permission_explainer_host.dart';
-import 'package:jawwid_chat/features/settings/data/parent_notice_repository.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/auth.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
@@ -48,28 +47,6 @@ class _Flag extends Notifier<bool> {
 
 final _legalUp = NotifierProvider<_Flag, bool>(_Flag.new);
 
-/// Marks the lesson-audio notice busy in ITS first post-frame callback, exactly when
-/// `LessonAudioNoticeGate` does (a child of the host, so its callback runs after one the
-/// host registered in the same frame).
-class _BusyAfterFirstFrame extends ConsumerStatefulWidget {
-  const _BusyAfterFirstFrame();
-
-  @override
-  ConsumerState<_BusyAfterFirstFrame> createState() => _BusyAfterFirstFrameState();
-}
-
-class _BusyAfterFirstFrameState extends ConsumerState<_BusyAfterFirstFrame> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => ref.read(lessonAudioNoticeBusyProvider.notifier).set(true),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => const Text('home');
-}
 
 void main() {
   final t0 = DateTime.utc(2026, 3, 10, 12);
@@ -110,7 +87,6 @@ void main() {
     WidgetTester tester, {
     FakePushExplainerStore? initialStore,
     Locale locale = const Locale('en'),
-    bool noticeBusy = false,
     bool legalUp = false,
     AppLockState? lockState,
     Widget? home,
@@ -140,7 +116,6 @@ void main() {
     container.read(authControllerProvider);
     container.read(appLockControllerProvider);
     if (lockState != null) lock.set(lockState);
-    if (noticeBusy) container.read(lessonAudioNoticeBusyProvider.notifier).set(true);
     if (legalUp) container.read(_legalUp.notifier).set(true);
 
     if (registerFirst) {
@@ -241,31 +216,6 @@ void main() {
     expect(dialog, findsOneWidget);
   });
 
-  testWidgets('waits for the lesson-audio notice, then shows', (tester) async {
-    await pump(tester, noticeBusy: true);
-    expect(dialog, findsNothing);
-    expect(tokens.starts, 0);
-
-    container.read(lessonAudioNoticeBusyProvider.notifier).set(false);
-    await tester.pumpAndSettle();
-    expect(dialog, findsOneWidget);
-  });
-
-  testWidgets('a fresh mount does not open over a notice that marks itself busy after its '
-      'first frame', (tester) async {
-    await pump(
-      tester,
-      registerFirst: true,
-      home: const PushPermissionExplainerHost(child: Scaffold(body: _BusyAfterFirstFrame())),
-    );
-    expect(container.read(lessonAudioNoticeBusyProvider), isTrue);
-    expect(dialog, findsNothing);
-
-    container.read(lessonAudioNoticeBusyProvider.notifier).set(false);
-    await tester.pumpAndSettle();
-    expect(dialog, findsOneWidget);
-  });
-
   testWidgets('waits while the app-lock offer is up, then shows', (tester) async {
     await pump(tester, lockState: const AppLockState(actorId: 'account_1', offerVisible: true));
     expect(dialog, findsNothing);
@@ -296,9 +246,9 @@ void main() {
     await pump(tester);
     expect(dialog, findsOneWidget);
 
-    container.read(lessonAudioNoticeBusyProvider.notifier).set(true);
+    container.read(_legalUp.notifier).set(true);
     await tester.pumpAndSettle();
-    container.read(lessonAudioNoticeBusyProvider.notifier).set(false);
+    container.read(_legalUp.notifier).set(false);
     await tester.pumpAndSettle();
 
     expect(dialog, findsOneWidget);

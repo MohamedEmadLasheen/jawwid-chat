@@ -24,6 +24,8 @@ class _Tokens implements PushTokens {
   @override
   Future<void> start() async {}
   @override
+  Future<bool> register() async => false;
+  @override
   Stream<PushToken> tokens() => const Stream.empty();
   @override
   Stream<NativeRingReport> ringReports() => const Stream.empty();
