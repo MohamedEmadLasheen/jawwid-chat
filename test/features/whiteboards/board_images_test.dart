@@ -181,14 +181,17 @@ void main() {
     late Map<String, Uint8List> served;
     late List<String> fetched;
 
+    // How long before an unavailable image is tried again. Read when the first failure is scheduled, so a test may set it first.
+    var retryWait = const Duration(milliseconds: 30);
     setUp(() async {
+      retryWait = const Duration(milliseconds: 30);
       repo = _Repo();
       served = {'https://s.test/fresh': await _png(8, 6)};
       fetched = [];
       container = ProviderContainer(
         overrides: [
           whiteboardsRepositoryProvider.overrideWithValue(repo),
-          boardImageRetryProvider.overrideWithValue(const Duration(milliseconds: 30)),
+          boardImageRetryProvider.overrideWith((ref) => retryWait),
           boardImageFetchProvider.overrideWithValue((url) async {
             fetched.add(url);
             final bytes = served[url];
@@ -240,6 +243,8 @@ void main() {
     });
 
     test('an image that cannot be had shows as unavailable, after one re-signing', () async {
+      // No retry inside this test: under load a 30 ms retry could fire between the two expects and flip it back to loading.
+      retryWait = const Duration(hours: 1);
       repo.urls = const [];
       images().ensure([element]);
       await settle();
