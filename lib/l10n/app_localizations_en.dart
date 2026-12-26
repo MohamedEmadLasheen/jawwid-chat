@@ -6370,4 +6370,51 @@ class L10nEn extends L10n {
 
   @override
   String get emojiGroupFlags => 'Flags';
+
+  @override
+  String systemSeatAdded(String name, String department) {
+    return '$name was added from the $department team';
+  }
+
+  @override
+  String systemSeatAddedNoDepartment(String name) {
+    return '$name was added';
+  }
+
+  @override
+  String get systemSeatAddedNoName => 'A team member was added';
+
+  @override
+  String systemSeatLeftGroup(String name) {
+    return '$name left the group';
+  }
+
+  @override
+  String get addStaffToGroupAction => 'Add a team member';
+
+  @override
+  String get addStaffToGroupPickerTitle => 'Add a team member';
+
+  @override
+  String get addStaffToGroupReasonLabel => 'Reason for adding';
+
+  @override
+  String get addStaffToGroupDefaultReason => 'To handle an issue';
+
+  @override
+  String get addStaffToGroupConfirm => 'Add';
+
+  @override
+  String get addStaffToGroupHint => 'Everyone in the group will see this.';
+
+  @override
+  String get addedStaffSeatBar =>
+      'You were added to this group to handle an issue. Members can see you, and you can leave at any time.';
+
+  @override
+  String get leaveAddedGroupAction => 'Leave group';
+
+  @override
+  String get leaveAddedGroupConfirm =>
+      'Leave this group? It will disappear from your chats.';
 }

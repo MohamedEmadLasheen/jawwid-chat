@@ -2443,5 +2443,18 @@
   "emojiGroupActivities": "الأنشطة",
   "emojiGroupObjects": "الأشياء",
   "emojiGroupSymbols": "الرموز",
-  "emojiGroupFlags": "الأعلام"
+  "emojiGroupFlags": "الأعلام",
+  "systemSeatAdded": "تم إضافة {name} من فريق {department}",
+  "systemSeatAddedNoDepartment": "تم إضافة {name}",
+  "systemSeatAddedNoName": "تم إضافة أحد أعضاء الفريق",
+  "systemSeatLeftGroup": "غادر {name} المجموعة",
+  "addStaffToGroupAction": "إضافة عضو من الفريق",
+  "addStaffToGroupPickerTitle": "إضافة عضو من الفريق",
+  "addStaffToGroupReasonLabel": "سبب الإضافة",
+  "addStaffToGroupDefaultReason": "لمعالجة موضوع",
+  "addStaffToGroupConfirm": "إضافة",
+  "addStaffToGroupHint": "سيراها كل أعضاء المجموعة.",
+  "addedStaffSeatBar": "تمت إضافتك إلى هذه المجموعة لمعالجة موضوع. يراك الأعضاء، ويمكنك المغادرة في أي وقت.",
+  "leaveAddedGroupAction": "مغادرة المجموعة",
+  "leaveAddedGroupConfirm": "هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك."
 }
