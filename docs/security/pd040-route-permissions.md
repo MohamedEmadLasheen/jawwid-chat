@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-791 routes.
+794 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -79,6 +79,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | PATCH | `/api/v1/announcements/templates/:id` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.updateTemplate` |
 | POST | `/api/v1/announcements/test` | stories.publish | `communication/api/announcement.controller.ts#AnnouncementController.test` |
 | POST | `/api/v1/apology-requests/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decideApologyRequest` |
+| GET | `/api/v1/app-update/notice` | self-service | `app-update/app-update.controller.ts#AppUpdateController.notice` |
+| GET | `/api/v1/app-update/settings` | org.view | `app-update/app-update.controller.ts#AppUpdateController.settings` |
+| PUT | `/api/v1/app-update/settings/:platform` | org.view | `app-update/app-update.controller.ts#AppUpdateController.save` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |
 | POST | `/api/v1/approvals/:id/reject` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.reject` |
 | GET | `/api/v1/approvals/history/:conversationId` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.history` |

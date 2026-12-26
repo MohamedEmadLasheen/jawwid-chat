@@ -12,8 +12,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isMp4, StickerVideoProcessor, VIDEO_MAX_BYTES, VIDEO_MIME } from './sticker-video';
 
-/** PD-90 limits. A sticker is a 512x512 transparent WebP of at most 100 KB; its words at most 120 characters. */
+/** PD-90 limits. A sticker a person makes is a 512x512 transparent WebP of at most 100 KB; its words at most 120 characters. */
 export const STICKER_MAX_BYTES = 100 * 1024;
+/** A library file (the animated ones are larger) may be up to 500 KB. Only the importer uses it; made stickers stay at STICKER_MAX_BYTES. */
+export const STICKER_LIBRARY_MAX_BYTES = 500 * 1024;
 export const STICKER_MAX_EDGE = 1024;
 export const STICKER_MAX_TEXT = 120;
 const MOST_USED_LIMIT = 30;
@@ -100,9 +102,14 @@ type StickerRow = {
   videoHasAudio: boolean | null;
 };
 
-/** `18-f` and `18-b` are the girl and boy versions of `18`. */
+/**
+ * `18-f` and `18-b` are the girl and boy versions of `18`. An animated one adds `-a` (`18-a`, `18-b-a`, `18-f-a`) and pairs the
+ * same way, in its own group (`18-a`): still and animated never merge into one group.
+ */
 export function stickerGroup(libraryKey: string | null): string | null {
-  return libraryKey ? libraryKey.replace(/-(b|f)$/, '') : null;
+  if (!libraryKey) return null;
+  if (libraryKey.endsWith('-a')) return `${libraryKey.slice(0, -2).replace(/-(b|f)$/, '')}-a`;
+  return libraryKey.replace(/-(b|f)$/, '');
 }
 
 /** WebP is a RIFF container: "RIFF" size "WEBP". Nothing else is a sticker, whatever its declared type. */

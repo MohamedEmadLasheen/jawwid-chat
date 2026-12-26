@@ -185,6 +185,7 @@ void main() {
         '--dart-define=SUPPORT_URL=https://example.org/{lang}/help',
         '--dart-define=SUPPORT_EMAIL=support@example.org',
         '--dart-define=JAWWID_LESSONS_ORIGIN=',
+        '--dart-define=IOS_APP_STORE_ID=',
         '--dart-define=SENTRY_DSN=https://key@sentry.jawwid.com/1',
         '--dart-define=SENTRY_ENVIRONMENT=production',
       ]);

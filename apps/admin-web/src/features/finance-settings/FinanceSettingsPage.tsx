@@ -11,6 +11,7 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { QueryBoundary } from '@/shared/components/States'
 import { useDocumentTitle } from '@/features/admin/common'
 import { useText, type Bilingual } from '@/features/admin/copy'
+import { AppUpdateCard } from '@/features/app-update/AppUpdateCard'
 import { MONEY_LINE_KINDS, type Department, type FinanceOverview, type MoneyLine, type MoneyLineKind } from './api'
 import { useAddMoneyLine, useFinanceOverview, useLockMonth, useSetBooksStart, useSetEgpRate, useUpdateMoneyLine } from './hooks'
 import { ERROR_BY_CODE, F, KIND_LABEL, SOURCE_LABEL } from './copy'
@@ -66,6 +67,8 @@ export function FinanceSettingsPage() {
             </div>
           )}
         </QueryBoundary>
+        {/* The app-update notice: its own read, so it shows even when the accounts overview is unavailable. */}
+        <div className="fin fin--after"><AppUpdateCard /></div>
       </div>
     </div>
   )

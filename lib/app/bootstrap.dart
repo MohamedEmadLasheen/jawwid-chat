@@ -40,6 +40,7 @@ import '../core/storage/browser_token_store.dart';
 import '../core/storage/secure_token_store.dart';
 import '../core/storage/token_store_factory.dart';
 import '../core/time/time_zone_api.dart';
+import '../features/app_update/data/app_update_repository.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/application/pending_sign_out.dart';
 import '../features/auth/application/session_termination.dart';
@@ -303,6 +304,8 @@ List<Override> _httpOverrides() {
     locationRepositoryProvider.overrideWithValue(HttpLocationRepository(client: client)),
     // PD-74: today's birthday / join anniversary, and a teacher's own birth date.
     occasionsRepositoryProvider.overrideWithValue(HttpOccasionsRepository(client: client)),
+    // The "new version available" notice for this phone's store.
+    appUpdateRepositoryProvider.overrideWithValue(HttpAppUpdateRepository(client: client)),
     // PD-32: a parent's feedback about the teacher.
     feedbackRepositoryProvider.overrideWithValue(
       HttpFeedbackRepository(client: client),
