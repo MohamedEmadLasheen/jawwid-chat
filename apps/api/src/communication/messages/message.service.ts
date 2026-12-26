@@ -1,7 +1,6 @@
 import { COVER_LINE_PREFIX, displayedAsPrimary, isCoverLine } from '../conversations/display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { holdingSupervisors, responsibleSupervisors } from '../conversations/responsible-supervisor';
-import { sharedReadPartners, readStaffUpTo } from './handover-read-sync';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Conversation, ConversationMember, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -631,10 +630,6 @@ export class MessageService {
         await tx.$executeRaw`
           UPDATE chat.conversation_participant_state SET marked_unread_at = NULL
            WHERE conversation_id = ${conv.id}::uuid AND actor_id = ${actor.actorId}::uuid AND marked_unread_at IS NOT NULL`;
-        // Shift handover: a reply from the primary or the substitute is a read for both of them.
-        if (!held && actor.kind === ActorKind.STAFF) {
-          await this.shareHandoverRead(tx, conv.id, actor.actorId, seq, true);
-        }
         // PD-36: counted and written under the conversation lock held above,
         // so the rate limits are exact on every replica.
         if (this.mentions && !held) {
@@ -987,20 +982,6 @@ export class MessageService {
   }
 
   /**
-   * Shift handover (owner, 2026-12-21): the primary supervisor and the substitute holding her chat share one read
-   * position. Moves the other side (and, for a reply, the sender too) to "read up to seq", in the caller's transaction,
-   * and tells the devices that moved. No-op for anyone who is not part of a live handover of this chat.
-   */
-  private async shareHandoverRead(tx: Prisma.TransactionClient, conversationId: string, actorId: string, seq: bigint, includeSelf: boolean): Promise<void> {
-    const partners = await sharedReadPartners(tx, conversationId, actorId);
-    if (partners.length === 0) return;
-    const moved = await readStaffUpTo(tx, conversationId, includeSelf ? [actorId, ...partners] : partners, seq);
-    for (const id of moved) {
-      await this.outbox.enqueue(tx, CommEvent.CONVERSATION_READ, { conversationId, actorId: id, lastReadSeq: seq.toString() });
-    }
-  }
-
-  /**
    * PD-91 "Mark as unread" / "Mark as read" -- personal to `actorId`, and open to everyone who may read the chat (the same
    * gate as reading it: a person who cannot see the chat cannot mark it). It touches NO receipt, so the sender's ticks never
    * move, and it sends no push. `unread: true` sets the mark; `unread: false` takes it off AND reads the chat to its newest
@@ -1159,11 +1140,6 @@ export class MessageService {
           actorId: actor.actorId,
           lastReadSeq: (target > from ? target : from).toString(),
         });
-      }
-
-      // Shift handover: the primary and the substitute holding her chat are one reader. Their positions follow this read.
-      if (kind === 'read' && actor.kind === ActorKind.STAFF) {
-        await this.shareHandoverRead(tx, conv.id, actor.actorId, target, false);
       }
 
       // A standing reader's first rows can cover messages BEHIND an older cursor: announce that window.
@@ -1361,8 +1337,7 @@ export class MessageService {
         SELECT x.conversation_id, min(x.since) AS since, bool_or(x.shares) AS shares, bool_or(x.holds) AS holds
           FROM (
             SELECT p.conversation_id, h.created_at AS since,
-                   (h.substitute_staff_id = ${actorId}::uuid
-                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS shares,
+                   false AS shares, -- PD-91 (owner, 2026-12-26): a substitute keeps her OWN read position too
                    (h.substitute_staff_id = ${actorId}::uuid
                     AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS holds
               FROM pairs p
