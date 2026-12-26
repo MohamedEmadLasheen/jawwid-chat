@@ -41,7 +41,9 @@ export const stickerCopy = {
     tooLong: (n: number) => `الحد الأقصى ${n} حرفًا`,
     notImage: 'اختر صورة (PNG أو WebP أو JPG)',
     cannotRead: 'تعذّر قراءة هذه الصورة',
-    cannotMake: 'تعذّر تجهيز الستيكر في هذا المتصفح',
+    cannotMake: 'تعذّر تجهيز الستيكر في هذا المتصفح. جرّب متصفحًا آخر',
+    encoderLoad: 'تعذّر تحميل أداة تجهيز الستيكر. تأكد من الاتصال بالإنترنت وحاول مرة أخرى',
+    cannotDraw: 'تعذّر رسم الستيكر. جرّب شكلًا أو صورة أخرى',
     tooBig: 'الستيكر كبير جدًّا، جرّب صورة أبسط',
   },
   en: {
@@ -84,7 +86,9 @@ export const stickerCopy = {
     tooLong: (n: number) => `At most ${n} characters`,
     notImage: 'Choose an image (PNG, WebP or JPG)',
     cannotRead: 'This image could not be read',
-    cannotMake: 'This browser could not prepare the sticker',
+    cannotMake: 'This browser could not prepare the sticker. Try another browser',
+    encoderLoad: 'Could not load the sticker tool. Check your connection and try again',
+    cannotDraw: 'Could not draw the sticker. Try another shape or photo',
     tooBig: 'The sticker is too big; try a simpler picture',
   },
 }
