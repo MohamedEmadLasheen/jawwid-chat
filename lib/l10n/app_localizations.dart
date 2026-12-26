@@ -1321,6 +1321,36 @@ abstract class L10n {
   /// **'Groups'**
   String get filterGroups;
 
+  /// No description provided for @filterHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get filterHeld;
+
+  /// No description provided for @filterEmptyHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing held'**
+  String get filterEmptyHeld;
+
+  /// No description provided for @filterEmptyHeldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat has a held message waiting for a decision.'**
+  String get filterEmptyHeldBody;
+
+  /// No description provided for @heldRowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get heldRowLabel;
+
+  /// No description provided for @heldPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'A message is held for review'**
+  String get heldPreview;
+
   /// No description provided for @filterFavorites.
   ///
   /// In en, this message translates to:

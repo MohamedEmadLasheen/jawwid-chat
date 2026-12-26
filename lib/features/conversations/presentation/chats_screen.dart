@@ -129,7 +129,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final sections = state.value ?? const <ConversationSection>[];
     // PD-32: Starred lives here now, for every role, behind the Settings row's old gate.
     final starredAvailable = ref.watch(messageMarksRepositoryProvider).isAvailable;
-    final filter = _filter == ChatFilter.starred && !starredAvailable ? ChatFilter.all : _filter;
+    final isStaff = role == UserRole.sales;
+    final heldChats = isStaff ? ChatFeed.count(sections: sections, filter: ChatFilter.held) : 0;
+    final filter = (_filter == ChatFilter.starred && !starredAvailable) || (_filter == ChatFilter.held && !isStaff)
+        ? ChatFilter.all
+        : _filter;
     final unreadChats =
         ChatFeed.count(sections: sections, filter: ChatFilter.unread);
 
@@ -185,6 +189,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   selected: filter,
                   unreadCount: unreadChats,
                   showStarred: starredAvailable,
+                  // PD-80: staff only, while something is held (or while this chip is open).
+                  showHeld: isStaff && (heldChats > 0 || filter == ChatFilter.held),
+                  heldCount: heldChats,
                   onSelected: (filter) => setState(() => _filter = filter),
                 ),
                 const SizedBox(height: Spacing.spacing2),
@@ -803,6 +810,11 @@ class _EmptyState extends StatelessWidget {
           icon: Icons.mark_email_read_outlined,
           title: l10n.filterEmptyUnread,
           body: l10n.filterEmptyUnreadBody,
+        ),
+      ChatFilter.held => JawwidEmptyView(
+          icon: Icons.shield_outlined,
+          title: l10n.filterEmptyHeld,
+          body: l10n.filterEmptyHeldBody,
         ),
       ChatFilter.groups => JawwidEmptyView(
           icon: Icons.groups_outlined,

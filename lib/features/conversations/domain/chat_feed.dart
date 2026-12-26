@@ -10,6 +10,9 @@ import 'conversation_list.dart';
 enum ChatFilter {
   all,
   unread,
+
+  /// PD-80, staff only: chats with a held message nobody has decided yet.
+  held,
   groups,
 
   /// Backed by the existing per-user `isPinned` preference (§42) — there is no separate
@@ -55,6 +58,7 @@ abstract final class ChatFeed {
         ChatFilter.all => true,
         // Other people's private chats are not the viewer's to answer: they never count as unread for them.
         ChatFilter.unread => conversation.hasUnread && !conversation.isObserved,
+        ChatFilter.held => conversation.hasHeld,
         ChatFilter.groups => conversation.kind == ConversationKind.studentGroup,
         ChatFilter.favorites => conversation.isPinned,
         ChatFilter.starred => false,
