@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -12,6 +13,7 @@ import '../../../shared/models/message.dart';
 import '../domain/sticker_export_policy.dart';
 import 'sticker_art.dart';
 import 'sticker_images.dart';
+import 'sticker_video_art.dart';
 
 /// PNG in, WebP out at a quality (1..100); null when it could not be encoded.
 typedef WebpEncoder = Future<Uint8List?> Function(Uint8List png, int quality);
@@ -56,21 +58,55 @@ class StickerExporter {
   Future<PendingAttachment?> export(StickerSpec spec) async {
     final bytes = await bytesFor(spec);
     if (bytes == null) return null;
+    return _asAttachment(bytes);
+  }
+
+  /// PD-90 PR 5: the still POSTER of a video sticker -- [frame] (the frame at the trim start) centre-cropped,
+  /// the words on it -- as the same 512x512 WebP of at most 100 KB. Null when nothing fits.
+  Future<PendingAttachment?> exportVideoPoster(ui.Image frame, String words) async {
+    final bytes = await encodeWithinLimit((quality, scale) async {
+      final image = await renderVideoPoster(frame, words, scale: scale);
+      try {
+        return await _encode(await encodePng(image), quality);
+      } finally {
+        image.dispose();
+      }
+    });
+    if (bytes == null) return null;
+    return _asAttachment(bytes);
+  }
+
+  /// PD-90 PR 5: the words overlay of a video sticker as a PNG (480x480, transparent), uploaded like any image and
+  /// drawn over the clip by the server. Null when [words] is empty (no overlay is sent).
+  Future<PendingAttachment?> exportVideoOverlay(String words) async {
+    if (words.trim().isEmpty) return null;
+    final image = await renderVideoOverlay(words);
+    try {
+      final png = await encodePng(image);
+      return await _write(png, mimeType: 'image/png', fileName: 'overlay.png');
+    } finally {
+      image.dispose();
+    }
+  }
+
+  Future<PendingAttachment> _asAttachment(Uint8List bytes) => _write(bytes, mimeType: 'image/webp', fileName: 'sticker.webp');
+
+  Future<PendingAttachment> _write(Uint8List bytes, {required String mimeType, required String fileName}) async {
     final String path;
     if (kIsWeb) {
       // The browser has no files: the bytes get a blob address the upload reads back.
-      path = XFile.fromData(bytes, mimeType: 'image/webp', name: 'sticker.webp').path;
+      path = XFile.fromData(bytes, mimeType: mimeType, name: fileName).path;
     } else {
       final dir = await _tempDir();
-      path = p.join(dir.path, 'sticker-${const Uuid().v4()}.webp');
+      path = p.join(dir.path, 'sticker-${const Uuid().v4()}.${p.extension(fileName).substring(1)}');
       await File(path).writeAsBytes(bytes, flush: true);
     }
     return PendingAttachment(
       filePath: path,
       kind: MessageKind.image,
-      mimeType: 'image/webp',
+      mimeType: mimeType,
       byteSize: bytes.length,
-      fileName: 'sticker.webp',
+      fileName: fileName,
     );
   }
 }

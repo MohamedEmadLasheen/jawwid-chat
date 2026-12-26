@@ -1,5 +1,7 @@
+import '../../../core/errors/app_error.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/sticker.dart';
+import '../domain/sticker_video.dart';
 
 /// PD-90: the account's sticker lists and the library, over `/stickers/*`. Sending goes through
 /// the message repository (a sticker is an ordinary message).
@@ -18,6 +20,16 @@ abstract interface class StickerRepository {
 
   /// "حفظ الستيكر": the sticker of a received message goes into My stickers.
   Future<void> saveReceived(String messageId);
+
+  /// PD-90 PR 5: turn an uploaded original video (a normal video upload into [conversationId]) into
+  /// the one sticker clip format: cut at [startMs] for up to 6 s, words overlay [overlayObjectKey]
+  /// drawn on it, metadata removed. The server does the work (a few seconds).
+  Future<StickerVideoClip> makeVideo({
+    required String conversationId,
+    required String objectKey,
+    required int startMs,
+    String? overlayObjectKey,
+  });
 }
 
 /// A build without the routes: no sticker button anywhere.
@@ -38,6 +50,15 @@ class NoStickerRepository implements StickerRepository {
 
   @override
   Future<void> saveReceived(String messageId) async {}
+
+  @override
+  Future<StickerVideoClip> makeVideo({
+    required String conversationId,
+    required String objectKey,
+    required int startMs,
+    String? overlayObjectKey,
+  }) =>
+      Future.error(StateError('video stickers are not available in this build'));
 }
 
 class HttpStickerRepository implements StickerRepository {
@@ -77,6 +98,33 @@ class HttpStickerRepository implements StickerRepository {
   Future<void> saveReceived(String messageId) async {
     await _client.post<Object?>('/stickers/save', data: {'messageId': messageId});
   }
+
+  @override
+  Future<StickerVideoClip> makeVideo({
+    required String conversationId,
+    required String objectKey,
+    required int startMs,
+    String? overlayObjectKey,
+  }) async {
+    final response = await _client.post<Object?>(
+      '/stickers/video',
+      data: stickerVideoRequest(
+        conversationId: conversationId,
+        objectKey: objectKey,
+        startMs: startMs,
+        overlayObjectKey: overlayObjectKey,
+      ),
+    );
+    final clip = StickerVideoClip.tryParse(response.data);
+    if (clip == null) {
+      throw const AppError(
+        AppErrorKind.server,
+        code: 'malformed_sticker_video_response',
+        debugDetail: 'POST /stickers/video carried no objectKey',
+      );
+    }
+    return clip;
+  }
 }
 
 /// In memory, for tests and the fixture backend. Behaves like the server for the parts the app
@@ -108,6 +156,19 @@ class FakeStickerRepository implements StickerRepository {
   final saved = <String>[];
   final favouriteCalls = <(String, bool)>[];
   final removed = <String>[];
+
+  /// The `makeVideo` calls (conversation, original key, start, overlay key), and what the next one
+  /// answers. [failNext] makes one throw.
+  final videoCalls = <({String conversationId, String objectKey, int startMs, String? overlayObjectKey})>[];
+  StickerVideoClip videoAnswer = const StickerVideoClip(
+    objectKey: 'conversations/fake/clip_1',
+    mimeType: 'video/mp4',
+    byteSize: 400000,
+    durationMs: 6000,
+    width: 480,
+    height: 480,
+    hasAudio: true,
+  );
 
   /// A failure to throw from the next call, once.
   Object? failNext;
@@ -163,5 +224,17 @@ class FakeStickerRepository implements StickerRepository {
   Future<void> saveReceived(String messageId) async {
     saved.add(messageId);
     _maybeFail();
+  }
+
+  @override
+  Future<StickerVideoClip> makeVideo({
+    required String conversationId,
+    required String objectKey,
+    required int startMs,
+    String? overlayObjectKey,
+  }) async {
+    videoCalls.add((conversationId: conversationId, objectKey: objectKey, startMs: startMs, overlayObjectKey: overlayObjectKey));
+    _maybeFail();
+    return videoAnswer;
   }
 }

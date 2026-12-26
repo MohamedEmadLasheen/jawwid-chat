@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/repositories.dart' show PendingAttachment, PendingVoiceNote;
+import '../../../core/data/repositories.dart' show PendingAttachment, PendingVoiceNote, UploadedAttachment;
 import '../../../core/media/media_picker.dart' show MediaPickException, MediaPickFailure;
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
@@ -17,26 +17,84 @@ import '../data/sticker_images.dart';
 import '../domain/sticker.dart';
 import '../domain/sticker_export_policy.dart';
 import 'sticker_sound.dart';
+import 'sticker_video_editor.dart';
 
 /// A sticker the person made, ready to send: the WebP upload and the words on it.
 class CreatedSticker {
-  const CreatedSticker({required this.webp, required this.words, this.sound});
+  const CreatedSticker({required this.webp, required this.words, this.sound, this.clip});
+
+  /// The still picture. For a video sticker it is the POSTER (the frame, the words on it).
   final PendingAttachment webp;
   final String words;
 
   /// PD-90 4/4: the optional recording made on the create screen (null: a silent sticker).
   final PendingVoiceNote? sound;
+
+  /// PD-90 PR 5: the converted clip of a video sticker, already in storage. Null for a still sticker.
+  final UploadedAttachment? clip;
 }
 
-/// Create-your-own (PD-90). Two big choices, "من صورة" and "كلام بس"; no settings.
-Future<CreatedSticker?> showStickerCreate(BuildContext context) {
+/// Create-your-own (PD-90). Big choices, "من صورة", "كلام بس" and (PR 5) "فيديو"; no settings.
+/// [conversationId] is the chat the sticker is for: a video goes up into it to be converted, so the
+/// "فيديو" choice shows only when it is given.
+Future<CreatedSticker?> showStickerCreate(BuildContext context, {String? conversationId}) {
   return Navigator.of(context, rootNavigator: true).push<CreatedSticker>(
-    MaterialPageRoute(fullscreenDialog: true, builder: (_) => const StickerCreateScreen()),
+    MaterialPageRoute(fullscreenDialog: true, builder: (_) => StickerCreateScreen(conversationId: conversationId)),
   );
 }
 
 class StickerCreateScreen extends ConsumerWidget {
-  const StickerCreateScreen({super.key});
+  const StickerCreateScreen({super.key, this.conversationId});
+
+  final String? conversationId;
+
+  /// "فيديو": record now or pick one, then the editor (trim, words, send).
+  Future<void> _fromVideo(BuildContext context, WidgetRef ref) async {
+    final l10n = L10n.of(context);
+    final picker = ref.read(stickerVideoPickerProvider);
+    final record = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.spacing5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.stickerVideoUpToSix, style: Theme.of(sheet).textTheme.bodyMedium),
+              const SizedBox(height: Spacing.spacing4),
+              if (picker.canRecord) ...[
+                _BigButton(
+                  key: const ValueKey('sticker-video-record'),
+                  icon: Icons.videocam_outlined,
+                  label: l10n.stickerVideoRecord,
+                  onPressed: () => Navigator.of(sheet).pop(true),
+                ),
+                const SizedBox(height: Spacing.spacing4),
+              ],
+              _BigButton(
+                key: const ValueKey('sticker-video-pick'),
+                icon: Icons.video_library_outlined,
+                label: l10n.stickerVideoPickGallery,
+                onPressed: () => Navigator.of(sheet).pop(false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (record == null || !context.mounted) return;
+    try {
+      final video = record ? await picker.record() : await picker.pick();
+      if (video == null || !context.mounted) return;
+      final result = await Navigator.of(context).push<CreatedSticker>(
+        MaterialPageRoute(builder: (_) => StickerVideoEditor(conversationId: conversationId!, video: video)),
+      );
+      if (result != null && context.mounted) Navigator.of(context).pop(result);
+    } on Object catch (error) {
+      if (context.mounted) _say(context, _pickFailure(l10n, error, camera: record));
+    }
+  }
 
   void _say(BuildContext context, String text) {
     ScaffoldMessenger.of(context)
@@ -145,6 +203,15 @@ class StickerCreateScreen extends ConsumerWidget {
                 if (result != null && context.mounted) Navigator.of(context).pop(result);
               },
             ),
+            if (conversationId != null) ...[
+              const SizedBox(height: Spacing.spacing5),
+              _BigChoice(
+                key: const ValueKey('sticker-create-video'),
+                icon: Icons.videocam_outlined,
+                label: l10n.stickerFromVideo,
+                onPressed: () => _fromVideo(context, ref),
+              ),
+            ],
             const SizedBox(height: Spacing.spacing6),
             Center(
               child: TextButton(
