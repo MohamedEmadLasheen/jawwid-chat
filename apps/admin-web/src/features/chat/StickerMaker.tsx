@@ -5,6 +5,7 @@ import { Icon } from '@/shared/components/Icon'
 import type { StickerShape } from './stickerApi'
 import { STICKER_MAX_CHARACTERS, STICKER_SIZE, type Crop } from './stickerMath'
 import { stickerCopyFor } from './stickerCopy'
+import { StickerVideoMaker, type MadeVideoSticker } from './StickerVideoMaker'
 import {
   PLAIN_SHAPES,
   STICKER_FONTS,
@@ -72,10 +73,10 @@ function useVisibleArea() {
 }
 
 /** Create your own: "من صورة" or "كلام بس". Everything is optional except the words (words-only) or the photo. */
-export function StickerMaker({ shapes, onClose, onMade }: { shapes: StickerShape[]; onClose: () => void; onMade: (made: MadeSticker) => void }) {
+export function StickerMaker({ shapes, onClose, onMade, video }: { shapes: StickerShape[]; onClose: () => void; onMade: (made: MadeSticker) => void; video?: { conversationId: string; visibility: 'customer' | 'internal'; onMade: (made: MadeVideoSticker) => void } }) {
   const { locale } = useI18n()
   const copy = stickerCopyFor(locale)
-  const [mode, setMode] = useState<'choose' | 'photo' | 'words'>('choose')
+  const [mode, setMode] = useState<'choose' | 'photo' | 'words' | 'video'>('choose')
   useVisibleArea()
   return (
     <Dialog title={copy.makeTitle} variant="sheet" onClose={onClose}>
@@ -90,9 +91,16 @@ export function StickerMaker({ shapes, onClose, onMade }: { shapes: StickerShape
               <Icon name="pencil" size={32} />
               <span>{copy.wordsOnly}</span>
             </button>
+            {video && (
+              <button type="button" className="stk-choice" data-testid="sticker-choice-video" onClick={() => setMode('video')}>
+                <Icon name="video" size={32} />
+                <span>{copy.fromVideo}</span>
+              </button>
+            )}
           </div>
         )}
         {mode === 'words' && <WordsMaker shapes={shapes} onBack={() => setMode('choose')} onMade={onMade} />}
+        {mode === 'video' && video && <StickerVideoMaker conversationId={video.conversationId} visibility={video.visibility} onBack={() => setMode('choose')} onMade={video.onMade} />}
         {mode === 'photo' && <PhotoMaker onBack={() => setMode('choose')} onMade={onMade} />}
       </div>
     </Dialog>

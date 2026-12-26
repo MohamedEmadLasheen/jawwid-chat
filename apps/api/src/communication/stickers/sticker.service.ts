@@ -7,6 +7,10 @@ import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../attachments/object-storage';
 import { buildObjectKey, conversationPrefix } from '../attachments/object-key';
 import { assertSafeObjectKey } from '../attachments/object-key';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { isMp4, StickerVideoProcessor, VIDEO_MAX_BYTES, VIDEO_MIME } from './sticker-video';
 
 /** PD-90 limits. A sticker a person makes is a 512x512 transparent WebP of at most 100 KB; its words at most 120 characters. */
 export const STICKER_MAX_BYTES = 100 * 1024;
@@ -35,6 +39,12 @@ export interface StickerItemDto {
   favourite: boolean;
   /** PD-90 PR 4: a made sticker may carry a short recording; it is silent until tapped. Null for the library. */
   sound: { durationMs: number | null } | null;
+  /**
+   * PD-90 PR 5: a made sticker may be a short clip (MP4, at most 6 s, square). `url` stays its still picture (the poster), so a
+   * client that does not know clips shows a still sticker. The clip plays by itself, looping and MUTED; the sound is a tap away,
+   * and only when `hasAudio`. Null for stills and the library.
+   */
+  video: { url: string; durationMs: number; hasAudio: boolean; byteSize: number } | null;
 }
 
 export interface StickerHomeDto {
@@ -62,7 +72,7 @@ export interface StickerScratch {
   /** Copies made into the conversation's namespace for this send. */
   copies: string[];
   /** A sticker row (and its object) made for this send by create-your-own. */
-  created: { id: string; objectKey: string; soundObjectKey: string | null } | null;
+  created: { id: string; objectKey: string; soundObjectKey: string | null; videoObjectKey: string | null; videoHasAudio: boolean | null } | null;
   /** The message was committed: nothing here may be removed any more. */
   done: boolean;
 }
@@ -85,6 +95,11 @@ type StickerRow = {
   soundMimeType: string | null;
   soundByteSize: number | null;
   soundDurationMs: number | null;
+  videoObjectKey: string | null;
+  videoMimeType: string | null;
+  videoByteSize: number | null;
+  videoDurationMs: number | null;
+  videoHasAudio: boolean | null;
 };
 
 /**
@@ -110,6 +125,7 @@ export class StickerService {
     private readonly prisma: PrismaService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Optional() private readonly urls: MediaUrlSigner = new MediaUrlSigner(),
+    @Optional() private readonly video: StickerVideoProcessor = new StickerVideoProcessor(),
   ) {}
 
   // ---- the flag ----------------------------------------------------------
@@ -249,6 +265,7 @@ export class StickerService {
         durationMs: null as number | null,
         width: s.width,
         height: s.height,
+        hasAudio: undefined as boolean | undefined,
       },
     ];
     // Saving keeps the sound, and so does sending it: the recording is copied into this chat beside the picture.
@@ -256,7 +273,14 @@ export class StickerService {
       const soundKey = buildObjectKey(conversationPrefix(conversationId));
       if (!(await this.storage.copy(s.soundObjectKey, soundKey))) throw notFound();
       scratch.copies.push(soundKey);
-      attachments.push({ kind: 'voice', objectKey: soundKey, mimeType: s.soundMimeType, byteSize: s.soundByteSize, checksumSha256: null, originalName: null, durationMs: s.soundDurationMs, width: null, height: null });
+      attachments.push({ kind: 'voice', objectKey: soundKey, mimeType: s.soundMimeType, byteSize: s.soundByteSize, checksumSha256: null, originalName: null, durationMs: s.soundDurationMs, width: null, height: null, hasAudio: undefined });
+    }
+    // A clip is copied the same way: into this chat, beside its still picture (which stays the message's picture).
+    if (s.videoObjectKey && s.videoMimeType && s.videoByteSize) {
+      const videoKey = buildObjectKey(conversationPrefix(conversationId));
+      if (!(await this.storage.copy(s.videoObjectKey, videoKey))) throw notFound();
+      scratch.copies.push(videoKey);
+      attachments.push({ kind: 'video', objectKey: videoKey, mimeType: s.videoMimeType, byteSize: s.videoByteSize, checksumSha256: null, originalName: null, durationMs: s.videoDurationMs, width: 480, height: 480, hasAudio: s.videoHasAudio === true });
     }
     return { stickerId: s.id, body: s.text ?? null, attachments };
   }
@@ -277,9 +301,27 @@ export class StickerService {
     // The picture, and at most one recording (voice-note limits apply: the send path already validated each attachment).
     const pictures = attachments.filter((a) => a.kind === 'image');
     const sounds = attachments.filter((a) => a.kind === 'voice');
-    if (pictures.length !== 1 || sounds.length > 1 || pictures.length + sounds.length !== attachments.length) throw invalid('a new sticker is one picture and at most one recording');
+    const clips = attachments.filter((a) => a.kind === 'video');
+    if (pictures.length !== 1 || sounds.length > 1 || clips.length > 1 || pictures.length + sounds.length + clips.length !== attachments.length) {
+      throw invalid('a new sticker is one picture and at most one recording or one clip');
+    }
+    if (sounds.length + clips.length > 1) throw invalid('a clip carries its own sound: no separate recording');
     const attachment = pictures[0]!;
     const sound = sounds[0] ?? null;
+    const clip = clips[0] ?? null;
+    // A clip is checked by what it REALLY is (its bytes, probed), not by what the client says: an MP4 of H.264 (+ AAC), 6 s at most,
+    // 480 px at most, no metadata, small. The conversion endpoint writes exactly that; anything else is refused.
+    let clipHasAudio: boolean | null = null;
+    let clipDurationMs: number | null = null;
+    if (clip) {
+      if (clip.mimeType.toLowerCase() !== VIDEO_MIME) throw invalid('a sticker clip is an MP4 file');
+      if (clip.byteSize > VIDEO_MAX_BYTES) throw invalid(`a sticker clip is at most ${Math.round(VIDEO_MAX_BYTES / 1024)} KB`);
+      const probe = await this.probeStored(clip.objectKey, clip.byteSize);
+      const why = probe.problem ?? this.video.verifyConverted(probe.info!, clip.byteSize);
+      if (why) throw invalid(why);
+      clipHasAudio = probe.info!.audioCodec !== null;
+      clipDurationMs = probe.info!.durationMs;
+    }
     if (attachment.mimeType.toLowerCase() !== 'image/webp') throw invalid('a sticker is a WebP picture');
     if (attachment.byteSize > STICKER_MAX_BYTES) throw invalid(`a sticker is at most ${STICKER_MAX_BYTES / 1024} KB`);
     for (const edge of [attachment.width, attachment.height]) {
@@ -293,8 +335,15 @@ export class StickerService {
     const id = randomUUID();
     const key = `stickers/user/${actorId}/${randomUUID()}`;
     if (!(await this.storage.copy(attachment.objectKey, key))) throw invalid('the picture was not uploaded');
-    scratch.created = { id, objectKey: key, soundObjectKey: null };
+    scratch.created = { id, objectKey: key, soundObjectKey: null, videoObjectKey: null, videoHasAudio: null };
     let soundKey: string | null = null;
+    let videoKey: string | null = null;
+    if (clip) {
+      videoKey = `stickers/user/${actorId}/${randomUUID()}`;
+      if (!(await this.storage.copy(clip.objectKey, videoKey))) throw invalid('the clip was not uploaded');
+      scratch.created.videoObjectKey = videoKey;
+      scratch.created.videoHasAudio = clipHasAudio;
+    }
     if (sound) {
       soundKey = `stickers/user/${actorId}/${randomUUID()}`;
       if (!(await this.storage.copy(sound.objectKey, soundKey))) throw invalid('the recording was not uploaded');
@@ -313,6 +362,7 @@ export class StickerService {
         width: attachment.width ?? 512,
         height: attachment.height ?? 512,
         ...(sound && soundKey ? { soundObjectKey: soundKey, soundMimeType: sound.mimeType, soundByteSize: sound.byteSize, soundDurationMs: sound.durationMs ?? null } : {}),
+        ...(clip && videoKey ? { videoObjectKey: videoKey, videoMimeType: VIDEO_MIME, videoByteSize: clip.byteSize, videoDurationMs: clipDurationMs, videoHasAudio: clipHasAudio } : {}),
       },
     });
     return id;
@@ -342,6 +392,7 @@ export class StickerService {
       await this.prisma.sticker.deleteMany({ where: { id: created.id } }).catch(() => undefined);
       await this.storage.delete(created.objectKey).catch(() => undefined);
       if (created.soundObjectKey) await this.storage.delete(created.soundObjectKey).catch(() => undefined);
+      if (created.videoObjectKey) await this.storage.delete(created.videoObjectKey).catch(() => undefined);
     }
   }
 
@@ -362,6 +413,8 @@ export class StickerService {
       text: string | null;
       /** The recording of the received sticker, if it has one: saving keeps the sound. */
       sound?: { objectKey: string; mimeType: string; byteSize: number; durationMs: number | null } | null;
+      /** The clip of a received video sticker: saving keeps the clip (and its sound track, which is inside it). */
+      video?: { objectKey: string; mimeType: string; byteSize: number; durationMs: number | null; hasAudio: boolean } | null;
     },
   ): Promise<StickerItemDto> {
     await this.assertEnabled(actorId);
@@ -384,6 +437,15 @@ export class StickerService {
         throw notFound();
       }
     }
+    let videoKey: string | null = null;
+    if (source.video) {
+      videoKey = `stickers/user/${actorId}/${randomUUID()}`;
+      if (!(await this.storage.copy(source.video.objectKey, videoKey))) {
+        await this.storage.delete(key).catch(() => undefined);
+        if (soundKey) await this.storage.delete(soundKey).catch(() => undefined);
+        throw notFound();
+      }
+    }
     try {
       const row = await this.prisma.sticker.create({
         data: {
@@ -397,12 +459,14 @@ export class StickerService {
           width: source.width,
           height: source.height,
           ...(source.sound && soundKey ? { soundObjectKey: soundKey, soundMimeType: source.sound.mimeType, soundByteSize: source.sound.byteSize, soundDurationMs: source.sound.durationMs } : {}),
+          ...(source.video && videoKey ? { videoObjectKey: videoKey, videoMimeType: source.video.mimeType, videoByteSize: source.video.byteSize, videoDurationMs: source.video.durationMs, videoHasAudio: source.video.hasAudio } : {}),
         },
       });
       return this.toItem(row, actorId, false);
     } catch (e) {
       await this.storage.delete(key).catch(() => undefined);
       if (soundKey) await this.storage.delete(soundKey).catch(() => undefined);
+      if (videoKey) await this.storage.delete(videoKey).catch(() => undefined);
       throw e;
     }
   }
@@ -417,10 +481,10 @@ export class StickerService {
     const origin = await tx.sticker.findUnique({ where: { id: stickerId }, select: { id: true, kind: true, rootId: true } });
     if (!origin || origin.kind !== 'user') return [];
     const root = origin.rootId ?? origin.id;
-    const rows = await tx.sticker.findMany({ where: { kind: 'user', revokedAt: null, OR: [{ id: root }, { rootId: root }] }, select: { id: true, objectKey: true, soundObjectKey: true } });
+    const rows = await tx.sticker.findMany({ where: { kind: 'user', revokedAt: null, OR: [{ id: root }, { rootId: root }] }, select: { id: true, objectKey: true, soundObjectKey: true, videoObjectKey: true } });
     if (rows.length === 0) return [];
     await tx.sticker.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { revokedAt: new Date(), updatedAt: new Date() } });
-    return rows.flatMap((r) => (r.soundObjectKey ? [r.objectKey, r.soundObjectKey] : [r.objectKey]));
+    return rows.flatMap((r) => [r.objectKey, ...(r.soundObjectKey ? [r.soundObjectKey] : []), ...(r.videoObjectKey ? [r.videoObjectKey] : [])]);
   }
 
   /** After the delete committed: the revoked copies' bytes. */
@@ -431,7 +495,7 @@ export class StickerService {
   // ---- reading the bytes ---------------------------------------------------
 
   /** The media route's decision: a library sticker for anyone who has the feature, a person's own only for them. */
-  async authorizeRead(stickerId: string, actorId: string, variant: 'o' | 't'): Promise<{ objectKey: string }> {
+  async authorizeRead(stickerId: string, actorId: string, variant: 'o' | 't' | 'v'): Promise<{ objectKey: string }> {
     if (!isUuid(stickerId)) throw notFound();
     if (!(await this.enabled(actorId))) throw notFound();
     const shape = await this.prisma.stickerShape.findUnique({ where: { id: stickerId } });
@@ -443,11 +507,37 @@ export class StickerService {
     if (!s || s.revokedAt) throw notFound();
     const allowed = s.kind === 'library' ? s.active : s.ownerId === actorId && !s.removedAt;
     if (!allowed) throw notFound();
+    if (variant === 'v') {
+      if (!s.videoObjectKey) throw notFound();
+      return { objectKey: assertSafeObjectKey(s.videoObjectKey) };
+    }
     const objectKey = variant === 't' && s.thumbObjectKey ? s.thumbObjectKey : s.objectKey;
     return { objectKey: assertSafeObjectKey(objectKey) };
   }
 
   // ---- helpers -------------------------------------------------------------
+
+  /** Read a stored clip (at most the clip cap, never more) into a temp file and ask ffprobe what it is. */
+  private async probeStored(objectKey: string, declaredBytes: number) {
+    const head = await this.storage.readHead(objectKey, 16);
+    if (!head || !isMp4(head.head)) return { problem: 'the clip is not an MP4 file', info: null };
+    if (head.byteSize !== declaredBytes || head.byteSize > VIDEO_MAX_BYTES) return { problem: 'the clip size is not valid', info: null };
+    const stored = await this.storage.read(objectKey);
+    if (!stored || stored === 'unsatisfiable') return { problem: 'the clip was not uploaded', info: null };
+    const chunks: Buffer[] = [];
+    if (Buffer.isBuffer(stored.body)) chunks.push(stored.body);
+    else for await (const c of stored.body) chunks.push(Buffer.from(c));
+    const dir = await mkdtemp(join(tmpdir(), 'jawwid-clip-'));
+    try {
+      const file = join(dir, 'clip.mp4');
+      await writeFile(file, Buffer.concat(chunks));
+      return { problem: null, info: await this.video.probe(file) };
+    } catch {
+      return { problem: 'the clip could not be read', info: null };
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
 
   private async usableFor(actorId: string, stickerId: string) {
     const s = isUuid(stickerId) ? await this.prisma.sticker.findUnique({ where: { id: stickerId } }) : null;
@@ -470,6 +560,14 @@ export class StickerService {
       height: r.height,
       favourite,
       sound: r.soundObjectKey ? { durationMs: r.soundDurationMs } : null,
+      video: r.videoObjectKey
+        ? {
+            url: this.urls.urlBucketed('stickers', r.id, 'v', actorId, STICKER_URL_BUCKET_SECONDS),
+            durationMs: r.videoDurationMs ?? 0,
+            hasAudio: r.videoHasAudio === true,
+            byteSize: r.videoByteSize ?? 0,
+          }
+        : null,
     };
   }
 }

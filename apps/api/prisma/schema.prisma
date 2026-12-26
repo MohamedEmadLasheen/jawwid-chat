@@ -404,6 +404,8 @@ model MessageAttachment {
   width              Int?
   height             Int?
   thumbnailObjectKey String?  @map("thumbnail_object_key")
+  /// PD-90 PR 5: a sticker clip's sound track (null for everything else).
+  hasAudio           Boolean? @map("has_audio")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@map("message_attachment")
@@ -3718,6 +3720,12 @@ model Sticker {
   soundMimeType   String?        @map("sound_mime_type")
   soundByteSize   Int?           @map("sound_byte_size")
   soundDurationMs Int?           @map("sound_duration_ms")
+  /// PD-90 PR 5: an optional short clip (create-your-own only); the poster is `objectKey`. Copied with the picture.
+  videoObjectKey  String?        @unique @map("video_object_key")
+  videoMimeType   String?        @map("video_mime_type")
+  videoByteSize   Int?           @map("video_byte_size")
+  videoDurationMs Int?           @map("video_duration_ms")
+  videoHasAudio   Boolean?       @map("video_has_audio")
   mimeType       String          @default("image/webp") @map("mime_type")
   byteSize       Int             @map("byte_size")
   width          Int?
