@@ -336,6 +336,8 @@ abstract final class WireMappers {
       // always sends it, and a create/sync response that omits it is not
       // describing a badge.
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,
+      // PD-91: the viewer's own "marked unread" (absent from an older server: false).
+      markedUnread: viewerState?['markedUnread'] == true,
       isPinned: viewerState != null ? viewerState['pinned'] == true : isPinned,
       isMuted: viewerState != null
           ? (mutedUntil != null && mutedUntil.isAfter(DateTime.now()))

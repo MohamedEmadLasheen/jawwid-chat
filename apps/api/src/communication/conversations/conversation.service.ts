@@ -2524,6 +2524,7 @@ export class ConversationService {
         favoritedAt: true,
         theme: true,
         wallpaperObjectKey: true,
+        markedUnreadAt: true,
       },
     });
     return new Map(rows.map((r) => [r.conversationId, r]));

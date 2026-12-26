@@ -331,7 +331,7 @@ describe('unread across the readers of a held private chat (owner, 2026-12-21): 
     ['a private chat with a parent', () => conversations.getOrCreateDirect(ids.staff, ids.parent), ids.parent],
   ] as const;
 
-  it.each(cases)('%s: a new message is unread for the primary AND the substitute; either reading clears both; the managers keep their own position', async (_label, open, writer) => {
+  it.each(cases)('%s: a new message is unread for the primary AND the substitute; each one reading clears only her own (PD-91); the managers keep their own position', async (_label, open, writer) => {
     await makeSubstitute();
     const chat = (await open()).id;
     await messages.send({ conversationId: chat, senderId: writer, body: 'a new message' });
@@ -340,22 +340,20 @@ describe('unread across the readers of a held private chat (owner, 2026-12-21): 
     expect(await unread(chat, ids.manager)).toBe(1);
     expect(await unread(chat, ids.sa)).toBe(1);
     await messages.markReadUpTo(chat, ids.sub, await lastSeq(chat));
-    expect(await unread(chat, ids.staff)).toBe(0);
     expect(await unread(chat, ids.sub)).toBe(0);
+    expect(await unread(chat, ids.staff)).toBe(1); // the primary has not opened it herself
     expect(await unread(chat, ids.manager)).toBe(1); // oversight reads on their own
     expect(await unread(chat, ids.sa)).toBe(1);
+    await messages.markReadUpTo(chat, ids.staff, await lastSeq(chat));
+    expect(await unread(chat, ids.staff)).toBe(0);
     await messages.send({ conversationId: chat, senderId: writer, body: 'one more' });
     expect(await unread(chat, ids.staff)).toBe(1);
     expect(await unread(chat, ids.sub)).toBe(1);
     await messages.markReadUpTo(chat, ids.staff, await lastSeq(chat));
-    expect(await unread(chat, ids.sub)).toBe(0);
-    await messages.send({ conversationId: chat, senderId: writer, body: 'and a reply settles it' });
-    await messages.send({ conversationId: chat, senderId: ids.sub, body: 'answered by the substitute' });
-    expect(await unread(chat, ids.staff)).toBe(0);
-    expect(await unread(chat, ids.sub)).toBe(0);
+    expect(await unread(chat, ids.sub)).toBe(1); // and hers stays hers
   });
 
-  it('a standing backup (no handover) shares the read state of the primary\'s teacher chat the same way', async () => {
+  it('a standing backup (no handover) has her own read state in the primary\'s teacher chat', async () => {
     const backup = randomUUID();
     await prisma.$executeRawUnsafe(`insert into chat.staff (id, organization_id, name, role) values ('${backup}'::uuid, '${ORG}'::uuid, 'Standing Backup', 'admin')`);
     await supervise(prisma, backup, []);
@@ -367,10 +365,9 @@ describe('unread across the readers of a held private chat (owner, 2026-12-21): 
       expect(await unread(chat, ids.staff)).toBeGreaterThanOrEqual(1);
       expect(await unread(chat, backup)).toBeGreaterThanOrEqual(1);
       await messages.markReadUpTo(chat, backup, await lastSeq(chat));
-      expect(await unread(chat, ids.staff)).toBe(0);
       expect(await unread(chat, backup)).toBe(0);
+      expect(await unread(chat, ids.staff)).toBeGreaterThanOrEqual(1); // her own position (PD-91)
       await messages.send({ conversationId: chat, senderId: ids.teacher, body: 'again' });
-      expect(await unread(chat, ids.staff)).toBe(1);
       expect(await unread(chat, backup)).toBe(1);
     } finally {
       await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid and ended_at is null`);
@@ -385,26 +382,25 @@ describe('unread across the readers of a held private chat (owner, 2026-12-21): 
     try {
       const chat = (await conversations.getOrCreateDirect(ids.staff, ids.manager)).id;
       await messages.send({ conversationId: chat, senderId: ids.manager, body: 'for the supervisor' });
-      expect(await unread(chat, backup)).toBe(1);
+      expect(await unread(chat, backup)).toBeGreaterThanOrEqual(1); // her own position: older history counts for her too (PD-91)
       const reply = await messages.send({ conversationId: chat, senderId: backup, body: 'the backup answers' });
       const row = await prisma.message.findUniqueOrThrow({ where: { id: reply.id } });
       expect(row.authorId).toBe(backup);
       expect(row.displayAuthorId).toBe(ids.staff);
-      expect(await unread(chat, backup)).toBe(0);
     } finally {
       await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid and ended_at is null`);
     }
   });
 
-  it('a private staff-to-staff chat of the primary is held too: unread follows the primary, and either reading clears both (owner, 2026-12-22)', async () => {
+  it('a private staff-to-staff chat of the primary is held too: each reads on her own (PD-91)', async () => {
     await makeSubstitute();
     const chat = (await conversations.getOrCreateDirect(ids.staff, ids.manager)).id;
     await messages.send({ conversationId: chat, senderId: ids.manager, body: 'to the supervisor' });
-    expect(await unread(chat, ids.staff)).toBe(1);
+    expect(await unread(chat, ids.staff)).toBeGreaterThanOrEqual(1);
     expect(await unread(chat, ids.sub)).toBe(1);
     await messages.markReadUpTo(chat, ids.sub, await lastSeq(chat));
-    expect(await unread(chat, ids.staff)).toBe(0);
     expect(await unread(chat, ids.sub)).toBe(0);
+    expect(await unread(chat, ids.staff)).toBeGreaterThanOrEqual(1);
   });
 
   it('the super admin\'s private chat with the primary is the super admin\'s alone: the substitute never reaches it (PD-89)', async () => {
@@ -490,7 +486,7 @@ describe('DEC-25: a live handover covers the primary\'s private chats with teach
     }
   });
 
-  it('a new teacher message is unread for the primary AND the substitute; either one reading clears it for both', async () => {
+  it('a new teacher message is unread for the primary AND the substitute; each one reading clears only her own (PD-91)', async () => {
     await makeSubstitute();
     const withTeacher = await conversations.getOrCreateDirect(ids.staff, ids.teacher);
     const unread = async (who: string) => (await messages.unreadCountsFor([withTeacher.id], who)).get(withTeacher.id) ?? 0;
@@ -500,6 +496,8 @@ describe('DEC-25: a live handover covers the primary\'s private chats with teach
     expect(await unread(ids.sub)).toBeGreaterThanOrEqual(1);
     await messages.markReadUpTo(withTeacher.id, ids.sub, await lastSeq());
     expect(await unread(ids.sub)).toBe(0);
+    expect(await unread(ids.staff)).toBeGreaterThanOrEqual(1);
+    await messages.markReadUpTo(withTeacher.id, ids.staff, await lastSeq());
     expect(await unread(ids.staff)).toBe(0);
     await messages.send({ conversationId: withTeacher.id, senderId: ids.teacher, body: 'another one' });
     expect(await unread(ids.staff)).toBe(1);
