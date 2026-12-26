@@ -1,6 +1,6 @@
 import { parseArgs } from '../../../src/cli/import-stickers';
 import { parseCsv, parseList, planImport, type ExistingSticker } from '../../../src/communication/stickers/sticker-import';
-import { isWebp, stickerGroup, STICKER_MAX_BYTES } from '../../../src/communication/stickers/sticker.service';
+import { isWebp, stickerGroup, STICKER_LIBRARY_MAX_BYTES, STICKER_MAX_BYTES } from '../../../src/communication/stickers/sticker.service';
 import { messagePreview } from '../../../src/communication/notifications/push-details';
 
 const webp = (n = 100) => Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(n)]);
@@ -14,6 +14,17 @@ describe('sticker import: the list', () => {
     expect(stickerGroup('18-f')).toBe('18');
     expect(stickerGroup('18-b')).toBe('18');
     expect(stickerGroup('18')).toBe('18');
+  });
+
+  it('pairs the animated boy and girl versions, and never merges them with the still ones', () => {
+    expect(stickerGroup('18-a')).toBe('18-a');
+    expect(stickerGroup('18-b-a')).toBe('18-a');
+    expect(stickerGroup('18-f-a')).toBe('18-a');
+    expect(stickerGroup('18-b-f-a')).toBe('18-b-a'); // pairs with its own still twin's group, 18-b-f -> 18-b
+    expect(stickerGroup('18-b-f')).toBe('18-b');
+    expect(stickerGroup('badge-juz-21-a')).toBe('badge-juz-21-a');
+    expect(stickerGroup('18-a')).not.toBe(stickerGroup('18'));
+    expect(stickerGroup(null)).toBeNull();
   });
 
   it('names every problem and skips only that row: a repeated id, a bad version, a missing section, a bad order', () => {
@@ -57,11 +68,31 @@ describe('sticker import: the plan (safe to re-run, updates by id, dry run)', ()
     expect(plan.missingFromList).toEqual(['old']);
   });
 
-  it('refuses a missing file, a file over 100 KB, and a file that is not WebP', () => {
-    const plan = planImport(list, new Map([['1', { bytes: webp(STICKER_MAX_BYTES) }], ['2', { bytes: Buffer.from('<svg/>') }]]), new Map());
+  it('refuses a missing file, a library file over 500 KB, and a file that is not WebP', () => {
+    const plan = planImport(list, new Map([['1', { bytes: webp(STICKER_LIBRARY_MAX_BYTES) }], ['2', { bytes: Buffer.from('<svg/>') }]]), new Map());
     expect(plan.problems.map((p) => p.id)).toEqual(['1', '2']);
     expect(planImport(list, new Map(), new Map()).problems).toHaveLength(2);
     expect(isWebp(webp())).toBe(true);
+  });
+
+  it('the two size limits: a library file may be up to 500 KB, a sticker a person makes stays at 100 KB', () => {
+    expect(STICKER_MAX_BYTES).toBe(100 * 1024);
+    expect(STICKER_LIBRARY_MAX_BYTES).toBe(500 * 1024);
+    const header = webp(0).length;
+    const fits = (n: number) => planImport(list, new Map([['1', { bytes: webp(n - header) }], ['2', { bytes: webp() }]]), new Map()).problems.length === 0;
+    expect(fits(STICKER_MAX_BYTES + 1)).toBe(true); // over the made-sticker limit, fine for the library
+    expect(fits(STICKER_LIBRARY_MAX_BYTES)).toBe(true);
+    expect(fits(STICKER_LIBRARY_MAX_BYTES + 1)).toBe(false);
+  });
+
+  it('an animated sticker beside its still twin: same section, same place, a re-run changes nothing', () => {
+    const both = parseList({ stickers: [sticker('18', { order: 18 }), sticker('18-a', { order: 18 })] }).list;
+    const bytes = new Map([['18', { bytes: webp() }], ['18-a', { bytes: webp(300 * 1024) }]]);
+    const first = planImport(both, bytes, new Map([stored('18', { sortOrder: 18 })]));
+    expect(first.problems).toEqual([]);
+    expect(first.items).toEqual([{ id: '18', action: 'unchanged', changes: [] }, { id: '18-a', action: 'create', changes: [] }]);
+    const again = planImport(both, bytes, new Map([stored('18', { sortOrder: 18 }), stored('18-a', { sortOrder: 18, byteSize: 300 * 1024 + webp(0).length })]));
+    expect(again.items.map((i) => i.action)).toEqual(['unchanged', 'unchanged']);
   });
 
   it('the command is a dry run unless --write, which needs --target', () => {

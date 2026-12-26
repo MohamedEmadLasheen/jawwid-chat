@@ -1,4 +1,4 @@
-import { isWebp, STICKER_MAX_BYTES } from './sticker.service';
+import { isWebp, STICKER_LIBRARY_MAX_BYTES } from './sticker.service';
 
 /**
  * PD-90: the sticker library import. The artwork arrives as a folder of WebP files plus a list; this is the pure part
@@ -127,7 +127,7 @@ export function planImport(
   for (const s of list.stickers) {
     const file = files.get(s.id);
     if (!file) { problems.push({ id: s.id, problem: `file ${s.id}.webp is missing` }); continue; }
-    if (file.bytes.length > STICKER_MAX_BYTES) { problems.push({ id: s.id, problem: `file is ${file.bytes.length} bytes; the limit is ${STICKER_MAX_BYTES}` }); continue; }
+    if (file.bytes.length > STICKER_LIBRARY_MAX_BYTES) { problems.push({ id: s.id, problem: `file is ${file.bytes.length} bytes; the limit is ${STICKER_LIBRARY_MAX_BYTES}` }); continue; }
     if (!isWebp(file.bytes.subarray(0, 16))) { problems.push({ id: s.id, problem: 'file is not a WebP picture' }); continue; }
     const have = existing.get(s.id);
     if (!have) { items.push({ id: s.id, action: 'create', changes: [] }); continue; }

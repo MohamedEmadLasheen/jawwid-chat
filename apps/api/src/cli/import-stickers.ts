@@ -62,7 +62,9 @@ async function main(): Promise<void> {
   const prisma = process.env.DATABASE_URL ? cliPrismaClient() : null;
   try {
     const existing = new Map<string, ExistingSticker>();
+    let storedSections = new Set<string>();
     if (prisma) {
+      storedSections = new Set((await prisma.stickerSection.findMany({ select: { slug: true } })).map((r) => r.slug));
       const rows = await prisma.sticker.findMany({ where: { kind: 'library' }, include: { section: true } });
       for (const r of rows) existing.set(r.libraryKey!, { libraryKey: r.libraryKey!, sectionName: r.section?.nameAr ?? null, sortOrder: r.sortOrder, text: r.text, version: r.version, audience: r.audience, style: r.style, byteSize: r.byteSize });
     }
@@ -70,7 +72,9 @@ async function main(): Promise<void> {
     const shapeProblems = list.shapes.filter((s) => !shapeFiles.has(s.id)).map((s) => ({ id: s.id, problem: `file shapes/${s.id}.webp is missing` }));
     const problems = [...listProblems, ...plan.problems, ...shapeProblems];
     const count = (x: string) => plan.items.filter((i) => i.action === x).length;
-    const summary = { create: count('create'), update: count('update'), unchanged: count('unchanged'), shapes: list.shapes.length, problems, missingFromList: plan.missingFromList };
+    // A section name the database does not hold yet would become a NEW section: say so (the dry run is where to catch a typo).
+    const newSections = prisma ? [...new Set(list.stickers.map((x) => x.section))].filter((n) => !storedSections.has(n)) : [];
+    const summary = { newSections, create: count('create'), update: count('update'), unchanged: count('unchanged'), shapes: list.shapes.length, problems, missingFromList: plan.missingFromList };
 
     if (!a.write) {
       process.stdout.write(`${JSON.stringify({ dryRun: true, ...summary }, null, 2)}\n`);
