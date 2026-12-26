@@ -203,8 +203,13 @@ export function StickerVideoMaker({
       await ensureFont(font, text)
       v.pause?.()
       await seekTo(v, startMs / 1000)
-      const poster = await makePoster(v, text, font)
-      if (!poster) throw new Error('poster')
+      const made = await makePoster(v, text, font)
+      if (!made.ok) {
+        // The same honest reasons as the other makers: "too big" only when it really is, never for a browser that cannot encode.
+        setError(made.reason === 'too-big' ? copy.tooBig : made.reason === 'encoder-load' ? copy.encoderLoad : made.reason === 'canvas' ? copy.cannotDraw : copy.cannotMake)
+        return
+      }
+      const poster = made.file
       const overlay = await makeOverlay(text, font)
       const clip = await convertClip({ conversationId, visibility, original: source.file, startMs: clampStart(startMs, source.durationMs), overlay })
       onMade({ poster, body: text.trim(), clip })

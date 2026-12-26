@@ -1,6 +1,6 @@
 import { STICKER_SIZE } from './stickerMath'
 import { OVERLAY_SIZE } from './stickerVideo'
-import { PHOTO_TEXT_AREA, drawWords, drawPhotoSticker, exportSticker, type StickerFont } from './stickerRender'
+import { PHOTO_TEXT_AREA, drawWords, drawPhotoSticker, exportSticker, type ExportResult, type StickerFont } from './stickerRender'
 
 /** Words only on a transparent 512 square (the same look as the words on a photo sticker). Used live and for the overlay. */
 export function drawVideoWords(ctx: CanvasRenderingContext2D, text: string, font: StickerFont): void {
@@ -28,7 +28,7 @@ export async function makeOverlay(text: string, font: StickerFont): Promise<File
 }
 
 /** The still poster: the frame under the video's current time (already seeked), centre-cropped square, with the words. */
-export function makePoster(video: HTMLVideoElement, text: string, font: StickerFont): Promise<File | null> {
+export function makePoster(video: HTMLVideoElement, text: string, font: StickerFont): Promise<ExportResult> {
   return exportSticker((ctx, scale) =>
     drawPhotoSticker(ctx, {
       image: video,
