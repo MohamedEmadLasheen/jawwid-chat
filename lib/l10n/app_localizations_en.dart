@@ -6313,4 +6313,61 @@ class L10nEn extends L10n {
 
   @override
   String get notificationPermissionContinue => 'Continue';
+
+  @override
+  String get composerEmoji => 'Emoji';
+
+  @override
+  String get emojiPickerRegion => 'Emoji picker';
+
+  @override
+  String get emojiSearchHint => 'Search emoji';
+
+  @override
+  String get emojiRecent => 'Recently used';
+
+  @override
+  String get emojiNoMatch => 'No emoji by that name';
+
+  @override
+  String get emojiLoading => 'Loading…';
+
+  @override
+  String get emojiLoadFailed => 'Could not load the emoji. Try again.';
+
+  @override
+  String get emojiRetry => 'Try again';
+
+  @override
+  String get emojiTones => 'Skin tone';
+
+  @override
+  String get emojiDefaultTone => 'Default (yellow)';
+
+  @override
+  String get emojiGroupSmileys => 'Smileys & emotion';
+
+  @override
+  String get emojiGroupPeople => 'People & body';
+
+  @override
+  String get emojiGroupAnimals => 'Animals & nature';
+
+  @override
+  String get emojiGroupFood => 'Food & drink';
+
+  @override
+  String get emojiGroupTravel => 'Travel & places';
+
+  @override
+  String get emojiGroupActivities => 'Activities';
+
+  @override
+  String get emojiGroupObjects => 'Objects';
+
+  @override
+  String get emojiGroupSymbols => 'Symbols';
+
+  @override
+  String get emojiGroupFlags => 'Flags';
 }
