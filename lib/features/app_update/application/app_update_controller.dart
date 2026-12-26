@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -63,6 +65,16 @@ final appUpdateDayStoreProvider = Provider<AppUpdateDayStore>(
   (ref) => const SharedPreferencesAppUpdateDayStore(),
 );
 
+/// How long the small bar stays when nobody touches it, counted from the moment it appears. Overridden in tests.
+final appUpdateBarLifetimeProvider = Provider<Duration>(
+  (ref) => const Duration(minutes: 3),
+);
+
+/// The clock the bar's lifetime is measured on (a phone's timers stop while the app is in the background). Overridden in tests.
+final appUpdateClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 /// The local calendar day, `2026-12-25`. Overridden in tests.
 final appUpdateTodayProvider = Provider<String Function()>(
   (ref) => () {
@@ -98,16 +110,49 @@ final appUpdateLauncherProvider = Provider<Future<bool> Function(Uri)>(
 /// Decides what to show from what the server says is live and what is installed.
 ///
 ///  * Only an installed version OLDER than the platform's own row triggers anything.
-///  * `normal`: the bar, at most once a day (the day is recorded when it first appears), and not again once closed.
+///  * `normal`: the bar, at most once a day (the day is recorded when it first appears), not again once closed, and gone by
+///    itself after [appUpdateBarLifetimeProvider] if nobody touches it.
 ///  * `required`: the full screen, every time, until the app is updated or the setting is switched back.
 ///  * A check that fails (offline, server down, malformed answer) changes nothing and shows nothing: the app works as usual.
 ///    Nothing here ever signs anybody out.
 class AppUpdateController extends Notifier<AppUpdateState> {
   bool _checking = false;
   String? _closedFor;
+  Timer? _barTimer;
+  DateTime? _barShownAt;
 
   @override
-  AppUpdateState build() => const AppUpdateState();
+  AppUpdateState build() {
+    ref.onDispose(_cancelBarTimer);
+    return const AppUpdateState();
+  }
+
+  void _cancelBarTimer() {
+    _barTimer?.cancel();
+    _barTimer = null;
+    _barShownAt = null;
+  }
+
+  /// The bar came up: it leaves by itself after its lifetime if nobody closed it. The day is already recorded, so it does
+  /// not come back today.
+  void _startBarTimer() {
+    _cancelBarTimer();
+    _barShownAt = ref.read(appUpdateClockProvider)();
+    _barTimer = Timer(ref.read(appUpdateBarLifetimeProvider), _expireBar);
+  }
+
+  void _expireBar() {
+    _cancelBarTimer();
+    if (state.mode == AppUpdateMode.bar) state = const AppUpdateState();
+  }
+
+  /// Back from the background: the timer may not have run while the phone slept, so the clock decides.
+  bool _barIsStale() {
+    final shownAt = _barShownAt;
+    if (state.mode != AppUpdateMode.bar || shownAt == null) return false;
+    final age = ref.read(appUpdateClockProvider)().difference(shownAt);
+    return age >= ref.read(appUpdateBarLifetimeProvider);
+  }
 
   Future<void> check() async {
     if (_checking) return;
@@ -120,6 +165,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       final notice = await ref
           .read(appUpdateRepositoryProvider)
           .notice(platform);
+      if (_barIsStale()) _expireBar();
       state = await _decide(installed, notice);
     } on Object {
       // Offline, or the server said no: nothing to show, nothing to break.
@@ -133,10 +179,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     AppUpdateNotice? notice,
   ) async {
     if (notice == null || !isOlderVersion(installed, notice.version)) {
+      _cancelBarTimer();
       return const AppUpdateState();
     }
     if (notice.type == AppUpdateType.required) {
-      return AppUpdateState(mode: AppUpdateMode.required, version: notice.version);
+      _cancelBarTimer();
+      return AppUpdateState(
+        mode: AppUpdateMode.required,
+        version: notice.version,
+      );
     }
     if (_closedFor == notice.version) return const AppUpdateState();
     if (state.mode == AppUpdateMode.bar && state.version == notice.version) {
@@ -146,6 +197,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     final today = ref.read(appUpdateTodayProvider)();
     if (await store.lastShownDay() == today) return const AppUpdateState();
     await store.markShown(today);
+    _startBarTimer();
     return AppUpdateState(mode: AppUpdateMode.bar, version: notice.version);
   }
 
@@ -153,11 +205,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   void close() {
     if (state.mode != AppUpdateMode.bar) return;
     _closedFor = state.version;
+    _cancelBarTimer();
     state = const AppUpdateState();
   }
 
   /// Signed out: nothing about the last account's check stays on screen.
-  void reset() => state = const AppUpdateState();
+  void reset() {
+    _cancelBarTimer();
+    state = const AppUpdateState();
+  }
 
   /// "حدّث": the app's page in this phone's store.
   Future<void> openStore() async {

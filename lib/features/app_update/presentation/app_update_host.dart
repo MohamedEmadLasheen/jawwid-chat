@@ -12,7 +12,8 @@ import '../application/app_update_controller.dart';
 /// Mounted once around the whole app (app.dart). It asks the server what is live in THIS phone's store when the app opens
 /// signed in and again each time it comes back to the foreground; [AppUpdateController] decides what the answer means.
 ///
-///  * `normal`: a small bar over the top of the app with "حدّث" and a close button, at most once a day;
+///  * `normal`: a small, pale strip above the app (never over it) with "حدّث" and a close button; at most once a day, and
+///    it goes away by itself a few minutes after it appears (see [AppUpdateController]);
 ///  * `required`: a full screen with "حدّث" and no way past it;
 ///  * never over a call: while a call is ringing, being placed or on, nothing is laid over the app (the call screen has the
 ///    whole phone), and what is due appears when the call ends;
@@ -74,36 +75,64 @@ class _AppUpdateHostState extends ConsumerState<AppUpdateHost>
     final controller = ref.read(appUpdateControllerProvider.notifier);
     final l10n = L10n.of(context);
 
+    // The bar never covers anything: it takes its own strip above the app and the app sits below it. While the keyboard is
+    // up (someone is writing) the strip folds away so the message box keeps all the room.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showBar = mode == AppUpdateMode.bar && !keyboardUp;
+    final inset = MediaQuery.paddingOf(context).top;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+
+    // The tree under the app has the same shape in every mode (bar, none, required): the app is never re-created, so
+    // what someone is typing, or where they have scrolled to, is not lost when the bar comes or goes.
     return Stack(
       children: [
-        if (mode == AppUpdateMode.bar)
-          Column(
-            children: [
-              _UpdateBar(
-                onUpdate: controller.openStore,
-                onClose: controller.close,
-              ),
-              // The bar already sits under the status bar: what is below it must not pad for it a second time.
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: widget.child,
-                ),
-              ),
-            ],
-          )
-        else
-          Positioned.fill(
-            // Behind the full screen nothing can be reached by a screen reader or a keyboard.
-            child: ExcludeSemantics(
-              excluding: mode == AppUpdateMode.required,
-              child: ExcludeFocus(
-                excluding: mode == AppUpdateMode.required,
-                child: widget.child,
-              ),
-            ),
+        Positioned.fill(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: showBar ? 1 : 0),
+            duration: duration,
+            curve: Curves.easeOut,
+            builder: (context, open, _) {
+              final media = MediaQuery.of(context);
+              return Column(
+                children: [
+                  if (open > 0)
+                    ClipRect(
+                      child: Align(
+                        alignment: AlignmentDirectional.bottomStart,
+                        heightFactor: open,
+                        child: _UpdateBar(
+                          onUpdate: controller.openStore,
+                          onClose: controller.close,
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  Expanded(
+                    // While the bar sits under the status bar, what is below it must not pad for it a second time.
+                    child: MediaQuery(
+                      data: media.copyWith(
+                        padding: media.padding.copyWith(
+                          top: inset * (1 - open),
+                        ),
+                      ),
+                      // Behind the full screen nothing can be reached by a screen reader or a keyboard.
+                      child: ExcludeSemantics(
+                        excluding: mode == AppUpdateMode.required,
+                        child: ExcludeFocus(
+                          excluding: mode == AppUpdateMode.required,
+                          child: widget.child,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
+        ),
         if (mode == AppUpdateMode.required)
           Positioned.fill(
             child: _RequiredScreen(
@@ -118,55 +147,76 @@ class _AppUpdateHostState extends ConsumerState<AppUpdateHost>
   }
 }
 
+/// The quiet version: pale, one line, no colour that shouts. It is a strip above the app, not a layer over it.
 class _UpdateBar extends StatelessWidget {
   const _UpdateBar({required this.onUpdate, required this.onClose});
 
   final VoidCallback onUpdate;
   final VoidCallback onClose;
 
+  /// The close button is at least this big in both directions: easy to hit with a thumb.
+  static const double _tap = 48;
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Material(
       key: const ValueKey('app-update-bar'),
-      color: scheme.primaryContainer,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: Spacing.spacing5,
-            end: Spacing.spacing3,
-            top: Spacing.spacing2,
-            bottom: Spacing.spacing2,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    l10n.appUpdateBarText,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: scheme.onPrimaryContainer),
+      color: scheme.surfaceContainer,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: Spacing.spacing5,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.appUpdateBarText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
+                  // The theme's buttons are full-width by default; in a row this one is only as wide as its label.
+                  TextButton(
+                    key: const ValueKey('app-update-action'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Spacing.spacing3,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: theme.textTheme.labelLarge,
+                    ),
+                    onPressed: onUpdate,
+                    child: Text(l10n.appUpdateAction),
+                  ),
+                  // No tooltip: the bar sits above the app's Navigator, so there is no Overlay for one to float in.
+                  IconButton(
+                    key: const ValueKey('app-update-close'),
+                    constraints: const BoxConstraints(
+                      minWidth: _tap,
+                      minHeight: _tap,
+                    ),
+                    padding: EdgeInsets.zero,
+                    iconSize: 20,
+                    color: scheme.onSurfaceVariant,
+                    onPressed: onClose,
+                    icon: Icon(Icons.close, semanticLabel: l10n.appUpdateClose),
+                  ),
+                ],
               ),
-              const SizedBox(width: Spacing.spacing3),
-              // The theme's buttons are full-width by default; in a row this one is only as wide as its label.
-              FilledButton(
-                key: const ValueKey('app-update-action'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                onPressed: onUpdate,
-                child: Text(l10n.appUpdateAction),
-              ),
-              // No tooltip: the bar sits above the app's Navigator, so there is no Overlay for one to float in.
-              IconButton(
-                key: const ValueKey('app-update-close'),
-                onPressed: onClose,
-                icon: Icon(Icons.close, semanticLabel: l10n.appUpdateClose),
-              ),
-            ],
+            ),
           ),
         ),
       ),
