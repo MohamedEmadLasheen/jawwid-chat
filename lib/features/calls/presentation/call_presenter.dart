@@ -66,6 +66,7 @@ class _CallPresenterState extends ConsumerState<CallPresenter> with WidgetsBindi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    callDiag('app.presenter_ready', note: 'build=$kCallDiagBuild'); // CALLDIAG
   }
 
   @override
@@ -159,12 +160,6 @@ class _CallPresenterState extends ConsumerState<CallPresenter> with WidgetsBindi
     } finally {
       _enforcing = false;
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    callDiag('app.presenter_ready', note: 'build=$kCallDiagBuild'); // CALLDIAG
   }
 
   @override
