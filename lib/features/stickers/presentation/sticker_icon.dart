@@ -1,8 +1,11 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../design/tokens.dart';
+
 /// The sticker button's picture: a square with a folded corner and a small face, the same drawing as the
 /// sticker icon on the web (Lucide "sticker"). It replaces the smiley, which looked like the emoji button.
-/// It takes its size and colour from the surrounding [IconTheme], so it sits in an `IconButton` like any icon.
+/// It takes its size and colour from the surrounding [IconTheme], so it sits in an `IconButton` like any icon; with no
+/// colour given anywhere it uses the primary text colour of the theme (dark ink in light mode, light ink in dark mode).
 class StickerIcon extends StatelessWidget {
   const StickerIcon({super.key, this.size, this.color});
 
@@ -13,7 +16,7 @@ class StickerIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
     final s = size ?? theme.size ?? 24;
-    final c = (color ?? theme.color ?? const Color(0xFF000000)).withValues(alpha: theme.opacity ?? 1);
+    final c = (color ?? theme.color ?? JawwidTokens.of(context).colorTextPrimary).withValues(alpha: theme.opacity ?? 1);
     return Semantics(
       excludeSemantics: true,
       child: SizedBox(width: s, height: s, child: CustomPaint(painter: StickerIconPainter(c))),
