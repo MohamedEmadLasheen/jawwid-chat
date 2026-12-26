@@ -16,6 +16,9 @@ import 'package:jawwid_chat/shared/models/user_role.dart';
 
 /// Records what was asked of it and answers however the test wants.
 class _RecordingConversations implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _RecordingConversations({this.failWith});
 
   final AppError? failWith;

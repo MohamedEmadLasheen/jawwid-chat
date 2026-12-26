@@ -158,7 +158,11 @@ void main() {
   testWidgets('no theme server: no Chat theme entry (and no menu at all without a call)', (tester) async {
     await tester.pumpWidget(app(repo: const NoChatThemeRepository(), canCall: false));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.more_vert), findsNothing);
+    // The menu stays for Mark as unread (PD-91), with no theme entry in it.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-menu-mark-unread')), findsOneWidget);
+    expect(find.byIcon(Icons.palette_outlined), findsNothing);
   });
 
   test("this session's choices are dropped when the signed-in person changes", () {

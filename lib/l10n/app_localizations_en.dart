@@ -106,6 +106,15 @@ class L10nEn extends L10n {
   String get archiveAction => 'Archive';
 
   @override
+  String get markUnreadAction => 'Mark as unread';
+
+  @override
+  String get markReadAction => 'Mark as read';
+
+  @override
+  String get markedUnreadLabel => 'Marked as unread';
+
+  @override
   String get unarchiveAction => 'Unarchive';
 
   @override

@@ -413,6 +413,13 @@ export class OutboxWorker {
         return;
       }
 
+      // PD-91: the person's own devices only (never the thread, never a push).
+      case CommEvent.CONVERSATION_UNREAD_MARKED: {
+        const actorId = payload.actorId as string | undefined;
+        if (actorId) await this.realtime.toUsers([actorId], type, payload as never);
+        return;
+      }
+
       case CommEvent.CONVERSATION_READ: {
         const actorId = payload.actorId as string | undefined;
         if (!actorId || !conversationId) return;

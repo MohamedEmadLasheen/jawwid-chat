@@ -116,6 +116,9 @@ void main() {
 }
 
 class _Chats extends Fake implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _Chats(this.items);
   final List<Conversation> items;
   @override

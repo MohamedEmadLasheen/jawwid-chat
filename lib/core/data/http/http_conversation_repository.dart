@@ -156,6 +156,14 @@ class HttpConversationRepository implements ConversationRepository {
     );
   }
 
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {
+    await _client.post<Map<String, Object?>>(
+      '/conversations/$conversationId/unread',
+      data: {'unread': unread},
+    );
+  }
+
   /// Per-conversation unread count.
   ///
   /// `GET /conversations/:id/messages/unread`. Deliberately **not** called from [list]: doing

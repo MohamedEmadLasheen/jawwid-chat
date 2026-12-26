@@ -757,6 +757,9 @@ abstract interface class ConversationRepository {
 
   Future<void> markRead(String conversationId, {required int throughSequence});
 
+  /// PD-91 "Mark as unread" (true) / "Mark as read" (false: also reads the chat to its newest message). Personal.
+  Future<void> setMarkedUnread(String conversationId, bool unread);
+
   /// Scoped strictly to the caller's own authorized conversations — never a directory (§41).
   Future<List<Conversation>> search(String query);
 

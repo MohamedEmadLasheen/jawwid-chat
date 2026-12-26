@@ -30,6 +30,8 @@ export interface ChatViewerState {
   pinned: boolean
   /** In the viewer's own Favorites list. Absent from servers that predate it. */
   favorite?: boolean
+  /** The viewer's own "mark as unread" (a plain dot); cleared by opening the chat. Absent from servers that predate it. */
+  markedUnread?: boolean
   archived: boolean
   mutedUntil: string | null
   /** The viewer's OWN background preset for this chat; null/absent = default. */
@@ -683,6 +685,8 @@ export const chatApi = {
   /** The staff browser has the messages up to this seq: the author's ticks go to two grey. */
   markDelivered: (id: string, upToSeq: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/delivered`, { upToSeq }),
+  /** Mark as unread (true) or take the mark off and read the chat to its newest message (false). Personal; tells no one. */
+  markUnread: (id: string, unread: boolean) => api.post<{ ok: boolean }>(`${conv(id)}/unread`, { unread }),
   markRead: (id: string, upToSeq: string) =>
     api.post<{ ok: boolean }>(`${conv(id)}/messages/read`, { upToSeq }),
   /** PD-37: Message info -- the author or staff only; the server decides. */

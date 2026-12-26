@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -206,6 +206,7 @@ export function ChatThread({
   const { staff } = useSession()
   const queryClient = useQueryClient()
   const prefs = useConversationPreferences()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const details = useQuery({
@@ -430,17 +431,34 @@ export function ChatThread({
   const newestSeq = messages.length > 0 ? messages[messages.length - 1]!.seq : null
   const reported = useRef<string | null>(null)
   const reportRead = useRef<() => void>(() => undefined)
+  // "Mark as unread" closes the chat: from then on this thread reports nothing (it would clear the mark at once), and a
+  // read already on its way is awaited first so it cannot land after the mark.
+  const readHeld = useRef(false)
+  const readInFlight = useRef<Promise<unknown> | null>(null)
   reportRead.current = () => {
+    if (readHeld.current) return
     if (!newestSeq || reported.current === newestSeq || firstNewId === undefined) return
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     if (!atBottom.current) return
     reported.current = newestSeq
-    void chatApi
+    const sent = chatApi
       .markRead(conversationId, newestSeq)
       .then(() => queryClient.invalidateQueries({ queryKey: chatKeys.list }))
       .catch(() => {
         reported.current = null // try again on the next change
       })
+    readInFlight.current = sent
+    void sent
+  }
+  const markUnreadAndClose = async () => {
+    readHeld.current = true
+    try {
+      await readInFlight.current
+      await prefs.markUnread(conversationId, true)
+      navigate(backTo)
+    } catch {
+      readHeld.current = false
+    }
   }
   useEffect(() => {
     const report = () => reportRead.current()
@@ -734,6 +752,7 @@ export function ChatThread({
               label={copy.chatActions}
               items={[
                 { key: 'info', label: group ? copy.groupInfo : copy.contactInfo, icon: 'panel', onSelect: onToggleInfo },
+                { key: 'unread', label: copy.markUnread, icon: 'eyeOff', onSelect: () => void markUnreadAndClose() },
                 { key: 'search', label: copy.searchChat, icon: 'search', onSelect: () => setSearching(true) },
                 { key: 'calls', label: copy.callHistory, icon: 'history', onSelect: () => setCallHistory(true) },
                 { key: 'select', label: copy.select, icon: 'checkSquare', onSelect: () => setSelecting(true) },

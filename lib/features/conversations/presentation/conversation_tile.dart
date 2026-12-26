@@ -29,6 +29,7 @@ class ConversationTile extends StatelessWidget {
     required this.now,
     this.onTap,
     this.onLongPress,
+    this.onMenu,
     this.draft,
     this.activity,
   });
@@ -44,6 +45,9 @@ class ConversationTile extends StatelessWidget {
   final String? draft;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// The row's menu from a visible button, for the web where there is no long-press (the same actions as [onLongPress]).
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +75,7 @@ class ConversationTile extends StatelessWidget {
       if (conversation.isTrialGroup) l10n.trialBadge,
       if (conversation.handledByLabel != null)
         l10n.handledBy(conversation.handledByLabel!),
-      if (unread) l10n.unreadCount(conversation.unreadCount),
+      if (conversation.unreadCount > 0) l10n.unreadCount(conversation.unreadCount) else if (conversation.markedUnread) l10n.markedUnreadLabel,
       if (conversation.isMentioned) l10n.mentionedMark,
       if (conversation.isPinned) l10n.favoriteLabel,
       if (conversation.isMuted) l10n.mutedLabel,
@@ -85,6 +89,8 @@ class ConversationTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
+          // A right-click opens the same menu on a laptop.
+          onSecondaryTap: onLongPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 76),
             child: Padding(
@@ -214,11 +220,29 @@ class ConversationTile extends StatelessWidget {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          if (unread) _UnreadBadge(count: conversation.unreadCount),
+                          if (conversation.unreadCount > 0)
+                            _UnreadBadge(count: conversation.unreadCount)
+                          else if (conversation.markedUnread)
+                            // PD-91: marked unread by hand: a plain dot, no number.
+                            Container(
+                              key: const ValueKey('conversation-marked-unread-dot'),
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsetsDirectional.only(end: 4),
+                              decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
+                            ),
                         ],
                       ),
                     ],
                   ),
+                  if (onMenu != null)
+                    IconButton(
+                      key: const ValueKey('conversation-row-menu'),
+                      icon: const Icon(Icons.more_vert, size: 20),
+                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onMenu,
+                    ),
                 ],
               ),
             ),

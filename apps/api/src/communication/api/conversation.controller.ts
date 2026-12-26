@@ -14,6 +14,7 @@ import { toConversationDto, toLastMessageDto, type ConversationViewerStateDto, t
 import { AuthorizationService } from '../../platform/authorization.service';
 import { ActorId } from './actor.decorator';
 import { CommErrorFilter } from './http-exception.filter';
+import { CommError, CommErrorCode } from '../../platform/errors';
 import { signWallpaper } from '../themes/wallpaper-urls';
 import { MentionService, type ViewerMentionDto } from '../mentions/mention.service';
 import { SUBSCRIPTION_LOCK } from '../../platform/tokens';
@@ -572,6 +573,18 @@ export class ConversationController {
     return { ok: true };
   }
 
+  /**
+   * PD-91 "Mark as unread" / "Mark as read": personal, for whoever may read this chat (no role check beyond that).
+   * `{ unread: true }` sets the mark; `{ unread: false }` takes it off and reads the chat. Touches no receipt, sends no push.
+   */
+  @Requires('chat.use')
+  @Post(':id/unread')
+  async markUnread(@ActorId() actorId: string, @Param('id') id: string, @Body() body: { unread?: unknown }) {
+    if (typeof body?.unread !== 'boolean') throw new CommError(CommErrorCode.VALIDATION, 'unread must be true or false', 400);
+    await this.messages.setMarkedUnread(id, actorId, body.unread);
+    return { ok: true };
+  }
+
   /** Archive / mute / pin / favorite are per-user preferences. */
   @Requires('chat.use')
   @Post(':id/preferences')
@@ -605,6 +618,7 @@ function viewerState(
         favoritedAt: Date | null
         theme: string | null
         wallpaperObjectKey: string | null
+        markedUnreadAt?: Date | null
       }
     | undefined,
   conversationId: string,
@@ -620,6 +634,7 @@ function viewerState(
     mutedUntil: row?.mutedUntil?.toISOString() ?? null,
     theme: row?.theme ?? null,
     wallpaperUrl: signWallpaper(conversationId, viewerId, row?.wallpaperObjectKey),
+    markedUnread: !!row?.markedUnreadAt,
   };
 }
 

@@ -189,6 +189,7 @@ class Conversation {
     this.lastMessageKind,
     this.lastMessageAt,
     this.unreadCount = 0,
+    this.markedUnread = false,
     this.isPinned = false,
     this.isMuted = false,
     this.isArchived = false,
@@ -231,6 +232,10 @@ class Conversation {
   final DateTime? lastMessageAt;
   final DateTime updatedAt;
   final int unreadCount;
+
+  /// PD-91: the viewer marked this chat unread ("Mark as unread") and has not opened it since. Personal. Shown as a plain
+  /// dot and a bold name; real unread messages still show their number.
+  final bool markedUnread;
 
   /// Per-user preferences — never shared between users (§42).
   final bool isPinned;
@@ -316,7 +321,7 @@ class Conversation {
   /// Offered inside the open chat only, never on a list row; the server checks again.
   final bool mayDeleteArchived;
 
-  bool get hasUnread => unreadCount > 0;
+  bool get hasUnread => unreadCount > 0 || markedUnread;
 
   /// The name to show: the server's title, except for a supervision conversation, which
   /// the teacher reads under its own localized name ([supervisionLabel]).
@@ -331,6 +336,7 @@ class Conversation {
     bool? isMuted,
     bool? isArchived,
     int? unreadCount,
+    bool? markedUnread,
     String? themeKey,
     String? wallpaperUrl,
     bool? isMentioned,
@@ -347,6 +353,7 @@ class Conversation {
       lastMessageAt: lastMessageAt,
       updatedAt: updatedAt,
       unreadCount: unreadCount ?? this.unreadCount,
+      markedUnread: markedUnread ?? this.markedUnread,
       isPinned: isPinned ?? this.isPinned,
       isMuted: isMuted ?? this.isMuted,
       isArchived: isArchived ?? this.isArchived,
