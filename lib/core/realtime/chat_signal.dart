@@ -18,7 +18,7 @@ enum ChatSignalKind {
   /// so a catch-up "after my newest seq" would not see it.
   messageChanged,
 
-  /// `conversation.updated` — activity, state or handler moved.
+  /// `conversation.updated` — activity, state or handler moved; also `shield.changed` (staff only).
   conversationUpdated,
 
   /// `conversation.membership_changed` (members joined or left) and
@@ -79,6 +79,9 @@ abstract final class ChatEventNames {
   static const reactionRemoved = 'reaction.removed';
   static const approvalDecided = 'approval.decided';
   static const conversationUpdated = 'conversation.updated';
+
+  /// PD-80, STAFF ONLY: a held message appeared, was released or was refused. Names the chat, never a message.
+  static const shieldChanged = 'shield.changed';
   static const membershipChanged = 'conversation.membership_changed';
   static const conversationAdded = 'conversation.added';
   static const accessRevoked = 'conversation.access_revoked';
@@ -125,6 +128,8 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
     ChatEventNames.messageStatus =>
       ChatSignalKind.messageChanged,
     ChatEventNames.conversationUpdated ||
+    // PD-80: the list re-reads, so the red row, the chip count and the preview follow a hold or a decision.
+    ChatEventNames.shieldChanged ||
     ChatEventNames.conversationRead =>
       ChatSignalKind.conversationUpdated,
     ChatEventNames.membershipChanged ||

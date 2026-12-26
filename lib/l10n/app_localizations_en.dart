@@ -736,6 +736,22 @@ class L10nEn extends L10n {
   String get filterGroups => 'Groups';
 
   @override
+  String get filterHeld => 'Held';
+
+  @override
+  String get filterEmptyHeld => 'Nothing held';
+
+  @override
+  String get filterEmptyHeldBody =>
+      'No chat has a held message waiting for a decision.';
+
+  @override
+  String get heldRowLabel => 'Held';
+
+  @override
+  String get heldPreview => 'A message is held for review';
+
+  @override
   String get filterFavorites => 'Favourites';
 
   @override

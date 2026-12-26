@@ -71,6 +71,7 @@ class ConversationTile extends StatelessWidget {
       if (conversation.isTrialGroup) l10n.trialBadge,
       if (conversation.handledByLabel != null)
         l10n.handledBy(conversation.handledByLabel!),
+      if (conversation.hasHeld) l10n.heldRowLabel,
       if (unread) l10n.unreadCount(conversation.unreadCount),
       if (conversation.isMentioned) l10n.mentionedMark,
       if (conversation.isPinned) l10n.favoriteLabel,
@@ -82,7 +83,11 @@ class ConversationTile extends StatelessWidget {
       button: true,
       label: semanticLabel,
       child: ExcludeSemantics(
-        child: InkWell(
+        child: Material(
+          // PD-80: a chat with an undecided held message is red (a tint AND a labelled shield: never colour alone).
+          color: conversation.hasHeld ? tokens.colorStatusDangerBg : Colors.transparent,
+          child: InkWell(
+          key: conversation.hasHeld ? const ValueKey('conversation-held-row') : null,
           onTap: onTap,
           onLongPress: onLongPress,
           child: ConstrainedBox(
@@ -132,6 +137,10 @@ class ConversationTile extends StatelessWidget {
                             if (conversation.isTrialGroup) ...[
                               const SizedBox(width: Spacing.spacing2),
                               const TrialBadge(),
+                            ],
+                            if (conversation.hasHeld) ...[
+                              const SizedBox(width: Spacing.spacing2),
+                              _HeldMark(count: conversation.heldCount),
                             ],
                           ],
                         ),
@@ -223,8 +232,39 @@ class ConversationTile extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// PD-80: the small red label on a chat that has a held message waiting for a decision.
+class _HeldMark extends StatelessWidget {
+  const _HeldMark({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    return Row(
+      key: const ValueKey('conversation-held-mark'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.shield_outlined, size: 14, color: tokens.colorStatusDangerFg),
+        const SizedBox(width: Spacing.spacing1),
+        Text(
+          count > 1 ? '${l10n.heldRowLabel} $count' : l10n.heldRowLabel,
+          maxLines: 1,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: tokens.colorStatusDangerFg,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -398,6 +438,8 @@ String previewText(Conversation conversation, L10n l10n) {
     'video' => l10n.attachmentVideoLabel,
     'file' => l10n.attachmentFileLabel,
     'deleted' => l10n.messageDeleted,
+    // PD-80 (staff only): never what was found.
+    'held' => l10n.heldPreview,
     _ => '',
   };
 }
