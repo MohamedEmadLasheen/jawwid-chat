@@ -67,8 +67,8 @@ void main() {
                     final d = await c.releaseToSend();
                     if (d != null) sent.add(d);
                   },
-                  onSendRecording: () {
-                    final d = c.takeDraft();
+                  onSendRecording: () async {
+                    final d = await c.stopAndTake();
                     if (d != null) sent.add(d);
                   },
                 ),
@@ -126,7 +126,7 @@ void main() {
     expect(recorder.cancelCount, greaterThan(0));
   });
 
-  testWidgets('sliding up locks: recording continues, stop leads to a preview', (tester) async {
+  testWidgets('sliding up locks: finger can leave, timer + delete + send show, send sends at once', (tester) async {
     await tester.pumpWidget(harness(const Locale('en')));
     final g = await press(tester);
     await g.moveBy(const Offset(0, -100));
@@ -135,17 +135,84 @@ void main() {
     await tester.pump();
     // Still recording after the finger is gone, nothing sent.
     expect(sent, isEmpty);
-    expect(find.byIcon(Icons.stop), findsOneWidget);
+    expect(recorder.cancelCount, 0);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-locked-send')), findsOneWidget);
+    // Stop-to-listen stays beside send.
+    expect(find.byKey(const ValueKey('voice-stop')), findsOneWidget);
+    // The timer is on screen (a clock, always left to right).
+    expect(find.byKey(const ValueKey('voice-recording-timer')), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.stop));
+    await tester.tap(find.byKey(const ValueKey('voice-locked-send')));
     await tester.pump();
     await tester.pump();
-    // Preview step: a player and a send button; still nothing sent.
+    expect(sent, hasLength(1));
+    // Back to the normal composer, no review step left behind.
+    expect(find.byKey(const ValueKey('voice-locked-send')), findsNothing);
+    expect(find.text('Review your voice message'), findsNothing);
+  });
+
+  testWidgets('a locked recording can still be stopped to review before sending', (tester) async {
+    await tester.pumpWidget(harness(const Locale('en')));
+    final g = await press(tester);
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('voice-stop')));
+    await tester.pump();
+    await tester.pump();
     expect(sent, isEmpty);
     expect(find.text('Review your voice message'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.send));
     await tester.pump();
     expect(sent, hasLength(1));
+  });
+
+  testWidgets('a locked recording can be deleted: nothing is sent', (tester) async {
+    await tester.pumpWidget(harness(const Locale('en')));
+    final g = await press(tester);
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump();
+    expect(sent, isEmpty);
+    expect(recorder.cancelCount, greaterThan(0));
+    expect(find.byKey(const ValueKey('voice-locked-send')), findsNothing);
+  });
+
+  testWidgets('a double tap on the locked send enqueues one note', (tester) async {
+    await tester.pumpWidget(harness(const Locale('en')));
+    final g = await press(tester);
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    final send = find.byKey(const ValueKey('voice-locked-send'));
+    final button = tester.widget<IconButton>(send);
+    button.onPressed!();
+    button.onPressed!();
+    await tester.pump();
+    await tester.pump();
+    expect(sent, hasLength(1));
+  });
+
+  testWidgets('a locked recording under one second is discarded on send', (tester) async {
+    recorder.recordedDuration = const Duration(milliseconds: 400);
+    await tester.pumpWidget(harness(const Locale('en')));
+    final g = await press(tester);
+    await g.moveBy(const Offset(0, -100));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('voice-locked-send')));
+    await tester.pump();
+    await tester.pump();
+    expect(sent, isEmpty);
+    expect(find.text(L10nEnForTest.tooShort), findsOneWidget);
   });
 
   testWidgets('a short tap shows the hold hint and sends nothing', (tester) async {

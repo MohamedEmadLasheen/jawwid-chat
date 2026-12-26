@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/tokens.dart';
 import '../../features/conversations/application/conversations_controller.dart';
 import '../../features/notifications/presentation/push_health_banner.dart';
+import '../../features/notifications/presentation/push_permission_explainer_host.dart';
 import '../../features/profile/presentation/location_prompt_gate.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/models/user_role.dart';
@@ -157,15 +158,18 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       // PD-45: a parent whose family has no location is asked once (the server decides).
       // PD-64: a strip when the phone's own settings would keep a call from ringing (notifications off, call ring muted).
-      body: Column(
-        children: [
-          const PushHealthBanner(),
-          Expanded(
-            child: role != UserRole.parent
-                ? child
-                : LocationPromptGate(child: child),
-          ),
-        ],
+      // LR-11: every role -- the notification explanation, before the system prompt.
+      body: PushPermissionExplainerHost(
+        child: Column(
+          children: [
+            const PushHealthBanner(),
+            Expanded(
+              child: role != UserRole.parent
+                  ? child
+                  : LocationPromptGate(child: child),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(

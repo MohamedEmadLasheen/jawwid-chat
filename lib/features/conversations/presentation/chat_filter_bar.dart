@@ -16,6 +16,8 @@ class ChatFilterBar extends StatelessWidget {
     required this.onSelected,
     required this.unreadCount,
     this.showStarred = false,
+    this.heldCount = 0,
+    this.showHeld = false,
   });
 
   final ChatFilter selected;
@@ -28,6 +30,10 @@ class ChatFilterBar extends StatelessWidget {
   /// (the gate the Settings row used to have).
   final bool showStarred;
 
+  /// PD-80: the "Held" chip, for staff only, offered while a chat has a held message (or while it is the selected chip).
+  final bool showHeld;
+  final int heldCount;
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -37,6 +43,7 @@ class ChatFilterBar extends StatelessWidget {
           ChatFilter.unread => unreadCount > 0
               ? '${l10n.filterUnread} $unreadCount'
               : l10n.filterUnread,
+          ChatFilter.held => heldCount > 0 ? '${l10n.filterHeld} $heldCount' : l10n.filterHeld,
           ChatFilter.groups => l10n.filterGroups,
           ChatFilter.favorites => l10n.filterFavorites,
           ChatFilter.starred => l10n.filterStarred,
@@ -51,7 +58,7 @@ class ChatFilterBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing5),
         children: [
           for (final filter in ChatFilter.values)
-            if (filter != ChatFilter.starred || showStarred)
+            if ((filter != ChatFilter.starred || showStarred) && (filter != ChatFilter.held || showHeld))
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: Spacing.spacing3),
                 child: _FilterChip(

@@ -23,6 +23,9 @@ abstract final class JawwidTypography {
     'Roboto',
     'Noto Sans Arabic',
     'Noto Naskh Arabic',
+    // The teacher portal's bundled Noto Color Emoji (registered under this name once a chat opens; a phone ignores the
+    // unknown name and uses its own emoji font): without it an emoji in a message is an empty box in the browser.
+    'JawwidBoardEmoji',
   ];
 
   /// One entry of the §3.2 scale.
