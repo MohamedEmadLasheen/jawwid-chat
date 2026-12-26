@@ -11,7 +11,7 @@ import { ERROR_BY_CODE, PLATFORM_LABEL, TYPE_LABEL, U } from './copy'
 const PLATFORMS: readonly UpdatePlatform[] = ['ios', 'android']
 
 /**
- * The app-update notice, inside Finance settings (super admin only: the route is wrapped in SuperAdminOnly and the server
+ * The app-update notice, the "App update" section of the Settings page (super admin only: the route is wrapped in SuperAdminOnly and the server
  * answers 403 COMM.APP_UPDATE_FORBIDDEN regardless). One row per store: the latest version live there, the type, Save.
  */
 export function AppUpdateCard() {
@@ -21,6 +21,7 @@ export function AppUpdateCard() {
     <section className="sheet fin-card" aria-label={tx(U.title)}>
       <h2 className="fin-card__title">{tx(U.title)}</h2>
       <p className="fin-help">{tx(U.help)}</p>
+      <p className="fin-hint" role="note" data-testid="app-update-store-hint">{tx(U.storeHint)}</p>
       <QueryBoundary isLoading={settings.isLoading} error={settings.error} isEmpty={!settings.data} emptyTitle="" onRetry={() => void settings.refetch()}>
         {settings.data && (
           <ul className="fin-list">

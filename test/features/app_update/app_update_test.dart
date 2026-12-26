@@ -311,7 +311,7 @@ void main() {
         repo.answer = _n('1.0.3');
         await tester.pumpWidget(app(overrides()));
         await tester.pumpAndSettle();
-        expect(find.text('في نسخة جديدة من جَوِّد'), findsOneWidget);
+        expect(find.text('نسخة جديدة من جَوِّد متاحة'), findsOneWidget);
         expect(find.text('حدّث'), findsOneWidget);
         expect(find.text('home'), findsOneWidget);
         expect(

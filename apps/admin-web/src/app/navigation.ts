@@ -7,12 +7,12 @@ import {
   ADMIN_SECTIONS,
   adminSectionPath,
   isUnfinishedAdminSection,
-  FINANCE_SETTINGS_PATH,
   type AdminSectionKey,
 } from '@/features/admin/sections'
 import type { Bilingual } from '@/features/admin/copy'
 import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import type { IconName } from '@/shared/components/Icon'
+import { SETTINGS_PATH } from '@/features/settings/sections'
 
 /**
  * The primary navigation: a handful of destinations, each holding the routes
@@ -32,6 +32,7 @@ export type DestinationKey =
   | 'finance'
   | 'communication'
   | 'admin'
+  | 'settings'
 
 type OperatorArea = Exclude<NavArea, 'settings'>
 
@@ -73,6 +74,8 @@ export interface Destination {
  * architecture). Each page has exactly one home; a destination with no page a
  * role may open is left out of that role's rail.
  */
+const SETTINGS_LABEL: Bilingual = { en: 'Settings', ar: 'الإعدادات' }
+
 export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label: Bilingual }[] = [
   { key: 'conversations', icon: 'conversations', label: { en: 'Conversations', ar: 'المحادثات' } },
   // No rail item since Today absorbed the Dashboard, Tasks and Escalations: the shell's own Today link (the logo and its first row) is the way in.
@@ -89,6 +92,8 @@ export const DESTINATIONS: readonly { key: DestinationKey; icon: IconName; label
   { key: 'communication', icon: 'communication', label: { en: 'Communication', ar: 'التواصل' } },
   // Last, at the foot of the rail, apart from the everyday destinations.
   { key: 'admin', icon: 'admin', label: { en: 'Admin & Settings', ar: 'الإدارة والإعدادات' } },
+  // The standalone Settings page (الإعدادات): the last item of the menu. Its sections are the person's own (features/settings).
+  { key: 'settings', icon: 'settings', label: { en: 'Settings', ar: 'الإعدادات' } },
 ]
 
 /**
@@ -120,7 +125,7 @@ export const SECTION_DESTINATION: Record<AdminSectionKey, DestinationKey> = {
   approvals: 'admin',
   integrations: 'admin',
   audit: 'admin',
-  settings: 'finance',
+  settings: 'settings',
 }
 
 /** Operator areas. `settings` has no page, so it has no place (as before). */
@@ -361,17 +366,8 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
     if (e.lead) first.entries.unshift(entry)
     else first.entries.push(entry)
   }
-  // Finance settings (once "Accounts settings" under Admin & Settings): the last page of Finance. Same permission (super admin).
-  const financeSettings = ADMIN_SECTIONS.find((s) => s.key === 'settings')!
-  const financeGroups = out.get('finance') ?? [{ key: 'finance', label: null, entries: [] }]
-  financeGroups[0]!.entries.push({
-    key: financeSettings.key,
-    path: FINANCE_SETTINGS_PATH,
-    icon: financeSettings.icon,
-    label: { text: financeSettings.navLabel ?? financeSettings.label },
-    inDevelopment: false,
-  })
-  out.set('finance', financeGroups)
+  // Settings (الإعدادات): its own item, last in the menu. The finance settings are its section now, not the last page of Finance.
+  out.set('settings', [{ key: 'settings', label: null, entries: [{ key: 'settings', path: SETTINGS_PATH, icon: 'settings', label: { text: SETTINGS_LABEL }, inDevelopment: false }] }])
   // PD-52: the two teacher-records pages (the super admin's own paths).
   // Grants & testimonials are a tab of this page now (no entry of their own).
   for (const area of ['teacher-attendance'] as const) {
@@ -474,6 +470,10 @@ function operatorDestinations(role: StaffRole, access: DepartmentAccess): Map<De
       inDevelopment: false,
     })
     out.set(dest, groups)
+  }
+  // Settings, for whoever the server lets change at least one section (Payment settings: the Operations manager).
+  if (access.settings === true) {
+    out.set('settings', [{ key: 'settings', label: null, entries: [{ key: 'settings', path: SETTINGS_PATH, icon: 'settings', label: { text: SETTINGS_LABEL }, inDevelopment: false }] }])
   }
   organizePeople(out)
   return out

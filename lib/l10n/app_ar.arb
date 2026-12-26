@@ -2323,7 +2323,7 @@
   "scheduledWhen": "{when} · بتوقيت القاهرة",
   "settingsVersionLine": "الإصدار {version}",
   "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}},
-  "appUpdateBarText": "في نسخة جديدة من جَوِّد",
+  "appUpdateBarText": "نسخة جديدة من جَوِّد متاحة",
   "@appUpdateBarText": {"description": "The small bar telling a person a newer version is in the store."},
   "appUpdateAction": "حدّث",
   "@appUpdateAction": {"description": "The button (bar and full screen) that opens the app's page in the store."},

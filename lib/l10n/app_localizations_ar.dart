@@ -6108,7 +6108,7 @@ class L10nAr extends L10n {
   }
 
   @override
-  String get appUpdateBarText => 'في نسخة جديدة من جَوِّد';
+  String get appUpdateBarText => 'نسخة جديدة من جَوِّد متاحة';
 
   @override
   String get appUpdateAction => 'حدّث';

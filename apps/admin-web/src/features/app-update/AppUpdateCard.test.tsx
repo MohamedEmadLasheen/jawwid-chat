@@ -30,7 +30,7 @@ function server(extra: Record<string, (body: unknown) => Response> = {}) {
   })
 }
 const puts = (f: ReturnType<typeof server>, path: string) => f.mock.calls.filter(([u, i]) => i?.method === 'PUT' && String(u).includes(path))
-const render = (locale: 'en' | 'ar' = 'en', staff = superAdmin) => renderWithProviders(<AppRoutes />, { staff, route: '/admin/settings', locale })
+const render = (locale: 'en' | 'ar' = 'en', staff = superAdmin) => renderWithProviders(<AppRoutes />, { staff, route: '/settings/app-update', locale })
 
 beforeEach(() => tokenStore.set({ accessToken: 'a', refreshToken: 'r' }))
 afterEach(() => {

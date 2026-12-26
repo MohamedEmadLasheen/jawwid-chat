@@ -1,17 +1,12 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { CS } from '@/features/contact-shield/copy'
 import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { Field } from '@/shared/components/Field'
-import { PageHeader } from '@/shared/components/PageHeader'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { QueryBoundary } from '@/shared/components/States'
-import { useDocumentTitle } from '@/features/admin/common'
 import { useText, type Bilingual } from '@/features/admin/copy'
-import { AppUpdateCard } from '@/features/app-update/AppUpdateCard'
 import { MONEY_LINE_KINDS, type Department, type FinanceOverview, type MoneyLine, type MoneyLineKind } from './api'
 import { useAddMoneyLine, useFinanceOverview, useLockMonth, useSetBooksStart, useSetEgpRate, useUpdateMoneyLine } from './hooks'
 import { ERROR_BY_CODE, F, KIND_LABEL, SOURCE_LABEL } from './copy'
@@ -33,44 +28,33 @@ function useErrorText() {
 const fill = (s: string, vars: Record<string, string>) => Object.entries(vars).reduce((a, [k, v]) => a.replace(`{${k}}`, v), s)
 
 /**
- * Accounts settings: the academy's internal accounting set-up, for the super
- * admin only (the route is wrapped in SuperAdminOnly; the server answers 403
- * COMM.FINANCE_FORBIDDEN regardless). Six stacked cards, one overview read.
+ * Finance settings: the academy's internal accounting set-up, for the super admin only. It is the "Finance" section of the
+ * Settings page (the route is wrapped in SuperAdminOnly; the server answers 403 COMM.FINANCE_FORBIDDEN regardless).
+ * Four stacked cards, one overview read. The approval limit (nothing reads it) and the read-only departments list are
+ * hidden from the page, not removed: `ApprovalLimit` and `Departments` below stay for the day they do something.
  */
-export function FinanceSettingsPage() {
+export function FinanceSettingsPanel() {
   const tx = useText()
-  useDocumentTitle(tx(F.title))
   const overview = useFinanceOverview()
   const errText = useErrorText()
   const data = overview.data
   return (
-    <div className="page fin-page">
-      <div className="page__inner">
-        <PageHeader title={tx(F.title)} />
-        <p className="fin-subtitle">{tx(F.subtitle)}</p>
-        <p className="fin-subtitle"><Link to="/settings/contact-shield">{tx(CS.title)}</Link></p>
-        <QueryBoundary
-          isLoading={overview.isLoading}
-          error={overview.error}
-          isEmpty={!data}
-          emptyTitle={errText(overview.error) ?? ''}
-          onRetry={() => void overview.refetch()}
-        >
-          {data && (
-            <div className="fin">
-              <BooksStart data={data} />
-              <MonthLock data={data} />
-              <Rates data={data} />
-              <MoneyLines data={data} />
-              <Departments departments={data.departments} />
-              <ApprovalLimit value={data.approvalLimit} />
-            </div>
-          )}
-        </QueryBoundary>
-        {/* The app-update notice: its own read, so it shows even when the accounts overview is unavailable. */}
-        <div className="fin fin--after"><AppUpdateCard /></div>
-      </div>
-    </div>
+    <QueryBoundary
+      isLoading={overview.isLoading}
+      error={overview.error}
+      isEmpty={!data}
+      emptyTitle={errText(overview.error) ?? ''}
+      onRetry={() => void overview.refetch()}
+    >
+      {data && (
+        <div className="fin" aria-label={tx(F.title)}>
+          <BooksStart data={data} />
+          <MonthLock data={data} />
+          <Rates data={data} />
+          <MoneyLines data={data} />
+        </div>
+      )}
+    </QueryBoundary>
   )
 }
 
@@ -168,6 +152,7 @@ function Rates({ data }: { data: FinanceOverview }) {
   return (
     <section className="sheet fin-card" aria-label={tx(F.ratesTitle)}>
       <h2 className="fin-card__title">{tx(F.ratesTitle)}</h2>
+      <p className="fin-help">{tx(F.ratesHelp)}</p>
       <p className="fin-help">{tx(F.money)}</p>
       <p><strong>{tx(F.ratesReporting)}:</strong> <bdi>{data.reportingCurrency}</bdi></p>
       <h3 className="fin-muted">{tx(F.ratesFixed)}</h3>
@@ -392,7 +377,7 @@ function AddLineDialog({ departments, onClose }: { departments: Department[]; on
   )
 }
 
-function Departments({ departments }: { departments: Department[] }) {
+export function Departments({ departments }: { departments: Department[] }) {
   const tx = useText()
   return (
     <section className="sheet fin-card" aria-label={tx(F.deptTitle)}>
@@ -412,7 +397,7 @@ function Departments({ departments }: { departments: Department[] }) {
   )
 }
 
-function ApprovalLimit({ value }: { value: string | null }) {
+export function ApprovalLimit({ value }: { value: string | null }) {
   const tx = useText()
   const id = useId()
   return (

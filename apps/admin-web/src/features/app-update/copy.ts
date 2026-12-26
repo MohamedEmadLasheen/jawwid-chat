@@ -8,6 +8,10 @@ export const U = {
     en: 'Tell people a newer version is live in the store. Leave the version empty for no notice. Changes reach the apps without a new build and can be switched back at any time.',
     ar: 'نبّه المستخدمين بوجود نسخة أحدث على المتجر. اترك رقم النسخة فارغًا لإيقاف التنبيه. يصل التغيير إلى التطبيقات دون نسخة جديدة، ويمكن التراجع عنه في أي وقت.',
   },
+  storeHint: {
+    en: 'Save the number only after that version can be downloaded from the store. Saved too early, people tap Update and find nothing new.',
+    ar: 'احفظ الرقم بعد ما النسخة تبقى متاحة للتحميل من المتجر فعلًا. لو حفظته قبل كده، الناس هتدوس «حدّث» ومش هتلاقي نسخة جديدة.',
+  },
   versionLabel: { en: 'Latest version in the store', ar: 'آخر نسخة على المتجر' },
   versionHint: { en: 'For example 1.0.3', ar: 'مثال: 1.0.3' },
   typeLabel: { en: 'Type', ar: 'النوع' },
