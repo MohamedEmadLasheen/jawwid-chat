@@ -43,8 +43,8 @@ export function useRejectReceipt() {
   return useReceiptDecision((v: { id: string; reason: string }) => paymentsApi.rejectReceipt(v.id, v.reason))
 }
 
-export function useBillingSettings() {
-  return useQuery({ queryKey: paymentKeys.settings, queryFn: paymentsApi.settings })
+export function useBillingSettings(enabled = true) {
+  return useQuery({ queryKey: paymentKeys.settings, queryFn: paymentsApi.settings, enabled })
 }
 
 export function useSaveBillingSettings() {

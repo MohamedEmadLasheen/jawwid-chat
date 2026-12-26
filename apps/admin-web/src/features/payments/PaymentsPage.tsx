@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
 import { FilterChips } from '@/shared/components/FilterChips'
@@ -12,10 +12,10 @@ import { useBillingSettings, useLedgerAccess } from './hooks'
 import { useFinanceFigures } from './figures'
 import { AttemptsTab, StripeEventsTab, TransactionsTab } from './LedgerTabs'
 import { ReceiptsDesk } from './ReceiptsDesk'
-import { SettingsTab } from './SettingsTab'
+import { settingsSectionPath } from '@/features/settings/sections'
 import './payments.css'
 
-type Tab = 'receipts' | 'transactions' | 'attempts' | 'events' | 'renewals' | 'settings'
+type Tab = 'receipts' | 'transactions' | 'attempts' | 'events' | 'renewals'
 
 /**
  * PD-27: the Payments area, under one masthead: what waits to be confirmed,
@@ -37,7 +37,7 @@ export function PaymentsPage({ eyebrow, sections }: { eyebrow?: string; sections
   const canReconcile = ledger.data === true
   const asked = params.get('tab')
   const tab: Tab =
-    asked === 'settings' || asked === 'renewals' || asked === 'transactions' || asked === 'attempts'
+    asked === 'renewals' || asked === 'transactions' || asked === 'attempts'
       ? asked
       : asked === 'events' && canReconcile
         ? 'events'
@@ -81,6 +81,9 @@ export function PaymentsPage({ eyebrow, sections }: { eyebrow?: string; sections
     }
   }, [tab, canReconcile, locale])
 
+  // Payment settings moved to the Settings page; an old link (?tab=settings, bookmarks) lands there.
+  if (asked === 'settings') return <Navigate to={settingsSectionPath('payments')} replace />
+
   return (
     // Receipts is a workspace: from 1100px the masthead stays put and the queue and the receipt each scroll on their own.
     <div className={tab === 'receipts' && !waiting ? 'page pay-page rq-page' : 'page pay-page'}>
@@ -114,7 +117,6 @@ export function PaymentsPage({ eyebrow, sections }: { eyebrow?: string; sections
                   { value: 'attempts', label: tx(LED.attemptsTab) },
                   ...(canReconcile ? [{ value: 'events' as const, label: tx(LED.eventsTab) }] : []),
                   { value: 'renewals', label: tx(S.renewalsTitle) },
-                  { value: 'settings', label: tx(PAY.settingsTab) },
                 ]}
               />
             </div>
@@ -136,10 +138,8 @@ export function PaymentsPage({ eyebrow, sections }: { eyebrow?: string; sections
           <AttemptsTab />
         ) : tab === 'events' ? (
           <StripeEventsTab />
-        ) : tab === 'renewals' ? (
-          <RenewalRequestsPanel />
         ) : (
-          <SettingsTab />
+          <RenewalRequestsPanel />
         )}
         {/* The ledger's rules sit under the ledger; the desk keeps its height for the receipt. */}
         {!waiting && tab === 'transactions' && <LedgerRules />}

@@ -304,23 +304,16 @@ describe('Payments > Settings', () => {
     expect(bodyOf(calls('POST', /\/billing\/settings$/)[0]).bankAccount).toBeNull()
   })
 
-  it('is read-only when the server says canEdit is false; Stripe shows as connected', async () => {
+  it('is not offered to someone the server says may not edit: the Settings page refuses them and shows no bank detail', async () => {
     access()
     on('GET', /\/billing\/settings$/, () => json(settings({ canEdit: false, cardAvailable: true, webhookConfigured: true })))
     renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/payments?tab=settings' })
-    // The card group is open first; the others are opened from the list of groups.
-    expect(await screen.findByText('Stripe connected')).toBeInTheDocument()
-    expect(screen.getByText('Webhook configured')).toBeInTheDocument()
-    expect(screen.getByText(/Only the super admin and the Operations Manager change these settings/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /^Bank account/ }))
-    const bank = await screen.findByRole('region', { name: 'Bank account' })
-    expect(within(bank).getByLabelText('IBAN')).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: /^Payment reminders/ }))
-    expect(within(screen.getByRole('region', { name: 'Payment reminders' })).getByRole('checkbox', { name: '7 days before' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('Stripe connected')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Bank account/ })).not.toBeInTheDocument()
   })
 
-  it('W63: the Operations Manager pauses card payments after confirming; only { cardPaused } is sent; the page then says so', async () => {
+  it('W63: the Operations Manager pauses card payments after confirming; only { cardPaused } is sent; the section then says so', async () => {
     access()
     on('GET', /\/billing\/settings$/, () => json(settings({ cardConfigured: true, cardAvailable: true, webhookConfigured: true })))
     on('POST', /\/billing\/settings$/, (_u, init) => {
@@ -331,7 +324,6 @@ describe('Payments > Settings', () => {
 
     const card = await screen.findByRole('region', { name: 'Card payments' })
     expect(within(card).getByText('Stripe connected')).toBeInTheDocument()
-    expect(screen.queryByTestId('card-paused-banner')).not.toBeInTheDocument()
 
     // Cancel: nothing is sent.
     await userEvent.click(within(card).getByRole('button', { name: 'Pause card payments' }))
@@ -349,8 +341,7 @@ describe('Payments > Settings', () => {
     expect(bodyOf(calls('POST', /\/billing\/settings$/)[0])).toEqual({ cardPaused: true })
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByTestId('card-paused-banner')).toHaveTextContent('Card payments paused.')
-    expect(within(card).getByText('Card payments paused')).toBeInTheDocument()
+    expect(await within(card).findByText('Card payments paused')).toBeInTheDocument()
     expect(within(card).queryByText('Stripe connected')).not.toBeInTheDocument()
 
     // Resume, the same way.
@@ -359,8 +350,7 @@ describe('Payments > Settings', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Resume card payments' }))
     await waitFor(() => expect(calls('POST', /\/billing\/settings$/)).toHaveLength(2))
     expect(bodyOf(calls('POST', /\/billing\/settings$/)[1])).toEqual({ cardPaused: false })
-    await waitFor(() => expect(screen.queryByTestId('card-paused-banner')).not.toBeInTheDocument())
-    expect(within(card).getByText('Stripe connected')).toBeInTheDocument()
+    expect(await within(card).findByText('Stripe connected')).toBeInTheDocument()
   })
 
   it('W63: a refused pause stays in the dialog with the server\'s error', async () => {
@@ -376,14 +366,12 @@ describe('Payments > Settings', () => {
     expect(screen.queryByTestId('card-paused-banner')).not.toBeInTheDocument()
   })
 
-  it('W63: no switch for read-only staff, nor when Stripe is not configured; a pause still shows to read-only staff', async () => {
+  it('W63: read-only staff get no switch (the Settings page is not theirs), but a pause still shows on the Payments page', async () => {
     access()
     on('GET', /\/billing\/settings$/, () => json(settings({ canEdit: false, cardConfigured: true, cardPaused: true, cardAvailable: false })))
-    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/payments?tab=settings' })
-    const card = await screen.findByRole('region', { name: 'Card payments' })
-    expect(within(card).getByText('Card payments paused')).toBeInTheDocument()
-    expect(screen.getByTestId('card-paused-banner')).toBeInTheDocument()
-    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+    renderWithProviders(<AppRoutes />, { staff: makeStaff({ role: 'admin' }), route: '/payments' })
+    expect(await screen.findByTestId('card-paused-banner')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resume card payments' })).not.toBeInTheDocument()
   })
 
   it('W63: an editor sees no switch when Stripe is not configured', async () => {

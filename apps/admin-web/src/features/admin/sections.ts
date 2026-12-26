@@ -411,8 +411,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   },
 ]
 
-/** Finance settings (books start date, month lock...) live under Finance; `/admin/settings` redirects here. */
-export const FINANCE_SETTINGS_PATH = '/finance/settings'
+/** Finance settings (books start date, month lock...) are a section of the Settings page; `/admin/settings` and the old `/finance/settings` redirect here. */
+export const FINANCE_SETTINGS_PATH = '/settings/finance'
 
 /**
  * Sections held back from everyone, the super admin included, until the flag in core/featureFlags.ts is on:

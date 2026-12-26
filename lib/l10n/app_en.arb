@@ -3783,7 +3783,7 @@
   "@scheduledWhen": {"placeholders": {"when": {"type": "String"}}},
   "settingsVersionLine": "Version {version}",
   "@settingsVersionLine": {"description": "The app version line at the bottom of Settings, e.g. Version 1.0.0 (5).", "placeholders": {"version": {"type": "String"}}},
-  "appUpdateBarText": "A new version of Jawwid is available",
+  "appUpdateBarText": "New Jawwid version available",
   "@appUpdateBarText": {"description": "The small bar telling a person a newer version is in the store."},
   "appUpdateAction": "Update",
   "@appUpdateAction": {"description": "The button (bar and full screen) that opens the app's page in the store."},

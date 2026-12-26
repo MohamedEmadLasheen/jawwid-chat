@@ -52,6 +52,10 @@ export const F = {
 
   // rates
   ratesTitle: { en: 'Exchange rates', ar: 'أسعار الصرف' },
+  ratesHelp: {
+    en: 'The Egyptian pound rate for each day, used to convert every amount into dollars. Set automatically; you can override a day by hand.',
+    ar: 'سعر الجنيه المصري لكل يوم، وبيتحوّل بيه كل مبلغ إلى دولار. بيتحدد تلقائيًا، وتقدر تغيّره يدويًا ليوم معيّن.',
+  },
   ratesReporting: { en: 'Reporting currency', ar: 'عملة التقارير' },
   ratesFixed: { en: 'Fixed rates (read only)', ar: 'أسعار ثابتة (للقراءة فقط)' },
   perUsd: { en: '{n} per 1 USD', ar: '{n} لكل 1 دولار' },
