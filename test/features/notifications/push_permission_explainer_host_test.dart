@@ -49,8 +49,6 @@ final _legalUp = NotifierProvider<_Flag, bool>(_Flag.new);
 
 
 void main() {
-  final t0 = DateTime.utc(2026, 3, 10, 12);
-
   late h.FakeTokens tokens;
   late h.ScriptedAuth auth;
   late FakePushExplainerStore store;
