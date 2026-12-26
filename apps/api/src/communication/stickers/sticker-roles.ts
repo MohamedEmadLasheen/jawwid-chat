@@ -3,7 +3,7 @@
  *
  *   staff (the supervisor, management, every staff account): the whole library, payment stickers included
  *   teacher: every still sticker EXCEPT the 115 in the "not for the teacher" list (the daily-homework sticker 115 IS allowed)
- *   parent and student (a family login): ONLY the 176 in the parent list
+ *   parent and student (a family login): ONLY the 174 in the parent list
  *
  * The ids are the stable ids of the STILL stickers (`libraryKey`). An animated twin has the same id plus `-a` and always
  * follows its still twin. A library sticker that is in no list below (a new one) is for staff only until it is added here.
@@ -13,12 +13,15 @@ export type StickerRole = 'staff' | 'teacher' | 'family';
 
 const ids = (s: string): ReadonlySet<string> => new Set(s.split(/\s+/).filter(Boolean));
 
-/** The 176 still stickers a parent or a student may use. */
+/**
+ * The 174 still stickers a parent or a student may use. Everything about money is for staff only (owner, 2026-12-26): 221 "تم الدفع"
+ * and 222 "أرسلت صورة التحويل" were in this list and are out of it, so the count went from 176 to 174.
+ */
 const FAMILY_STILL_IDS = ids(`
   1 1-b 2 3 3-b 4 5 5-b 6 7 7-b 13 13-b 14 17 17-b 101 102 105 107 107-f 134 139 140 196 196-f 197 197-f 198
   199 200 201 202 203 203-f 204 204-f 204-b 204-b-f 205 205-f 205-b 205-b-f 206 207 208 208-f 209 209-f 210
-  210-f 211 211-f 212 212-f 213 213-f 214 215 216 216-f 216-b 216-b-f 217 217-f 218 218-f 219 219-f 220 221
-  222 223 224 224-f 225 225-f 226 227 228 233 243 244 245 246 246-f 246-b 246-b-f 247 248 248-b 249 249-b 250
+  210-f 211 211-f 212 212-f 213 213-f 214 215 216 216-f 216-b 216-b-f 217 217-f 218 218-f 219 219-f 220
+  223 224 224-f 225 225-f 226 227 228 233 243 244 245 246 246-f 246-b 246-b-f 247 248 248-b 249 249-b 250
   251 252 252-b 253 253-f 253-b 253-b-f 254 254-b 255 255-b 256 256-b 257 258 259 260 261 262 263 263-b 264
   265 265-b 267 268 268-b 270 271 273 274 274-b 275 276 276-b 277 277-b 278 279 280 285 285-f 286 287 288
   288-f 289 290 291 292 293 294 295 296 297 298 299 300 301 302 303 304 305 306 307 308 309 310 311 312 313

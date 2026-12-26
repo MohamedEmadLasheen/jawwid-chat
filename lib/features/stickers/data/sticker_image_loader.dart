@@ -13,9 +13,13 @@ typedef StickerFetch = Future<Uint8List> Function(String url);
 Future<Uint8List> _dioFetch(String url) async {
   // A plain client on purpose: the link is signed, and the account's bearer token must not be
   // sent to the storage host it points at.
-  final response = await Dio().get<List<int>>(
+  final response = await Dio(BaseOptions(connectTimeout: const Duration(seconds: 15))).get<List<int>>(
     url,
-    options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 20)),
+    options: Options(
+      responseType: ResponseType.bytes,
+      sendTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+    ),
   );
   return Uint8List.fromList(response.data ?? const []);
 }
@@ -26,13 +30,19 @@ Future<Uint8List> _dioFetch(String url) async {
 /// sticker's picture never does. Three layers: a bounded in-memory LRU, a folder on the phone
 /// (not in the browser), then the network -- once per sticker, however many tiles ask at once.
 class StickerImageLoader {
-  StickerImageLoader({StickerFetch? fetch, Future<Directory?> Function()? folder, this.memoryEntries = 400})
+  StickerImageLoader({
+    StickerFetch? fetch,
+    Future<Directory?> Function()? folder,
+    this.memoryEntries = 400,
+    this.loadTimeout = const Duration(seconds: 30),
+  })
       : _fetch = fetch ?? _dioFetch,
         _folder = folder ?? _defaultFolder;
 
   final StickerFetch _fetch;
   final Future<Directory?> Function() _folder;
   final int memoryEntries;
+  final Duration loadTimeout;
 
   final _memory = <String, Uint8List>{};
   final _inFlight = <String, Future<Uint8List?>>{};
@@ -59,7 +69,12 @@ class StickerImageLoader {
   Future<Uint8List?> load(String key, String url) {
     final cached = peek(key);
     if (cached != null) return Future.value(cached);
-    return _inFlight[key] ??= _loadSlow(key, url).whenComplete(() => _inFlight.remove(key));
+    // The cleanup must be a BLOCK body: `() => _inFlight.remove(key)` returns the very future being completed, and
+    // `whenComplete` waits for a returned future, so every load waited on itself forever (blank tiles on every phone).
+    // The time limit makes sure a stuck connection ends as "failed" (a mark the person can see), never as a blank.
+    return _inFlight[key] ??= _loadSlow(key, url).timeout(loadTimeout, onTimeout: () => null).whenComplete(() {
+      _inFlight.remove(key);
+    });
   }
 
   Future<Uint8List?> _loadSlow(String key, String url) async {

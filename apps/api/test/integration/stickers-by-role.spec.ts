@@ -168,6 +168,38 @@ describe('sending and favouriting', () => {
   });
 });
 
+describe('money stickers are for staff only (owner, 2026-12-26)', () => {
+  it('"تم الدفع" (221) and "أرسلت صورة التحويل" (222): a parent never sees, favourites, uses, sends or downloads them; staff do; the rest of the section stays', async () => {
+    const sec = await g.prisma.stickerSection.create({ data: { slug: `s-${randomUUID()}`, nameAr: 'ردود ولي الأمر', sortOrder: 1 } });
+    const rows: Record<string, { id: string }> = {};
+    for (const [i, key] of ['1', '221', '222'].entries()) {
+      const objectKey = `stickers/library/${randomUUID()}`;
+      await g.storage.put(objectKey, 'image/webp', webp());
+      rows[key] = await g.prisma.sticker.create({
+        data: { kind: 'library', libraryKey: key, sectionId: sec.id, sortOrder: i, text: `t-${key}`, version: 'both', objectKey, byteSize: 600, width: 512, height: 512 },
+      });
+    }
+    // A parent who had them as a favourite and as most used from before the rule.
+    for (const k of ['1', '221', '222']) {
+      await g.prisma.stickerFavourite.create({ data: { actorId: s.parentId, stickerId: rows[k]!.id } });
+      await g.prisma.stickerUsage.create({ data: { actorId: s.parentId, stickerId: rows[k]!.id, useCount: 2 } });
+    }
+    const home = await stickers.home(s.parentId);
+    expect(home.sections.map((x) => [x.id, x.count])).toEqual([[sec.id, 1]]);
+    expect(await keysOf(s.parentId, sec.id)).toEqual(['1']);
+    expect(home.favourites.map((x) => x.id)).toEqual([rows['1']!.id]);
+    expect(home.mostUsed.map((x) => x.id)).toEqual([rows['1']!.id]);
+    for (const k of ['221', '222']) {
+      expect((await refusal(sendReady(s.parentId, rows[k]!.id)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.favourite(s.parentId, rows[k]!.id, true)))?.code).toBe(CommErrorCode.STICKER_NOT_FOUND);
+      expect((await refusal(stickers.authorizeRead(rows[k]!.id, s.parentId, 'o')))?.status).toBe(404);
+      expect((await refusal(stickers.authorizeRead(rows[k]!.id, s.teacherId, 'o')))?.status).toBe(404);
+      await expect(sendReady(s.ownerId, rows[k]!.id)).resolves.toBeDefined();
+    }
+    expect(await keysOf(s.ownerId, sec.id)).toEqual(['1', '221', '222']);
+  });
+});
+
 describe('what stays open', () => {
   it('a sticker already sent stays visible to everyone in the chat, whoever sent it', async () => {
     const lib = await seedLibrary();

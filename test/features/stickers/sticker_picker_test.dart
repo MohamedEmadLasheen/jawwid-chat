@@ -103,6 +103,17 @@ void main() {
       expect(find.byKey(const ValueKey('sticker-tile-a1')), findsOneWidget);
     });
 
+    testWidgets('a tile paints its picture: never an empty square (blank panel on phones, 2026-12-26)', (tester) async {
+      repo = FakeStickerRepository(sections: const [sectionA], library: {
+        'secA': [st('a1'), st('a2')],
+      });
+      await open(tester);
+      for (final id in ['a1', 'a2']) {
+        expect(find.descendant(of: find.byKey(ValueKey('sticker-tile-$id')), matching: find.byType(Image)), findsOneWidget, reason: 'the picture of $id');
+      }
+      expect(fetched.length, 2);
+    });
+
     testWidgets('an account with favourites opens on Favourites', (tester) async {
       repo = FakeStickerRepository(
         sections: const [sectionA],

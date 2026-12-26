@@ -7,9 +7,9 @@ const NOT_FOR_TEACHER = `126 127 128 129 130 131 132 133 135 147 147-f 148 148-b
 216-b 216-b-f 217 217-f 218 218-f 219 219-f 220 221 222 223 224 224-f 225 225-f 226 227 228 229 230 232 235 235-f 238 238-f 239 239-f`.split(/\s+/);
 
 describe('sticker roles', () => {
-  it('the lists have the sizes the owner gave: 176 for a family, 614 - 115 = 499 for a teacher', () => {
+  it('the lists have the sizes the owner gave: 174 for a family (176 minus the two payment ones), 614 - 115 = 499 for a teacher', () => {
     expect(NOT_FOR_TEACHER).toHaveLength(115);
-    expect(FAMILY_STICKER_COUNT).toBe(176);
+    expect(FAMILY_STICKER_COUNT).toBe(174);
     expect(TEACHER_STICKER_COUNT).toBe(499);
   });
 
@@ -25,6 +25,18 @@ describe('sticker roles', () => {
   it('a parent or student may use only the family list', () => {
     for (const k of ['1', '1-b', '204-b-f', '253-b-f', '316-b', '354']) expect(libraryStickerAllowed('family', k)).toBe(true);
     for (const k of ['115', '126', '2-b', 'badge-juz-30', '18-f']) expect(libraryStickerAllowed('family', k)).toBe(false);
+  });
+
+  it('everything about money is for staff only: the two sections, the subscription ones, and 221 / 222 (owner, 2026-12-26)', () => {
+    // 149-166 are the "payment reminder" and "thank you after payment" sections; 187 "the subscription is done"; 221 "paid"; 222 "I sent the transfer picture".
+    const money = ['149', '150', '151', '151-b', '152', '153', '154', '155', '156', '157', '158', '159', '159-b', '160', '161', '162', '163', '163-b', '164', '165', '166', '187', '187-b', '221', '222'];
+    for (const k of money) {
+      for (const key of [k, `${k}-a`]) {
+        expect(libraryStickerAllowed('staff', key)).toBe(true);
+        expect(libraryStickerAllowed('teacher', key)).toBe(false);
+        expect(libraryStickerAllowed('family', key)).toBe(false);
+      }
+    }
   });
 
   it('an animated twin (same id plus -a) follows its still twin', () => {
