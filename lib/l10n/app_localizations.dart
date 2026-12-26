@@ -898,7 +898,7 @@ abstract class L10n {
   /// No description provided for @notificationPermissionBody.
   ///
   /// In en, this message translates to:
-  /// **'Jawwid uses notifications for class reminders, messages, and calls.'**
+  /// **'Notifications are how messages and calls from your teacher reach you in Jawwid. Tap Continue, then allow them on the next screen.'**
   String get notificationPermissionBody;
 
   /// No description provided for @notificationPermissionAction.
@@ -9784,7 +9784,7 @@ abstract class L10n {
   /// No description provided for @pushIssueNotificationsOff.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are off for Jawwid, so calls will not ring. Turn them on in Settings.'**
+  /// **'Notifications are off for Jawwid, so messages and calls from your teacher will not arrive. Turn them on in Settings.'**
   String get pushIssueNotificationsOff;
 
   /// No description provided for @pushIssueCallChannelMuted.
@@ -10848,6 +10848,12 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Tap to play the sticker'**
   String get stickerVideoTapToPlay;
+
+  /// LR-11: the explanation's button that goes on to the system notification prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get notificationPermissionContinue;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

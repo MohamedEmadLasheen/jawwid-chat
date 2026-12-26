@@ -124,12 +124,36 @@ import UIKit
     )
     self.pushChannel = pushChannel
     pushChannel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "start" else {
+      switch call.method {
+      case "start":
+        self?.startRegistering()
+        result(nil)
+      case "register":
+        // LR-11: tokens without the prompt. Answers whether `start` could still
+        // show iOS's notification prompt (only while it has never been answered).
+        self?.registerForPush()
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          let promptPossible = settings.authorizationStatus == .notDetermined
+          DispatchQueue.main.async { result(promptPossible) }
+        }
+      case "deviceState":
+        // PD-64 / LR-11: only whether the phone lets this app show notifications, and only once iOS has been asked. While it
+        // has never been asked the key is left out, so the in-app bar stays quiet (nothing is "off" yet).
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          var state: [String: Any] = [:]
+          switch settings.authorizationStatus {
+          case .authorized, .provisional, .ephemeral:
+            state["notificationsEnabled"] = true
+          case .denied:
+            state["notificationsEnabled"] = false
+          default:
+            break
+          }
+          DispatchQueue.main.async { result(state) }
+        }
+      default:
         result(FlutterMethodNotImplemented)
-        return
       }
-      self?.startRegistering()
-      result(nil)
     }
 
     callKit.attach(messenger: engine.binaryMessenger)
@@ -193,6 +217,13 @@ import UIKit
   /// need no such authorization.
   private func startRegistering() {
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    registerForPush()
+  }
+
+  /// Both tokens, and NO authorization prompt (LR-11 `register`): the app explains
+  /// notifications first and asks through `start` only after Continue. Neither token
+  /// needs the authorization, and PushKit calls ring without it.
+  private func registerForPush() {
     DispatchQueue.main.async {
       UIApplication.shared.registerForRemoteNotifications()
     }
