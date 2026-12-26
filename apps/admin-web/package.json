@@ -11,11 +11,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "emoji:build": "node scripts/build-emoji-data.mjs"
+    "emoji:build": "node scripts/build-emoji-data.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/noto-color-emoji": "5.3.4",
     "@fontsource/readex-pro": "5.3.0",
+    "@jsquash/webp": "1.5.0",
     "@tanstack/react-query": "^5.62.0",
     "livekit-client": "2.22.4",
     "lucide-react": "1.70.0",
@@ -26,6 +28,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",

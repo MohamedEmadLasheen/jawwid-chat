@@ -49,8 +49,9 @@ directory to `/usr/share/nginx/html/teacher/`.
   - The check runs in CI (`ci.yml`, images job, on the freshly built image with a
     stand-in portal) and after every deploy (`smoke.sh --web`).
 - `/teacher` redirects to `/teacher/` with a relative `Location`.
-- **CSP:** a `map` picks the policy per app. Admin Web's policy is unchanged. `/teacher/`
-  gets the same policy plus:
+- **CSP:** a `map` picks the policy per app. Admin Web's policy is the same except that
+  since PD-90 it also has `script-src 'wasm-unsafe-eval'` (the sticker maker's WebP encoder, for Safari and iPhone
+  browsers; WebAssembly only). `/teacher/` gets Admin Web's policy plus:
   - `script-src 'wasm-unsafe-eval'`: CanvasKit is WebAssembly. This keyword allows
     WebAssembly compilation only, not `eval` or inline script.
   - `connect-src blob: data:`: a picked photo or file is read through its `blob:` URL to be

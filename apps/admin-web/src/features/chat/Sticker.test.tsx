@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chatCopy } from './copy'
 import { stickerCopy } from './stickerCopy'
+import { resetWebpEncoder } from './stickerWebp'
 import { previewText } from './chatView'
 import type { ChatConversation, ChatMessage } from './chatApi'
 import type { StickerHome, StickerItem } from './stickerApi'
@@ -66,7 +67,10 @@ function setup(opts: { home?: StickerHome; messages?: ChatMessage[]; library?: R
   return calls
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  resetWebpEncoder() // what was learnt about the (stubbed) canvas must not leak into the next test
+})
 
 function renderChat() {
   return renderWithProviders(
@@ -278,6 +282,38 @@ describe('create your own', () => {
     expect(await screen.findByText(S.tooBig)).toBeInTheDocument()
     expect(sizes.length).toBeGreaterThan(5)
     expect(calls.some((x) => x.method === 'POST' && x.path === '/conversations/c1/messages')).toBe(false)
+  })
+
+  it('a browser that answers PNG (Safari) and cannot load the encoder says so; it is never called "too big"', async () => {
+    resetWebpEncoder()
+    const calls = setup()
+    stubCanvas(2000)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([new Uint8Array(2000)], { type: 'image/png' }))
+    } as never)
+    renderChat()
+    fireEvent.click(await button())
+    fireEvent.click(await screen.findByRole('button', { name: S.create }))
+    fireEvent.click(await screen.findByRole('button', { name: S.wordsOnly }))
+    fireEvent.change(screen.getByRole('textbox', { name: S.typeWords }), { target: { value: 'مرحبا' } })
+    fireEvent.click(within(screen.getByRole('dialog', { name: S.makeTitle })).getByRole('button', { name: S.send }))
+    expect(await screen.findByText(S.encoderLoad)).toBeInTheDocument()
+    expect(screen.queryByText(S.tooBig)).toBeNull()
+    expect(calls.some((x) => x.method === 'POST' && x.path === '/conversations/c1/messages')).toBe(false)
+  })
+
+  it('shows each shape as a small picture with its name', async () => {
+    setup()
+    renderChat()
+    fireEvent.click(await button())
+    fireEvent.click(await screen.findByRole('button', { name: S.create }))
+    fireEvent.click(await screen.findByRole('button', { name: S.wordsOnly }))
+    const shapes = screen.getAllByRole('radio').filter((r) => r.classList.contains('stk-shape'))
+    expect(shapes.length).toBeGreaterThan(0)
+    for (const shape of shapes) {
+      expect(shape.querySelector('img, canvas')).not.toBeNull()
+      expect(shape.querySelector('.stk-shape__name')?.textContent?.trim()).not.toBe('')
+    }
   })
 
   it('offers exactly two big choices first', async () => {

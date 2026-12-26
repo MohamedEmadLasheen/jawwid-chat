@@ -13,8 +13,9 @@
 # them without an error; Admin Web's index.html shipped that way until PD-28.
 # This catches it however it comes back.
 #
-# Also asserts each app gets ITS policy: only /teacher/ may allow
-# 'wasm-unsafe-eval' (CanvasKit), and the caching rules per path.
+# Also asserts each app gets ITS policy: 'wasm-unsafe-eval' (WebAssembly only) is allowed for /teacher/ (CanvasKit)
+# and for Admin Web (the sticker maker's WebP encoder, PD-90); neither may ever allow 'unsafe-eval' or an inline script.
+# And the caching rules per path.
 #
 # Used by CI (the freshly built image) and smoke.sh (a deployment).
 set -uo pipefail
@@ -54,7 +55,9 @@ for path in / /index.html /some/deep/link /teacher/ /teacher/index.html /teacher
       case "$csp" in *"'wasm-unsafe-eval'"*) ok "$path portal policy (wasm)" ;; *) bad "$path portal policy lacks 'wasm-unsafe-eval'" ;; esac
       has "$h" '^cache-control: no-cache' && ok "$path revalidated (no-cache)" || bad "$path Cache-Control no-cache missing" ;;
     *)
-      case "$csp" in *"wasm-unsafe-eval"*) bad "$path Admin Web policy must not allow wasm-unsafe-eval" ;; *) ok "$path Admin Web policy (no wasm)" ;; esac
+      case "$csp" in *"'wasm-unsafe-eval'"*) ok "$path Admin Web policy (wasm only, for the sticker WebP encoder)" ;; *) bad "$path Admin Web policy lacks 'wasm-unsafe-eval' (stickers cannot be made in Safari)" ;; esac
+      scripts="$(printf '%s' "$csp" | tr ';' '\n' | sed -n 's/^ *script-src //p')"
+      case "$scripts" in *"'unsafe-eval'"*|*"'unsafe-inline'"*) bad "$path Admin Web script-src must not allow unsafe-eval or inline script" ;; *) ok "$path Admin Web script-src: no eval, no inline script" ;; esac
       has "$h" '^cache-control: no-store' && ok "$path index never cached (no-store)" || bad "$path Cache-Control no-store missing" ;;
   esac
 done
