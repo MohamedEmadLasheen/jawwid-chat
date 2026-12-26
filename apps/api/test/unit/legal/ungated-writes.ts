@@ -84,6 +84,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /conversations/:id/members': 'staff manage who is in a chat; adds no content',
   'POST /conversations/:id/mentions/seen': 'the caller’s own mention state; no content',
   'POST /conversations/:id/preferences': 'the caller’s own chat preferences (mute, pin); no content',
+  'POST /conversations/:id/unread': 'the caller’s own "mark as unread" for a chat they can read (PD-91); no content, no receipt',
   'POST /conversations/:id/teacher': 'staff manage who is in a chat; adds no content',
   'POST /conversations/student-group/:learnerId/sync': 'staff manage who is in a chat; adds no content',
   'POST /correction-requests/:id/withdraw': 'withdraws the caller’s own correction request; removing is never gated',

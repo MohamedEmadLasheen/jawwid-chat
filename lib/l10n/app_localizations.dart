@@ -253,6 +253,24 @@ abstract class L10n {
   /// **'Archive'**
   String get archiveAction;
 
+  /// No description provided for @markUnreadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get markUnreadAction;
+
+  /// No description provided for @markReadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get markReadAction;
+
+  /// No description provided for @markedUnreadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as unread'**
+  String get markedUnreadLabel;
+
   /// No description provided for @unarchiveAction.
   ///
   /// In en, this message translates to:

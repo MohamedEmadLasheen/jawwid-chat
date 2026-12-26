@@ -22,6 +22,9 @@ import 'fake_voice_devices.dart';
 /// Wrapped around the fixture rather than replacing it, so the messages and the
 /// unread count stay consistent with what the screen is actually rendering.
 class _ReadRecordingRepository implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _ReadRecordingRepository(this._inner);
 
   final ConversationRepository _inner;

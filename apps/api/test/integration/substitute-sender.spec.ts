@@ -701,13 +701,13 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
     expect(await unread(groupId)).toBe(1);
   });
 
-  it('her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics); the primary\'s own count stays receipt-based and follows the shared read (see the shared-read describe)', async () => {
+  it('her read leaves receipt rows only in state read (they move the author\'s ticks, chat basics); the primary\'s own count stays receipt-based and is not touched by it', async () => {
     await startSub();
     const q = await send(ids.parent, 'a question');
     const before = (await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0;
     expect(before).toBeGreaterThan(0);
     await messages.markReadUpTo(groupId, ids.sub, String(q.seq));
-    expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(0);
+    expect((await messages.unreadCountsFor([groupId], ids.staff)).get(groupId) ?? 0).toBe(before); // hers alone: the primary's count is untouched (PD-91)
     // Chat basics (owner, 2026-12-18): staff reading by standing leave a receipt so the author's ticks move --
     // a read one, never one that could count as unread.
     const rows = await prisma.messageReceipt.findMany({ where: { actorId: ids.sub } });
@@ -726,91 +726,71 @@ describe('shift handover: the substitute\'s unread count for the chats she holds
   });
 });
 
-describe('shift handover: the primary and the substitute share one read state for the chats under the handover', () => {
+describe('shift handover: the primary and the substitute are separate readers (PD-91, owner 2026-12-26)', () => {
   const unread = async (chat: string, who: string) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
   const lastSeq = async (chat: string) => String((await prisma.message.findFirstOrThrow({ where: { conversationId: chat }, orderBy: { seq: 'desc' } })).seq);
 
-  it('the substitute reads: it is no longer unread for the primary', async () => {
+  it('the substitute reads: it stays unread for the primary', async () => {
     await startSub();
     await send(ids.parent, 'a question');
     await send(ids.parent, 'another');
-    expect(await unread(groupId, ids.staff)).toBeGreaterThanOrEqual(2); // she also still has the history from before
     expect(await unread(groupId, ids.sub)).toBe(2);
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
     expect(await unread(groupId, ids.sub)).toBe(0);
-    expect(await unread(groupId, ids.staff)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBeGreaterThanOrEqual(2); // the primary has not opened it herself
   });
 
-  it('the primary reads: it is no longer unread for the substitute', async () => {
+  it('the primary reads: it stays unread for the substitute', async () => {
     await startSub();
     await send(ids.parent, 'a question');
     expect(await unread(groupId, ids.sub)).toBe(1);
     await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     expect(await unread(groupId, ids.staff)).toBe(0);
-    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.sub)).toBe(1);
   });
 
-  it('the primary replies: not unread for the substitute (and the other way round, for the primary)', async () => {
-    const direct = (await conversations.getOrCreateDirect(ids.staff, ids.parent)).id;
+  it('a reply by either does not clear the other\'s unread', async () => {
     await startSub();
     await send(ids.parent, 'a question');
-    await messages.send({ conversationId: direct, senderId: ids.parent, body: 'a private question' });
-    expect(await unread(groupId, ids.sub)).toBe(1);
-    expect(await unread(direct, ids.sub)).toBe(1);
     await send(ids.staff, 'the primary answers');
-    await messages.send({ conversationId: direct, senderId: ids.staff, body: 'the primary answers privately' });
-    expect(await unread(groupId, ids.sub)).toBe(0);
-    expect(await unread(direct, ids.sub)).toBe(0);
-    expect(await unread(groupId, ids.staff)).toBe(0);
-    // she answers as the substitute: nothing is left unread for the primary
+    expect(await unread(groupId, ids.sub)).toBe(1); // the parent\'s question is still new for her
     await send(ids.parent, 'a follow-up');
-    expect(await unread(groupId, ids.staff)).toBe(1);
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
+    await send(ids.parent, 'another follow-up');
     await send(ids.sub, 'the substitute answers');
-    expect(await unread(groupId, ids.staff)).toBe(0);
-    expect(await unread(groupId, ids.sub)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBeGreaterThan(0);
   });
 
   it('a new parent message afterwards is unread for both, as normal', async () => {
     await startSub();
     await send(ids.parent, 'a question');
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     await send(ids.parent, 'a new message');
-    expect(await unread(groupId, ids.staff)).toBe(1);
-    expect(await unread(groupId, ids.sub)).toBe(1);
-    // and the read cursor only ever moves forward: a late, lower read changes nothing
-    await messages.markReadUpTo(groupId, ids.staff, '1');
     expect(await unread(groupId, ids.staff)).toBe(1);
     expect(await unread(groupId, ids.sub)).toBe(1);
   });
 
-  it('other staff keep their own position: the manager still has it unread after the pair read it', async () => {
+  it('the manager keeps his own position too', async () => {
     await startSub();
     await send(ids.parent, 'a question');
     expect(await unread(groupId, ids.manager)).toBe(1);
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
     expect(await unread(groupId, ids.manager)).toBe(1);
-    await messages.markReadUpTo(groupId, ids.manager, await lastSeq(groupId));
-    expect(await unread(groupId, ids.manager)).toBe(0);
   });
 
-  it('the handover ends: what was read stays read for the primary, and what nobody read stays unread', async () => {
+  it('the handover ends: each keeps exactly what she read herself', async () => {
     const made = await startSub();
     await send(ids.parent, 'read by the substitute');
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
-    await send(ids.parent, 'read by no one');
     await handovers.end(ids.manager, made.id);
-    expect(await unread(groupId, ids.staff)).toBe(1);
-    expect(await unread(groupId, ids.sub)).toBe(0);
-    // with no handover any more, her read is hers alone
+    expect(await unread(groupId, ids.staff)).toBeGreaterThan(0); // never opened by the primary
     await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     expect(await unread(groupId, ids.staff)).toBe(0);
-    await send(ids.parent, 'after the handover');
-    await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId)).catch(() => undefined);
-    expect(await unread(groupId, ids.staff)).toBe(1);
   });
 });
 
-describe('standing backup (no handover): the same shared read state with the main supervisor', () => {
+describe('standing backup (no handover): her own read state, never shared with the main supervisor (PD-91, owner 2026-12-26)', () => {
   const unread = async (chat: string, who: string) => (await messages.unreadCountsFor([chat], who)).get(chat) ?? 0;
   const lastSeq = async (chat: string) => String((await prisma.message.findFirstOrThrow({ where: { conversationId: chat }, orderBy: { seq: 'desc' } })).seq);
   let backup: string;
@@ -825,52 +805,48 @@ describe('standing backup (no handover): the same shared read state with the mai
     await prisma.$executeRawUnsafe(`update chat.supervisor_backup set created_at = now() - interval '1 minute' where id = '${link}'::uuid`);
     // Start each test with the chat fully read by the pair (it carries what earlier tests left in it).
     await messages.markReadUpTo(groupId, backup, await lastSeq(groupId));
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId)); // no longer shared with the backup (PD-91)
   });
   afterEach(async () => {
     await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid and ended_at is null`);
   });
 
-  it('counts for the backup like the primary does, and a read by either clears it for both', async () => {
+  it('counts for the backup like the primary does, and a read by either leaves it unread for the other', async () => {
     await send(ids.parent, 'a question');
     expect(await unread(groupId, backup)).toBe(1);
     expect(await unread(groupId, ids.staff)).toBe(1);
     await messages.markReadUpTo(groupId, backup, await lastSeq(groupId));
     expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBe(1); // the primary has not opened it herself
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     expect(await unread(groupId, ids.staff)).toBe(0);
     await send(ids.parent, 'a new message');
     expect(await unread(groupId, backup)).toBe(1);
     expect(await unread(groupId, ids.staff)).toBe(1);
+    // ... and the other way round: the primary reads first, the backup keeps it unread.
     await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     expect(await unread(groupId, ids.staff)).toBe(0);
-    expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, backup)).toBe(1);
   });
 
-  it('a reply by either clears it for both', async () => {
+  it('a reply by either does not clear it for the other', async () => {
     await send(ids.parent, 'a question');
-    expect(await unread(groupId, backup)).toBe(1);
     await send(ids.staff, 'the primary answers');
-    expect(await unread(groupId, backup)).toBe(0);
-    expect(await unread(groupId, ids.staff)).toBe(0);
-    await send(ids.parent, 'a follow-up');
-    expect(await unread(groupId, ids.staff)).toBe(1);
+    expect(await unread(groupId, backup)).toBe(1); // the primary\'s answer is not new for the backup, the parent\'s question still is
+    await messages.markReadUpTo(groupId, backup, await lastSeq(groupId));
+    await messages.markReadUpTo(groupId, ids.staff, await lastSeq(groupId));
     await send(ids.parent, 'a follow-up');
     await send(backup, 'the backup answers');
-    expect(await unread(groupId, ids.staff)).toBe(0);
-    expect(await unread(groupId, backup)).toBe(0);
+    expect(await unread(groupId, ids.staff)).toBeGreaterThan(0); // the primary has not opened it
   });
 
-  it('a backup, a handover substitute and the primary all share it; a retired link stops sharing', async () => {
+  it('a handover substitute, a standing backup and the primary are three separate readers', async () => {
     await startSub();
     await send(ids.parent, 'a question');
-    expect(await unread(groupId, backup)).toBe(1);
-    expect(await unread(groupId, ids.sub)).toBe(1);
     await messages.markReadUpTo(groupId, ids.sub, await lastSeq(groupId));
-    expect(await unread(groupId, backup)).toBe(0);
-    expect(await unread(groupId, ids.staff)).toBe(0);
-    await prisma.$executeRawUnsafe(`update chat.supervisor_backup set ended_at = now() where id = '${link}'::uuid`);
-    await send(ids.parent, 'after the link ended');
-    await messages.markReadUpTo(groupId, backup, await lastSeq(groupId)).catch(() => undefined);
     expect(await unread(groupId, ids.staff)).toBe(1);
+    expect(await unread(groupId, backup)).toBe(1);
+    expect(await unread(groupId, ids.sub)).toBe(0);
   });
 });
 

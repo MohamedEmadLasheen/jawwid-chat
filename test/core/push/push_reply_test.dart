@@ -23,6 +23,9 @@ Conversation _conv({bool readOnly = false, PaymentLock? lock, PackageClosure? cl
     );
 
 class _Conversations implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _Conversations(this.conversation);
   final Conversation conversation;
   @override

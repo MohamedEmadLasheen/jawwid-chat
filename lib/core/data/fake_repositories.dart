@@ -92,6 +92,12 @@ class FakeConversationRepository implements ConversationRepository {
       backend.updateConversation(conversationId, (c) => c.copyWith(unreadCount: 0));
 
   @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async => backend.updateConversation(
+        conversationId,
+        (c) => unread ? c.copyWith(markedUnread: true) : c.copyWith(markedUnread: false, unreadCount: 0),
+      );
+
+  @override
   Future<List<Conversation>> search(String query) async {
     final needle = query.toLowerCase();
     return backend

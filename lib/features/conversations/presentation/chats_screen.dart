@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -344,6 +345,8 @@ class _Feed extends ConsumerWidget {
                     activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
                     onTap: () => onOpen(conversation.id),
                     onLongPress: () => _showActions(context, ref, conversation),
+                    // The web has no long-press: a visible menu button opens the same actions.
+                    onMenu: kIsWeb ? () => _showActions(context, ref, conversation) : null,
                   ),
                 );
               },
@@ -610,6 +613,22 @@ Future<void> _showActions(
             ),
           ),
           const Divider(height: 1),
+          // PD-91: for every chat the person can open, whatever their role.
+          ListTile(
+            key: const ValueKey('chat-action-mark-unread'),
+            leading: Icon(
+              conversation.hasUnread ? Icons.mark_chat_read_outlined : Icons.mark_chat_unread_outlined,
+            ),
+            title: Text(conversation.hasUnread ? l10n.markReadAction : l10n.markUnreadAction),
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              _run(
+                messenger,
+                l10n,
+                () => controller.setMarkedUnread(conversation.id, !conversation.hasUnread),
+              );
+            },
+          ),
           ListTile(
             leading: Icon(
               conversation.isPinned ? Icons.star : Icons.star_outline,

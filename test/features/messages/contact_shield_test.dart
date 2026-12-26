@@ -359,7 +359,12 @@ void main() {
     testWidgets('staff can override the chat link; a parent has no such entry', (tester) async {
       await tester.pumpWidget(chat(link: link));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.more_vert), findsNothing);
+      // The menu is there for everyone (Mark as unread, PD-91), but a parent has no lesson-link entry in it.
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('تغيير رابط الحصة'), findsNothing);
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
 
       await tester.pumpWidget(chat(link: link, role: UserRole.sales));
       await tester.pumpAndSettle();

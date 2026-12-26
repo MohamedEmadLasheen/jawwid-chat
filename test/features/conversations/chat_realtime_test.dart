@@ -69,6 +69,9 @@ class _Tokens implements TokenProvider {
 
 /// Counts what reached the "server", without changing what it answers.
 class _CountingConversations implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _CountingConversations(this._inner);
   final ConversationRepository _inner;
   int lists = 0;

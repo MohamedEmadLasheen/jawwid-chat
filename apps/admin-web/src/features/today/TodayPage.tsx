@@ -172,7 +172,7 @@ export function TodayWaiting({ embedded = false }: { embedded?: boolean }) {
   const copy = chatCopyFor(locale)
 
   const needsReply = [...(chats.data ?? [])]
-    .filter((c) => c.needsReply || (c.unreadCount ?? 0) > 0)
+    .filter((c) => c.needsReply || (c.unreadCount ?? 0) > 0 || !!c.viewerState?.markedUnread)
     .sort((a, b) => Number(b.needsReply) - Number(a.needsReply) || String(a.lastActivityAt ?? '').localeCompare(String(b.lastActivityAt ?? '')))
   const late = (instalments.data?.items ?? []).filter((i) => i.status === 'overdue').sort((a, b) => b.days - a.days)
   const overdueTasks = tasks.data?.items ?? []
