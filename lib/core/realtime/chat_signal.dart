@@ -94,6 +94,9 @@ abstract final class ChatEventNames {
   /// own room only; refetching the conversation clears its unread badge here too.
   static const conversationRead = 'conversation.read';
 
+  /// PD-91: this account marked a chat unread (or took the mark off) on another device; the list is re-read.
+  static const conversationUnreadMarked = 'conversation.unread_marked';
+
   /// PD-46: a lesson changed. A signal like every other: the client re-reads.
   static const lessonChanged = 'lesson.changed';
 
@@ -125,7 +128,8 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
     ChatEventNames.messageStatus =>
       ChatSignalKind.messageChanged,
     ChatEventNames.conversationUpdated ||
-    ChatEventNames.conversationRead =>
+    ChatEventNames.conversationRead ||
+    ChatEventNames.conversationUnreadMarked =>
       ChatSignalKind.conversationUpdated,
     ChatEventNames.membershipChanged ||
     ChatEventNames.conversationAdded =>

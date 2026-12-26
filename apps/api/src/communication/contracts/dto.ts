@@ -442,6 +442,11 @@ export interface ConversationViewerStateDto {
   /** The viewer's OWN wallpaper photo for this chat, as a link signed for them; null when none. */
   wallpaperUrl: string | null;
   /**
+   * PD-91: the viewer marked this chat unread ("Mark as unread") and has not opened it since. Personal; additive (an older
+   * client ignores it). A plain dot and a bold name, no number, unless real messages are unread too.
+   */
+  markedUnread?: boolean;
+  /**
    * PD-36: the viewer's own open or unseen mention here; absent when none. A `summons`
    * that is unseen puts the row at the very top of the list ("Mentioned"); a
    * `member` mention is an "@" marker on the row until opened.

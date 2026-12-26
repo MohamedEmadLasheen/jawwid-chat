@@ -531,6 +531,9 @@ class _PrincipalStoryRepository implements StoryRepository {
 }
 
 class _PrincipalConversationRepository implements ConversationRepository {
+  @override
+  Future<void> setMarkedUnread(String conversationId, bool unread) async {}
+
   _PrincipalConversationRepository(this.session, this.feeds);
 
   final _Session session;
