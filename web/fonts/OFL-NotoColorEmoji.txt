@@ -1,4 +1,4 @@
-Copyright 2013 Google Inc. (Noto Color Emoji, version 1.39; noto-emoji 20170518)
+Copyright 2013 Google Inc. (Noto Color Emoji, Noto-COLRv1.ttf from googlefonts/noto-emoji, main branch fetched 2026-12-26, Unicode 18; replaces version 1.39, which lacked every emoji newer than Unicode 15)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 

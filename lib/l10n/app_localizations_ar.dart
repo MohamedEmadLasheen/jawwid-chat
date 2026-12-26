@@ -6377,4 +6377,61 @@ class L10nAr extends L10n {
 
   @override
   String get stickerVideoTapToPlay => 'اضغط لتشغيل الستيكر';
+
+  @override
+  String get composerEmoji => 'إيموجي';
+
+  @override
+  String get emojiPickerRegion => 'اختيار الإيموجي';
+
+  @override
+  String get emojiSearchHint => 'ابحث عن إيموجي';
+
+  @override
+  String get emojiRecent => 'المستخدمة مؤخرًا';
+
+  @override
+  String get emojiNoMatch => 'مفيش إيموجي بالاسم ده';
+
+  @override
+  String get emojiLoading => 'جارٍ التحميل…';
+
+  @override
+  String get emojiLoadFailed => 'مقدرناش نحمّل الإيموجي. جرّب تاني.';
+
+  @override
+  String get emojiRetry => 'جرّب تاني';
+
+  @override
+  String get emojiTones => 'درجة البشرة';
+
+  @override
+  String get emojiDefaultTone => 'الأصفر الافتراضي';
+
+  @override
+  String get emojiGroupSmileys => 'الوجوه والمشاعر';
+
+  @override
+  String get emojiGroupPeople => 'الناس والجسم';
+
+  @override
+  String get emojiGroupAnimals => 'الحيوانات والطبيعة';
+
+  @override
+  String get emojiGroupFood => 'الطعام والشراب';
+
+  @override
+  String get emojiGroupTravel => 'السفر والأماكن';
+
+  @override
+  String get emojiGroupActivities => 'الأنشطة';
+
+  @override
+  String get emojiGroupObjects => 'الأشياء';
+
+  @override
+  String get emojiGroupSymbols => 'الرموز';
+
+  @override
+  String get emojiGroupFlags => 'الأعلام';
 }
