@@ -9,6 +9,7 @@
 #   SUPPORT_URL          https://...  ({lang} -> ar | en)   (help page, shown in the app; Apple 1.2/1.5)
 #   SUPPORT_EMAIL        name@host.tld                      (support address, shown in the app)
 #   LESSONS_ORIGIN       optional, https://...               (PD-29 lesson audio)
+#   IOS_APP_STORE_ID     optional, the app's numeric Apple ID (the update button opens its App Store page)
 #   BUILD_NAME           x.y.z, digits only                  (--build-name; pubspec's version is not used)
 #   BUILD_NUMBER         positive integer, higher than the last upload (--build-number)
 #   SENTRY_DSN           https://...                         (crash reporting; required, never printed)
@@ -97,6 +98,9 @@ if [ -n "${LESSONS_ORIGIN:-}" ]; then
   https_url LESSONS_ORIGIN "$LESSONS_ORIGIN"
   LESSONS_HOST="$(production_host LESSONS_ORIGIN "$LESSONS_ORIGIN")"
 fi
+if [ -n "${IOS_APP_STORE_ID:-}" ]; then
+  [[ "$IOS_APP_STORE_ID" =~ ^[1-9][0-9]{5,14}$ ]] || fail "IOS_APP_STORE_ID must be the app's numeric Apple ID (digits only)"
+fi
 [ -n "${SENTRY_DSN:-}" ] || fail "SENTRY_DSN is not set: a store build must report crashes"
 case "$SENTRY_DSN" in
   https://?*) : ;;
@@ -126,6 +130,7 @@ DEFINES=(
   --dart-define=SUPPORT_URL="$SUPPORT_URL"
   --dart-define=SUPPORT_EMAIL="$SUPPORT_EMAIL"
   --dart-define=JAWWID_LESSONS_ORIGIN="${LESSONS_ORIGIN:-}"
+  --dart-define=IOS_APP_STORE_ID="${IOS_APP_STORE_ID:-}"
   --dart-define=SENTRY_DSN="${SENTRY_DSN:-}"
   --dart-define=SENTRY_ENVIRONMENT="${SENTRY_ENVIRONMENT:-production}"
 )
