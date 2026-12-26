@@ -7,6 +7,7 @@ import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../attachments/object-storage';
 import { buildObjectKey, conversationPrefix } from '../attachments/object-key';
 import { assertSafeObjectKey } from '../attachments/object-key';
+import { libraryStickerAllowed, type StickerRole } from './sticker-roles';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -172,23 +173,26 @@ export class StickerService {
           OR: [{ kind: 'library', active: true }, { kind: 'user', ownerId: actorId, removedAt: null }],
         },
       });
-      return new Map(rows.map((r) => [r.id, r]));
+      // A library sticker this kind of account may not use is not shown, even if it was a favourite or most used before.
+      return new Map(rows.filter((r) => r.kind !== 'library' || libraryStickerAllowed(role, r.libraryKey)).map((r) => [r.id, r]));
     };
+    const role = await this.roleOf(actorId);
     const byId = await usable([...new Set([...favRows.map((f) => f.stickerId), ...usedRows.map((u) => u.stickerId)])]);
     const item = (r: StickerRow) => this.toItem(r, actorId, favIds.has(r.id));
     const sections = await this.prisma.stickerSection.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
-    const counts = await this.prisma.sticker.groupBy({
-      by: ['sectionId'],
-      where: { kind: 'library', active: true, sectionId: { in: sections.map((s) => s.id) } },
-      _count: { _all: true },
+    const libraryRows = await this.prisma.sticker.findMany({
+      where: { kind: 'library', active: true, revokedAt: null, sectionId: { in: sections.map((s) => s.id) } },
+      select: { sectionId: true, libraryKey: true },
     });
-    const countOf = new Map(counts.map((c) => [c.sectionId, c._count._all]));
+    const countOf = new Map<string | null, number>();
+    for (const r of libraryRows) if (libraryStickerAllowed(role, r.libraryKey)) countOf.set(r.sectionId, (countOf.get(r.sectionId) ?? 0) + 1);
     return {
       enabled: true,
       favourites: favRows.map((f) => byId.get(f.stickerId)).filter((r): r is StickerRow => !!r).map(item),
       mostUsed: usedRows.map((u) => byId.get(u.stickerId)).filter((r): r is StickerRow => !!r).slice(0, MOST_USED_LIMIT).map(item),
       mine: mineRows.map(item),
-      sections: sections.map((s) => ({ id: s.id, slug: s.slug, nameAr: s.nameAr, count: countOf.get(s.id) ?? 0 })),
+      // A section with nothing this account may use is hidden.
+      sections: sections.filter((s) => (countOf.get(s.id) ?? 0) > 0).map((s) => ({ id: s.id, slug: s.slug, nameAr: s.nameAr, count: countOf.get(s.id) ?? 0 })),
       shapes: (await this.prisma.stickerShape.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } })).map((h) => ({
         id: h.id,
         key: h.shapeKey,
@@ -205,10 +209,14 @@ export class StickerService {
     await this.assertEnabled(actorId);
     const section = isUuid(sectionId) ? await this.prisma.stickerSection.findUnique({ where: { id: sectionId } }) : null;
     if (!section || !section.active) throw notFound();
-    const rows = await this.prisma.sticker.findMany({
-      where: { kind: 'library', sectionId, active: true, revokedAt: null },
-      orderBy: [{ sortOrder: 'asc' }, { libraryKey: 'asc' }],
-    });
+    const role = await this.roleOf(actorId);
+    const rows = (
+      await this.prisma.sticker.findMany({
+        where: { kind: 'library', sectionId, active: true, revokedAt: null },
+        orderBy: [{ sortOrder: 'asc' }, { libraryKey: 'asc' }],
+      })
+    ).filter((r) => libraryStickerAllowed(role, r.libraryKey));
+    if (rows.length === 0 && role !== 'staff') throw notFound();
     const fav = new Set(
       (await this.prisma.stickerFavourite.findMany({ where: { actorId, stickerId: { in: rows.map((r) => r.id) } } })).map((f) => f.stickerId),
     );
@@ -505,7 +513,7 @@ export class StickerService {
     }
     const s = await this.prisma.sticker.findUnique({ where: { id: stickerId } });
     if (!s || s.revokedAt) throw notFound();
-    const allowed = s.kind === 'library' ? s.active : s.ownerId === actorId && !s.removedAt;
+    const allowed = s.kind === 'library' ? s.active && libraryStickerAllowed(await this.roleOf(actorId), s.libraryKey) : s.ownerId === actorId && !s.removedAt;
     if (!allowed) throw notFound();
     if (variant === 'v') {
       if (!s.videoObjectKey) throw notFound();
@@ -542,9 +550,23 @@ export class StickerService {
   private async usableFor(actorId: string, stickerId: string) {
     const s = isUuid(stickerId) ? await this.prisma.sticker.findUnique({ where: { id: stickerId } }) : null;
     if (!s || s.revokedAt) throw notFound();
-    const ok = s.kind === 'library' ? s.active : s.ownerId === actorId && !s.removedAt;
+    const ok = s.kind === 'library' ? s.active && libraryStickerAllowed(await this.roleOf(actorId), s.libraryKey) : s.ownerId === actorId && !s.removedAt;
     if (!ok) throw notFound();
     return s;
+  }
+
+  /**
+   * Which ready stickers this account may use: staff (any staff account) the whole library, a teacher most of it, a parent or
+   * student only the family list (sticker-roles.ts). Anyone who cannot be placed gets the smallest list.
+   */
+  private async roleOf(actorId: string): Promise<StickerRole> {
+    if (!isUuid(actorId)) return 'family';
+    const rows = await this.prisma.$queryRaw<Array<{ kind: string }>>`
+      SELECT 'staff' AS kind FROM chat.staff WHERE id = ${actorId}::uuid
+      UNION ALL SELECT 'teacher' FROM chat.teacher WHERE id = ${actorId}::uuid
+      UNION ALL SELECT 'contact' FROM chat.contact WHERE id = ${actorId}::uuid`;
+    const kinds = new Set(rows.map((r) => r.kind));
+    return kinds.has('staff') ? 'staff' : kinds.has('teacher') ? 'teacher' : 'family';
   }
 
   private toItem(r: StickerRow, actorId: string, favourite: boolean): StickerItemDto {
