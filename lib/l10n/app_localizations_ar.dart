@@ -6313,4 +6313,68 @@ class L10nAr extends L10n {
 
   @override
   String get stickerHasSoundMark => 'بصوت';
+
+  @override
+  String get stickerFromVideo => 'فيديو';
+
+  @override
+  String get stickerVideoTitle => 'ستيكر فيديو';
+
+  @override
+  String get stickerVideoRecord => 'سجّل الآن';
+
+  @override
+  String get stickerVideoPickGallery => 'اختر من الجهاز';
+
+  @override
+  String get stickerVideoUpToSix => 'الستيكر لا يزيد عن ٦ ثوانٍ.';
+
+  @override
+  String get stickerVideoTrimTitle => 'اختر الجزء الذي يعجبك (٦ ثوانٍ)';
+
+  @override
+  String stickerVideoTrimRange(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String get stickerVideoTrimSlider => 'بداية الجزء المختار';
+
+  @override
+  String get stickerVideoWholeClip => 'الفيديو قصير، سيُستخدم كله.';
+
+  @override
+  String get stickerVideoPreviewLabel => 'معاينة ستيكر الفيديو';
+
+  @override
+  String get stickerVideoMaking => 'جارٍ تجهيز الفيديو… قد يستغرق ثوانيَ.';
+
+  @override
+  String get stickerVideoFailed =>
+      'تعذّر تجهيز الفيديو. اضغط إرسال للمحاولة مرة أخرى.';
+
+  @override
+  String get stickerVideoTooLarge => 'الفيديو كبير جدًا. اختر فيديو أقصر.';
+
+  @override
+  String get stickerVideoOffline =>
+      'تحقق من اتصالك بالإنترنت ثم اضغط إرسال مرة أخرى.';
+
+  @override
+  String get stickerVideoOpenFailed => 'تعذّر فتح هذا الفيديو. جرّب فيديو آخر.';
+
+  @override
+  String get stickerVideoChange => 'اختر فيديو آخر';
+
+  @override
+  String get stickerVideoSoundPlay => 'ستيكر فيديو، اضغط لتشغيل الصوت';
+
+  @override
+  String get stickerVideoSoundMute => 'ستيكر فيديو، اضغط لكتم الصوت';
+
+  @override
+  String get stickerVideoLabel => 'ستيكر فيديو';
+
+  @override
+  String get stickerVideoTapToPlay => 'اضغط لتشغيل الستيكر';
 }
