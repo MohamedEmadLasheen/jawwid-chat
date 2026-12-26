@@ -10285,6 +10285,30 @@ abstract class L10n {
   /// **'Version {version}'**
   String settingsVersionLine(String version);
 
+  /// The small bar telling a person a newer version is in the store.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of Jawwid is available'**
+  String get appUpdateBarText;
+
+  /// The button (bar and full screen) that opens the app's page in the store.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get appUpdateAction;
+
+  /// Accessibility label of the close button on the update bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get appUpdateClose;
+
+  /// Full-screen message when the academy requires this update before the app can be used.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to update the app to continue'**
+  String get appUpdateRequiredTitle;
+
   /// PD-74: the button that closes the birthday / join-anniversary celebration.
   ///
   /// In en, this message translates to:
