@@ -627,6 +627,10 @@ export class MessageService {
             skipDuplicates: true,
           });
         }
+        // PD-91: answering a chat is opening it -- the sender's own "marked unread" goes (only theirs).
+        await tx.$executeRaw`
+          UPDATE chat.conversation_participant_state SET marked_unread_at = NULL
+           WHERE conversation_id = ${conv.id}::uuid AND actor_id = ${actor.actorId}::uuid AND marked_unread_at IS NOT NULL`;
         // Shift handover: a reply from the primary or the substitute is a read for both of them.
         if (!held && actor.kind === ActorKind.STAFF) {
           await this.shareHandoverRead(tx, conv.id, actor.actorId, seq, true);
@@ -996,6 +1000,38 @@ export class MessageService {
     }
   }
 
+  /**
+   * PD-91 "Mark as unread" / "Mark as read" -- personal to `actorId`, and open to everyone who may read the chat (the same
+   * gate as reading it: a person who cannot see the chat cannot mark it). It touches NO receipt, so the sender's ticks never
+   * move, and it sends no push. `unread: true` sets the mark; `unread: false` takes it off AND reads the chat to its newest
+   * message (the same read as opening it). The person's other devices are told on their own actor room.
+   */
+  async setMarkedUnread(conversationId: string, actorId: string, unread: boolean): Promise<void> {
+    const actor = await this.conversations.requireActor(actorId);
+    const conv = await this.conversations.requireConversation(conversationId);
+    const membership = await this.conversations.membershipOf(conv.id, actor.actorId);
+    const decision = await this.conversations.canReadResolved(actor, conv, membership);
+    if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+
+    if (!unread) {
+      // A full read: clears the mark, moves the cursor and the receipts, tells the devices (conversation.read).
+      await this.advanceCursor('read', conversationId, actorId, conv.lastSeq.toString());
+      // A read that moved nothing still clears a bare mark (the cursor row is updated either way); tell the devices.
+      await this.prisma.$transaction(async (tx) => {
+        await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UNREAD_MARKED, { conversationId: conv.id, actorId: actor.actorId, marked: false });
+      });
+      return;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversationParticipantState.upsert({
+        where: { conversationId_actorId: { conversationId: conv.id, actorId: actor.actorId } },
+        create: { conversationId: conv.id, actorId: actor.actorId, markedUnreadAt: new Date() },
+        update: { markedUnreadAt: new Date() },
+      });
+      await this.outbox.enqueue(tx, CommEvent.CONVERSATION_UNREAD_MARKED, { conversationId: conv.id, actorId: actor.actorId, marked: true });
+    });
+  }
+
   /** PD-37: this person's devices have the conversation up to `seq` (grey ✓✓ for its authors). */
   async markDeliveredUpTo(conversationId: string, actorId: string, seq: string): Promise<void> {
     await this.advanceCursor('delivered', conversationId, actorId, seq);
@@ -1095,7 +1131,9 @@ export class MessageService {
           UPDATE chat.conversation_participant_state
              SET last_read_at = CASE WHEN ${target} > last_read_seq THEN now() ELSE last_read_at END,
                  last_read_seq = GREATEST(last_read_seq, ${target}),
-                 last_delivered_seq = GREATEST(last_delivered_seq, ${target})
+                 last_delivered_seq = GREATEST(last_delivered_seq, ${target}),
+                 -- PD-91: opening the chat clears this person's own "marked unread" (nobody else's).
+                 marked_unread_at = NULL
            WHERE conversation_id = ${conv.id}::uuid AND actor_id = ${actor.actorId}::uuid`;
       } else {
         await tx.$executeRaw`
@@ -1320,18 +1358,22 @@ export class MessageService {
       ), since AS (
         -- shares: this viewer holds the chat (handover substitute or standing backup) and so shares the primary's read state;
         -- the oversight roles only look in and keep their own position.
-        SELECT x.conversation_id, min(x.since) AS since, bool_or(x.shares) AS shares
+        SELECT x.conversation_id, min(x.since) AS since, bool_or(x.shares) AS shares, bool_or(x.holds) AS holds
           FROM (
             SELECT p.conversation_id, h.created_at AS since,
                    (h.substitute_staff_id = ${actorId}::uuid
-                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS shares
+                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS shares,
+                   (h.substitute_staff_id = ${actorId}::uuid
+                    AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id) AS holds
               FROM pairs p
               JOIN chat.shift_handover h ON h.primary_staff_id = p.primary_id AND h.ended_at IS NULL
              WHERE (h.substitute_staff_id = ${actorId}::uuid
                     AND chat.handover_primary(${actorId}::uuid, p.conversation_id, now()) = h.primary_staff_id)
                 OR ${oversight}
             UNION ALL
-            SELECT p.conversation_id, b.created_at AS since, true AS shares
+            -- PD-91: a standing backup keeps her OWN read position (shares = false): her opening a chat never clears the
+            -- primary's unread, and the primary's never clears hers. The primary's own messages still do not count for her.
+            SELECT p.conversation_id, b.created_at AS since, false AS shares, true AS holds
               FROM pairs p
               JOIN chat.supervisor_backup b ON b.primary_id = p.primary_id AND b.backup_id = ${actorId}::uuid AND b.ended_at IS NULL
              WHERE chat.backup_is_active(p.primary_id, ${actorId}::uuid, now())
@@ -1347,7 +1389,7 @@ export class MessageService {
                                 AND m.created_at > s.since
                                 AND m.seq > greatest(coalesce(ps.last_read_seq, 0), CASE WHEN s.shares THEN coalesce(pps.last_read_seq, 0) ELSE 0 END)
                                 AND m.author_id IS DISTINCT FROM ${actorId}::uuid
-                                AND NOT (s.shares AND m.author_id IS NOT DISTINCT FROM pp.primary_id)
+                                AND NOT (s.holds AND m.author_id IS NOT DISTINCT FROM pp.primary_id)
                                 AND m.deleted_for_all = false
                                 AND m.visibility = 'customer'
                                 AND m.type <> 'system'

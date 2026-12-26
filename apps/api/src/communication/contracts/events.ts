@@ -99,6 +99,11 @@ export const CommEvent = {
    * clear the badge. To that person's actor room only, never the thread.
    */
   CONVERSATION_READ: 'conversation.read',
+  /**
+   * PD-91: a person marked a conversation unread (or took the mark off) -- to that person's actor room only, so their
+   * other devices show it. A signal like conversation.read: the client re-reads the list.
+   */
+  CONVERSATION_UNREAD_MARKED: 'conversation.unread_marked',
   STORY_PUBLISHED: 'story.published',
   STORY_RETIRED: 'story.retired',
   /**
@@ -471,6 +476,12 @@ export interface ConversationReadPayload {
   lastReadSeq: string;
 }
 
+export interface ConversationUnreadMarkedPayload {
+  conversationId: string;
+  actorId: string;
+  marked: boolean;
+}
+
 export interface NotificationCreatedPayload {
   notificationId: string;
   recipientId: string;
@@ -560,6 +571,7 @@ export interface CommEventPayloads {
   [CommEvent.NOTIFICATION_CREATED]: NotificationCreatedPayload;
   [CommEvent.INBOX_CHANGED]: InboxChangedPayload;
   [CommEvent.CONVERSATION_READ]: ConversationReadPayload;
+  [CommEvent.CONVERSATION_UNREAD_MARKED]: ConversationUnreadMarkedPayload;
   [CommEvent.STORY_PUBLISHED]: StoryPublishedPayload;
   [CommEvent.STORY_RETIRED]: StoryRetiredPayload;
   [CommEvent.LEARNER_REWARD_GIVEN]: LearnerRewardGivenPayload;

@@ -1,11 +1,12 @@
 /**
  * Shared read state for a supervisor's chats (owner, 2026-12-21).
  *
- * A primary supervisor and the people who hold her chats for her -- a substitute under a live shift handover, and her
- * standing backup supervisors (chat.supervisor_backup, no handover needed) -- are, for those chats, one reader: if any of
- * them reads a chat or replies in it, it is no longer unread for the others. They used to be separate readers with
- * separate positions (the primary a member counted from receipts, the others counted from their own cursor), so a chat
- * one had answered stayed unread for the rest until each opened it.
+ * A primary supervisor and the substitute holding her chats under a live shift handover are, for those chats, one reader:
+ * if either reads a chat or replies in it, it is no longer unread for the other.
+ *
+ * PD-91 (owner, 2026-12-26): a STANDING BACKUP (chat.supervisor_backup, no handover) is NOT part of this group any more. She
+ * and the primary are two readers: her opening or answering a chat leaves it unread for the primary until the primary opens
+ * it herself, and the other way round (like the managers and the super admin, who never were part of it).
  *
  * Written at the moment of the read or the reply, in the same transaction, onto each side's own read position: the counts
  * stay what they were (receipts for a member, a cursor for the others) and nothing stale is left when a handover ends. A
@@ -22,8 +23,8 @@ interface Tx {
 
 /**
  * The other people who share `actorId`'s read state in this chat: the chat's responsible supervisor, every substitute
- * holding it under a LIVE handover and every standing backup of that supervisor -- when `actorId` is one of them -- minus
- * the actor. Empty for anyone else (managers, the super admin, staff with no part in it).
+ * holding it under a LIVE handover -- when `actorId` is one of them -- minus the actor. Empty for anyone else (a standing
+ * backup, managers, the super admin, staff with no part in it).
  */
 export async function sharedReadPartners(db: Pick<Tx, '$queryRaw'>, conversationId: string, actorId: string): Promise<string[]> {
   const primary = (await holdingSupervisors(db, [conversationId])).get(conversationId);
@@ -34,12 +35,7 @@ export async function sharedReadPartners(db: Pick<Tx, '$queryRaw'>, conversation
     SELECT h.substitute_staff_id::text
       FROM chat.shift_handover h
      WHERE h.primary_staff_id = ${primary}::uuid AND h.ended_at IS NULL
-       AND chat.handover_primary(h.substitute_staff_id, ${conversationId}::uuid, now()) = ${primary}::uuid
-    UNION
-    SELECT b.backup_id::text
-      FROM chat.supervisor_backup b
-     WHERE b.primary_id = ${primary}::uuid AND b.ended_at IS NULL
-       AND chat.backup_is_active(b.primary_id, b.backup_id, now())`;
+       AND chat.handover_primary(h.substitute_staff_id, ${conversationId}::uuid, now()) = ${primary}::uuid`;
   const group = rows.map((r) => r.id);
   return group.includes(actorId) ? group.filter((id) => id !== actorId) : [];
 }
