@@ -4,6 +4,8 @@
 /// shown half-made.
 library;
 
+import 'sticker_video.dart';
+
 enum StickerVersion {
   boy,
   girl,
@@ -30,6 +32,7 @@ class Sticker {
     this.height = 512,
     this.favourite = false,
     this.soundMs,
+    this.video,
   });
 
   final String id;
@@ -55,7 +58,13 @@ class Sticker {
   /// chat, when tapped.
   final int? soundMs;
 
+  /// PD-90 PR 5: the clip of a video sticker (`video` in the lists), or null for a still one. The
+  /// picture ([thumbUrl], [url]) is then its poster.
+  final StickerVideo? video;
+
   bool get hasSound => soundMs != null;
+
+  bool get isVideo => video != null;
 
   Sticker copyWith({bool? favourite}) => Sticker(
         id: id,
@@ -69,6 +78,7 @@ class Sticker {
         height: height,
         favourite: favourite ?? this.favourite,
         soundMs: soundMs,
+        video: video,
       );
 
   static Sticker? tryParse(Object? raw) {
@@ -92,6 +102,7 @@ class Sticker {
       height: (raw['height'] as num?)?.toInt() ?? 512,
       favourite: raw['favourite'] == true,
       soundMs: _soundMs(raw['sound']),
+      video: StickerVideo.tryParse(raw['video']),
     );
   }
 

@@ -133,6 +133,7 @@ dependencies:
   # it; PD-56 hashes the actor id a crash report carries.
   crypto: ^3.0.7
   flutter_image_compress: ^2.5.1
+  fc_native_video_thumbnail: ^4.0.0
 
 dev_dependencies:
   flutter_test:

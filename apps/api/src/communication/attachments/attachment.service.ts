@@ -81,6 +81,20 @@ export class AttachmentService {
      *  their message would be. */
     visibility?: string;
   }): Promise<UploadAuthorization> {
+    const conv = await this.assertMaySend(params.conversationId, params.actorId, params.visibility);
+
+    this.validate(params.kind, params.mimeType, params.byteSize);
+
+    return this.storage.authorizeUpload({
+      prefix: conversationPrefix(conv.id),
+      mimeType: params.mimeType,
+      byteSize: params.byteSize,
+    });
+  }
+
+  /** The send gate of `authorizeUpload`, on its own: may this actor post in this conversation now? Returns the conversation. */
+  async assertMaySend(conversationId: string, actorId: string, visibility?: string) {
+    const params = { conversationId, actorId, visibility };
     const now = new Date();
     const actor = await this.conversations.requireActor(params.actorId);
     const conv = await this.conversations.requireConversation(params.conversationId);
@@ -109,14 +123,7 @@ export class AttachmentService {
       await this.conversations.liveMembersOf(conv.id),
     );
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
-
-    this.validate(params.kind, params.mimeType, params.byteSize);
-
-    return this.storage.authorizeUpload({
-      prefix: conversationPrefix(conv.id),
-      mimeType: params.mimeType,
-      byteSize: params.byteSize,
-    });
+    return conv;
   }
 
   validate(kind: string, mimeType: string, byteSize: number, durationMs?: number | null): void {

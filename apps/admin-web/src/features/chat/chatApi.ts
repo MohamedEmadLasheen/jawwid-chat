@@ -282,6 +282,8 @@ export interface ChatMessage {
   forwarded?: boolean
   /** PD-90: a sticker (type is `image`, one WebP attachment, `body` is its words): drawn without a bubble. */
   sticker?: boolean
+  /** PD-90 video stickers: the clip of a video sticker (`attachments` then holds only its still poster). Older servers omit it. */
+  stickerVideo?: (ChatAttachment & { hasAudio?: boolean }) | null
   /** The viewer's private bookmark. */
   starred?: boolean
   /** Pinned for everyone in this conversation (at most three). */
@@ -369,6 +371,10 @@ export interface UploadedAttachment {
   mimeType: string
   byteSize: number
   originalName?: string
+  /** A converted video sticker clip carries these (PD-90 video stickers). */
+  durationMs?: number
+  width?: number
+  height?: number
 }
 
 export interface SendInput {

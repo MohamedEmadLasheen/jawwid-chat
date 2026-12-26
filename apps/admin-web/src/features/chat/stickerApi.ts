@@ -13,6 +13,8 @@ export interface StickerItem {
   width: number
   height: number
   favourite: boolean
+  /** Video stickers: the clip (the still `thumbUrl` / `url` stays the poster). Older servers omit it. */
+  video?: { url: string; durationMs: number; hasAudio: boolean; byteSize: number } | null
 }
 
 export interface StickerSectionInfo {

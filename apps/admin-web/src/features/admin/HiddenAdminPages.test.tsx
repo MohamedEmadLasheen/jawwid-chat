@@ -7,6 +7,7 @@ import { destinationsFor, entriesOf } from '@/app/navigation'
 import { tokenStore } from '@/core/auth/tokens'
 import { SearchPalette } from '@/features/search/SearchPalette'
 import { makeStaff, renderWithProviders } from '@/test/utils'
+import { SETTINGS_PATH } from '@/features/settings/sections'
 import { ADMIN_SECTIONS, FINANCE_SETTINGS_PATH, adminSectionPath, isUnfinishedAdminSection } from './sections'
 
 /**
@@ -62,14 +63,19 @@ describe('hidden unfinished admin pages (flag off)', () => {
     for (const key of HIDDEN) expect(paths, key).toContain(adminSectionPath(key))
   })
 
-  it('moves Accounts settings under Finance as Finance settings, last, with the same super-admin-only listing', () => {
+  it('gives Settings its own item, last in the menu; the finance settings are its section, not the last page of Finance', () => {
+    const settings = destinationsFor('super_admin').find((d) => d.key === 'settings')!
+    expect(entriesOf(settings).map((e) => e.path)).toEqual([SETTINGS_PATH])
+    expect(entriesOf(settings)[0]!.label).toEqual({ text: { en: 'Settings', ar: 'الإعدادات' } })
+    expect(FINANCE_SETTINGS_PATH).toBe('/settings/finance')
     const finance = destinationsFor('super_admin').find((d) => d.key === 'finance')!
-    const last = entriesOf(finance).at(-1)!
-    expect(last.path).toBe(FINANCE_SETTINGS_PATH)
-    expect(last.label).toEqual({ text: { en: 'Finance settings', ar: 'إعدادات المالية' } })
+    expect(entriesOf(finance).map((e) => e.path)).not.toContain(FINANCE_SETTINGS_PATH)
+    // Everyone else gets the item only when the server lets them change a section (Payment settings).
     for (const role of ['manager', 'admin', 'coverage', 'finance'] as const) {
-      const paths = destinationsFor(role, { billingReader: true, moneyIn: true, moneyOut: true } as never).flatMap((d) => entriesOf(d).map((e) => e.path))
-      expect(paths, role).not.toContain(FINANCE_SETTINGS_PATH)
+      const none = destinationsFor(role, { billingReader: true, moneyIn: true, moneyOut: true } as never).flatMap((d) => entriesOf(d).map((e) => e.path))
+      expect(none, role).not.toContain(SETTINGS_PATH)
+      const some = destinationsFor(role, { settings: true } as never).flatMap((d) => entriesOf(d).map((e) => e.path))
+      expect(some, role).toContain(SETTINGS_PATH)
     }
   })
 
@@ -114,7 +120,7 @@ describe('hidden unfinished admin pages (flag off)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
-  it('the Cmd+K search offers none of the hidden pages, and offers Finance settings', async () => {
+  it('the Cmd+K search offers none of the hidden pages, and offers Settings', async () => {
     mockFetch()
     renderWithProviders(<SearchPalette onClose={() => {}} />, { staff: superAdmin, locale: 'en' })
     const input = screen.getByRole('combobox')
@@ -124,7 +130,7 @@ describe('hidden unfinished admin pages (flag off)', () => {
       expect(within(screen.getByRole('dialog')).queryByText(new RegExp(name, 'i')), name).toBeNull()
     }
     await userEvent.clear(input)
-    await userEvent.type(input, 'Finance settings')
-    expect(await within(screen.getByRole('dialog')).findByText(/Finance settings/)).toBeInTheDocument()
+    await userEvent.type(input, 'Settings')
+    expect(await within(screen.getByRole('dialog')).findByText('Settings')).toBeInTheDocument()
   })
 })

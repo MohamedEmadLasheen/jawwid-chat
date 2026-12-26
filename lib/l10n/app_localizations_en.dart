@@ -6008,7 +6008,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get appUpdateBarText => 'A new version of Jawwid is available';
+  String get appUpdateBarText => 'New Jawwid version available';
 
   @override
   String get appUpdateAction => 'Update';
@@ -6217,4 +6217,72 @@ class L10nEn extends L10n {
 
   @override
   String get stickerHasSoundMark => 'Has sound';
+
+  @override
+  String get stickerFromVideo => 'Video';
+
+  @override
+  String get stickerVideoTitle => 'Video sticker';
+
+  @override
+  String get stickerVideoRecord => 'Record now';
+
+  @override
+  String get stickerVideoPickGallery => 'Choose from device';
+
+  @override
+  String get stickerVideoUpToSix => 'A sticker is up to 6 seconds.';
+
+  @override
+  String get stickerVideoTrimTitle => 'Choose the part you like (6 seconds)';
+
+  @override
+  String stickerVideoTrimRange(String from, String to) {
+    return 'From $from to $to';
+  }
+
+  @override
+  String get stickerVideoTrimSlider => 'Start of the chosen part';
+
+  @override
+  String get stickerVideoWholeClip =>
+      'The video is short, so all of it is used.';
+
+  @override
+  String get stickerVideoPreviewLabel => 'Video sticker preview';
+
+  @override
+  String get stickerVideoMaking =>
+      'Preparing the video… this can take a few seconds.';
+
+  @override
+  String get stickerVideoFailed =>
+      'Couldn\'t prepare the video. Press Send to try again.';
+
+  @override
+  String get stickerVideoTooLarge =>
+      'The video is too large. Choose a shorter one.';
+
+  @override
+  String get stickerVideoOffline =>
+      'Check your internet connection, then press Send again.';
+
+  @override
+  String get stickerVideoOpenFailed =>
+      'Couldn\'t open this video. Try another one.';
+
+  @override
+  String get stickerVideoChange => 'Choose another video';
+
+  @override
+  String get stickerVideoSoundPlay => 'Video sticker, tap to play the sound';
+
+  @override
+  String get stickerVideoSoundMute => 'Video sticker, tap to mute the sound';
+
+  @override
+  String get stickerVideoLabel => 'Video sticker';
+
+  @override
+  String get stickerVideoTapToPlay => 'Tap to play the sticker';
 }

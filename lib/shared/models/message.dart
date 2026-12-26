@@ -1,3 +1,4 @@
+import '../../features/stickers/domain/sticker_video.dart';
 import 'lesson.dart';
 import 'user_role.dart';
 
@@ -241,6 +242,7 @@ class Message {
     this.isHiddenByBlock = false,
     this.shield,
     this.isSticker = false,
+    this.stickerVideo,
   });
 
   /// Server id. Null until the server has accepted the message.
@@ -345,6 +347,10 @@ class Message {
   /// message without the flag) shows it as an ordinary picture.
   final bool isSticker;
 
+  /// PD-90 PR 5: the clip of a video sticker (`MessageDto.stickerVideo`). [attachments] holds only its
+  /// still poster, so an app that does not know this field shows the still sticker.
+  final StickerVideo? stickerVideo;
+
   bool get isSystem => kind == MessageKind.system;
   bool get isPending => deliveryState.isInFlight;
   bool get canRetry => deliveryState == DeliveryState.failed;
@@ -392,6 +398,7 @@ class Message {
         isHiddenByBlock: isHiddenByBlock,
         shield: shield,
         isSticker: isSticker,
+        stickerVideo: stickerVideo,
       );
 
   Message copyWith({
@@ -444,6 +451,7 @@ class Message {
       isHiddenByBlock: isHiddenByBlock,
       shield: shield,
       isSticker: isSticker,
+      stickerVideo: stickerVideo,
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 
+import '../../features/stickers/domain/sticker_video.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
 import '../../shared/models/message.dart';
@@ -415,7 +416,9 @@ class FakeBackend {
       body: outgoing.body,
       replyToMessageId: outgoing.replyToMessageId,
       attachments: [
+        // Like the server: a video sticker's clip rides as `stickerVideo`, never in `attachments`.
         for (final a in outgoing.attachments)
+          if (!(outgoing.stickerCreate && a.kind == MessageKind.video))
           Attachment(
             id: 'att_${_sequence}_${a.objectKey.hashCode}',
             kind: a.kind,
@@ -436,10 +439,22 @@ class FakeBackend {
       approvalState: approval,
       isMine: true,
       isSticker: outgoing.isSticker,
+      stickerVideo: _stickerClip(outgoing),
     );
 
     _messages.putIfAbsent(outgoing.conversationId, () => []).add(message);
     return message;
+  }
+
+  StickerVideo? _stickerClip(OutgoingMessage outgoing) {
+    if (!outgoing.stickerCreate) return null;
+    final clip = outgoing.attachments.where((a) => a.kind == MessageKind.video).firstOrNull;
+    if (clip == null) return null;
+    return StickerVideo(
+      url: _voiceObjects[clip.objectKey] ?? 'https://fixtures.invalid/${clip.objectKey}',
+      durationMs: clip.durationMs ?? 6000,
+      hasAudio: true,
+    );
   }
 
   /// Stand in for authorize + PUT.

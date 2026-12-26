@@ -1,3 +1,4 @@
+import '../../../features/stickers/domain/sticker_video.dart';
 import '../../../shared/models/archived_conversation.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/models/lesson.dart';
@@ -585,6 +586,8 @@ abstract final class WireMappers {
       shield: shield(json['shield']),
       // PD-90: only a literal true; an older server never sends it.
       isSticker: json['sticker'] == true,
+      // PD-90 PR 5: only a well-formed clip; anything else leaves the still poster.
+      stickerVideo: json['sticker'] == true ? StickerVideo.tryParse(json['stickerVideo']) : null,
     );
   }
 

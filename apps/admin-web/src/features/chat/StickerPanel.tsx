@@ -6,6 +6,10 @@ import { ContextMenu, menuPoint, type ContextItem } from './StickerContextMenu'
 import { stickerApi, stickerKeys, type StickerItem } from './stickerApi'
 import { groupVersions } from './stickerMath'
 import { stickerCopyFor } from './stickerCopy'
+import { StickerClipPlayer } from './StickerClipPlayer'
+
+/** Small tiles keep the panel light: only the first few clips play, the rest show their poster. */
+const MAX_PLAYING_TILES = 6
 import './sticker.css'
 
 /** The home is read again after a minute; a section after fifty (the server's links stay the same for an hour). */
@@ -78,7 +82,9 @@ export function StickerPanel({ onPick, onCreate, onClose }: { onPick: (item: Sti
       : []),
   ]
 
-  const grid = (items: StickerItem[], where: Where) => (
+  const grid = (items: StickerItem[], where: Where) => {
+    let videos = 0
+    return (
     <ul className="stk-grid">
       {groupVersions(items).map((versions) => (
         <li key={versions.map((v) => v.id).join('+')} className={versions.length > 1 ? 'stk-pair' : 'stk-single'}>
@@ -92,13 +98,18 @@ export function StickerPanel({ onPick, onCreate, onClose }: { onPick: (item: Sti
               onClick={() => onPick(item)}
               onContextMenu={(e) => open(e, item, where)}
             >
-              <img src={item.thumbUrl} alt="" loading="lazy" width={72} height={72} />
+              {item.video?.url ? (
+                <StickerClipPlayer video={item.video} poster={item.thumbUrl} alt="" showSound={false} autoplay={videos++ < MAX_PLAYING_TILES} testId="sticker-video-tile" />
+              ) : (
+                <img src={item.thumbUrl} alt="" loading="lazy" width={72} height={72} />
+              )}
             </button>
           ))}
         </li>
       ))}
     </ul>
-  )
+    )
+  }
 
   const group = (title: string, items: StickerItem[], where: Where) =>
     items.length === 0 ? null : (

@@ -514,10 +514,14 @@ class MessagesController extends Notifier<MessagesState> {
   /// PD-90 4/4: [sound] is the optional recording made inside create-your-own. It goes up exactly
   /// like a voice note and rides as the second attachment; the sticker arrives silent with a small
   /// sound mark.
+  ///
+  /// PD-90 PR 5: [clip] is the converted video of a video sticker (already uploaded; [webp] is then its
+  /// still poster). A clip and a recording are never combined.
   String sendCreatedSticker(
     PendingAttachment webp, {
     String words = '',
     PendingVoiceNote? sound,
+    UploadedAttachment? clip,
     ReplyPreview? replyTo,
   }) {
     final clientMessageId = _uuid.v4();
@@ -563,6 +567,9 @@ class MessagesController extends Notifier<MessagesState> {
         kind: MessageKind.image,
         body: words,
         replyToMessageId: replyTo?.messageId,
+        // PD-90 PR 5: a video sticker's clip is already in storage (the screen converted it), so only
+        // the poster goes up here; both ride in the one message.
+        attachments: [?clip],
         pendingAttachment: webp,
         stickerCreate: true,
         stickerSound: sound,

@@ -333,6 +333,7 @@ class MessageBubble extends StatelessWidget {
                       StickerPicture(
                         attachment: photos.first,
                         sound: voiceAttachment,
+                        video: message.stickerVideo,
                         conversationId: message.conversationId,
                         isSending: message.isPending,
                         hasFailed: failed,

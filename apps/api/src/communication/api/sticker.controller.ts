@@ -6,6 +6,7 @@ import { RequiresLegal } from '../../legal/requires-legal.decorator';
 import { CommError, CommErrorCode } from '../../platform/errors';
 import { MessageService } from '../messages/message.service';
 import { StickerService } from '../stickers/sticker.service';
+import { StickerVideoService } from '../stickers/sticker-video.service';
 
 /**
  * PD-90: the sticker lists of the signed-in account (they follow it to a new phone and to the web), the library by
@@ -17,6 +18,7 @@ export class StickerController {
   constructor(
     private readonly stickers: StickerService,
     private readonly messages: MessageService,
+    private readonly clips: StickerVideoService,
   ) {}
 
   /** Favourites, most used, My stickers and the library's sections. `enabled: false` hides the button. */
@@ -49,6 +51,30 @@ export class StickerController {
   async unfavourite(@ActorId() actorId: string, @Param('stickerId') stickerId: string) {
     await this.stickers.favourite(actorId, stickerId, false);
     return { ok: true };
+  }
+
+  /**
+   * PD-90 PR 5: make a sticker clip from an uploaded video. The original (a normal authorized video upload into this chat) is
+   * cut at `startMs` for up to 6 s, written as the one clip format with no metadata, and removed. Returns the clip to send with
+   * the poster as `sticker: { create: true }`. CPU work: limited to two at a time, each stopped after 40 s.
+   */
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Post('video')
+  @RateLimited(ActionScope.MESSAGE_SEND)
+  async makeVideo(
+    @ActorId() actorId: string,
+    @Body() body: { conversationId?: string; objectKey?: string; startMs?: number; overlayObjectKey?: string | null },
+  ) {
+    if (typeof body?.conversationId !== 'string' || typeof body?.objectKey !== 'string') {
+      throw new CommError(CommErrorCode.VALIDATION, 'conversationId and objectKey are required', 400);
+    }
+    return this.clips.convert(actorId, {
+      conversationId: body.conversationId,
+      objectKey: body.objectKey,
+      startMs: body.startMs ?? 0,
+      overlayObjectKey: typeof body.overlayObjectKey === 'string' ? body.overlayObjectKey : null,
+    });
   }
 
   /** "حفظ الستيكر": save a sticker received in a chat into My stickers. */

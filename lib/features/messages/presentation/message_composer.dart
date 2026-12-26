@@ -9,6 +9,7 @@ import '../../../shared/models/message.dart';
 import '../../../shared/models/supervision.dart';
 import '../../../shared/models/trial.dart';
 import '../../lessons/presentation/lesson_ticket_sheet.dart';
+import '../../stickers/presentation/sticker_icon.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
 import '../application/messages_controller.dart' show ContentRefusal;
 import '../application/voice_composer_controller.dart';
@@ -451,7 +452,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   IconButton(
                     key: const ValueKey('composer-sticker'),
                     onPressed: widget.onSticker,
-                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    icon: const StickerIcon(),
                     tooltip: l10n.composerSticker,
                   ),
                 Expanded(

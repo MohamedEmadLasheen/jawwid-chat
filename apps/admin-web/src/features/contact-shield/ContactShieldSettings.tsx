@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Field } from '@/shared/components/Field'
-import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryBoundary } from '@/shared/components/States'
-import { useDocumentTitle } from '@/features/admin/common'
 import { useText } from '@/features/admin/copy'
 import { contactShieldApi, contactShieldKey, SHIELD_MODES, type ContactShieldSettings as Settings, type ShieldMode } from './api'
 import { CS, MODE } from './copy'
@@ -22,26 +20,20 @@ const isLink = (v: string) => {
   }
 }
 
-/** PD-80: the super admin's page for the contact shield. */
-export function ContactShieldSettingsPage() {
+/** PD-80: the contact shield and the lesson link, as the "Contact protection" section of the Settings page (super admin only). */
+export function ContactShieldPanel() {
   const tx = useText()
-  useDocumentTitle(tx(CS.title))
   const q = useQuery({ queryKey: contactShieldKey, queryFn: contactShieldApi.get })
   return (
-    <div className="page">
-      <div className="page__inner">
-        <PageHeader title={tx(CS.title)} />
-        <QueryBoundary
-          isLoading={q.isLoading}
-          error={q.error}
-          isEmpty={!q.data}
-          emptyTitle={tx(CS.loadFailed)}
-          onRetry={() => void q.refetch()}
-        >
-          {q.data && <ContactShieldCard data={q.data} />}
-        </QueryBoundary>
-      </div>
-    </div>
+    <QueryBoundary
+      isLoading={q.isLoading}
+      error={q.error}
+      isEmpty={!q.data}
+      emptyTitle={tx(CS.loadFailed)}
+      onRetry={() => void q.refetch()}
+    >
+      {q.data && <ContactShieldCard data={q.data} />}
+    </QueryBoundary>
   )
 }
 

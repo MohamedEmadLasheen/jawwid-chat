@@ -180,7 +180,7 @@ describe('Payments > Transactions', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Payments' })).toBeInTheDocument()
     await waitFor(() => expect(calls('GET', /\/instalments\/access$/).length).toBeGreaterThan(0))
     const names = within(tabs()).getAllByRole('button').map((b) => b.textContent)
-    expect(names).toEqual(['Receipts', 'Transactions', 'Card attempts', 'Renewal requests', 'Settings'])
+    expect(names).toEqual(['Receipts', 'Transactions', 'Card attempts', 'Renewal requests'])
     expect(within(tabs()).queryByRole('button', { name: 'Stripe events' })).not.toBeInTheDocument()
     // Receipts is still the first tab.
     expect(within(tabs()).getByRole('button', { name: 'Receipts' })).toHaveAttribute('aria-pressed', 'true')
