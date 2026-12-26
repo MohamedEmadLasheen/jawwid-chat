@@ -7,7 +7,7 @@ import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../attachments/object-storage';
 import { buildObjectKey, conversationPrefix } from '../attachments/object-key';
 import { assertSafeObjectKey } from '../attachments/object-key';
-import { libraryStickerAllowed, type StickerRole } from './sticker-roles';
+import { isMoneySticker, libraryStickerAllowed, type StickerRole } from './sticker-roles';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -174,11 +174,13 @@ export class StickerService {
         },
       });
       // A library sticker this kind of account may not use is not shown, even if it was a favourite or most used before.
-      return new Map(rows.filter((r) => r.kind !== 'library' || libraryStickerAllowed(role, r.libraryKey)).map((r) => [r.id, r]));
+      const money = await this.moneyCopies(role, rows);
+      return new Map(rows.filter((r) => (r.kind !== 'library' || libraryStickerAllowed(role, r.libraryKey)) && !money.has(r.id)).map((r) => [r.id, r]));
     };
     const role = await this.roleOf(actorId);
     const byId = await usable([...new Set([...favRows.map((f) => f.stickerId), ...usedRows.map((u) => u.stickerId)])]);
     const item = (r: StickerRow) => this.toItem(r, actorId, favIds.has(r.id));
+    const mineMoney = await this.moneyCopies(role, mineRows);
     const sections = await this.prisma.stickerSection.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
     const libraryRows = await this.prisma.sticker.findMany({
       where: { kind: 'library', active: true, revokedAt: null, sectionId: { in: sections.map((s) => s.id) } },
@@ -190,7 +192,7 @@ export class StickerService {
       enabled: true,
       favourites: favRows.map((f) => byId.get(f.stickerId)).filter((r): r is StickerRow => !!r).map(item),
       mostUsed: usedRows.map((u) => byId.get(u.stickerId)).filter((r): r is StickerRow => !!r).slice(0, MOST_USED_LIMIT).map(item),
-      mine: mineRows.map(item),
+      mine: mineRows.filter((r) => !mineMoney.has(r.id)).map(item),
       // A section with nothing this account may use is hidden.
       sections: sections.filter((s) => (countOf.get(s.id) ?? 0) > 0).map((s) => ({ id: s.id, slug: s.slug, nameAr: s.nameAr, count: countOf.get(s.id) ?? 0 })),
       shapes: (await this.prisma.stickerShape.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } })).map((h) => ({
@@ -428,6 +430,8 @@ export class StickerService {
     await this.assertEnabled(actorId);
     const origin = await this.prisma.sticker.findUnique({ where: { id: source.stickerId } });
     if (!origin || origin.revokedAt) throw notFound();
+    // A payment sticker received from management can be seen in the chat, never saved (teacher, parent, student).
+    if ((await this.moneyCopies(await this.roleOf(actorId), [origin])).has(origin.id) || (origin.kind === 'library' && isMoneySticker(origin.libraryKey) && (await this.roleOf(actorId)) !== 'staff')) throw notFound();
     const root = origin.rootId ?? origin.id;
     const have = await this.prisma.sticker.findFirst({ where: { kind: 'user', ownerId: actorId, rootId: root } });
     if (have && !have.revokedAt) {
@@ -515,6 +519,7 @@ export class StickerService {
     if (!s || s.revokedAt) throw notFound();
     const allowed = s.kind === 'library' ? s.active && libraryStickerAllowed(await this.roleOf(actorId), s.libraryKey) : s.ownerId === actorId && !s.removedAt;
     if (!allowed) throw notFound();
+    if ((await this.moneyCopies(await this.roleOf(actorId), [s])).size > 0) throw notFound();
     if (variant === 'v') {
       if (!s.videoObjectKey) throw notFound();
       return { objectKey: assertSafeObjectKey(s.videoObjectKey) };
@@ -552,7 +557,23 @@ export class StickerService {
     if (!s || s.revokedAt) throw notFound();
     const ok = s.kind === 'library' ? s.active && libraryStickerAllowed(await this.roleOf(actorId), s.libraryKey) : s.ownerId === actorId && !s.removedAt;
     if (!ok) throw notFound();
+    if ((await this.moneyCopies(await this.roleOf(actorId), [s])).size > 0) throw notFound();
     return s;
+  }
+
+  /**
+   * The ids, among `rows`, of MONEY stickers this account may not keep: a saved copy (a user sticker) whose library original is a
+   * money sticker. Staff keep everything. Library rows themselves are already handled by the role lists.
+   */
+  private async moneyCopies(role: StickerRole, rows: ReadonlyArray<{ id: string; kind: string; rootId?: string | null; libraryKey?: string | null }>): Promise<Set<string>> {
+    const out = new Set<string>();
+    if (role === 'staff') return out;
+    const copies = rows.filter((r) => r.kind === 'user' && r.rootId);
+    if (copies.length === 0) return out;
+    const roots = await this.prisma.sticker.findMany({ where: { id: { in: [...new Set(copies.map((r) => r.rootId!))] } }, select: { id: true, libraryKey: true } });
+    const money = new Set(roots.filter((r) => isMoneySticker(r.libraryKey)).map((r) => r.id));
+    for (const r of copies) if (money.has(r.rootId!)) out.add(r.id);
+    return out;
   }
 
   /**

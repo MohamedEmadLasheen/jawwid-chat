@@ -60,6 +60,20 @@ const TEACHER_STILL_IDS = ids(`
   badge-juz-26 badge-juz-27 badge-juz-28 badge-juz-29 badge-juz-30
 `);
 
+/**
+ * Everything about money (owner, 2026-12-26): the "payment reminder" and "thank you after payment" sections (149-166), "the
+ * subscription is done" (187) and the parent's "paid" / "I sent the transfer" (221, 222). Staff only to see and send, and a
+ * teacher or parent who RECEIVES one in a chat may see it there but never save it, favourite it or send it (a saved copy keeps
+ * the id of its library original in `rootId`, so a copy is held to the same rule).
+ */
+const MONEY_STILL_IDS = ids(`
+  149 150 151 151-b 152 153 154 155 156 157 158 159 159-b 160 161 162 163 163-b 164 165 166 187 187-b 221 222
+`);
+
+export function isMoneySticker(libraryKey: string | null | undefined): boolean {
+  return !!libraryKey && MONEY_STILL_IDS.has(stillIdOf(libraryKey));
+}
+
 export const FAMILY_STICKER_COUNT = FAMILY_STILL_IDS.size;
 export const TEACHER_STICKER_COUNT = TEACHER_STILL_IDS.size;
 

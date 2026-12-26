@@ -1,4 +1,4 @@
-import { FAMILY_STICKER_COUNT, TEACHER_STICKER_COUNT, libraryStickerAllowed, stickerRoleOfActorKind, stillIdOf } from '../../../src/communication/stickers/sticker-roles';
+import { isMoneySticker, FAMILY_STICKER_COUNT, TEACHER_STICKER_COUNT, libraryStickerAllowed, stickerRoleOfActorKind, stillIdOf } from '../../../src/communication/stickers/sticker-roles';
 
 /** The ids the owner named as NOT for the teacher, minus 115 ("daily homework"), which the teacher keeps. */
 const NOT_FOR_TEACHER = `126 127 128 129 130 131 132 133 135 147 147-f 148 148-b 149 150 151 151-b 152 153 154 155 156 157 158 159 159-b 160 161
@@ -37,6 +37,11 @@ describe('sticker roles', () => {
         expect(libraryStickerAllowed('family', key)).toBe(false);
       }
     }
+  });
+
+  it('isMoneySticker: the money ids and their animated twins, nothing else', () => {
+    for (const k of ['149', '166', '187-b', '221', '222', '149-a', '221-a']) expect(isMoneySticker(k)).toBe(true);
+    for (const k of ['1', '148', '167', '220', '223', 'brand-new', null, undefined]) expect(isMoneySticker(k)).toBe(false);
   });
 
   it('an animated twin (same id plus -a) follows its still twin', () => {
