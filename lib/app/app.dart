@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/theme.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
+import '../features/app_update/presentation/app_update_host.dart';
 import '../features/auth/presentation/web_portal_gate.dart';
 import '../features/calls/presentation/call_presenter.dart';
 import '../features/legal/presentation/legal_gate.dart';
@@ -97,12 +98,17 @@ class JawwidApp extends ConsumerWidget {
           // and never takes a tap (`reward_celebration.dart`).
           //
           // PD-58: the Terms of Use gate, under the app lock -- see [sessionGates].
-          child: RewardCelebrationHost(
-            child: WebPortalGate(
-              // PD-74: a birthday / join-anniversary celebration -- it waits for a call, the lock and the terms gate.
-              child: OccasionCelebrationHost(
-                child: CallPresenter(
-                  child: sessionGates(child ?? const SizedBox.shrink()),
+          //
+          // App update notice: a small bar, or a full screen when the academy requires the update. Outermost, so it covers
+          // the lock and the terms gate, but it lays nothing over a call and never signs anyone out (`app_update_host.dart`).
+          child: AppUpdateHost(
+            child: RewardCelebrationHost(
+              child: WebPortalGate(
+                // PD-74: a birthday / join-anniversary celebration -- it waits for a call, the lock and the terms gate.
+                child: OccasionCelebrationHost(
+                  child: CallPresenter(
+                    child: sessionGates(child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
             ),
