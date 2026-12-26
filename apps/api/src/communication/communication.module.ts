@@ -3,6 +3,8 @@ import { StaffToolsService } from './staff-tools/staff-tools.service';
 import { StarredController } from './api/starred.controller';
 import { StickerController } from './api/sticker.controller';
 import { StickerService } from './stickers/sticker.service';
+import { StickerVideoService } from './stickers/sticker-video.service';
+import { StickerVideoProcessor } from './stickers/sticker-video';
 import { PresenceController } from './api/presence.controller';
 import { TypingController } from './api/typing.controller';
 import { PresencePolicy } from './realtime/presence-policy';
@@ -131,6 +133,8 @@ import { SeatController } from './seats/seat.controller';
     MentionService,
     MessageService,
     StickerService,
+    StickerVideoService,
+    StickerVideoProcessor,
     ShieldService,
     ApprovalService,
     CallService,

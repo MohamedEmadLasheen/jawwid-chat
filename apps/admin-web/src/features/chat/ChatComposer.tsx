@@ -14,6 +14,7 @@ import { ScheduleMenu } from './ScheduledSend'
 import { StickerPanel, useStickerHome } from './StickerPanel'
 import { EmojiButton, insertAtCaret } from '../emoji'
 import { StickerMaker } from './StickerMaker'
+import { videoStickerSend, type StickerClip } from './stickerVideo'
 import { stickerCopyFor } from './stickerCopy'
 import { MESSAGE_COUNTER_FROM, MESSAGE_MAX_CHARACTERS, messageLength, messageTooLong } from './messageLength'
 
@@ -27,6 +28,8 @@ export interface ComposerSend {
   speakAs?: 'supervisor'
   /** PD-90: a ready sticker by id, or a new one (`create`, the one WebP is in `files`, its words in `body`). */
   sticker?: { id: string } | { create: true }
+  /** PD-90 video stickers: the converted clip, sent next to the poster WebP in `files`. */
+  clip?: StickerClip
 }
 
 /** One row of the @ list: a person, or (never for staff, but drawn if offered) a role. */
@@ -706,6 +709,14 @@ export function ChatComposer({
           onMade={({ file, body: words }) => {
             setMaker(false)
             onSend({ body: words, visibility, files: [file], mentions: [], sticker: { create: true } })
+          }}
+          video={{
+            conversationId,
+            visibility,
+            onMade: ({ poster, body: words, clip }) => {
+              setMaker(false)
+              onSend(videoStickerSend({ poster, body: words, clip, visibility }))
+            },
           }}
         />
       )}

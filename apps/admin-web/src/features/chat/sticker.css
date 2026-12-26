@@ -63,7 +63,7 @@
 .dialog--sheet:has(.stk-maker) { display: flex; flex-direction: column; overflow: hidden; block-size: 100%; padding-block-end: 0; }
 .stk-maker { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; gap: 0; }
 .stk-scroll { display: grid; gap: 14px; align-content: start; flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding-block: 8px 12px; }
-.stk-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-block: 8px; }
+.stk-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; padding-block: 8px; }
 .stk-choice {
   display: grid; justify-items: center; align-content: center; gap: 8px; min-block-size: 120px; padding: 16px;
   border: 2px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-2); color: var(--text);

@@ -71,6 +71,11 @@ export interface AttachmentInput {
   width?: number | null;
   height?: number | null;
   thumbnailObjectKey?: string | null;
+  /**
+   * PD-90 PR 5: whether a sticker clip has a sound track. SERVER-DECIDED: whatever a client sends is ignored; the sticker path
+   * sets it from the probed clip, and only a sticker's clip stores it.
+   */
+  hasAudio?: boolean | null;
 }
 
 export interface SendMessageInput {
@@ -395,7 +400,12 @@ export class MessageService {
     if (input.sticker?.create && this.stickers) {
       stickerId = await this.stickers.prepareCreate(actor.actorId, conv.id, input.attachments ?? [], input.body, scratch);
       stickerUsed = stickerId;
-      input = { ...input, body: input.body?.trim() ? input.body.trim() : null };
+      const probedAudio = scratch.created?.videoHasAudio ?? null;
+      input = {
+        ...input,
+        body: input.body?.trim() ? input.body.trim() : null,
+        attachments: (input.attachments ?? []).map((a) => ({ ...a, hasAudio: a.kind === 'video' ? probedAudio : null })),
+      };
     }
 
     this.validateContent(type, input);
@@ -582,6 +592,8 @@ export class MessageService {
                     width: a.width ?? null,
                     height: a.height ?? null,
                     thumbnailObjectKey: a.thumbnailObjectKey ?? null,
+                    // Only a sticker's clip keeps it, and only as the server decided it (never a client's word).
+                    hasAudio: stickerId && a.kind === 'video' ? (a.hasAudio ?? null) : null,
                   })),
                 }
               : undefined,
@@ -2192,8 +2204,14 @@ export class MessageService {
     // PD-90 PR 4: saving keeps the sound -- the message's recording, read by the same rules as its picture.
     const voice = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'voice' }, orderBy: { createdAt: 'asc' } });
     const sound = voice ? { ...(await this.authorizeAttachmentRead(voice.id, actorId, 'o')), mimeType: voice.mimeType, byteSize: voice.byteSize, durationMs: voice.durationMs } : null;
+    // PD-90 PR 5: a clip is saved with its sticker, under the same read rules.
+    const clip = await this.prisma.messageAttachment.findFirst({ where: { messageId: message.id, kind: 'video' }, orderBy: { createdAt: 'asc' } });
+    const video = clip
+      ? { ...(await this.authorizeAttachmentRead(clip.id, actorId, 'o')), mimeType: clip.mimeType, byteSize: clip.byteSize, durationMs: clip.durationMs, hasAudio: clip.hasAudio === true }
+      : null;
     return {
       sound,
+      video,
       stickerId: message.stickerId,
       objectKey: readable.objectKey,
       byteSize: attachment.byteSize,

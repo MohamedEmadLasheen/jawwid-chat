@@ -484,8 +484,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install psql
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install psql and ffmpeg (the video sticker specs convert real clips, PD-90)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
 
       - name: Migrate the empty database (same script as the G-19 gate)
         run: bash scripts/db/apply.sh
