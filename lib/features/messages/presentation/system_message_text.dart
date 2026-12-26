@@ -69,8 +69,18 @@ String systemMessageText(String body, L10n l10n) {
       return l10n.systemSeatJoined(_seatWho(facts, l10n));
     case 'seat.stepped_in':
       return l10n.systemSeatSteppedIn(_seatWho(facts, l10n));
+    // A supervisor brought a staff member (any department) into this student or family group.
+    case 'seat.added':
+      final who = facts['name'];
+      if (who is! String || who.trim().isEmpty) return l10n.systemSeatAddedNoName;
+      final department = facts['department'];
+      return department is String && department.trim().isNotEmpty
+          ? l10n.systemSeatAdded(who, department)
+          : l10n.systemSeatAddedNoDepartment(who);
     case 'seat.left':
       final name = _seatName(facts, l10n);
+      // Someone who was added to the group leaves the GROUP (not a support seat).
+      if (facts['reason'] == 'added') return l10n.systemSeatLeftGroup(name);
       return facts['ended'] == 'idle'
           ? l10n.systemSeatLeftIdle(name)
           : l10n.systemSeatLeft(name);

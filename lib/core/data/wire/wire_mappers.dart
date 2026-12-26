@@ -369,6 +369,9 @@ abstract final class WireMappers {
       hasOwnPhoto: json['hasOwnPhoto'] == true,
       lessonLink: lessonLink(json['lessonLink']),
       mayDeleteArchived: json['archiveKind'] != null && json['viewerMayDeleteArchived'] == true,
+      viewerSeatReason: viewerState?['seat'] is Map && (viewerState!['seat']! as Map)['reason'] is String
+          ? (viewerState['seat']! as Map)['reason'] as String
+          : null,
     );
   }
 

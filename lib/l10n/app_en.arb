@@ -3881,5 +3881,21 @@
   "stickerVideoSoundPlay": "Video sticker, tap to play the sound",
   "stickerVideoSoundMute": "Video sticker, tap to mute the sound",
   "stickerVideoLabel": "Video sticker",
-  "stickerVideoTapToPlay": "Tap to play the sticker"
+  "stickerVideoTapToPlay": "Tap to play the sticker",
+  "systemSeatAdded": "{name} was added from the {department} team",
+  "@systemSeatAdded": {"description": "System line: a supervisor brought a staff member (from a department) into this student or family group.", "placeholders": {"name": {"type": "String"}, "department": {"type": "String"}}},
+  "systemSeatAddedNoDepartment": "{name} was added",
+  "@systemSeatAddedNoDepartment": {"placeholders": {"name": {"type": "String"}}},
+  "systemSeatAddedNoName": "A team member was added",
+  "systemSeatLeftGroup": "{name} left the group",
+  "@systemSeatLeftGroup": {"description": "System line: a staff member who was added to the group left it by themselves.", "placeholders": {"name": {"type": "String"}}},
+  "addStaffToGroupAction": "Add a team member",
+  "addStaffToGroupPickerTitle": "Add a team member",
+  "addStaffToGroupReasonLabel": "Reason for adding",
+  "addStaffToGroupDefaultReason": "To handle an issue",
+  "addStaffToGroupConfirm": "Add",
+  "addStaffToGroupHint": "Everyone in the group will see this.",
+  "addedStaffSeatBar": "You were added to this group to handle an issue. Members can see you, and you can leave at any time.",
+  "leaveAddedGroupAction": "Leave group",
+  "leaveAddedGroupConfirm": "Leave this group? It will disappear from your chats."
 }

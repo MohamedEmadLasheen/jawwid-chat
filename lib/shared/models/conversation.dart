@@ -212,6 +212,7 @@ class Conversation {
     this.hasOwnPhoto = false,
     this.lessonLink,
     this.mayDeleteArchived = false,
+    this.viewerSeatReason,
   });
 
   final String id;
@@ -316,6 +317,13 @@ class Conversation {
   /// Offered inside the open chat only, never on a list row; the server checks again.
   final bool mayDeleteArchived;
 
+  /// PD-35: why the viewer holds an open visible seat here (server `viewerState.seat.reason`); null when they hold none.
+  final String? viewerSeatReason;
+
+  /// A supervisor brought the viewer (a staff member with no standing of their own) into this student or family group:
+  /// they may write, and may leave by themselves at any time.
+  bool get isAddedStaffSeat => viewerSeatReason == 'added';
+
   bool get hasUnread => unreadCount > 0;
 
   /// The name to show: the server's title, except for a supervision conversation, which
@@ -370,6 +378,7 @@ class Conversation {
       hasOwnPhoto: hasOwnPhoto,
       lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
       mayDeleteArchived: mayDeleteArchived,
+      viewerSeatReason: viewerSeatReason,
     );
   }
 }

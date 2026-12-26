@@ -21,6 +21,7 @@ import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/text_direction.dart';
 import '../../conversations/application/conversations_controller.dart';
 import '../../conversations/application/open_direct_controller.dart';
+import '../../group_staff/presentation/add_staff_to_group_tile.dart';
 import '../../lessons/presentation/child_progress_card.dart';
 import '../../lessons/presentation/group_children_section.dart';
 import '../../materials/presentation/child_materials_entry.dart';
@@ -98,6 +99,8 @@ class ConversationProfileScreen extends ConsumerWidget {
               // PD-57 (WP-2B): block the same person (never the academy's official
               // conversation, never a group: a group blocks its members).
               if (!value.isGroup) ConversationBlockTile(conversationId: conversationId),
+              // A supervisor brings any staff member into the group; absent unless the server allows it.
+              if (value.isGroup) AddStaffToGroupTile(conversationId: conversationId),
               // PD-15: each child of the group -- age, course, times, package. A family
               // group names no single learner, so each child's progress and Materials
               // come with that child's card here (a learner group shows them below).

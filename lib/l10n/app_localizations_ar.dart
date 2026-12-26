@@ -6377,4 +6377,51 @@ class L10nAr extends L10n {
 
   @override
   String get stickerVideoTapToPlay => 'اضغط لتشغيل الستيكر';
+
+  @override
+  String systemSeatAdded(String name, String department) {
+    return 'تم إضافة $name من فريق $department';
+  }
+
+  @override
+  String systemSeatAddedNoDepartment(String name) {
+    return 'تم إضافة $name';
+  }
+
+  @override
+  String get systemSeatAddedNoName => 'تم إضافة أحد أعضاء الفريق';
+
+  @override
+  String systemSeatLeftGroup(String name) {
+    return 'غادر $name المجموعة';
+  }
+
+  @override
+  String get addStaffToGroupAction => 'إضافة عضو من الفريق';
+
+  @override
+  String get addStaffToGroupPickerTitle => 'إضافة عضو من الفريق';
+
+  @override
+  String get addStaffToGroupReasonLabel => 'سبب الإضافة';
+
+  @override
+  String get addStaffToGroupDefaultReason => 'لمعالجة موضوع';
+
+  @override
+  String get addStaffToGroupConfirm => 'إضافة';
+
+  @override
+  String get addStaffToGroupHint => 'سيراها كل أعضاء المجموعة.';
+
+  @override
+  String get addedStaffSeatBar =>
+      'تمت إضافتك إلى هذه المجموعة لمعالجة موضوع. يراك الأعضاء، ويمكنك المغادرة في أي وقت.';
+
+  @override
+  String get leaveAddedGroupAction => 'مغادرة المجموعة';
+
+  @override
+  String get leaveAddedGroupConfirm =>
+      'هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك.';
 }
