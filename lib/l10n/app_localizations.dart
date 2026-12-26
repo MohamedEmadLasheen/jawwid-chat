@@ -10288,7 +10288,7 @@ abstract class L10n {
   /// The small bar telling a person a newer version is in the store.
   ///
   /// In en, this message translates to:
-  /// **'A new version of Jawwid is available'**
+  /// **'New Jawwid version available'**
   String get appUpdateBarText;
 
   /// The button (bar and full screen) that opens the app's page in the store.

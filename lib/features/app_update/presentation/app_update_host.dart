@@ -147,7 +147,8 @@ class _AppUpdateHostState extends ConsumerState<AppUpdateHost>
   }
 }
 
-/// The quiet version: pale, one line, no colour that shouts. It is a strip above the app, not a layer over it.
+/// The quiet version (design option A, chosen by the owner): a pale rounded card inset from the screen edges, one line, a soft
+/// "Update" pill and a close button. It is a strip above the app, not a layer over it.
 class _UpdateBar extends StatelessWidget {
   const _UpdateBar({required this.onUpdate, required this.onClose});
 
@@ -155,66 +156,91 @@ class _UpdateBar extends StatelessWidget {
   final VoidCallback onClose;
 
   /// The close button is at least this big in both directions: easy to hit with a thumb.
-  static const double _tap = 48;
+  static const double _tap = 44;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      key: const ValueKey('app-update-bar'),
-      color: scheme.surfaceContainer,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: Spacing.spacing5,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.appUpdateBarText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+    return ColoredBox(
+      color: scheme.surface,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+          child: Material(
+            key: const ValueKey('app-update-bar'),
+            color: scheme.primaryContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12, end: 2),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.arrow_circle_up_rounded,
+                        size: 20,
+                        color: scheme.primary,
                       ),
                     ),
-                  ),
-                  // The theme's buttons are full-width by default; in a row this one is only as wide as its label.
-                  TextButton(
-                    key: const ValueKey('app-update-action'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Spacing.spacing3,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.appUpdateBarText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: theme.textTheme.labelLarge,
                     ),
-                    onPressed: onUpdate,
-                    child: Text(l10n.appUpdateAction),
-                  ),
-                  // No tooltip: the bar sits above the app's Navigator, so there is no Overlay for one to float in.
-                  IconButton(
-                    key: const ValueKey('app-update-close'),
-                    constraints: const BoxConstraints(
-                      minWidth: _tap,
-                      minHeight: _tap,
+                    // A soft pill, not the theme's full-width filled button.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Material(
+                        color: scheme.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(15),
+                        child: InkWell(
+                          key: const ValueKey('app-update-action'),
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: onUpdate,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            child: Text(
+                              l10n.appUpdateAction,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    padding: EdgeInsets.zero,
-                    iconSize: 20,
-                    color: scheme.onSurfaceVariant,
-                    onPressed: onClose,
-                    icon: Icon(Icons.close, semanticLabel: l10n.appUpdateClose),
-                  ),
-                ],
+                    // No tooltip: the bar sits above the app's Navigator, so there is no Overlay for one to float in.
+                    IconButton(
+                      key: const ValueKey('app-update-close'),
+                      constraints: const BoxConstraints(
+                        minWidth: _tap,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      color: scheme.onSurfaceVariant,
+                      onPressed: onClose,
+                      icon: Icon(
+                        Icons.close_rounded,
+                        semanticLabel: l10n.appUpdateClose,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -10,10 +10,9 @@ import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { StoriesStudio } from '@/features/stories/StoriesStudio'
 import { StoryComposer } from '@/features/stories/StoryComposer'
 import { StoryInsights } from '@/features/stories/StoryInsights'
-import { FinanceSettingsPage } from '@/features/finance-settings/FinanceSettingsPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { AdminSectionPage } from '@/features/admin/AdminSectionPage'
 import { DirectoryPage } from '@/features/staff-accounts/DirectoryPage'
-import { ContactShieldSettingsPage } from '@/features/contact-shield/ContactShieldSettings'
 import { adminSectionPath, FINANCE_SETTINGS_PATH } from '@/features/admin/sections'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { TodayPage } from '@/features/today/TodayHub'
@@ -327,9 +326,11 @@ export function AppRoutes() {
         {/* The read-only "All conversations" page is gone (owner, 2026-12-16): Chat shows the super admin every conversation.
             An old link opens the same conversation there. */}
         <Route path="/admin/conversations" element={<AdminConversationsMoved />} />
-        {/* Finance settings, once "Accounts settings" at /admin/settings (super admin only; the server answers 403 otherwise). */}
-        <Route path={FINANCE_SETTINGS_PATH} element={<SuperAdminOnly><FinanceSettingsPage /></SuperAdminOnly>} />
-        <Route path="/settings/contact-shield" element={<SuperAdminOnly><ContactShieldSettingsPage /></SuperAdminOnly>} />
+        {/* Settings (الإعدادات): one page, five sections. Each section is for whoever the server lets change it (the page lists only
+            those); /settings/contact-shield keeps its old address as a section. The old addresses of the finance settings move here. */}
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/:section" element={<SettingsPage />} />
+        <Route path="/finance/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
         <Route path="/admin/settings" element={<MovedTo to={FINANCE_SETTINGS_PATH} />} />
         {/* Reports & analytics was the teacher statistics a second time: its address lands on the Statistics tab. */}
         <Route path="/admin/reports" element={<MovedTo to="/teachers" />} />
