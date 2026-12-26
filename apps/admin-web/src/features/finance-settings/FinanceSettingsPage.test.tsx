@@ -66,7 +66,7 @@ const OVERVIEW = {
 }
 
 function render(locale: 'en' | 'ar' = 'en', staff = superAdmin) {
-  return renderWithProviders(<AppRoutes />, { staff, route: '/admin/settings', locale })
+  return renderWithProviders(<AppRoutes />, { staff, route: '/settings/finance', locale })
 }
 
 beforeEach(() => tokenStore.set({ accessToken: 'a', refreshToken: 'r' }))
@@ -86,16 +86,17 @@ describe('Finance settings', () => {
     render()
     expect(await screen.findByRole('heading', { level: 1, name: 'Finance settings' })).toBeInTheDocument()
     await screen.findByRole('heading', { level: 2, name: 'Books start date' })
-    for (const h of ['Books start date', 'Month lock', 'Exchange rates', 'Money lines', 'Departments', 'Approval limit']) {
+    for (const h of ['Books start date', 'Month lock', 'Exchange rates', 'Money lines']) {
       expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument()
     }
     expect(screen.getByText('A locked month never changes', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('AED: 3.6725 per 1 USD')).toBeInTheDocument()
     expect(screen.getByText('SAR: 3.75 per 1 USD')).toBeInTheDocument()
     expect(screen.getByText('Manual')).toBeInTheDocument()
-    expect(screen.getByLabelText('Amount (USD)')).toBeDisabled()
-    expect(screen.getByText('Not used yet.')).toBeInTheDocument()
-    expect(screen.getAllByText('Quran').length).toBeGreaterThan(0)
+    // The approval limit (nothing reads it) and the read-only departments list are hidden, not removed.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Approval limit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Departments' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Not used yet.')).not.toBeInTheDocument()
   })
 
   it('renders in Arabic', async () => {
@@ -103,7 +104,7 @@ describe('Finance settings', () => {
     render('ar')
     expect(await screen.findByRole('heading', { level: 1, name: 'إعدادات المالية' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'قفل الشهر' })).toBeInTheDocument()
-    expect(screen.getByText('غير مستخدم بعد.')).toBeInTheDocument()
+    expect(screen.queryByText('غير مستخدم بعد.')).not.toBeInTheDocument()
     expect(screen.getByText('يدوي')).toBeInTheDocument()
   })
 
@@ -224,7 +225,7 @@ describe('Finance settings', () => {
     expect(container.innerHTML).not.toMatch(/debit|credit/i)
   })
 
-  it('refuses a manager who opens /admin/settings, and never reads the finance API', async () => {
+  it('refuses a manager who opens /settings/finance, and never reads the finance API', async () => {
     const f = server({ 'GET /finance/overview': OVERVIEW })
     vi.stubGlobal('fetch', f)
     render('en', manager)

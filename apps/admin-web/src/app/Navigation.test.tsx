@@ -78,7 +78,7 @@ describe('The navigation registry', () => {
   it('gives each of the twenty sections exactly one destination; the Admin & Settings section is hidden while the flag is off', () => {
     const destinations = destinationsFor('super_admin')
     expect(destinations.map((d) => d.key)).toEqual([
-      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication',
+      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'settings',
     ])
     const keys = destinations.flatMap((d) => entriesOf(d).map((e) => e.key))
     // The twenty sections, plus Statistics (the teacher statistics, once Reports & analytics), Chat (PD-8: where the super admin replies),
@@ -101,7 +101,9 @@ describe('The navigation registry', () => {
     // The old Dashboard and Tasks have no rail destination: they are tabs of Today, which the shell links itself.
     expect(destinations.find((d) => d.key === 'dashboard')).toBeUndefined()
     const finance = destinations.find((d) => d.key === 'finance')!
-    expect(entriesOf(finance).map((e) => e.key)).toEqual(['payments', 'payroll', 'settings'])
+    expect(entriesOf(finance).map((e) => e.key)).toEqual(['payments', 'payroll'])
+    // The finance settings moved out: Settings is a destination of its own, last.
+    expect(entriesOf(destinations.find((d) => d.key === 'settings')!).map((e) => e.path)).toEqual(['/settings'])
     expect(destinations.find((d) => d.key === 'admin')).toBeUndefined()
   })
 
@@ -171,7 +173,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/finance/settings'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/settings'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -222,7 +224,7 @@ describe('The nine sections', () => {
     // Someone with only Money in still gets the one item, in Money in\'s place.
     expect(pathsIn('finance', 'admin', { moneyIn: true })).toEqual(['/payments'])
     expect(pathsIn('finance', 'admin', {})).toEqual([])
-    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/payments', '/payroll', '/finance/settings'])
+    expect(pathsIn('finance', 'super_admin')).toEqual(['/admin/payments', '/payroll'])
     // Parents stay under People, and their profile is where money is recorded.
     expect(pathsIn('people', 'admin', { billingReader: true })).toContain('/parents')
   })
@@ -366,7 +368,7 @@ describe('No URL was lost in the redesign', () => {
     const adminTasks = renderWithProviders(<><AppRoutes /><Where /></>, { staff: makeStaff({ id: 'staff_root', role: 'super_admin' }), route: '/admin/tasks' })
     await waitFor(() => expect(adminTasks.getByTestId('where').textContent).toBe('/today?tab=mine'))
     adminTasks.unmount()
-    const admin = ['/admin/dashboard', '/admin/teachers', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/finance/settings']
+    const admin = ['/admin/dashboard', '/admin/teachers', '/admin/payments', '/admin/parents', '/admin/teams', '/admin/calls', '/admin/stories', '/admin/teacher-attendance', '/settings/finance']
     for (const path of admin) await staysPut('super_admin', path)
   }, 90_000)
 })
@@ -518,7 +520,7 @@ describe('The desktop rail', () => {
     const nav = await screen.findByRole('navigation', { name: 'Admin Portal' })
     const items = [...nav.querySelectorAll('[data-destination]')]
     expect(items.map((el) => el.getAttribute('data-destination'))).toEqual([
-      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication',
+      'conversations', 'people', 'sales', 'scheduling', 'certificates', 'finance', 'communication', 'settings',
     ])
     // Conversations is Chat alone now (a direct link), and it is where the super admin lands.
     await waitFor(() =>

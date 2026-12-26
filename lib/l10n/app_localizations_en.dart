@@ -6008,7 +6008,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get appUpdateBarText => 'A new version of Jawwid is available';
+  String get appUpdateBarText => 'New Jawwid version available';
 
   @override
   String get appUpdateAction => 'Update';

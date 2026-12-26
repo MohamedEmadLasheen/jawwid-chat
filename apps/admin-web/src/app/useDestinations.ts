@@ -13,6 +13,7 @@ import { useMonthResultAccess } from '@/features/month-result/hooks'
 import { useAnnouncementAccess } from '@/features/announcements/hooks'
 import { canOpenArea, holdsAny, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useText } from '@/features/admin/copy'
+import { useAllowedSettingsSections } from '@/features/settings/hooks'
 import { destinationsFor, type Destination, type NavEntry } from './navigation'
 
 /** The destinations the signed-in account may open: the rail, the drawer, the top bar and search all read this. */
@@ -57,12 +58,14 @@ export function useDestinations(): Destination[] {
   // Payroll tabs -- the department tabs of Payroll, shown only when GET /payroll-tabs/access says enabled.
   const payrollTabsAccess = usePayrollTabsAccess(staff !== null)
   const payrollTabs = payrollTabsAccess.data?.enabled === true
+  // Settings: the same answer the Settings page itself uses.
+  const settings = useAllowedSettingsSections().sections.length > 0
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings],
   )
 }
 

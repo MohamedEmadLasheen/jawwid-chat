@@ -184,6 +184,8 @@ export interface DepartmentAccess {
   operations?: boolean
   /** PD-12 S3: GET /instalments/access -- Operations reads instalments (and, PD-17, Parent Profiles). */
   billingReader?: boolean
+  /** The Settings page has at least one section this account may change (Payment settings for the Operations manager; the super admin always has all). */
+  settings?: boolean
   /** GET /materials/admin/access -- the library's managers, authors and reviewers (any one opens the workspace). */
   materialsWorkspace?: boolean
   /** PD-38: GET /lessons/access -- the Teachers department, Operations and the super admin open the schedule. */
