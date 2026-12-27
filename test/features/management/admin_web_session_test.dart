@@ -13,6 +13,6 @@ void main() {
 
   test('an API address cannot break out of the script string', () {
     final js = adminWebLogoutScript('https://x.test/";alert(1);//');
-    expect(js, isNot(contains('";alert(1)')));
+    expect(js, contains(r'\";alert(1)')); // the quote is escaped inside the string literal
   });
 }
