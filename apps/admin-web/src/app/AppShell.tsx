@@ -40,6 +40,7 @@ import {
   type NavEntry,
 } from './navigation'
 import { useDestinations, useEntryLabel } from './useDestinations'
+import { isEmbedded } from '@/core/embedded'
 
 /* ------------------------------------------------------------- navigation */
 
@@ -812,7 +813,7 @@ function Topbar({
   return (
     <header className="topbar">
       {/* On phones the bottom bar's "More" opens the menu; one trigger is enough. */}
-      {!phone && (
+      {(!phone || isEmbedded()) && (
         <button
           type="button"
           ref={menuRef}
@@ -958,7 +959,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ConnectionBanner />
           <div className="shell__view">{children}</div>
         </main>
-        {tabbar && staff && <Tabbar destinations={destinations} onMore={() => setNavOpen(true)} />}
+        {tabbar && staff && !isEmbedded() && <Tabbar destinations={destinations} onMore={() => setNavOpen(true)} />}
       </div>
       {searching && staff && <SearchPalette onClose={() => setSearching(false)} />}
     </div>

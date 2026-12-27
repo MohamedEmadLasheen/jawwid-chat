@@ -302,21 +302,30 @@ void main() {
       });
     });
 
-    group('PD-20: a staff member is Sales, or refused', () {
+    group('1.0.5: every management role signs in; the server decides what it opens', () {
       Map<String, Object?> staff(String? staffRole) => {...actorDto(kind: Wire.actorStaff), 'staffRole': staffRole, 'familyId': null};
-      Reply access({required bool sales}) => Reply.ok({'lessonManager': false, 'sales': sales, 'operations': !sales});
+      Reply access({bool sales = false, bool operations = false, bool lessonManager = false, bool calendar = false}) =>
+          Reply.ok({'lessonManager': lessonManager, 'sales': sales, 'operations': operations, 'calendar': calendar});
 
-      for (final role in ['admin', 'coverage', 'manager']) {
-        test('a Sales-department $role is Sales', () async {
-          server.on('GET', '/me', [Reply.ok(staff(role))]);
-          server.on('GET', '/lessons/access', [access(sales: true)]);
+      for (final role in ['admin', 'coverage', 'manager', 'super_admin']) {
+        for (final (label, reply) in [
+          ('Sales', access(sales: true, calendar: false)),
+          ('Operations / supervisor', access(operations: true, calendar: true)),
+          ('Teachers Supervision', access(lessonManager: true, calendar: true)),
+        ]) {
+          test('a $label $role signs in and carries the server access', () async {
+            server.on('GET', '/me', [Reply.ok(staff(role))]);
+            server.on('GET', '/lessons/access', [reply]);
 
-          final user = await stack().auth.currentUser();
+            final user = await stack().auth.currentUser();
 
-          expect(user.role, UserRole.sales);
-          expect(user.id, 'actor-1');
-          expect(server.countOf('GET', '/lessons/access'), 1);
-        });
+            expect(user.role, UserRole.sales);
+            expect(user.isSuperAdmin, role == 'super_admin');
+            expect(user.access.sales, label == 'Sales');
+            expect(user.access.calendar, label != 'Sales');
+            expect(server.countOf('GET', '/lessons/access'), 1);
+          });
+        }
       }
 
       Future<void> expectRefused() => expectLater(
@@ -324,25 +333,8 @@ void main() {
             throwsA(isA<AppError>().having((e) => e.code, 'code', AuthFailures.roleNotSupported)),
           );
 
-      test('the super admin signs in with the Sales tabs, decided from /me alone (PD-20 amendment)', () async {
-        server.on('GET', '/me', [Reply.ok(staff('super_admin'))]);
-        server.on('GET', '/lessons/access', [access(sales: false)]);
-
-        final user = await stack().auth.currentUser();
-        expect(user.role, UserRole.sales);
-        expect(user.isSuperAdmin, isTrue);
-        expect(server.countOf('GET', '/lessons/access'), 0, reason: 'no department is needed');
-      });
-
-      test('a Sales manager is not marked as the super admin', () async {
-        server.on('GET', '/me', [Reply.ok(staff('manager'))]);
-        server.on('GET', '/lessons/access', [access(sales: true)]);
-
-        expect((await stack().auth.currentUser()).isSuperAdmin, isFalse);
-      });
-
       for (final role in ['finance', 'technical', 'academic', null]) {
-        test('a "$role" staff member is refused without asking for the department', () async {
+        test('a "$role" staff member is still refused, without asking for access', () async {
           server.on('GET', '/me', [Reply.ok(staff(role))]);
           server.on('GET', '/lessons/access', [access(sales: true)]);
 
@@ -351,19 +343,14 @@ void main() {
         });
       }
 
-      test('an Operations (non-Sales) manager is refused', () async {
-        server.on('GET', '/me', [Reply.ok(staff('manager'))]);
-        server.on('GET', '/lessons/access', [access(sales: false)]);
-
-        await expectRefused();
-        expect(server.countOf('GET', '/lessons/access'), 1);
-      });
-
-      test('a refused department lookup is a refusal, not a guess', () async {
+      test('a refused access lookup still signs the management account in, with no extra tabs', () async {
         server.on('GET', '/me', [Reply.ok(staff('manager'))]);
         server.on('GET', '/lessons/access', [Reply.commError(403, 'COMM.FORBIDDEN')]);
 
-        await expectRefused();
+        final user = await stack().auth.currentUser();
+        expect(user.role, UserRole.sales);
+        expect(user.access.calendar, isFalse);
+        expect(user.access.sales, isFalse);
       });
 
       test('a failing department lookup is not a verdict: it stays transient', () async {
@@ -376,19 +363,16 @@ void main() {
         );
       });
 
-      test('roleFor, directly: every condition is required', () {
-        expect(HttpAuthRepository.roleFor(Wire.actorStaff, staffRole: 'manager', salesDepartment: true), UserRole.sales);
-        expect(HttpAuthRepository.roleFor(Wire.actorStaff, staffRole: 'super_admin'), UserRole.sales);
-        for (final (role, sales) in [('manager', false), ('finance', true), (null, true)]) {
-          expect(
-            () => HttpAuthRepository.roleFor(Wire.actorStaff, staffRole: role, salesDepartment: sales),
-            throwsA(isA<AppError>()),
-            reason: '$role / sales=$sales',
-          );
+      test('roleFor, directly', () {
+        for (final role in ['admin', 'coverage', 'manager', 'super_admin']) {
+          expect(HttpAuthRepository.roleFor(Wire.actorStaff, staffRole: role), UserRole.sales);
         }
-        // A contact or teacher is never Sales, whatever the department says.
-        expect(HttpAuthRepository.roleFor(Wire.actorContact, staffRole: 'manager', salesDepartment: true), UserRole.parent);
-        expect(HttpAuthRepository.roleFor(Wire.actorTeacher, salesDepartment: true), UserRole.teacher);
+        for (final role in ['finance', 'specialist', null]) {
+          expect(() => HttpAuthRepository.roleFor(Wire.actorStaff, staffRole: role), throwsA(isA<AppError>()), reason: '$role');
+        }
+        // A contact or teacher is never management, whatever the staff role says.
+        expect(HttpAuthRepository.roleFor(Wire.actorContact, staffRole: 'manager'), UserRole.parent);
+        expect(HttpAuthRepository.roleFor(Wire.actorTeacher, staffRole: 'super_admin'), UserRole.teacher);
       });
     });
 

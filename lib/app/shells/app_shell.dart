@@ -7,6 +7,7 @@ import '../../features/notifications/presentation/push_health_banner.dart';
 import '../../features/notifications/presentation/push_permission_explainer_host.dart';
 import '../../features/profile/presentation/location_prompt_gate.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/models/auth.dart';
 import '../../shared/models/user_role.dart';
 
 /// One destination in a bottom tab bar.
@@ -100,18 +101,52 @@ abstract final class Shells {
     label: _subscriptionsLabel,
   );
 
+  /// 1.0.5: a management account's Schedule -- the real Admin Web schedule grid, in the app.
+  static const manageSchedule = ShellDestination(
+    route: '/manage/schedule',
+    icon: Icons.calendar_month_outlined,
+    selectedIcon: Icons.calendar_month,
+    label: _scheduleLabel,
+  );
+
+  /// 1.0.5: a management account's Management tab -- Admin Web's own pages (People, Finance, Payroll) in
+  /// the app, with the web's own navigation and permissions.
+  static const manage = ShellDestination(
+    route: '/manage/home',
+    icon: Icons.dashboard_customize_outlined,
+    selectedIcon: Icons.dashboard_customize,
+    label: _manageLabel,
+  );
+
+  /// The tabs of one signed-in account. A management account (the app's `sales` role) gets Chats and Calls
+  /// (native), the Schedule and Management pages of Admin Web when the server opens the calendar, and Settings;
+  /// Payments stays the Sales department's (and the super admin's) as before. Offering a tab is UX only: the
+  /// server answers every request. Parents and teachers are unchanged.
+  static List<ShellDestination> forUser(AuthUser user) {
+    if (user.role != UserRole.sales) return forRole(user.role);
+    return [
+      chats,
+      destinations[1],
+      if (user.access.calendar) manageSchedule,
+      manage,
+      if (user.access.sales || user.isSuperAdmin) salesPayments,
+      destinations[2],
+    ];
+  }
+
   /// The destinations for a role: a parent's add [subscriptions] before Settings; a
   /// teacher's add [schedule] after Chats ([boards] is kept but not shown); Sales' add
   /// [salesPayments] before Settings.
   /// This is where a role difference belongs, not in a widget.
   static List<ShellDestination> forRole(UserRole role) => switch (role) {
-        UserRole.parent => [chats, destinations[1], subscriptions, destinations[2]],
-        // 2026-12-19: the Boards tab is hidden for teachers in this build. The [boards] destination, its routes and
-        // screens stay, so putting `boards` back after `schedule` is the whole change to bring the tab back.
-        UserRole.teacher => [chats, schedule, ...destinations.skip(1)],
-        UserRole.sales => [chats, destinations[1], salesPayments, destinations[2]],
-      };
+    UserRole.parent => [chats, destinations[1], subscriptions, destinations[2]],
+    // 2026-12-19: the Boards tab is hidden for teachers in this build. The [boards] destination, its routes and
+    // screens stay, so putting `boards` back after `schedule` is the whole change to bring the tab back.
+    UserRole.teacher => [chats, schedule, ...destinations.skip(1)],
+    UserRole.sales => [chats, destinations[1], salesPayments, destinations[2]],
+  };
 
+  static String _manageLabel(L10n l10n) => l10n.tabManagement;
   static String _chatsLabel(L10n l10n) => l10n.tabChats;
   static String _callsLabel(L10n l10n) => l10n.callHistoryTitle;
   static String _settingsLabel(L10n l10n) => l10n.settingsTitle;
@@ -132,8 +167,11 @@ class AppShell extends ConsumerWidget {
     required this.currentRoute,
     required this.onDestinationSelected,
     required this.child,
+    this.user,
   });
 
+  /// The signed-in account, when known: a management account's tabs follow what the server opens for it.
+  final AuthUser? user;
   final UserRole role;
   final String currentRoute;
   final void Function(String route) onDestinationSelected;
@@ -143,7 +181,10 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context);
     final tokens = JawwidTokens.of(context);
-    final destinations = Shells.forRole(role);
+    final user = this.user;
+    final destinations = user == null
+        ? Shells.forRole(role)
+        : Shells.forUser(user);
 
     // Real, from the loaded conversations — the same number the Unread chip shows. Zero
     // renders no badge at all rather than a "0".
@@ -186,8 +227,11 @@ class AppShell extends ConsumerWidget {
                 // Badged in the selected state too: the count is about the whole list,
                 // not about which tab you happen to be looking at, and a number that
                 // vanishes when you tap the tab reads as a bug.
-                selectedIcon:
-                    _badged(destination, destination.selectedIcon, unread),
+                selectedIcon: _badged(
+                  destination,
+                  destination.selectedIcon,
+                  unread,
+                ),
                 label: destination.label(l10n),
               ),
           ],
@@ -198,8 +242,13 @@ class AppShell extends ConsumerWidget {
 
   /// The unread count rides the Chats tab only, and only when it is non-zero — a badge
   /// showing "0" is noise.
-  static Widget _badged(ShellDestination destination, IconData icon, int unread) {
-    if (destination.route != Shells.chats.route || unread <= 0) return Icon(icon);
+  static Widget _badged(
+    ShellDestination destination,
+    IconData icon,
+    int unread,
+  ) {
+    if (destination.route != Shells.chats.route || unread <= 0)
+      return Icon(icon);
     return Badge.count(count: unread, child: Icon(icon));
   }
 }
