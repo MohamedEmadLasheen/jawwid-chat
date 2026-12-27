@@ -2456,5 +2456,17 @@
   "addStaffToGroupHint": "سيراها كل أعضاء المجموعة.",
   "addedStaffSeatBar": "تمت إضافتك إلى هذه المجموعة لمعالجة موضوع. يراك الأعضاء، ويمكنك المغادرة في أي وقت.",
   "leaveAddedGroupAction": "مغادرة المجموعة",
-  "leaveAddedGroupConfirm": "هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك."
+  "leaveAddedGroupConfirm": "هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك.",
+  "tabManagement": "الإدارة",
+  "@tabManagement": {
+    "description": "1.0.5 management tabs."
+  },
+  "manageUnavailableTitle": "صفحات الإدارة غير متاحة",
+  "@manageUnavailableTitle": {
+    "description": "1.0.5 management tabs."
+  },
+  "manageUnavailableBody": "النسخة دي مش عارفة عنوان موقع الإدارة. حدّث التطبيق أو استخدم الويب.",
+  "@manageUnavailableBody": {
+    "description": "1.0.5 management tabs."
+  }
 }

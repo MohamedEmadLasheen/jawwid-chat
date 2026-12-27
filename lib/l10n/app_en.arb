@@ -3945,5 +3945,17 @@
   "addStaffToGroupHint": "Everyone in the group will see this.",
   "addedStaffSeatBar": "You were added to this group to handle an issue. Members can see you, and you can leave at any time.",
   "leaveAddedGroupAction": "Leave group",
-  "leaveAddedGroupConfirm": "Leave this group? It will disappear from your chats."
+  "leaveAddedGroupConfirm": "Leave this group? It will disappear from your chats.",
+  "tabManagement": "Management",
+  "@tabManagement": {
+    "description": "1.0.5 management tabs."
+  },
+  "manageUnavailableTitle": "Management pages are not available",
+  "@manageUnavailableTitle": {
+    "description": "1.0.5 management tabs."
+  },
+  "manageUnavailableBody": "This build does not know where the management site is. Update the app, or use the web.",
+  "@manageUnavailableBody": {
+    "description": "1.0.5 management tabs."
+  }
 }

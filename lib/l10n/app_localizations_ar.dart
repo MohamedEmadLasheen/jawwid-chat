@@ -6509,4 +6509,14 @@ class L10nAr extends L10n {
   @override
   String get leaveAddedGroupConfirm =>
       'هل تريد مغادرة هذه المجموعة؟ ستختفي من محادثاتك.';
+
+  @override
+  String get tabManagement => 'الإدارة';
+
+  @override
+  String get manageUnavailableTitle => 'صفحات الإدارة غير متاحة';
+
+  @override
+  String get manageUnavailableBody =>
+      'النسخة دي مش عارفة عنوان موقع الإدارة. حدّث التطبيق أو استخدم الويب.';
 }

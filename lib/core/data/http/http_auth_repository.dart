@@ -118,20 +118,18 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
         debugDetail: 'GET /me returned an empty body',
       );
     }
-    // PD-20: a staff member may use the app only as Sales. The department is not on
-    // `/me`, so it is asked for -- and only when the staff role could qualify at all, so
-    // nobody else's sign-in costs a second request.
-    if (body['kind'] == Wire.actorStaff && salesStaffRoles.contains(body['staffRole'])) {
-      final Map<String, Object?>? access;
+    // Every management role may use the app; what each opens is the server's answer, asked here
+    // once (`GET /lessons/access`), and only for staff.
+    if (body['kind'] == Wire.actorStaff && managementStaffRoles.contains(body['staffRole'])) {
+      var access = StaffAccess.none;
       try {
-        access = (await _protected().get<Map<String, Object?>>('/lessons/access')).data;
+        access = StaffAccess.fromBody((await _protected().get<Map<String, Object?>>('/lessons/access')).data);
       } on AppError catch (error) {
-        // A network failure is not a verdict: let restore keep the session and retry. A
-        // refusal is -- this staff member cannot be classified as Sales, so they are not.
+        // A network failure is not a verdict: let restore keep the session and retry. A refusal
+        // only means no optional tabs: the account is still a management account.
         if (error.isTransient || error.terminatesSession || error.isRefreshable) rethrow;
-        return principalFrom(body);
       }
-      return principalFrom(body, salesDepartment: access?['sales'] == true);
+      return principalFrom(body, access: access);
     }
     return principalFrom(body);
   }
@@ -284,8 +282,8 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
   /// Visible for testing: this is the mapping that decides who may hold a session on a
   /// phone, so it is exercised directly rather than only through a scripted login.
   ///
-  /// [salesDepartment] is `GET /lessons/access`'s `sales`, asked only for staff.
-  static AuthUser principalFrom(Map<String, Object?> actor, {bool salesDepartment = false}) {
+  /// [access] is `GET /lessons/access`, asked only for management staff.
+  static AuthUser principalFrom(Map<String, Object?> actor, {StaffAccess access = StaffAccess.none}) {
     final id = actor['actorId'];
     if (id is! String || id.isEmpty) {
       throw const AppError(
@@ -304,7 +302,7 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
         debugDetail: 'a specialist without chat.use works in Admin Web',
       );
     }
-    final role = roleFor(actor['kind'], staffRole: actor['staffRole'], salesDepartment: salesDepartment);
+    final role = roleFor(actor['kind'], staffRole: actor['staffRole']);
     return AuthUser(
       id: id,
       displayName: displayName is String ? displayName : '',
@@ -313,6 +311,7 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
       isSuperAdmin: role == UserRole.sales && actor['staffRole'] == superAdminStaffRole,
       // PD-58: absent on the API before ENG-10 (null: no gate); otherwise read fail-closed.
       legal: LegalStatus.fromBody(actor),
+      access: access,
     );
   }
 
@@ -329,24 +328,19 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
   /// `ActorDto.kind` -> [UserRole].
   ///
   /// The server's vocabulary is `contact | staff | teacher | system`; this app models
-  /// `parent | teacher | sales`.
+  /// `parent | teacher | sales` (the last is the app's management mode, for every management staff role).
   ///
-  /// PD-20: a `staff` principal is [UserRole.sales] only when ALL of these hold:
-  ///  * [salesDepartment] -- `GET /lessons/access` says `sales: true`;
-  ///  * the staff role is one the chat API serves (`admin | coverage | manager`);
+  /// 1.0.5 (owner): a `staff` principal with a management role ([managementStaffRoles]) signs in, whatever
+  /// its department: supervisors, the Operations manager, Teachers Supervision, Sales and the super admin.
+  /// What each may do is decided by the server on every request; nothing here grants a permission.
   ///
-  /// PD-20 amendment (owner, 2026-10-22): the organization's `super_admin` signs in too,
-  /// with the same tabs. It needs no department: the server already serves it every
-  /// conversation, family and payment of the organization.
-  ///
-  /// **Fails closed.** Any other staff member, `system` and anything this build has not
-  /// heard of are refused, never defaulted. Defaulting an unknown kind to `parent` would
-  /// hand a screen -- and a set of approval policies -- to a principal nobody classified.
-  static UserRole roleFor(Object? kind, {Object? staffRole, bool salesDepartment = false}) => switch (kind) {
+  /// **Fails closed.** Any other staff member, `system` and anything this build has not heard of are
+  /// refused, never defaulted. Defaulting an unknown kind to `parent` would hand a screen -- and a set of
+  /// approval policies -- to a principal nobody classified.
+  static UserRole roleFor(Object? kind, {Object? staffRole}) => switch (kind) {
         Wire.actorContact => UserRole.parent,
         Wire.actorTeacher => UserRole.teacher,
-        Wire.actorStaff when staffRole == superAdminStaffRole => UserRole.sales,
-        Wire.actorStaff when salesDepartment && salesStaffRoles.contains(staffRole) => UserRole.sales,
+        Wire.actorStaff when managementStaffRoles.contains(staffRole) => UserRole.sales,
         _ => throw AppError(
             AppErrorKind.forbidden,
             code: AuthFailures.roleNotSupported,
@@ -355,10 +349,9 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
       };
 }
 
-/// The staff roles the chat API serves to a Sales seat (`admin | coverage | manager`).
-/// `finance`, `technical` and `academic` are deliberately absent; `super_admin` is let in
-/// on its own ([superAdminStaffRole]), without the department check.
-const salesStaffRoles = {'admin', 'coverage', 'manager'};
+/// The staff roles that use the app: `admin | coverage | manager` (the roles the chat API serves) and the
+/// organization's `super_admin`. `finance`, `technical` and `academic` have no conversations and stay refused.
+const managementStaffRoles = {'admin', 'coverage', 'manager', 'super_admin'};
 
 /// PD-20 amendment: the organization's super admin uses the app with the Sales tabs.
 const superAdminStaffRole = 'super_admin';

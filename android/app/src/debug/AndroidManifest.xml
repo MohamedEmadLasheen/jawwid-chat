@@ -4,7 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application>
+    <!-- DEBUG ONLY: the local test stack is plain http (WebView refuses cleartext otherwise). Release builds keep
+         the platform default, which is https only. -->
+    <application android:usesCleartextTraffic="true">
         <!-- Store blocker S-05, DEBUG ONLY: `adb shell am broadcast` draws a push without
              Firebase (DebugPushReceiver.kt). Exported so adb can reach it; never in release. -->
         <receiver

@@ -11046,6 +11046,24 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Leave this group? It will disappear from your chats.'**
   String get leaveAddedGroupConfirm;
+
+  /// 1.0.5 management tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get tabManagement;
+
+  /// 1.0.5 management tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Management pages are not available'**
+  String get manageUnavailableTitle;
+
+  /// 1.0.5 management tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'This build does not know where the management site is. Update the app, or use the web.'**
+  String get manageUnavailableBody;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

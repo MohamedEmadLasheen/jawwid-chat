@@ -44,3 +44,32 @@ describe('language and theme buttons at the top of the sidebar', () => {
     expect(within(bar).getByRole('button', { name: /Switch to|التحويل/ })).toBeInTheDocument()
   })
 })
+
+describe('embedded in the mobile app: one bottom bar, not two', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    stubFetch()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('on a phone in a browser: the web tab bar is there and the menu button is not', async () => {
+    viewport(390)
+    renderWithProviders(<AppRoutes />, { staff, route: '/' })
+    await screen.findByRole('navigation', { name: /Quick navigation|تنقّل سريع/ })
+    expect(document.querySelector('header.topbar .topbar__menu')).toBeNull()
+  })
+
+  it('on a phone inside the app (?embedded=1): no web tab bar, and the menu opens the navigation', async () => {
+    viewport(390)
+    window.history.replaceState({}, '', '/?embedded=1')
+    renderWithProviders(<AppRoutes />, { staff, route: '/' })
+    await screen.findByRole('complementary', { hidden: true })
+    await waitFor(() => expect(document.querySelector('header.topbar .topbar__menu')).not.toBeNull())
+    expect(screen.queryByRole('navigation', { name: /Quick navigation|تنقّل سريع/ })).toBeNull()
+  })
+})
