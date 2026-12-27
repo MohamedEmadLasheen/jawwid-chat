@@ -48,8 +48,9 @@ class AdminWebConfig {
     );
   }
 
-  /// A page of Admin Web, e.g. `/schedule`.
-  Uri page(String path) => origin.replace(path: path);
+  /// A page of Admin Web, e.g. `/schedule`, in embedded mode: the app has its own bottom bar, so the web leaves
+  /// out its tab bar (Admin Web `core/embedded.ts`).
+  Uri page(String path) => origin.replace(path: path, queryParameters: const {'embedded': '1'});
 
   /// Whether the WebView may stay on [uri]: this origin only. Everything else opens outside the app.
   bool owns(Uri uri) =>
