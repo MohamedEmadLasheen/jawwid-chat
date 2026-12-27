@@ -12,6 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CommError, CommErrorCode } from '@platform/errors';
+import { messageAudience } from '@communication/outbox/message-audience';
 import { buildGraph, seed, seedSuperAdmin, truncate, Scenario } from './harness';
 
 jest.setTimeout(120_000);
@@ -226,5 +227,46 @@ describe('the flag off hides everything', () => {
     }
     // someone who is not a member never finds it either, flag or not
     expect((await g.messages.searchAll({ actorId: s.managerId, q: 'zebrafish' })).hits).toEqual([]);
+  });
+});
+
+describe('a two-person group is never hidden by the archive (production bug, 2026-12-27)', () => {
+  // The archive counted a manager or super admin who adds themselves as a visitor, so a group they create with ONE other person
+  // had a single "live" member, counted as dead, and left every list, the Groups tab and the search for BOTH people.
+  const cases: Array<[string, () => string, () => string]> = [
+    ['an admin creates, the super admin is in it', () => s.ownerId, () => sa],
+    ['the super admin creates, a manager is in it', () => sa, () => s.managerId],
+    ['a manager creates, an admin is in it', () => s.managerId, () => s.otherAdminId],
+    ['a manager creates, the super admin is in it', () => s.managerId, () => sa],
+  ];
+  it.each(cases)('%s: both see it, unread, push, search', async (_name, creator, member) => {
+    const [a, b] = [creator(), member()];
+    const conv = await g.conversations.createStaffGroup(a, { title: 'Two of us', members: [{ actorId: b, actorKind: 'staff' }] });
+    await g.messages.send({ conversationId: conv.id, senderId: a, body: 'zebrafish hello', clientMessageId: randomUUID() });
+
+    for (const who of [a, b]) {
+      const main = (await g.conversations.listForActor(who)).map((c) => c.id);
+      expect(main).toContain(conv.id);
+      const archived = await g.conversations.listArchiveForActor(who);
+      expect(archived.rows.map((c) => c.id)).not.toContain(conv.id);
+    }
+    // unread for the receiver, none for the sender
+    expect((await g.messages.unreadCountsFor([conv.id], b)).get(conv.id)).toBe(1);
+    expect((await g.messages.unreadCountsFor([conv.id], a)).get(conv.id) ?? 0).toBe(0);
+    // push audience: the other member, never the author
+    expect(await messageAudience(g.prisma, conv.id, a)).toEqual([b]);
+    // found by search
+    expect((await g.messages.searchAll({ actorId: b, q: 'zebrafish' })).hits).toHaveLength(1);
+    // a staff member outside the group still sees none of it (the super admin's own groups are no exception)
+    const outsider = [s.otherAdminId, s.managerId, s.ownerId].find((x) => x !== a && x !== b)!;
+    expect((await g.conversations.listForActor(outsider)).map((c) => c.id)).not.toContain(conv.id);
+    expect(await messageAudience(g.prisma, conv.id, a)).not.toContain(outsider);
+  });
+
+  it('a group whose only other member left is still dead (the rule itself is unchanged)', async () => {
+    const conv = await g.conversations.createStaffGroup(s.managerId, { title: 'Solo', members: [{ actorId: s.otherAdminId, actorKind: 'staff' }] });
+    await g.conversations.leaveStaffGroup(conv.id, s.otherAdminId);
+    expect((await g.conversations.listForActor(s.managerId)).map((c) => c.id)).not.toContain(conv.id);
+    expect((await g.conversations.listArchiveForActor(s.managerId)).rows.map((c) => c.id)).toContain(conv.id);
   });
 });
