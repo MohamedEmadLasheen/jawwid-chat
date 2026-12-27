@@ -9,7 +9,7 @@ void main() {
     expect(c.origin.toString(), 'https://admin.example.com');
     expect(
       c.page('/schedule').toString(),
-      'https://admin.example.com/schedule',
+      'https://admin.example.com/schedule?embedded=1',
     );
   });
 
