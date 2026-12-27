@@ -56,8 +56,10 @@ const liveCountSql = (only: Prisma.Sql): Prisma.Sql => Prisma.sql`(SELECT count(
                -- Visitors never count: someone who stepped in through an open seat, or a manager / the super admin who put
                -- themselves in (added_by = themselves). Only the original members decide whether a chat is still alive.
                AND NOT EXISTS (SELECT 1 FROM chat.conversation_seat st WHERE st.member_id = cm.id AND st.left_at IS NULL)
-               AND NOT (cm.actor_kind = 'staff' AND cm.added_by IS NOT NULL AND cm.added_by = cm.actor_id
-                        AND EXISTS (SELECT 1 FROM chat.staff v WHERE v.id = cm.actor_id AND v.role IN ('manager', 'super_admin')))
+               -- A staff group is the exception: its creator adds themselves, and is a real member, not a visitor.
+               AND (c.type = 'staff_group'
+                    OR NOT (cm.actor_kind = 'staff' AND cm.added_by IS NOT NULL AND cm.added_by = cm.actor_id
+                            AND EXISTS (SELECT 1 FROM chat.staff v WHERE v.id = cm.actor_id AND v.role IN ('manager', 'super_admin'))))
                AND CASE cm.actor_kind
                      WHEN 'contact' THEN EXISTS (SELECT 1 FROM chat.contact k JOIN chat.family f ON f.id = k.family_id
                                                   WHERE k.id = cm.actor_id AND k.is_active AND k.purged_at IS NULL AND f.purged_at IS NULL
