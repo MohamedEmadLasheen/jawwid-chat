@@ -341,6 +341,17 @@ void main() {
     });
 
     for (final role in [UserRole.parent, UserRole.teacher]) {
+      testWidgets('a ${role.name} never reaches a Management (Admin Web) page', (tester) async {
+        await signInAs(tester, role);
+
+        for (final location in ['/manage/schedule', '/manage/home', '/manage', '/manage/anything']) {
+          router().go(location);
+          await settle(tester);
+          expect(currentLocation(), Routes.chats, reason: location);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets("a ${role.name} following Sales' Payments links lands on Chats", (tester) async {
         await signInAs(tester, role);
 

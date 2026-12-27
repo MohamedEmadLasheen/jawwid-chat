@@ -25,6 +25,8 @@ import '../features/messages/presentation/conversation_media_screen.dart';
 import '../features/messages/presentation/starred_messages_screen.dart';
 import '../features/moderation/presentation/blocked_people_screen.dart';
 import '../features/moderation/presentation/my_reports_screen.dart';
+import '../features/management/application/admin_web_config.dart';
+import '../features/management/presentation/admin_web_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
@@ -159,6 +161,10 @@ abstract final class Routes {
   /// redirect); the server decides again on every request.
   static const salesPayments = '/payments';
 
+  /// 1.0.5: Admin Web's real pages in the app, for management accounts only (see the redirect).
+  static const managePrefix = '/manage';
+  static String manage(String area) => '$managePrefix/$area';
+
   /// One family's instalments, opened from a search result.
   static String salesFamilyBilling(String familyId) => '$salesPayments/families/$familyId';
 
@@ -205,6 +211,8 @@ const shellTabPaths = <String>{
   Routes.settings,
   Routes.schedule,
   Routes.salesPayments,
+  '/manage/schedule',
+  '/manage/home',
   Routes.boards,
   Routes.subscriptions,
   Routes.myPayments,
@@ -313,6 +321,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: Routes.salesPayments,
             pageBuilder: (context, state) => _still(state, const SalesPaymentsScreen()),
+          ),
+          GoRoute(
+            path: '/manage/schedule',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-schedule'), area: ManageArea.schedule)),
+          ),
+          GoRoute(
+            path: '/manage/home',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-home'), area: ManageArea.home)),
           ),
           GoRoute(
             path: Routes.boards,
@@ -618,6 +636,12 @@ String? _redirect(Ref ref, String location) {
     return Routes.chats;
   }
 
+  // 1.0.5: Admin Web's pages are for management accounts. A parent or a teacher following a link here lands on
+  // their chats; the web's own pages and the API refuse them regardless.
+  if ((location == Routes.managePrefix || location.startsWith('${Routes.managePrefix}/')) && role != UserRole.sales) {
+    return Routes.chats;
+  }
+
   // Sales' Payments (find a family, its instalments, record a payment) is Sales' alone.
   if ((location == Routes.salesPayments || location.startsWith('${Routes.salesPayments}/')) && role != UserRole.sales) {
     return Routes.chats;
@@ -658,6 +682,7 @@ class _RoleShell extends ConsumerWidget {
       },
       child: AppShell(
         role: role,
+        user: ref.watch(authControllerProvider.select((state) => state.user)),
         currentRoute: currentRoute,
         onDestinationSelected: (route) => context.go(route),
         child: child,

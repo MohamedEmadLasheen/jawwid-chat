@@ -6417,4 +6417,14 @@ class L10nEn extends L10n {
   @override
   String get leaveAddedGroupConfirm =>
       'Leave this group? It will disappear from your chats.';
+
+  @override
+  String get tabManagement => 'Management';
+
+  @override
+  String get manageUnavailableTitle => 'Management pages are not available';
+
+  @override
+  String get manageUnavailableBody =>
+      'This build does not know where the management site is. Update the app, or use the web.';
 }

@@ -22,7 +22,8 @@ abstract final class AuthFailures {
 
   /// A principal this app refuses after a good sign-in -- a session was issued, so it is
   /// ended on the server before the tokens are forgotten.
-  static bool refusesPrincipal(String? code) => code == roleNotSupported || code == usesAdminWeb;
+  static bool refusesPrincipal(String? code) =>
+      code == roleNotSupported || code == usesAdminWeb;
 
   /// A build with no session registry wired (PD-23's `GET /me/sessions` family). The client
   /// says so rather than fabricating a list of devices.
@@ -77,6 +78,7 @@ class AuthUser {
     this.timeZone,
     this.isSuperAdmin = false,
     this.legal,
+    this.access = StaffAccess.none,
   });
 
   final String id;
@@ -98,17 +100,22 @@ class AuthUser {
   /// sends no block at all -- the API before ENG-10 -- and then no gate is shown.
   final LegalStatus? legal;
 
+  /// What the server says this staff member may open (`GET /lessons/access`). Only a UX hint for which
+  /// tabs to offer; the server answers every request on its own. [StaffAccess.none] for parent/teacher.
+  final StaffAccess access;
+
   /// The same principal with another [legal] block; everything else unchanged.
   AuthUser withLegal(LegalStatus? legal) => AuthUser(
-        id: id,
-        displayName: displayName,
-        role: role,
-        avatarUrl: avatarUrl,
-        locale: locale,
-        timeZone: timeZone,
-        isSuperAdmin: isSuperAdmin,
-        legal: legal,
-      );
+    id: id,
+    displayName: displayName,
+    role: role,
+    avatarUrl: avatarUrl,
+    locale: locale,
+    timeZone: timeZone,
+    isSuperAdmin: isSuperAdmin,
+    legal: legal,
+    access: access,
+  );
 
   bool get isParent => role == UserRole.parent;
   bool get isTeacher => role == UserRole.teacher;
@@ -116,4 +123,35 @@ class AuthUser {
 
   @override
   String toString() => 'AuthUser(${role.name})';
+}
+
+/// The server's word on which areas a staff account opens: `GET /lessons/access`. Offering a tab is UX only
+/// (the same rule as Admin Web's `capabilities.ts`); a tab the server would refuse is never what protects data.
+/// Fails closed: anything but a literal `true` is false.
+class StaffAccess {
+  const StaffAccess({
+    this.sales = false,
+    this.operations = false,
+    this.lessonManager = false,
+    this.calendar = false,
+  });
+
+  static const none = StaffAccess();
+
+  factory StaffAccess.fromBody(Map<String, Object?>? body) => StaffAccess(
+    sales: body?['sales'] == true,
+    operations: body?['operations'] == true,
+    lessonManager: body?['lessonManager'] == true,
+    calendar: body?['calendar'] == true,
+  );
+
+  /// The Sales department (trials, new subscribers, payments).
+  final bool sales;
+  final bool operations;
+
+  /// The Teachers department (teacher files, supervision).
+  final bool lessonManager;
+
+  /// The scheduling calendar (PD-38).
+  final bool calendar;
 }
