@@ -428,7 +428,7 @@ export class LessonGroupsService {
   }
 
   private async preview(db: Pick<Tx, '$queryRaw'>, g: GroupRow, memberPrice: number, joinOn: string, renewalOn: string | null): Promise<JoinPreview> {
-    const slots = (await this.slotsOf(g.id, db)).map((s) => ({ weekday: s.weekday, startMinute: s.startMinute, durationMinutes: s.durationMinutes, validFrom: s.validFrom }));
+    const slots = (await this.slotsOf(g.id, db)).map((s) => ({ weekday: s.weekday, startMinute: s.startMinute, durationMinutes: s.durationMinutes }));
     let done = 0;
     if (g.kind === 'course') {
       const [d] = await db.$queryRaw<Array<{ n: number }>>`
