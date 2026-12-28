@@ -1,0 +1,216 @@
+import { api } from '@/core/api/client'
+
+/**
+ * `/teacher-applications/*` -- the PD-92 staff wire contract, mirrored from
+ * apps/api/src/teacher-file/applications/teacher-application.service.ts. The page only shows
+ * what `moves` and `can` say; the server decides every request again.
+ */
+
+export type Stage = 'received' | 'first_interview' | 'second_interview' | 'training' | 'probation' | 'contract' | 'rejected'
+export const STAGES: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'probation', 'contract', 'rejected']
+export const TRACK: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'probation', 'contract']
+export type SubjectKey = 'quran' | 'arabic' | 'math' | 'english' | 'science'
+export const SUBJECTS: readonly SubjectKey[] = ['quran', 'arabic', 'math', 'english', 'science']
+
+export interface ApplicantAccess {
+  canView: boolean
+  canManage: boolean
+  role: string | null
+}
+
+export interface ApplicantRow {
+  id: string
+  name: string
+  subject: string
+  experienceYears: number | null
+  hasVideo: boolean
+  stage: Stage
+  stageLabel: string
+  interviewAt: string | null
+  interviewTimeZone: string | null
+  daysInProbation: number | null
+  inProbation: boolean
+  hasAccount: boolean
+  createdAt: string
+}
+
+export interface ApplicantList {
+  items: ApplicantRow[]
+  counts: Record<string, number>
+  total: number
+  canManage: boolean
+}
+
+export interface StoredFile {
+  fileId: string
+  kind: string
+  name: string | null
+  mimeType: string
+  byteSize: number
+}
+
+export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video'
+
+export interface StoredAnswer {
+  key: string
+  label: string
+  kind: QuestionKind
+  step: number
+  value: unknown
+  files?: StoredFile[]
+  links?: string[]
+}
+
+export interface ApplicantMove {
+  to: Stage
+  label: string
+  needsInterview: boolean
+  createsAccount: boolean
+  isRejection: boolean
+  needsDisableChoice: boolean
+  managerOnly: boolean
+}
+
+export interface HistoryEvent {
+  id: string
+  kind: string
+  fromStage: Stage | null
+  toStage: Stage | null
+  by: string | null
+  body: string | null
+  at: string
+}
+
+export interface ApplicantNote {
+  id: string
+  by: string | null
+  body: string
+  at: string
+}
+
+export interface CurrentMessage {
+  id: string
+  stage: Stage
+  body: string
+  edited: boolean
+  emailed: boolean
+  emailFailed: boolean
+  at: string
+  by: string | null
+}
+
+export interface ApplicantDetail {
+  id: string
+  name: string
+  email: string
+  whatsapp: string
+  subject: SubjectKey
+  country: string | null
+  experienceYears: number | null
+  stage: Stage
+  stageLabel: string
+  stageEnteredAt: string
+  createdAt: string
+  interview: { at: string; timeZone: string; meetingLink: string | null; display: string } | null
+  teacherId: string | null
+  hasAccount: boolean
+  disablePending: boolean
+  daysInProbation: number | null
+  rejection: { fromStage: string | null; at: string | null; visibleReason: string | null; internalReason: string | null } | null
+  answers: StoredAnswer[]
+  files: Array<{ id: string; questionKey: string; kind: string; mimeType: string; byteSize: number; name: string | null }>
+  history: HistoryEvent[]
+  notes: ApplicantNote[]
+  message: CurrentMessage | null
+  sentMessages: Array<{ id: string; stage: Stage; edited: boolean; emailed: boolean; at: string; by: string | null }>
+  outgoingText: string
+  whatsappUrl: string
+  trackingUrl: string | null
+  moves: ApplicantMove[]
+  can: { move: boolean; manage: boolean; note: boolean; editMessage: boolean }
+  mailAvailable: boolean
+}
+
+/** The answer of a move: the new view, whether the e-mail went, and the account (its first-login code is shown once). */
+export interface MoveResult extends ApplicantDetail {
+  emailed: boolean | null
+  account: { teacherId: string; signIn: string; firstLogin?: { code?: string; expiresAt: string; emailed: boolean; alreadyIssued?: boolean } } | null
+}
+
+export interface MoveBody {
+  to: Stage
+  interviewAt?: string
+  timeZone?: string
+  meetingLink?: string
+  messageOverride?: string
+  visibleReason?: string
+  internalReason?: string
+  disableAccount?: boolean
+  sendEmail?: boolean
+}
+
+export interface QuestionOption {
+  value: string
+  label: string
+}
+
+export interface FormQuestion {
+  id: string
+  key: string
+  step: number
+  kind: QuestionKind
+  labelAr: string
+  helpAr: string | null
+  options: QuestionOption[]
+  required: boolean
+  locked: boolean
+  sortOrder: number
+}
+
+export interface QuestionBody {
+  kind: QuestionKind
+  step: number
+  label: string
+  help?: string | null
+  required: boolean
+  options?: Array<{ value: string; label: string }>
+}
+
+export interface SavedText {
+  key: string
+  label: string
+  hint?: string
+  body: string
+}
+
+const base = '/teacher-applications'
+
+export const applicantKeys = {
+  access: ['teacher-applications', 'access'] as const,
+  list: (stage: string, subject: string, q: string) => ['teacher-applications', 'list', stage, subject, q] as const,
+  all: ['teacher-applications'] as const,
+  detail: (id: string) => ['teacher-applications', 'detail', id] as const,
+  form: ['teacher-applications', 'form'] as const,
+  texts: ['teacher-applications', 'texts'] as const,
+  byTeacher: (teacherId: string) => ['teacher-applications', 'by-teacher', teacherId] as const,
+}
+
+export const applicantApi = {
+  access: () => api.get<ApplicantAccess>(`${base}/access`),
+  list: (q: { stage?: string; subject?: string; q?: string }) => api.get<ApplicantList>(base, q),
+  detail: (id: string) => api.get<ApplicantDetail>(`${base}/${id}`),
+  fileUrl: (id: string, fileId: string) => api.get<{ url: string; mimeType: string; name: string | null; expiresInSeconds: number }>(`${base}/${id}/files/${fileId}/url`),
+  addNote: (id: string, body: string) => api.post<ApplicantDetail>(`${base}/${id}/notes`, { body }),
+  move: (id: string, body: MoveBody) => api.post<MoveResult>(`${base}/${id}/stage`, body),
+  editMessage: (id: string, body: string, sendEmail: boolean) => api.put<ApplicantDetail>(`${base}/${id}/message`, { body, sendEmail }),
+  resend: (id: string) => api.post<ApplicantDetail & { emailed: boolean }>(`${base}/${id}/message/send`),
+  disable: (id: string) => api.post<ApplicantDetail>(`${base}/${id}/disable-account`),
+  byTeacher: (teacherId: string) => api.get<{ id: string }>(`${base}/by-teacher/${teacherId}`),
+  form: () => api.get<{ questions: FormQuestion[] }>(`${base}/form/questions`),
+  createQuestion: (b: QuestionBody) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions`, b),
+  updateQuestion: (id: string, b: QuestionBody) => api.patch<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`, b),
+  removeQuestion: (id: string) => api.delete<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`),
+  reorder: (order: Array<{ id: string; step: number }>) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions/reorder`, { order }),
+  texts: () => api.get<{ texts: SavedText[] }>(`${base}/form/texts`),
+  saveText: (key: string, body: string) => api.put<{ texts: SavedText[] }>(`${base}/form/texts/${encodeURIComponent(key)}`, { body }),
+}

@@ -5,6 +5,7 @@ import { holdsAny } from '@/core/permissions/capabilities'
 import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { useLessonAccess } from './hooks'
+import { useApplicantAccess } from '@/features/teacher-applicants/hooks'
 import type { Pair } from './copy'
 
 /**
@@ -44,6 +45,8 @@ export const TEACHERS_TABS: TeachersTab[] = [
   { key: 'supervision', segment: 'supervision', label: { en: 'Supervision', ar: 'الإشراف' } },
   // PD-39: the teachers' boards, read only, for whoever may read them.
   { key: 'boards', segment: 'boards', label: { en: 'Boards', ar: 'السبورات' }, anyOf: BOARD_KEYS },
+  // PD-92: new teachers' applications. Shown only when GET /teacher-applications/access says canView (never by role).
+  { key: 'applicants', segment: 'applicants', label: { en: 'New teachers', ar: 'المعلمون الجدد' } },
 ]
 
 export function teachersTabPath(tab: TeachersTab, base: string = TEACHERS_AREA_BASE): string {
@@ -55,15 +58,19 @@ export function TeachersAreaTabs({ base = TEACHERS_AREA_BASE }: { base?: string 
   const { locale } = useI18n()
   const access = useLessonAccess()
   const { staff } = useSession()
+  const applicants = useApplicantAccess()
   if (TEACHERS_TABS.length < 2) return null // one page needs no tabs
   // PD-26 amendment: Operations is offered the Supervision page and nothing else of the
   // Teachers area. Until the server answers, the tabs stay as they were.
   const pageOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.supervisionPage === true
-  const held = TEACHERS_TABS.filter((t) => (t.key !== 'boards' || showUnfinishedAdminPages()) && (!t.anyOf || holdsAny(staff, t.anyOf)))
+  const held = TEACHERS_TABS.filter((t) => t.key !== 'applicants').filter((t) => (t.key !== 'boards' || showUnfinishedAdminPages()) && (!t.anyOf || holdsAny(staff, t.anyOf)))
   const tabs = pageOnly ? held.filter((t) => t.key === 'supervision') : held
   // Owner 2026-12-17: Operations and Sales (not the Teachers department) are offered the Teacher files tab and nothing else here.
   const filesOnly = access.data !== undefined && access.data.lessonManager !== true && access.data.teacherFiles === true
-  const shown = filesOnly ? held.filter((t) => t.key === 'files') : tabs
+  const baseTabs = filesOnly ? held.filter((t) => t.key === 'files') : tabs
+  // PD-92: the applicants tab follows the server's answer alone (Operations and Sales do not get it with Teacher files).
+  const applicantTab = TEACHERS_TABS.find((t) => t.key === 'applicants')
+  const shown = applicants.data?.canView === true && applicantTab ? [...baseTabs, applicantTab] : baseTabs
   return (
     <nav
       className="ts-tabs"
