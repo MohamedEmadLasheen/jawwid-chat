@@ -1,0 +1,299 @@
+/**
+ * PD-92 the hourly rate by the number of students, on the real schema. Synthetic people; the tiers' first month is set to 2026-12 here (production: 2027-01) so lessons can really be held in the test month.
+ *
+ *   A. the days of a student with a teacher: 14 / 15 days, a pause, a transfer (each teacher his own days), counted once
+ *   B. the tiers: 25 -> 80, 26 -> 90, 35 -> 90, 36 -> 100 on the slip, the +10 on its own line, mixed subjects, Arab / both scope
+ *   C. who may do what (server side), the log, the month before January 2027 never changes, an approved slip is frozen
+ */
+import { randomUUID } from 'node:crypto';
+import { CommError, CommErrorCode } from '@platform/errors';
+import { PayrollTabsService } from '../../src/payroll-tabs/payroll-tabs.service';
+import { PayrollEngineService } from '../../src/payroll-engine/payroll-engine.service';
+import { StudentTierService } from '../../src/payroll-engine/student-tier.service';
+import { StudentTierReader } from '../../src/payroll-engine/student-tier.reader';
+import { StudentArabMarkService } from '../../src/student-arab-mark/student-arab-mark.service';
+import { TeacherPayFeedReader } from '../../src/teacher-file/teacher-pay-feed.reader';
+import { MoneyOutService } from '../../src/money-out/money-out.service';
+import { buildGraph, seed, seedManagerOf, seedSuperAdmin, truncate, withAssignmentGate, type Scenario } from './harness';
+
+jest.setTimeout(240_000);
+
+const g = buildGraph();
+const { prisma } = g;
+const out = new MoneyOutService(prisma, g.identity, g.audit, {} as never);
+const pay = new TeacherPayFeedReader(prisma);
+const tabs = new PayrollTabsService(prisma, g.identity, g.audit, out);
+const reader = new StudentTierReader(prisma);
+const engine = new PayrollEngineService(prisma, g.audit, tabs, pay, reader);
+const tiers = new StudentTierService(prisma, g.audit, engine, reader);
+const marks = new StudentArabMarkService(prisma, g.identity, g.audit);
+
+// The first tier month is set to 2026-12 in beforeEach: a lesson of January 2027 cannot be held yet. The default (2027-01) is covered by the unit tests.
+const MONTH = '2026-12';
+const FIRST = '2026-12-01';
+const HOUR = 3_600_000;
+
+let s: Scenario;
+let ownerId: string;
+let teachersMgr: string;
+let opsMgr: string;
+let opsStaff: string;
+let salesStaff: string;
+let quranCourse: string;
+let mathCourse: string;
+let otherTeacher: string;
+
+const codeOf = async (p: Promise<unknown>): Promise<string> => {
+  try { await p; return 'ok'; } catch (e) { return e instanceof CommError ? e.code : `other:${(e as Error).message}`; }
+};
+const setFlag = (staff: string[]) =>
+  prisma.$executeRawUnsafe(`update chat.config set value = $1::jsonb where key = 'feature.payroll_tabs'`, JSON.stringify({ staff }));
+const line = (slip: { lines: { key: string; amountMinor: number; detail: Record<string, unknown> }[] }, key: string) => slip.lines.filter((l) => l.key === key);
+
+async function terms(teacherId: string, amount: string) {
+  await prisma.$executeRawUnsafe(
+    `insert into chat.teacher_pay_terms (organization_id, teacher_id, effective_month, salary_type, currency, hourly_rate, reason, created_by)
+     values (chat.default_organization_id(), $1::uuid, '2026-01-01', 'hourly', 'EGP', $2::numeric, 'terms', $3::uuid)`, teacherId, amount, ownerId);
+}
+async function scope(teacherId: string, value: string | null) {
+  await prisma.$executeRawUnsafe(
+    `insert into chat.teacher_file (teacher_id, organization_id, student_scope) select id, organization_id, $2 from chat.teacher where id = $1::uuid
+     on conflict (teacher_id) do update set student_scope = $2`, teacherId, value);
+}
+async function course(name: string, category: string | null): Promise<string> {
+  return (await prisma.$queryRawUnsafe<{ id: string }[]>(
+    `insert into chat.course (organization_id, name, category, created_by) values (chat.default_organization_id(), $1, $2, $3::uuid) returning id::text`, name, category, ownerId))[0].id;
+}
+/** A student with `teacherId` since `since`, in `courseId`, marked (or not) as Arab. */
+async function student(teacherId: string, name: string, opts: { since?: string; course?: string | null; arab?: boolean | null } = {}): Promise<string> {
+  const id = randomUUID();
+  await withAssignmentGate(prisma,
+    `insert into chat.learner (id, family_id, name, teacher_id, created_at) values ('${id}'::uuid, '${s.familyId}'::uuid, '${name}', '${teacherId}'::uuid, '${opts.since ?? '2026-11-01'}T08:00:00+02:00'::timestamptz)`);
+  const c = opts.course === undefined ? quranCourse : opts.course;
+  if (c) await prisma.$executeRawUnsafe(`insert into chat.learner_enrollment (learner_id, organization_id, course_id, updated_by) values ($1::uuid, chat.default_organization_id(), $2::uuid, $3::uuid)`, id, c, ownerId);
+  if (opts.arab !== undefined && opts.arab !== null) await prisma.$executeRawUnsafe(`insert into chat.learner_arab_mark (learner_id, is_arab, set_by) values ($1::uuid, $2, $3::uuid)`, id, opts.arab, ownerId);
+  return id;
+}
+async function many(teacherId: string, n: number, prefix: string): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < n; i += 1) ids.push(await student(teacherId, `${prefix}_${i}`));
+  return ids;
+}
+async function lessonAt(teacherId: string, learnerId: string, startsAt: string, opts: { minutes?: number } = {}) {
+  const start = new Date(startsAt);
+  const l = await prisma.lesson.create({
+    data: {
+      organizationId: (await prisma.teacher.findUniqueOrThrow({ where: { id: teacherId } })).organizationId,
+      kind: 'regular', teacherId, learnerId, startsAt: start, endsAt: new Date(start.getTime() + (opts.minutes ?? 60) * 60_000),
+      createdByKind: 'staff', createdBy: ownerId,
+    },
+  });
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'held', outcome_by_kind = 'teacher', outcome_by = $1::uuid, outcome_at = $2::timestamptz where id = $3::uuid`, teacherId, new Date(start.getTime() + HOUR).toISOString(), l.id),
+    prisma.$executeRawUnsafe(`insert into chat.lesson_report (lesson_id, organization_id, teacher_id, covered, entered_by) select id, organization_id, teacher_id, 'x', teacher_id from chat.lesson where id = $1::uuid`, l.id),
+  ]);
+  return l.id;
+}
+async function staffIn(kind: string, name: string, position = 'supervisor'): Promise<string> {
+  const id = randomUUID();
+  await prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, $2, 'admin', true)`, id, name);
+  await prisma.$executeRawUnsafe(
+    `insert into chat.department_member (staff_id, organization_id, department_id, position)
+     select $1::uuid, organization_id, id, $3 from chat.department where kind = $2`, id, kind, position);
+  return id;
+}
+const daysOf = async (teacherId: string, learnerId: string): Promise<number | null> => {
+  const r = await prisma.$queryRawUnsafe<{ days: number }[]>(`select days from chat.teacher_student_days(array[$1::uuid], $2::date) where learner_id = $3::uuid`, teacherId, FIRST, learnerId);
+  return r[0]?.days ?? null;
+};
+const slipOf = async (who: string, teacherId: string, month = MONTH) => (await engine.slip(who, 'teacher', teacherId, month)).slip;
+
+async function clean() {
+  await prisma.$executeRawUnsafe(`truncate chat.learner_arab_mark, chat.payroll_student_adjust, chat.learner_transfer, chat.learner_suspension, chat.learner_enrollment, chat.course cascade`);
+  await prisma.$executeRawUnsafe(`truncate chat.payroll_slip_history, chat.payroll_advance_deduction, chat.payroll_slip, chat.payroll_advance, chat.payroll_line, chat.payroll_month_input, chat.payroll_name_request, chat.payroll_payee, chat.salary_entry_history, chat.salary_entry, chat.month_salary, chat.fin_view_log, chat.teacher_pay_adjustment, chat.teacher_pay_terms, chat.teacher_pay_default, chat.teacher_violation, chat.trial_outcome cascade`);
+  await prisma.$executeRawUnsafe(`truncate chat.fin_period_lock`);
+  await truncate(prisma);
+  await prisma.$executeRawUnsafe(`update chat.fin_setting set books_start_date = null`);
+}
+beforeAll(async () => { await prisma.$connect(); });
+afterAll(async () => { await clean(); await setFlag([]); await prisma.$disconnect(); });
+beforeEach(async () => {
+  await clean();
+  s = await seed(prisma);
+  ownerId = await seedSuperAdmin(prisma, 'owner_tier');
+  teachersMgr = await seedManagerOf(prisma, 'teachers', 'manager_teachers_tier');
+  opsMgr = s.managerId; // the seed's Operations manager
+  await seedManagerOf(prisma, 'sales', 'manager_sales_tier');
+  opsStaff = await staffIn('operations', 'ops_member_tier');
+  salesStaff = await staffIn('sales', 'sales_member_tier');
+  await setFlag([ownerId, teachersMgr]);
+  await prisma.$executeRawUnsafe(`insert into chat.fin_fx_rate (currency, rate_date, units_per_usd, source, created_by) values ('EGP', '2026-12-01', 50, 'manual', $1::uuid)`, ownerId);
+  otherTeacher = s.newTeacherId;
+  await prisma.$executeRawUnsafe(`update chat.config set value = jsonb_build_object('min_days', 15, 'start_month', '2026-12-01', 'tiers', jsonb_build_array(jsonb_build_object('from', 0, 'rate_minor', 8000), jsonb_build_object('from', 26, 'rate_minor', 9000), jsonb_build_object('from', 36, 'rate_minor', 10000))) where key = 'payroll.student_tiers'`);
+  quranCourse = await course('Quran', 'quran');
+  mathCourse = await course('Math', 'other');
+  await terms(s.teacherId, '70.00');
+  await scope(s.teacherId, 'arab');
+});
+
+describe('A. the days of a student with a teacher', () => {
+  it('14 days do not count, 15 days do (the 15-day number)', async () => {
+    const d14 = await student(s.teacherId, 'd14', { since: '2026-12-18' });
+    const d15 = await student(s.teacherId, 'd15', { since: '2026-12-17' });
+    expect(await daysOf(s.teacherId, d14)).toBe(14);
+    expect(await daysOf(s.teacherId, d15)).toBe(15);
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.counted.map((x) => x.learnerId)).toEqual([d15]);
+    expect(c.notCounted.find((x) => x.learnerId === d14)).toMatchObject({ why: 'few_days', days: 14 });
+  });
+
+  it('paused days do not count: a pause leaving 14 active days drops the student, 15 keeps him', async () => {
+    const keep = await student(s.teacherId, 'pause_keep');
+    const drop = await student(s.teacherId, 'pause_drop');
+    const ins = (l: string, from: string, ret: string) => prisma.$executeRawUnsafe(
+      `insert into chat.learner_suspension (organization_id, learner_id, kind, reason_code, starts_on, return_on, created_by) values (chat.default_organization_id(), $1::uuid, 'temporary', 'travel', $2::date, $3::date, $4::uuid)`, l, from, ret, ownerId);
+    await ins(keep, '2026-12-10', '2026-12-26'); // 16 paused days -> 15 active
+    await ins(drop, '2026-12-10', '2026-12-27'); // 17 paused days -> 14 active
+    expect(await daysOf(s.teacherId, keep)).toBe(15);
+    expect(await daysOf(s.teacherId, drop)).toBe(14);
+  });
+
+  it('after a transfer each teacher gets only his own days; a student counts once per teacher', async () => {
+    const l = await student(s.teacherId, 'moved');
+    // moved to the new teacher on Jan 16: old teacher has Jan 1..15 (15 days), new teacher Jan 16..31 (16 days)
+    await withAssignmentGate(prisma, `update chat.learner set teacher_id = '${otherTeacher}'::uuid where id = '${l}'::uuid`);
+    await prisma.$executeRawUnsafe(
+      `insert into chat.learner_transfer (organization_id, learner_id, from_teacher_id, to_teacher_id, reason_code, decided_by, created_at) values (chat.default_organization_id(), $1::uuid, $2::uuid, $3::uuid, 'other', $4::uuid, '2026-12-16T10:00:00+02:00')`, l, s.teacherId, otherTeacher, ownerId);
+    expect(await daysOf(s.teacherId, l)).toBe(15);
+    expect(await daysOf(otherTeacher, l)).toBe(16);
+    const rows = await prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int as n from chat.teacher_student_days(array[$1::uuid, $2::uuid], $3::date) where learner_id = $4::uuid`, s.teacherId, otherTeacher, FIRST, l);
+    expect(rows[0].n).toBe(2);
+  });
+});
+
+describe('B. the tiers on the slip', () => {
+  it('25 students = 80, the 26th makes it 90; 35 = 90, the 36th makes it 100; every eligible hour at the tier rate', async () => {
+    const ids = await many(s.teacherId, 25, 'q');
+    await lessonAt(s.teacherId, ids[0], '2026-12-12T10:00:00+02:00');
+    let slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(8000);
+    await student(s.teacherId, 'q_25');
+    slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(9000);
+    await many(s.teacherId, 9, 'r'); // 35
+    slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(9000);
+    await student(s.teacherId, 'r_last'); // 36
+    slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(10000);
+  });
+
+  it('mixed subjects: a Math lesson stays at the teacher\'s own rate and its student is not counted', async () => {
+    const q = await student(s.teacherId, 'quran_kid');
+    const m = await student(s.teacherId, 'math_kid', { course: mathCourse });
+    await lessonAt(s.teacherId, q, '2026-12-12T10:00:00+02:00');
+    await lessonAt(s.teacherId, m, '2026-12-13T10:00:00+02:00');
+    const slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(8000);
+    expect(line(slip, 'hours')[0].amountMinor).toBe(7000);
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.count).toBe(1);
+    expect(c.notCounted.find((x) => x.learnerId === m)?.why).toBe('other_course');
+  });
+
+  it('a teacher with Arab and non-Arab students ("both"): only students marked Arab count, and only their lessons are tier hours', async () => {
+    await scope(s.teacherId, 'both');
+    const a = await student(s.teacherId, 'arab_kid', { arab: true });
+    const n = await student(s.teacherId, 'non_arab_kid', { arab: false });
+    const u = await student(s.teacherId, 'unmarked_kid');
+    for (const [i, l] of [a, n, u].entries()) await lessonAt(s.teacherId, l, `2026-12-1${i + 2}T10:00:00+02:00`);
+    const slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].detail.minutes).toBe(60);
+    expect(line(slip, 'hours')[0].detail.minutes).toBe(120);
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.count).toBe(1);
+    expect(c.notCounted.find((x) => x.learnerId === n)?.why).toBe('not_arab');
+    expect(c.notCounted.find((x) => x.learnerId === u)?.why).toBe('not_marked');
+  });
+
+  it('non-Arabs or no scope: no tier, the teacher\'s own rate as before', async () => {
+    const q = await student(s.teacherId, 'k');
+    await lessonAt(s.teacherId, q, '2026-12-12T10:00:00+02:00');
+    for (const v of ['non_arab', null]) {
+      await scope(s.teacherId, v);
+      const slip = await slipOf(ownerId, s.teacherId);
+      expect(line(slip, 'tier_hours')).toHaveLength(0);
+      expect(line(slip, 'hours')[0].amountMinor).toBe(7000);
+    }
+  });
+
+  it('the +10 (KPI) goes on top of the tier rate on its own line', async () => {
+    const q = await student(s.teacherId, 'k');
+    await lessonAt(s.teacherId, q, '2026-12-12T10:00:00+02:00');
+    await engine.setKpi(ownerId, 'teacher', s.teacherId, { month: MONTH, kpiHit: true });
+    const slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(8000);
+    expect(line(slip, 'kpi')[0].amountMinor).toBe(1000);
+  });
+
+  it('a month before the first tier month never uses the tiers', async () => {
+    const q = await student(s.teacherId, 'k');
+    await lessonAt(s.teacherId, q, '2026-11-12T10:00:00+02:00');
+    const slip = await slipOf(ownerId, s.teacherId, '2026-11');
+    expect(line(slip, 'tier_hours')).toHaveLength(0);
+    expect(line(slip, 'hours')[0].amountMinor).toBe(7000);
+  });
+});
+
+describe('C. permissions, the log, approved months', () => {
+  it('only the super admin and the Teachers manager edit the tiers and a count; the operations manager is refused', async () => {
+    const q = await student(s.teacherId, 'k');
+    expect(await codeOf(tiers.setSettings(opsMgr, { minDays: 10 }))).not.toBe('ok');
+    expect(await codeOf(tiers.adjust(opsMgr, { teacherId: s.teacherId, learnerId: q, month: MONTH, action: 'remove', reason: 'x' }))).not.toBe('ok');
+    expect((await tiers.setSettings(teachersMgr, { minDays: 10 })).minDays).toBe(10);
+    expect((await tiers.setSettings(ownerId, { minDays: 15 })).minDays).toBe(15);
+  });
+
+  it('adding or removing one student needs a reason, changes the count and is logged with who and when', async () => {
+    const q = await student(s.teacherId, 'k');
+    const few = await student(s.teacherId, 'few', { since: '2026-12-28' });
+    expect(await codeOf(tiers.adjust(ownerId, { teacherId: s.teacherId, learnerId: few, month: MONTH, action: 'add' }))).not.toBe('ok');
+    await tiers.adjust(ownerId, { teacherId: s.teacherId, learnerId: few, month: MONTH, action: 'add', reason: 'was here before, late entry' });
+    await tiers.adjust(teachersMgr, { teacherId: s.teacherId, learnerId: q, month: MONTH, action: 'remove', reason: 'left the course' });
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.counted.map((x) => x.learnerId)).toEqual([few]);
+    const log = await prisma.$queryRawUnsafe<{ action: string; by_staff_id: string }[]>(`select action, by_staff_id::text from chat.payroll_event where action in ('student_count_adjusted','student_tiers_set') order by id`);
+    expect(log.map((r) => r.action)).toEqual(['student_count_adjusted', 'student_count_adjusted']);
+    expect(log[0].by_staff_id).toBe(ownerId);
+    expect(log[1].by_staff_id).toBe(teachersMgr);
+  });
+
+  it('the Arab mark: operations manager and member and the Teachers manager may; sales may not; every change is logged; the answer carries no pay', async () => {
+    const q = await student(s.teacherId, 'k');
+    expect(await codeOf(marks.set(salesStaff, { learnerId: q, isArab: true }))).not.toBe('ok');
+    expect((await marks.access(salesStaff)).canSet).toBe(false);
+    for (const who of [opsMgr, opsStaff, teachersMgr, ownerId]) {
+      expect((await marks.access(who)).canSet).toBe(true);
+      await marks.set(who, { learnerId: q, isArab: true });
+      await marks.set(who, { learnerId: q, isArab: null });
+    }
+    const list = await marks.forTeacher(opsStaff, s.teacherId);
+    expect(JSON.stringify(list)).not.toMatch(/rate|amount|price|salary/i);
+    const n = await prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int as n from chat.payroll_event where action = 'arab_mark_set'`);
+    expect(n[0].n).toBe(8);
+  });
+
+  it('once the slip is approved the count and the rate no longer change, even if students change afterwards', async () => {
+    const ids = await many(s.teacherId, 25, 'q');
+    await lessonAt(s.teacherId, ids[0], '2026-12-12T10:00:00+02:00');
+    await engine.approve(ownerId, 'teacher', s.teacherId, { month: MONTH });
+    const before = await slipOf(ownerId, s.teacherId);
+    await many(s.teacherId, 12, 'late'); // would be 37 students -> 100
+    const after = await slipOf(ownerId, s.teacherId);
+    expect(line(after, 'tier_hours')[0].amountMinor).toBe(line(before, 'tier_hours')[0].amountMinor);
+    expect(line(after, 'tier_hours')[0].amountMinor).toBe(8000);
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.frozen).toBe(true);
+    expect(await codeOf(tiers.adjust(ownerId, { teacherId: s.teacherId, learnerId: ids[1], month: MONTH, action: 'remove', reason: 'x' }))).not.toBe('ok');
+  });
+});
