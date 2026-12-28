@@ -245,7 +245,7 @@ model Conversation {
   trialTeacherId String? @map("trial_teacher_id") @db.Uuid
   /// PD-35 B6: the department a department_room belongs to (20261027100000 owns the DDL).
   departmentId   String? @map("department_id") @db.Uuid
-  /// PD-93: the lesson group a class_group chat belongs to (20261228200002 owns the DDL).
+  /// PD-94: the lesson group a class_group chat belongs to (20261228200002 owns the DDL).
   lessonGroupId  String? @map("lesson_group_id") @db.Uuid
 
   state String @default("open")
@@ -1533,7 +1533,7 @@ model Lesson {
   /// PD-46 (CHATSCHED-007): the Idempotency-Key of the POST /lessons that created it; unique per createdBy.
   createKey            String?        @map("create_key")
   scheduleSlotId       String?        @map("schedule_slot_id") @db.Uuid
-  /// PD-93: set on a lesson of a lesson group (monthly group or course): one row for the whole group, no single learner.
+  /// PD-94: set on a lesson of a lesson group (monthly group or course): one row for the whole group, no single learner.
   groupId              String?        @map("group_id") @db.Uuid
   group                LessonGroup?   @relation(fields: [groupId], references: [id])
   groupSlotId          String?        @map("group_slot_id") @db.Uuid
@@ -1730,6 +1730,8 @@ model Course {
   organizationId String   @map("organization_id") @db.Uuid
   name           String
   isActive       Boolean  @default(true) @map("is_active")
+  /// PD-93: quran | arabic_foundation | arabic_other | other; null = not set (read as other).
+  category       String?
   createdBy      String   @map("created_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -2030,6 +2032,8 @@ model TeacherFile {
   teachingMarket String?   @map("teaching_market")
   /// PD-85: the one subject taught (quran, arabic, math, english, science, other); null = unset.
   subject        String?
+  /// PD-93: which students the teacher teaches (arab, non_arab, both); null = not set (no student tier).
+  studentScope   String?   @map("student_scope")
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   updatedBy      String?   @map("updated_by") @db.Uuid
 
@@ -2384,7 +2388,7 @@ model TeacherSuspension {
 
 /// PD-11 T4: a prospective student, by display name only (BR-2).
 model TrialProspect {
-  /// PD-93: a trial for a whole lesson group.
+  /// PD-94: a trial for a whole lesson group.
   lessonGroupId String? @map("lesson_group_id") @db.Uuid
   id             String   @id @default(uuid()) @db.Uuid
   organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
@@ -2857,7 +2861,7 @@ model FamilyInstalment {
 /// change (chat.guard_payment_request); 20261022170000_chat_pd027_payments.sql
 /// owns the DDL and the rules.
 model PaymentRequest {
-  /// PD-93: a payment for a student's place in a lesson group, and the lessons it buys there.
+  /// PD-94: a payment for a student's place in a lesson group, and the lessons it buys there.
   lessonGroupMemberId String? @map("lesson_group_member_id") @db.Uuid
   lessonGroupLessons  Int?    @map("lesson_group_lessons")
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3794,7 +3798,7 @@ model StickerUsage {
   @@schema("chat")
 }
 
-/// PD-93: a monthly group (جروب) or a fixed course (كورس). SQL owns the DDL (20261228200000).
+/// PD-94: a monthly group (جروب) or a fixed course (كورس). SQL owns the DDL (20261228200000).
 model LessonGroup {
   id             String    @id @default(uuid()) @db.Uuid
   organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid

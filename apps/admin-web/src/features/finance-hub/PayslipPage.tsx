@@ -22,6 +22,8 @@ import { hubPath } from './paths'
 import { PayeeDialog, StatusBadge, deptLabel } from './PayrollTab'
 import { sourceLabel } from './RateBar'
 import { TeacherStats } from './TeacherStats'
+import { StudentCountDialog } from './StudentTiers'
+import { T } from './studentTierCopy'
 import { renderSlipImage } from './slipImage'
 import { slipHighlights, slipRows, type SlipRow } from './slipRows'
 import './finance-hub.css'
@@ -305,7 +307,7 @@ export function PayslipPage() {
   const dept = (params.get('dept') as PayDept | null) ?? undefined
   const q = useSlip(kind, id, month)
   const slip = q.data?.slip
-  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup' | 'crosssell' | 'return'>(null)
+  const [dialog, setDialog] = useState<null | 'bonus' | 'deduction' | 'names' | 'unapprove' | 'setup' | 'crosssell' | 'return' | 'students'>(null)
   const giveBack = useReturnSlip()
   const kpi = useSetKpi()
   const approve = useApproveSlip()
@@ -425,6 +427,7 @@ export function PayslipPage() {
                     <button type="button" className="btn" onClick={() => setDialog('bonus')}>{tx(S.addBonus)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('deduction')}>{tx(S.addDeduction)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('names')}>{tx(S.nameRequests)}</button>
+                    <button type="button" className="btn" onClick={() => setDialog('students')}>{tx(T.countOpen)}</button>
                     <button type="button" className="btn" onClick={() => setDialog('setup')}>{tx(P.setupTitle)}</button>
                   </div>
                   <ErrorLine error={kpi.error ?? removeLine.error} />
@@ -488,6 +491,7 @@ export function PayslipPage() {
                 />
               )}
               {dialog === 'names' && <NameRequestsDialog slip={slip} onClose={() => setDialog(null)} />}
+              {dialog === 'students' && <StudentCountDialog teacherId={slip.payee.id} month={slip.month} onClose={() => setDialog(null)} />}
               {dialog === 'crosssell' && <CrossSellDialog slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'unapprove' && <UnapproveDialog kind={kind} slip={slip} onClose={() => setDialog(null)} />}
               {dialog === 'setup' && (

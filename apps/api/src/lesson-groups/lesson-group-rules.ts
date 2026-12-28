@@ -1,5 +1,5 @@
 /**
- * PD-93: the pure rules of lesson groups (جروب / كورس). No database here, so every rule is unit-testable.
+ * PD-94: the pure rules of lesson groups (جروب / كورس). No database here, so every rule is unit-testable.
  *
  *  - Price kinds: `normal` pays the group's price; `grant` (منحة) and `offer` (عرض) pay LESS (a price of zero is allowed).
  *  - A late joiner pays only for the lessons that remain: a course, the lessons left in the course; a monthly group, the lessons

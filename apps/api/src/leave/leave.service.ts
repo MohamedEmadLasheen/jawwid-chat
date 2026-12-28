@@ -550,7 +550,7 @@ export class LeaveService {
         FROM chat.lesson l
         LEFT JOIN chat.learner ln ON ln.id = l.learner_id
         LEFT JOIN chat.trial_prospect p ON p.id = l.prospect_id -- PD-11 T4: a trial is the teacher's time too
-        LEFT JOIN chat.lesson_group g ON g.id = l.group_id -- PD-93: a group lesson is the teacher's time too; leave POSTPONES it (LessonService.cancel)
+        LEFT JOIN chat.lesson_group g ON g.id = l.group_id -- PD-94: a group lesson is the teacher's time too; leave POSTPONES it (LessonService.cancel)
        WHERE l.teacher_id = ${teacherId}::uuid
          AND l.outcome IS NULL
          AND (l.starts_at AT TIME ZONE ${tz})::date BETWEEN ${firstDay}::date AND ${lastDay}::date

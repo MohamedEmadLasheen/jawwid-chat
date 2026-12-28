@@ -93,7 +93,7 @@ export class LessonRecordService {
     if (from === null) throw stateError('this lesson has no outcome yet: record one instead of correcting');
     if (NOT_CORRECTABLE.has(from)) throw stateError(`a ${from} lesson is not corrected`);
     if (from === to) throw stateError('the lesson already has this outcome');
-    // PD-93: a student's absence from a group lesson is a line of its attendance, never the lesson's outcome.
+    // PD-94: a student's absence from a group lesson is a line of its attendance, never the lesson's outcome.
     if (lesson.groupId && (to === LessonOutcome.STUDENT_APOLOGY || to === LessonOutcome.STUDENT_NO_SHOW)) {
       throw stateError('a student\'s absence from a group lesson is recorded in its attendance, not as the lesson\'s outcome');
     }

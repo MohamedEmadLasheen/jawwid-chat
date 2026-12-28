@@ -148,7 +148,7 @@ export function findIssues(data: Pick<CalendarWindow, 'days' | 'lessons'>): Find
       issues.push({ kind: 'conflict', key: `conflict|${k}|${group[0]!.id}`, teacherId, day, lessons: group })
       mark(k, 'conflict')
     }
-    // PD-93: a group is ONE lesson of the teacher (it can only clash with the teacher's other lessons, above); the
+    // PD-94: a group is ONE lesson of the teacher (it can only clash with the teacher's other lessons, above); the
     // server also says when a STUDENT of the group is busy at the same time, which draws the same orange ring.
     for (const l of lessons) {
       if (!l.anonymous && l.studentClash && isLive(l) && !clashing.has(l.id)) {

@@ -91,7 +91,7 @@ describe('The navigation registry', () => {
     // (Users and Team are no entries now: tabs and a view of Accounts.)
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
     // Today holds the Dashboard and Tasks, Attendance & complaints holds Reports, and Statistics is a tab of Teachers: none has a rail entry.
-    // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries, plus PD-93's groups and courses.
+    // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries, plus PD-94's groups and courses.
     expect(keys).toHaveLength(20)
     expect([...keys].sort()).toEqual(
       [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
@@ -137,7 +137,7 @@ describe('The navigation registry', () => {
           ...(!billingReader && visibleAreas(role).includes('payments') ? ['payments'] : []),
           // PD-59: the Sales pipeline waits for `sales` (GET /lessons/access), not asked here.
           ...(visibleAreas(role).includes('sales-pipeline') ? ['sales-pipeline'] : []),
-          // PD-93: groups and courses wait for Sales or Operations as well.
+          // PD-94: groups and courses wait for Sales or Operations as well.
           ...(visibleAreas(role).includes('lesson-groups') ? ['lesson-groups'] : []),
           ...(!lessonManager && visibleAreas(role).includes('trials') ? ['trials'] : []),
           // New students waits for Sales or Operations (GET /lessons/access), neither asked here.

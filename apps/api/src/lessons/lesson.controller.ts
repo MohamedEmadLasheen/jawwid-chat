@@ -123,7 +123,7 @@ export class LessonController {
     return this.lessons.report(actorId, id, body ?? {});
   }
 
-  /** PD-93: ONE report for a whole group lesson (with its attendance); the teacher's. */
+  /** PD-94: ONE report for a whole group lesson (with its attendance); the teacher's. */
   @Requires('lessons.manage')
   @RequiresLegal()
   @Post('lessons/:id/group-report')
@@ -131,21 +131,21 @@ export class LessonController {
     return this.lessons.groups.report(actorId, id, body ?? {});
   }
 
-  /** PD-93: a group lesson's students and attendance (a parent: their own child's line only). */
+  /** PD-94: a group lesson's students and attendance (a parent: their own child's line only). */
   @Requires('lessons.view')
   @Get('lessons/:id/group')
   groupView(@ActorId() actorId: string, @Param('id') id: string) {
     return this.lessons.conversations_actor(actorId).then((actor) => this.lessons.groups.groupView(actor, id));
   }
 
-  /** PD-93: postpone the whole group's lesson (the group's supervisor or a manager). */
+  /** PD-94: postpone the whole group's lesson (the group's supervisor or a manager). */
   @Requires('lessons.manage')
   @Post('lessons/:id/postpone')
   postpone(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.lessons.groups.postpone(actorId, id, body ?? {});
   }
 
-  /** PD-93: a substitute teacher for ONE group lesson (the group's supervisor or a manager). */
+  /** PD-94: a substitute teacher for ONE group lesson (the group's supervisor or a manager). */
   @Requires('lessons.manage')
   @Post('lessons/:id/substitute')
   substitute(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {

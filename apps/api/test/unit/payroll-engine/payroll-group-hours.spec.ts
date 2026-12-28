@@ -1,6 +1,6 @@
 import { DEFAULT_RATES, buildSlip, type GroupPaidLesson, type PaidLesson, type SlipInput } from '../../../src/payroll-engine/payroll-rules';
 
-// PD-93: group lessons are paid on their own line, once per lesson, at the group's rate, with no +10 EGP of any kind.
+// PD-94: group lessons are paid on their own line, once per lesson, at the group's rate, with no +10 EGP of any kind.
 const egp = { slipPerUsd: 50, egpPerUsd: 50 };
 const hourly = { type: 'hourly', hourlyMinor: 10000 } as const; // 100.00 per hour (private)
 const priv = (minutes: number, over: Partial<PaidLesson> = {}): PaidLesson => ({ minutes, nameRequested: false, trial: false, ...over });
@@ -11,7 +11,7 @@ const slip = (over: Partial<SlipInput> = {}) => buildSlip({
 });
 const key = (s: ReturnType<typeof buildSlip>, k: string) => s.lines.filter((l) => l.key === k);
 
-describe('group hours (PD-93)', () => {
+describe('group hours (PD-94)', () => {
   it('one lesson is one payment at the group rate, whatever the number of students (6 students = the same as 2)', () => {
     // The caller passes ONE GroupPaidLesson per lesson row: the student count never reaches the rules.
     const s = slip({ groupLessons: [grp(60)] });

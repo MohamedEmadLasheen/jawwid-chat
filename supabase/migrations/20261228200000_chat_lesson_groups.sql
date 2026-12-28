@@ -1,4 +1,4 @@
--- PD-93 Group lessons (monthly groups and fixed courses): the database side.
+-- PD-94 Group lessons (monthly groups and fixed courses): the database side.
 --
 -- A group lesson is ONE chat.lesson row (group_id set, learner_id and prospect_id null, kind 'regular'): the teacher's slot is
 -- taken once, the teacher double-booking constraint and the "a held lesson has a report" constraints apply unchanged, and there
@@ -48,7 +48,7 @@ create table chat.lesson_group (
   constraint lesson_group_course_ends_after_it_starts check (ends_on is null or ends_on >= starts_on)
 );
 comment on table chat.lesson_group is
-  'PD-93: a monthly group or a fixed course. Its lessons are chat.lesson rows with group_id; its students are lesson_group_member.';
+  'PD-94: a monthly group or a fixed course. Its lessons are chat.lesson rows with group_id; its students are lesson_group_member.';
 create index lesson_group_teacher_idx on chat.lesson_group (teacher_id) where closed_at is null;
 create index lesson_group_supervisor_idx on chat.lesson_group (supervisor_id) where closed_at is null;
 
@@ -314,7 +314,7 @@ begin
     select * into v_teacher from chat.teacher where id = new.teacher_id;
 
     if new.group_id is not null then
-      -- GROUP LESSONS (PD-93): one lesson of a lesson group, taught by the group's own teacher. No single learner, so the
+      -- GROUP LESSONS (PD-94): one lesson of a lesson group, taught by the group's own teacher. No single learner, so the
       -- learner's-assigned-teacher rule does not apply; the group's members are its students.
       select * into v_group from chat.lesson_group where id = new.group_id;
       if v_group.id is null or v_group.organization_id is distinct from new.organization_id
@@ -750,7 +750,7 @@ as $$
     ('teacher_application', 'planned_teacher_id'), ('teacher_application_event', 'actor_id'),
     ('teacher_application_message', 'created_by'), ('teacher_application_text', 'updated_by'),
     -- PD-79: a batch groups the rows of one length change; it names no account or person.
-    -- PD-93: who recorded or noted an attendance line, and which payment request paid a group credit, are history of that
+    -- PD-94: who recorded or noted an attendance line, and which payment request paid a group credit, are history of that
     -- group lesson, not personal data of an account: a purge never follows them.
     ('lesson_attendance', 'recorded_by'), ('lesson_attendance', 'noted_by'), ('lesson_group_credit', 'request_id'),
     ('lesson_length_change', 'batch_id'), ('lesson_length_rule', 'batch_id'), ('org_setting', 'updated_by')

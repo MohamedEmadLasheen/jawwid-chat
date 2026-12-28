@@ -96,8 +96,20 @@ export class TeacherPayrollService {
     const pricedBonus = new Set(live.map((a) => a.bonusEntryId).filter(Boolean));
     const pricedViolation = new Set(live.map((a) => a.violationId).filter(Boolean));
 
+    // PD-93: an hourly teacher who teaches Arabs (or both) is paid by their number of students from the first tier month: the file shows
+    // "by the number of students" in place of the fixed rate.
+    const [file, tierCfg] = await Promise.all([
+      this.prisma.teacherFile.findUnique({ where: { teacherId: teacher.id }, select: { studentScope: true } }),
+      this.prisma.$queryRaw<{ start_month: string | null }[]>`select value ->> 'start_month' as start_month from chat.config where key = 'payroll.student_tiers'`,
+    ]);
+    const tierStart = tierCfg[0]?.start_month?.slice(0, 7) ?? '2027-01';
+    const scope = file?.studentScope ?? null;
+    const current = termsAt(terms, until);
+    const rateByStudents = { scope, startMonth: tierStart, applies: current?.salaryType === SalaryType.HOURLY && (scope === 'arab' || scope === 'both') && until >= tierStart };
+
     return {
       month: until,
+      rateByStudents,
       keyConfigured: this.keyring !== null,
       terms: terms.map((t) => ({ ...termsDto(t), createdBy: person(t.createdBy), createdAt: t.createdAt })),
       currentTerms: termsAt(terms, until) ? termsDto(termsAt(terms, until) as Terms) : null,
@@ -538,7 +550,7 @@ export class TeacherPayrollService {
         LEFT JOIN chat.trial_prospect tp ON tp.id = l.prospect_id
        WHERE l.teacher_id = ${teacherId}::uuid
          AND chat.lesson_counts(l)
-         AND l.group_id IS NULL AND tp.lesson_group_id IS NULL -- PD-93: group hours are counted apart (groupHours)
+         AND l.group_id IS NULL AND tp.lesson_group_id IS NULL -- PD-94: group hours are counted apart (groupHours)
          AND l.starts_at >= (${monthDate(from)}::date - interval '1 day')
          AND l.starts_at < (${monthDate(until)}::date + interval '1 month 1 day')
        GROUP BY 1`;
@@ -546,7 +558,7 @@ export class TeacherPayrollService {
   }
 
   /**
-   * PD-93: the teacher's group lessons per month, the same rule as the payslip's group_hours line: a counted group lesson with a live report
+   * PD-94: the teacher's group lessons per month, the same rule as the payslip's group_hours line: a counted group lesson with a live report
    * (or a held group trial a student subscribed after), each paid ONCE at its group's rate in force that day. Amounts are per currency of the rate.
    */
   private async groupHours(teacherId: string, from: string, until: string): Promise<Map<string, GroupMonth>> {
@@ -618,7 +630,7 @@ export function liveAdjustments(rows: Adjustment[]): Adjustment[] {
   return rows.filter((r) => !replaced.has(r.id));
 }
 
-/** PD-93: a month's group hours in the file summary. */
+/** PD-94: a month's group hours in the file summary. */
 export interface GroupMonth { lessons: number; minutes: number; unrated: number; byCurrency: Record<string, number> }
 
 function groupSummary(group: GroupMonth | undefined, hourlyCurrency: string | null) {
@@ -644,7 +656,7 @@ export function summarize(month: string, terms: Terms | null, live: Adjustment[]
     terms.salaryType === SalaryType.SHIFT
       ? cents(terms.monthlyAmount as Prisma.Decimal)
       : Math.round((cents(terms.hourlyRate as Prisma.Decimal) * paidMinutes) / 60);
-  // PD-93: an hourly teacher's group hours are added to the net when the group rate is in the teacher's currency (the payslip converts others;
+  // PD-94: an hourly teacher's group hours are added to the net when the group rate is in the teacher's currency (the payslip converts others;
   // the file shows them apart in `groupOtherCurrencies`). A fixed salary adds nothing for group lessons.
   const g = groupSummary(group, terms.salaryType === SalaryType.HOURLY ? terms.currency : null);
   return {

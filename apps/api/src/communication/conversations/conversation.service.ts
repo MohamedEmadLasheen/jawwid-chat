@@ -57,7 +57,7 @@ export interface MemberSpec {
   isSilent?: boolean;
 }
 
-/** PD-93: what a parent of a lesson group's chat sees for another family. */
+/** PD-94: what a parent of a lesson group's chat sees for another family. */
 export const OTHER_FAMILY_LABEL = 'أسرة أخرى';
 
 @Injectable()
@@ -487,7 +487,7 @@ export class ConversationService {
    * you message them", and guessing in the permissive direction is how an
    * advisory becomes a lie. See ConversationMemberDto.canOpenDirect.
    */
-  /** PD-93: Operations or Sales staff (they create and run lesson groups) or the super admin. */
+  /** PD-94: Operations or Sales staff (they create and run lesson groups) or the super admin. */
   async managesLessonGroups(actor: Actor): Promise<boolean> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return false;
     if (actor.staffRole === 'super_admin') return true;
@@ -502,7 +502,7 @@ export class ConversationService {
   }
 
   /**
-   * PD-93 privacy: in a lesson group's chat a parent never learns another family: the other parents are one neutral label,
+   * PD-94 privacy: in a lesson group's chat a parent never learns another family: the other parents are one neutral label,
    * with no photo and nothing to open a conversation with. The teacher, the supervisor and the viewer's own row stay as they
    * are. Applied wherever members are resolved for a viewer.
    */
@@ -515,7 +515,7 @@ export class ConversationService {
     );
   }
 
-  /** PD-93: a parent's "typing" is never shown to the other parents of a lesson group. */
+  /** PD-94: a parent's "typing" is never shown to the other parents of a lesson group. */
   async typingHidden(actor: Actor, conversationId: string): Promise<boolean> {
     if (actor.kind !== ActorKind.CONTACT) return false;
     const c = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { type: true } });

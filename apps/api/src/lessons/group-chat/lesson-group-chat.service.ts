@@ -30,7 +30,7 @@ export interface GroupChatSyncResult {
 }
 
 /**
- * PD-93: the ONE chat of a lesson group (conversation type `class_group`).
+ * PD-94: the ONE chat of a lesson group (conversation type `class_group`).
  *
  * Members = the group's teacher, the parents (messaging contacts) of the families of its LIVE students, and its ONE
  * responsible supervisor (`lesson_group.supervisor_id`) as admin. Management reaches it through

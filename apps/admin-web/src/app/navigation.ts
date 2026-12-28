@@ -297,7 +297,7 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   // PD-11 T4 / PD-16: trial lessons and new students: Sales' workspace.
   // PD-59: the Sales pipeline leads Sales' workspace: a lead comes before its trial.
   { area: 'sales-pipeline', destination: 'sales' },
-  // PD-93: groups and courses, beside the schedule.
+  // PD-94: groups and courses, beside the schedule.
   { area: 'lesson-groups', destination: 'scheduling' },
   { area: 'trials', destination: 'sales', label: ADMIN_TRIALS_LABEL },
   { area: 'new-students', destination: 'sales' },

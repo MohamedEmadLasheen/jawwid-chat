@@ -1,5 +1,5 @@
 /**
- * PD-93 group lessons, the lesson side: ONE block on the schedule, ONE report with attendance, privacy between families,
+ * PD-94 group lessons, the lesson side: ONE block on the schedule, ONE report with attendance, privacy between families,
  * postponing on a teacher's absence, a substitute teacher. Synthetic fixtures only.
  */
 import { randomUUID } from 'node:crypto';

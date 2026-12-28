@@ -1,5 +1,5 @@
 /**
- * PD-93 group lessons: teacher pay and the group teacher-rate endpoint, on the real schema. Synthetic people, a fixed past month.
+ * PD-94 group lessons: teacher pay and the group teacher-rate endpoint, on the real schema. Synthetic people, a fixed past month.
  *
  *   A. an hourly teacher's group hours: ONE payment per group lesson (6 students), at the group's rate in force that day, only with a report
  *   B. no name-request / KPI +10 on group hours, none counted in the private hours line

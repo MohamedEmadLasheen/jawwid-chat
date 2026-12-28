@@ -359,7 +359,7 @@ export class CalendarService {
                   sp.id::text AS pause_id, (sp.status = 'active') AS pause_active,
                   to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
                   (rt.yes IS TRUE) AS returning,
-                  -- PD-93: a group lesson's students are counted once, and a student with another live lesson at the same time is flagged.
+                  -- PD-94: a group lesson's students are counted once, and a student with another live lesson at the same time is flagged.
                   m.group_id::text AS group_id, m.group_name, m.group_supervisor_id::text AS group_supervisor_id,
                   CASE WHEN m.group_id IS NOT NULL THEN (SELECT count(*) FROM chat.lesson_group_members_at(m.group_id, m.starts_at))::int END AS student_count,
                   CASE WHEN m.group_id IS NOT NULL THEN (m.outcome IS NULL AND EXISTS (SELECT 1 FROM chat.lesson_group_clashes(m.group_id, m.starts_at, m.ends_at))) END AS student_clash
@@ -403,7 +403,7 @@ export class CalendarService {
       lessons: lessons.map((l) => {
         const named =
           scope.kind !== 'supervisor' || scope.namedTeachers.has(l.teacher_id) || (l.learner_id !== null && scope.ownLearners.has(l.learner_id))
-          // PD-93: the group's one supervisor sees the group as theirs.
+          // PD-94: the group's one supervisor sees the group as theirs.
           || (l.group_id !== null && l.group_supervisor_id === scope.staffId);
         const shift = categoryOf.get(l.teacher_id) === 'full_shift' || categoryOf.get(l.teacher_id) === 'part_shift';
         if (l.group_id !== null) return this.groupBlock(l, named, mayEdit, shift);
@@ -731,7 +731,7 @@ export class CalendarService {
         id: l.id,
         startsAt: new Date(l.starts_at).toISOString(),
         endsAt: new Date(l.ends_at).toISOString(),
-        // PD-93: kind stays 'regular' here (builds that predate groups read it); `group` tells a group lesson, and `learner`
+        // PD-94: kind stays 'regular' here (builds that predate groups read it); `group` tells a group lesson, and `learner`
         // carries the compatibility title ("فقه، 6 طلاب") so an old build still draws a name.
         kind: l.kind,
         status: l.st,
@@ -823,7 +823,7 @@ export class CalendarService {
       m AS (
         SELECT l.id, l.teacher_id, l.learner_id, l.prospect_id, l.kind, l.outcome, l.outcome_by_kind,
                l.starts_at, l.ends_at, l.moved_from, chat.calendar_status(l.kind, l.outcome) AS st, ls.supervisor_id,
-               -- PD-93: a group lesson is ONE row with no single learner; its supervisor is the group's one (never a colour).
+               -- PD-94: a group lesson is ONE row with no single learner; its supervisor is the group's one (never a colour).
                l.group_id, lg.name AS group_name, lg.supervisor_id AS group_supervisor_id,
                (chat.calendar_status(l.kind, l.outcome) = ANY (${statuses}::text[])
                 AND (${f.supervisorIds}::uuid[] IS NULL AND NOT ${f.withoutSupervisor}::boolean
@@ -876,7 +876,7 @@ export class CalendarService {
   }
 
   /**
-   * PD-93: a group lesson as ONE block. No supervisor colour (`colorKey` null, `group: true`) so it can never be mistaken for a
+   * PD-94: a group lesson as ONE block. No supervisor colour (`colorKey` null, `group: true`) so it can never be mistaken for a
    * supervisor's child, free (red) or a clash (orange). `studentClash` is the server's flag: a student of the group has another
    * live lesson at the same time. Another supervisor's view keeps the shape and the count, never the group's name or students.
    */

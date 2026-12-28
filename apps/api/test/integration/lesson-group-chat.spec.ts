@@ -1,5 +1,5 @@
 /**
- * PD-93: the chat of a lesson group (conversation type class_group), on the real SQL.
+ * PD-94: the chat of a lesson group (conversation type class_group), on the real SQL.
  *
  *   1. create + sync     teacher, parents of live students, the group's ONE supervisor; idempotent
  *   2. membership        join, leave, two siblings, a closed group

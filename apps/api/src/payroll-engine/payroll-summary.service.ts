@@ -144,8 +144,9 @@ export class PayrollSummaryService {
         net = usd === null || c.egpPerUsd === null ? null : Math.round(usd * c.egpPerUsd);
       }
       for (const l of v.lines.filter((x) => x.key === 'advance')) advDeducted += advanceLineEgp(l, v.currency, toEgp) ?? 0;
-      const hours = v.lines.find((l) => l.key === 'hours');
-      slips.push({ status: v.status, netEgpMinor: net, lines: v.lines, paidMinutes: Number(hours?.detail.minutes ?? 0) });
+      // PD-93: a tier teacher's paid hours are in two lines (own rate, tier rate).
+      const paidMinutes = v.lines.filter((l) => l.key === 'hours' || l.key === 'tier_hours').reduce((t, l) => t + Number(l.detail.minutes ?? 0), 0);
+      slips.push({ status: v.status, netEgpMinor: net, lines: v.lines, paidMinutes });
     }
     const kind = DEPT_KIND[dept];
     const staff = dept !== 'teaching';
@@ -155,7 +156,7 @@ export class PayrollSummaryService {
     const summary = summarizeSlips(slips, defs, staff);
     let taught = 0;
     if (dept === 'teaching') {
-      const hourly = views.filter((v) => v.lines.some((l) => l.key === 'hours')).map((v) => v.payee.id);
+      const hourly = views.filter((v) => v.lines.some((l) => l.key === 'hours' || l.key === 'tier_hours')).map((v) => v.payee.id);
       if (hourly.length > 0) {
         // The same lessons the pay counts (chat.lesson_counts, or a held trial whose student subscribed), with or without a report.
         const [r] = await this.prisma.$queryRaw<{ minutes: number }[]>`
@@ -163,7 +164,7 @@ export class PayrollSummaryService {
             from chat.lesson l left join chat.trial_prospect tp on tp.id = l.prospect_id
            where l.teacher_id = any(${hourly}::uuid[]) and chat.academy_month(l.starts_at) = ${first}::date
              and tp.lesson_group_id is null
-             and l.group_id is null -- PD-93: group hours are their own line (group_hours), never in the private hours
+             and l.group_id is null -- PD-94: group hours are their own line (group_hours), never in the private hours
              and (chat.lesson_counts(l)
                   or (l.kind = 'trial' and l.outcome = 'held' and exists (select 1 from chat.trial_outcome t where t.lesson_id = l.id and t.result = 'subscribed')))`;
         taught = r?.minutes ?? 0;

@@ -1,7 +1,7 @@
 import type { Pair } from '@/features/schedule/copy'
 import type { GroupKind, PriceKind, TrialMode } from './api'
 
-/** PD-93: the words of the groups and courses pages. Arabic first, English beside it. The academy is always written جَوِّد. */
+/** PD-94: the words of the groups and courses pages. Arabic first, English beside it. The academy is always written جَوِّد. */
 export const G = {
   title: { en: 'Groups & courses', ar: 'الجروبات والكورسات' },
   subtitle: {

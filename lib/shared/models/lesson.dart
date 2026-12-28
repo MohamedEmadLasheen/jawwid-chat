@@ -49,7 +49,7 @@ class LessonTicket {
     this.isGroup = false,
   });
 
-  /// PD-93: the lesson is a group lesson -- its report is the group's one report and attendance list.
+  /// PD-94: the lesson is a group lesson -- its report is the group's one report and attendance list.
   final bool isGroup;
 
   final LessonTicketKind kind;
@@ -277,7 +277,7 @@ class ScheduledLesson {
     this.studentCount,
   });
 
-  /// PD-93: a group lesson -- ONE lesson for the whole group. A family reads only the group's name and the number of students.
+  /// PD-94: a group lesson -- ONE lesson for the whole group. A family reads only the group's name and the number of students.
   final String? groupName;
   final int? studentCount;
   bool get isGroup => groupName != null || kind == 'group';

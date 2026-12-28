@@ -1191,7 +1191,7 @@ export class MessageService {
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id, leftAt: null },
     });
-    // PD-93: in a lesson group's chat a parent author is told who among the teacher and staff read it, never which other
+    // PD-94: in a lesson group's chat a parent author is told who among the teacher and staff read it, never which other
     // families did (their ticks still move the status).
     const hideFamilies = conv.type === ConversationType.CLASS_GROUP && actor.kind === ActorKind.CONTACT;
     const countableAll = members.filter((m) => isCountableReader(m) && m.actorId !== message.authorId);

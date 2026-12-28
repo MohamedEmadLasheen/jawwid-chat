@@ -151,7 +151,7 @@ describe('Admin Portal registry and navigation', () => {
     // PD-59: plus the Sales pipeline, first page of Sales. PD-60: plus Students under People.
     // Plus Team (the staff directory) under People. PD-74: Occasions had an entry under People; it is gone (owner 2026-12-17).
     // Instalments is a tab of Payments: one menu item for the three parent-money pages.
-    // PD-93: plus Groups and courses (الجروبات والكورسات) under Schedule & lessons.
+    // PD-94: plus Groups and courses (الجروبات والكورسات) under Schedule & lessons.
     expect(within(nav).getAllByRole('link')).toHaveLength(27)
     // Reports (the moderation queue) is a tab of Attendance & complaints, and Statistics a tab of Teachers: no entry of their own.
     const inDevelopment = ADMIN_SECTIONS.filter((s) => s.status === 'in_development').length

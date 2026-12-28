@@ -59,7 +59,7 @@ String weeklyLabel(BuildContext context, DateTime nextStartsAt) {
 
 /// Open whichever sheet a ticket needs. Resolves true when something was sent.
 Future<bool> openLessonTicket(BuildContext context, LessonTicket ticket) {
-  // PD-93: a group lesson has ONE ticket -- attendance and ONE report for the whole group, never one per student.
+  // PD-94: a group lesson has ONE ticket -- attendance and ONE report for the whole group, never one per student.
   if (ticket.isGroup && ticket.kind == LessonTicketKind.report) return showGroupReportSheet(context, ticket);
   return switch (ticket.kind) {
     // PD-15: one entry -- Student attended (the quick report) or did not attend.

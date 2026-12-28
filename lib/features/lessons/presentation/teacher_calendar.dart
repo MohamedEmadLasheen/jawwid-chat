@@ -563,7 +563,7 @@ class _LessonBlock extends StatelessWidget {
   }
 }
 
-/// PD-93: a group lesson -- ONE block, a double violet-and-gold border (a different SHAPE from the single line of a private
+/// PD-94: a group lesson -- ONE block, a double violet-and-gold border (a different SHAPE from the single line of a private
 /// lesson) on a violet fill, with a people icon and «name، N طلاب». Same size and slot as any lesson: the true grid stays.
 extension on _LessonBlock {
   Widget _groupBlock(BuildContext context, ThemeData theme) {

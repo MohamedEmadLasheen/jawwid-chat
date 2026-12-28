@@ -235,7 +235,7 @@ export function AppRoutes() {
         <Route path="/teachers/leave" element={<Navigate to="/teacher-attendance?section=leave" replace />} />
         {/* PD-11 T4: Sales' trials and Operations' new students (features/trials/area.tsx). */}
         <Route path="/trials" element={<Area area="trials"><TrialsPage /></Area>} />
-        {/* PD-93: groups and courses; the server decides each request (/lesson-groups*). */}
+        {/* PD-94: groups and courses; the server decides each request (/lesson-groups*). */}
         <Route path={LESSON_GROUPS_PATH} element={<Area area="lesson-groups"><LessonGroupsPage /></Area>} />
         <Route path={`${LESSON_GROUPS_PATH}/:id`} element={<Area area="lesson-groups"><GroupPage /></Area>} />
         <Route path={SALES_PIPELINE_PATH} element={<Area area="sales-pipeline"><SalesPipelinePage /></Area>} />

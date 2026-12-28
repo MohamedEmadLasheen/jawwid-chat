@@ -11,7 +11,7 @@ export interface GroupLessonRef {
 }
 
 /**
- * PD-93: where the cards of a group lesson go -- the group's own chat (conversation type class_group). The chat itself is
+ * PD-94: where the cards of a group lesson go -- the group's own chat (conversation type class_group). The chat itself is
  * another part of the feature; this is the seam. Until it is wired, NoGroupLessonChat posts nothing (the record stands and
  * every screen reads it from the lesson). TODO(lead): bind GROUP_LESSON_CHAT to the class_group chat service.
  */

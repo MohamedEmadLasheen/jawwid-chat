@@ -5,7 +5,7 @@ import { Requires } from '../platform/permissions/route-access';
 import { LessonGroupsService } from './lesson-groups.service';
 
 /**
- * PD-93: lesson groups (جروب / كورس). Behind the global bearer guard. The route keys only open the door (Operations, Sales and
+ * PD-94: lesson groups (جروب / كورس). Behind the global bearer guard. The route keys only open the door (Operations, Sales and
  * the super admin hold billing.record; a supervisor reads with schedule.view); LessonGroupsService decides who may do what.
  * Nothing here reaches the teacher's group pay: that is the teacher-file finance gate's.
  */

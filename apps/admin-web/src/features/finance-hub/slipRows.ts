@@ -1,6 +1,7 @@
 import type { SlipLine, SlipView } from '@/features/payroll-engine/api'
 import { A } from '@/features/payroll-engine/copy'
 import { I, S, type Pair } from './copy'
+import { T } from './studentTierCopy'
 
 type Tx = (pair: Pair, params?: Record<string, string | number>) => string
 /** minor units → "1,234.50 EGP" text. */
@@ -53,10 +54,15 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
         }),
       )
     case 'group_hours': {
-      // PD-93: its own line with its own rate; several groups at different rates show no single rate.
+      // PD-94: its own line with its own rate; several groups at different rates show no single rate.
       const trials = n(d.trialLessons) > 0 ? tx(S.hoursTrials, { n: n(d.trialLessons) }) : ''
       const common = { hours: hoursText(n(d.minutes)), lessons: n(d.lessons), trials }
       return out(tx(S.groupHours), d.hourlyMinor === null || d.hourlyMinor === undefined ? tx(S.groupHoursMixed, common) : tx(S.groupHoursCalc, { ...common, rate: money(n(d.hourlyMinor), currency) }))
+    }
+    case 'tier_hours': {
+      // "28 طالب، الساعة بـ 90 جنيه": the reason of the rate, then the hours it was paid on.
+      const reason = tx(T.reason, { students: n(d.students), price: money(n(d.hourlyMinor), currency) })
+      return out(tx(T.hoursLabel), tx(T.reasonHours, { reason, hours: hoursText(n(d.minutes)), lessons: n(d.lessons) }))
     }
     case 'kpi':
       return out(

@@ -90,7 +90,7 @@ export interface MoveEnd {
 }
 
 /**
- * PD-93: lesson groups (monthly groups and courses): create, members, weekly times, prices, payments, moves.
+ * PD-94: lesson groups (monthly groups and courses): create, members, weekly times, prices, payments, moves.
  *
  * WHO: the super admin, and any member of the Operations or Sales department, manage groups. The responsible supervisor may read
  * their own group. Teachers and parents never reach these routes. NOTHING here reads or writes chat.lesson_group_pay (the teacher's

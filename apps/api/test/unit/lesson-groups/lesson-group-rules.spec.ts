@@ -17,7 +17,7 @@ const SLOTS = [
   { weekday: 3, startMinute: 600, durationMinutes: 60 },
 ];
 
-describe('PD-93 price kinds', () => {
+describe('PD-94 price kinds', () => {
   it('a normal member pays the group price and may not carry another', () => {
     expect(resolveMemberPrice(50000, undefined, undefined)).toEqual({ priceKind: 'normal', priceMinor: 50000 });
     expect(() => resolveMemberPrice(50000, 'normal', 100)).toThrow();
@@ -36,7 +36,7 @@ describe('PD-93 price kinds', () => {
   });
 });
 
-describe('PD-93 late joining', () => {
+describe('PD-94 late joining', () => {
   it('counts weekly occurrences in a range', () => {
     expect(countOccurrences(SLOTS, '2027-03-01', '2027-04-01')).toBe(10);
     expect(countOccurrences(SLOTS, '2027-03-16', '2027-04-01')).toBe(5);
@@ -70,7 +70,7 @@ describe('PD-93 late joining', () => {
   });
 });
 
-describe('PD-93 moving by value', () => {
+describe('PD-94 moving by value', () => {
   it('carries remaining x price per lesson and shows the whole calculation', () => {
     const per = valuePerLesson([{ lessons: 10, priceMinor: 100000 }]); // 10000 per lesson
     const m = moveByValue({ remainingLessons: 4, boughtPerLessonMinor: per, targetPerLessonMinor: 8000 });
@@ -96,7 +96,7 @@ describe('PD-93 moving by value', () => {
   });
 });
 
-describe('PD-93 times and small groups', () => {
+describe('PD-94 times and small groups', () => {
   it('weekly overlap and parsing', () => {
     expect(weeklyOverlap(SLOTS[0]!, { weekday: 1, startMinute: 630, durationMinutes: 30 })).toBe(true);
     expect(weeklyOverlap(SLOTS[0]!, { weekday: 1, startMinute: 660, durationMinutes: 30 })).toBe(false);

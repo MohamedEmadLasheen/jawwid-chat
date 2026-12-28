@@ -1094,7 +1094,7 @@ class NoLessonReasonRepository implements LessonReasonRepository {
   Future<List<LessonReason>> reasons(LessonReasonSide side) async => const [];
 }
 
-/// PD-93: group lessons -- ONE report and one attendance list per lesson. Kept apart from [LessonRepository] so a private-lesson
+/// PD-94: group lessons -- ONE report and one attendance list per lesson. Kept apart from [LessonRepository] so a private-lesson
 /// fake never has to know about groups.
 abstract interface class GroupLessonRepository {
   /// `GET /lessons/:id/group` -- the students and attendance (a family: its own line only).

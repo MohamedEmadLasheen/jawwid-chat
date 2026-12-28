@@ -9,7 +9,7 @@ import type { GroupDetail, GroupMember } from './api'
 import { GroupBody } from './GroupPage'
 import { hasSingleStudentAlert, priceMark } from './model'
 
-/** PD-93: the group page's rules, through the real components with `fetch` answered at the network boundary. Synthetic people only. */
+/** PD-94: the group page's rules, through the real components with `fetch` answered at the network boundary. Synthetic people only. */
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 

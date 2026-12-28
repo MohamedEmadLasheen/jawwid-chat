@@ -77,7 +77,7 @@ export type CalendarLesson =
       /** A paused lesson's pause (not a payment hold); `note` only for who may read it. */
       pause?: { id: string | null; active: boolean; returnOn: string | null; note: string | null } | null
       /**
-       * PD-93: a group lesson is ONE lesson (`kind: 'group'`) with no `learner`: the group's name and the student
+       * PD-94: a group lesson is ONE lesson (`kind: 'group'`) with no `learner`: the group's name and the student
        * COUNT only (never names or prices here; the students come from GET /lessons/:id/group).
        */
       group?: { id: string; name: string; studentCount: number } | boolean | null
@@ -86,7 +86,7 @@ export type CalendarLesson =
       groupName?: string | null
       studentCount?: number | null
       title?: string | null
-      /** PD-93: a student of the group is busy at the same time elsewhere (the teacher alone cannot clash: it is one lesson). */
+      /** PD-94: a student of the group is busy at the same time elsewhere (the teacher alone cannot clash: it is one lesson). */
       studentClash?: boolean
     })
   | (LessonBase & { anonymous: true })

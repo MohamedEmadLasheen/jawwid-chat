@@ -10,7 +10,7 @@ import { findIssues } from './issues'
 import { PALETTE_KEYS } from './palette'
 import { groupOf, isGroupLesson, lessonClasses, lessonName } from './Timeline'
 
-/** PD-93: a group lesson is ONE block with its own shape and colour. Synthetic people only. */
+/** PD-94: a group lesson is ONE block with its own shape and colour. Synthetic people only. */
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const totals: Totals = { shiftMinutes: 420, workMinutes: 0, leaveMinutes: 0, bookedMinutes: 60, pausedMinutes: 0, inShiftBookedMinutes: 60, inShiftPausedMinutes: 0, inShiftLeaveMinutes: 0, emptyMinutes: 360, freeMinutes: 0, outsideMinutes: 0 }

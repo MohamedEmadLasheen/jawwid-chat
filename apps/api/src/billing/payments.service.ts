@@ -95,7 +95,7 @@ export class PaymentsService {
    * With instalmentId: the instalment's live link (made for what it still owes
    * if it has none) -- the other fields are the instalment's own.
    */
-  /** PD-93 `group`: a group payment names the member it pays for; the database credits that member's group ledger when it is paid. */
+  /** PD-94 `group`: a group payment names the member it pays for; the database credits that member's group ledger when it is paid. */
   async createRequest(actorId: string, familyId: string, body: Record<string, unknown>, group?: { memberId: string; lessons: number }) {
     const { actor, access } = await this.billing.requireRecorder(actorId);
     const family = await this.billing.requireFamily(actor, access, familyId);

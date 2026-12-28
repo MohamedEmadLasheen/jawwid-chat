@@ -1,4 +1,4 @@
--- PD-93 group lessons, the lesson side: the schedule (chat.calendar_lessons) and the report digest know a group lesson.
+-- PD-94 group lessons, the lesson side: the schedule (chat.calendar_lessons) and the report digest know a group lesson.
 --
 -- * chat.lesson_group_members_at(group, instant): the students a group lesson has (joined on or before its day, not left
 --   before it). One definition for the schedule, the report and the clash flag. `left_on` is the last day the student is in.
@@ -45,7 +45,7 @@ as $$
               else true end
      -- A closed account has nothing on the schedule. A trial (no learner yet) has no account to close.
      and case when l.group_id is not null
-              -- A GROUP lesson (PD-93) is ONE lesson of many students: it stays on the schedule while ANY of its students is
+              -- A GROUP lesson (PD-94) is ONE lesson of many students: it stays on the schedule while ANY of its students is
               -- active (each student is checked as a private lesson's learner is), and while it has no student yet or any more
               -- (the teacher's time is taken all the same).
               then not exists (select 1 from chat.lesson_group_members_at(l.group_id, l.starts_at))

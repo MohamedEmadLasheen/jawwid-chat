@@ -1,4 +1,4 @@
-# Group lessons (PD-93): design and contract
+# Group lessons (PD-94): design and contract
 
 Owner request 2026-12-28. This file is the contract every part of the work follows. Code name: **lesson group** (`LessonGroup`,
 `lesson_group`, `/lesson-groups`). The word "group" alone already means a chat group in this repository. Arabic UI: **جروب**

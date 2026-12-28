@@ -1,7 +1,7 @@
 import { api } from '@/core/api/client'
 
 /**
- * PD-93: groups (جروب) and courses (كورس), mirrored from the contract in docs/product/group-lessons.md
+ * PD-94: groups (جروب) and courses (كورس), mirrored from the contract in docs/product/group-lessons.md
  * (apps/api/src/lesson-groups). Money is in minor units. The server decides who may do what on every call:
  * Operations, Sales and the super admin manage a group; only the Teachers department manager and the super admin
  * read or set the teacher's hourly rate (`/teacher-rate`, a 403 for everyone else).

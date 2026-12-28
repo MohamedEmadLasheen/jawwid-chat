@@ -237,7 +237,7 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   trials: (a) => a.lessonManager === true || a.sales === true || a.operations === true,
   // PD-59: the Sales pipeline is Sales' and the super admin's -- exactly what GET /lessons/access calls `sales`.
   'sales-pipeline': (a) => a.sales === true,
-  // PD-93: groups and courses are Sales' and Operations' to manage (and the super admin's, who the server calls both).
+  // PD-94: groups and courses are Sales' and Operations' to manage (and the super admin's, who the server calls both).
   'lesson-groups': (a) => a.sales === true || a.operations === true,
   // New students: the tab's own rule (Sales sets them up, Operations takes them over).
   'new-students': (a) => a.sales === true || a.operations === true,

@@ -45,7 +45,7 @@ export function hourRange(days: CalendarDay[], lessons: CalendarLesson[]): { lo:
 
 type Tx = ReturnType<typeof useScheduleText>
 
-/** PD-93: a group (or course) lesson: ONE block for all its students, drawn in its own shape and colour. */
+/** PD-94: a group (or course) lesson: ONE block for all its students, drawn in its own shape and colour. */
 export function isGroupLesson(l: CalendarLesson): boolean {
   return l.kind === 'group' || (!l.anonymous && !!l.group)
 }

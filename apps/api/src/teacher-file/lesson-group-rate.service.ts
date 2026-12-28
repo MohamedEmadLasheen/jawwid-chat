@@ -7,7 +7,7 @@ import { isUuid } from '../communication/conversations/conversation.service';
 import { TeacherFileService } from './teacher-file.service';
 
 /**
- * PD-93: the teacher's hourly rate for ONE lesson group (chat.lesson_group_pay, append-only: a change is a new row).
+ * PD-94: the teacher's hourly rate for ONE lesson group (chat.lesson_group_pay, append-only: a change is a new row).
  * Only the teacher-file finance gate may read or write it (Teachers department manager and super admin, key teacher_files.finance).
  * Operations and Sales get 403 and never receive the rate in any response; the lesson-groups module does not read this table.
  */

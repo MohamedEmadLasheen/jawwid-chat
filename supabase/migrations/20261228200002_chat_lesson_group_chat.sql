@@ -1,4 +1,4 @@
--- PD-93 Group lessons, part: the group chat (conversation type 'class_group').
+-- PD-94 Group lessons, part: the group chat (conversation type 'class_group').
 --
 -- One chat per lesson group: its teacher, the parents of the families of its LIVE students, its ONE responsible supervisor
 -- (chat.lesson_group.supervisor_id, as admin) and, as in every chat, management through chat.staff_conversation_standing.
@@ -20,7 +20,7 @@
 -- ---------------------------------------------------------------------------
 alter table chat.conversation add column lesson_group_id uuid references chat.lesson_group (id);
 comment on column chat.conversation.lesson_group_id is
-  'PD-93: the lesson group a class_group chat belongs to. Set for that type only, never changed.';
+  'PD-94: the lesson group a class_group chat belongs to. Set for that type only, never changed.';
 
 -- A chat that belongs to a lesson group is a class_group with no family, learner, department or teacher of its own.
 -- A class_group without a lesson group stays allowed (the type predates groups; nothing else changes for it).
@@ -134,7 +134,7 @@ begin
     return;   -- staff-only or teacher<->admin: no family scope required (C-2)
   end if;
 
-  -- PD-93: a lesson group's chat spans the families of its students; it carries no family_id by design.
+  -- PD-94: a lesson group's chat spans the families of its students; it carries no family_id by design.
   if v_type = 'class_group' and v_lesson_group is not null then
     return;
   end if;
@@ -301,7 +301,7 @@ begin
     return 'member';
   end if;
 
-  -- PD-93: a lesson group's chat is run by the group's ONE responsible supervisor (chat.lesson_group.supervisor_id), whoever
+  -- PD-94: a lesson group's chat is run by the group's ONE responsible supervisor (chat.lesson_group.supervisor_id), whoever
   -- supervises the individual students. Standing follows the STORED supervisor, never a member row.
   if c.type = 'class_group' and c.lesson_group_id is not null then
     select x.basis into v from (
@@ -398,7 +398,7 @@ begin
            select st.conversation_id from chat.conversation_seat st
             where st.staff_id = p_staff and st.left_at is null
            union
-           -- PD-93: the lesson groups whose responsible supervisor she is (or stands in for).
+           -- PD-94: the lesson groups whose responsible supervisor she is (or stands in for).
            select c.id from chat.conversation c
              join chat.lesson_group g on g.id = c.lesson_group_id
             where c.type = 'class_group' and g.supervisor_id in (select id from principals)

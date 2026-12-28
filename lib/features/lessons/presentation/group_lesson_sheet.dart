@@ -8,7 +8,7 @@ import '../../../shared/models/group_lesson.dart';
 import '../../../shared/models/lesson.dart';
 import 'lesson_ticket_sheet.dart';
 
-/// PD-93: the colours of a group lesson (see [GroupLessonPalette] in the design tokens).
+/// PD-94: the colours of a group lesson (see [GroupLessonPalette] in the design tokens).
 typedef GroupLessonColors = GroupLessonPalette;
 
 final groupLessonProvider = FutureProvider.autoDispose.family<GroupLessonView, String>((ref, lessonId) {

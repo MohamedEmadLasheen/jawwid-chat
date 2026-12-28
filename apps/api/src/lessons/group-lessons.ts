@@ -68,7 +68,7 @@ export interface GroupDeps {
 }
 
 /**
- * PD-93: everything the lesson side does for a GROUP lesson -- one `chat.lesson` row (group_id set, no learner) for many
+ * PD-94: everything the lesson side does for a GROUP lesson -- one `chat.lesson` row (group_id set, no learner) for many
  * students. A private lesson never reaches this class: LessonService hands over only a row with a group_id.
  */
 export class GroupLessons {

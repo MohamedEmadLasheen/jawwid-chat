@@ -24,7 +24,7 @@ export type CalendarStatus = (typeof STATUSES)[number];
 /** Shown when no status is asked for: a moved-away lesson holds no time. */
 export const DEFAULT_STATUSES: readonly CalendarStatus[] = ['active', 'trial', 'paused'];
 
-// PD-93: 'group' is a group lesson (one block for many students); 'regular' stays the private lessons.
+// PD-94: 'group' is a group lesson (one block for many students); 'regular' stays the private lessons.
 export const KINDS = ['regular', 'makeup', 'trial', 'group'] as const;
 export const UTILIZATION_BANDS = ['lt50', '50to80', 'gte80'] as const;
 export type UtilizationBand = (typeof UTILIZATION_BANDS)[number];

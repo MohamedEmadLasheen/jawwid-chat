@@ -153,7 +153,7 @@ class _LessonRow extends StatelessWidget {
     final theme = Theme.of(context);
     final moved = lesson.outcome == 'rescheduled';
     final from = lesson.movedFromStartsAt;
-    // PD-93: a group lesson -- the same violet-and-gold look as the teacher's block, the group's name and the number of students
+    // PD-94: a group lesson -- the same violet-and-gold look as the teacher's block, the group's name and the number of students
     // only; opening it shows this child's own attendance and note, never another student, a price, a grant or an offer.
     final group = lesson.isGroup && lesson.groupName != null;
     return ListTile(

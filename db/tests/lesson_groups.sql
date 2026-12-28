@@ -1,4 +1,4 @@
--- PD-93: group lessons at the database. Everything runs in one transaction that is rolled back.
+-- PD-94: group lessons at the database. Everything runs in one transaction that is rolled back.
 \set ON_ERROR_STOP on
 begin;
 set constraints all deferred;
@@ -125,7 +125,7 @@ end $$;
 
 select name, case when ok then 'pass' else 'FAIL' end as result, coalesce(note, '') from _t order by ok, name;
 do $$ begin
-  if exists (select 1 from _t where not ok) then raise exception 'PD-93 group lesson tests FAILED'; end if;
-  raise notice 'ALL PD-93 GROUP LESSON DB TESTS PASSED';
+  if exists (select 1 from _t where not ok) then raise exception 'PD-94 group lesson tests FAILED'; end if;
+  raise notice 'ALL PD-94 GROUP LESSON DB TESTS PASSED';
 end $$;
 rollback;

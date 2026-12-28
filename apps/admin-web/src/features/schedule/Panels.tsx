@@ -268,7 +268,7 @@ export function LessonDetails({
   zone?: string
   onClose: () => void
 }) {
-  // PD-93: a group lesson has its own details (the students, postpone, substitute) and none of a student's actions.
+  // PD-94: a group lesson has its own details (the students, postpone, substitute) and none of a student's actions.
   if (isGroupLesson(lesson)) return <GroupLessonPanel lesson={lesson} teacherName={teacherName} clash={clash} uncovered={uncovered} onClose={onClose} />
   return <PrivateLessonDetails lesson={lesson} supervisors={supervisors} teacherName={teacherName} clash={clash} uncovered={uncovered} deskAccess={deskAccess} zone={zone} onClose={onClose} />
 }

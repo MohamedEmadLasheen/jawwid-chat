@@ -1,5 +1,5 @@
 /**
- * PD-93 end to end across parts: a group is created, its chat follows it, the teacher's ONE report lands ONCE in that chat
+ * PD-94 end to end across parts: a group is created, its chat follows it, the teacher's ONE report lands ONCE in that chat
  * and carries no price, no absence and no private note; a leaving student's parent leaves the chat. Synthetic fixtures only.
  */
 import { randomUUID } from 'node:crypto';

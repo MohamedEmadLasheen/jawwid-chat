@@ -123,7 +123,7 @@ final lessonRepositoryProvider = Provider<LessonRepository>((ref) {
   return const NoLessonRepository();
 });
 
-/// PD-93: group lessons (one attendance list and one report per lesson).
+/// PD-94: group lessons (one attendance list and one report per lesson).
 final groupLessonRepositoryProvider = Provider<GroupLessonRepository>((ref) {
   return const NoGroupLessonRepository();
 });

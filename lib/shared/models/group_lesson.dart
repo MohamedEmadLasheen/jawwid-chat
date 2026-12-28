@@ -1,4 +1,4 @@
-/// PD-93: a group lesson (جروب / كورس) as the app reads it. ONE lesson, many students; the teacher writes ONE report.
+/// PD-94: a group lesson (جروب / كورس) as the app reads it. ONE lesson, many students; the teacher writes ONE report.
 ///
 /// NO AUTHORIZATION AND NO MONEY LIVE HERE. The server decides who reads what (`GET /lessons/:id/group`): staff and the teacher
 /// get every student; a family gets its own child's line only. This model has no field for a price, a grant or an offer, so

@@ -83,7 +83,7 @@ Future<bool> openLessonActions(BuildContext context, WidgetRef ref, {required St
     for (final t in offered)
       if (!(hasReport && t.kind == LessonTicketKind.absence)) t,
   ];
-  // PD-93: the calendar knows the lesson is a group's even when the ticket answer does not say so.
+  // PD-94: the calendar knows the lesson is a group's even when the ticket answer does not say so.
   if (isGroup) {
     for (var i = 0; i < tickets.length; i++) {
       final t = tickets[i];

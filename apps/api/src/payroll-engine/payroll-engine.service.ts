@@ -1,4 +1,6 @@
 import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
+import { StudentTierReader } from './student-tier.reader';
+import { isTierStudent, scopeUsesTier, tierRateFor, tiersApplyTo, type StudentCount, type TeacherScope, type TierSettings } from './student-tier-rules';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -48,7 +50,7 @@ export interface AwardEvent { subscriptionId: string; kind: AwardKind; staffId: 
 export interface TeacherMonthStats {
   lessonsWithReport: number;
   minutesWithReport: number;
-  /** PD-93: group lessons with a report (one per lesson) and their minutes, apart from the private ones above. */
+  /** PD-94: group lessons with a report (one per lesson) and their minutes, apart from the private ones above. */
   groupLessonsWithReport?: number;
   groupMinutesWithReport?: number;
   trialsSubscribed: number;
@@ -151,6 +153,7 @@ export class PayrollEngineService {
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly tabs: PayrollTabsService,
     private readonly pay: TeacherPayFeedReader,
+    private readonly tiers: StudentTierReader = new StudentTierReader(prisma),
   ) {}
 
   // ------------------------------------------------------------------ who
@@ -734,12 +737,14 @@ export class PayrollEngineService {
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);
-    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; group_id: string | null; group_rate: string | null; group_currency: string | null }[]>`
+    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; category: string | null; is_arab: boolean | null; group_id: string | null; group_rate: string | null; group_currency: string | null }[]>`
       select l.teacher_id::text, round(extract(epoch from (l.ends_at - l.starts_at)) / 60)::int as minutes, l.kind,
+             (select c.category from chat.learner_enrollment e join chat.course c on c.id = e.course_id where e.learner_id = l.learner_id) as category,
+             (select m.is_arab from chat.learner_arab_mark m where m.learner_id = l.learner_id) as is_arab,
              exists (select 1 from chat.payroll_name_request n where n.learner_id = l.learner_id and n.teacher_id = l.teacher_id) as name_requested,
              -- A trial has no written report by design (the Sales outcome closes it); a subscribed one is paid like any lesson.
              (l.kind = 'trial' or exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)) as has_report,
-             -- PD-93: a group lesson, or a trial for a whole group, is paid on its own line at the group's rate in force on the lesson's day.
+             -- PD-94: a group lesson, or a trial for a whole group, is paid on its own line at the group's rate in force on the lesson's day.
              coalesce(l.group_id, tp.lesson_group_id)::text as group_id, gp.hourly_rate::text as group_rate, gp.currency as group_currency
         from chat.lesson l
         left join chat.trial_prospect tp on tp.id = l.prospect_id
@@ -754,6 +759,12 @@ export class PayrollEngineService {
     // The group rates are in the group's own currency: read each one's conversion once.
     const groupConv = new Map<string, Conversion>();
     for (const c of new Set(lessonRows.flatMap((r) => (r.group_id && r.group_currency ? [r.group_currency] : [])))) groupConv.set(c, await this.conversionFor(w.orgId, c, first));
+
+    // PD-93: from the first tier month, an hourly teacher whose profile says Arabs or both is paid by their number of students.
+    const tierSettings: TierSettings | null = hourlyIds.length > 0 && tiersApplyTo(first, await this.tiers.settings()) ? await this.tiers.settings() : null;
+    const teacherScopes = tierSettings ? await this.tiers.scopes(hourlyIds) : new Map<string, TeacherScope | null>();
+    const tierScopes = new Map([...teacherScopes].filter(([, sc]) => scopeUsesTier(sc)));
+    const tierCounts: Map<string, StudentCount> = tierSettings && tierScopes.size > 0 ? await this.tiers.counts(tierScopes, first, tierSettings) : new Map();
 
     const conv = new Map<string, Conversion>();
     for (const p of payees) {
@@ -776,7 +787,7 @@ export class PayrollEngineService {
         else base = { type: 'fixed', monthlyMinor: egp, ...(file.currency === 'EGP' ? {} : { original: { minor: file.baseMinor, currency: file.currency } }) };
       }
       const all = lessonRows.filter((r) => r.teacher_id === p.id);
-      // PD-93: group lessons never reach `lessons` (no name-request, no +10 KPI, no tier): they go in `groupLessons` at the group's rate.
+      // PD-94: group lessons never reach `lessons` (no name-request, no +10 KPI, no tier): they go in `groupLessons` at the group's rate.
       const mine = all.filter((r) => r.group_id === null);
       const groupMine = all.filter((r) => r.group_id !== null);
       const groupLessons: GroupPaidLesson[] = [];
@@ -785,7 +796,13 @@ export class PayrollEngineService {
         if (rateMinor === undefined) { extraBlockers.push('no_rate'); continue; }
         groupLessons.push({ minutes: r.minutes, rateMinor, trial: r.kind === 'trial', groupId: r.group_id! });
       }
-      const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({ minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial' }));
+      const myScope = tierScopes.get(p.id) ?? null;
+      const myCount = tierCounts.get(p.id);
+      // PD-94: only private lessons can be tier hours (`mine` holds no group lesson and no group trial).
+      const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({
+        minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial',
+        tier: myCount !== undefined && r.kind !== 'trial' && isTierStudent(myScope, r.is_arab, r.category),
+      }));
       const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => p.kind === 'staff' ? [] : lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
         .map((l) => ({ id: l.id, amountMinor: toNum(l.amount_minor), reason: l.reason, source: 'manual' as const }));
       // PD-87: a staff member's items (count x amount) and the ad-hoc lines of this one person (their own currency; an old line is in the file's currency).
@@ -807,6 +824,7 @@ export class PayrollEngineService {
       for (const e of events) awards[e.kind] = (awards[e.kind] ?? 0) + 1;
       const slip = buildSlip({
         month, currency, timeKind: p.timeKind, base, lessons: paid, groupLessons, lessonsWithoutReport: all.filter((r) => !r.has_report).length,
+        ...(myCount && tierSettings ? { tier: { rateMinor: tierRateFor(myCount.count, tierSettings), students: myCount.count } } : {}),
         kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: p.kind === 'staff' ? staffConv! : conv.get(currency)!,
         items: itemInputs, ...(perUsd ? { perUsd } : {}), extraBlockers,
         bonuses: [...fromFile('bonus'), ...manualOf('bonus')],

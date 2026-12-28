@@ -180,7 +180,7 @@ function newGroup(subject: string, who: string, over: Record<string, unknown> = 
   });
 }
 
-describe('PD-93 lesson groups core API', () => {
+describe('PD-94 lesson groups core API', () => {
   it('permissions: Operations, Sales and the super admin manage; the Teachers manager, a teacher and a parent do not', async () => {
     const f = m.families[0]!;
     expect((await http(m.teachersManager.subject, 'POST', '/lesson-groups', {})).status).toBe(403);

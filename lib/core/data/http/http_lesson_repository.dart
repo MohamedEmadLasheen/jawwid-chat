@@ -7,7 +7,7 @@ import '../../../shared/utils/app_clock.dart';
 import '../../network/api_client.dart';
 import '../repositories.dart';
 
-/// PD-93: `GroupLessonRepository` over `/lessons/:id/group` and `/lessons/:id/group-report`.
+/// PD-94: `GroupLessonRepository` over `/lessons/:id/group` and `/lessons/:id/group-report`.
 class HttpGroupLessonRepository implements GroupLessonRepository {
   HttpGroupLessonRepository({required ApiClient client}) : _client = client;
 
@@ -291,7 +291,7 @@ class HttpLessonRepository implements LessonRepository {
     if (id is! String || starts == null || ends == null) return null;
     final learner = raw['learner'] is Map ? raw['learner'] as Map : const {};
     final teacher = raw['teacher'] is Map ? raw['teacher'] as Map : const {};
-    // PD-93: a group lesson has no learner; it carries the group's name and the student count (never a student, a price or a note).
+    // PD-94: a group lesson has no learner; it carries the group's name and the student count (never a student, a price or a note).
     final group = raw['group'] is Map ? raw['group'] as Map : const {};
     final groupName = group['name'] ?? raw['groupName'];
     final studentCount = group['studentCount'] ?? raw['studentCount'];

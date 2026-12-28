@@ -4,7 +4,7 @@ import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
 import { LessonGroupRateService } from './lesson-group-rate.service';
 
-/** PD-93: the teacher's hourly rate for a lesson group. teacher_files.finance only (Teachers manager, super admin); nothing else opens it. */
+/** PD-94: the teacher's hourly rate for a lesson group. teacher_files.finance only (Teachers manager, super admin); nothing else opens it. */
 @Controller('lesson-groups')
 @UseFilters(CommErrorFilter)
 export class LessonGroupRateController {

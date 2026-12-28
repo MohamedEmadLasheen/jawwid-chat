@@ -17,7 +17,7 @@ import 'package:jawwid_chat/shared/models/my_calendar.dart';
 import 'package:jawwid_chat/shared/utils/app_clock.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// PD-93: group lessons in the app. ONE block on the teacher's grid, ONE attendance list and report, and a parent who sees only
+/// PD-94: group lessons in the app. ONE block on the teacher's grid, ONE attendance list and report, and a parent who sees only
 /// their own child. Synthetic names only; the server is a fake.
 void main() {
   setUp(() => AppClock.useZone('Africa/Cairo'));

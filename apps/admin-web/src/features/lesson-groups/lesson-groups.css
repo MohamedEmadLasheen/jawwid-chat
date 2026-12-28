@@ -1,4 +1,4 @@
-/* PD-93: groups and courses. Tokens and logical properties only, so Arabic and English mirror exactly. */
+/* PD-94: groups and courses. Tokens and logical properties only, so Arabic and English mirror exactly. */
 .lg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); margin-block: var(--space-4); }
 .lg-sub { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); }
 .lg-mark { margin-inline-start: var(--space-2); }

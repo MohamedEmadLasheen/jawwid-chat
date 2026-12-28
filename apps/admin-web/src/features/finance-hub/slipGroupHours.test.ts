@@ -7,7 +7,7 @@ const money = (minor: number, c: string) => `${(minor / 100).toFixed(2)} ${c}`
 const group = (detail: SlipLine['detail'], amountMinor = 9000): SlipLine => ({ key: 'group_hours', sign: 1, amountMinor, detail })
 const slip = (lines: SlipLine[]) => ({ lines, currency: 'EGP' }) as never
 
-describe('payslip: group hours (PD-93)', () => {
+describe('payslip: group hours (PD-94)', () => {
   it('shows its own row "ساعات الجروب" with the group rate, apart from the ordinary hours row', () => {
     const rows = slipRows(slip([
       { key: 'hours', sign: 1, amountMinor: 10000, detail: { hourlyMinor: 10000, minutes: 60, lessons: 1, trialLessons: 0 } },
