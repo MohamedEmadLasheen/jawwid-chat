@@ -197,6 +197,20 @@ describe('reopening a chat whose draft holds a photo or recording', () => {
     expect(first.api.saveOwn).toHaveBeenLastCalledWith(CHAT, expect.objectContaining({ attachments: [{ id: 'a1' }] }))
   })
 
+  it('reopened with nothing unsaved: the server copy of the same revision still tells the box about the photo', async () => {
+    const first = make()
+    first.s.update(snap('', { attachments: [{ id: 'a1' }] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS) // saved: the device copy is clean, rev 1, draft d1
+    const adopted: Array<Adopted | null> = []
+    const opened = new DraftSession({ accountId: ACCOUNT, conversationId: CHAT, api: first.api, onAdopt: (a) => adopted.push(a) })
+    opened.load()
+    opened.receive([draft({ rev: 1, text: '', attachments: [{ id: 'a1' } as never] })])
+    expect(adopted.at(-1)).toMatchObject({ server: [{ id: 'a1' }] })
+    opened.update(snap('', { attachments: [] })) // the box reports before it re-rendered with the photo
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS * 2)
+    expect(first.api.remove).not.toHaveBeenCalled()
+  })
+
   it('once the server copy was read, removing the photo really removes it', async () => {
     const first = make()
     first.s.update(snap('', { attachments: [{ id: 'a1' }] }))
@@ -204,7 +218,8 @@ describe('reopening a chat whose draft holds a photo or recording', () => {
     const again = make()
     again.s.load()
     again.s.receive([draft({ rev: 1, text: '', attachments: [{ id: 'a1' } as never] })])
-    again.s.update(snap('', { attachments: [] }))
+    again.s.update(snap('', { attachments: [{ id: 'a1' }] })) // the box learned the photo (held)
+    again.s.update(snap('', { attachments: [] })) // then the person removed it
     await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
     expect(again.api.remove).toHaveBeenCalledTimes(1)
   })

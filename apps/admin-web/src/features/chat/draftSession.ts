@@ -189,8 +189,10 @@ export class DraftSession {
       }
       return
     }
-    this.carry = null
-    if (mine.id === this.draftId && mine.rev <= this.baseRev) return
+    // A copy we already hold is skipped, except right after opening with attachments the box does not know yet: it
+    // must be told them (held), or its first report would drop them.
+    if (mine.id === this.draftId && mine.rev <= this.baseRev && !this.carry) return
+    this.carry = mine.attachments.length > 0 ? mine.attachments.map((a) => ({ id: a.id })) : null
     this.draftId = mine.id
     this.baseRev = mine.rev
     this.snap = snapOf(mine)
