@@ -152,7 +152,7 @@ describe('the group page', () => {
   })
 
   it('moving to private lessons asks for the new private lesson price first and sends it with the move', async () => {
-    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 50000, newLessons: 4, extraToPayMinor: 0, currency: 'EGP' }))
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 50000, totalLessons: 4, extraToPayMinor: 0, currency: 'EGP' }))
     show(GROUP)
     const user = userEvent.setup()
     await user.click((await screen.findAllByRole('button', { name: 'نقل' }))[0]!)
@@ -183,7 +183,7 @@ describe('the group page', () => {
 
   it('the move shows the calculation first; confirm stays off until it has been read', async () => {
     on('GET', /\/lesson-groups(\?|$)/, () => json({ groups: [] }))
-    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 10000, pricePerLessonMinor: 2500, newLessons: 5, extraToPayMinor: 2500 }))
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 10000, pricePerLessonMinor: 2500, totalLessons: 5, leftoverValueMinor: 500, extraToPayMinor: 2500, canConfirm: true }))
     on('POST', /\/moves$/, () => json({ ok: true }))
     show(GROUP)
     const user = userEvent.setup()
@@ -196,6 +196,8 @@ describe('the group page', () => {
     await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
     const calc = await within(dlg).findByLabelText('الحساب')
     expect(calc).toHaveTextContent('الفرق المطلوب دفعه')
+    expect(calc).toHaveTextContent('قيمة متبقية')
+    expect(calc).not.toHaveTextContent('ليس رقمًا')
     expect(calls('POST', /\/moves$/)).toHaveLength(0)
     await waitFor(() => expect(confirm).toBeEnabled())
     await user.click(confirm)

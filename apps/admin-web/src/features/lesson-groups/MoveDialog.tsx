@@ -57,7 +57,7 @@ export function MoveDialog({
         <>
           <DialogCancelButton onClick={onClose} />
           <button type="button" className="btn" disabled={preview.isPending || needsPrice} onClick={() => read(extraLessons)}>{tx(G.movePreview)}</button>
-          <button type="button" className="btn btn--primary" disabled={!shown || confirm.isPending} title={shown ? undefined : tx(G.moveNeedPreview)} onClick={() => confirm.mutate({ ...body, extraLessons }, { onSuccess: onDone })}>
+          <button type="button" className="btn btn--primary" disabled={!shown || shown.canConfirm === false || confirm.isPending} title={shown ? undefined : tx(G.moveNeedPreview)} onClick={() => confirm.mutate({ ...body, extraLessons }, { onSuccess: onDone })}>
             {tx(G.moveConfirm)}
           </button>
         </>
@@ -82,7 +82,8 @@ export function MoveDialog({
         <dl className="sc-details lg-calc" aria-label={tx(G.moveCalc)}>
           <div className="kv"><dt className="kv__k">{tx(G.moveRemaining)}</dt><dd className="kv__v">{number(shown.remainingLessons)}</dd></div>
           <div className="kv"><dt className="kv__k">{tx(G.moveValue)}</dt><dd className="kv__v">{money(shown.remainingValueMinor, shown.currency)}</dd></div>
-          <div className="kv"><dt className="kv__k">{tx(G.moveNew)}</dt><dd className="kv__v">{number(shown.newLessons)}</dd></div>
+          <div className="kv"><dt className="kv__k">{tx(G.moveNew)}</dt><dd className="kv__v">{number(shown.totalLessons)}</dd></div>
+          {(shown.leftoverValueMinor ?? 0) > 0 && <div className="kv"><dt className="kv__k">{tx(G.moveLeftover)}</dt><dd className="kv__v">{money(shown.leftoverValueMinor!, shown.currency)}</dd></div>}
           <div className="kv"><dt className="kv__k">{tx(G.moveExtra)}</dt><dd className="kv__v"><strong>{money(shown.extraToPayMinor, shown.currency)}</strong></dd></div>
         </dl>
       ) : (

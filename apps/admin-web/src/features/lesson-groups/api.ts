@@ -112,9 +112,12 @@ export interface MoveBody {
 export interface MovePreview {
   remainingLessons: number
   remainingValueMinor: number
-  pricePerLessonMinor: number
-  newLessons: number
+  /** What the server really answers (POST /lesson-groups/moves/preview). */
+  totalLessons: number
+  carriedLessons?: number
+  leftoverValueMinor?: number
   extraToPayMinor: number
+  canConfirm?: boolean
   currency?: string
 }
 

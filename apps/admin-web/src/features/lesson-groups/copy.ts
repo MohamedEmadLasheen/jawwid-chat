@@ -121,6 +121,7 @@ export const G = {
   moveNew: { en: 'Lessons this buys in the new place', ar: 'ما يعادله من حصص في المكان الجديد' },
   movePrivatePrice: { en: 'Price of one private lesson', ar: 'سعر الحصة الخاصة الجديدة' },
   moveExtraLessons: { en: 'Extra lessons to buy (optional)', ar: 'حصص إضافية بدفع فرق (اختياري)' },
+  moveLeftover: { en: 'Value left over (not enough for one more lesson)', ar: 'قيمة متبقية (لا تكفي حصة أخرى)' },
   moveExtra: { en: 'Extra to pay', ar: 'الفرق المطلوب دفعه' },
   movePreview: { en: 'Show the calculation', ar: 'عرض الحساب' },
   moveConfirm: { en: 'Confirm the move', ar: 'تأكيد النقل' },
