@@ -24,7 +24,7 @@ create table chat.message_draft (
   attachments         jsonb not null default '[]'::jsonb check (jsonb_typeof(attachments) = 'array' and jsonb_array_length(attachments) <= 10),
   mentions            jsonb check (mentions is null or jsonb_typeof(mentions) = 'array'),
   rev                 integer not null default 1 check (rev >= 1),
-  status              text not null default 'idle' check (status in ('idle', 'sending')),
+  status              text not null default 'idle' check (status in ('idle', 'sending', 'sent')),
   claimed_at          timestamptz,
   updated_by          uuid,
   created_at          timestamptz not null default now(),
@@ -79,7 +79,7 @@ create trigger message_draft_is_coherent
 
 -- ---------------------------------------------------------------------------
 -- Unsent media. Every object key of a draft that goes away without being sent is queued here; the worker deletes the
--- object, then the row. A sent draft clears its attachments first (its objects now belong to the message).
+-- object, then the row. A sent draft is marked 'sent' just before it is removed (its objects now belong to the message).
 -- ---------------------------------------------------------------------------
 create table chat.draft_media_cleanup (
   object_key text primary key,
@@ -96,6 +96,10 @@ declare
   a jsonb;
 begin
   if tg_op = 'DELETE' then
+    -- A sent draft's media now belongs to the message.
+    if old.status = 'sent' then
+      return old;
+    end if;
     for a in select * from jsonb_array_elements(old.attachments) loop
       if a ->> 'objectKey' is not null then
         insert into chat.draft_media_cleanup (object_key) values (a ->> 'objectKey') on conflict do nothing;

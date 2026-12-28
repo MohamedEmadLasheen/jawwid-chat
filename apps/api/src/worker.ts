@@ -16,6 +16,7 @@ import { LifecycleService } from './lessons/lifecycle.service';
 import { AvatarSyncService } from './avatars/avatar-sync.service';
 import { ScheduledCallService } from './scheduled-calls/scheduled-call.service';
 import { ScheduledMessageService } from './scheduled-messages/scheduled-message.service';
+import { MessageDraftService } from './communication/drafts/message-draft.service';
 import { NotificationService } from './communication/notifications/notification.service';
 import { NotificationPipeline } from './communication/notifications/notification-pipeline.service';
 import { readBuildInfo } from './infra/build-info';
@@ -240,6 +241,8 @@ const WHITEBOARD_SWEEP_MS = 60 * 60_000;
 const SCHEDULED_CALL_RING_MS = 15_000;
 /** PD-81: a scheduled message is sent within this of its time. */
 const SCHEDULED_MESSAGE_SWEEP_MS = 15_000;
+/** PD-94: unsent media of deleted drafts is removed from storage this often. */
+const DRAFT_MEDIA_SWEEP_MS = 60_000;
 
 /**
  * PD-59: the Sales lead retention purge (12 months after the last meaningful activity). OFF unless
@@ -315,6 +318,7 @@ async function bootstrap(): Promise<void> {
   const mentions = app.get(MentionService);
   const scheduledCalls = app.get(ScheduledCallService);
   const scheduledMessages = app.get(ScheduledMessageService);
+  const messageDrafts = app.get(MessageDraftService);
   const subscriptions = app.get(SubscriptionEffects);
   const seats = app.get(ConversationSeatService);
   const cases = app.get(SupervisionCaseService);
@@ -393,6 +397,7 @@ async function bootstrap(): Promise<void> {
   let nextWhiteboardSweep = 0;
   let nextScheduledCallRing = 0;
   let nextScheduledMessageSweep = 0;
+  let nextDraftMediaSweep = 0;
   let nextLeadRetention = 0;
 
   // PD-30: the subscription sweep's own loop (see SUBSCRIPTION_SWEEP_MS).
@@ -861,6 +866,17 @@ async function bootstrap(): Promise<void> {
         report(log, 'scheduled message send', 'scheduledMessages.sendDue', e);
       } finally {
         nextScheduledMessageSweep = Date.now() + SCHEDULED_MESSAGE_SWEEP_MS;
+      }
+    }
+
+    // PD-94: the stored media of drafts that were deleted unsent.
+    if (Date.now() >= nextDraftMediaSweep) {
+      try {
+        await messageDrafts.sweepMedia();
+      } catch (e) {
+        report(log, 'draft media sweep', 'messageDrafts.sweepMedia', e);
+      } finally {
+        nextDraftMediaSweep = Date.now() + DRAFT_MEDIA_SWEEP_MS;
       }
     }
 

@@ -897,6 +897,40 @@ model ScheduledMessage {
   @@schema("chat")
 }
 
+/// PD-94: an unsent message kept on the server for its writer (and, for staff, colleagues who may open the chat). DDL: supabase/migrations/20261228130000_chat_message_drafts.sql.
+model MessageDraft {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  conversationId   String   @map("conversation_id") @db.Uuid
+  ownerId          String   @map("owner_id") @db.Uuid
+  ownerKind        String   @map("owner_kind")
+  body             String?
+  visibility       String   @default("customer")
+  replyToMessageId String?  @map("reply_to_message_id") @db.Uuid
+  attachments      Json     @default("[]")
+  mentions         Json?
+  rev              Int      @default(1)
+  status           String   @default("idle")
+  claimedAt        DateTime? @map("claimed_at") @db.Timestamptz
+  updatedBy        String?  @map("updated_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@unique([conversationId, ownerId])
+  @@index([ownerId, updatedAt])
+  @@map("message_draft")
+  @@schema("chat")
+}
+
+/// PD-94: object keys of unsent draft media waiting to be deleted from storage.
+model DraftMediaCleanup {
+  objectKey String   @id @map("object_key")
+  queuedAt  DateTime @default(now()) @map("queued_at") @db.Timestamptz
+
+  @@map("draft_media_cleanup")
+  @@schema("chat")
+}
+
 /// Tenant root (PRD 2.3). DDL lives in supabase/migrations/20260906120000_chat_organization.sql.
 model Organization {
   id          String   @id @default(uuid()) @db.Uuid

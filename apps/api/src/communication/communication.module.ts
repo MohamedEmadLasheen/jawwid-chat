@@ -74,6 +74,8 @@ import { NotificationController } from './api/notification.controller';
 import { NotificationInboxController } from './api/notification-inbox.controller';
 import { StorageController } from './api/storage.controller';
 import { MediaController } from './api/media.controller';
+import { MessageDraftController } from './api/message-draft.controller';
+import { MessageDraftService } from './drafts/message-draft.service';
 import { StoryController } from './api/story.controller';
 import { TeacherPayTypesModule } from '../teacher-file/teacher-pay-types.module';
 import { AnnouncementController } from './api/announcement.controller';
@@ -104,6 +106,7 @@ import { SeatController } from './seats/seat.controller';
     NotificationInboxController,
     StorageController,
     MediaController,
+    MessageDraftController,
     ProfilePhotoController,
     AvatarDirectoryController,
     TimeZoneController,
@@ -164,6 +167,7 @@ import { SeatController } from './seats/seat.controller';
     PresenceService,
     PresencePolicy,
     RealtimeGateway,
+    MessageDraftService,
     RevocationConfirmer,
     LocalFsBlobStore,
     // Chosen from configuration, not compiled in: S3-compatible storage when
@@ -197,6 +201,8 @@ import { SeatController } from './seats/seat.controller';
     ConversationSeatService,
     OutboxService,
     MessageService,
+    // PD-94: the worker removes the unsent media of deleted drafts.
+    MessageDraftService,
     ShieldService,
     // PD-79: "send later" validates attachments as a send does.
     AttachmentService,
