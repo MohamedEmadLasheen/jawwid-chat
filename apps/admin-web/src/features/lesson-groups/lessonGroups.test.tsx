@@ -5,7 +5,7 @@ import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chooseOption } from '@/test/select'
 import { navAreas, visibleAreas } from '@/core/permissions/capabilities'
-import type { GroupDetail } from './api'
+import type { GroupDetail, GroupMember } from './api'
 import { GroupBody } from './GroupPage'
 import { hasSingleStudentAlert, priceMark } from './model'
 
@@ -13,7 +13,7 @@ import { hasSingleStudentAlert, priceMark } from './model'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-const member = (n: number, over: Record<string, unknown> = {}) => ({ learnerId: `k-${n}`, name: `طالب ${n}`, priceMinor: 20000, priceKind: 'normal', renewalOn: '2026-11-05', lessonsLeft: 6, ...over })
+const member = (n: number, over: Partial<GroupMember> = {}): GroupMember => ({ learnerId: `k-${n}`, name: `طالب ${n}`, priceMinor: 20000, priceKind: 'normal' as const, renewalOn: '2026-11-05', lessonsLeft: 6, ...over })
 const GROUP: GroupDetail = {
   id: 'grp-1', kind: 'monthly', name: 'فقه', subject: 'فقه', teacher: { id: 't-1', name: 'معلم' }, supervisor: { id: 's-1', name: 'مشرف' },
   studentCount: 3, maxStudents: 8, priceMinor: 20000, currency: 'EGP', startsOn: null, endsOn: null, lessonsTotal: null, trialMode: 'none',
