@@ -26,6 +26,9 @@ map $uri $jawwid_cache_control {
     ~^/assets/        "public, immutable";
     /index.html       "no-store, must-revalidate";
     ~^/teacher(/|$)   "no-cache";
+    # PD-92: /apply and /apply/status/<token> are the SPA fallback (index.html) served at a client route. Like
+    # /index.html it must never be cached: an ad visitor must not load a stale shell that points at deleted chunks.
+    ~^/apply(/|$)     "no-store, must-revalidate";
     ~^/legal(/|$)     "no-cache, no-transform";
     default           "";
 }
@@ -66,6 +69,11 @@ map $uri $jawwid_cache_control {
 # Admin Web's policy also names the API in `img-src` (every profile photo is a signed
 # /media/avatars link on the API's host) and the store (an image item's signed
 # URL). frame-ancestors stays 'none': nothing may frame the console.
+#
+# PD-92: the public application pages (/apply, /apply/status/<token>) are client routes of this same bundle, served by the
+# SPA fallback, under the DEFAULT policy above. That policy already allows what they need and nothing else was widened:
+# the browser PUTs an applicant's file to the object store with XMLHttpRequest (connect-src ${STORAGE_ORIGIN}), and
+# img-src / media-src already name ${STORAGE_ORIGIN}. X-Robots-Tag "noindex, nofollow" (server level) applies to them too.
 #
 # LR-04: the public legal pages under /legal/ (docs/release/legal-pages-hosting.md,
 # Option A) are static HTML rendered by scripts/legal/legal_pages.py: no script,

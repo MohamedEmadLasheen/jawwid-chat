@@ -94,6 +94,13 @@ const ALLOWED: ReadonlyArray<string> = [
   // e-mail when a teacher deletes their account. It only removes them: nothing
   // is read, returned or copied.
   'update chat.teacher_file set phone = null, email = null where teacher_id = r.id;',
+  // PD-92 (owner request 2026-12-28): a person who applies to teach gives their WhatsApp number on the public form, and
+  // the Teachers department contacts them with it. Same structure as the Teacher File: RLS on with no policy and no
+  // request-role grant on chat.teacher_application, and teacher-file-confinement.spec.ts fails the build if any source
+  // outside src/teacher-file names the table. The applicant's own page never returns it; staff read it only through
+  // TeacherApplicationService, which refuses everyone but the Teachers department and the super admin.
+  'whatsapp            text not null,',
+  'or new.email is distinct from old.email or new.whatsapp is distinct from old.whatsapp',
 ];
 
 /** Strip comments so prose about phone privacy is not mistaken for a column. */

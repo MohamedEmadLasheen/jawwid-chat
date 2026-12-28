@@ -1,0 +1,71 @@
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query, UseFilters } from '@nestjs/common';
+import { ActorId } from '../../communication/api/actor.decorator';
+import { CommErrorFilter } from '../../communication/api/http-exception.filter';
+import { SelfService } from '../../platform/permissions/route-access';
+import { TeacherApplicationService } from './teacher-application.service';
+
+/**
+ * PD-92: staff routes for teacher applications ("المعلمون الجدد"). The route layer only asks for a signed-in caller;
+ * TeacherApplicationService decides who: the super admin, the Teachers manager and the members of the Teachers
+ * department. Operations, Sales and every other department are refused there (and see no applicant).
+ */
+@Controller('teacher-applications')
+@UseFilters(CommErrorFilter)
+export class TeacherApplicationController {
+  constructor(private readonly service: TeacherApplicationService) {}
+
+  @SelfService() @Get('access')
+  access(@ActorId() actorId: string) { return this.service.access(actorId); }
+
+  @SelfService() @Get()
+  list(@ActorId() actorId: string, @Query() q: Record<string, unknown>) { return this.service.list(actorId, q ?? {}); }
+
+  // the form and the saved texts (before :id so they are never read as an id)
+  @SelfService() @Get('form/questions')
+  form(@ActorId() actorId: string) { return this.service.form(actorId); }
+
+  @SelfService() @Post('form/questions')
+  createQuestion(@ActorId() actorId: string, @Body() body: Record<string, unknown>) { return this.service.createQuestion(actorId, body ?? {}); }
+
+  @SelfService() @Post('form/questions/reorder')
+  reorder(@ActorId() actorId: string, @Body() body: Record<string, unknown>) { return this.service.reorder(actorId, body ?? {}); }
+
+  @SelfService() @Patch('form/questions/:questionId')
+  updateQuestion(@ActorId() actorId: string, @Param('questionId') id: string, @Body() body: Record<string, unknown>) { return this.service.updateQuestion(actorId, id, body ?? {}); }
+
+  @SelfService() @Delete('form/questions/:questionId')
+  removeQuestion(@ActorId() actorId: string, @Param('questionId') id: string) { return this.service.removeQuestion(actorId, id); }
+
+  @SelfService() @Get('form/texts')
+  texts(@ActorId() actorId: string) { return this.service.texts(actorId); }
+
+  @SelfService() @Put('form/texts/:key')
+  saveText(@ActorId() actorId: string, @Param('key') key: string, @Body() body: Record<string, unknown>) { return this.service.saveText(actorId, key, body ?? {}); }
+
+  @SelfService() @Get('by-teacher/:teacherId')
+  byTeacher(@ActorId() actorId: string, @Param('teacherId') teacherId: string) { return this.service.byTeacher(actorId, teacherId); }
+
+  @SelfService() @Get(':id') @Header('Cache-Control', 'no-store')
+  detail(@ActorId() actorId: string, @Param('id') id: string) { return this.service.detail(actorId, id); }
+
+  @SelfService() @Get(':id/files/:fileId/url') @Header('Cache-Control', 'no-store')
+  fileUrl(@ActorId() actorId: string, @Param('id') id: string, @Param('fileId') fileId: string) { return this.service.fileUrl(actorId, id, fileId); }
+
+  @SelfService() @Post(':id/notes')
+  addNote(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.addNote(actorId, id, body ?? {}); }
+
+  @SelfService() @Post(':id/stage') @Header('Cache-Control', 'no-store')
+  move(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.move(actorId, id, body ?? {}); }
+
+  @SelfService() @Patch(':id/interview')
+  updateInterview(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.updateInterview(actorId, id, body ?? {}); }
+
+  @SelfService() @Put(':id/message')
+  editMessage(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.editMessage(actorId, id, body ?? {}); }
+
+  @SelfService() @Post(':id/message/send')
+  resend(@ActorId() actorId: string, @Param('id') id: string) { return this.service.resend(actorId, id); }
+
+  @SelfService() @Post(':id/disable-account')
+  confirmDisable(@ActorId() actorId: string, @Param('id') id: string) { return this.service.confirmDisable(actorId, id); }
+}

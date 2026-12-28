@@ -1,0 +1,137 @@
+/**
+ * PD-92: the public application API. No sign-in: no token store, no refresh, no cookies. The form token the server
+ * issues stands in for a session (apps/api teacher-application-public.service.ts).
+ */
+const BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
+
+export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video'
+
+export interface Question {
+  id: string
+  key: string
+  step: number
+  kind: QuestionKind
+  label: string
+  help: string | null
+  options: Array<{ value: string; label: string }>
+  required: boolean
+  locked: boolean
+}
+
+export interface UploadLimits {
+  image: { mimes: string[]; maxBytes: number }
+  file: { mimes: string[]; maxBytes: number }
+  video: { mimes: string[]; maxBytes: number }
+  maxFilesPerQuestion: number
+}
+
+export interface FormDefinition {
+  formToken: string
+  minFillMs: number
+  steps: Array<{ step: number; title: string }>
+  questions: Question[]
+  limits: UploadLimits
+}
+
+export interface UploadGrant {
+  uploadId: string
+  uploadUrl: string
+  method: string
+  headers: Record<string, string>
+  expiresAt: string
+}
+
+export interface StatusView {
+  name: string
+  subject: string
+  submittedAt: string
+  stage: string
+  stageLabel: string
+  rejected: boolean
+  stages: Array<{ key: string; label: string; state: 'done' | 'current' | 'upcoming'; reachedAt: string | null }>
+  message: { body: string; at: string } | null
+  interview: { at: string; timeZone: string; meetingLink: string | null } | null
+  trialInstructions: string | null
+  visibleReason: string | null
+}
+
+export class ApplyError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly detail: Record<string, unknown>
+  constructor(status: number, message: string, code = '', detail: Record<string, unknown> = {}) {
+    super(message)
+    this.name = 'ApplyError'
+    this.status = status
+    this.code = code
+    this.detail = detail
+  }
+  /** The form token expired: fetch a new one and keep the answers. */
+  get expired(): boolean {
+    return this.detail.expired === true
+  }
+  get network(): boolean {
+    return this.status === 0
+  }
+  /** Per-field messages from a 400 (`detail.fields`, else the first `detail.field`). */
+  get fields(): Array<{ field: string; message: string }> {
+    const list = this.detail.fields
+    if (Array.isArray(list) && list.length) {
+      return list.filter((f): f is { field: string; message: string } => !!f && typeof (f as { field?: unknown }).field === 'string')
+    }
+    return typeof this.detail.field === 'string' ? [{ field: this.detail.field, message: this.message }] : []
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      credentials: 'omit',
+      headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApplyError(0, '')
+  }
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) {
+    const err = (payload as { error?: { code?: unknown; message?: unknown; detail?: unknown } } | null)?.error ?? {}
+    const detail = err.detail && typeof err.detail === 'object' ? (err.detail as Record<string, unknown>) : {}
+    throw new ApplyError(response.status, typeof err.message === 'string' ? err.message : '', typeof err.code === 'string' ? err.code : '', detail)
+  }
+  return payload as T
+}
+
+export const fetchForm = () => call<FormDefinition>('GET', '/apply/form')
+
+export const mintUpload = (input: { formToken: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
+  call<UploadGrant>('POST', '/apply/uploads', input)
+
+export const completeUpload = (uploadId: string, formToken: string) =>
+  call<{ ok: boolean }>('POST', `/apply/uploads/${encodeURIComponent(uploadId)}/complete`, { formToken })
+
+export const deleteUpload = (uploadId: string, formToken: string) =>
+  call<{ ok: boolean }>('DELETE', `/apply/uploads/${encodeURIComponent(uploadId)}?formToken=${encodeURIComponent(formToken)}`)
+
+export const submitApplication = (input: { formToken: string; website: string; answers: Record<string, unknown> }) =>
+  call<{ ok: boolean; trackingToken: string; trackingPath: string | null }>('POST', '/apply', input)
+
+export const fetchStatus = (token: string) => call<StatusView>('GET', `/apply/status/${encodeURIComponent(token)}`)
+
+/** PUTs the bytes straight to storage with XMLHttpRequest, because only XHR reports upload progress. */
+export function putFile(grant: UploadGrant, file: File, onProgress: (fraction: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(grant.method || 'PUT', grant.uploadUrl)
+    for (const [k, v] of Object.entries(grant.headers ?? {})) xhr.setRequestHeader(k, v)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total)
+    }
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApplyError(xhr.status, '')))
+    xhr.onerror = () => reject(new ApplyError(0, ''))
+    xhr.onabort = () => reject(new ApplyError(0, ''))
+    xhr.send(file)
+  })
+}

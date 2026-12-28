@@ -10,6 +10,9 @@
  * and the sealed payout account, and the key that opens it. They are confined
  * the same way, for the same reason -- the engine never holds what it cannot leak.
  *
+ * PD-92 (2026-12-28): teacher applications (the applicant's name, e-mail and WhatsApp number, answers, files, notes) are
+ * confined to src/teacher-file the same way.
+ *
  * The supervision timeline (chat.teacher_supervision_entry) used to be guarded
  * here too. Since the PD-10/PD-11 reconciliation (2026-10-19) it is PD-11's
  * table, shared with src/lessons, and carries no contact channel -- so it is not
@@ -25,7 +28,7 @@ const SRC = join(__dirname, '..', '..', '..', 'src');
 const OWNER = 'teacher-file/';
 
 /** The table names and the Prisma accessors / fields that reach them. Case-sensitive on purpose. */
-const NAMES = /\bteacher_file\b|\bteacherFile\b|\badminOnlyPhone\b|\bTeacherFile\b(?!Module|Controller|Service|Access|EntryKind)|\bteacher_pay(?:_terms|out_account|_adjustment|_default)\b|\bteacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bTeacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bdetailsSealed\b|\bdetails_sealed\b|\bTEACHER_PAYOUT_KEYS\b/;
+const NAMES = /\bteacher_file\b|\bteacherFile\b|\badminOnlyPhone\b|\bTeacherFile\b(?!Module|Controller|Service|Access|EntryKind)|\bteacher_pay(?:_terms|out_account|_adjustment|_default)\b|\bteacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bTeacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bteacher_application(?:_question|_text|_file|_event|_message)?\b|\bdetailsSealed\b|\bdetails_sealed\b|\bTEACHER_PAYOUT_KEYS\b/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -64,6 +67,8 @@ describe('the Teacher File is read only by src/teacher-file (PD-10, G-07)', () =
       'await this.prisma.teacherPayDefault.findMany();',
       'const raw = process.env.TEACHER_PAYOUT_KEYS;',
       'return row.detailsSealed;',
+      'select whatsapp from chat.teacher_application',
+      'delete from chat.teacher_application_file',
     ];
     for (const text of fires) {
       expect({ text, hit: offenders([{ rel: 'communication/messages/x.ts', text }]).length }).toEqual({ text, hit: 1 });
