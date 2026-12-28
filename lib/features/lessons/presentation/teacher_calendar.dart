@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/my_calendar.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/clock_time.dart';
+import 'group_lesson_sheet.dart';
 import 'teacher_schedule_screen.dart';
 
 /// PD-38 P2: the teacher's own calendar -- Day, Week and Month -- in the Schedule
@@ -263,6 +264,16 @@ class _Legend extends StatelessWidget {
           entry(box(border: scheme.outline, style: LineStyle.dashed), l10n.calendarStatusTrial),
           entry(box(border: scheme.outline), l10n.calendarStatusActive),
           entry(box(border: scheme.outline, style: LineStyle.dotted), l10n.calendarStatusPaused),
+          entry(
+            Container(
+              key: const ValueKey('calendar-legend-group'),
+              width: 18,
+              height: 12,
+              decoration: BoxDecoration(color: GroupLessonColors.fill, borderRadius: BorderRadius.circular(3), border: Border.all(color: GroupLessonColors.border, width: 1.5)),
+              child: Container(margin: const EdgeInsets.all(1.5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(1.5), border: Border.all(color: GroupLessonColors.gold, width: 1))),
+            ),
+            l10n.calendarLegendGroup,
+          ),
         ],
       ),
     );
@@ -318,6 +329,10 @@ Map<String, (int, int)> _lanes(List<MyCalendarLesson> lessons) {
   return {for (final e in at.entries) e.key: (e.value, of)};
 }
 
+/// A lesson's name: a group lesson reads «فقه، 6 طلاب»; any other, its student.
+String _titleOf(BuildContext context, MyCalendarLesson l) =>
+    l.isGroup && l.groupName != null ? L10n.of(context).groupLessonLabel(l.groupName!, l.studentCount ?? 0) : l.title;
+
 String _lessonLabel(BuildContext context, MyCalendarLesson l) {
   final l10n = L10n.of(context);
   final status = switch (l.status) {
@@ -326,7 +341,7 @@ String _lessonLabel(BuildContext context, MyCalendarLesson l) {
     CalendarLessonStatus.active => l10n.calendarStatusActive,
   };
   return [
-    l.title,
+    _titleOf(context, l),
     '${formatClockTime(context, TimeOfDay.fromDateTime(l.startsAt))} – ${formatClockTime(context, TimeOfDay.fromDateTime(l.endsAt))}',
     status,
     if (l.outsideShift) l10n.calendarOutsideShift,
@@ -339,7 +354,8 @@ void _openLesson(BuildContext context, WidgetRef ref, MyCalendarLesson l) {
     context,
     ref,
     lessonId: l.id,
-    title: l.title,
+    title: _titleOf(context, l),
+    isGroup: l.isGroup,
     subtitle: '${m.formatMediumDate(l.startsAt)} · ${formatClockTime(context, TimeOfDay.fromDateTime(l.startsAt))}',
   );
 }
@@ -495,6 +511,7 @@ class _LessonBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    if (lesson.isGroup) return _groupBlock(context, theme);
     final (fill, ink) = switch (lesson.status) {
       CalendarLessonStatus.paused => (scheme.surfaceContainerHigh, scheme.onSurfaceVariant),
       CalendarLessonStatus.trial => (scheme.secondaryContainer, scheme.onSecondaryContainer),
@@ -535,6 +552,56 @@ class _LessonBlock extends StatelessWidget {
                             ),
                           ),
                           if (lesson.outsideShift) Icon(Icons.schedule, size: 14, color: scheme.tertiary),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// PD-93: a group lesson -- ONE block, a double violet-and-gold border (a different SHAPE from the single line of a private
+/// lesson) on a violet fill, with a people icon and «name، N طلاب». Same size and slot as any lesson: the true grid stays.
+extension on _LessonBlock {
+  Widget _groupBlock(BuildContext context, ThemeData theme) {
+    final title = _titleOf(context, lesson);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          key: ValueKey('calendar-lesson-${lesson.id}'),
+          color: GroupLessonColors.fill,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onTap,
+            child: DecoratedBox(
+              key: ValueKey('calendar-group-${lesson.id}'),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: GroupLessonColors.border, width: 2)),
+              child: Container(
+                margin: const EdgeInsets.all(2),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), border: Border.all(color: GroupLessonColors.gold, width: 1.5)),
+                padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing1),
+                child: compact
+                    ? const Center(child: Icon(Icons.groups_2, size: 12, color: GroupLessonColors.border))
+                    : Row(
+                        children: [
+                          const Icon(Icons.groups_2, size: 14, color: GroupLessonColors.border),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(color: GroupLessonColors.ink, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         ],
                       ),
               ),

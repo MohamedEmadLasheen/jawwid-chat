@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/utils/clock_time.dart';
 import '../domain/lesson_reason.dart';
+import 'group_lesson_sheet.dart';
 import 'lesson_report_sheet.dart';
 import 'makeup_sheet.dart';
 
@@ -58,6 +59,8 @@ String weeklyLabel(BuildContext context, DateTime nextStartsAt) {
 
 /// Open whichever sheet a ticket needs. Resolves true when something was sent.
 Future<bool> openLessonTicket(BuildContext context, LessonTicket ticket) {
+  // PD-93: a group lesson has ONE ticket -- attendance and ONE report for the whole group, never one per student.
+  if (ticket.isGroup && ticket.kind == LessonTicketKind.report) return showGroupReportSheet(context, ticket);
   return switch (ticket.kind) {
     // PD-15: one entry -- Student attended (the quick report) or did not attend.
     LessonTicketKind.report => showLessonReportEntry(context, ticket),
