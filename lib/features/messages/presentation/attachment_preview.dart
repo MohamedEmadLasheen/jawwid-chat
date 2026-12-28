@@ -10,7 +10,10 @@ import '../../../shared/utils/text_direction.dart';
 
 /// What the user decided about a chosen attachment.
 class AttachmentDraft {
-  const AttachmentDraft({required this.attachment, this.caption = '', this.sendLater = false});
+  const AttachmentDraft({required this.attachment, this.caption = '', this.sendLater = false, this.saveAsDraft = false});
+
+  /// PD-94: keep the photo as this chat's draft instead of sending it. [caption] then becomes the draft's words.
+  final bool saveAsDraft;
 
   /// PD-81: Send was held down -- the screen asks for a date and time instead of sending now.
   final bool sendLater;
@@ -33,21 +36,23 @@ Future<AttachmentDraft?> showAttachmentPreview(
   BuildContext context, {
   required PendingAttachment attachment,
   bool canSendLater = false,
+  bool canSaveAsDraft = false,
 }) {
   return showModalBottomSheet<AttachmentDraft>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _AttachmentPreview(attachment: attachment, canSendLater: canSendLater),
+    builder: (_) => _AttachmentPreview(attachment: attachment, canSendLater: canSendLater, canSaveAsDraft: canSaveAsDraft),
   );
 }
 
 class _AttachmentPreview extends StatefulWidget {
-  const _AttachmentPreview({required this.attachment, this.canSendLater = false});
+  const _AttachmentPreview({required this.attachment, this.canSendLater = false, this.canSaveAsDraft = false});
 
   final PendingAttachment attachment;
   final bool canSendLater;
+  final bool canSaveAsDraft;
 
   @override
   State<_AttachmentPreview> createState() => _AttachmentPreviewState();
@@ -99,6 +104,21 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
                     : _FilePreview(attachment: widget.attachment),
               ),
             ),
+            if (widget.canSaveAsDraft && isPhoto)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: Spacing.spacing4),
+                  child: TextButton.icon(
+                    key: const ValueKey('attachment-save-draft'),
+                    onPressed: () => Navigator.of(context).pop(
+                      AttachmentDraft(attachment: widget.attachment, caption: _caption.text.trim(), saveAsDraft: true),
+                    ),
+                    icon: const Icon(Icons.edit_note),
+                    label: Text(l10n.draftSaveForLater),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(
                 Spacing.spacing5,

@@ -6427,4 +6427,65 @@ class L10nEn extends L10n {
   @override
   String get manageUnavailableBody =>
       'This build does not know where the management site is. Update the app, or use the web.';
+
+  @override
+  String chatDraftFromLabel(String name) {
+    return 'Draft from $name:';
+  }
+
+  @override
+  String get draftPhotoMark => '📷 Photo';
+
+  @override
+  String get draftRecordingMark => '🎤 Voice recording';
+
+  @override
+  String draftStripTitle(String name) {
+    return 'Draft from $name';
+  }
+
+  @override
+  String get draftSend => 'Send';
+
+  @override
+  String get draftEdit => 'Edit';
+
+  @override
+  String get draftDelete => 'Delete';
+
+  @override
+  String get draftDeleteConfirmTitle => 'Delete this draft?';
+
+  @override
+  String get draftDeleteConfirmBody => 'It will be removed for everyone.';
+
+  @override
+  String get draftEditTitle => 'Edit draft';
+
+  @override
+  String get draftEditSave => 'Save';
+
+  @override
+  String get draftStale => 'The draft changed. Review it and try again.';
+
+  @override
+  String get draftBusy => 'Someone else is sending this draft right now.';
+
+  @override
+  String get draftGone => 'This draft is gone.';
+
+  @override
+  String get draftFailed => 'That didn\'t work. Try again.';
+
+  @override
+  String get draftSaveForLater => 'Save as draft';
+
+  @override
+  String get draftPhotoLabel => 'Photo in the draft';
+
+  @override
+  String get draftRecordingLabel => 'Recording in the draft';
+
+  @override
+  String get draftRemoveMedia => 'Remove from the draft';
 }
