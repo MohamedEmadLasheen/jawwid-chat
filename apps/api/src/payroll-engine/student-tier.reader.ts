@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../platform/prisma.service';
+import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
 import {
   DEFAULT_TIER_SETTINGS, countStudents, parseTeacherScope, tierSettingsFromConfig,
   type CountAdjust, type StudentCount, type StudentDays, type TeacherScope, type TierSettings,
@@ -11,7 +12,7 @@ import {
  */
 @Injectable()
 export class StudentTierReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly feed: TeacherPayFeedReader = new TeacherPayFeedReader(prisma)) {}
 
   async settings(): Promise<TierSettings> {
     const [r] = await this.prisma.$queryRaw<{ value: unknown }[]>`select value from chat.config where key = 'payroll.student_tiers'`;
@@ -22,9 +23,7 @@ export class StudentTierReader {
   async scopes(teacherIds: string[]): Promise<Map<string, TeacherScope | null>> {
     const out = new Map<string, TeacherScope | null>(teacherIds.map((id) => [id, null]));
     if (teacherIds.length === 0) return out;
-    const rows = await this.prisma.$queryRaw<{ teacher_id: string; student_scope: string | null }[]>`
-      select teacher_id::text, student_scope from chat.teacher_file where teacher_id = any(${teacherIds}::uuid[])`;
-    for (const r of rows) out.set(r.teacher_id, parseTeacherScope(r.student_scope));
+    for (const r of await this.feed.studentScopes(teacherIds)) out.set(r.teacher_id, parseTeacherScope(r.student_scope));
     return out;
   }
 

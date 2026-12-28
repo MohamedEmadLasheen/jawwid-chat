@@ -12,6 +12,13 @@ export type PayAdjustmentRow = { id: string; teacher_id: string; kind: 'bonus' |
 export class TeacherPayFeedReader {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** PD-92: which students each teacher teaches (arab / non_arab / both), from the teacher's file; no row or empty = null. */
+  async studentScopes(teacherIds: string[]): Promise<{ teacher_id: string; student_scope: string | null }[]> {
+    if (teacherIds.length === 0) return [];
+    return this.prisma.$queryRaw<{ teacher_id: string; student_scope: string | null }[]>`
+      select teacher_id::text, student_scope from chat.teacher_file where teacher_id = any(${teacherIds}::uuid[])`;
+  }
+
   async currencyOf(teacherId: string): Promise<string | null> {
     const [t] = await this.prisma.$queryRaw<{ currency: string }[]>`
       select currency from chat.teacher_pay_terms where teacher_id = ${teacherId}::uuid and effective_month <= date_trunc('month', now())::date order by effective_month desc, created_at desc limit 1`;
