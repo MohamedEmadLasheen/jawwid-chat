@@ -22,7 +22,7 @@ afterEach(() => {
 
 describe('the teacher file lists the teacher\'s lateness, absences and decisions', () => {
   it('shows a recorded lateness and its deduction, asking for this teacher only', async () => {
-    const fetchMock = vi.fn(async () => json({ violations: [late] }))
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL) => json({ violations: [late] }))
     vi.stubGlobal('fetch', fetchMock)
     renderWithProviders(<DisciplineRecords teacherId="t-1" />, { staff: manager })
     expect(await screen.findByText('First deduction')).toBeInTheDocument()
