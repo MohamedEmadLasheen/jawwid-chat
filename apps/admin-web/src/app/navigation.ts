@@ -1,5 +1,6 @@
 import { ATTENDANCE_PATH, GRANTS_PATH } from '@/features/teacher-records/paths'
 import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
+import { LESSON_GROUPS_PATH } from '@/features/lesson-groups/paths'
 import { isSuperAdmin, navAreas, type DepartmentAccess, type NavArea } from '@/core/permissions/capabilities'
 import type { StaffRole } from '@/shared/types/domain'
 import {
@@ -148,6 +149,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   'month-result': 'finance',
   payroll: 'finance',
   'sales-pipeline': 'sales',
+  'lesson-groups': 'scheduling',
   trials: 'sales',
   'new-students': 'sales',
   schedule: 'scheduling',
@@ -178,6 +180,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   students: '/students',
   payments: '/payments',
   'sales-pipeline': SALES_PIPELINE_PATH,
+  'lesson-groups': LESSON_GROUPS_PATH,
   trials: '/trials',
   'new-students': '/trials/new-students',
   'needs-action': '/teachers/needs-action',
@@ -212,6 +215,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   students: 'students',
   payments: 'payments',
   'sales-pipeline': 'pipeline',
+  'lesson-groups': 'users',
   trials: 'trials',
   'new-students': 'newStudents',
   'needs-action': 'needsAction',
@@ -293,6 +297,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   // PD-11 T4 / PD-16: trial lessons and new students: Sales' workspace.
   // PD-59: the Sales pipeline leads Sales' workspace: a lead comes before its trial.
   { area: 'sales-pipeline', destination: 'sales' },
+  // PD-94: groups and courses, beside the schedule.
+  { area: 'lesson-groups', destination: 'scheduling' },
   { area: 'trials', destination: 'sales', label: ADMIN_TRIALS_LABEL },
   { area: 'new-students', destination: 'sales' },
   // Teacher credential review is a tab of the teacher's file, and a "Needs review" filter of the Teachers list (no entry of its own).

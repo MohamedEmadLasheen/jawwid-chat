@@ -26,6 +26,9 @@ import { TrialsPage } from '@/features/trials/TrialsPage'
 import { NewStudentsPage } from '@/features/trials/NewStudentsPage'
 import { SalesPipelinePage } from '@/features/sales-pipeline/SalesPipelinePage'
 import { SALES_PIPELINE_PATH } from '@/features/sales-pipeline/paths'
+import { LessonGroupsPage } from '@/features/lesson-groups/LessonGroupsPage'
+import { GroupPage } from '@/features/lesson-groups/GroupPage'
+import { LESSON_GROUPS_PATH } from '@/features/lesson-groups/paths'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
 import { ApplicantsPage } from '@/features/teacher-applicants/ApplicantsPage'
@@ -232,6 +235,9 @@ export function AppRoutes() {
         <Route path="/teachers/leave" element={<Navigate to="/teacher-attendance?section=leave" replace />} />
         {/* PD-11 T4: Sales' trials and Operations' new students (features/trials/area.tsx). */}
         <Route path="/trials" element={<Area area="trials"><TrialsPage /></Area>} />
+        {/* PD-94: groups and courses; the server decides each request (/lesson-groups*). */}
+        <Route path={LESSON_GROUPS_PATH} element={<Area area="lesson-groups"><LessonGroupsPage /></Area>} />
+        <Route path={`${LESSON_GROUPS_PATH}/:id`} element={<Area area="lesson-groups"><GroupPage /></Area>} />
         <Route path={SALES_PIPELINE_PATH} element={<Area area="sales-pipeline"><SalesPipelinePage /></Area>} />
         <Route path="/trials/new-students" element={<Area area="trials"><NewStudentsPage /></Area>} />
         <Route path="/teachers/discipline" element={<Navigate to="/teacher-attendance?section=excuses" replace />} />

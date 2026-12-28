@@ -9,7 +9,7 @@ import { api } from '@/core/api/client'
 
 export type Category = 'full_shift' | 'part_shift' | 'hourly' | 'unset'
 export type CalendarStatus = 'active' | 'trial' | 'paused' | 'moved'
-export type LessonKind = 'regular' | 'makeup' | 'trial'
+export type LessonKind = 'regular' | 'makeup' | 'trial' | 'group'
 /** [from, to) instants. */
 export type Interval = [string, string]
 
@@ -76,6 +76,18 @@ export type CalendarLesson =
       returning?: boolean
       /** A paused lesson's pause (not a payment hold); `note` only for who may read it. */
       pause?: { id: string | null; active: boolean; returnOn: string | null; note: string | null } | null
+      /**
+       * PD-94: a group lesson is ONE lesson (`kind: 'group'`) with no `learner`: the group's name and the student
+       * COUNT only (never names or prices here; the students come from GET /lessons/:id/group).
+       */
+      group?: { id: string; name: string; studentCount: number } | boolean | null
+      /** `/calendar` sends a group block flat: `group: true` with these (the nested object is `/me/calendar`'s). */
+      groupId?: string | null
+      groupName?: string | null
+      studentCount?: number | null
+      title?: string | null
+      /** PD-94: a student of the group is busy at the same time elsewhere (the teacher alone cannot clash: it is one lesson). */
+      studentClash?: boolean
     })
   | (LessonBase & { anonymous: true })
 

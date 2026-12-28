@@ -11064,6 +11064,120 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'This build does not know where the management site is. Update the app, or use the web.'**
   String get manageUnavailableBody;
+
+  /// PD-94: the group lesson block's label, e.g. “Fiqh, 6 students”.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{name}} =1{{name}, 1 student} other{{name}, {count} students}}'**
+  String groupLessonLabel(String name, int count);
+
+  /// PD-94: how many students.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No students} =1{1 student} other{{count} students}}'**
+  String groupStudentCount(int count);
+
+  /// PD-94: legend entry of the group lesson block.
+  ///
+  /// In en, this message translates to:
+  /// **'Group / course (one lesson, several students)'**
+  String get calendarLegendGroup;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson report'**
+  String get groupReportTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'One report goes to all the group\'s parents.'**
+  String get groupReportOneForAll;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get groupAttendanceHeader;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone is present. Untick whoever was absent.'**
+  String get groupAttendanceHint;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Everyone present} =1{1 absent} other{{count} absent}}'**
+  String groupAbsentCount(int count);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'An absent student\'s lesson is counted, with no make-up.'**
+  String get groupAbsentCounted;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'What was covered'**
+  String get groupCoveredLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Homework'**
+  String get groupHomeworkLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Private note (only this student\'s parent sees it)'**
+  String get groupPrivateNoteLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Private note'**
+  String get groupPrivateNoteToggle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Send the group report'**
+  String get groupReportSubmit;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the students. Please try again.'**
+  String get groupStudentsLoadFailed;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson'**
+  String get groupLessonSheetTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: attended'**
+  String groupMyChildPresent(String name);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: absent'**
+  String groupMyChildAbsent(String name);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher\'s note about {name}'**
+  String groupTeacherNoteFor(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

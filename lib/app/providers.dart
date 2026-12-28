@@ -123,6 +123,11 @@ final lessonRepositoryProvider = Provider<LessonRepository>((ref) {
   return const NoLessonRepository();
 });
 
+/// PD-94: group lessons (one attendance list and one report per lesson).
+final groupLessonRepositoryProvider = Provider<GroupLessonRepository>((ref) {
+  return const NoGroupLessonRepository();
+});
+
 /// PD-68: the reasons an absence or an apology is filed under -- the server's list, never the app's.
 final lessonReasonRepositoryProvider = Provider<LessonReasonRepository>((ref) {
   return const NoLessonReasonRepository();

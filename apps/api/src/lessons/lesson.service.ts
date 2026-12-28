@@ -39,6 +39,8 @@ import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform
 import { StaffAccessBasis } from '../platform/staff-scope';
 import { LessonWriter, changeOfOutcome } from './lesson-writer';
 import { NOT_A_MOVED_ORIGINAL, supersededSuspended } from './lesson-listing';
+import { GroupLessons } from './group-lessons';
+import { GROUP_LESSON_CHAT, NoGroupLessonChat, type GroupLessonChat } from './group-lesson-chat';
 import { ReportMaterials, hasMaterials, parseReportMaterials, type CardPractice, type ReportMaterialsInput } from '../materials/report-materials';
 
 /** PD-35: no teacher -- the scope of someone outside the Teachers department. */
@@ -64,7 +66,8 @@ export type LessonWithRelations = Lesson & {
 };
 
 /** The `where` fragment that keeps trials out of every learner-lesson query. */
-export const LEARNER_LESSON = { kind: { not: 'trial' } } as const;
+// PD-94: a group lesson (group_id set, no learner) is GroupLessons'; every learner-lesson query leaves it out.
+export const LEARNER_LESSON = { kind: { not: 'trial' }, groupId: null } as const;
 
 type LessonRow = Prisma.LessonGetPayload<{ include: typeof LESSON_INCLUDE }>;
 
@@ -150,6 +153,9 @@ export class LessonService {
   readonly reasons: LessonReasonService;
   /** PD-46: every write of chat.lesson, announced in its own transaction. */
   readonly writer: LessonWriter;
+  /** PD-94: group lessons (one lesson, many students). */
+  readonly groups: GroupLessons;
+  private groupChat: GroupLessonChat = new NoGroupLessonChat();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -170,10 +176,14 @@ export class LessonService {
     @Optional() teacherScope?: TeacherScopeService,
     // PD-63 stage 2: the reasons table. A positional harness without it reads the table directly.
     @Optional() reasons?: LessonReasonService,
+    // PD-94: where a group lesson's cards go (the group's chat). Until it is bound, a group lesson posts no card.
+    @Optional() @Inject(GROUP_LESSON_CHAT) groupChat?: GroupLessonChat,
   ) {
+    if (groupChat) this.groupChat = groupChat;
     this.teacherScope = teacherScope ?? new TeacherScopeService(prisma);
     this.reasons = reasons ?? new LessonReasonService(prisma);
     this.writer = new LessonWriter(prisma);
+    this.groups = new GroupLessons({ prisma, authz, conversations, writer: this.writer, audit, lessons: this, chat: () => this.groupChat });
   }
 
   /**
@@ -326,6 +336,8 @@ export class LessonService {
     // PD-35: a teacher supervisor under strict scope stands as 'manager' to their
     // own teachers' lessons only, and as the PD-8 supervisor to the rest.
     let narrowedTo: ReadonlySet<string> | null = null;
+    // PD-94: which group lessons this viewer reads (the same people, by the same rules, as for a private lesson).
+    let groupMode: { all: boolean; teacherIds?: string[]; supervisedLearners?: string[] } = { all: false };
     if (actor.kind === ActorKind.TEACHER) {
       standing = 'teacher';
       where.teacherId = actor.actorId;
@@ -339,9 +351,11 @@ export class LessonService {
       const teachers = await this.teachersFacts(actor);
       if (actor.staffRole === StaffRole.SUPER_ADMIN || (teachers.department && teachers.scope.all)) {
         standing = 'manager';
+        groupMode = { all: true };
       } else if (teachers.department && !teachers.scope.all) {
         standing = 'supervisor';
         narrowedTo = teachers.scope.teacherIds;
+        groupMode = { all: false, teacherIds: [...narrowedTo], supervisedLearners: await this.supervisedLearnerIds(actor, now) };
         where.OR = [
           { teacherId: { in: [...narrowedTo] } },
           { learnerId: { in: await this.supervisedLearnerIds(actor, now, query.learnerId) } },
@@ -349,6 +363,7 @@ export class LessonService {
       } else {
         standing = 'supervisor';
         where.learnerId = { in: await this.supervisedLearnerIds(actor, now, query.learnerId) };
+        groupMode = { all: false, supervisedLearners: await this.supervisedLearnerIds(actor, now) };
       }
     } else {
       throw new CommError(CommErrorCode.LESSON_DENIED, 'only people take part in lessons');
@@ -369,17 +384,24 @@ export class LessonService {
     // Group package lock: a lesson still to come of a child whose package ended is STOPPED until renewal -- the teacher reads
     // it as such and does not wait for a student who will not come.
     const stopped = await this.stoppedLearners(rows.filter((r) => r.outcome === null && r.startsAt > now).map((r) => r.learnerId));
-    return {
-      lessons: rows.map((r) => {
-        const l = learnerLesson(r);
-        const own: LessonStanding = narrowedTo?.has(l.teacherId) ? 'manager' : standing;
-        return {
-          ...this.toDto(l, own, now, escalation),
-          acts: this.actsFor(actor, own, l, now),
-          ...(r.outcome === null && r.startsAt > now && stopped.has(r.learnerId as string) ? { packageStopped: true } : {}),
-        };
-      }),
-    };
+    const privateLessons = rows.map((r) => {
+      const l = learnerLesson(r);
+      const own: LessonStanding = narrowedTo?.has(l.teacherId) ? 'manager' : standing;
+      return {
+        ...this.toDto(l, own, now, escalation),
+        acts: this.actsFor(actor, own, l, now),
+        ...(r.outcome === null && r.startsAt > now && stopped.has(r.learnerId as string) ? { packageStopped: true } : {}),
+      };
+    });
+    // PD-94: group lessons, as ONE lesson each. A viewer with no group lesson gets exactly the list they always had.
+    const groupLessons = await this.groups.list(actor, { from, to, teacherId: query.teacherId, learnerId: query.learnerId }, groupMode, now, escalation);
+    if (groupLessons.length === 0) return { lessons: privateLessons };
+    return { lessons: [...privateLessons, ...groupLessons].sort((a, b) => a.startsAt.localeCompare(b.startsAt)) };
+  }
+
+  /** The actor behind an id (for routes that hand an Actor to GroupLessons). */
+  conversations_actor(actorId: string): Promise<Actor> {
+    return this.conversations.requireActor(actorId);
   }
 
   /** PD-63 stage 3: whether the lesson counts toward the package right now (chat.lesson_counts), read inside the transaction. */
@@ -403,8 +425,15 @@ export class LessonService {
     return r ? { used: r.used, allowance: r.allowance, month: r.month.toISOString().slice(0, 7), willCount: r.will_count } : null;
   }
 
-  async get(actorId: string, lessonId: string, forTimes = false) {
+  async get(actorId: string, lessonId: string, forTimes = false): Promise<Awaited<ReturnType<LessonService['getPrivate']>>> {
     const actor = await this.conversations.requireActor(actorId);
+    // PD-94: a group lesson is read by its own rules (a parent: their own child's line only). Same fields as a private lesson's.
+    const group = await this.groups.get(actor, lessonId);
+    if (group) return group as unknown as Awaited<ReturnType<LessonService['getPrivate']>>;
+    return this.getPrivate(actor, lessonId, forTimes);
+  }
+
+  private async getPrivate(actor: Actor, lessonId: string, forTimes: boolean) {
     const { lesson, standing } = await this.load(actor, lessonId, forTimes);
     const now = new Date();
     const request = await this.requestView(lesson.id, standing);
@@ -966,6 +995,11 @@ export class LessonService {
    */
   async teacherApology(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const actor = await this.conversations.requireActor(actorId);
+    if (await this.groups.isGroup(lessonId)) {
+      const reason = textField(body, 'reason', MAX_TEXT, true) as string;
+      const category = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: reason });
+      return this.groups.teacherAbsence(actorId, lessonId, { act: 'teacher_apology', outcome: LessonOutcome.TEACHER_APOLOGY, note: reason, cause: null, excuseCategory: category?.code ?? null });
+    }
     // Owner, 2026-12-12: the apology is raised by supervision only. A teacher has none to raise: refused first.
     const first = await this.load(actor, lessonId);
     this.requireAct(actor, first.standing, 'teacher_apology');
@@ -1124,6 +1158,10 @@ export class LessonService {
    */
   async cancel(actorId: string, lessonId: string, body: Record<string, unknown>, cause: TeacherCancelCause | null = null) {
     const reason = textField(body, 'reason', MAX_TEXT, true) as string;
+    // PD-94: a teacher-caused cancellation (leave, suspension) POSTPONES the whole group's lesson; a plain one just cancels it.
+    if (await this.groups.isGroup(lessonId)) {
+      return this.groups.teacherAbsence(actorId, lessonId, { act: 'cancel', outcome: LessonOutcome.ADMIN_CANCELLED, note: reason, cause });
+    }
     return this.close(actorId, lessonId, 'cancel', LessonOutcome.ADMIN_CANCELLED, reason, async (tx, lesson, _actor, lang) => {
       await this.postCard(
         tx, lesson, null, CardKind.LESSON_CANCELLED,
@@ -1136,6 +1174,10 @@ export class LessonService {
   /** The teacher did not come. Recorded by the Teachers department; a make-up is owed. */
   async teacherNoShow(actorId: string, lessonId: string, body: Record<string, unknown>) {
     const note = textField(body, 'note', MAX_TEXT, true) as string;
+    if (await this.groups.isGroup(lessonId)) {
+      const category = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: note });
+      return this.groups.teacherAbsence(actorId, lessonId, { act: 'teacher_no_show', outcome: LessonOutcome.TEACHER_NO_SHOW, note, cause: null, excuseCategory: category?.code ?? null });
+    }
     // PD-63 stage 2: the teacher-side reason; staff data, never on the family's card (PD-50).
     const reason = await this.reasons.pickOptional('absence', 'teacher', reasonCodeField(body), { field: 'reasonCategory', text: note });
     return this.close(actorId, lessonId, 'teacher_no_show', LessonOutcome.TEACHER_NO_SHOW, note, async (tx, lesson, _actor, lang) => {
@@ -1351,6 +1393,7 @@ export class LessonService {
 
   /** PD-9 keeps the class_attended / class_missed vocabulary and emits it from outcomes. */
   async recordAttendance(tx: Tx, lesson: Lesson, actor: Actor, familyId: string) {
+    if (lesson.groupId) return; // PD-94: a group lesson's attendance is its lesson_attendance lines, written with the report
     const type =
       lesson.outcome === LessonOutcome.HELD ? 'class_attended'
         : lesson.outcome === LessonOutcome.STUDENT_NO_SHOW ? 'class_missed'
@@ -1383,6 +1426,14 @@ export class LessonService {
     lang: CardLanguage,
     opts: CardOptions = {},
   ): Promise<string | null> {
+    // PD-94: a group lesson's card goes to the group's chat (once, to every parent), never to one student's.
+    const groupId = (lesson as { groupId?: string | null }).groupId;
+    if (groupId && lesson.id) {
+      const ref = { id: lesson.id, groupId, organizationId: lesson.organizationId, teacherId: lesson.teacherId };
+      return kind === CardKind.LESSON_REPORT
+        ? this.groupChat.postReport(tx, ref, recorder, payload, lang)
+        : this.groupChat.postCard(tx, ref, recorder, kind, payload, lang, opts.idempotencyKey);
+    }
     const conv = await this.groupFor(tx, lesson);
     if (!conv) return null;
     return this.postCardInto(tx, conv, lesson.id, recorder, kind, payload, lang, opts);
@@ -1580,8 +1631,13 @@ export class LessonService {
   }
 
   /** Load a lesson the actor may see. A lesson they may not see is answered exactly as an unknown one. */
-  async load(actor: Actor, lessonId: string, forTimes = false): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
+  async load(actor: Actor, lessonId: string, forTimes = false, withGroups = false): Promise<{ lesson: LessonWithRelations; standing: LessonStanding }> {
     if (!isUuid(lessonId)) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
+    // PD-94: only the record flows (correction, report edit, history) accept a group lesson; everything else answers "unknown".
+    if (withGroups) {
+      const g = await this.groups.load(actor, lessonId);
+      if (g) return { lesson: g.lesson, standing: g.standing };
+    }
     const row = await this.prisma.lesson.findUnique({ where: { id: lessonId }, include: LESSON_INCLUDE });
     // A trial is TrialService's; here it is answered exactly as an unknown lesson.
     if (!row || row.kind === LessonKind.TRIAL) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
@@ -1708,6 +1764,7 @@ export class LessonService {
   }
 
   async languageOf(lesson: { learner: { familyId: string } }): Promise<CardLanguage> {
+    if (!lesson.learner.familyId) return 'ar'; // a group lesson has no single family
     const family = await this.prisma.family.findUnique({ where: { id: lesson.learner.familyId }, select: { language: true } });
     return family?.language === 'en' ? 'en' : 'ar';
   }

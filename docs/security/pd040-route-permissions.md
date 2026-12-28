@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-827 routes.
+845 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -321,6 +321,20 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/approve` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.approve` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/reject` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.reject` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/withdraw` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.withdraw` |
+| GET | `/api/v1/lesson-groups` | schedule.view | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.list` |
+| POST | `/api/v1/lesson-groups` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.create` |
+| GET | `/api/v1/lesson-groups/:id` | schedule.view | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.get` |
+| PATCH | `/api/v1/lesson-groups/:id` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.update` |
+| GET | `/api/v1/lesson-groups/:id/join-preview` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.joinPreview` |
+| POST | `/api/v1/lesson-groups/:id/members` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.addMember` |
+| DELETE | `/api/v1/lesson-groups/:id/members/:learnerId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.removeMember` |
+| PATCH | `/api/v1/lesson-groups/:id/members/:learnerId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setRenewal` |
+| POST | `/api/v1/lesson-groups/:id/payment-requests` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.requestPayment` |
+| PUT | `/api/v1/lesson-groups/:id/slots` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setSlots` |
+| GET | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.read` |
+| PUT | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.set` |
+| POST | `/api/v1/lesson-groups/moves` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.confirmMove` |
+| POST | `/api/v1/lesson-groups/moves/preview` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.previewMove` |
 | GET | `/api/v1/lesson-panel/learners` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanelLearners` |
 | GET | `/api/v1/lesson-reasons` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonReasons` |
 | POST | `/api/v1/lesson-rulings/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decide` |
@@ -333,6 +347,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lessons/:id/correction` | lessons.manage | `lessons/journey.controller.ts#JourneyController.correct` |
 | POST | `/api/v1/lessons/:id/correction-requests` | lessons.manage | `lessons/report-correction.controller.ts#ReportCorrectionController.request` |
 | POST | `/api/v1/lessons/:id/counting` | lessons.manage | `lessons/journey.controller.ts#JourneyController.decideCounting` |
+| GET | `/api/v1/lessons/:id/group` | lessons.view | `lessons/lesson.controller.ts#LessonController.groupView` |
+| POST | `/api/v1/lessons/:id/group-report` | lessons.manage | `lessons/lesson.controller.ts#LessonController.groupReport` |
 | GET | `/api/v1/lessons/:id/history` | lessons.view | `lessons/journey.controller.ts#JourneyController.history` |
 | POST | `/api/v1/lessons/:id/late-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.lateApology` |
 | POST | `/api/v1/lessons/:id/late-excuse` | lessons.manage | `lessons/journey.controller.ts#JourneyController.lateExcuse` |
@@ -346,9 +362,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/lessons/:id/makeup-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.makeupSlots` |
 | POST | `/api/v1/lessons/:id/move` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.move` |
 | GET | `/api/v1/lessons/:id/move-slots` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.moveSlots` |
+| POST | `/api/v1/lessons/:id/postpone` | lessons.manage | `lessons/lesson.controller.ts#LessonController.postpone` |
 | POST | `/api/v1/lessons/:id/report` | lessons.manage | `lessons/lesson.controller.ts#LessonController.report` |
 | POST | `/api/v1/lessons/:id/report/delete` | lessons.manage | `lessons/journey.controller.ts#JourneyController.deleteReport` |
 | POST | `/api/v1/lessons/:id/report/edit` | lessons.manage | `lessons/journey.controller.ts#JourneyController.editReport` |
+| POST | `/api/v1/lessons/:id/substitute` | lessons.manage | `lessons/lesson.controller.ts#LessonController.substitute` |
 | POST | `/api/v1/lessons/:id/teacher-apology` | lessons.manage | `lessons/lesson.controller.ts#LessonController.teacherApology` |
 | POST | `/api/v1/lessons/:id/teacher-no-show` | lessons.manage | `lessons/lesson.controller.ts#LessonController.teacherNoShow` |
 | GET | `/api/v1/lessons/:lessonId/rewards` | lessons.view | `rewards/reward.controller.ts#RewardController.forLesson` |

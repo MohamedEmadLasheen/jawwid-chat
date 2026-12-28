@@ -245,6 +245,8 @@ model Conversation {
   trialTeacherId String? @map("trial_teacher_id") @db.Uuid
   /// PD-35 B6: the department a department_room belongs to (20261027100000 owns the DDL).
   departmentId   String? @map("department_id") @db.Uuid
+  /// PD-94: the lesson group a class_group chat belongs to (20261228200002 owns the DDL).
+  lessonGroupId  String? @map("lesson_group_id") @db.Uuid
 
   state String @default("open")
 
@@ -1531,6 +1533,12 @@ model Lesson {
   /// PD-46 (CHATSCHED-007): the Idempotency-Key of the POST /lessons that created it; unique per createdBy.
   createKey            String?        @map("create_key")
   scheduleSlotId       String?        @map("schedule_slot_id") @db.Uuid
+  /// PD-94: set on a lesson of a lesson group (monthly group or course): one row for the whole group, no single learner.
+  groupId              String?        @map("group_id") @db.Uuid
+  group                LessonGroup?   @relation(fields: [groupId], references: [id])
+  groupSlotId          String?        @map("group_slot_id") @db.Uuid
+  attendance           LessonAttendance[]
+  substitutes          LessonSubstitute[]
   /// PD-31: the lesson this one replaces after a move (that row is rescheduled). Insert only.
   movedFrom            String?        @unique @map("moved_from") @db.Uuid
   /// PD-46: bumped by chat.lesson_bump_revision on any change a reader sees; never set by hand.
@@ -2380,6 +2388,8 @@ model TeacherSuspension {
 
 /// PD-11 T4: a prospective student, by display name only (BR-2).
 model TrialProspect {
+  /// PD-94: a trial for a whole lesson group.
+  lessonGroupId String? @map("lesson_group_id") @db.Uuid
   id             String   @id @default(uuid()) @db.Uuid
   organizationId String   @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
   displayName    String   @map("display_name")
@@ -2851,6 +2861,9 @@ model FamilyInstalment {
 /// change (chat.guard_payment_request); 20261022170000_chat_pd027_payments.sql
 /// owns the DDL and the rules.
 model PaymentRequest {
+  /// PD-94: a payment for a student's place in a lesson group, and the lessons it buys there.
+  lessonGroupMemberId String? @map("lesson_group_member_id") @db.Uuid
+  lessonGroupLessons  Int?    @map("lesson_group_lessons")
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId       String    @map("organization_id") @db.Uuid
   token                String    @unique
@@ -3782,5 +3795,150 @@ model StickerUsage {
 
   @@id([actorId, stickerId])
   @@map("sticker_usage")
+  @@schema("chat")
+}
+
+/// PD-94: a monthly group (جروب) or a fixed course (كورس). SQL owns the DDL (20261228200000).
+model LessonGroup {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @default(dbgenerated("chat.default_organization_id()")) @map("organization_id") @db.Uuid
+  /// monthly | course
+  kind           String
+  name           String
+  subject        String
+  teacherId      String    @map("teacher_id") @db.Uuid
+  /// The ONE supervisor who follows the whole group, whoever supervises its students.
+  supervisorId   String    @map("supervisor_id") @db.Uuid
+  maxStudents    Int?      @map("max_students")
+  priceMinor     BigInt    @map("price_minor")
+  currency       String    @default("EGP")
+  startsOn       DateTime? @map("starts_on") @db.Date
+  endsOn         DateTime? @map("ends_on") @db.Date
+  lessonsTotal   Int?      @map("lessons_total")
+  /// none | private | group
+  trialMode      String    @default("none") @map("trial_mode")
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  members  LessonGroupMember[]
+  slots    LessonGroupSlot[]
+  pay      LessonGroupPay[]
+  lessons  Lesson[]
+
+  @@map("lesson_group")
+  @@schema("chat")
+}
+
+model LessonGroupMember {
+  id         String    @id @default(uuid()) @db.Uuid
+  groupId    String    @map("group_id") @db.Uuid
+  group      LessonGroup @relation(fields: [groupId], references: [id])
+  learnerId  String    @map("learner_id") @db.Uuid
+  priceMinor BigInt    @map("price_minor")
+  /// normal | grant | offer
+  priceKind  String    @default("normal") @map("price_kind")
+  joinedOn   DateTime  @map("joined_on") @db.Date
+  leftOn     DateTime? @map("left_on") @db.Date
+  /// Monthly groups: the day this student's next payment is due.
+  renewalOn  DateTime? @map("renewal_on") @db.Date
+  addedBy    String    @map("added_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  credits LessonGroupCredit[]
+
+  @@map("lesson_group_member")
+  @@schema("chat")
+}
+
+model LessonGroupSlot {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  groupId         String    @map("group_id") @db.Uuid
+  group           LessonGroup @relation(fields: [groupId], references: [id])
+  weekday         Int       @db.SmallInt
+  startMinute     Int       @map("start_minute")
+  durationMinutes Int       @map("duration_minutes")
+  timezone        String
+  validFrom       DateTime  @map("valid_from") @db.Date
+  validTo         DateTime? @map("valid_to") @db.Date
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("lesson_group_slot")
+  @@schema("chat")
+}
+
+/// The group's hourly rate for its teacher. Read and written only through the teacher-file finance gate.
+model LessonGroupPay {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  groupId        String   @map("group_id") @db.Uuid
+  group          LessonGroup @relation(fields: [groupId], references: [id])
+  hourlyRate     Decimal  @map("hourly_rate") @db.Decimal(12, 2)
+  currency       String
+  effectiveFrom  DateTime @map("effective_from") @db.Date
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("lesson_group_pay")
+  @@schema("chat")
+}
+
+model LessonGroupCredit {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  memberId        String    @map("member_id") @db.Uuid
+  member          LessonGroupMember @relation(fields: [memberId], references: [id])
+  lessonsIncluded Int       @map("lessons_included")
+  priceMinor      BigInt    @map("price_minor")
+  startsOn        DateTime  @map("starts_on") @db.Date
+  /// payment_request | staff | carried
+  source          String
+  requestId       String?   @map("request_id") @db.Uuid
+  carriedFrom     String?   @map("carried_from")
+  voidedAt        DateTime? @map("voided_at") @db.Timestamptz
+  voidReason      String?   @map("void_reason")
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("lesson_group_credit")
+  @@schema("chat")
+}
+
+/// One line per student per group lesson. An absent student's lesson is counted (counted = true), with no make-up.
+model LessonAttendance {
+  lessonId       String   @map("lesson_id") @db.Uuid
+  lesson         Lesson   @relation(fields: [lessonId], references: [id])
+  learnerId      String   @map("learner_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  present        Boolean  @default(true)
+  counted        Boolean  @default(true)
+  /// Seen only by this student's family and the staff who already see this student's reports.
+  privateNote    String?  @map("private_note")
+  notedBy        String?  @map("noted_by") @db.Uuid
+  recordedBy     String   @map("recorded_by") @db.Uuid
+  recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+
+  @@id([lessonId, learnerId])
+  @@map("lesson_attendance")
+  @@schema("chat")
+}
+
+model LessonSubstitute {
+  id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  lessonId            String    @map("lesson_id") @db.Uuid
+  lesson              Lesson    @relation(fields: [lessonId], references: [id])
+  originalTeacherId   String    @map("original_teacher_id") @db.Uuid
+  substituteTeacherId String    @map("substitute_teacher_id") @db.Uuid
+  reason              String?
+  setBy               String    @map("set_by") @db.Uuid
+  setAt               DateTime  @default(now()) @map("set_at") @db.Timestamptz
+  txid                BigInt    @default(dbgenerated("txid_current()"))
+  undoneAt            DateTime? @map("undone_at") @db.Timestamptz
+
+  @@map("lesson_substitute")
   @@schema("chat")
 }

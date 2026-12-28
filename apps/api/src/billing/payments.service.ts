@@ -95,7 +95,8 @@ export class PaymentsService {
    * With instalmentId: the instalment's live link (made for what it still owes
    * if it has none) -- the other fields are the instalment's own.
    */
-  async createRequest(actorId: string, familyId: string, body: Record<string, unknown>) {
+  /** PD-94 `group`: a group payment names the member it pays for; the database credits that member's group ledger when it is paid. */
+  async createRequest(actorId: string, familyId: string, body: Record<string, unknown>, group?: { memberId: string; lessons: number }) {
     const { actor, access } = await this.billing.requireRecorder(actorId);
     const family = await this.billing.requireFamily(actor, access, familyId);
     const expiresInDays = expiryDays(body.expiresInDays);
@@ -148,6 +149,7 @@ export class PaymentsService {
             childName,
             ...terms,
             lessonSubscriptionId,
+            ...(group ? { lessonGroupMemberId: group.memberId, lessonGroupLessons: group.lessons } : {}),
             amountMinor: BigInt(amountMinor),
             currency,
             expiresAt: new Date(Date.now() + expiresInDays * 86_400_000),

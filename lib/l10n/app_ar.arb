@@ -2468,5 +2468,114 @@
   "manageUnavailableBody": "النسخة دي مش عارفة عنوان موقع الإدارة. حدّث التطبيق أو استخدم الويب.",
   "@manageUnavailableBody": {
     "description": "1.0.5 management tabs."
+  },
+  "groupLessonLabel": "{count, plural, =0{{name}} =1{{name}، طالب واحد} =2{{name}، طالبان} few{{name}، {count} طلاب} many{{name}، {count} طالبًا} other{{name}، {count} طالب}}",
+  "@groupLessonLabel": {
+    "description": "PD-94: the group lesson block's label, e.g. «فقه، 6 طلاب».",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupStudentCount": "{count, plural, =0{لا يوجد طلاب} =1{طالب واحد} =2{طالبان} few{{count} طلاب} many{{count} طالبًا} other{{count} طالب}}",
+  "@groupStudentCount": {
+    "description": "PD-94: how many students.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarLegendGroup": "جروب / كورس (درس واحد لعدة طلاب)",
+  "@calendarLegendGroup": {
+    "description": "PD-94: legend entry of the group lesson block."
+  },
+  "groupReportTitle": "تقرير درس الجروب",
+  "@groupReportTitle": {
+    "description": "PD-94: title of the group's attendance and report sheet."
+  },
+  "groupReportOneForAll": "تقرير واحد يوصل لكل أولياء أمور الجروب.",
+  "@groupReportOneForAll": {
+    "description": "PD-94: one report goes to all parents."
+  },
+  "groupAttendanceHeader": "الحضور",
+  "@groupAttendanceHeader": {
+    "description": "PD-94"
+  },
+  "groupAttendanceHint": "الكل حاضر. شيل العلامة عن اللي غاب.",
+  "@groupAttendanceHint": {
+    "description": "PD-94: everyone is present by default."
+  },
+  "groupAbsentCount": "{count, plural, =0{الكل حاضر} =1{غاب طالب واحد} =2{غاب طالبان} few{غاب {count} طلاب} many{غاب {count} طالبًا} other{غاب {count} طالب}}",
+  "@groupAbsentCount": {
+    "description": "PD-94: how many were unticked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupAbsentCounted": "الدرس بيتحسب للغايب، ومفيش تعويض.",
+  "@groupAbsentCounted": {
+    "description": "PD-94: an absent student's lesson is counted, no make-up."
+  },
+  "groupCoveredLabel": "اللي اتشرح في الدرس",
+  "@groupCoveredLabel": {
+    "description": "PD-94"
+  },
+  "groupHomeworkLabel": "الواجب",
+  "@groupHomeworkLabel": {
+    "description": "PD-94"
+  },
+  "groupPrivateNoteLabel": "ملاحظة خاصة (يراها ولي أمر الطالب فقط)",
+  "@groupPrivateNoteLabel": {
+    "description": "PD-94: a private note for one student."
+  },
+  "groupPrivateNoteToggle": "ملاحظة خاصة",
+  "@groupPrivateNoteToggle": {
+    "description": "PD-94: expand the private note of a student."
+  },
+  "groupReportSubmit": "إرسال التقرير للجروب",
+  "@groupReportSubmit": {
+    "description": "PD-94"
+  },
+  "groupStudentsLoadFailed": "مقدرناش نحمّل قائمة الطلاب. حاول تاني.",
+  "@groupStudentsLoadFailed": {
+    "description": "PD-94"
+  },
+  "groupLessonSheetTitle": "درس جروب",
+  "@groupLessonSheetTitle": {
+    "description": "PD-94: title of a parent's group lesson sheet."
+  },
+  "groupMyChildPresent": "{name}: حضر الدرس",
+  "@groupMyChildPresent": {
+    "description": "PD-94: the parent's own child's attendance line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupMyChildAbsent": "{name}: غاب عن الدرس",
+  "@groupMyChildAbsent": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupTeacherNoteFor": "ملاحظة المعلم عن {name}",
+  "@groupTeacherNoteFor": {
+    "description": "PD-94: the private note, seen by this child's family only.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

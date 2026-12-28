@@ -362,6 +362,15 @@ abstract final class StoryPalette {
   static const ctaForeground = Color(0xFF13232A);
 }
 
+/// PD-94: the group lesson (جروب / كورس) -- a violet fill, a violet and gold double border. No supervisor colour, no red (free
+/// time), no orange (a clash) and none of the blue/grey lesson states uses violet or gold, so a group is never mistaken.
+abstract final class GroupLessonPalette {
+  static const fill = Color(0xFFE6D9F5);
+  static const ink = Color(0xFF3A1C63);
+  static const border = Color(0xFF6A35B0);
+  static const gold = Color(0xFFC79A1E);
+}
+
 abstract final class Spacing {
   static const double spacing0 = 0;
   static const double spacing1 = 2;

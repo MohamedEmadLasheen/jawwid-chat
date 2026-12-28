@@ -1,0 +1,21 @@
+/* PD-94: groups and courses. Tokens and logical properties only, so Arabic and English mirror exactly. */
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); margin-block: var(--space-4); }
+.lg-sub { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); }
+.lg-mark { margin-inline-start: var(--space-2); }
+.lg-hint { margin: 0 0 var(--space-3); font-size: var(--fs-sm); color: var(--ink-muted); }
+.lg-time { display: block; }
+.lg-notice { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-md, 8px); background: var(--surface-2); }
+.lg-alert {
+  display: flex; gap: var(--space-3); align-items: flex-start; margin-block: var(--space-4); padding: var(--space-4);
+  border: 1px solid var(--sc-alert, #e56a00); border-inline-start-width: 5px; border-radius: var(--radius-md, 8px); background: var(--surface);
+}
+.lg-alert p { margin: var(--space-1) 0 var(--space-3); color: var(--ink-2); }
+.lg-form .lg-kind { display: inline-flex; }
+.lg-slots { border: 0; padding: 0; margin: 0 0 var(--space-4); display: grid; gap: var(--space-2); }
+.lg-slot { display: grid; grid-template-columns: minmax(7rem, 1.4fr) minmax(6rem, 1fr) minmax(4.5rem, 0.7fr) auto; gap: var(--space-2); align-items: center; }
+.lg-rate__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.lg-calc { margin-block: var(--space-3); }
+@media (max-width: 560px) {
+  .lg-slot { grid-template-columns: 1fr 1fr; }
+  .lg-rate__row { grid-template-columns: 1fr; }
+}

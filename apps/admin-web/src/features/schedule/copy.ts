@@ -118,6 +118,9 @@ export const S = {
   viewNamePlaceholder: { en: 'Name this filter', ar: 'اسم الفلتر' },
   filtersButton: { en: 'Filters', ar: 'عوامل التصفية' },
   done: { en: 'Done', ar: 'تم' },
+  groupLesson: { en: 'Group lesson', ar: 'حصة جروب' },
+  legendGroup: { en: 'Group or course lesson (one block for all its students)', ar: 'حصة جروب أو كورس (بلوك واحد لكل طلابه)' },
+  studentClash: { en: 'A student of this group has another lesson at the same time.', ar: 'أحد طلاب الجروب عنده حصة تانية في نفس الوقت.' },
   availableSlot: { en: 'Available, no student', ar: 'متاح بدون طالب' },
   onLeave: { en: 'On leave', ar: 'في إجازة' },
   noLessonsDay: { en: 'No lessons', ar: 'لا حصص' },
@@ -245,6 +248,7 @@ export const S = {
   attnOpen: { en: 'Show what needs attention', ar: 'عرض ما يحتاج انتباهك' },
   attnConflict: { en: '{teacher} has two lessons at {time}: {a} and {b}.', ar: 'لدى {teacher} حصتان في {time}: {a} و{b}.' },
   attnConflictMany: { en: '{teacher} has {n} lessons at once from {time}.', ar: 'لدى {teacher} {n} في وقت واحد من {time}.' },
+  attnStudentClash: { en: 'A student of {group} (with {teacher}, {time}) has another lesson at the same time.', ar: 'أحد طلاب {group} (مع {teacher}، {time}) عنده حصة تانية في نفس الوقت.' },
   attnAbsent: { en: '{teacher} is on leave with {n} that need a substitute, the first at {time}.', ar: 'إجازة {teacher} تشمل {n} تحتاج معلمًا بديلًا، أولها {time}.' },
   attnPayment: { en: 'The lesson of {student} with {teacher} at {time} is suspended until the family pays.', ar: 'حصة {student} مع {teacher} في {time} معلّقة حتى تدفع الأسرة.' },
   attnConflictAt: { en: '{teacher} has two lessons at {time}, one with another supervisor\'s student.', ar: 'لدى {teacher} حصتان في {time}، إحداهما لطالب لدى مشرف آخر.' },
@@ -420,6 +424,21 @@ export const KIND_LABEL: Record<LessonKind, Pair> = {
   regular: { en: 'Regular', ar: 'أساسية' },
   makeup: { en: 'Make-up', ar: 'تعويضية' },
   trial: { en: 'Trial', ar: 'تجريبية' },
+  group: { en: 'Group lesson', ar: 'حصة جروب' },
+}
+
+/** "6 students" / "6 طلاب": a count of a group's students in each language's grammar. */
+export function studentsCount(n: number, locale: 'ar' | 'en'): string {
+  if (locale === 'en') return n === 1 ? '1 student' : `${n} students`
+  if (n === 1) return 'طالب واحد'
+  if (n === 2) return 'طالبان'
+  if (n >= 3 && n <= 10) return `${n} طلاب`
+  return `${n} طالبًا`
+}
+
+/** The label of a group's block: "فقه، 6 طلاب" (the name, then the count). */
+export function groupLabel(name: string, n: number, locale: 'ar' | 'en'): string {
+  return joinList([name, studentsCount(n, locale)], locale)
 }
 
 export const OUTCOME_LABEL: Record<string, Pair> = {
