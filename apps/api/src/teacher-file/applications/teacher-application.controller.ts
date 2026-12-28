@@ -42,6 +42,10 @@ export class TeacherApplicationController {
   @SelfService() @Put('form/texts/:key')
   saveText(@ActorId() actorId: string, @Param('key') key: string, @Body() body: Record<string, unknown>) { return this.service.saveText(actorId, key, body ?? {}); }
 
+  // PD-95: the management meeting (لقاء الإدارة): who may be assigned (before :id)
+  @SelfService() @Get('meeting/assignees')
+  meetingAssignees(@ActorId() actorId: string) { return this.service.meetingAssignees(actorId); }
+
   @SelfService() @Get('by-teacher/:teacherId')
   byTeacher(@ActorId() actorId: string, @Param('teacherId') teacherId: string) { return this.service.byTeacher(actorId, teacherId); }
 
@@ -65,6 +69,15 @@ export class TeacherApplicationController {
 
   @SelfService() @Post(':id/message/send')
   resend(@ActorId() actorId: string, @Param('id') id: string) { return this.service.resend(actorId, id); }
+
+  @SelfService() @Put(':id/evaluation')
+  saveEvaluation(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.saveEvaluation(actorId, id, body ?? {}); }
+
+  @SelfService() @Put(':id/meeting/assignee')
+  assignMeeting(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.assignMeeting(actorId, id, body ?? {}); }
+
+  @SelfService() @Put(':id/meeting/note')
+  saveMeetingNote(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.service.saveMeetingNote(actorId, id, body ?? {}); }
 
   @SelfService() @Post(':id/disable-account')
   confirmDisable(@ActorId() actorId: string, @Param('id') id: string) { return this.service.confirmDisable(actorId, id); }

@@ -7,16 +7,23 @@ import { LoginRateLimiter } from '../../platform/auth/login-rate-limit';
 import { CommError, CommErrorCode } from '../../platform/errors';
 import { issueApplyToken, readApplyToken, APPLY_MIN_FILL_MS } from './application-form-token';
 import {
-  AnswerError, buildAnswers, sniffMatches, uploadKindOf, UPLOAD_LIMITS, MAX_FILES_PER_QUESTION,
+  AnswerError, buildAnswers, sniffMatches, uploadKindOf, UPLOAD_LIMITS, UPLOADS_FOR, MAX_FILES_PER_QUESTION, MAX_LINKS_PER_QUESTION,
   type UploadRef,
 } from './application-answers';
-import { STAGES, STAGE_LABEL_AR, TRACK, SUBJECTS, type Stage, type Subject } from './application-stages';
-import { outgoingText, renderStageMessage, trialInstructions } from './application-messages';
+import { STAGES, STAGE_LABEL_AR, HIRING_STAGE_LABEL_AR, SUBJECTS, trackFor, type HiringLevel, type Stage, type Subject } from './application-stages';
+import { HIRE_PREFIX, formatInterview, outgoingText, renderStageMessage, trialInstructions } from './application-messages';
 import { ApplicationMailer } from './application-mail';
-import { conflict, ensureDefaults, hashIp, loadQuestions, loadTexts, newTrackingToken, notFound, publicOrganizationId, trackingUrl, validation } from './application-common';
+import {
+  audiencesForJob, conflict, ensureDefaults, ensureHiringDefaults, hashIp, JOB_CLOSED_MESSAGE, loadJobBySlug, loadJobs, loadQuestions, loadTexts,
+  newTrackingToken, notFound, publicOrganizationId, trackingUrl, validation, type JobRow,
+} from './application-common';
+import { HIRING_STEPS } from './hiring-catalog';
 
 const UPLOAD_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_PENDING_DRAFTS = 3000;
+const MAX_SUBMISSIONS_PER_TASK = 10;
+const MAX_TASK_TEXT = 8000;
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
 
 export const STEPS = [
   { step: 1, title: 'بياناتك' },
@@ -40,24 +47,61 @@ export class TeacherApplicationPublicService {
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
   ) {}
 
-  async form() {
+  private limits() {
+    return {
+      image: { mimes: UPLOAD_LIMITS.image.mimes, maxBytes: UPLOAD_LIMITS.image.maxBytes },
+      file: { mimes: UPLOAD_LIMITS.file.mimes, maxBytes: UPLOAD_LIMITS.file.maxBytes },
+      video: { mimes: UPLOAD_LIMITS.video.mimes, maxBytes: UPLOAD_LIMITS.video.maxBytes },
+      audio: { mimes: UPLOAD_LIMITS.audio.mimes, maxBytes: UPLOAD_LIMITS.audio.maxBytes },
+      maxFilesPerQuestion: MAX_FILES_PER_QUESTION,
+    };
+  }
+
+  private jobView(j: JobRow) {
+    return { slug: j.slug, title: j.title_ar, department: j.department_key, departmentLabel: j.department_label, level: j.level, open: j.is_open };
+  }
+
+  /** GET /apply/jobs: the OPEN jobs, nothing else (a closed job is not listed anywhere). */
+  async jobs() {
     const org = await publicOrganizationId(this.prisma);
-    const questions = await loadQuestions(this.prisma, org);
+    const jobs = (await loadJobs(this.prisma, org)).filter((j) => j.is_open);
+    return { jobs: jobs.map((j) => this.jobView(j)) };
+  }
+
+  /**
+   * GET /apply/form (teachers) and GET /apply/form?job=<slug> (staff hiring). A closed job answers `{ job: { open: false },
+   * closedMessage }` and no questions; an unknown slug is a 404.
+   */
+  async form(jobSlug?: unknown) {
+    const org = await publicOrganizationId(this.prisma);
+    let job: JobRow | null = null;
+    if (typeof jobSlug === 'string' && jobSlug) {
+      job = await loadJobBySlug(this.prisma, org, jobSlug);
+      if (!job) throw notFound();
+      if (!job.is_open) return { job: this.jobView(job), closed: true, closedMessage: JOB_CLOSED_MESSAGE };
+    }
+    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
     return {
       formToken: issueApplyToken(),
       minFillMs: APPLY_MIN_FILL_MS,
-      steps: STEPS,
+      steps: job ? HIRING_STEPS : STEPS,
+      job: job ? this.jobView(job) : null,
+      closed: false,
       questions: questions.map((q) => ({
         id: q.id, key: q.key, step: q.step, kind: q.kind, label: q.labelAr, help: q.helpAr, options: q.options,
-        required: q.required, locked: q.locked,
+        required: q.required, locked: q.locked, condition: q.condition ?? null,
       })),
-      limits: {
-        image: { mimes: UPLOAD_LIMITS.image.mimes, maxBytes: UPLOAD_LIMITS.image.maxBytes },
-        file: { mimes: UPLOAD_LIMITS.file.mimes, maxBytes: UPLOAD_LIMITS.file.maxBytes },
-        video: { mimes: UPLOAD_LIMITS.video.mimes, maxBytes: UPLOAD_LIMITS.video.maxBytes },
-        maxFilesPerQuestion: MAX_FILES_PER_QUESTION,
-      },
+      limits: this.limits(),
     };
+  }
+
+  /** The job named by a request body, only when it is open. */
+  private async openJob(org: string, slug: unknown): Promise<JobRow | null> {
+    if (typeof slug !== 'string' || !slug) return null;
+    const job = await loadJobBySlug(this.prisma, org, slug);
+    if (!job) throw validation('job', 'وظيفة غير صحيحة');
+    if (!job.is_open) throw conflict(JOB_CLOSED_MESSAGE, { closed: true });
+    return job;
   }
 
   private requireToken(token: unknown): number {
@@ -76,14 +120,15 @@ export class TeacherApplicationPublicService {
     const questionKey = typeof body.questionKey === 'string' ? body.questionKey : '';
     const name = typeof body.fileName === 'string' ? body.fileName.replace(/[\u0000-\u001f\\/]/g, '').slice(0, 160) : null;
     const kind = uploadKindOf(mimeType);
-    if (!kind) throw validation('mimeType', 'نوع الملف غير مدعوم. المسموح: صور وPDF وفيديو MP4 أو MOV أو WebM');
+    if (!kind) throw validation('mimeType', 'نوع الملف غير مدعوم. المسموح: صور وPDF وفيديو MP4 أو MOV أو WebM وملفات صوتية');
     if (!Number.isFinite(byteSize) || byteSize <= 0) throw validation('byteSize', 'حجم الملف غير صحيح');
     if (byteSize > UPLOAD_LIMITS[kind].maxBytes) throw validation('byteSize', `الملف أكبر من الحد المسموح (${Math.round(UPLOAD_LIMITS[kind].maxBytes / 1048576)} ميجابايت)`);
     const org = await publicOrganizationId(this.prisma);
-    const questions = await loadQuestions(this.prisma, org);
+    const job = await this.openJob(org, body.job);
+    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
     const q = questions.find((x) => x.key === questionKey);
-    if (!q || (q.kind !== 'files' && q.kind !== 'video')) throw validation('questionKey', 'سؤال غير صحيح');
-    if ((q.kind === 'video') !== (kind === 'video')) throw validation('mimeType', 'نوع الملف لا يناسب هذا السؤال');
+    if (!q || (q.kind !== 'files' && q.kind !== 'video' && q.kind !== 'audio')) throw validation('questionKey', 'سؤال غير صحيح');
+    if (!UPLOADS_FOR[q.kind].includes(kind)) throw validation('mimeType', 'نوع الملف لا يناسب هذا السؤال');
     const [pending] = await this.prisma.$queryRaw<Array<{ n: number }>>`
       SELECT count(*)::int AS n FROM chat.teacher_application_file WHERE application_id IS NULL AND status = 'pending' AND upload_expires_at > now()`;
     if ((pending?.n ?? 0) > MAX_PENDING_DRAFTS) throw new CommError(CommErrorCode.VALIDATION, 'الخدمة مشغولة الآن، حاول بعد قليل', 429);
@@ -100,7 +145,7 @@ export class TeacherApplicationPublicService {
   async completeUpload(uploadId: string, body: Record<string, unknown>) {
     this.requireToken(body.formToken);
     if (!/^[0-9a-f-]{36}$/i.test(uploadId)) throw notFound();
-    const [row] = await this.prisma.$queryRaw<Array<{ object_key: string; kind: 'image' | 'file' | 'video'; byte_size: number; status: string; expired: boolean }>>`
+    const [row] = await this.prisma.$queryRaw<Array<{ object_key: string; kind: 'image' | 'file' | 'video' | 'audio'; byte_size: number; status: string; expired: boolean }>>`
       SELECT object_key, kind, byte_size::float8 AS byte_size, status, (upload_expires_at < now()) AS expired
         FROM chat.teacher_application_file WHERE id = ${uploadId}::uuid AND application_id IS NULL`;
     if (!row || row.expired) throw notFound();
@@ -140,11 +185,13 @@ export class TeacherApplicationPublicService {
 
     const org = await publicOrganizationId(this.prisma);
     await ensureDefaults(this.prisma, org);
-    const questions = await loadQuestions(this.prisma, org);
+    const job = await this.openJob(org, body.job);
+    const circle = job ? 'hiring' : 'teacher';
+    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
     const wanted = new Set<string>();
     for (const q of questions) {
       const v = answers[q.key] as { uploadIds?: unknown } | undefined;
-      if ((q.kind === 'files' || q.kind === 'video') && v && Array.isArray(v.uploadIds)) v.uploadIds.forEach((x) => wanted.add(String(x)));
+      if ((q.kind === 'files' || q.kind === 'video' || q.kind === 'audio') && v && Array.isArray(v.uploadIds)) v.uploadIds.forEach((x) => wanted.add(String(x)));
     }
     const ids = [...wanted].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
     const rows = ids.length
@@ -156,7 +203,7 @@ export class TeacherApplicationPublicService {
 
     let built;
     try {
-      built = buildAnswers(questions, answers, uploads);
+      built = buildAnswers(questions, answers, uploads, circle);
     } catch (e) {
       if (e instanceof AnswerError) {
         throw new CommError(CommErrorCode.VALIDATION, e.message, 400, { field: e.field, fields: (e as unknown as { all?: unknown }).all });
@@ -166,15 +213,15 @@ export class TeacherApplicationPublicService {
 
     const token = newTrackingToken();
     const texts = await loadTexts(this.prisma, org);
-    const message = renderStageMessage({ stage: 'received', name: built.core.name, texts });
+    const message = renderStageMessage({ stage: 'received', name: built.core.name, texts, prefix: job ? HIRE_PREFIX : '' });
     const applicationId = randomUUID();
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`
-          INSERT INTO chat.teacher_application (id, organization_id, token, name, email, whatsapp, subject, country, experience_years, has_video, answers, submit_ip_hash)
+          INSERT INTO chat.teacher_application (id, organization_id, token, name, email, whatsapp, subject, country, experience_years, has_video, answers, submit_ip_hash, circle, job_id)
           VALUES (${applicationId}::uuid, ${org}::uuid, ${token}, ${built.core.name}, ${built.core.email}, ${built.core.whatsapp}, ${built.core.subject},
                   ${built.core.country}, ${built.core.experienceYears},
-                  ${built.stored.some((a) => a.kind === 'video')}, ${JSON.stringify(built.stored)}::jsonb, ${hashIp(ip)})`;
+                  ${built.stored.some((a) => a.kind === 'video')}, ${JSON.stringify(built.stored)}::jsonb, ${hashIp(ip)}, ${circle}, ${job ? job.id : null}::uuid)`;
         if (built.usedUploadIds.length) {
           const n = await tx.$executeRaw`
             UPDATE chat.teacher_application_file f SET application_id = ${applicationId}::uuid
@@ -182,7 +229,7 @@ export class TeacherApplicationPublicService {
           if (n !== built.usedUploadIds.length) throw conflict('الملفات لم تعد متاحة، أعد رفعها');
         }
         await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, to_stage, body) VALUES (${applicationId}::uuid, 'submitted', 'received', 'تقديم الطلب')`;
-        await tx.$executeRaw`INSERT INTO chat.teacher_application_message (application_id, stage, body) VALUES (${applicationId}::uuid, 'received', ${message})`;
+        if (message.trim()) await tx.$executeRaw`INSERT INTO chat.teacher_application_message (application_id, stage, body) VALUES (${applicationId}::uuid, 'received', ${message})`;
       });
     } catch (e) {
       const code = (e as { code?: string; meta?: { code?: string } })?.meta?.code ?? (e as { code?: string })?.code;
@@ -206,18 +253,11 @@ export class TeacherApplicationPublicService {
 
   /**
    * GET /apply/status/:token. Only this application's own, applicant-safe fields: never the internal reason, the notes,
-   * the history's actors, other applicants, or the teacher account.
+   * the history's actors, the department manager's opinion, the training rating, other applicants, or the teacher account.
    */
   async status(token: string) {
-    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw notFound();
-    const [a] = await this.prisma.$queryRaw<Array<{
-      id: string; organization_id: string; name: string; subject: Subject; stage: Stage; stage_entered_at: Date; created_at: Date;
-      interview_at: Date | null; interview_time_zone: string | null; meeting_link: string | null; visible_reason: string | null; rejected_from_stage: string | null;
-    }>>`
-      SELECT id::text AS id, organization_id::text AS organization_id, name, subject, stage, stage_entered_at, created_at, interview_at, interview_time_zone,
-             meeting_link, visible_reason, rejected_from_stage
-        FROM chat.teacher_application WHERE token = ${token}`;
-    if (!a) throw notFound();
+    if (!TOKEN_RE.test(token)) throw notFound();
+    const a = await this.loadByToken(token);
     const [m] = await this.prisma.$queryRaw<Array<{ body: string; created_at: Date; stage: string }>>`
       SELECT body, created_at, stage FROM chat.teacher_application_message WHERE application_id = ${a.id}::uuid AND stage = ${a.stage}
        ORDER BY created_at DESC LIMIT 1`;
@@ -227,19 +267,26 @@ export class TeacherApplicationPublicService {
     const texts = await loadTexts(this.prisma, a.organization_id);
     const reached = new Map<string, Date>();
     for (const h of history) if (!reached.has(h.to_stage)) reached.set(h.to_stage, h.created_at);
+    const hiring = a.circle === 'hiring';
+    const labels = hiring ? HIRING_STAGE_LABEL_AR : STAGE_LABEL_AR;
     const rejected = a.stage === 'rejected';
-    const currentIndex = rejected ? TRACK.indexOf((a.rejected_from_stage as Stage) ?? 'received') : TRACK.indexOf(a.stage);
+    const track = trackFor(a.circle, a.level, reached.has('management_meeting') || a.stage === 'management_meeting' || a.rejected_from_stage === 'management_meeting');
+    const at = rejected ? ((a.rejected_from_stage as Stage) ?? 'received') : a.stage;
+    // A stage that is skipped (no second interview, no training) is "done" once a later one is reached; the index decides.
+    const currentIndex = Math.max(0, track.indexOf(at));
     const showInterview = a.stage === 'first_interview' || a.stage === 'second_interview';
     return {
+      kind: a.circle,
       name: a.name,
       subject: a.subject,
+      jobTitle: a.job_title,
       submittedAt: a.created_at.toISOString(),
       stage: a.stage,
-      stageLabel: STAGE_LABEL_AR[a.stage],
+      stageLabel: labels[a.stage],
       rejected,
-      stages: TRACK.map((s, i) => ({
+      stages: track.map((s, i) => ({
         key: s,
-        label: STAGE_LABEL_AR[s],
+        label: labels[s],
         state: rejected ? (i <= currentIndex ? 'done' : 'upcoming') : i < currentIndex ? 'done' : i === currentIndex ? 'current' : 'upcoming',
         reachedAt: reached.get(s)?.toISOString() ?? null,
       })),
@@ -247,11 +294,152 @@ export class TeacherApplicationPublicService {
       interview: showInterview && a.interview_at && a.interview_time_zone
         ? { at: a.interview_at.toISOString(), timeZone: a.interview_time_zone, meetingLink: a.meeting_link }
         : null,
-      trialInstructions: a.stage === 'first_interview' ? trialInstructions(texts, a.subject) : null,
+      trialInstructions: !hiring && a.subject && a.stage === 'first_interview' ? trialInstructions(texts, a.subject) : null,
+      tasks: hiring ? await this.tasksView(a.id, !rejected && a.stage !== 'contract') : [],
+      limits: hiring ? this.limits() : null,
       // The applicant's own reason (written for them), never the management-only one.
       visibleReason: rejected ? a.visible_reason : null,
     };
   }
+
+  private async loadByToken(token: string) {
+    const [a] = await this.prisma.$queryRaw<Array<{
+      id: string; organization_id: string; name: string; subject: Subject | null; stage: Stage; stage_entered_at: Date; created_at: Date;
+      interview_at: Date | null; interview_time_zone: string | null; meeting_link: string | null; visible_reason: string | null; rejected_from_stage: string | null;
+      circle: 'teacher' | 'hiring'; level: HiringLevel | null; job_title: string | null;
+    }>>`
+      SELECT a.id::text AS id, a.organization_id::text AS organization_id, a.name, a.subject, a.stage, a.stage_entered_at, a.created_at, a.interview_at,
+             a.interview_time_zone, a.meeting_link, a.visible_reason, a.rejected_from_stage, a.circle, j.level AS level, j.title_ar AS job_title
+        FROM chat.teacher_application a LEFT JOIN chat.hiring_job j ON j.id = a.job_id WHERE a.token = ${token}`;
+    if (!a) throw notFound();
+    return a;
+  }
+
+  /** The practical tasks this applicant was sent, with their own answers (never anybody else's). */
+  private async tasksView(applicationId: string, canSubmit: boolean) {
+    const tasks = await this.prisma.$queryRaw<Array<{ id: string; body: string; due_at: Date; created_at: Date }>>`
+      SELECT id::text AS id, body, due_at, created_at FROM chat.hiring_application_task WHERE application_id = ${applicationId}::uuid ORDER BY created_at, id`;
+    if (!tasks.length) return [];
+    const subs = await this.prisma.$queryRaw<Array<{ id: string; application_task_id: string; body: string | null; links: unknown; file_ids: unknown; late: boolean; created_at: Date }>>`
+      SELECT id::text AS id, application_task_id::text AS application_task_id, body, links, file_ids, late, created_at
+        FROM chat.hiring_task_submission WHERE application_id = ${applicationId}::uuid ORDER BY created_at, id`;
+    const files = await this.prisma.$queryRaw<Array<{ id: string; kind: string; original_name: string | null; mime_type: string; byte_size: number }>>`
+      SELECT id::text AS id, kind, original_name, mime_type, byte_size::float8 AS byte_size FROM chat.teacher_application_file
+       WHERE application_id = ${applicationId}::uuid AND status = 'ready' AND question_key LIKE 'task:%'`;
+    const byId = new Map(files.map((f) => [f.id, f]));
+    const now = Date.now();
+    return tasks.map((t) => ({
+      id: t.id,
+      body: t.body,
+      dueAt: t.due_at.toISOString(),
+      overdue: t.due_at.getTime() < now,
+      canSubmit,
+      submissions: subs
+        .filter((x) => x.application_task_id === t.id)
+        .map((x) => ({
+          id: x.id,
+          text: x.body,
+          links: (x.links as string[]) ?? [],
+          files: ((x.file_ids as string[]) ?? []).map((id) => byId.get(id)).filter((f): f is NonNullable<typeof f> => !!f)
+            .map((f) => ({ id: f.id, kind: f.kind, name: f.original_name, mimeType: f.mime_type, byteSize: Number(f.byte_size) })),
+          late: x.late,
+          at: x.created_at.toISOString(),
+        })),
+    }));
+  }
+
+  /** The application behind a tracking link, only when it is a hiring one that was sent a task and is still open. */
+  private async taskApplication(token: string) {
+    if (!TOKEN_RE.test(token)) throw notFound();
+    const a = await this.loadByToken(token);
+    if (a.circle !== 'hiring') throw notFound();
+    if (a.stage === 'rejected' || a.stage === 'contract') throw conflict('لا يمكن إرسال إجابة على هذه المرحلة');
+    return a;
+  }
+
+  /** POST /apply/status/:token/uploads: a signed PUT for a file that answers a practical task (voice, document, image, video). */
+  async mintTaskUpload(token: string, body: Record<string, unknown>, ip: string | undefined) {
+    const a = await this.taskApplication(token);
+    await this.limiter.reserve(`apply-task-upload:${token.slice(0, 16)}`, ip);
+    const [has] = await this.prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.hiring_application_task WHERE application_id = ${a.id}::uuid`;
+    if (!has?.n) throw conflict('لا توجد مهمة لهذا الطلب');
+    const mimeType = typeof body.mimeType === 'string' ? body.mimeType.toLowerCase() : '';
+    const byteSize = typeof body.byteSize === 'number' ? Math.floor(body.byteSize) : NaN;
+    const name = typeof body.fileName === 'string' ? body.fileName.replace(/[\u0000-\u001f\\/]/g, '').slice(0, 160) : null;
+    const kind = uploadKindOf(mimeType);
+    if (!kind) throw validation('mimeType', 'نوع الملف غير مدعوم. المسموح: صور وPDF وفيديو وملفات صوتية');
+    if (!Number.isFinite(byteSize) || byteSize <= 0) throw validation('byteSize', 'حجم الملف غير صحيح');
+    if (byteSize > UPLOAD_LIMITS[kind].maxBytes) throw validation('byteSize', `الملف أكبر من الحد المسموح (${Math.round(UPLOAD_LIMITS[kind].maxBytes / 1048576)} ميجابايت)`);
+    const [pending] = await this.prisma.$queryRaw<Array<{ n: number }>>`
+      SELECT count(*)::int AS n FROM chat.teacher_application_file WHERE application_id = ${a.id}::uuid AND question_key = 'task' AND status = 'pending' AND upload_expires_at > now()`;
+    if ((pending?.n ?? 0) >= 20) throw new CommError(CommErrorCode.VALIDATION, 'كثير من الملفات قيد الرفع، حاول بعد قليل', 429);
+    const grant = await this.storage.authorizeUpload({ prefix: `teacher-applications/${a.id}`, mimeType, byteSize });
+    const id = randomUUID();
+    const expires = new Date(Date.now() + UPLOAD_TTL_MS);
+    await this.prisma.$executeRaw`
+      INSERT INTO chat.teacher_application_file (id, organization_id, application_id, question_key, kind, object_key, mime_type, byte_size, original_name, upload_expires_at)
+      VALUES (${id}::uuid, ${a.organization_id}::uuid, ${a.id}::uuid, 'task', ${kind}, ${grant.objectKey}, ${mimeType}, ${byteSize}, ${name}, ${expires})`;
+    return { uploadId: id, uploadUrl: grant.uploadUrl, method: grant.method, headers: grant.headers, expiresAt: grant.expiresAt };
+  }
+
+  /** POST /apply/status/:token/uploads/:id/complete: looks at the stored bytes themselves. */
+  async completeTaskUpload(token: string, uploadId: string) {
+    const a = await this.taskApplication(token);
+    if (!/^[0-9a-f-]{36}$/i.test(uploadId)) throw notFound();
+    const [row] = await this.prisma.$queryRaw<Array<{ object_key: string; kind: 'image' | 'file' | 'video' | 'audio'; byte_size: number; status: string; expired: boolean }>>`
+      SELECT object_key, kind, byte_size::float8 AS byte_size, status, (upload_expires_at < now()) AS expired
+        FROM chat.teacher_application_file WHERE id = ${uploadId}::uuid AND application_id = ${a.id}::uuid AND question_key = 'task'`;
+    if (!row || row.expired) throw notFound();
+    if (row.status === 'ready') return { ok: true };
+    const head = await this.storage.readHead(row.object_key, 32);
+    const bad = !head || head.byteSize !== Number(row.byte_size) || !sniffMatches(row.kind, head.head);
+    if (bad) {
+      if (head) await this.storage.delete(row.object_key).catch(() => undefined);
+      await this.prisma.$executeRaw`DELETE FROM chat.teacher_application_file WHERE id = ${uploadId}::uuid AND application_id = ${a.id}::uuid`;
+      throw validation('file', head ? 'الملف ليس من النوع الذي اخترته' : 'لم يكتمل رفع الملف، أعد المحاولة');
+    }
+    await this.prisma.$executeRaw`UPDATE chat.teacher_application_file SET status = 'ready' WHERE id = ${uploadId}::uuid`;
+    return { ok: true };
+  }
+
+  /** POST /apply/status/:token/tasks/:taskId/submissions { text?, links?, uploadIds? }: text, voice, files or links; at least one. */
+  async submitTask(token: string, taskId: string, body: Record<string, unknown>, ip: string | undefined) {
+    const a = await this.taskApplication(token);
+    await this.limiter.reserve(`apply-task-submit:${token.slice(0, 16)}`, ip);
+    if (!/^[0-9a-f-]{36}$/i.test(taskId)) throw notFound();
+    const [task] = await this.prisma.$queryRaw<Array<{ id: string; due_at: Date }>>`
+      SELECT id::text AS id, due_at FROM chat.hiring_application_task WHERE id = ${taskId}::uuid AND application_id = ${a.id}::uuid`;
+    if (!task) throw notFound();
+    const text = typeof body.text === 'string' ? body.text.trim().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '') : '';
+    if (text.length > MAX_TASK_TEXT) throw validation('text', 'الإجابة أطول من المسموح');
+    const links = (Array.isArray(body.links) ? body.links : []).map((l) => {
+      let u: URL;
+      try { u = new URL(String(l).trim()); } catch { throw validation('links', 'الرابط غير صحيح'); }
+      if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.toString().length > 500) throw validation('links', 'الرابط غير صحيح');
+      return u.toString();
+    });
+    if (links.length > MAX_LINKS_PER_QUESTION) throw validation('links', 'عدد الروابط أكبر من المسموح');
+    const ids = [...new Set((Array.isArray(body.uploadIds) ? body.uploadIds : []).map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    if (ids.length > MAX_FILES_PER_QUESTION) throw validation('uploadIds', 'عدد الملفات أكبر من المسموح');
+    if (!text && !links.length && !ids.length) throw validation('text', 'اكتب إجابتك أو أرفق ملفًا أو رابطًا');
+    const [count] = await this.prisma.$queryRaw<Array<{ n: number }>>`
+      SELECT count(*)::int AS n FROM chat.hiring_task_submission WHERE application_task_id = ${task.id}::uuid`;
+    if ((count?.n ?? 0) >= MAX_SUBMISSIONS_PER_TASK) throw conflict('وصلت إلى الحد الأقصى من الإجابات لهذه المهمة');
+    const late = task.due_at.getTime() < Date.now();
+    await this.prisma.$transaction(async (tx) => {
+      if (ids.length) {
+        const n = await tx.$executeRaw`
+          UPDATE chat.teacher_application_file SET question_key = ${`task:${task.id}`}
+           WHERE id = ANY(${ids}::uuid[]) AND application_id = ${a.id}::uuid AND status = 'ready' AND question_key = 'task'`;
+        if (n !== ids.length) throw conflict('الملفات لم تعد متاحة، أعد رفعها');
+      }
+      await tx.$executeRaw`
+        INSERT INTO chat.hiring_task_submission (application_id, application_task_id, body, links, file_ids, late)
+        VALUES (${a.id}::uuid, ${task.id}::uuid, ${text || null}, ${JSON.stringify(links)}::jsonb, ${JSON.stringify(ids)}::jsonb, ${late})`;
+      await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, body) VALUES (${a.id}::uuid, 'task_submitted', ${late ? 'تسليم المهمة بعد الموعد' : 'تسليم المهمة'})`;
+    });
+    return this.status(token);
+  }
 }
 
-export { STAGES, SUBJECTS };
+export { STAGES, SUBJECTS, formatInterview };
