@@ -9,7 +9,6 @@ import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/design/theme.dart';
 import 'package:jawwid_chat/features/lessons/presentation/child_schedule_screen.dart';
 import 'package:jawwid_chat/features/lessons/presentation/group_lesson_sheet.dart';
-import 'package:jawwid_chat/features/lessons/presentation/lesson_ticket_sheet.dart';
 import 'package:jawwid_chat/features/lessons/presentation/teacher_schedule_screen.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/group_lesson.dart';
