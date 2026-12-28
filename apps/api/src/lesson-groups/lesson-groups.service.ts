@@ -1,11 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { LessonWriter } from '../lessons/lesson-writer';
 import { PrismaService } from '../platform/prisma.service';
 import { AUDIT_SERVICE, IDENTITY_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import type { IdentityService } from '../platform/identity.service';
 import type { Actor } from '../platform/types';
-import { ActorKind, StaffRole } from '../communication/contracts/vocab';
+import { ActorKind, LessonOutcome, StaffRole } from '../communication/contracts/vocab';
 import { CommEvent } from '../communication/contracts/events';
 import { OutboxService } from '../communication/outbox/outbox.service';
 import { PaymentsService } from '../billing/payments.service';
@@ -368,11 +369,13 @@ export class LessonGroupsService {
       UPDATE chat.lesson_group_slot SET valid_to = greatest(valid_from, ${from}::date) WHERE group_id = ${groupId}::uuid AND valid_to IS NULL RETURNING id::text`;
     // Open future lessons of the times that ended are moved away (never deleted), exactly as private schedule changes do.
     if (ended.length > 0) {
-      await tx.$executeRaw`
-        UPDATE chat.lesson SET outcome = 'rescheduled', outcome_note = 'group times changed', outcome_by_kind = 'staff',
-               outcome_by = ${w.actor.actorId}::uuid, outcome_at = now()
-         WHERE group_id = ${groupId}::uuid AND outcome IS NULL AND starts_at > now()
-           AND group_slot_id = ANY(${ended.map((e) => e.id)}::uuid[])`;
+      // PD-46: every write of chat.lesson goes through LessonWriter, which announces each moved lesson.
+      await new LessonWriter(this.prisma).updateMany(
+        tx,
+        'moved',
+        { groupId, outcome: null, startsAt: { gt: new Date() }, groupSlotId: { in: ended.map((e) => e.id) } },
+        { outcome: LessonOutcome.RESCHEDULED, outcomeNote: 'group times changed', outcomeByKind: 'staff', outcomeBy: w.actor.actorId, outcomeAt: new Date() },
+      );
     }
     for (const s of slots) {
       await tx.$executeRaw`
