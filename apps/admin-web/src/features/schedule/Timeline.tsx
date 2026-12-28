@@ -53,7 +53,8 @@ export function isGroupLesson(l: CalendarLesson): boolean {
 /** A group lesson's name and student count; null for any other lesson. */
 export function groupOf(l: CalendarLesson): { name: string; count: number } | null {
   if (l.anonymous || !isGroupLesson(l)) return null
-  return l.group ? { name: l.group.name, count: l.group.studentCount } : null
+  if (l.group && typeof l.group === 'object') return { name: l.group.name, count: l.group.studentCount }
+  return l.groupName != null ? { name: l.groupName, count: l.studentCount ?? 0 } : null
 }
 
 export function lessonName(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en' = tx({ en: 'en', ar: 'ar' }) as 'ar' | 'en'): string {

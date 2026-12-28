@@ -80,7 +80,12 @@ export type CalendarLesson =
        * PD-93: a group lesson is ONE lesson (`kind: 'group'`) with no `learner`: the group's name and the student
        * COUNT only (never names or prices here; the students come from GET /lessons/:id/group).
        */
-      group?: { id: string; name: string; studentCount: number } | null
+      group?: { id: string; name: string; studentCount: number } | boolean | null
+      /** `/calendar` sends a group block flat: `group: true` with these (the nested object is `/me/calendar`'s). */
+      groupId?: string | null
+      groupName?: string | null
+      studentCount?: number | null
+      title?: string | null
       /** PD-93: a student of the group is busy at the same time elsewhere (the teacher alone cannot clash: it is one lesson). */
       studentClash?: boolean
     })

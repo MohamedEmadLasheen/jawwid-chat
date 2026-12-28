@@ -43,6 +43,13 @@ describe('the group block: label and class', () => {
     expect(KIND_LABEL.group.ar).toBe('حصة جروب')
   })
 
+  it('reads the flat block GET /calendar really sends (group: true, groupName, studentCount)', () => {
+    const l = group({ group: true, groupId: 'grp-1', groupName: 'فقه', studentCount: 5 })
+    expect(isGroupLesson(l)).toBe(true)
+    expect(groupOf(l)).toEqual({ name: 'فقه', count: 5 })
+    expect(lessonName(l, tx, 'ar')).toBe('فقه، 5 طلاب')
+  })
+
   it('wears its own colour class: never a supervisor colour, red, orange, pause grey, return blue or the no-colour fill', () => {
     const cls = lessonClasses(group({ colorKey: 'sky' }), opts)
     expect(cls).toContain('sc-lesson--group')

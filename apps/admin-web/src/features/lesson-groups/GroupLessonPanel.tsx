@@ -38,8 +38,11 @@ export function GroupLessonPanel({
   const [picking, setPicking] = useState(false)
   const [subId, setSubId] = useState('')
   const teachers = useTeacherOptions()
-  const g = !lesson.anonymous ? lesson.group : null
-  const name = g?.name ?? students.data?.group.name ?? tx(S.groupLesson)
+  // `/calendar` sends the block flat (groupId, groupName, studentCount); `/me/calendar` nests it.
+  const g = lesson.anonymous ? null : typeof lesson.group === 'object' && lesson.group
+    ? lesson.group
+    : lesson.groupId ? { id: lesson.groupId, name: lesson.groupName ?? '', studentCount: lesson.studentCount ?? 0 } : null
+  const name = g?.name || (students.data?.group.name ?? tx(S.groupLesson))
   const count = students.data?.students.length ?? g?.studentCount ?? 0
   const title = groupLabel(name, count, locale)
   const may = students.data?.canManage === true && (lesson.anonymous || !lesson.outcome) && new Date(lesson.endsAt).getTime() > Date.now()

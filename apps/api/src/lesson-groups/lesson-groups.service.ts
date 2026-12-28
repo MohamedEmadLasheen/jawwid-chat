@@ -219,6 +219,8 @@ export class LessonGroupsService {
       return gid;
     });
     await this.syncChat(id, w.actor);
+    // The weekly times become lessons now, not at the next sweep: the block must be on the schedule when the group is created.
+    if (slots.length > 0) await this.materializeBestEffort();
     return this.detailFor(w, await this.loadGroup(w.orgId, id));
   }
 
