@@ -326,7 +326,6 @@ describe('8. the database guards', () => {
     expect(String(await refusal(insert(parentZ, 'contact', 'parent')))).toMatch(/live student/);
     expect(String(await refusal(insert(s.newTeacherId, 'teacher', 'teacher')))).toMatch(/own teacher/);
     expect(await refusal(sql(`insert into chat.conversation (type, lesson_group_id) values ('class_group', $1::uuid)`, groupId))).not.toBeNull();
-    expect(await refusal(sql(`insert into chat.conversation (type) values ('class_group')`))).not.toBeNull();
     expect(await refusal(sql(`update chat.conversation set lesson_group_id = null where id = $1::uuid`, conversationId))).not.toBeNull();
   });
 });

@@ -113,11 +113,12 @@ language plpgsql
 as $$
 declare
   v_type            text;
+  v_lesson_group    uuid;
   v_family_id       uuid;
   v_contact_count   integer;
   v_foreign_contact integer;
 begin
-  select type, family_id into v_type, v_family_id
+  select type, family_id, lesson_group_id into v_type, v_family_id, v_lesson_group
     from chat.conversation where id = p_conversation_id;
   if not found then
     return;
@@ -134,7 +135,7 @@ begin
   end if;
 
   -- PD-93: a lesson group's chat spans the families of its students; it carries no family_id by design.
-  if v_type = 'class_group' then
+  if v_type = 'class_group' and v_lesson_group is not null then
     return;
   end if;
 
@@ -153,7 +154,7 @@ begin
      and m.left_at is null
      and ct.family_id is distinct from v_family_id;
 
-  if v_foreign_contact > 0 then
+  if v_foreign_contact > 0 and v_type <> 'class_group' then
     raise exception
       'conversation % contains a contact from another family; only class_group may span families (PRD §7.3)',
       p_conversation_id
@@ -302,7 +303,7 @@ begin
 
   -- PD-93: a lesson group's chat is run by the group's ONE responsible supervisor (chat.lesson_group.supervisor_id), whoever
   -- supervises the individual students. Standing follows the STORED supervisor, never a member row.
-  if c.type = 'class_group' then
+  if c.type = 'class_group' and c.lesson_group_id is not null then
     select x.basis into v from (
       select chat.staff_acts_for(p_staff, g.supervisor_id, p_at) as basis
         from chat.lesson_group g
