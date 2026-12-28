@@ -87,6 +87,15 @@ describe('the group page', () => {
     expect(calls('GET', /\/join-preview\?/).length).toBeGreaterThan(0)
   })
 
+  it('removing a student who still has paid lessons warns with their count before anything is sent', async () => {
+    on('DELETE', /\/members\//, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'إزالة' }))[0]!)
+    expect(await screen.findByText(/لسه للطالب 6 حصة مدفوعة/)).toBeInTheDocument()
+    expect(calls('DELETE', /\/members\//)).toHaveLength(0)
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))

@@ -174,6 +174,7 @@ function RemoveDialog({ group, member, onClose }: { group: GroupDetail; member: 
       }
     >
       <p>{tx(G.removeHint)}</p>
+      {member.lessonsLeft > 0 && <p className="field__error" role="alert">{tx(G.removeLeft, { n: member.lessonsLeft })}</p>}
       {remove.error != null && <p className="field__error" role="alert">{describeScheduleError(remove.error, locale)}</p>}
     </Dialog>
   )
