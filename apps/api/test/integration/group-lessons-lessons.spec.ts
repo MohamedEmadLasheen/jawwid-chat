@@ -7,7 +7,7 @@ import { PrismaAuditService } from '@platform/audit.service';
 import { CommError, CommErrorCode } from '@platform/errors';
 import { CalendarService } from '../../src/calendar/calendar.service';
 import { LessonService } from '../../src/lessons/lesson.service';
-import { buildGraph, seed, truncate, withAssignmentGate, Scenario } from './harness';
+import { buildGraph, seed, seedSuperAdmin, truncate, withAssignmentGate, Scenario } from './harness';
 
 const g = buildGraph();
 const audit = new PrismaAuditService();
@@ -96,7 +96,8 @@ describe('1. the schedule: ONE block for the whole group', () => {
   it('flags a student who has another live lesson at the same time (the server\'s own flag)', async () => {
     const at = new Date(Date.now() + 3 * DAY);
     const lesson = await groupLesson(at);
-    await lessons.schedule(s.ownerId, { learnerId: s.secondLearnerId, startsAt: at.toISOString(), endsAt: new Date(at.getTime() + HOUR / 2).toISOString() }).catch(() => undefined);
+    const org = (await g.prisma.teacher.findUniqueOrThrow({ where: { id: s.teacherId } })).organizationId;
+    await g.prisma.lesson.create({ data: { organizationId: org, learnerId: s.secondLearnerId, teacherId: s.newTeacherId, kind: 'regular', startsAt: at, endsAt: new Date(at.getTime() + HOUR / 2), createdByKind: 'staff', createdBy: s.managerId } });
     const w = await calendar.calendar(s.ownerId, { from: await day(-1), to: await day(10) });
     const b = w.lessons.find((l) => l.id === lesson.id) as Record<string, unknown>;
     expect(b.studentClash).toBe(true);
@@ -104,9 +105,11 @@ describe('1. the schedule: ONE block for the whole group', () => {
 
   it('stays while ANY student is active, goes when every student\'s account is closed', async () => {
     const lesson = await groupLesson(new Date(Date.now() + 3 * DAY));
-    await g.prisma.$executeRawUnsafe(`update chat.learner set purged_at = now() where id = $1::uuid`, s.learnerId).catch(() => undefined);
     const seen = async () => (await calendar.calendar(s.ownerId, { from: await day(-1), to: await day(10) })).lessons.some((l) => l.id === lesson.id);
+    await g.prisma.$executeRawUnsafe(`update chat.learner set purged_at = now() where id = $1::uuid`, s.learnerId);
     expect(await seen()).toBe(true);
+    await g.prisma.$executeRawUnsafe(`update chat.learner set purged_at = now() where id = any($1::uuid[])`, [s.secondLearnerId, learnerY]);
+    expect(await seen()).toBe(false);
   });
 });
 
@@ -197,17 +200,13 @@ describe('4. teacher absence postpones the whole group; a substitute can take on
 
   it('a teacher-caused cancellation (leave) postpones; a plain cancellation does not', async () => {
     const a = await groupLesson(new Date(Date.now() + 3 * DAY));
-    await lessons.cancel(s.ownerId, a.id, { reason: 'leave' }, 'teacher_leave').catch(async () => {
-      // the owner is a supervisor, the Teachers department cancels: use the super admin path below
-    });
-    const superAdmin = (await g.prisma.$queryRawUnsafe<Array<{ id: string }>>(`select id::text from chat.staff where role = 'super_admin' limit 1`))[0]?.id;
-    if (superAdmin) {
-      await lessons.cancel(superAdmin, a.id, { reason: 'leave' }, 'teacher_leave');
-      expect(await g.prisma.lesson.count({ where: { groupId, movedFrom: a.id } })).toBe(1);
-      const b = await groupLesson(new Date(Date.now() + 4 * DAY));
-      await lessons.cancel(superAdmin, b.id, { reason: 'plain' });
-      expect(await g.prisma.lesson.count({ where: { groupId, movedFrom: b.id } })).toBe(0);
-    }
+    const superAdmin = await seedSuperAdmin(g.prisma);
+    await lessons.cancel(superAdmin, a.id, { reason: 'leave' }, 'teacher_leave');
+    expect(await g.prisma.lesson.count({ where: { groupId, movedFrom: a.id } })).toBe(1);
+    const b = await groupLesson(new Date(Date.now() + 4 * DAY));
+    await lessons.cancel(superAdmin, b.id, { reason: 'plain' });
+    expect(await g.prisma.lesson.count({ where: { groupId, movedFrom: b.id } })).toBe(0);
+    expect((await g.prisma.lesson.findUniqueOrThrow({ where: { id: b.id } })).outcome).toBe('admin_cancelled');
   });
 
   it('postpone: the group\'s supervisor and the managers; not another supervisor', async () => {
