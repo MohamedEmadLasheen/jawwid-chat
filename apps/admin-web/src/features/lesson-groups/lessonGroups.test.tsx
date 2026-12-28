@@ -151,6 +151,19 @@ describe('the group page', () => {
     expect(screen.queryByRole('button', { name: 'إضافة طالب' })).toBeNull()
   })
 
+  it('moving to private lessons asks for the new private lesson price first and sends it with the move', async () => {
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 50000, newLessons: 4, extraToPayMinor: 0, currency: 'EGP' }))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'نقل' }))[0]!)
+    const dlg = await screen.findByRole('dialog')
+    expect(within(dlg).getByRole('button', { name: 'عرض الحساب' })).toBeDisabled()
+    await user.type(within(dlg).getByLabelText('سعر الحصة الخاصة الجديدة'), '150')
+    await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
+    await waitFor(() => expect(calls('POST', /\/moves\/preview$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('POST', /\/moves\/preview$/)[0]![1] as RequestInit).body)).to).toEqual({ type: 'private', pricePerLessonMinor: 15000 })
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))
@@ -179,6 +192,7 @@ describe('the group page', () => {
     const dlg = await screen.findByRole('dialog')
     const confirm = within(dlg).getByRole('button', { name: 'تأكيد النقل' })
     expect(confirm).toBeDisabled()
+    await user.type(within(dlg).getByLabelText('سعر الحصة الخاصة الجديدة'), '25')
     await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
     const calc = await within(dlg).findByLabelText('الحساب')
     expect(calc).toHaveTextContent('الفرق المطلوب دفعه')

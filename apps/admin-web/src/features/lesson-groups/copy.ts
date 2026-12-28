@@ -119,6 +119,7 @@ export const G = {
   moveRemaining: { en: 'Lessons left now', ar: 'الحصص المتبقية الآن' },
   moveValue: { en: 'Value of what is left', ar: 'قيمة المتبقي' },
   moveNew: { en: 'Lessons this buys in the new place', ar: 'ما يعادله من حصص في المكان الجديد' },
+  movePrivatePrice: { en: 'Price of one private lesson', ar: 'سعر الحصة الخاصة الجديدة' },
   moveExtraLessons: { en: 'Extra lessons to buy (optional)', ar: 'حصص إضافية بدفع فرق (اختياري)' },
   moveExtra: { en: 'Extra to pay', ar: 'الفرق المطلوب دفعه' },
   movePreview: { en: 'Show the calculation', ar: 'عرض الحساب' },

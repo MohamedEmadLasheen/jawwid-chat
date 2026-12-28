@@ -101,7 +101,7 @@ export interface JoinPreview {
   currency?: string
 }
 
-export type MoveEnd = { type: 'private' } | { type: 'group'; groupId: string }
+export type MoveEnd = { type: 'private'; /** What one private lesson costs after the move (minor units); the server needs it to value the lessons. */ pricePerLessonMinor?: number } | { type: 'group'; groupId: string }
 export interface MoveBody {
   learnerId: string
   from: MoveEnd
