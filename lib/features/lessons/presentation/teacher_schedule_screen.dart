@@ -66,7 +66,7 @@ Future<bool> openScheduledLesson(BuildContext context, WidgetRef ref, ScheduledL
 
 /// The same, for any lesson the teacher's own views show (PD-38: the calendar):
 /// [title] and [subtitle] head the sheet.
-Future<bool> openLessonActions(BuildContext context, WidgetRef ref, {required String lessonId, required String title, required String subtitle}) async {
+Future<bool> openLessonActions(BuildContext context, WidgetRef ref, {required String lessonId, required String title, required String subtitle, bool isGroup = false}) async {
   final l10n = L10n.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final List<LessonTicket> offered;
@@ -83,6 +83,15 @@ Future<bool> openLessonActions(BuildContext context, WidgetRef ref, {required St
     for (final t in offered)
       if (!(hasReport && t.kind == LessonTicketKind.absence)) t,
   ];
+  // PD-93: the calendar knows the lesson is a group's even when the ticket answer does not say so.
+  if (isGroup) {
+    for (var i = 0; i < tickets.length; i++) {
+      final t = tickets[i];
+      if (!t.isGroup && t.kind == LessonTicketKind.report) {
+        tickets[i] = LessonTicket(kind: t.kind, lessonId: t.lessonId, startsAt: t.startsAt, endsAt: t.endsAt, learnerId: t.learnerId, learnerName: t.learnerName, isGroup: true);
+      }
+    }
+  }
   // One thing to do: do it. Otherwise say what may be done, or what happened.
   final LessonTicket? picked = tickets.length == 1
       ? tickets.single

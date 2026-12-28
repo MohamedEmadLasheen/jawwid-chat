@@ -69,6 +69,8 @@ class MyCalendarLesson {
     this.prospectName,
     this.outsideShift = false,
     this.moved = false,
+    this.groupName,
+    this.studentCount,
   });
 
   final String id;
@@ -90,7 +92,13 @@ class MyCalendarLesson {
   /// Moved here from another time (PD-31).
   final bool moved;
 
-  String get title => learnerName ?? prospectName ?? '';
+  /// PD-93: a group lesson (`kind` 'group', or a `group` object). ONE block for the whole group, however many students.
+  final String? groupName;
+  final int? studentCount;
+
+  bool get isGroup => kind == 'group' || groupName != null;
+
+  String get title => (isGroup ? groupName : null) ?? learnerName ?? prospectName ?? '';
 }
 
 class MyCalendar {
@@ -208,6 +216,10 @@ class MyCalendar {
     if (starts == null || ends == null) return null;
     final learner = raw['learner'] is Map ? raw['learner'] as Map : null;
     final prospect = raw['prospect'] is Map ? raw['prospect'] as Map : null;
+    // PD-93: unknown shapes are tolerated -- a `group` object, or flat `groupName` / `studentCount`.
+    final group = raw['group'] is Map ? raw['group'] as Map : null;
+    final groupName = group?['name'] ?? raw['groupName'];
+    final count = group?['studentCount'] ?? raw['studentCount'];
     return MyCalendarLesson(
       id: raw['id'] as String,
       startsAt: starts,
@@ -219,6 +231,8 @@ class MyCalendar {
       prospectName: prospect?['name'] as String?,
       outsideShift: raw['outsideShift'] == true,
       moved: raw['movedFrom'] is String,
+      groupName: groupName is String && groupName.isNotEmpty ? groupName : null,
+      studentCount: count is num ? count.toInt() : null,
     );
   }
 }

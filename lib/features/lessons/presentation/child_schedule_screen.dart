@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/clock_time.dart';
+import 'group_lesson_sheet.dart';
 import 'lesson_ticket_sheet.dart';
 
 /// How far ahead the child's schedule lists lessons.
@@ -111,7 +112,7 @@ class ChildScheduleScreen extends ConsumerWidget {
                   _Line(text: l10n.childSchedulePending, icon: Icons.hourglass_top_outlined),
                 _Header(text: l10n.childScheduleUpcoming),
                 if (lessons.isEmpty) _Line(text: l10n.childScheduleNoLessons),
-                for (final l in lessons) _LessonRow(lesson: l),
+                for (final l in lessons) _LessonRow(lesson: l, learnerId: learnerId, childName: childName ?? ''),
               ],
             );
           },
@@ -140,9 +141,11 @@ String childLessonStatus(BuildContext context, ScheduledLesson l) {
 }
 
 class _LessonRow extends StatelessWidget {
-  const _LessonRow({required this.lesson});
+  const _LessonRow({required this.lesson, required this.learnerId, required this.childName});
 
   final ScheduledLesson lesson;
+  final String learnerId;
+  final String childName;
 
   @override
   Widget build(BuildContext context) {
@@ -150,9 +153,17 @@ class _LessonRow extends StatelessWidget {
     final theme = Theme.of(context);
     final moved = lesson.outcome == 'rescheduled';
     final from = lesson.movedFromStartsAt;
+    // PD-93: a group lesson -- the same violet-and-gold look as the teacher's block, the group's name and the number of students
+    // only; opening it shows this child's own attendance and note, never another student, a price, a grant or an offer.
+    final group = lesson.isGroup && lesson.groupName != null;
     return ListTile(
       key: ValueKey('child-lesson-${lesson.id}'),
-      leading: Icon(lesson.kind == 'makeup' ? Icons.event_repeat_outlined : Icons.event_outlined),
+      tileColor: group ? GroupLessonColors.fill : null,
+      shape: group ? RoundedRectangleBorder(side: const BorderSide(color: GroupLessonColors.gold, width: 1.5), borderRadius: BorderRadius.circular(8)) : null,
+      onTap: group
+          ? () => showParentGroupLessonSheet(context, lessonId: lesson.id, learnerId: learnerId, childName: childName, groupName: lesson.groupName, studentCount: lesson.studentCount)
+          : null,
+      leading: Icon(group ? Icons.groups_2 : (lesson.kind == 'makeup' ? Icons.event_repeat_outlined : Icons.event_outlined), color: group ? GroupLessonColors.border : null),
       title: Text(
         lessonWhen(context, lesson.startsAt),
         style: moved ? TextStyle(decoration: TextDecoration.lineThrough, color: theme.colorScheme.onSurfaceVariant) : null,
@@ -161,6 +172,7 @@ class _LessonRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (group) Text(l10n.groupLessonLabel(lesson.groupName!, lesson.studentCount ?? 0), key: ValueKey('child-group-label-${lesson.id}'), style: const TextStyle(color: GroupLessonColors.ink, fontWeight: FontWeight.w600)),
           Text([?lesson.teacherName, l10n.makeupLength(lesson.durationMinutes)].join(' · ')),
           if (from != null)
             Text(
