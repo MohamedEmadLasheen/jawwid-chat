@@ -3957,5 +3957,114 @@
   "manageUnavailableBody": "This build does not know where the management site is. Update the app, or use the web.",
   "@manageUnavailableBody": {
     "description": "1.0.5 management tabs."
+  },
+  "groupLessonLabel": "{count, plural, =0{{name}} =1{{name}, 1 student} other{{name}, {count} students}}",
+  "@groupLessonLabel": {
+    "description": "PD-94: the group lesson block's label, e.g. “Fiqh, 6 students”.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupStudentCount": "{count, plural, =0{No students} =1{1 student} other{{count} students}}",
+  "@groupStudentCount": {
+    "description": "PD-94: how many students.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarLegendGroup": "Group / course (one lesson, several students)",
+  "@calendarLegendGroup": {
+    "description": "PD-94: legend entry of the group lesson block."
+  },
+  "groupReportTitle": "Group lesson report",
+  "@groupReportTitle": {
+    "description": "PD-94"
+  },
+  "groupReportOneForAll": "One report goes to all the group's parents.",
+  "@groupReportOneForAll": {
+    "description": "PD-94"
+  },
+  "groupAttendanceHeader": "Attendance",
+  "@groupAttendanceHeader": {
+    "description": "PD-94"
+  },
+  "groupAttendanceHint": "Everyone is present. Untick whoever was absent.",
+  "@groupAttendanceHint": {
+    "description": "PD-94"
+  },
+  "groupAbsentCount": "{count, plural, =0{Everyone present} =1{1 absent} other{{count} absent}}",
+  "@groupAbsentCount": {
+    "description": "PD-94",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupAbsentCounted": "An absent student's lesson is counted, with no make-up.",
+  "@groupAbsentCounted": {
+    "description": "PD-94"
+  },
+  "groupCoveredLabel": "What was covered",
+  "@groupCoveredLabel": {
+    "description": "PD-94"
+  },
+  "groupHomeworkLabel": "Homework",
+  "@groupHomeworkLabel": {
+    "description": "PD-94"
+  },
+  "groupPrivateNoteLabel": "Private note (only this student's parent sees it)",
+  "@groupPrivateNoteLabel": {
+    "description": "PD-94"
+  },
+  "groupPrivateNoteToggle": "Private note",
+  "@groupPrivateNoteToggle": {
+    "description": "PD-94"
+  },
+  "groupReportSubmit": "Send the group report",
+  "@groupReportSubmit": {
+    "description": "PD-94"
+  },
+  "groupStudentsLoadFailed": "Couldn't load the students. Please try again.",
+  "@groupStudentsLoadFailed": {
+    "description": "PD-94"
+  },
+  "groupLessonSheetTitle": "Group lesson",
+  "@groupLessonSheetTitle": {
+    "description": "PD-94"
+  },
+  "groupMyChildPresent": "{name}: attended",
+  "@groupMyChildPresent": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupMyChildAbsent": "{name}: absent",
+  "@groupMyChildAbsent": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupTeacherNoteFor": "Teacher's note about {name}",
+  "@groupTeacherNoteFor": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

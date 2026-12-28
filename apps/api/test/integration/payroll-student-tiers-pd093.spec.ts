@@ -297,3 +297,36 @@ describe('C. permissions, the log, approved months', () => {
     expect(await codeOf(tiers.adjust(ownerId, { teacherId: s.teacherId, learnerId: ids[1], month: MONTH, action: 'remove', reason: 'x' }))).not.toBe('ok');
   });
 });
+
+describe('D. group lessons stay outside the tiers (PD-94, group lessons)', () => {
+  it('a group lesson is paid on its own line at the group rate; it is never a tier hour and its students are not counted as the teacher\'s students', async () => {
+    // 26 own students -> the 26+ tier (90.00); one private tier lesson of 60 minutes.
+    const mine = await many(s.teacherId, 26, 'own');
+    await lessonAt(s.teacherId, mine[0], '2026-12-10T10:00:00Z');
+    // A group of 8 students (other teacher's students) taught by this teacher, one held lesson with a report, group rate 55.00.
+    const others = await many(otherTeacher, 8, 'grp');
+    const groupId = (await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `insert into chat.lesson_group (kind, name, subject, teacher_id, supervisor_id, price_minor, created_by) values ('monthly', 'fiqh', 'fiqh', $1::uuid, $2::uuid, 50000, $2::uuid) returning id::text`, s.teacherId, ownerId))[0].id;
+    for (const l of others) {
+      await prisma.$executeRawUnsafe(`insert into chat.lesson_group_member (group_id, learner_id, price_minor, joined_on, added_by) values ($1::uuid, $2::uuid, 50000, '2026-11-01', $3::uuid)`, groupId, l, ownerId);
+    }
+    await prisma.$executeRawUnsafe(`insert into chat.lesson_group_pay (organization_id, group_id, hourly_rate, currency, effective_from, created_by) values (chat.default_organization_id(), $1::uuid, 55.00, 'EGP', '2026-01-01', $2::uuid)`, groupId, ownerId);
+    const gl = randomUUID();
+    await prisma.$executeRawUnsafe(
+      `insert into chat.lesson (id, organization_id, learner_id, teacher_id, kind, starts_at, ends_at, created_by_kind, created_by, group_id)
+       values ($1::uuid, chat.default_organization_id(), null, $2::uuid, 'regular', '2026-12-12T10:00:00Z', '2026-12-12T11:00:00Z', 'staff', $3::uuid, $4::uuid)`, gl, s.teacherId, ownerId, groupId);
+    await prisma.$transaction([
+      prisma.$executeRawUnsafe(`update chat.lesson set outcome = 'held', outcome_by_kind = 'teacher', outcome_by = $1::uuid, outcome_at = '2026-12-12T11:05:00Z' where id = $2::uuid`, s.teacherId, gl),
+      prisma.$executeRawUnsafe(`insert into chat.lesson_report (lesson_id, organization_id, teacher_id, covered, entered_by) select id, organization_id, teacher_id, 'x', teacher_id from chat.lesson where id = $1::uuid`, gl),
+    ]);
+    const slip = await slipOf(teachersMgr, s.teacherId);
+    const tierLine = line(slip, 'tier_hours');
+    expect(tierLine).toHaveLength(1);
+    expect(tierLine[0].detail.students).toBe(26); // the 8 group students are not added
+    expect(tierLine[0].amountMinor).toBe(9000); // 1 private hour at the 26+ rate, nothing from the group
+    const groupLine = line(slip, 'group_hours');
+    expect(groupLine).toHaveLength(1);
+    expect(groupLine[0].amountMinor).toBe(5500); // once, at the group's own rate
+    expect(line(slip, 'hours')).toHaveLength(0);
+  });
+});

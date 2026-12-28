@@ -260,6 +260,9 @@ List<Override> _httpOverrides() {
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),
     ),
+    groupLessonRepositoryProvider.overrideWithValue(
+      HttpGroupLessonRepository(client: client),
+    ),
     lessonReasonRepositoryProvider.overrideWithValue(
       HttpLessonReasonRepository(client: client),
     ),

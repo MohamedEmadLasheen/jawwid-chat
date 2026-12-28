@@ -13,7 +13,6 @@ import { Footer } from './TeacherFileDialogs'
 import { SUBJECT_COPY, SUBJECT_LABEL, isSubject } from './subjects'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { T as ST, SCOPE_LABEL, TEACHER_SCOPES } from '@/features/finance-hub/studentTierCopy'
-import { ArabMarkListButton, ArabMarkListDialog } from '@/features/arab-mark/ArabMark'
 
 /**
  * PD-18 on the Teacher File: employment for every reader; salary terms, the
@@ -102,7 +101,6 @@ function Employment({
   const money = useMoney()
   const cal = useCalendarDate()
   const terms = finance?.currentTerms ?? null
-  const [marks, setMarks] = useState(false)
   const scope = file.employment?.studentScope
   const byStudents = finance?.rateByStudents?.applies === true
   const account = finance?.payoutAccount ?? null
@@ -116,7 +114,6 @@ function Employment({
           {file.access.canEditPersonal && file.teacher.isActive && (
             <button type="button" className="btn btn--sm" onClick={onEdit}>{tx({ en: 'Edit', ar: 'تعديل' })}</button>
           )}
-          {file.teacher.isActive && <ArabMarkListButton teacherId={file.teacher.id} onOpen={() => setMarks(true)} />}
           {finance && file.teacher.isActive && (
             <button type="button" className="btn btn--sm" onClick={() => onOpen({ kind: 'terms' })}>{tx(P.setTerms)}</button>
           )}
@@ -176,7 +173,6 @@ function Employment({
       </dl>
       {finance && !finance.keyConfigured && <p className="tf-note" role="status">{tx(P.noKey)}</p>}
       {finance && <p className="tf-byline">{tx(P.financeOnly)}</p>}
-      {marks && <ArabMarkListDialog teacherId={file.teacher.id} onClose={() => setMarks(false)} />}
     </Section>
   )
 }

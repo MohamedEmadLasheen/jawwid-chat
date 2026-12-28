@@ -1129,7 +1129,10 @@ export class SchedulingService {
       await tx.$queryRaw`SELECT set_config('statement_timeout', ${`${MATERIALIZE_STATEMENT_TIMEOUT_MS}ms`}, true)`;
       const rows = await tx.$queryRaw<Array<{ n: number }>>`
         SELECT chat.materialize_lessons(now(), now() + make_interval(weeks => ${weeks}::int)) AS n`;
-      return Number(rows[0]?.n ?? 0);
+      // PD-94: group lessons (one lesson per occurrence for the whole group) are made in the same pass.
+      const groupRows = await tx.$queryRaw<Array<{ n: number }>>`
+        SELECT chat.materialize_group_lessons(now(), now() + make_interval(weeks => ${weeks}::int)) AS n`;
+      return Number(rows[0]?.n ?? 0) + Number(groupRows[0]?.n ?? 0);
     };
     if (db !== this.prisma) {
       const [{ before }] = await db.$queryRaw<Array<{ before: string }>>`SELECT current_setting('statement_timeout') AS before`;

@@ -57,6 +57,9 @@ export interface MemberSpec {
   isSilent?: boolean;
 }
 
+/** PD-94: what a parent of a lesson group's chat sees for another family. */
+export const OTHER_FAMILY_LABEL = 'أسرة أخرى';
+
 @Injectable()
 export class ConversationService {
   constructor(
@@ -484,6 +487,41 @@ export class ConversationService {
    * you message them", and guessing in the permissive direction is how an
    * advisory becomes a lie. See ConversationMemberDto.canOpenDirect.
    */
+  /** PD-94: Operations or Sales staff (they create and run lesson groups) or the super admin. */
+  async managesLessonGroups(actor: Actor): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF || !actor.isActive || !actor.organizationId) return false;
+    if (actor.staffRole === 'super_admin') return true;
+    const rows = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM chat.department d
+         WHERE d.kind IN ('operations', 'sales') AND d.organization_id = ${actor.organizationId}::uuid
+           AND (d.manager_id = ${actor.actorId}::uuid
+                OR EXISTS (SELECT 1 FROM chat.department_member m WHERE m.department_id = d.id AND m.staff_id = ${actor.actorId}::uuid))
+      ) AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /**
+   * PD-94 privacy: in a lesson group's chat a parent never learns another family: the other parents are one neutral label,
+   * with no photo and nothing to open a conversation with. The teacher, the supervisor and the viewer's own row stay as they
+   * are. Applied wherever members are resolved for a viewer.
+   */
+  static maskOtherFamilies(viewer: Actor | undefined, conversationType: string, members: ResolvedMember[]): ResolvedMember[] {
+    if (conversationType !== ConversationType.CLASS_GROUP || viewer?.kind !== ActorKind.CONTACT) return members;
+    return members.map((m) =>
+      m.actorKind === ActorKind.CONTACT && m.actorId !== viewer.actorId
+        ? { ...m, displayName: OTHER_FAMILY_LABEL, avatarUrl: null, canOpenDirect: false, verified: false }
+        : m,
+    );
+  }
+
+  /** PD-94: a parent's "typing" is never shown to the other parents of a lesson group. */
+  async typingHidden(actor: Actor, conversationId: string): Promise<boolean> {
+    if (actor.kind !== ActorKind.CONTACT) return false;
+    const c = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { type: true } });
+    return c?.type === ConversationType.CLASS_GROUP;
+  }
+
   async membersOf(conversationId: string, viewer?: Actor): Promise<ResolvedMember[]> {
     return (await this.membersOfMany([conversationId], viewer)).get(conversationId) ?? [];
   }
@@ -503,6 +541,9 @@ export class ConversationService {
   ): Promise<Map<string, ResolvedMember[]>> {
     const out = new Map<string, ResolvedMember[]>(conversationIds.map((id) => [id, []]));
     if (conversationIds.length === 0) return out;
+    const classGroups = viewer?.kind === ActorKind.CONTACT
+      ? new Set((await this.prisma.conversation.findMany({ where: { id: { in: [...conversationIds] }, type: ConversationType.CLASS_GROUP }, select: { id: true } })).map((c) => c.id))
+      : new Set<string>();
 
     const rows = await this.prisma.conversationMember.findMany({
       where: { conversationId: { in: [...conversationIds] }, leftAt: null },
@@ -529,6 +570,9 @@ export class ConversationService {
         avatarUrl: viewer ? signActorAvatar(actors.get(key), m.conversationId, viewer.actorId) : null,
         verified: actors.get(key)?.verifiedOrganization === true,
       });
+    }
+    for (const id of classGroups) {
+      out.set(id, ConversationService.maskOtherFamilies(viewer, ConversationType.CLASS_GROUP, out.get(id) ?? []));
     }
     return out;
   }
@@ -1788,6 +1832,7 @@ export class ConversationService {
       actorBasis: await this.membershipBasis(actor, conv, now),
       actorMemberRole: own && !ownIsSeat ? own.memberRole : null,
       actorIsGroupAdmin: own !== null && own.leftAt === null && own.isGroupAdmin,
+      lessonGroupManager: conv.type === ConversationType.CLASS_GROUP ? await this.managesLessonGroups(actor) : false,
     });
     if (!scoped.allowed) {
       const status = scoped.code === CommErrorCode.CONVERSATION_NOT_FOUND ? 404 : 403;

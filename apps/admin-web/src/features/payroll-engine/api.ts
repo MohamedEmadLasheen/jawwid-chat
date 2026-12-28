@@ -60,7 +60,7 @@ export interface AdvanceInput {
 export type PayeeKind = 'teacher' | 'staff' | 'former'
 export type TimeKind = 'full' | 'part'
 export type AwardKey = 'sales_commission' | 'renewal_3m' | 'renewal_6m' | 'cross_sell'
-export type LineKey = 'base' | 'hours' | 'tier_hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey
+export type LineKey = 'base' | 'hours' | 'tier_hours' | 'group_hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net'
 
 export interface SlipLine {
@@ -76,6 +76,9 @@ export interface SlipLine {
 export interface TeacherMonthStats {
   lessonsWithReport: number
   minutesWithReport: number
+  /** PD-94: group lessons with a report, apart from the private ones. Absent from an older server. */
+  groupLessonsWithReport?: number
+  groupMinutesWithReport?: number
   trialsSubscribed: number
   trialsNotSubscribed: number
   absences: number

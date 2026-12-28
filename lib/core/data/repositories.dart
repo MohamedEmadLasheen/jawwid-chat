@@ -2,6 +2,7 @@ import '../../features/lessons/domain/lesson_reason.dart';
 import '../../shared/models/archived_conversation.dart';
 import '../../shared/models/auth.dart';
 import '../../shared/models/conversation.dart';
+import '../../shared/models/group_lesson.dart';
 import '../../shared/models/legal.dart';
 import '../../shared/models/lesson.dart';
 import '../../shared/models/message.dart';
@@ -1091,6 +1092,26 @@ class NoLessonReasonRepository implements LessonReasonRepository {
 
   @override
   Future<List<LessonReason>> reasons(LessonReasonSide side) async => const [];
+}
+
+/// PD-94: group lessons -- ONE report and one attendance list per lesson. Kept apart from [LessonRepository] so a private-lesson
+/// fake never has to know about groups.
+abstract interface class GroupLessonRepository {
+  /// `GET /lessons/:id/group` -- the students and attendance (a family: its own line only).
+  Future<GroupLessonView> group(String lessonId);
+
+  /// `POST /lessons/:id/group-report`
+  Future<void> submitReport(String lessonId, GroupReportDraft draft);
+}
+
+class NoGroupLessonRepository implements GroupLessonRepository {
+  const NoGroupLessonRepository();
+
+  @override
+  Future<GroupLessonView> group(String lessonId) => throw UnsupportedError('no lesson server in this build');
+
+  @override
+  Future<void> submitReport(String lessonId, GroupReportDraft draft) => throw UnsupportedError('no lesson server in this build');
 }
 
 abstract interface class LessonRepository {

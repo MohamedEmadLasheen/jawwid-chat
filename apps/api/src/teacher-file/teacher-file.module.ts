@@ -21,6 +21,8 @@ import { TeacherRecordsService } from './teacher-records.service';
 import { TeacherFollowupController } from './teacher-followup.controller';
 import { TeacherFollowupService } from './teacher-followup.service';
 import { AccountDeletionModule } from '../account-deletion/account-deletion.module';
+import { LessonGroupRateController } from './lesson-group-rate.controller';
+import { LessonGroupRateService } from './lesson-group-rate.service';
 import { TeacherDeletionRequestController } from './teacher-deletion-request.controller';
 import { OBJECT_STORAGE } from '../platform/tokens';
 import { selectObjectStorage } from '../communication/attachments/storage.provider';
@@ -49,8 +51,9 @@ import { TeacherApplicationPublicService } from './applications/teacher-applicat
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
   imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
-  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController],
+  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, LessonGroupRateController],
   providers: [
+    LessonGroupRateService,
     TeacherFileService,
     TeacherSearchSource,
     TeacherPayrollService,
