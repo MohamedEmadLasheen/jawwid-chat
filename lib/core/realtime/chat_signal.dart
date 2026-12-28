@@ -34,13 +34,27 @@ enum ChatSignalKind {
   /// the conversations whose cards and tickets may now say something else.
   lessonChanged,
 
+  /// `draft.changed` (PD-95) -- a message draft of this account's was saved, deleted or sent (on any device, or by
+  /// a colleague for a shared staff draft). No text: the client re-reads the chat's drafts.
+  draftChanged,
+
   /// Not a server event: the transport (re)connected, so anything may have
   /// been missed while it was down.
   reconnected,
 }
 
 class ChatSignal {
-  const ChatSignal(this.kind, {this.conversationId, this.seq, this.conversationIds = const [], this.lessonId, this.messageId});
+  const ChatSignal(
+    this.kind, {
+    this.conversationId,
+    this.seq,
+    this.conversationIds = const [],
+    this.lessonId,
+    this.messageId,
+    this.draftOwnerId,
+    this.draftRev,
+    this.draftChange,
+  });
 
   const ChatSignal.reconnected() : this(ChatSignalKind.reconnected);
 
@@ -65,6 +79,11 @@ class ChatSignal {
   /// [ChatSignalKind.messageChanged]: the message a delete or a reaction concerns, so an open thread re-reads just
   /// that one even when it sits above the newest page (a stale delete would otherwise stay on screen).
   final String? messageId;
+
+  /// [ChatSignalKind.draftChanged] only: whose draft, its revision, and `saved` | `deleted` | `sent`.
+  final String? draftOwnerId;
+  final int? draftRev;
+  final String? draftChange;
 
   @override
   String toString() => 'ChatSignal($kind, $conversationId, $seq)';
@@ -100,6 +119,9 @@ abstract final class ChatEventNames {
   /// PD-91: this account marked a chat unread (or took the mark off) on another device; the list is re-read.
   static const conversationUnreadMarked = 'conversation.unread_marked';
 
+  /// PD-95: a message draft of this account's changed. A signal: the client re-reads the chat's drafts.
+  static const draftChanged = 'draft.changed';
+
   /// PD-46: a lesson changed. A signal like every other: the client re-reads.
   static const lessonChanged = 'lesson.changed';
 
@@ -120,6 +142,19 @@ ChatSignal? decodeChatSignal(String event, Object? payload) {
     if (ids.isEmpty) return null;
     final lessonId = payload['lessonId'];
     return ChatSignal(ChatSignalKind.lessonChanged, conversationIds: ids, lessonId: lessonId is String ? lessonId : null);
+  }
+  if (event == ChatEventNames.draftChanged) {
+    if (payload is! Map) return null;
+    final conversationId = payload['conversationId'];
+    if (conversationId is! String || conversationId.isEmpty) return null;
+    final rev = payload['rev'];
+    return ChatSignal(
+      ChatSignalKind.draftChanged,
+      conversationId: conversationId,
+      draftOwnerId: payload['ownerId'] is String ? payload['ownerId'] as String : null,
+      draftRev: rev is num ? rev.toInt() : null,
+      draftChange: payload['change'] is String ? payload['change'] as String : null,
+    );
   }
   final kind = switch (event) {
     ChatEventNames.messageCreated => ChatSignalKind.messageCreated,

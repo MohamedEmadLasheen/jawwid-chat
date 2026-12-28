@@ -6521,6 +6521,67 @@ class L10nAr extends L10n {
       'النسخة دي مش عارفة عنوان موقع الإدارة. حدّث التطبيق أو استخدم الويب.';
 
   @override
+  String chatDraftFromLabel(String name) {
+    return 'مسودة من $name:';
+  }
+
+  @override
+  String get draftPhotoMark => '📷 صورة';
+
+  @override
+  String get draftRecordingMark => '🎤 تسجيل صوتي';
+
+  @override
+  String draftStripTitle(String name) {
+    return 'مسودة من $name';
+  }
+
+  @override
+  String get draftSend => 'إرسال';
+
+  @override
+  String get draftEdit => 'تعديل';
+
+  @override
+  String get draftDelete => 'حذف';
+
+  @override
+  String get draftDeleteConfirmTitle => 'حذف هذه المسودة؟';
+
+  @override
+  String get draftDeleteConfirmBody => 'ستُحذف المسودة من عند الجميع.';
+
+  @override
+  String get draftEditTitle => 'تعديل المسودة';
+
+  @override
+  String get draftEditSave => 'حفظ';
+
+  @override
+  String get draftStale => 'تغيّرت المسودة. راجعها ثم حاول مرة أخرى.';
+
+  @override
+  String get draftBusy => 'شخص آخر يرسل هذه المسودة الآن.';
+
+  @override
+  String get draftGone => 'هذه المسودة لم تعد موجودة.';
+
+  @override
+  String get draftFailed => 'تعذّر تنفيذ ذلك. حاول مرة أخرى.';
+
+  @override
+  String get draftSaveForLater => 'حفظ كمسودة';
+
+  @override
+  String get draftPhotoLabel => 'صورة في المسودة';
+
+  @override
+  String get draftRecordingLabel => 'تسجيل صوتي في المسودة';
+
+  @override
+  String get draftRemoveMedia => 'إزالة من المسودة';
+
+  @override
   String groupLessonLabel(String name, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

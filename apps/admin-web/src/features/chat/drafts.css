@@ -1,0 +1,33 @@
+/* PD-95 message drafts: the colleagues' strip above the box, and what my own draft holds. */
+.cw-drafts {
+  flex: none;
+  margin: 0 10px 6px;
+  border: 1px solid var(--cw-note-line, var(--line));
+  border-radius: 10px;
+  background: var(--waiting-tint, var(--surface-2));
+  overflow: hidden;
+}
+/* Its own small height: more drafts scroll inside it, the messages above keep their room. */
+.cw-drafts__list { list-style: none; margin: 0; padding: 0; max-block-size: min(30vh, 220px); overflow-y: auto; }
+.cw-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; }
+.cw-draft + .cw-draft { border-block-start: 1px solid var(--line); }
+.cw-draft__main { flex: 1 1 180px; min-inline-size: 0; display: flex; flex-direction: column; gap: 1px; }
+.cw-draft__who { font-size: var(--fs-xs); font-weight: 600; color: var(--waiting, var(--ink-2)); }
+.cw-draft__note { color: var(--ink-muted); font-weight: 400; }
+.cw-draft__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink); }
+.cw-draft__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cw-draft__ask { font-size: var(--fs-sm); color: var(--ink-2); }
+.cw-draft__error { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); color: var(--danger, #b3261e); }
+.cw-draft-edit { inline-size: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border-control, var(--line)); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.cw-held__item { padding-inline-end: 2px; }
+.cw-held__thumb { block-size: 40px; max-inline-size: 64px; object-fit: cover; border-radius: 4px; margin-block: 2px; }
+.cw-held__audio { block-size: 32px; max-inline-size: 220px; }
+@media (max-width: 767px) {
+  .cw-drafts { margin-inline: 6px; }
+  .cw-drafts__list { max-block-size: min(22vh, 150px); }
+  .cw-draft { padding: 4px 8px; }
+  .cw-draft__actions { flex-basis: 100%; }
+  .cw-draft__actions .btn { flex: 1 1 0; min-block-size: 36px; }
+}
+/* The chat list's "Draft:" lead-in: the colour of a note, never the unread blue/teal. */
+.cw-row__draft { color: var(--waiting, #b45309); font-weight: 600; margin-inline-end: 4px; }

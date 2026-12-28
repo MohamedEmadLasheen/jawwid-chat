@@ -533,6 +533,12 @@ export enum CommErrorCode {
   SCHEDULED_CALL_NOT_JOINABLE = 'COMM.SCHEDULED_CALL_NOT_JOINABLE',
   /** PD-81: only staff and teachers schedule a message (403); a parent or student is refused. */
   SCHEDULED_MESSAGE_DENIED = 'COMM.SCHEDULED_MESSAGE_DENIED',
+  /** PD-95: no such draft, or one this person may not see (404, the same answer for both). */
+  DRAFT_NOT_FOUND = 'COMM.DRAFT_NOT_FOUND',
+  /** PD-95: the draft changed since the caller saw it (409); read it again. */
+  DRAFT_STALE = 'COMM.DRAFT_STALE',
+  /** PD-95: the draft is being sent right now by someone (409). */
+  DRAFT_BUSY = 'COMM.DRAFT_BUSY',
   /** PD-81: no such scheduled message of this author (404, indistinguishable from another person's). */
   SCHEDULED_MESSAGE_NOT_FOUND = 'COMM.SCHEDULED_MESSAGE_NOT_FOUND',
   /** PD-81: it was already sent, cancelled or failed, or is being sent right now (409). */

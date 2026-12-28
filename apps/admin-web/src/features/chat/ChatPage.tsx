@@ -14,6 +14,7 @@ import { chatApi, chatKeys, type PersonHit } from './chatApi'
 import { ShieldReview } from './ShieldReview'
 import { chatCopyFor } from './copy'
 import { useChatRealtime } from './useChatRealtime'
+import { draftKeys, draftsApi, type MessageDraft } from './draftsApi'
 import { ConversationList } from './ConversationList'
 import { ChatThread } from './ChatThread'
 import { ConversationInfo } from './ConversationInfo'
@@ -117,6 +118,13 @@ export function ChatPage() {
     () => (list.data ?? []).filter((c) => staffGroups || c.type !== 'staff_group'),
     [list.data, staffGroups],
   )
+  // PD-95: every chat's drafts, for the list's "Draft:" lines (re-read on the draft signal and when the window wakes).
+  const draftOverview = useQuery({ queryKey: draftKeys.overview, queryFn: () => draftsApi.list(), staleTime: 15_000, retry: false })
+  const draftsByChat = useMemo(() => {
+    const m = new Map<string, MessageDraft[]>()
+    for (const d of draftOverview.data ?? []) m.set(d.conversationId, [...(m.get(d.conversationId) ?? []), d])
+    return m
+  }, [draftOverview.data])
   useChatRealtime(useMemo(() => conversations.map((c) => c.id), [conversations]))
 
   const details = useQuery({
@@ -200,6 +208,7 @@ export function ChatPage() {
         ) : (
           <ConversationList
             conversations={conversations}
+            draftsByChat={draftsByChat}
             selectedId={conversationId ?? null}
             onSelect={(id) => navigate(`/chat/${encodeURIComponent(id)}`)}
             onOpenMessage={openAt}
