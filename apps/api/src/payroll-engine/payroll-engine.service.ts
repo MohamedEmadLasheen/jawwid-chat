@@ -1,4 +1,6 @@
 import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
+import { StudentTierReader } from './student-tier.reader';
+import { isTierStudent, scopeUsesTier, tierRateFor, tiersApplyTo, type StudentCount, type TeacherScope, type TierSettings } from './student-tier-rules';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -148,6 +150,7 @@ export class PayrollEngineService {
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly tabs: PayrollTabsService,
     private readonly pay: TeacherPayFeedReader,
+    private readonly tiers: StudentTierReader = new StudentTierReader(prisma),
   ) {}
 
   // ------------------------------------------------------------------ who
@@ -727,8 +730,10 @@ export class PayrollEngineService {
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);
-    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean }[]>`
+    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; category: string | null; is_arab: boolean | null }[]>`
       select l.teacher_id::text, round(extract(epoch from (l.ends_at - l.starts_at)) / 60)::int as minutes, l.kind,
+             (select c.category from chat.learner_enrollment e join chat.course c on c.id = e.course_id where e.learner_id = l.learner_id) as category,
+             (select m.is_arab from chat.learner_arab_mark m where m.learner_id = l.learner_id) as is_arab,
              exists (select 1 from chat.payroll_name_request n where n.learner_id = l.learner_id and n.teacher_id = l.teacher_id) as name_requested,
              -- A trial has no written report by design (the Sales outcome closes it); a subscribed one is paid like any lesson.
              (l.kind = 'trial' or exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)) as has_report
@@ -737,6 +742,12 @@ export class PayrollEngineService {
          and (chat.lesson_counts(l)
               or (l.kind = 'trial' and l.outcome = 'held'
                   and exists (select 1 from chat.trial_outcome t where t.lesson_id = l.id and t.result = 'subscribed')))`;
+
+    // PD-93: from the first tier month, an hourly teacher whose profile says Arabs or both is paid by their number of students.
+    const tierSettings: TierSettings | null = hourlyIds.length > 0 && tiersApplyTo(first, await this.tiers.settings()) ? await this.tiers.settings() : null;
+    const teacherScopes = tierSettings ? await this.tiers.scopes(hourlyIds) : new Map<string, TeacherScope | null>();
+    const tierScopes = new Map([...teacherScopes].filter(([, sc]) => scopeUsesTier(sc)));
+    const tierCounts: Map<string, StudentCount> = tierSettings && tierScopes.size > 0 ? await this.tiers.counts(tierScopes, first, tierSettings) : new Map();
 
     const conv = new Map<string, Conversion>();
     for (const p of payees) {
@@ -759,7 +770,12 @@ export class PayrollEngineService {
         else base = { type: 'fixed', monthlyMinor: egp, ...(file.currency === 'EGP' ? {} : { original: { minor: file.baseMinor, currency: file.currency } }) };
       }
       const mine = lessonRows.filter((r) => r.teacher_id === p.id);
-      const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({ minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial' }));
+      const myScope = tierScopes.get(p.id) ?? null;
+      const myCount = tierCounts.get(p.id);
+      const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({
+        minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial',
+        tier: myCount !== undefined && r.kind !== 'trial' && isTierStudent(myScope, r.is_arab, r.category),
+      }));
       const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => p.kind === 'staff' ? [] : lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
         .map((l) => ({ id: l.id, amountMinor: toNum(l.amount_minor), reason: l.reason, source: 'manual' as const }));
       // PD-87: a staff member's items (count x amount) and the ad-hoc lines of this one person (their own currency; an old line is in the file's currency).
@@ -781,6 +797,7 @@ export class PayrollEngineService {
       for (const e of events) awards[e.kind] = (awards[e.kind] ?? 0) + 1;
       const slip = buildSlip({
         month, currency, timeKind: p.timeKind, base, lessons: paid, lessonsWithoutReport: mine.filter((r) => !r.has_report).length,
+        ...(myCount && tierSettings ? { tier: { rateMinor: tierRateFor(myCount.count, tierSettings), students: myCount.count } } : {}),
         kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: p.kind === 'staff' ? staffConv! : conv.get(currency)!,
         items: itemInputs, ...(perUsd ? { perUsd } : {}), extraBlockers,
         bonuses: [...fromFile('bonus'), ...manualOf('bonus')],

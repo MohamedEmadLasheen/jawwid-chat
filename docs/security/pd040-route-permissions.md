@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-795 routes.
+827 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -82,6 +82,12 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/app-update/notice` | self-service | `app-update/app-update.controller.ts#AppUpdateController.notice` |
 | GET | `/api/v1/app-update/settings` | org.view | `app-update/app-update.controller.ts#AppUpdateController.settings` |
 | PUT | `/api/v1/app-update/settings/:platform` | org.view | `app-update/app-update.controller.ts#AppUpdateController.save` |
+| POST | `/api/v1/apply` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.submit` |
+| GET | `/api/v1/apply/form` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.form` |
+| GET | `/api/v1/apply/status/:token` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.status` |
+| POST | `/api/v1/apply/uploads` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.mintUpload` |
+| DELETE | `/api/v1/apply/uploads/:id` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.remove` |
+| POST | `/api/v1/apply/uploads/:id/complete` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.complete` |
 | POST | `/api/v1/approvals/:id/approve` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.approve` |
 | POST | `/api/v1/approvals/:id/reject` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.reject` |
 | GET | `/api/v1/approvals/history/:conversationId` | chat.moderate | `communication/api/approval.controller.ts#ApprovalController.history` |
@@ -584,6 +590,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/send` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.send` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/send/open` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.openSend` |
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |
+| GET | `/api/v1/payroll-engine/student-count` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.studentCount` |
+| PUT | `/api/v1/payroll-engine/student-count` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.adjustStudentCount` |
+| GET | `/api/v1/payroll-engine/student-tiers` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.studentTierSettings` |
+| PUT | `/api/v1/payroll-engine/student-tiers` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setStudentTierSettings` |
 | POST | `/api/v1/payroll-engine/submissions` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.submit` |
 | DELETE | `/api/v1/payroll-engine/submissions/:departmentId` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.withdraw` |
 | GET | `/api/v1/payroll-engine/summary/:dept` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.summaryDept` |
@@ -672,6 +682,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/stripe/events` | billing.verify | `billing/transactions.controller.ts#TransactionsController.events` |
 | POST | `/api/v1/stripe/reconcile` | billing.verify | `billing/transactions.controller.ts#TransactionsController.reconcileNow` |
 | POST | `/api/v1/stripe/webhook` | public | `billing/stripe-webhook.controller.ts#StripeWebhookController.webhook` |
+| PUT | `/api/v1/student-arab-marks` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.set` |
+| GET | `/api/v1/student-arab-marks/access` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.access` |
+| GET | `/api/v1/student-arab-marks/learners/:learnerId` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.ofLearner` |
+| GET | `/api/v1/student-arab-marks/teachers/:teacherId` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.forTeacher` |
 | POST | `/api/v1/subscription-exceptions/:id/revoke` | subscriptions.manage | `billing/subscriptions.controller.ts#SubscriptionsController.revoke` |
 | POST | `/api/v1/subscriptions/:id/void` | billing.record | `billing/subscriptions.controller.ts#SubscriptionsController.void` |
 | GET | `/api/v1/subscriptions/renewal-requests` | subscriptions.view | `billing/subscriptions.controller.ts#SubscriptionsController.renewalRequests` |
@@ -692,6 +706,24 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/tasks/:id/remove` | tasks.manage | `tasks/task.controller.ts#TaskController.remove` |
 | POST | `/api/v1/tasks/:id/return` | tasks.manage | `tasks/task.controller.ts#TaskController.returnTask` |
 | GET | `/api/v1/tasks/assignees` | tasks.create | tasks.manage | `tasks/task.controller.ts#TaskController.assignees` |
+| GET | `/api/v1/teacher-applications` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.list` |
+| GET | `/api/v1/teacher-applications/:id` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.detail` |
+| POST | `/api/v1/teacher-applications/:id/disable-account` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.confirmDisable` |
+| GET | `/api/v1/teacher-applications/:id/files/:fileId/url` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.fileUrl` |
+| PATCH | `/api/v1/teacher-applications/:id/interview` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.updateInterview` |
+| PUT | `/api/v1/teacher-applications/:id/message` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.editMessage` |
+| POST | `/api/v1/teacher-applications/:id/message/send` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.resend` |
+| POST | `/api/v1/teacher-applications/:id/notes` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.addNote` |
+| POST | `/api/v1/teacher-applications/:id/stage` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.move` |
+| GET | `/api/v1/teacher-applications/access` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.access` |
+| GET | `/api/v1/teacher-applications/by-teacher/:teacherId` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.byTeacher` |
+| GET | `/api/v1/teacher-applications/form/questions` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.form` |
+| POST | `/api/v1/teacher-applications/form/questions` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.createQuestion` |
+| DELETE | `/api/v1/teacher-applications/form/questions/:questionId` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.removeQuestion` |
+| PATCH | `/api/v1/teacher-applications/form/questions/:questionId` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.updateQuestion` |
+| POST | `/api/v1/teacher-applications/form/questions/reorder` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.reorder` |
+| GET | `/api/v1/teacher-applications/form/texts` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.texts` |
+| PUT | `/api/v1/teacher-applications/form/texts/:key` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.saveText` |
 | GET | `/api/v1/teacher-boards` | whiteboards.view | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.list` |
 | GET | `/api/v1/teacher-boards/:id` | whiteboards.view | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.review` |
 | GET | `/api/v1/teacher-boards/:id/access-log` | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.accessLog` |

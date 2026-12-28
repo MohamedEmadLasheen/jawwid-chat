@@ -94,8 +94,20 @@ export class TeacherPayrollService {
     const pricedBonus = new Set(live.map((a) => a.bonusEntryId).filter(Boolean));
     const pricedViolation = new Set(live.map((a) => a.violationId).filter(Boolean));
 
+    // PD-93: an hourly teacher who teaches Arabs (or both) is paid by their number of students from the first tier month: the file shows
+    // "by the number of students" in place of the fixed rate.
+    const [file, tierCfg] = await Promise.all([
+      this.prisma.teacherFile.findUnique({ where: { teacherId: teacher.id }, select: { studentScope: true } }),
+      this.prisma.$queryRaw<{ start_month: string | null }[]>`select value ->> 'start_month' as start_month from chat.config where key = 'payroll.student_tiers'`,
+    ]);
+    const tierStart = tierCfg[0]?.start_month?.slice(0, 7) ?? '2027-01';
+    const scope = file?.studentScope ?? null;
+    const current = termsAt(terms, until);
+    const rateByStudents = { scope, startMonth: tierStart, applies: current?.salaryType === SalaryType.HOURLY && (scope === 'arab' || scope === 'both') && until >= tierStart };
+
     return {
       month: until,
+      rateByStudents,
       keyConfigured: this.keyring !== null,
       terms: terms.map((t) => ({ ...termsDto(t), createdBy: person(t.createdBy), createdAt: t.createdAt })),
       currentTerms: termsAt(terms, until) ? termsDto(termsAt(terms, until) as Terms) : null,

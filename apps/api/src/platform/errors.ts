@@ -337,6 +337,12 @@ export enum CommErrorCode {
   TEACHER_PAYROLL_UNAVAILABLE = 'COMM.TEACHER_PAYROLL_UNAVAILABLE',
   /** PD-43: this actor may not add a teacher, or may not name that supervisor. 403. */
   TEACHER_ONBOARDING_DENIED = 'COMM.TEACHER_ONBOARDING_DENIED',
+  /** PD-92: this staff member may not see or make this change to a teacher application (or the form). 403. */
+  TEACHER_APPLICATION_DENIED = 'COMM.TEACHER_APPLICATION_DENIED',
+  /** PD-92: no such application or tracking link. 404, identical for every wrong id or token. */
+  TEACHER_APPLICATION_NOT_FOUND = 'COMM.TEACHER_APPLICATION_NOT_FOUND',
+  /** PD-92: the move is not allowed from this stage, or something else must be confirmed first. 409. */
+  TEACHER_APPLICATION_CONFLICT = 'COMM.TEACHER_APPLICATION_CONFLICT',
   /**
    * PD-43: the sign-in e-mail, or the phone, cannot be used. One answer,
    * whatever holds it -- another organization's account, a parent, a teacher

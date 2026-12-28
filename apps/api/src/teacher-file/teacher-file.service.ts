@@ -228,7 +228,7 @@ export class TeacherFileService {
           supervisor: supervisorId ? person(supervisorId) : null,
         };
       }),
-      employment: { teachingMarket: file?.teachingMarket ?? null, subject: file?.subject ?? null, studentCount: learners.length },
+      employment: { teachingMarket: file?.teachingMarket ?? null, subject: file?.subject ?? null, studentScope: file?.studentScope ?? null, studentCount: learners.length },
       supervision: shapeTimeline(noPay ? entries.filter((e) => e.kind !== 'bonus') : entries, daysOff, person, upheldByComplaint(upheld), await this.parentFeedbackOf(entries)),
       // PD-18: what was recorded, for everyone who reads the file. The AMOUNTS are
       // payroll's and come only from GET /teacher-files/:id/finance (super admin).
@@ -327,12 +327,12 @@ export class TeacherFileService {
   async updatePersonal(
     actorId: string,
     teacherId: string,
-    body: { phone?: unknown; email?: unknown; joinedOn?: unknown; teachingMarket?: unknown; subject?: unknown; reason?: unknown },
+    body: { phone?: unknown; email?: unknown; joinedOn?: unknown; teachingMarket?: unknown; subject?: unknown; studentScope?: unknown; reason?: unknown },
   ) {
     const { actor } = await this.gate(actorId, (a) => a.canEditPersonal);
     const teacher = await this.requireTeacher(actor, teacherId);
 
-    const patch: { adminOnlyPhone?: string | null; email?: string | null; joinedOn?: Date | null; teachingMarket?: string | null; subject?: string | null } = {};
+    const patch: { adminOnlyPhone?: string | null; email?: string | null; joinedOn?: Date | null; teachingMarket?: string | null; subject?: string | null; studentScope?: string | null } = {};
     if (body.phone !== undefined) patch.adminOnlyPhone = optionalMatching('phone', body.phone, PHONE, 'is not a phone number');
     if (body.email !== undefined) {
       const email = optionalMatching('email', body.email, EMAIL, 'is not an email address');
@@ -348,6 +348,13 @@ export class TeacherFileService {
         throw invalid('subject', `must be one of ${TEACHER_SUBJECTS.join(', ')}`);
       }
       patch.subject = body.subject;
+    }
+    // PD-93: which students the teacher teaches decides whether the student-count tier can pay them (null = not set: no tier).
+    if (body.studentScope !== undefined) {
+      if (body.studentScope !== null && !(typeof body.studentScope === 'string' && ['arab', 'non_arab', 'both'].includes(body.studentScope))) {
+        throw invalid('studentScope', 'must be arab, non_arab or both');
+      }
+      patch.studentScope = body.studentScope;
     }
     if (body.joinedOn !== undefined) patch.joinedOn = body.joinedOn === null ? null : requireDate('joinedOn', body.joinedOn);
     if (Object.keys(patch).length === 0) throw invalid('body', 'nothing to change');

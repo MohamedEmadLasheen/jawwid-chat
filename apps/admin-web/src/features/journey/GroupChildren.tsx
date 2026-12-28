@@ -9,6 +9,8 @@ import { describeError } from '@/features/organization/copy'
 import { journeyApi, journeyKeys, type GroupLearner } from './api'
 import { J, WEEKDAYS, useJourneyCopy } from './copy'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { T as PT, CATEGORY_LABEL, COURSE_CATEGORIES } from '@/features/finance-hub/studentTierCopy'
+import { ArabMarkField } from '@/features/arab-mark/ArabMark'
 import './journey.css'
 
 /**
@@ -129,6 +131,18 @@ export function EnrollmentDialog({
     }
   }
 
+  const chosen = options.find((c) => c.id === courseId)
+  const setCategory = async (category: string) => {
+    if (!chosen) return
+    setError(null)
+    try {
+      await journeyApi.updateCourse(chosen.id, { category: category === '' ? null : category })
+      await qc.invalidateQueries({ queryKey: journeyKeys.courses })
+    } catch (e) {
+      setError(e)
+    }
+  }
+
   const addCourse = async () => {
     if (!newCourse.trim()) return
     setError(null)
@@ -168,6 +182,17 @@ export function EnrollmentDialog({
           ))}
         </SearchableSelect>
       </div>
+      {courses.data?.canManage && chosen && (
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}-ct`}>{tx(PT.courseType)}</label>
+          <SearchableSelect id={`${id}-ct`} className="select" value={chosen.category ?? ''} onValueChange={(v) => void setCategory(v)} clearable={false}>
+            <option value="">{tx(PT.catNone)}</option>
+            {COURSE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{tx(CATEGORY_LABEL[c])}</option>
+            ))}
+          </SearchableSelect>
+        </div>
+      )}
       {courses.data?.canManage && (
         <div className="field">
           <label className="field__label" htmlFor={`${id}-nc`}>{tx(J.addCourse)}</label>
@@ -180,6 +205,7 @@ export function EnrollmentDialog({
           </div>
         </div>
       )}
+      <ArabMarkField learnerId={learner.id} />
       {!learner.packageFromSubscription && (
         <div className="field">
           <label className="field__label" htmlFor={`${id}-p`}>{tx(J.packageLessons)}</label>

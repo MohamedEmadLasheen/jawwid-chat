@@ -89,6 +89,8 @@ export interface Course {
   id: string
   name: string
   isActive: boolean
+  /** PD-93: quran | arabic_foundation | arabic_other | other; null = not set (read as other). */
+  category?: string | null
 }
 
 export interface EnrollmentInput {
@@ -149,8 +151,8 @@ export const journeyApi = {
   groupLearners: (conversationId: string) => api.get<{ learners: GroupLearner[] }>(`/conversations/${conversationId}/learners`),
   setEnrollment: (learnerId: string, body: EnrollmentInput) => api.post<unknown>(`/learners/${learnerId}/enrollment`, body),
   courses: () => api.get<{ canManage: boolean; courses: Course[] }>('/courses'),
-  createCourse: (name: string) => api.post<Course>('/courses', { name }),
-  updateCourse: (id: string, body: { name?: string; isActive?: boolean }) => api.post<Course>(`/courses/${id}`, body),
+  createCourse: (name: string, category?: string | null) => api.post<Course>('/courses', { name, ...(category !== undefined ? { category } : {}) }),
+  updateCourse: (id: string, body: { name?: string; isActive?: boolean; category?: string | null }) => api.post<Course>(`/courses/${id}`, body),
 }
 
 /** PD-35: a request that the teacher files or corrects a lesson report. */

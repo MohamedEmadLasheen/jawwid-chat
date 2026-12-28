@@ -13,6 +13,7 @@ import type { ApproveDeptResult, DeptSubmission, PayDept, PayrollEngineAccess, S
 import { useApproveDept, useDeptSlips, useReturnDept, useSetPayee, useSubmitDept, useWithdrawDept } from '@/features/payroll-engine/hooks'
 import { H, I, M, P, useCopy } from './copy'
 import { RateBar } from './RateBar'
+import { StudentTiersPanel } from './StudentTiers'
 import { ReasonDialog } from '@/shared/components/ReasonDialog'
 import { SUBJECT_LABEL, TEACHER_SUBJECTS, type TeacherSubject } from '@/features/teacher-files/subjects'
 import { TEACHER_TYPES, countBy, firstType, isSent, isTeacherType, subjectOf, typeOf, type SubjectFilter, type TeacherType } from './teacherGroups'
@@ -276,6 +277,7 @@ export function PayrollTab({ access }: { access: PayrollEngineAccess }) {
                 : tx(P.counts, { draft: data.totals.draftCount, approved: data.totals.approvedCount, paid: data.totals.paidCount })}
             </p>
             {dept !== 'teaching' && <RateBar month={month} />}
+            {dept === 'teaching' && <StudentTiersPanel />}
             <SubmissionPanel dept={dept} month={month} access={access} rows={data.departments ?? []} locked={data.locked} />
             {slips.length > 0 && (
               <FilterChips<'0' | '1'>
