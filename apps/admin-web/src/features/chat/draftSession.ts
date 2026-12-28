@@ -120,6 +120,11 @@ export class DraftSession {
   /** The box changed. */
   update(next: DraftSnapshot): void {
     if (this.disposed || sameSnap(next, this.snap)) return
+    if (this.snap === null && isEmptySnapshot(next)) {
+      // The box was opened empty: that is where we start from, not a change to save (it would hide the server copy).
+      this.snap = next
+      return
+    }
     this.snap = next
     this.version++
     this.dirty = true
