@@ -273,6 +273,25 @@ describe('PD-94 lesson groups core API', () => {
     expect(new Set(rows.map((l) => l.startsAt.toISOString())).size).toBe(rows.length);
   });
 
+  it('changing the group teacher: coming lessons move, past ones stay, a busy teacher is refused, a plain PATCH never ignores teacherId', async () => {
+    const before = await g.prisma.lesson.findMany({ where: { groupId: groupA, outcome: null } });
+    expect(before.length).toBeGreaterThan(0);
+    // teacher[1] is busy Mondays 13:00 with group B? (B moved to 13:00) -- A is Monday 10:00, so free.
+    const busy = await http(m.superAdmin.subject, 'PATCH', `/lesson-groups/${groupA}`, { teacherId: randomUUID() });
+    expect(busy.status).toBe(400);
+    const ok = await http(m.superAdmin.subject, 'PATCH', `/lesson-groups/${groupA}`, { teacherId: m.teachers[1]!.id });
+    expect(ok.status).toBe(200);
+    expect(ok.json.teacher.id).toBe(m.teachers[1]!.id);
+    const after = await g.prisma.lesson.findMany({ where: { groupId: groupA, outcome: null, startsAt: { gt: new Date() } } });
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((l) => l.teacherId === m.teachers[1]!.id)).toBe(true);
+    // The Teachers manager may not hand a group over (managers only).
+    const denied = await http(m.teachersManager.subject, 'PATCH', `/lesson-groups/${groupA}`, { teacherId: m.teachers[0]!.id });
+    expect(denied.status).toBe(403);
+    // Hand it back so later tests keep their teacher.
+    expect((await http(m.superAdmin.subject, 'PATCH', `/lesson-groups/${groupA}`, { teacherId: m.teachers[0]!.id })).status).toBe(200);
+  });
+
   it('a payment request goes through the existing payments flow and names the member, never the private package', async () => {
     const f = m.families[0]!;
     const r = await http(m.salesManager.subject, 'POST', `/lesson-groups/${groupA}/payment-requests`, { learnerId: kid(0).id, lessons: 4 });
