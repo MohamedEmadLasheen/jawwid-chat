@@ -83,6 +83,8 @@ export interface TeacherMonthStats {
   apologies: number
   disciplineDeductions: number
   disciplineDeductionMinor: number
+  /** Decided deductions with no amount yet: not in the pay. Missing on an older server answer. */
+  disciplineUnpriced?: number
 }
 
 /** PD-87: a department item (bonus / KPI / deduction, an amount per unit in EGP, USD or AED) and what the manager types: this month's count. */

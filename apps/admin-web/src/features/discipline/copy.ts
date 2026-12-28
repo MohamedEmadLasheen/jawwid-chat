@@ -123,9 +123,20 @@ const BY_CODE: Record<string, Pair> = {
   },
 }
 
+/** Refusals the server sends as `COMM.DISCIPLINE_STATE` with a stable `detail.reason`; the English sentence stays as the fallback. */
+const BY_STATE_REASON: Record<string, Pair> = {
+  already_recorded: {
+    en: 'This lesson already has that violation recorded.',
+    ar: 'هذه الحصة سُجّلت عليها هذه المخالفة من قبل.',
+  },
+}
+
 export function describeError(error: unknown, locale: 'ar' | 'en'): string {
   const pick = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
   if (error instanceof ApiError) {
+    const reason = (error.detail as { reason?: unknown } | null)?.reason
+    const byReason = error.code === 'COMM.DISCIPLINE_STATE' && typeof reason === 'string' ? BY_STATE_REASON[reason] : undefined
+    if (byReason) return pick(byReason)
     const mapped = BY_CODE[error.code]
     return mapped ? pick(mapped) : error.localized(locale)
   }
