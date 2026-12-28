@@ -7,6 +7,7 @@ import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/core/data/fake_backend.dart';
 import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/core/errors/app_error.dart';
+import 'package:jawwid_chat/core/storage/browser_token_store.dart' show BrowserKeyValue;
 import 'package:jawwid_chat/design/theme.dart';
 import 'package:jawwid_chat/features/conversations/presentation/conversation_tile.dart';
 import 'package:jawwid_chat/features/messages/application/drafts_controller.dart';
@@ -15,7 +16,6 @@ import 'package:jawwid_chat/features/messages/data/fake_message_draft_repository
 import 'package:jawwid_chat/features/messages/data/message_draft_repository.dart';
 import 'package:jawwid_chat/features/messages/presentation/chat_screen.dart';
 import 'package:jawwid_chat/features/messages/presentation/colleague_drafts_strip.dart';
-import 'package:jawwid_chat/core/storage/browser_token_store.dart' show BrowserKeyValue;
 import 'package:jawwid_chat/features/messages/presentation/message_composer.dart';
 import 'package:jawwid_chat/l10n/app_localizations.dart';
 import 'package:jawwid_chat/shared/models/conversation.dart';
