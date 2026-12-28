@@ -31,6 +31,8 @@ import { GroupPage } from '@/features/lesson-groups/GroupPage'
 import { LESSON_GROUPS_PATH } from '@/features/lesson-groups/paths'
 import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
+import { ApplicantsPage } from '@/features/teacher-applicants/ApplicantsPage'
+import { ApplicantPage } from '@/features/teacher-applicants/ApplicantPage'
 import { CertificatesPage } from '@/features/certificates/CertificatesPage'
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
@@ -207,6 +209,9 @@ export function AppRoutes() {
         {/* PD-10 Teacher Files: a tab of the same area; the server refuses anyone else. */}
         <Route path="/teachers/files" element={<Area area="teachers"><TeacherFilesPage basePath="/teachers/files" /></Area>} />
         <Route path="/teachers/files/:teacherId" element={<Area area="teachers"><TeacherFilePage basePath="/teachers/files" /></Area>} />
+        {/* PD-92: المعلمون الجدد -- the applications of new teachers; the server decides who may open them. */}
+        <Route path="/teachers/applicants" element={<Area area="teachers"><ApplicantsPage basePath="/teachers/applicants" /></Area>} />
+        <Route path="/teachers/applicants/:id" element={<Area area="teachers"><ApplicantPage basePath="/teachers/applicants" /></Area>} />
         {/* PD-12: the department's queues, tabs of the same area. */}
         {/* PD-41: certificates have their own page; the PD-12 tab lands there. */}
         <Route path="/certificates" element={<Area area="certificates"><CertificatesPage /></Area>} />
@@ -358,6 +363,8 @@ export function AppRoutes() {
         />
         <Route path="/admin/teachers/boards" element={<HiddenUnlessUnfinished><SuperAdminOnly><TeacherBoardsPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
         <Route path="/admin/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
+        <Route path="/admin/teachers/applicants" element={<SuperAdminOnly><ApplicantsPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/applicants/:id" element={<SuperAdminOnly><ApplicantPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
         <Route
           path="/admin/teachers/:teacherId"
           element={<SuperAdminOnly><TeacherFilePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}

@@ -5,6 +5,8 @@ import { holdsAny } from '@/core/permissions/capabilities'
 import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { S, useCopy } from './copy'
+import { useApplicantAccess } from '@/features/teacher-applicants/hooks'
+import { T as AP, useCopy as useApCopy } from '@/features/teacher-applicants/copy'
 import './supervision.css'
 
 /**
@@ -19,6 +21,8 @@ import './supervision.css'
 export function TeachersTabs({ basePath }: { basePath: string }) {
   const tx = useCopy()
   const { staff } = useSession()
+  const apx = useApCopy()
+  const applicants = useApplicantAccess()
   if (!basePath.startsWith('/admin')) return <TeachersAreaTabs />
   const tabs = [
     { to: basePath, label: tx(S.tabTeachers), end: true },
@@ -27,6 +31,8 @@ export function TeachersTabs({ basePath }: { basePath: string }) {
     { to: `${basePath}/supervision`, label: tx(S.tabSupervision), end: false },
     // PD-39: the teachers' boards, read only.
     ...(showUnfinishedAdminPages() && holdsAny(staff, BOARD_KEYS) ? [{ to: `${basePath}/boards`, label: tx(S.tabBoards), end: false }] : []),
+    // PD-92: new teachers' applications, offered by the server's answer.
+    ...(applicants.data?.canView === true ? [{ to: `${basePath}/applicants`, label: apx(AP.tab), end: false }] : []),
   ]
   return (
     <nav className="sv-tabs" aria-label={tx(S.sections)}>

@@ -24,6 +24,13 @@ import { AccountDeletionModule } from '../account-deletion/account-deletion.modu
 import { LessonGroupRateController } from './lesson-group-rate.controller';
 import { LessonGroupRateService } from './lesson-group-rate.service';
 import { TeacherDeletionRequestController } from './teacher-deletion-request.controller';
+import { OBJECT_STORAGE } from '../platform/tokens';
+import { selectObjectStorage } from '../communication/attachments/storage.provider';
+import { ApplicationMailer } from './applications/application-mail';
+import { TeacherApplicationController } from './applications/teacher-application.controller';
+import { TeacherApplicationService } from './applications/teacher-application.service';
+import { TeacherApplicationPublicController } from './applications/teacher-application-public.controller';
+import { TeacherApplicationPublicService } from './applications/teacher-application-public.service';
 
 /**
  * PD-10: the administration-only Teacher File. The only module that may read
@@ -44,7 +51,7 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
   imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
-  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, LessonGroupRateController],
+  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, LessonGroupRateController],
   providers: [
     LessonGroupRateService,
     TeacherFileService,
@@ -59,6 +66,11 @@ import { TeacherDeletionRequestController } from './teacher-deletion-request.con
     // Teachers department monthly follow-up (read-only, behind chat.config feature.teachers_followup).
     TeacherFollowupService,
     { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
+    // PD-92: teacher applications (the public page, the tracking page, المعلمون الجدد). The account is made through TeacherOnboardingService.
+    ApplicationMailer,
+    TeacherApplicationService,
+    TeacherApplicationPublicService,
+    { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage },
   ],
   // PD-35 B5: escalation cases ask who a piece of feedback is about (ids only).
   exports: [ParentFeedbackService, TeacherSearchSource],

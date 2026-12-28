@@ -321,6 +321,9 @@ BUILD_TIME	release	no	opt	req	req
 # SMTP_URL alone still leaves the e-mail channel off.
 SMTP_URL	recovery	yes	opt	opt	req
 RECOVERY_MAIL_FROM	recovery	no	opt	opt	req
+# PD-92: where the public application pages live (https://<admin web origin>, no trailing slash): the tracking link in the applicant's e-mail and the staff WhatsApp button. Without it the e-mail goes without a link.
+APPLY_PUBLIC_URL	recovery	no	opt	opt	opt
+APPLY_ORGANIZATION_ID	recovery	no	opt	opt	opt
 WHATSAPP_PHONE_NUMBER_ID	recovery	no	opt	opt	opt
 WHATSAPP_ACCESS_TOKEN	recovery	yes	opt	opt	opt
 WHATSAPP_RECOVERY_TEMPLATE	recovery	no	opt	opt	opt

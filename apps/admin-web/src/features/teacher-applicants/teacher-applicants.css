@@ -1,0 +1,114 @@
+/* PD-92 "المعلمون الجدد": the list as rows (cards on a phone), the applicant's page, the form and text settings. */
+.tap-page .sheet { background: var(--surface); }
+.tap-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tap-bar .search { flex: 1 1 16rem; min-inline-size: 0; }
+.tap-subject { flex: 0 1 14rem; min-inline-size: 11rem; }
+.tap-chips { padding: 0 var(--space-4) var(--space-3); }
+
+.tap-list { list-style: none; margin: 0; padding: 0; }
+.tap-item { display: grid; grid-template-columns: minmax(12rem, 1.3fr) minmax(0, 2fr) minmax(11rem, 1.4fr) auto; align-items: center; gap: var(--space-3) var(--space-4); padding: 12px var(--space-4); border-block-start: 1px solid var(--hairline-soft); }
+.tap-item:hover { background: var(--surface-hover); }
+.tap-item__who { display: grid; gap: 2px; min-inline-size: 0; }
+.tap-item__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tap-facts { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin: 0; font-size: var(--fs-sm); }
+.tap-facts > div { display: grid; gap: 0; min-inline-size: 0; }
+.tap-facts dt { font-size: var(--fs-xs); color: var(--ink-muted); }
+.tap-facts dd { margin: 0; color: var(--ink); }
+.tap-video { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); }
+.tap-video--yes { color: var(--done, var(--accent)); }
+.tap-item__state { display: grid; justify-items: start; gap: 4px; min-inline-size: 0; }
+.tap-when { font-size: var(--fs-xs); color: var(--ink-muted); overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .tap-item { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 var(--space-3) var(--space-3); padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+  .tap-item:first-child { margin-block-start: var(--space-3); }
+  .tap-item__name { white-space: normal; }
+  .tap-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tap-item__open { inline-size: 100%; justify-content: center; }
+  .tap-subject { flex: 1 1 100%; }
+  .tap-chips { padding-inline: var(--space-3); }
+}
+
+/* the applicant */
+.tap-layout { align-items: start; margin-block-start: var(--space-4); }
+.tap-main, .tap-side { grid-template-columns: minmax(0, 1fr); display: grid; gap: var(--space-4); min-inline-size: 0; align-content: start; }
+.tap-card { padding: var(--space-4); }
+.tap-step { padding: var(--space-4); }
+.tap-step__title { margin: 0 0 var(--space-3); font-family: var(--font-head); font-size: var(--fs-md); font-weight: 700; color: var(--ink); }
+.tap-qa { margin: 0; display: grid; gap: var(--space-3); }
+.tap-qa__row { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: 4px var(--space-4); padding-block-end: var(--space-3); border-block-end: 1px solid var(--hairline-soft); }
+.tap-qa__row:last-child { border-block-end: 0; padding-block-end: 0; }
+.tap-qa dt { color: var(--ink-muted); font-size: var(--fs-sm); }
+.tap-qa dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.tap-answer-text { white-space: pre-wrap; }
+.tap-muted { color: var(--ink-muted); font-size: var(--fs-sm); margin: 0; }
+.tap-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.tap-file { display: grid; gap: 6px; min-inline-size: 0; }
+.tap-file__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-2); min-inline-size: 0; }
+.tap-file__name { overflow-wrap: anywhere; }
+.tap-thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md, 10px); overflow: hidden; background: var(--surface-2); cursor: zoom-in; max-inline-size: 16rem; }
+.tap-thumb img { display: block; inline-size: 100%; max-block-size: 12rem; object-fit: cover; }
+.tap-video-player { inline-size: 100%; max-inline-size: 28rem; border-radius: var(--radius-md, 10px); background: #000; }
+.tap-link { color: var(--text-link); overflow-wrap: anywhere; }
+.tap-break { overflow-wrap: anywhere; }
+@media (max-width: 767px) { .tap-qa__row { grid-template-columns: minmax(0, 1fr); } }
+
+.tap-moves { display: grid; gap: var(--space-2); }
+.tap-moves .btn { justify-content: center; }
+.tap-moves__tag { margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.22); font-size: var(--fs-xs); font-weight: 500; }
+.tap-facts-list { margin: 0 0 var(--space-3); display: grid; gap: var(--space-3); }
+.tap-facts-list dt { font-size: var(--fs-xs); color: var(--ink-muted); }
+.tap-facts-list dd { margin: 0; }
+.tap-reason-label { margin: var(--space-3) 0 2px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-muted); }
+.tap-reason-label--internal { color: var(--urgent, #b3261e); }
+
+.tap-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); padding: 12px var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--line); background: var(--surface); }
+.tap-banner--warn { border-color: var(--waiting, #b7791f); }
+.tap-banner--ok { border-color: var(--done, #2f855a); }
+.tap-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.tap-timeline li { display: grid; gap: 2px; padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--line); }
+.tap-notes { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.tap-notes li { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md, 10px); background: var(--surface-2); }
+.tap-notes p { margin: 0 0 4px; white-space: pre-wrap; }
+.tap-noteform { display: grid; gap: var(--space-2); justify-items: start; }
+.tap-noteform .field { inline-size: 100%; }
+.tap-messages { display: grid; gap: var(--space-4); }
+.tap-message { margin: 0 0 var(--space-2); white-space: pre-wrap; line-height: 1.8; }
+.tap-message__meta { margin: 0; }
+.tap-preview { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md, 10px); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-sm); line-height: 1.8; }
+.tap-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 767px) { .tap-buttons .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* dialogs */
+.tap-dialog { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.tap-fieldset { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.tap-note { margin: 0; padding: 10px var(--space-3); border-radius: var(--radius-md, 10px); background: var(--surface-2); font-size: var(--fs-sm); }
+.tap-note--info { background: var(--accent-soft); color: var(--ink); }
+.tap-field--internal .textarea { border-color: var(--urgent, #b3261e); }
+.tap-check, .tap-radio { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-sm); }
+.tap-check input, .tap-radio input { margin-block-start: 3px; }
+.tap-linkbtn { padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* settings */
+.tap-settings { padding: var(--space-4); }
+.tap-settings__head { display: grid; gap: var(--space-2); margin-block-end: var(--space-4); }
+.tap-settings__body { display: grid; gap: var(--space-4); }
+.tap-qstep__title { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-muted); }
+.tap-qlist { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.tap-q { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 10px var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md, 10px); background: var(--surface); }
+.tap-q__main { display: grid; gap: 2px; flex: 1 1 14rem; min-inline-size: 0; }
+.tap-q__label { font-weight: 600; overflow-wrap: anywhere; }
+.tap-lockicon { display: inline-flex; margin-inline-end: 6px; color: var(--ink-muted); vertical-align: -2px; }
+.tap-q__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tap-optrow { display: flex; gap: var(--space-2); align-items: center; }
+.tap-optrow .input { flex: 1; min-inline-size: 0; }
+.tap-optlist { margin: 0; padding-inline-start: 1.2rem; }
+.tap-text { display: grid; gap: 6px; padding-block-end: var(--space-3); border-block-end: 1px solid var(--hairline-soft); }
+
+/* the Teacher File's card */
+.tap-filecard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-block-end: var(--space-3); }
+.tap-filecard__text { display: grid; gap: 2px; }
+.tap-filecard__title { margin: 0; font-weight: 700; }
+
+.tap-messages { min-inline-size: 0; }
+.tap-card p, .tap-card pre, .tap-card dd { overflow-wrap: anywhere; min-inline-size: 0; }
