@@ -349,6 +349,8 @@ jobs:
           # PD-25 parent self-recovery: each channel stays off until all of its variables are set.
           SMTP_URL: ${{ secrets.SMTP_URL }}
           RECOVERY_MAIL_FROM: ${{ vars.RECOVERY_MAIL_FROM }}
+          APPLY_PUBLIC_URL: ${{ vars.APPLY_PUBLIC_URL }}
+          APPLY_ORGANIZATION_ID: ${{ vars.APPLY_ORGANIZATION_ID }}
           WHATSAPP_PHONE_NUMBER_ID: ${{ vars.WHATSAPP_PHONE_NUMBER_ID }}
           WHATSAPP_ACCESS_TOKEN: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
           WHATSAPP_RECOVERY_TEMPLATE: ${{ vars.WHATSAPP_RECOVERY_TEMPLATE }}

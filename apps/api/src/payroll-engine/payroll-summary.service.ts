@@ -144,7 +144,7 @@ export class PayrollSummaryService {
         net = usd === null || c.egpPerUsd === null ? null : Math.round(usd * c.egpPerUsd);
       }
       for (const l of v.lines.filter((x) => x.key === 'advance')) advDeducted += advanceLineEgp(l, v.currency, toEgp) ?? 0;
-      // PD-92: a tier teacher's paid hours are in two lines (own rate, tier rate).
+      // PD-93: a tier teacher's paid hours are in two lines (own rate, tier rate).
       const paidMinutes = v.lines.filter((l) => l.key === 'hours' || l.key === 'tier_hours').reduce((t, l) => t + Number(l.detail.minutes ?? 0), 0);
       slips.push({ status: v.status, netEgpMinor: net, lines: v.lines, paidMinutes });
     }

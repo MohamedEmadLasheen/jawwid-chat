@@ -1,5 +1,5 @@
--- PD-92: the hourly rate of a teacher depends on the number of students. Forward-only.
--- Rollback: db/rollback/20261228110000_chat_teacher_rate_by_students.down.sql (only after the API of this change is rolled back).
+-- PD-93: the hourly rate of a teacher depends on the number of students. Forward-only.
+-- Rollback: db/rollback/20261228120000_chat_teacher_rate_by_students.down.sql (only after the API of this change is rolled back).
 --
 --   * chat.course.category: Quran / Arabic foundation / other Arabic / other. Empty stays empty (read as "other"): nothing is guessed.
 --   * chat.teacher_file.student_scope: which students a teacher teaches: arab, non_arab or both. Empty: no tier.
@@ -49,7 +49,7 @@ values ('payroll.student_tiers',
             jsonb_build_object('from', 26, 'rate_minor', 9000),
             jsonb_build_object('from', 36, 'rate_minor', 10000))),
         'global',
-        'PD-92: hourly teachers: the days a student must be active in the month to count, the student-count tiers (from = the first count of the tier, rate_minor = EGP piastres per hour) and the first month the tiers pay.')
+        'PD-93: hourly teachers: the days a student must be active in the month to count, the student-count tiers (from = the first count of the tier, rate_minor = EGP piastres per hour) and the first month the tiers pay.')
 on conflict (key) do nothing;
 
 create or replace function chat.teacher_student_days(p_teachers uuid[], p_first date)
@@ -104,5 +104,5 @@ alter table chat.learner_arab_mark enable row level security;
 alter table chat.payroll_student_adjust enable row level security;
 revoke all on chat.learner_arab_mark, chat.payroll_student_adjust from public, anon, authenticated, chat_app;
 revoke all on function chat.teacher_student_days(uuid[], date) from public, anon, authenticated, chat_app;
-comment on table chat.learner_arab_mark is 'PD-92: a student is marked Arab (true) or not Arab (false); no row = not marked. Server-only.';
-comment on table chat.payroll_student_adjust is 'PD-92: one student added to or removed from one teacher''s tier count for one month, with the reason. Server-only.';
+comment on table chat.learner_arab_mark is 'PD-93: a student is marked Arab (true) or not Arab (false); no row = not marked. Server-only.';
+comment on table chat.payroll_student_adjust is 'PD-93: one student added to or removed from one teacher''s tier count for one month, with the reason. Server-only.';

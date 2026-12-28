@@ -12,7 +12,7 @@ import { canEditTiers, parseTierSettingsPatch, tierRateFor, tierSettingsToConfig
 const thisMonth = () => `${localDay(new Date(), ACADEMY_ZONE).slice(0, 7)}-01`;
 
 /**
- * PD-92: the screens of the student-count tiers inside the teachers payroll: the settings (the 15-day number, the tier limits and prices),
+ * PD-93: the screens of the student-count tiers inside the teachers payroll: the settings (the 15-day number, the tier limits and prices),
  * the list of counted and not counted students of one teacher, and adding or removing one student from a month's count. The gate is the
  * payroll one (whoever cannot open the teachers' payroll gets a 404); changing anything is the super admin's and the Teachers manager's
  * (a 403 for anyone else, enforced here, never by the screen). Every change is a row in chat.payroll_event.
@@ -39,7 +39,7 @@ export class StudentTierService {
     const next = parseTierSettingsPatch(body, before);
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
-        insert into chat.config (key, value, scope, description) values ('payroll.student_tiers', ${JSON.stringify(tierSettingsToConfig(next))}::jsonb, 'global', 'PD-92 student-count tiers')
+        insert into chat.config (key, value, scope, description) values ('payroll.student_tiers', ${JSON.stringify(tierSettingsToConfig(next))}::jsonb, 'global', 'PD-93 student-count tiers')
         on conflict (key) do update set value = excluded.value`;
       await this.engine.logEvent(tx, w, { payeeRowId: null, first: thisMonth(), action: 'student_tiers_set', detail: { before: tierSettingsToConfig(before), after: tierSettingsToConfig(next) } });
       await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.student_tiers_changed', entity: 'config', entityId: w.orgId, after: { key: 'payroll.student_tiers' }, reason: 'student tiers changed' });

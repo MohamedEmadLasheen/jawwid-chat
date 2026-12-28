@@ -49,7 +49,7 @@ export class PayrollEngineController {
     return this.engine.setSettings(actorId, obj(body));
   }
 
-  // PD-92: the student-count tiers of the hourly teachers (read: the payroll gate; change: the super admin and the Teachers manager)
+  // PD-93: the student-count tiers of the hourly teachers (read: the payroll gate; change: the super admin and the Teachers manager)
   @Requires('chat.use')
   @Get('student-tiers')
   studentTierSettings(@ActorId() actorId: string) {

@@ -6,7 +6,7 @@ import { DEFAULT_RATES, buildSlip, type PaidLesson, type SlipInput } from '../..
 
 const S = DEFAULT_TIER_SETTINGS;
 
-describe('PD-92 tier price by number of students', () => {
+describe('PD-93 tier price by number of students', () => {
   it.each([[0, 8000], [1, 8000], [25, 8000], [26, 9000], [35, 9000], [36, 10000], [80, 10000]])('%i students = %i piastres an hour', (n, rate) => {
     expect(tierRateFor(n, S)).toBe(rate);
   });
@@ -37,7 +37,7 @@ describe('PD-92 tier price by number of students', () => {
   });
 });
 
-describe('PD-92 who counts', () => {
+describe('PD-93 who counts', () => {
   const st = (id: string, days: number, over: Partial<StudentDays> = {}): StudentDays => ({ learnerId: id, name: id, days, isArab: true, category: 'quran', ...over });
   const count = (rows: StudentDays[], adj: Parameters<typeof countStudents>[2] = [], scope: Parameters<typeof countStudents>[0] = 'arab') => countStudents(scope, rows, adj, 15);
 
@@ -98,7 +98,7 @@ describe('PD-92 who counts', () => {
   });
 });
 
-describe('PD-92 the slip', () => {
+describe('PD-93 the slip', () => {
   const egp = { slipPerUsd: 50, egpPerUsd: 50 };
   const lesson = (minutes: number, over: Partial<PaidLesson> = {}): PaidLesson => ({ minutes, nameRequested: false, trial: false, ...over });
   const slip = (over: Partial<SlipInput> = {}) => buildSlip({
@@ -156,7 +156,7 @@ describe('PD-92 the slip', () => {
   });
 });
 
-describe('PD-92 who may do what', () => {
+describe('PD-93 who may do what', () => {
   const v = (role: string, managed: string[] = [], member: string[] = []) => ({ staffId: 'x', role, managedKinds: new Set(managed), memberKinds: new Set(member) });
   it('the tier settings and the count: the super admin and the Teachers manager only', () => {
     expect(canEditTiers(v('super_admin'))).toBe(true);

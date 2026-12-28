@@ -1,5 +1,5 @@
 /**
- * PD-92 the hourly rate by the number of students, on the real schema. Synthetic people; the tiers' first month is set to 2026-12 here (production: 2027-01) so lessons can really be held in the test month.
+ * PD-93 the hourly rate by the number of students, on the real schema. Synthetic people; the tiers' first month is set to 2026-12 here (production: 2027-01) so lessons can really be held in the test month.
  *
  *   A. the days of a student with a teacher: 14 / 15 days, a pause, a transfer (each teacher his own days), counted once
  *   B. the tiers: 25 -> 80, 26 -> 90, 35 -> 90, 36 -> 100 on the slip, the +10 on its own line, mixed subjects, Arab / both scope

@@ -12,7 +12,7 @@ import { canSetArabMark } from '../payroll-engine/student-tier-rules';
 interface Marker { orgId: string; staffId: string }
 
 /**
- * PD-92: the Arab mark of a student ("this student is an Arab") that the teacher's hourly tier reads. Its own door on purpose: it is open to
+ * PD-93: the Arab mark of a student ("this student is an Arab") that the teacher's hourly tier reads. Its own door on purpose: it is open to
  * the operations and teachers departments, which may not open the teachers' payroll, so nothing here returns a pay figure, a rate, a count or a
  * tier. The super admin, the managers of Operations and Teachers, and the members of those two departments may set it (enforced here);
  * everyone else gets a 403. Every change is a row in chat.payroll_event (who, what, when).

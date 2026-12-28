@@ -234,7 +234,7 @@ export interface PaidLesson {
   /** The student asked for this teacher by name. */
   nameRequested: boolean;
   trial: boolean;
-  /** PD-92: the lesson is paid at the student-count tier rate (a Quran or Arabic-foundation lesson of a student the teacher's scope accepts). */
+  /** PD-93: the lesson is paid at the student-count tier rate (a Quran or Arabic-foundation lesson of a student the teacher's scope accepts). */
   tier?: boolean;
 }
 export interface InputLine {
@@ -290,7 +290,7 @@ export interface SlipInput {
   perUsd?: PerUsd;
   /** PD-87: a blocker the caller found (a base in a currency with no known rate). */
   extraBlockers?: Blocker[];
-  /** PD-92: the tier of an hourly teacher this month: the hourly price (EGP piastres) for their tier lessons and the number of students counted. */
+  /** PD-93: the tier of an hourly teacher this month: the hourly price (EGP piastres) for their tier lessons and the number of students counted. */
   tier?: { rateMinor: number; students: number };
 }
 
@@ -335,7 +335,7 @@ export function buildSlip(i: SlipInput): Slip {
       detail: i.base.original ? { monthlyMinor: i.base.monthlyMinor, originalMinor: i.base.original.minor, originalCurrency: i.base.original.currency } : { monthlyMinor: i.base.monthlyMinor },
     });
   } else {
-    // PD-92: the tier lessons are paid at the tier price (converted to the slip currency), every other lesson at the teacher's own rate.
+    // PD-93: the tier lessons are paid at the tier price (converted to the slip currency), every other lesson at the teacher's own rate.
     const tierLessons = i.tier ? i.lessons.filter((l) => l.tier === true) : [];
     const tierMinutes = tierLessons.reduce((n, l) => n + l.minutes, 0);
     const tierPerHour = i.tier && tierMinutes > 0 ? egpToSlip(i.tier.rateMinor, i.currency, i.conversion) : null;

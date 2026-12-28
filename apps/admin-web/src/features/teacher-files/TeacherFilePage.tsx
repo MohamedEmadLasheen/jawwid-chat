@@ -42,6 +42,7 @@ import { F } from '@/features/teacher-followup/copy'
 import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
 import { CredentialsPanel } from '@/features/teacher-profiles/TeacherProfilesPage'
 import { useLessonAccess } from '@/features/teachers/hooks'
+import { ApplicationCard } from '@/features/teacher-applicants/ApplicationCard'
 import { teacherPayPath } from '@/features/teacher-followup/paths'
 import { AdvancesTab } from '@/features/payroll-engine/AdvancesTab'
 import { A as ADV } from '@/features/payroll-engine/copy'
@@ -295,6 +296,7 @@ function FileSections({
             <Monthly file={file} onAdd={onAdd} links={links} month={month} onMonth={setMonth} />
           </div>
           <aside className="tf-file__side">
+            <ApplicationCard teacherId={file.teacher.id} />
             <Personal file={file} onEdit={onEdit} />
             <div id="tf-employment-anchor"><EmploymentSection file={file} payroll={payroll} onEdit={onEdit} /></div>
           </aside>

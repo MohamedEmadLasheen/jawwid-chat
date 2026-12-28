@@ -89,7 +89,7 @@ export interface Course {
   id: string
   name: string
   isActive: boolean
-  /** PD-92: quran | arabic_foundation | arabic_other | other; null = not set (read as other). */
+  /** PD-93: quran | arabic_foundation | arabic_other | other; null = not set (read as other). */
   category?: string | null
 }
 

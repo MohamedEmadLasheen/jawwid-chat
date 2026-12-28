@@ -5,7 +5,7 @@ import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { ArabMarkField, ArabMarkListButton, ArabMarkListDialog } from './ArabMark'
 
-/** PD-92: the Arab mark of a student -- hidden from anyone the server refuses, a quick tick list for one teacher, no pay anywhere. */
+/** PD-93: the Arab mark of a student -- hidden from anyone the server refuses, a quick tick list for one teacher, no pay anywhere. */
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 let canSet: boolean
 let marks: Record<string, boolean | null>
@@ -41,7 +41,7 @@ afterEach(() => {
   tokenStore.clear()
 })
 
-describe('PD-92 the Arab mark', () => {
+describe('PD-93 the Arab mark', () => {
   it('the tick list shows the teacher\'s students and ticking one sends the mark; no pay is shown', async () => {
     renderWithProviders(<ArabMarkListDialog teacherId="t-1" onClose={() => {}} />, { staff: makeStaff({ role: 'manager' }), locale: 'ar' })
     const one = await screen.findByRole('checkbox', { name: /Student One/ })

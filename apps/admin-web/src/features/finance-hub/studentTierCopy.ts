@@ -1,4 +1,4 @@
-/** PD-92: the hourly rate by the number of students, inside the teachers' payroll. Arabic first; every string in both languages. */
+/** PD-93: the hourly rate by the number of students, inside the teachers' payroll. Arabic first; every string in both languages. */
 export const T = {
   title: { en: 'By number of students', ar: 'حسب عدد الطلاب' },
   hint: {

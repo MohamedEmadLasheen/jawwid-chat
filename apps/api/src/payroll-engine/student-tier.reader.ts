@@ -7,7 +7,7 @@ import {
 } from './student-tier-rules';
 
 /**
- * PD-92: the data side of the student-count tiers (reads only). The payroll engine reads it for a draft slip; the tier service reads it for
+ * PD-93: the data side of the student-count tiers (reads only). The payroll engine reads it for a draft slip; the tier service reads it for
  * the lists and the settings screen. Nothing here writes, and nothing here is shown outside the payroll gate.
  */
 @Injectable()

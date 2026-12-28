@@ -743,7 +743,7 @@ export class PayrollEngineService {
               or (l.kind = 'trial' and l.outcome = 'held'
                   and exists (select 1 from chat.trial_outcome t where t.lesson_id = l.id and t.result = 'subscribed')))`;
 
-    // PD-92: from the first tier month, an hourly teacher whose profile says Arabs or both is paid by their number of students.
+    // PD-93: from the first tier month, an hourly teacher whose profile says Arabs or both is paid by their number of students.
     const tierSettings: TierSettings | null = hourlyIds.length > 0 && tiersApplyTo(first, await this.tiers.settings()) ? await this.tiers.settings() : null;
     const teacherScopes = tierSettings ? await this.tiers.scopes(hourlyIds) : new Map<string, TeacherScope | null>();
     const tierScopes = new Map([...teacherScopes].filter(([, sc]) => scopeUsesTier(sc)));

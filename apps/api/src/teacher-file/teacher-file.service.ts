@@ -349,7 +349,7 @@ export class TeacherFileService {
       }
       patch.subject = body.subject;
     }
-    // PD-92: which students the teacher teaches decides whether the student-count tier can pay them (null = not set: no tier).
+    // PD-93: which students the teacher teaches decides whether the student-count tier can pay them (null = not set: no tier).
     if (body.studentScope !== undefined) {
       if (body.studentScope !== null && !(typeof body.studentScope === 'string' && ['arab', 'non_arab', 'both'].includes(body.studentScope))) {
         throw invalid('studentScope', 'must be arab, non_arab or both');

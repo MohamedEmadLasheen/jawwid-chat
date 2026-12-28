@@ -94,7 +94,7 @@ export class TeacherPayrollService {
     const pricedBonus = new Set(live.map((a) => a.bonusEntryId).filter(Boolean));
     const pricedViolation = new Set(live.map((a) => a.violationId).filter(Boolean));
 
-    // PD-92: an hourly teacher who teaches Arabs (or both) is paid by their number of students from the first tier month: the file shows
+    // PD-93: an hourly teacher who teaches Arabs (or both) is paid by their number of students from the first tier month: the file shows
     // "by the number of students" in place of the fixed rate.
     const [file, tierCfg] = await Promise.all([
       this.prisma.teacherFile.findUnique({ where: { teacherId: teacher.id }, select: { studentScope: true } }),

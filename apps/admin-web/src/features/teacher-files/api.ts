@@ -152,7 +152,7 @@ export interface PersonalPatch {
   teachingMarket?: string | null
   /** PD-85: quran | arabic | math | english | science | other; null clears. */
   subject?: string | null
-  /** PD-92: arab | non_arab | both; null clears. */
+  /** PD-93: arab | non_arab | both; null clears. */
   studentScope?: string | null
   reason: string
 }
@@ -445,7 +445,7 @@ export interface TeacherFinance {
   keyConfigured: boolean
   terms: Array<PayTerms & { createdBy: Person; createdAt: string }>
   currentTerms: PayTerms | null
-  /** PD-92: an hourly teacher of Arabs is paid by the number of students from `startMonth`. */
+  /** PD-93: an hourly teacher of Arabs is paid by the number of students from `startMonth`. */
   rateByStudents?: { scope: string | null; startMonth: string; applies: boolean }
   payoutAccount: { method: PayoutMethod; last4: string; updatedAt: string; updatedBy: Person } | null
   adjustments: PayAdjustment[]

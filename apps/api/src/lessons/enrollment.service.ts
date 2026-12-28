@@ -314,7 +314,7 @@ export class EnrollmentService implements OnModuleInit {
     const name = 'name' in body ? (textField(body, 'name', 80, true) as string) : course.name;
     if ('isActive' in body && typeof body.isActive !== 'boolean') throw invalid('isActive: true or false');
     const isActive = typeof body.isActive === 'boolean' ? body.isActive : course.isActive;
-    // PD-92: the course type (Quran / Arabic foundation / other Arabic / other); it decides which lessons the student-count tier can pay.
+    // PD-93: the course type (Quran / Arabic foundation / other Arabic / other); it decides which lessons the student-count tier can pay.
     const category = 'category' in body ? parseCourseCategory(body.category) : course.category;
     const updated = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
@@ -357,7 +357,7 @@ export class EnrollmentService implements OnModuleInit {
   }
 }
 
-/** PD-92: the type of a course; null clears it (read as "other"). */
+/** PD-93: the type of a course; null clears it (read as "other"). */
 export const COURSE_CATEGORIES = ['quran', 'arabic_foundation', 'arabic_other', 'other'] as const;
 export function parseCourseCategory(v: unknown): string | null {
   if (v === null || v === '') return null;

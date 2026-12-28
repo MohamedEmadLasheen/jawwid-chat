@@ -12,7 +12,7 @@ export type PayAdjustmentRow = { id: string; teacher_id: string; kind: 'bonus' |
 export class TeacherPayFeedReader {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** PD-92: which students each teacher teaches (arab / non_arab / both), from the teacher's file; no row or empty = null. */
+  /** PD-93: which students each teacher teaches (arab / non_arab / both), from the teacher's file; no row or empty = null. */
   async studentScopes(teacherIds: string[]): Promise<{ teacher_id: string; student_scope: string | null }[]> {
     if (teacherIds.length === 0) return [];
     return this.prisma.$queryRaw<{ teacher_id: string; student_scope: string | null }[]>`

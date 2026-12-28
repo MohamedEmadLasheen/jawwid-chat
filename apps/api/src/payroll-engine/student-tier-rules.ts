@@ -2,7 +2,7 @@ import { invalid } from '../finance/finance-rules';
 import type { EngineViewer } from './payroll-rules';
 
 /**
- * PD-92: the hourly rate of a teacher depends on the number of students. The pure rules (no database), so every number is unit-testable.
+ * PD-93: the hourly rate of a teacher depends on the number of students. The pure rules (no database), so every number is unit-testable.
  *
  *  - Only an HOURLY teacher whose profile says they teach Arabs or both; only lessons (with a report) of a student whose course type is
  *    Quran or Arabic foundation, and who is Arab as the teacher's scope says, are paid at the tier rate. Other hours keep the teacher's own rate.

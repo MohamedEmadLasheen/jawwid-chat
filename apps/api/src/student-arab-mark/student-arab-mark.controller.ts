@@ -7,7 +7,7 @@ import { StudentArabMarkService } from './student-arab-mark.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
 
-/** PD-92 `/student-arab-marks`. `chat.use` is only the staff layer; the service is the gate (a 403 for anyone who may not set the mark). */
+/** PD-93 `/student-arab-marks`. `chat.use` is only the staff layer; the service is the gate (a 403 for anyone who may not set the mark). */
 @Controller('student-arab-marks')
 @UseFilters(CommErrorFilter)
 export class StudentArabMarkController {

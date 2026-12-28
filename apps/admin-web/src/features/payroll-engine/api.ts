@@ -206,7 +206,7 @@ export interface SlipResult {
   locked: boolean
   slip: SlipView
 }
-/** PD-92: the student-count tiers of the hourly teachers. Prices are EGP piastres an hour. */
+/** PD-93: the student-count tiers of the hourly teachers. Prices are EGP piastres an hour. */
 export interface StudentTierSettings {
   minDays: number
   startMonth: string
