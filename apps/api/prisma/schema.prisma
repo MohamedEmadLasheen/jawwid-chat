@@ -899,7 +899,7 @@ model ScheduledMessage {
   @@schema("chat")
 }
 
-/// PD-95: an unsent message kept on the server for its writer (and, for staff, colleagues who may open the chat). DDL: supabase/migrations/20261228130000_chat_message_drafts.sql.
+/// PD-95: an unsent message kept on the server for its writer (and, for staff, colleagues who may open the chat). DDL: supabase/migrations/20261228210000_chat_message_drafts.sql.
 model MessageDraft {
   id               String   @id @default(uuid()) @db.Uuid
   organizationId   String   @map("organization_id") @db.Uuid
