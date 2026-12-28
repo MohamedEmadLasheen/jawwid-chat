@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { tokenStore } from '@/core/auth/tokens'
+import { makeStaff, renderWithProviders } from '@/test/utils'
+import { chooseOption } from '@/test/select'
+import { navAreas, visibleAreas } from '@/core/permissions/capabilities'
+import type { GroupDetail } from './api'
+import { GroupBody } from './GroupPage'
+import { hasSingleStudentAlert, priceMark } from './model'
+
+/** PD-93: the group page's rules, through the real components with `fetch` answered at the network boundary. Synthetic people only. */
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+const member = (n: number, over: Record<string, unknown> = {}) => ({ learnerId: `k-${n}`, name: `طالب ${n}`, priceMinor: 20000, priceKind: 'normal', renewalOn: '2026-11-05', lessonsLeft: 6, ...over })
+const GROUP: GroupDetail = {
+  id: 'grp-1', kind: 'monthly', name: 'فقه', subject: 'فقه', teacher: { id: 't-1', name: 'معلم' }, supervisor: { id: 's-1', name: 'مشرف' },
+  studentCount: 3, maxStudents: 8, priceMinor: 20000, currency: 'EGP', startsOn: null, endsOn: null, lessonsTotal: null, trialMode: 'none',
+  slots: [{ weekday: 6, startMinute: 1020, durationMinutes: 60 }], alerts: [],
+  members: [member(1), member(2, { priceMinor: 0, priceKind: 'grant' }), member(3, { priceMinor: 15000, priceKind: 'offer' })],
+}
+
+let routes: Array<[string, RegExp, () => Response]>
+let fetchMock: ReturnType<typeof vi.fn>
+const on = (method: string, pattern: RegExp, handler: () => Response) => routes.unshift([method, pattern, handler])
+const calls = (method: string, pattern: RegExp) => fetchMock.mock.calls.filter(([u, i]) => pattern.test(String(u)) && ((i as RequestInit | undefined)?.method ?? 'GET') === method)
+
+beforeEach(() => {
+  routes = []
+  fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    for (const [m, p, h] of routes) if (m === method && p.test(String(input))) return h()
+    return json({ error: { code: 'unrouted', message: String(input) } }, 404)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  tokenStore.set({ accessToken: 'a', refreshToken: 'r' })
+  on('GET', /\/lesson-groups(\?|$)/, () => json({ groups: [] }))
+  on('GET', /\/learners\?/, () => json({ students: [{ id: 'k-9', name: 'طالب جديد', family: { displayName: 'أسرة' } }], filters: { supervisors: [] } }))
+  on('GET', /\/teachers\/candidates$/, () => json({ teachers: [] }))
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  tokenStore.clear()
+})
+
+const staff = makeStaff({ role: 'admin' })
+const show = (g: GroupDetail) => renderWithProviders(<GroupBody group={g} />, { staff, locale: 'ar', route: '/lesson-groups/grp-1' })
+
+describe('the group page', () => {
+  it('marks a grant "منحة" and an offer "عرض", and a full price with nothing', async () => {
+    show(GROUP)
+    const rows = await screen.findAllByRole('row')
+    const row = (name: string) => rows.find((r) => within(r).queryByText(name))!
+    expect(within(row('طالب 2')).getByText('منحة')).toBeInTheDocument()
+    expect(within(row('طالب 3')).getByText('عرض')).toBeInTheDocument()
+    expect(within(row('طالب 1')).queryByText('منحة')).toBeNull()
+    expect(within(row('طالب 1')).queryByText('عرض')).toBeNull()
+    // Monthly: each student's own renewal date and lessons left are columns.
+    expect(screen.getByRole('columnheader', { name: 'يجدد في' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'الحصص المتبقية' })).toBeInTheDocument()
+  })
+
+  it('priceMark: zero is a grant and a cut is an offer even when the server left the kind unmarked', () => {
+    expect(priceMark({ priceKind: 'normal', priceMinor: 0 }, 20000)).toBe('grant')
+    expect(priceMark({ priceKind: 'normal', priceMinor: 100 }, 20000)).toBe('offer')
+    expect(priceMark({ priceKind: 'normal', priceMinor: 20000 }, 20000)).toBeNull()
+  })
+
+  it('shows the late-join calculation BEFORE the student is added; confirm adds only after it', async () => {
+    on('GET', /\/join-preview\?/, () => json({ lessonsLeft: 3, pricePerLessonMinor: 2500, amountDueMinor: 7500 }))
+    on('POST', /\/members$/, () => json({ ...GROUP }))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'إضافة طالب' }))
+    const dlg = await screen.findByRole('dialog')
+    const confirm = within(dlg).getByRole('button', { name: 'تأكيد وإضافة' })
+    expect(confirm).toBeDisabled()
+    await chooseOption(user, within(dlg).getByRole('combobox', { name: 'الطالب' }), 'k-9')
+    const preview = await within(dlg).findByTestId('lg-join-preview')
+    expect(await within(preview).findByText('سعر الحصة')).toBeInTheDocument()
+    expect(preview).toHaveTextContent(/75/)
+    expect(calls('POST', /\/members$/)).toHaveLength(0)
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await user.click(confirm)
+    await waitFor(() => expect(calls('POST', /\/members$/)).toHaveLength(1))
+    expect(calls('GET', /\/join-preview\?/).length).toBeGreaterThan(0)
+  })
+
+  it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
+    const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
+    on('POST', /\/moves/, () => json({ ok: true }))
+    show(alone)
+    const alert = await screen.findByTestId('lg-single-alert')
+    expect(within(alert).getByText('بقي طالب واحد فقط في هذا الجروب.')).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'إضافة طلاب' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'نقل الطالب' })).toBeInTheDocument()
+    expect(calls('POST', /\/moves/)).toHaveLength(0)
+  })
+
+  it('no alert with several students; the rule also reads the count when the server sends no alert', () => {
+    expect(hasSingleStudentAlert(GROUP)).toBe(false)
+    expect(hasSingleStudentAlert({ ...GROUP, members: [member(1)], alerts: [] })).toBe(true)
+    expect(hasSingleStudentAlert({ ...GROUP, members: [member(1)], alerts: [], closed: true })).toBe(false)
+  })
+
+  it('the move shows the calculation first; confirm stays off until it has been read', async () => {
+    on('GET', /\/lesson-groups(\?|$)/, () => json({ groups: [] }))
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 10000, pricePerLessonMinor: 2500, newLessons: 5, extraToPayMinor: 2500 }))
+    on('POST', /\/moves$/, () => json({ ok: true }))
+    show(GROUP)
+    const user = userEvent.setup()
+    const row = (await screen.findAllByRole('row')).find((r) => within(r).queryByText('طالب 1'))!
+    await user.click(within(row).getByRole('button', { name: 'نقل' }))
+    const dlg = await screen.findByRole('dialog')
+    const confirm = within(dlg).getByRole('button', { name: 'تأكيد النقل' })
+    expect(confirm).toBeDisabled()
+    await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
+    const calc = await within(dlg).findByLabelText('الحساب')
+    expect(calc).toHaveTextContent('الفرق المطلوب دفعه')
+    expect(calls('POST', /\/moves$/)).toHaveLength(0)
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await user.click(confirm)
+    await waitFor(() => expect(calls('POST', /\/moves$/)).toHaveLength(1))
+  })
+})
+
+describe('the teacher rate panel', () => {
+  it('is absent when the server refuses (Operations, Sales): no panel, no pay words', async () => {
+    on('GET', /\/teacher-rate$/, () => json({ error: { code: 'COMM.FORBIDDEN', message: 'no' } }, 403))
+    show(GROUP)
+    await screen.findByRole('table')
+    await waitFor(() => expect(calls('GET', /\/teacher-rate$/)).toHaveLength(1))
+    expect(screen.queryByTestId('lg-rate-panel')).toBeNull()
+    expect(screen.queryByText(/أجر المعلم بالساعة/)).toBeNull()
+  })
+  it('is shown when the server answers (the Teachers manager, the super admin)', async () => {
+    on('GET', /\/teacher-rate$/, () => json({ hourlyRate: 60, currency: 'EGP', effectiveFrom: '2026-11-01' }))
+    show(GROUP)
+    expect(await screen.findByTestId('lg-rate-panel')).toBeInTheDocument()
+  })
+})
+
+describe('who sees the page', () => {
+  it('Operations and Sales (and the super admin) are offered it; nobody else', () => {
+    for (const role of ['admin', 'manager', 'super_admin'] as const) {
+      expect(visibleAreas(role)).toContain('lesson-groups')
+      expect(navAreas(role, { sales: true })).toContain('lesson-groups')
+      expect(navAreas(role, { operations: true })).toContain('lesson-groups')
+      expect(navAreas(role, { lessonManager: true, calendar: true })).not.toContain('lesson-groups')
+    }
+    for (const role of ['finance', 'technical', 'academic', 'specialist'] as const) expect(visibleAreas(role)).not.toContain('lesson-groups')
+  })
+})
