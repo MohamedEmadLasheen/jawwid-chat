@@ -1,10 +1,29 @@
 import '../../../features/lessons/domain/lesson_reason.dart';
+import '../../../shared/models/group_lesson.dart';
 import '../../../shared/models/lesson.dart';
 import '../../../shared/models/my_calendar.dart';
 import '../../../shared/models/student_profile.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../network/api_client.dart';
 import '../repositories.dart';
+
+/// PD-94: `GroupLessonRepository` over `/lessons/:id/group` and `/lessons/:id/group-report`.
+class HttpGroupLessonRepository implements GroupLessonRepository {
+  HttpGroupLessonRepository({required ApiClient client}) : _client = client;
+
+  final ApiClient _client;
+
+  @override
+  Future<GroupLessonView> group(String lessonId) async {
+    final data = (await _client.get<Map<String, Object?>>('/lessons/$lessonId/group')).data;
+    return GroupLessonView.parse(lessonId, data) ?? GroupLessonView(lessonId: lessonId, groupName: '', studentCount: 0);
+  }
+
+  @override
+  Future<void> submitReport(String lessonId, GroupReportDraft draft) async {
+    await _client.post<Object?>('/lessons/$lessonId/group-report', data: draft.toJson());
+  }
+}
 
 /// `LessonRepository` over the PD-11 lesson endpoints.
 ///
@@ -272,10 +291,16 @@ class HttpLessonRepository implements LessonRepository {
     if (id is! String || starts == null || ends == null) return null;
     final learner = raw['learner'] is Map ? raw['learner'] as Map : const {};
     final teacher = raw['teacher'] is Map ? raw['teacher'] as Map : const {};
+    // PD-94: a group lesson has no learner; it carries the group's name and the student count (never a student, a price or a note).
+    final group = raw['group'] is Map ? raw['group'] as Map : const {};
+    final groupName = group['name'] ?? raw['groupName'];
+    final studentCount = group['studentCount'] ?? raw['studentCount'];
     return ScheduledLesson(
       id: id,
+      groupName: groupName is String && groupName.isNotEmpty ? groupName : null,
+      studentCount: studentCount is num ? studentCount.toInt() : null,
       learnerId: learner['id'] as String? ?? '',
-      learnerName: learner['name'] as String? ?? '',
+      learnerName: learner['name'] as String? ?? (groupName is String ? groupName : ''),
       teacherName: teacher['name'] as String?,
       startsAt: starts,
       endsAt: ends,
@@ -302,11 +327,13 @@ class HttpLessonRepository implements LessonRepository {
     final ends = DateTime.tryParse('${d['endsAt']}');
     if (starts == null) return const [];
     final learner = d['learner'] is Map ? d['learner'] as Map : const {};
+    final isGroup = d['group'] is Map || d['groupName'] is String || d['kind'] == 'group';
     return [
       for (final a in (d['acts'] as List?) ?? const [])
         if (LessonTicketKind.parse(a as String?) case final kind?)
           LessonTicket(
             kind: kind,
+            isGroup: isGroup,
             lessonId: lessonId,
             startsAt: AppClock.view(starts),
             endsAt: ends == null ? null : AppClock.view(ends),

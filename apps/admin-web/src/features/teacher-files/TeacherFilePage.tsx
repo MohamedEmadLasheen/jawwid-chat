@@ -1,5 +1,6 @@
 import { EraseTeacherButton } from './EraseTeacher'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { ArabMarkListButton, ArabMarkListDialog } from '@/features/arab-mark/ArabMark'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { STEPS, countLabel } from '@/core/i18n/counts'
@@ -529,8 +530,13 @@ function Personal({ file, onEdit }: { file: TeacherFile; onEdit: () => void }) {
 function Students({ file }: { file: TeacherFile }) {
   const tx = useCopy()
   const rows = file.assignedStudents
+  const [marks, setMarks] = useState(false)
   return (
-    <Section id="tf-students" title={`${tx(T.assigned)} (${rows.length})`} hint={tx(T.assignedHint)}>
+    <Section
+      id="tf-students" title={`${tx(T.assigned)} (${rows.length})`} hint={tx(T.assignedHint)}
+      action={file.teacher.isActive ? <ArabMarkListButton teacherId={file.teacher.id} onOpen={() => setMarks(true)} /> : undefined}
+    >
+      {marks && <ArabMarkListDialog teacherId={file.teacher.id} onClose={() => setMarks(false)} />}
       {rows.length === 0 ? (
         <p className="tf-muted">{tx(T.noStudents)}</p>
       ) : (

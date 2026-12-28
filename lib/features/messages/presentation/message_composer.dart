@@ -113,15 +113,15 @@ class MessageComposer extends StatefulWidget {
   /// time the text changes (a blank one after sending), to keep as the draft.
   final void Function(Draft draft)? onDraft;
 
-  /// PD-94: the server's text for this chat arrived (another device wrote it, or a save was merged) while nothing
+  /// PD-95: the server's text for this chat arrived (another device wrote it, or a save was merged) while nothing
   /// was typed since the last save. Put in the field when [DraftAdoption.seq] changes -- never typed over.
   final DraftAdoption? draftAdoption;
 
-  /// PD-94: the photo or finished recording this chat's draft holds (shown above the field), and how to take it out.
+  /// PD-95: the photo or finished recording this chat's draft holds (shown above the field), and how to take it out.
   final DraftMedia? draftMedia;
   final VoidCallback? onRemoveDraftMedia;
 
-  /// PD-94: Send while the draft holds a photo or recording: the draft is sent as it is (the server sends its
+  /// PD-95: Send while the draft holds a photo or recording: the draft is sent as it is (the server sends its
   /// media). The field is emptied for it; the screen puts the words back if the send fails.
   final void Function(String body)? onSendDraftMedia;
 
@@ -396,7 +396,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _send() {
     final body = _controller.text.trim();
-    // PD-94: a draft with a photo or recording is sent as it is, words or none.
+    // PD-95: a draft with a photo or recording is sent as it is, words or none.
     final media = widget.draftMedia;
     if (media != null && widget.editing == null && widget.onSendDraftMedia != null) {
       widget.onSendDraftMedia!(body);
@@ -636,7 +636,7 @@ class _MessageComposerState extends State<MessageComposer> {
   }
 }
 
-/// PD-94: the photo or recording the draft holds, above the field: seen, heard, or taken out.
+/// PD-95: the photo or recording the draft holds, above the field: seen, heard, or taken out.
 class _DraftMediaBar extends StatelessWidget {
   const _DraftMediaBar({required this.media, required this.conversationId, this.onRemove});
 

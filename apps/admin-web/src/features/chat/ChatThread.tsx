@@ -237,7 +237,7 @@ export function ChatThread({
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [pending, setPending] = useState<PendingSend[]>([])
   const [reply, setReply] = useState<ReplyTarget | null>(null)
-  // PD-94: colleagues' drafts in this chat (the server lists only what this viewer may see).
+  // PD-95: colleagues' drafts in this chat (the server lists only what this viewer may see).
   const chatDrafts = useConversationDrafts(conversationId)
   const colleagueDrafts = useMemo(() => (chatDrafts.data ?? []).filter((d) => !d.mine), [chatDrafts.data])
   const [editing, setEditing] = useState<EditTarget | null>(null)
@@ -298,7 +298,7 @@ export function ChatThread({
     return [...byId.values()].sort(bySeq)
   }, [older, latest.data])
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
-  // PD-94: a saved draft names the message it answers; it goes back into the box as the reply.
+  // PD-95: a saved draft names the message it answers; it goes back into the box as the reply.
   const byIdRef = useRef(byId)
   byIdRef.current = byId
   const selfIdRef = useRef(staff?.id)

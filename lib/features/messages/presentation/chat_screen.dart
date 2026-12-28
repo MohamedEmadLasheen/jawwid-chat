@@ -173,7 +173,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   ReplyPreview? _replyingTo;
 
-  /// PD-94: the reply last written into / read from the draft, so a change is reported once and a restored one is not echoed.
+  /// PD-95: the reply last written into / read from the draft, so a change is reported once and a restored one is not echoed.
   String? _replyInDraft;
   late final DraftsController _drafts;
 
@@ -256,7 +256,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
-    // PD-94: read the server's copy of this chat's drafts (another device may have written since).
+    // PD-95: read the server's copy of this chat's drafts (another device may have written since).
     _drafts = ref.read(draftsProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_drafts.refresh(widget.conversationId));
@@ -346,7 +346,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       setState(() {});
       unawaited(_drafts.refresh(widget.conversationId));
     }
-    // PD-94: going to the background saves the unsent words to the server.
+    // PD-95: going to the background saves the unsent words to the server.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       unawaited(_drafts.flush(widget.conversationId));
     }
@@ -355,7 +355,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    // PD-94: leaving the chat saves the unsent words to the server now, not a second later.
+    // PD-95: leaving the chat saves the unsent words to the server now, not a second later.
     unawaited(_drafts.flush(widget.conversationId));
     _typingSender?.dispose();
     _highlightTimer?.cancel();
@@ -496,7 +496,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (_isAwayFromBottom) _jumpToNewest();
   }
 
-  /// PD-94: the photo stays as this chat's draft (saved to the server in the background); its caption joins the words.
+  /// PD-95: the photo stays as this chat's draft (saved to the server in the background); its caption joins the words.
   void _keepPhotoAsDraft(AttachmentDraft draft) {
     final a = draft.attachment;
     _drafts.setMedia(
@@ -516,7 +516,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
-  /// PD-94: Send with a photo or recording in the draft: the server sends the draft once, as me; the box was emptied for it.
+  /// PD-95: Send with a photo or recording in the draft: the server sends the draft once, as me; the box was emptied for it.
   Future<void> _sendDraftWithMedia(String body, MessagesController controller) async {
     final l10n = L10n.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -536,7 +536,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (_isAwayFromBottom) _jumpToNewest();
   }
 
-  /// PD-94: the reply is part of the draft: a changed reply is reported to it once, after the frame; a draft that
+  /// PD-95: the reply is part of the draft: a changed reply is reported to it once, after the frame; a draft that
   /// arrives with a reply puts it back above the box once the original is in the log.
   void _syncReplyWithDraft(MessagesState state) {
     final replyId = _replyingTo?.messageId;
@@ -1518,7 +1518,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     final paymentLock = _paymentLock;
 
-    // PD-94: the finished recording is part of this chat's draft (kept on the device, then the server), and goes with it
+    // PD-95: the finished recording is part of this chat's draft (kept on the device, then the server), and goes with it
     // when it is deleted or sent.
     ref.listen(voiceComposerProvider(widget.conversationId), (previous, next) {
       final was = previous?.draft;
@@ -1539,7 +1539,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         if (held != null && held.isVoice) _drafts.setMedia(widget.conversationId, null);
       }
     });
-    // PD-94: the server's words arrived for this chat (the reply too): the reply above the box follows them.
+    // PD-95: the server's words arrived for this chat (the reply too): the reply above the box follows them.
     ref.listen(draftAdoptionProvider.select((m) => m[widget.conversationId]), (previous, next) {
       if (next == null || next.seq == previous?.seq) return;
       final wanted = next.draft.replyToMessageId;
@@ -1733,7 +1733,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           ?widget.addedStaffBar,
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
-          // PD-94: a colleague's shared draft in this chat (staff only; the server sends none to anyone else).
+          // PD-95: a colleague's shared draft in this chat (staff only; the server sends none to anyone else).
           ColleagueDraftsStrip(conversationId: widget.conversationId),
           if (_selecting && _iosSelect)
             _selectionBottomBar(state)
@@ -1780,7 +1780,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             initialDraft: _savedDraft(),
             onDraftChanged: _typingSender?.typed,
             onDraft: (draft) => ref.read(draftsProvider.notifier).set(widget.conversationId, draft),
-            // PD-94: what the server holds goes in the box when nothing was typed since; the photo or recording the
+            // PD-95: what the server holds goes in the box when nothing was typed since; the photo or recording the
             // draft holds shows above it, and is sent (by the server, once) with Send.
             draftAdoption: ref.watch(draftAdoptionProvider.select((m) => m[widget.conversationId])),
             draftMedia: ref.watch(draftsProvider.select((d) => d.value?[widget.conversationId]?.media)),

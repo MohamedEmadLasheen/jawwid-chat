@@ -4,7 +4,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/models/message.dart';
 
-/// PD-94: one attachment of a server-kept draft. `url` is a signed link bound to the viewer
+/// PD-95: one attachment of a server-kept draft. `url` is a signed link bound to the viewer
 /// (the object key never reaches a client).
 class DraftAttachmentInfo {
   const DraftAttachmentInfo({
@@ -60,7 +60,7 @@ class DraftAttachmentInfo {
       };
 }
 
-/// PD-94: a draft as the server describes it. Whose it is and who may see it was decided by the server.
+/// PD-95: a draft as the server describes it. Whose it is and who may see it was decided by the server.
 class ServerDraft {
   const ServerDraft({
     required this.id,
@@ -177,7 +177,7 @@ extension DraftAppError on Object {
       this is AppError && ((this as AppError).kind == AppErrorKind.network || (this as AppError).kind == AppErrorKind.timeout);
 }
 
-/// PD-94: server-kept message drafts (`/message-drafts`). A separate seam, like [MentionRepository], so a
+/// PD-95: server-kept message drafts (`/message-drafts`). A separate seam, like [MentionRepository], so a
 /// build or a test without the routes keeps its device-only drafts.
 abstract interface class MessageDraftRepository {
   bool get isAvailable;

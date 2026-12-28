@@ -9,7 +9,7 @@ import '../../../shared/models/message.dart';
 import '../domain/mentions.dart';
 import 'message_draft_repository.dart';
 
-/// PD-94: the one photo or finished recording a draft carries. It is in one of three states: still only on this
+/// PD-95: the one photo or finished recording a draft carries. It is in one of three states: still only on this
 /// device ([localPath]), uploaded but not yet saved with the draft ([objectKey]), or kept by the server ([id]).
 class DraftMedia {
   const DraftMedia({
@@ -103,7 +103,7 @@ class DraftMedia {
   int get hashCode => Object.hash(id, localPath, objectKey, kind);
 }
 
-/// PD-37 / PD-94: one conversation's unsent message -- its text, the people or roles picked from the @ list in it
+/// PD-37 / PD-95: one conversation's unsent message -- its text, the people or roles picked from the @ list in it
 /// (so a restored "@Name" is still a mention when it is sent), the message being replied to, and one photo or
 /// recording. [serverRev], [draftId] and [dirty] are the sync bookkeeping and are not part of what the draft IS
 /// ([==] ignores them).
@@ -323,7 +323,7 @@ class InMemoryDraftStore with _ClearGenerations implements DraftStore {
   }
 }
 
-/// PD-94: the browser's own storage (the teacher/parent web portal): unsent text survives a reload, closing the tab
+/// PD-95: the browser's own storage (the teacher/parent web portal): unsent text survives a reload, closing the tab
 /// and a lost connection, like the phone's. One entry per account, and sign-out forgets them all. The server keeps
 /// the draft too, so this is only the offline copy. `localStorage` where the browser allows it, else this tab's.
 class BrowserDraftStore with _ClearGenerations implements DraftStore {

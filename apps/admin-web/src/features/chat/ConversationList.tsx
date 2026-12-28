@@ -46,7 +46,7 @@ export function ConversationList({
   initialView = 'all',
   draftsByChat,
 }: {
-  /** PD-94: the drafts the server shows this viewer, by chat: the row says "Draft:" and its first words. */
+  /** PD-95: the drafts the server shows this viewer, by chat: the row says "Draft:" and its first words. */
   draftsByChat?: ReadonlyMap<string, readonly MessageDraft[]>
   conversations: ChatConversation[]
   selectedId: string | null
@@ -451,7 +451,7 @@ function ConversationRow({
   drafts,
 }: {
   c: ChatConversation
-  /** PD-94: the drafts in this chat that this viewer may see. */
+  /** PD-95: the drafts in this chat that this viewer may see. */
   drafts?: readonly MessageDraft[]
   selected: boolean
   onSelect: () => void

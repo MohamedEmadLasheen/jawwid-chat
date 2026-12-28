@@ -256,7 +256,7 @@ export function FilterBar({
         />
       </Menu>
       <Menu icon="book" label={tx(S.fKind)} count={list('kinds').length}>
-        <Checklist name={tx(S.fKind)} choices={pairs<LessonKind>(KIND_LABEL, ['regular', 'makeup', 'trial'])} selected={list('kinds')} onChange={setList('kinds')} />
+        <Checklist name={tx(S.fKind)} choices={pairs<LessonKind>(KIND_LABEL, ['regular', 'makeup', 'trial', 'group'])} selected={list('kinds')} onChange={setList('kinds')} />
       </Menu>
       <Menu icon="calendar" label={tx(S.fDays)} count={list('weekdays').length}>
         <Checklist

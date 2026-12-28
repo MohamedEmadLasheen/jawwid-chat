@@ -99,7 +99,7 @@ export class MediaController {
     );
   }
 
-  /** PD-94: a draft's picture or recording. `id` is `<draftId>.<attachmentId>`; who may see the draft is decided again per request. */
+  /** PD-95: a draft's picture or recording. `id` is `<draftId>.<attachmentId>`; who may see the draft is decided again per request. */
   @Get('drafts/:id')
   async draft(
     @Param('id') id: string,

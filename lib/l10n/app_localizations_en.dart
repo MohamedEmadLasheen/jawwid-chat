@@ -6488,4 +6488,100 @@ class L10nEn extends L10n {
 
   @override
   String get draftRemoveMedia => 'Remove from the draft';
+
+  @override
+  String groupLessonLabel(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name, $count students',
+      one: '$name, 1 student',
+      zero: '$name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupStudentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count students',
+      one: '1 student',
+      zero: 'No students',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarLegendGroup =>
+      'Group / course (one lesson, several students)';
+
+  @override
+  String get groupReportTitle => 'Group lesson report';
+
+  @override
+  String get groupReportOneForAll =>
+      'One report goes to all the group\'s parents.';
+
+  @override
+  String get groupAttendanceHeader => 'Attendance';
+
+  @override
+  String get groupAttendanceHint =>
+      'Everyone is present. Untick whoever was absent.';
+
+  @override
+  String groupAbsentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count absent',
+      one: '1 absent',
+      zero: 'Everyone present',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupAbsentCounted =>
+      'An absent student\'s lesson is counted, with no make-up.';
+
+  @override
+  String get groupCoveredLabel => 'What was covered';
+
+  @override
+  String get groupHomeworkLabel => 'Homework';
+
+  @override
+  String get groupPrivateNoteLabel =>
+      'Private note (only this student\'s parent sees it)';
+
+  @override
+  String get groupPrivateNoteToggle => 'Private note';
+
+  @override
+  String get groupReportSubmit => 'Send the group report';
+
+  @override
+  String get groupStudentsLoadFailed =>
+      'Couldn\'t load the students. Please try again.';
+
+  @override
+  String get groupLessonSheetTitle => 'Group lesson';
+
+  @override
+  String groupMyChildPresent(String name) {
+    return '$name: attended';
+  }
+
+  @override
+  String groupMyChildAbsent(String name) {
+    return '$name: absent';
+  }
+
+  @override
+  String groupTeacherNoteFor(String name) {
+    return 'Teacher\'s note about $name';
+  }
 }

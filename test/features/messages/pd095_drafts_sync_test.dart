@@ -38,7 +38,7 @@ Widget _app(Widget home, {Locale locale = const Locale('en')}) => MaterialApp(
 const _c = 'c1';
 
 void main() {
-  group('PD-94 DraftsController: server sync', () {
+  group('PD-95 DraftsController: server sync', () {
     late InMemoryDraftStore store;
     late FakeMessageDraftRepository server;
     late FakeBackend backend;
@@ -281,7 +281,7 @@ void main() {
     });
   });
 
-  group('PD-94 colleagues\' drafts', () {
+  group('PD-95 colleagues\' drafts', () {
     late FakeMessageDraftRepository server;
     late ProviderContainer container;
 
@@ -396,7 +396,7 @@ void main() {
     });
   });
 
-  group('PD-94 the Chats row', () {
+  group('PD-95 the Chats row', () {
     final conversation = Conversation(
       id: 'c1',
       kind: ConversationKind.adminDirect,
@@ -453,7 +453,7 @@ void main() {
     });
   });
 
-  group('PD-94 the composer', () {
+  group('PD-95 the composer', () {
     testWidgets('the server\'s text is put in the box when announced, without counting as typing', (tester) async {
       final said = <String>[];
       final kept = <Draft>[];
@@ -496,7 +496,7 @@ void main() {
     });
   });
 
-  group('PD-94 the stores', () {
+  group('PD-95 the stores', () {
     test('a draft keeps its reply, recording and sync bookkeeping through the device store', () async {
       final store = InMemoryDraftStore();
       await store.save('me', {
@@ -512,7 +512,7 @@ void main() {
     });
   });
 
-  group('PD-94 the browser store (teacher/parent web portal)', () {
+  group('PD-95 the browser store (teacher/parent web portal)', () {
     test('drafts survive a reload, are per account, and sign-out forgets them all', () async {
       final storage = _MemoryStorage();
       final a = BrowserDraftStore(storage);
@@ -527,7 +527,7 @@ void main() {
     });
   });
 
-  group('PD-94 the chat screen', () {
+  group('PD-95 the chat screen', () {
     late FakeBackend backend;
     late FakeMessageDraftRepository server;
     late String conversationId;

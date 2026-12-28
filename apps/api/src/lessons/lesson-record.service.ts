@@ -87,12 +87,16 @@ export class LessonRecordService {
     }
 
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, false, true);
     this.lessons.requireAct(actor, standing, 'correct_outcome');
     const from = lesson.outcome;
     if (from === null) throw stateError('this lesson has no outcome yet: record one instead of correcting');
     if (NOT_CORRECTABLE.has(from)) throw stateError(`a ${from} lesson is not corrected`);
     if (from === to) throw stateError('the lesson already has this outcome');
+    // PD-94: a student's absence from a group lesson is a line of its attendance, never the lesson's outcome.
+    if (lesson.groupId && (to === LessonOutcome.STUDENT_APOLOGY || to === LessonOutcome.STUDENT_NO_SHOW)) {
+      throw stateError('a student\'s absence from a group lesson is recorded in its attendance, not as the lesson\'s outcome');
+    }
     const started = Date.now() >= lesson.startsAt.getTime();
     if (!started && (to === LessonOutcome.HELD || to === LessonOutcome.STUDENT_NO_SHOW || to === LessonOutcome.TEACHER_NO_SHOW)) {
       throw stateError('a lesson that has not started cannot be held or missed');
@@ -144,6 +148,14 @@ export class LessonRecordService {
           outcomeAt: new Date(),
         });
 
+        if (to === LessonOutcome.HELD && lesson.groupId) {
+          // A group lesson corrected to held: everyone is present unless the teacher's attendance already says otherwise.
+          const members = await this.lessons.groups.membersAt(tx, lesson.groupId, lesson.startsAt);
+          await tx.lessonAttendance.createMany({
+            data: members.map((m) => ({ lessonId: lesson.id, learnerId: m.learnerId, organizationId: lesson.organizationId, present: true, counted: true, recordedBy: actor.actorId })),
+            skipDuplicates: true,
+          });
+        }
         if (to === LessonOutcome.HELD) {
           const fields = await this.reinstateReport(tx, lesson, report, newFields, actor, reason);
           const messageId = await this.lessons.postCard(
@@ -186,7 +198,7 @@ export class LessonRecordService {
     // PD-29: a key the edit leaves out leaves that part as it was.
     const materials = parseReportMaterials(body);
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, false, true);
     this.lessons.requireAct(actor, standing, 'edit_report');
     const report = this.liveReport(lesson);
     const lang = await this.lessons.languageOf(lesson);
@@ -231,7 +243,7 @@ export class LessonRecordService {
     if (!resend && given) throw invalid('report: only a resent report carries fields');
 
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, false, true);
     this.lessons.requireAct(actor, standing, 'delete_report');
     const report = this.liveReport(lesson);
     const lang = await this.lessons.languageOf(lesson);
@@ -283,7 +295,7 @@ export class LessonRecordService {
   /** A lesson's record history for staff: its corrections and every report version. */
   async history(actorId: string, lessonId: string) {
     const actor = await this.conversations.requireActor(actorId);
-    const { lesson, standing } = await this.lessons.load(actor, lessonId);
+    const { lesson, standing } = await this.lessons.load(actor, lessonId, false, true);
     if (standing !== 'manager' && standing !== 'supervisor') {
       throw new CommError(CommErrorCode.LESSON_DENIED, 'a lesson\'s record history is staff\'s');
     }

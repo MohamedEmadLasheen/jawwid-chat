@@ -116,7 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
  */
 function endSession(queryClient: QueryClient): void {
   resetDirectoryAvatars()
-  // PD-94: this device keeps no account's unsent text after sign-out (the drafts themselves stay on the server).
+  // PD-95: this device keeps no account's unsent text after sign-out (the drafts themselves stay on the server).
   clearLocalDrafts()
   const me = JSON.stringify(qk.me)
   queryClient.removeQueries({ predicate: (query) => JSON.stringify(query.queryKey) !== me })

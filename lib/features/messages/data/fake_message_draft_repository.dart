@@ -1,7 +1,7 @@
 import '../../../core/errors/app_error.dart';
 import 'message_draft_repository.dart';
 
-/// PD-94: the drafts API in memory, for tests and the fixture build. It keeps the server's rules that the client
+/// PD-95: the drafts API in memory, for tests and the fixture build. It keeps the server's rules that the client
 /// depends on: one draft per person per chat, `rev` moves on every change, a save from an older `rev` MERGES
 /// (never overwrites), a stale delete is refused, and a send happens once.
 ///

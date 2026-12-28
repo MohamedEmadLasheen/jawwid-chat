@@ -12,7 +12,7 @@ import '../../../shared/utils/text_direction.dart';
 class AttachmentDraft {
   const AttachmentDraft({required this.attachment, this.caption = '', this.sendLater = false, this.saveAsDraft = false});
 
-  /// PD-94: keep the photo as this chat's draft instead of sending it. [caption] then becomes the draft's words.
+  /// PD-95: keep the photo as this chat's draft instead of sending it. [caption] then becomes the draft's words.
   final bool saveAsDraft;
 
   /// PD-81: Send was held down -- the screen asks for a date and time instead of sending now.

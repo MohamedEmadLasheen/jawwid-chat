@@ -1,4 +1,4 @@
--- PD-94 (2026-12-28) -- Message drafts (المسودة): what a person wrote in a chat and has not sent, kept on the SERVER so
+-- PD-95 (2026-12-28) -- Message drafts (المسودة): what a person wrote in a chat and has not sent, kept on the SERVER so
 -- it follows the account to every device, with no time limit, until it is sent or deleted.
 --
 -- A draft is never a message and never a grant. It is sent only when a person presses send (through the ordinary
@@ -35,7 +35,7 @@ create table chat.message_draft (
 );
 
 comment on table chat.message_draft is
-  'PD-94: an unsent message, kept on the server for its writer (and, for staff, for colleagues who may open the chat). Never a message, never a grant.';
+  'PD-95: an unsent message, kept on the server for its writer (and, for staff, for colleagues who may open the chat). Never a message, never a grant.';
 
 create index message_draft_owner_idx on chat.message_draft (owner_id, updated_at desc);
 

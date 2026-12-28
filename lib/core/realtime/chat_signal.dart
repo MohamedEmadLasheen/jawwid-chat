@@ -34,7 +34,7 @@ enum ChatSignalKind {
   /// the conversations whose cards and tickets may now say something else.
   lessonChanged,
 
-  /// `draft.changed` (PD-94) -- a message draft of this account's was saved, deleted or sent (on any device, or by
+  /// `draft.changed` (PD-95) -- a message draft of this account's was saved, deleted or sent (on any device, or by
   /// a colleague for a shared staff draft). No text: the client re-reads the chat's drafts.
   draftChanged,
 
@@ -119,7 +119,7 @@ abstract final class ChatEventNames {
   /// PD-91: this account marked a chat unread (or took the mark off) on another device; the list is re-read.
   static const conversationUnreadMarked = 'conversation.unread_marked';
 
-  /// PD-94: a message draft of this account's changed. A signal: the client re-reads the chat's drafts.
+  /// PD-95: a message draft of this account's changed. A signal: the client re-reads the chat's drafts.
   static const draftChanged = 'draft.changed';
 
   /// PD-46: a lesson changed. A signal like every other: the client re-reads.

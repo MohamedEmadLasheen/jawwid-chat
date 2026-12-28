@@ -46,7 +46,7 @@ class ConversationTile extends StatelessWidget {
   /// after "Draft:", as WhatsApp does.
   final String? draft;
 
-  /// PD-94: the same, with whose it is (a colleague's shared draft) and a photo / recording mark. Wins over [draft].
+  /// PD-95: the same, with whose it is (a colleague's shared draft) and a photo / recording mark. Wins over [draft].
   final DraftPreview? draftPreview;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -374,7 +374,7 @@ class _PreviewText extends StatelessWidget {
     final l10n = L10n.of(context);
     final draft = this.draft;
     final words = draft == null ? null : draftWords(draft.text);
-    // PD-94: the first words -- or, with none, a mark for the photo or the recording it holds.
+    // PD-95: the first words -- or, with none, a mark for the photo or the recording it holds.
     final shown = words ??
         (draft == null
             ? null

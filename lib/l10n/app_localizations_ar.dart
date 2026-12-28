@@ -6580,4 +6580,104 @@ class L10nAr extends L10n {
 
   @override
   String get draftRemoveMedia => 'إزالة من المسودة';
+
+  @override
+  String groupLessonLabel(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name، $count طالب',
+      many: '$name، $count طالبًا',
+      few: '$name، $count طلاب',
+      two: '$name، طالبان',
+      one: '$name، طالب واحد',
+      zero: '$name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupStudentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طالب',
+      many: '$count طالبًا',
+      few: '$count طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+      zero: 'لا يوجد طلاب',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get calendarLegendGroup => 'جروب / كورس (درس واحد لعدة طلاب)';
+
+  @override
+  String get groupReportTitle => 'تقرير درس الجروب';
+
+  @override
+  String get groupReportOneForAll => 'تقرير واحد يوصل لكل أولياء أمور الجروب.';
+
+  @override
+  String get groupAttendanceHeader => 'الحضور';
+
+  @override
+  String get groupAttendanceHint => 'الكل حاضر. شيل العلامة عن اللي غاب.';
+
+  @override
+  String groupAbsentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'غاب $count طالب',
+      many: 'غاب $count طالبًا',
+      few: 'غاب $count طلاب',
+      two: 'غاب طالبان',
+      one: 'غاب طالب واحد',
+      zero: 'الكل حاضر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupAbsentCounted => 'الدرس بيتحسب للغايب، ومفيش تعويض.';
+
+  @override
+  String get groupCoveredLabel => 'اللي اتشرح في الدرس';
+
+  @override
+  String get groupHomeworkLabel => 'الواجب';
+
+  @override
+  String get groupPrivateNoteLabel => 'ملاحظة خاصة (يراها ولي أمر الطالب فقط)';
+
+  @override
+  String get groupPrivateNoteToggle => 'ملاحظة خاصة';
+
+  @override
+  String get groupReportSubmit => 'إرسال التقرير للجروب';
+
+  @override
+  String get groupStudentsLoadFailed =>
+      'مقدرناش نحمّل قائمة الطلاب. حاول تاني.';
+
+  @override
+  String get groupLessonSheetTitle => 'درس جروب';
+
+  @override
+  String groupMyChildPresent(String name) {
+    return '$name: حضر الدرس';
+  }
+
+  @override
+  String groupMyChildAbsent(String name) {
+    return '$name: غاب عن الدرس';
+  }
+
+  @override
+  String groupTeacherNoteFor(String name) {
+    return 'ملاحظة المعلم عن $name';
+  }
 }

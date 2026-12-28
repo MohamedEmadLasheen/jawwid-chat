@@ -4,7 +4,7 @@ import { wallClock12 } from '@/core/time/academyTime'
 import type { CalendarLesson, CalendarWindow, Interval } from './api'
 import { S, WEEKDAYS, dayLabel, useScheduleText } from './copy'
 import { dayOfLesson, type Findings } from './issues'
-import { LessonMarks, DAY_HOUR_PX, backLabel, clockShort, hourRange, lessonClasses, lessonLabel, lessonName, shortName } from './Timeline'
+import { LessonMarks, DAY_HOUR_PX, backLabel, clockShort, hourRange, lessonClasses, groupOf, lessonLabel, lessonName, shortName } from './Timeline'
 import { daysOf, isoWeekday, minuteOfDay } from './viewState'
 
 /** One column is half an hour: the same width as on the desktop day (DAY_HOUR_PX is an hour). */
@@ -127,8 +127,8 @@ export function PhoneWeek({ data, findings, today, onLesson }: { data: CalendarW
                       {/* Another supervisor's child: time and colour only, never a name. */}
                       {!l.anonymous && (
                         <span className="sc-lesson__name">
-                          <bdi className="sc-lesson__full">{lessonName(l, tx)}</bdi>
-                          <bdi className="sc-lesson__short" aria-hidden="true">{shortName(lessonName(l, tx))}</bdi>
+                          <bdi className="sc-lesson__full">{lessonName(l, tx, locale)}</bdi>
+                          <bdi className="sc-lesson__short" aria-hidden="true">{groupOf(l) ? `${shortName(groupOf(l)!.name)} ${groupOf(l)!.count}` : shortName(lessonName(l, tx, locale))}</bdi>
                         </span>
                       )}
                       <span className="sc-lesson__line">

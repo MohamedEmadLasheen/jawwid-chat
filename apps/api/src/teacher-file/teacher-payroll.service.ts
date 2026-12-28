@@ -10,6 +10,7 @@ import { isUuid } from '../communication/conversations/conversation.service';
 import { TeacherFileService, mapTimelineRefusal } from './teacher-file.service';
 import { SupervisionService } from '../lessons/supervision.service';
 import { openPayout, parsePayoutKeys, sealPayout, type PayoutKeyring } from './payout-seal';
+import { ACADEMY_ZONE } from '../occasions/occasion-rules';
 
 /**
  * PD-18 (closed 2026-10-21): teacher payroll lives in Chat. PD-10's finance
@@ -87,6 +88,7 @@ export class TeacherPayrollService {
 
     const months = monthsEndingAt(until, SUMMARY_MONTHS);
     const paidMinutes = await this.paidMinutes(teacher.id, months[months.length - 1], until);
+    const groupHours = await this.groupHours(teacher.id, months[months.length - 1], until);
     const unpaid = await this.unpaidLeaveDays(teacher.id, months[months.length - 1], until);
     const live = liveAdjustments(adjustments);
     const staff = await this.names([...terms.map((t) => t.createdBy), ...adjustments.map((a) => a.createdBy), ...(account ? [account.updatedBy] : [])]);
@@ -134,7 +136,7 @@ export class TeacherPayrollService {
       },
       // TEACHER-005: the month's unpaid leave days, shown beside the pay -- never priced (no formula):
       // a deduction for them is an adjustment a person records.
-      summary: months.map((m) => ({ ...summarize(m, termsAt(terms, m), live, paidMinutes.get(m) ?? 0), unpaidLeaveDays: unpaid.get(m) ?? 0 })),
+      summary: months.map((m) => ({ ...summarize(m, termsAt(terms, m), live, paidMinutes.get(m) ?? 0, groupHours.get(m)), unpaidLeaveDays: unpaid.get(m) ?? 0 })),
     };
   }
 
@@ -545,12 +547,50 @@ export class TeacherPayrollService {
       SELECT to_char(chat.academy_month(l.starts_at), 'YYYY-MM') AS m,
              coalesce(sum(extract(epoch from (l.ends_at - l.starts_at)) / 60), 0)::int AS minutes
         FROM chat.lesson l
+        LEFT JOIN chat.trial_prospect tp ON tp.id = l.prospect_id
        WHERE l.teacher_id = ${teacherId}::uuid
          AND chat.lesson_counts(l)
+         AND l.group_id IS NULL AND tp.lesson_group_id IS NULL -- PD-94: group hours are counted apart (groupHours)
          AND l.starts_at >= (${monthDate(from)}::date - interval '1 day')
          AND l.starts_at < (${monthDate(until)}::date + interval '1 month 1 day')
        GROUP BY 1`;
     return new Map(rows.filter((r) => r.m >= from && r.m <= until).map((r) => [r.m, r.minutes]));
+  }
+
+  /**
+   * PD-94: the teacher's group lessons per month, the same rule as the payslip's group_hours line: a counted group lesson with a live report
+   * (or a held group trial a student subscribed after), each paid ONCE at its group's rate in force that day. Amounts are per currency of the rate.
+   */
+  private async groupHours(teacherId: string, from: string, until: string): Promise<Map<string, GroupMonth>> {
+    const rows = await this.prisma.$queryRaw<Array<{ m: string; currency: string | null; lessons: number; minutes: number; unrated: number; amount_cents: number }>>`
+      SELECT to_char(chat.academy_month(l.starts_at), 'YYYY-MM') AS m, gp.currency,
+             count(*) FILTER (WHERE gp.currency IS NOT NULL)::int AS lessons,
+             coalesce(sum(extract(epoch from (l.ends_at - l.starts_at)) / 60) FILTER (WHERE gp.currency IS NOT NULL), 0)::int AS minutes,
+             count(*) FILTER (WHERE gp.currency IS NULL)::int AS unrated,
+             coalesce(sum(round(gp.hourly_rate * 100 * extract(epoch from (l.ends_at - l.starts_at)) / 3600)), 0)::float8 AS amount_cents
+        FROM chat.lesson l
+        LEFT JOIN chat.trial_prospect tp ON tp.id = l.prospect_id
+        LEFT JOIN LATERAL (SELECT p.hourly_rate, p.currency FROM chat.lesson_group_pay p
+                            WHERE p.group_id = coalesce(l.group_id, tp.lesson_group_id)
+                              AND p.effective_from <= (l.starts_at AT TIME ZONE ${ACADEMY_ZONE})::date
+                            ORDER BY p.effective_from DESC, p.created_at DESC LIMIT 1) gp ON true
+       WHERE l.teacher_id = ${teacherId}::uuid
+         AND coalesce(l.group_id, tp.lesson_group_id) IS NOT NULL
+         AND l.starts_at >= (${monthDate(from)}::date - interval '1 day')
+         AND l.starts_at < (${monthDate(until)}::date + interval '1 month 1 day')
+         AND (CASE WHEN l.kind = 'trial'
+                   THEN l.outcome = 'held' AND EXISTS (SELECT 1 FROM chat.trial_outcome t WHERE t.lesson_id = l.id AND t.result = 'subscribed')
+                   ELSE chat.lesson_counts(l) AND EXISTS (SELECT 1 FROM chat.lesson_report r WHERE r.lesson_id = l.id AND r.deleted_at IS NULL) END)
+       GROUP BY 1, 2`;
+    const out = new Map<string, GroupMonth>();
+    for (const r of rows) {
+      if (r.m < from || r.m > until) continue;
+      const g = out.get(r.m) ?? { lessons: 0, minutes: 0, unrated: 0, byCurrency: {} };
+      g.lessons += r.lessons; g.minutes += r.minutes; g.unrated += r.unrated;
+      if (r.currency) g.byCurrency[r.currency] = (g.byCurrency[r.currency] ?? 0) + Math.round(r.amount_cents);
+      out.set(r.m, g);
+    }
+    return out;
   }
 
   private async names(ids: string[]): Promise<Map<string, string>> {
@@ -590,27 +630,45 @@ export function liveAdjustments(rows: Adjustment[]): Adjustment[] {
   return rows.filter((r) => !replaced.has(r.id));
 }
 
-export function summarize(month: string, terms: Terms | null, live: Adjustment[], paidMinutes: number) {
+/** PD-94: a month's group hours in the file summary. */
+export interface GroupMonth { lessons: number; minutes: number; unrated: number; byCurrency: Record<string, number> }
+
+function groupSummary(group: GroupMonth | undefined, hourlyCurrency: string | null) {
+  const g = group ?? { lessons: 0, minutes: 0, unrated: 0, byCurrency: {} };
+  const same = hourlyCurrency === null ? 0 : (g.byCurrency[hourlyCurrency] ?? 0);
+  // A month with no group lessons keeps the summary's shape exactly as it was (no group keys at all).
+  const fields = g.lessons === 0 && g.unrated === 0 ? {} : {
+    groupLessons: g.lessons, groupMinutes: g.minutes, groupAmount: hourlyCurrency === null ? null : fromCents(same),
+    groupOtherCurrencies: Object.keys(g.byCurrency).filter((c) => c !== hourlyCurrency), groupLessonsWithoutRate: g.unrated,
+  };
+  return { fields, addedCents: same };
+}
+
+export function summarize(month: string, terms: Terms | null, live: Adjustment[], paidMinutes: number, group?: GroupMonth) {
   const inMonth = live.filter((a) => ym(a.month) === month);
   const sum = (kind: string) => inMonth.filter((a) => a.kind === kind).reduce((n, a) => n + cents(a.amount), 0);
   const bonuses = sum('bonus');
   const deductions = sum('deduction');
   if (!terms) {
-    return { month, currency: null, salaryType: null, paidMinutes, base: null, bonuses: fromCents(bonuses), deductions: fromCents(deductions), net: null };
+    return { month, currency: null, salaryType: null, paidMinutes, ...groupSummary(group, null).fields, base: null, bonuses: fromCents(bonuses), deductions: fromCents(deductions), net: null };
   }
   const base =
     terms.salaryType === SalaryType.SHIFT
       ? cents(terms.monthlyAmount as Prisma.Decimal)
       : Math.round((cents(terms.hourlyRate as Prisma.Decimal) * paidMinutes) / 60);
+  // PD-94: an hourly teacher's group hours are added to the net when the group rate is in the teacher's currency (the payslip converts others;
+  // the file shows them apart in `groupOtherCurrencies`). A fixed salary adds nothing for group lessons.
+  const g = groupSummary(group, terms.salaryType === SalaryType.HOURLY ? terms.currency : null);
   return {
     month,
     currency: terms.currency,
     salaryType: terms.salaryType,
     paidMinutes,
+    ...g.fields,
     base: fromCents(base),
     bonuses: fromCents(bonuses),
     deductions: fromCents(deductions),
-    net: fromCents(base + bonuses - deductions),
+    net: fromCents(base + g.addedCents + bonuses - deductions),
   };
 }
 

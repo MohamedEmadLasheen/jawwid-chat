@@ -201,7 +201,7 @@ import { SeatController } from './seats/seat.controller';
     ConversationSeatService,
     OutboxService,
     MessageService,
-    // PD-94: the worker removes the unsent media of deleted drafts.
+    // PD-95: the worker removes the unsent media of deleted drafts.
     MessageDraftService,
     ShieldService,
     // PD-79: "send later" validates attachments as a send does.

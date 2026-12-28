@@ -9,7 +9,7 @@ import {
 } from './draftStore'
 
 /**
- * One chat's draft, kept in step with the server (PD-94, docs/engineering/message-drafts.md "Client behaviour").
+ * One chat's draft, kept in step with the server (PD-95, docs/engineering/message-drafts.md "Client behaviour").
  *
  * The box owns the text; this object only watches it:
  *   - every change is written to the device at once (cheap, synchronous), so closing the tab or losing the internet

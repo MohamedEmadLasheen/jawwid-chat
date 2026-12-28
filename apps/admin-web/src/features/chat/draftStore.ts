@@ -1,7 +1,7 @@
 import type { DraftAttachmentInput } from './draftsApi'
 
 /**
- * The device's own copy of what is being written (PD-94): per account, per chat. It is what keeps text alive when the
+ * The device's own copy of what is being written (PD-95): per account, per chat. It is what keeps text alive when the
  * tab is closed or the internet drops, until the server has it. It holds text only: a photo or recording that was
  * not uploaded yet cannot live here.
  *

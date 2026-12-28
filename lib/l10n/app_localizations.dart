@@ -11065,119 +11065,233 @@ abstract class L10n {
   /// **'This build does not know where the management site is. Update the app, or use the web.'**
   String get manageUnavailableBody;
 
-  /// PD-94: before a colleague's shared draft in the Chats list.
+  /// PD-95: before a colleague's shared draft in the Chats list.
   ///
   /// In en, this message translates to:
   /// **'Draft from {name}:'**
   String chatDraftFromLabel(String name);
 
-  /// PD-94: a draft that holds a photo, in the Chats list.
+  /// PD-95: a draft that holds a photo, in the Chats list.
   ///
   /// In en, this message translates to:
   /// **'📷 Photo'**
   String get draftPhotoMark;
 
-  /// PD-94: a draft that holds a recording.
+  /// PD-95: a draft that holds a recording.
   ///
   /// In en, this message translates to:
   /// **'🎤 Voice recording'**
   String get draftRecordingMark;
 
-  /// PD-94: strip above the message box.
+  /// PD-95: strip above the message box.
   ///
   /// In en, this message translates to:
   /// **'Draft from {name}'**
   String draftStripTitle(String name);
 
-  /// PD-94: send a colleague's draft.
+  /// PD-95: send a colleague's draft.
   ///
   /// In en, this message translates to:
   /// **'Send'**
   String get draftSend;
 
-  /// PD-94: edit a colleague's draft.
+  /// PD-95: edit a colleague's draft.
   ///
   /// In en, this message translates to:
   /// **'Edit'**
   String get draftEdit;
 
-  /// PD-94: delete a colleague's draft.
+  /// PD-95: delete a colleague's draft.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
   String get draftDelete;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Delete this draft?'**
   String get draftDeleteConfirmTitle;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'It will be removed for everyone.'**
   String get draftDeleteConfirmBody;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Edit draft'**
   String get draftEditTitle;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get draftEditSave;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'The draft changed. Review it and try again.'**
   String get draftStale;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Someone else is sending this draft right now.'**
   String get draftBusy;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'This draft is gone.'**
   String get draftGone;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'That didn\'t work. Try again.'**
   String get draftFailed;
 
-  /// PD-94: in the photo preview.
+  /// PD-95: in the photo preview.
   ///
   /// In en, this message translates to:
   /// **'Save as draft'**
   String get draftSaveForLater;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Photo in the draft'**
   String get draftPhotoLabel;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Recording in the draft'**
   String get draftRecordingLabel;
 
-  /// PD-94
+  /// PD-95
   ///
   /// In en, this message translates to:
   /// **'Remove from the draft'**
   String get draftRemoveMedia;
+
+  /// PD-94: the group lesson block's label, e.g. “Fiqh, 6 students”.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{name}} =1{{name}, 1 student} other{{name}, {count} students}}'**
+  String groupLessonLabel(String name, int count);
+
+  /// PD-94: how many students.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No students} =1{1 student} other{{count} students}}'**
+  String groupStudentCount(int count);
+
+  /// PD-94: legend entry of the group lesson block.
+  ///
+  /// In en, this message translates to:
+  /// **'Group / course (one lesson, several students)'**
+  String get calendarLegendGroup;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson report'**
+  String get groupReportTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'One report goes to all the group\'s parents.'**
+  String get groupReportOneForAll;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get groupAttendanceHeader;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone is present. Untick whoever was absent.'**
+  String get groupAttendanceHint;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Everyone present} =1{1 absent} other{{count} absent}}'**
+  String groupAbsentCount(int count);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'An absent student\'s lesson is counted, with no make-up.'**
+  String get groupAbsentCounted;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'What was covered'**
+  String get groupCoveredLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Homework'**
+  String get groupHomeworkLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Private note (only this student\'s parent sees it)'**
+  String get groupPrivateNoteLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Private note'**
+  String get groupPrivateNoteToggle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Send the group report'**
+  String get groupReportSubmit;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the students. Please try again.'**
+  String get groupStudentsLoadFailed;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson'**
+  String get groupLessonSheetTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: attended'**
+  String groupMyChildPresent(String name);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: absent'**
+  String groupMyChildAbsent(String name);
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher\'s note about {name}'**
+  String groupTeacherNoteFor(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

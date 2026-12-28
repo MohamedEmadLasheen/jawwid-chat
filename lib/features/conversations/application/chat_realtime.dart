@@ -69,7 +69,7 @@ class ChatRealtimeCoordinator {
   /// Conversations this coordinator has asked the server to subscribe it to.
   Set<String> get requested => Set.unmodifiable(_requested);
 
-  /// PD-94: drafts are saved when the app goes to the background and re-read when it comes back.
+  /// PD-95: drafts are saved when the app goes to the background and re-read when it comes back.
   late final _lifecycle = _DraftsLifecycle(_ref);
   bool _observing = false;
 
@@ -184,7 +184,7 @@ class ChatRealtimeCoordinator {
         // stand, and its "+" its tickets. Only what a screen is showing is re-read.
         signal.conversationIds.forEach(_refreshLessons);
       case ChatSignalKind.draftChanged:
-        // PD-94: another device (or a colleague) changed a draft. It is no message: the list is not re-read, nor is
+        // PD-95: another device (or a colleague) changed a draft. It is no message: the list is not re-read, nor is
         // anything marked unread; the drafts are.
         if (id != null) {
           _ref.read(draftsProvider.notifier).onRemoteChange(id, ownerId: signal.draftOwnerId, rev: signal.draftRev, change: signal.draftChange);

@@ -62,7 +62,7 @@ export function VoiceRecorder({
   onSent?: () => void
   /** True while the microphone is recording (drives "recording audio…" for the others). */
   onRecordingChange?: (recording: boolean) => void
-  /** PD-94: a finished recording waits for Send (its bytes), or none does any more: the draft keeps it. */
+  /** PD-95: a finished recording waits for Send (its bytes), or none does any more: the draft keeps it. */
   onReview?: (recording: { blob: Blob; durationMs: number } | null) => void
   device?: RecordingDevice | null
   now?: () => number

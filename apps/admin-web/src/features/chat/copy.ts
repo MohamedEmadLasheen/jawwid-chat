@@ -274,7 +274,7 @@ export const chatCopy = {
     actionFailed: 'تعذّر تنفيذ الإجراء',
     replyingTo: (name: string) => `رد على ${name}`,
     cancelReply: 'إلغاء الرد',
-    // PD-94: message drafts (المسودة).
+    // PD-95: message drafts (المسودة).
     draftFrom: (name: string) => `مسودة من ${name}`,
     draftSomeone: 'زميل',
     draftsOfOthers: 'مسودات الزملاء في هذه المحادثة',
@@ -745,7 +745,7 @@ export const chatCopy = {
     actionFailed: 'That did not work',
     replyingTo: (name: string) => `Replying to ${name}`,
     cancelReply: 'Cancel reply',
-    // PD-94: message drafts.
+    // PD-95: message drafts.
     draftFrom: (name: string) => `Draft from ${name}`,
     draftSomeone: 'A colleague',
     draftsOfOthers: 'Colleagues’ drafts in this chat',

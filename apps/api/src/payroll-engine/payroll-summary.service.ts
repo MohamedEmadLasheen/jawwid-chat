@@ -161,8 +161,10 @@ export class PayrollSummaryService {
         // The same lessons the pay counts (chat.lesson_counts, or a held trial whose student subscribed), with or without a report.
         const [r] = await this.prisma.$queryRaw<{ minutes: number }[]>`
           select coalesce(sum(round(extract(epoch from (l.ends_at - l.starts_at)) / 60)), 0)::int as minutes
-            from chat.lesson l
+            from chat.lesson l left join chat.trial_prospect tp on tp.id = l.prospect_id
            where l.teacher_id = any(${hourly}::uuid[]) and chat.academy_month(l.starts_at) = ${first}::date
+             and tp.lesson_group_id is null
+             and l.group_id is null -- PD-94: group hours are their own line (group_hours), never in the private hours
              and (chat.lesson_counts(l)
                   or (l.kind = 'trial' and l.outcome = 'held' and exists (select 1 from chat.trial_outcome t where t.lesson_id = l.id and t.result = 'subscribed')))`;
         taught = r?.minutes ?? 0;

@@ -168,7 +168,7 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
       }
     }
 
-    // PD-94: a draft was saved, sent or deleted (here or on another device). No text travels: the drafts are re-read
+    // PD-95: a draft was saved, sent or deleted (here or on another device). No text travels: the drafts are re-read
     // through the authorized route -- the chat's own and the list's previews. A reconnect re-reads too (events may
     // have been missed while it was down).
     const onDraft = () => void queryClient.invalidateQueries({ queryKey: draftKeys.all })
@@ -194,7 +194,7 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
     const held = subscribed.current
     const resubscribe = () => {
       for (const id of held) void subscribeConversation(socket, id)
-      // PD-94: a draft signal may have been missed while the connection was down.
+      // PD-95: a draft signal may have been missed while the connection was down.
       void queryClient.invalidateQueries({ queryKey: draftKeys.all })
     }
     socket.on('connect', resubscribe)

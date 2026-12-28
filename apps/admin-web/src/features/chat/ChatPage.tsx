@@ -118,7 +118,7 @@ export function ChatPage() {
     () => (list.data ?? []).filter((c) => staffGroups || c.type !== 'staff_group'),
     [list.data, staffGroups],
   )
-  // PD-94: every chat's drafts, for the list's "Draft:" lines (re-read on the draft signal and when the window wakes).
+  // PD-95: every chat's drafts, for the list's "Draft:" lines (re-read on the draft signal and when the window wakes).
   const draftOverview = useQuery({ queryKey: draftKeys.overview, queryFn: () => draftsApi.list(), staleTime: 15_000, retry: false })
   const draftsByChat = useMemo(() => {
     const m = new Map<string, MessageDraft[]>()

@@ -11,6 +11,7 @@ import { FinanceModule } from './finance/finance.module';
 import { MoneyInModule } from './money-in/money-in.module';
 import { MoneyOutModule } from './money-out/money-out.module';
 import { MonthResultModule } from './month-result/month-result.module';
+import { LessonGroupsModule } from './lesson-groups/lesson-groups.module';
 import { PayrollTabsModule } from './payroll-tabs/payroll-tabs.module';
 import { PayrollEngineModule } from './payroll-engine/payroll-engine.module';
 import { StudentArabMarkModule } from './student-arab-mark/student-arab-mark.module';
@@ -81,6 +82,7 @@ import { ModerationModule } from './moderation/moderation.module';
     MoneyInModule,
     MoneyOutModule,
     MonthResultModule,
+    LessonGroupsModule,
     PayrollTabsModule,
     PayrollEngineModule,
     StudentArabMarkModule,

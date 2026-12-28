@@ -241,7 +241,7 @@ const WHITEBOARD_SWEEP_MS = 60 * 60_000;
 const SCHEDULED_CALL_RING_MS = 15_000;
 /** PD-81: a scheduled message is sent within this of its time. */
 const SCHEDULED_MESSAGE_SWEEP_MS = 15_000;
-/** PD-94: unsent media of deleted drafts is removed from storage this often. */
+/** PD-95: unsent media of deleted drafts is removed from storage this often. */
 const DRAFT_MEDIA_SWEEP_MS = 60_000;
 
 /**
@@ -869,7 +869,7 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    // PD-94: the stored media of drafts that were deleted unsent.
+    // PD-95: the stored media of drafts that were deleted unsent.
     if (Date.now() >= nextDraftMediaSweep) {
       try {
         await messageDrafts.sweepMedia();

@@ -88,9 +88,9 @@ export function ChatComposer({
   onRestoreReply,
   onDraftSent,
 }: {
-  /** PD-94: a saved draft carries the message it replies to: the thread puts it back as the reply (null = none). */
+  /** PD-95: a saved draft carries the message it replies to: the thread puts it back as the reply (null = none). */
   onRestoreReply?: (messageId: string | null) => void
-  /** PD-94: the draft itself was sent (it held a photo or recording): the thread re-reads its messages. */
+  /** PD-95: the draft itself was sent (it held a photo or recording): the thread re-reads its messages. */
   onDraftSent?: () => void
   onSend: (input: ComposerSend) => void
   /** PD-61: the supervisor this viewer may choose to be shown as (management and supervisors); null = no choice. */
@@ -280,7 +280,7 @@ export function ChatComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingId])
 
-  // PD-94: this chat's draft -- kept on this device and on the server, shown on every device of the account.
+  // PD-95: this chat's draft -- kept on this device and on the server, shown on every device of the account.
   const editingRef = useRef(false)
   editingRef.current = !!editingId
   const replyId = reply?.messageId ?? null

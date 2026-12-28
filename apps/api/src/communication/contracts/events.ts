@@ -242,7 +242,7 @@ export const CommEvent = {
    */
   MENTION_UPDATED: 'mention.updated',
   /**
-   * PD-94: a message draft was saved, sent or deleted. A refetch signal for the people who may see that draft (its writer
+   * PD-95: a message draft was saved, sent or deleted. A refetch signal for the people who may see that draft (its writer
    * and, for a shared staff draft, staff who may open the chat), never a teacher or a parent who is not its writer. Ids,
    * the revision and the kind of change only: NEVER the text, a name or the media.
    */

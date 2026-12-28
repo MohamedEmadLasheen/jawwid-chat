@@ -262,6 +262,9 @@ List<Override> _httpOverrides() {
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),
     ),
+    groupLessonRepositoryProvider.overrideWithValue(
+      HttpGroupLessonRepository(client: client),
+    ),
     lessonReasonRepositoryProvider.overrideWithValue(
       HttpLessonReasonRepository(client: client),
     ),
@@ -293,7 +296,7 @@ List<Override> _httpOverrides() {
     ),
     // PD-36: the @ list and "seen".
     mentionRepositoryProvider.overrideWithValue(HttpMentionRepository(client: client)),
-    // PD-94: message drafts, kept by the server and shared across this account's devices.
+    // PD-95: message drafts, kept by the server and shared across this account's devices.
     messageDraftRepositoryProvider.overrideWithValue(HttpMessageDraftRepository(client: client)),
     // PD-81: "Send later" (staff and teachers; the server refuses everyone else).
     scheduledMessageRepositoryProvider.overrideWithValue(HttpScheduledMessageRepository(client: client)),

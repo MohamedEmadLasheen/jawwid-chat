@@ -3959,41 +3959,150 @@
     "description": "1.0.5 management tabs."
   },
   "chatDraftFromLabel": "Draft from {name}:",
-  "@chatDraftFromLabel": {"description": "PD-94: before a colleague's shared draft in the Chats list.", "placeholders": {"name": {"type": "String"}}},
+  "@chatDraftFromLabel": {"description": "PD-95: before a colleague's shared draft in the Chats list.", "placeholders": {"name": {"type": "String"}}},
   "draftPhotoMark": "📷 Photo",
-  "@draftPhotoMark": {"description": "PD-94: a draft that holds a photo, in the Chats list."},
+  "@draftPhotoMark": {"description": "PD-95: a draft that holds a photo, in the Chats list."},
   "draftRecordingMark": "🎤 Voice recording",
-  "@draftRecordingMark": {"description": "PD-94: a draft that holds a recording."},
+  "@draftRecordingMark": {"description": "PD-95: a draft that holds a recording."},
   "draftStripTitle": "Draft from {name}",
-  "@draftStripTitle": {"description": "PD-94: strip above the message box.", "placeholders": {"name": {"type": "String"}}},
+  "@draftStripTitle": {"description": "PD-95: strip above the message box.", "placeholders": {"name": {"type": "String"}}},
   "draftSend": "Send",
-  "@draftSend": {"description": "PD-94: send a colleague's draft."},
+  "@draftSend": {"description": "PD-95: send a colleague's draft."},
   "draftEdit": "Edit",
-  "@draftEdit": {"description": "PD-94: edit a colleague's draft."},
+  "@draftEdit": {"description": "PD-95: edit a colleague's draft."},
   "draftDelete": "Delete",
-  "@draftDelete": {"description": "PD-94: delete a colleague's draft."},
+  "@draftDelete": {"description": "PD-95: delete a colleague's draft."},
   "draftDeleteConfirmTitle": "Delete this draft?",
-  "@draftDeleteConfirmTitle": {"description": "PD-94"},
+  "@draftDeleteConfirmTitle": {"description": "PD-95"},
   "draftDeleteConfirmBody": "It will be removed for everyone.",
-  "@draftDeleteConfirmBody": {"description": "PD-94"},
+  "@draftDeleteConfirmBody": {"description": "PD-95"},
   "draftEditTitle": "Edit draft",
-  "@draftEditTitle": {"description": "PD-94"},
+  "@draftEditTitle": {"description": "PD-95"},
   "draftEditSave": "Save",
-  "@draftEditSave": {"description": "PD-94"},
+  "@draftEditSave": {"description": "PD-95"},
   "draftStale": "The draft changed. Review it and try again.",
-  "@draftStale": {"description": "PD-94"},
+  "@draftStale": {"description": "PD-95"},
   "draftBusy": "Someone else is sending this draft right now.",
-  "@draftBusy": {"description": "PD-94"},
+  "@draftBusy": {"description": "PD-95"},
   "draftGone": "This draft is gone.",
-  "@draftGone": {"description": "PD-94"},
+  "@draftGone": {"description": "PD-95"},
   "draftFailed": "That didn't work. Try again.",
-  "@draftFailed": {"description": "PD-94"},
+  "@draftFailed": {"description": "PD-95"},
   "draftSaveForLater": "Save as draft",
-  "@draftSaveForLater": {"description": "PD-94: in the photo preview."},
+  "@draftSaveForLater": {"description": "PD-95: in the photo preview."},
   "draftPhotoLabel": "Photo in the draft",
-  "@draftPhotoLabel": {"description": "PD-94"},
+  "@draftPhotoLabel": {"description": "PD-95"},
   "draftRecordingLabel": "Recording in the draft",
-  "@draftRecordingLabel": {"description": "PD-94"},
+  "@draftRecordingLabel": {"description": "PD-95"},
   "draftRemoveMedia": "Remove from the draft",
-  "@draftRemoveMedia": {"description": "PD-94"}
+  "@draftRemoveMedia": {"description": "PD-95"},
+  "groupLessonLabel": "{count, plural, =0{{name}} =1{{name}, 1 student} other{{name}, {count} students}}",
+  "@groupLessonLabel": {
+    "description": "PD-94: the group lesson block's label, e.g. “Fiqh, 6 students”.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupStudentCount": "{count, plural, =0{No students} =1{1 student} other{{count} students}}",
+  "@groupStudentCount": {
+    "description": "PD-94: how many students.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarLegendGroup": "Group / course (one lesson, several students)",
+  "@calendarLegendGroup": {
+    "description": "PD-94: legend entry of the group lesson block."
+  },
+  "groupReportTitle": "Group lesson report",
+  "@groupReportTitle": {
+    "description": "PD-94"
+  },
+  "groupReportOneForAll": "One report goes to all the group's parents.",
+  "@groupReportOneForAll": {
+    "description": "PD-94"
+  },
+  "groupAttendanceHeader": "Attendance",
+  "@groupAttendanceHeader": {
+    "description": "PD-94"
+  },
+  "groupAttendanceHint": "Everyone is present. Untick whoever was absent.",
+  "@groupAttendanceHint": {
+    "description": "PD-94"
+  },
+  "groupAbsentCount": "{count, plural, =0{Everyone present} =1{1 absent} other{{count} absent}}",
+  "@groupAbsentCount": {
+    "description": "PD-94",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupAbsentCounted": "An absent student's lesson is counted, with no make-up.",
+  "@groupAbsentCounted": {
+    "description": "PD-94"
+  },
+  "groupCoveredLabel": "What was covered",
+  "@groupCoveredLabel": {
+    "description": "PD-94"
+  },
+  "groupHomeworkLabel": "Homework",
+  "@groupHomeworkLabel": {
+    "description": "PD-94"
+  },
+  "groupPrivateNoteLabel": "Private note (only this student's parent sees it)",
+  "@groupPrivateNoteLabel": {
+    "description": "PD-94"
+  },
+  "groupPrivateNoteToggle": "Private note",
+  "@groupPrivateNoteToggle": {
+    "description": "PD-94"
+  },
+  "groupReportSubmit": "Send the group report",
+  "@groupReportSubmit": {
+    "description": "PD-94"
+  },
+  "groupStudentsLoadFailed": "Couldn't load the students. Please try again.",
+  "@groupStudentsLoadFailed": {
+    "description": "PD-94"
+  },
+  "groupLessonSheetTitle": "Group lesson",
+  "@groupLessonSheetTitle": {
+    "description": "PD-94"
+  },
+  "groupMyChildPresent": "{name}: attended",
+  "@groupMyChildPresent": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupMyChildAbsent": "{name}: absent",
+  "@groupMyChildAbsent": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupTeacherNoteFor": "Teacher's note about {name}",
+  "@groupTeacherNoteFor": {
+    "description": "PD-94",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

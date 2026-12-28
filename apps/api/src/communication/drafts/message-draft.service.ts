@@ -61,7 +61,7 @@ const invalid = (field: string, why: string) => new CommError(CommErrorCode.VALI
 const notFound = () => new CommError(CommErrorCode.DRAFT_NOT_FOUND, 'draft not found', 404);
 
 /**
- * PD-94: message drafts kept on the server.
+ * PD-95: message drafts kept on the server.
  *
  *   - A draft is never a message and never a grant. It is sent only when somebody presses send, through
  *     MessageService.send as the person who pressed it, so membership, the contact-sharing filter, notifications and every

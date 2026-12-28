@@ -19,7 +19,7 @@ final draftStoreProvider = Provider<DraftStore>((ref) => InMemoryDraftStore());
 /// keeps them in the phone's secure storage (bootstrap).
 final pendingMessageStoreProvider = Provider<PendingMessageStore>((ref) => InMemoryPendingMessageStore());
 
-/// PD-94: the server's copy of a draft arrived and the box should show it. [seq] changes every time, so the same
+/// PD-95: the server's copy of a draft arrived and the box should show it. [seq] changes every time, so the same
 /// text announced twice still moves the box.
 class DraftAdoption {
   const DraftAdoption(this.seq, this.draft);
@@ -43,7 +43,7 @@ class DraftAdoptions extends Notifier<Map<String, DraftAdoption>> {
 
 final draftAdoptionProvider = NotifierProvider<DraftAdoptions, Map<String, DraftAdoption>>(DraftAdoptions.new);
 
-/// PD-37 / PD-94: the unsent message of each conversation, for the person signed in.
+/// PD-37 / PD-95: the unsent message of each conversation, for the person signed in.
 ///
 /// WhatsApp's behaviour: leave a chat mid-sentence and the text is still there when you come back -- on this phone,
 /// after closing the app, and on every other device of the same account -- and the Chats list says "مسودة:".
@@ -578,7 +578,7 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
 
 final draftsProvider = AsyncNotifierProvider<DraftsController, Map<String, Draft>>(DraftsController.new);
 
-/// PD-94: every draft I may see, per chat -- mine and (for staff) the colleagues' shared ones -- as the server
+/// PD-95: every draft I may see, per chat -- mine and (for staff) the colleagues' shared ones -- as the server
 /// described them. Feeds the chat list ("مسودة:") and the strip above a message box. Read-only here: whose draft
 /// is visible is the server's decision.
 class ServerDraftsController extends AsyncNotifier<Map<String, List<ServerDraft>>>

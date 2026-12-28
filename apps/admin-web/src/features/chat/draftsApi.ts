@@ -2,7 +2,7 @@ import { api } from '@/core/api/client'
 import type { UploadedAttachment } from './chatApi'
 
 /**
- * Message drafts (المسودة, PD-94): the client of docs/engineering/message-drafts.md.
+ * Message drafts (المسودة, PD-95): the client of docs/engineering/message-drafts.md.
  * The server decides who sees which draft; this module only asks and renders what it is given.
  */
 

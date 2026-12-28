@@ -1191,7 +1191,12 @@ export class MessageService {
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id, leftAt: null },
     });
-    const countable = members.filter((m) => isCountableReader(m) && m.actorId !== message.authorId);
+    // PD-94: in a lesson group's chat a parent author is told who among the teacher and staff read it, never which other
+    // families did (their ticks still move the status).
+    const hideFamilies = conv.type === ConversationType.CLASS_GROUP && actor.kind === ActorKind.CONTACT;
+    const countableAll = members.filter((m) => isCountableReader(m) && m.actorId !== message.authorId);
+    const countable = countableAll;
+    const listable = hideFamilies ? countableAll.filter((m) => m.actorKind !== ActorKind.CONTACT) : countableAll;
     // Chat basics: staff who read without a seat and left a receipt row are readers too.
     const seatedAll = await this.prisma.conversationMember.findMany({
       where: { conversationId: conv.id },
@@ -1207,10 +1212,10 @@ export class MessageService {
     // The roster names the seated readers. Staff who read only by standing (oversight) are listed to staff,
     // never to the author who is not staff -- a family or teacher is not told who watched; they still move the ticks.
     const readers: Array<{ actorId: string; actorKind: string }> = [
-      ...countable.map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
+      ...listable.map((m) => ({ actorId: m.actorId, actorKind: m.actorKind })),
       ...(actor.kind === ActorKind.STAFF ? standingIds.map((actorId) => ({ actorId, actorKind: ActorKind.STAFF as string })) : []),
     ];
-    const receipts = allReceipts.filter((r) => countable.some((x) => x.actorId === r.actorId) || standingIds.includes(r.actorId));
+    const receipts = allReceipts.filter((r) => listable.some((x) => x.actorId === r.actorId) || standingIds.includes(r.actorId));
     const listedIds = new Set(readers.map((x) => x.actorId));
     const byActor = new Map(receipts.filter((r) => listedIds.has(r.actorId)).map((r) => [r.actorId, r]));
     const people = await this.identity.resolveActors(
