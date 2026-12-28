@@ -82,7 +82,7 @@ export interface CreateGroup {
   slots: GroupSlot[]
 }
 
-export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'trialMode'>> & { closed?: boolean }
+export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'trialMode' | 'teacherId'>> & { closed?: boolean }
 
 export interface AddMember {
   learnerId: string

@@ -101,6 +101,21 @@ describe('the group page', () => {
     expect(await screen.findAllByText('محتاج تجديد')).toHaveLength(1)
   })
 
+  it('editing a group can change its weekly times: the new times go to the times route, the teacher is not re-sent when unchanged', async () => {
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    on('PUT', /\/lesson-groups\/grp-1\/slots$/, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    const minutes = await screen.findByRole('spinbutton', { name: 'الدقائق' })
+    await user.clear(minutes)
+    await user.type(minutes, '90')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('PUT', /\/slots$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('PUT', /\/slots$/)[0]![1] as RequestInit).body))).toEqual({ slots: [{ weekday: 6, startMinute: 1020, durationMinutes: 90 }] })
+    expect(JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))).not.toHaveProperty('teacherId')
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))
