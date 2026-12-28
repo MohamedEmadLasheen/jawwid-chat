@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-795 routes.
+797 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -315,6 +315,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/approve` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.approve` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/reject` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.reject` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/withdraw` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.withdraw` |
+| GET | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.read` |
+| PUT | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.set` |
 | GET | `/api/v1/lesson-panel/learners` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanelLearners` |
 | GET | `/api/v1/lesson-reasons` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonReasons` |
 | POST | `/api/v1/lesson-rulings/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decide` |
