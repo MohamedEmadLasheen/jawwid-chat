@@ -112,7 +112,7 @@ export function parseRatesPatch(body: Record<string, unknown>, current: PayRates
 
 // ---------------------------------------------------------------- the slip
 
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKind;
+export type LineKey = 'base' | 'hours' | 'group_hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKind;
 
 // ---------------------------------------------------------------- PD-87: department items and ad-hoc lines
 
@@ -235,6 +235,18 @@ export interface PaidLesson {
   nameRequested: boolean;
   trial: boolean;
 }
+/**
+ * PD-93: one paid GROUP lesson (or a group trial a student subscribed after). It is paid ONCE, whatever the number of students, at the
+ * group's own hourly rate (`rateMinor`, already in the slip's currency; null = no rate set for the group yet). It never gets the
+ * name-request or the hourly-KPI +10 EGP, never counts in the rate-by-students tiers (it has no `tier`, no learner), and is never
+ * part of `SlipInput.lessons`: the caller filters group lessons out of `lessons` and passes them here.
+ */
+export interface GroupPaidLesson {
+  minutes: number;
+  rateMinor: number | null;
+  trial: boolean;
+  groupId: string;
+}
 export interface InputLine {
   id: string; amountMinor: number; reason: string; source: 'manual' | 'file' | 'discipline';
   /** Codes the screen turns into words (for a decided deduction: its step and what it was for). */
@@ -269,6 +281,8 @@ export interface SlipInput {
   base: Base;
   /** Paid lessons only (a report is written and the lesson counts). Used by an hourly base. */
   lessons: PaidLesson[];
+  /** PD-93: the group lessons that WERE reported (or a subscribed group trial). Hourly teachers only; a fixed salary adds nothing. */
+  groupLessons?: GroupPaidLesson[];
   /** Counted lessons that have no written report yet: not paid. */
   lessonsWithoutReport: number;
   kpiHit: boolean;
@@ -317,6 +331,41 @@ export function egpToSlip(egpMinor: number, currency: string, c: Conversion): nu
   return Math.round((egpMinor / c.egpPerUsd) * c.slipPerUsd);
 }
 
+/**
+ * A group's hourly rate (decimal text, in the group's currency) in minor units of the slip currency: null = the group has no rate yet,
+ * undefined = a rate exists but no exchange rate is known (the slip is blocked, never guessed).
+ */
+export function groupRateInSlip(rate: string | null, groupCurrency: string | null, slipCurrency: string, slipConv: Conversion | undefined, groupConv: Conversion | undefined): number | null | undefined {
+  if (rate === null || groupCurrency === null) return null;
+  const minor = Math.round(Number(rate) * 100);
+  if (groupCurrency === slipCurrency) return minor;
+  if (!slipConv?.slipPerUsd || !groupConv?.slipPerUsd) return undefined;
+  return Math.round((minor / groupConv.slipPerUsd) * slipConv.slipPerUsd);
+}
+
+/** The group-hours line: minutes are summed per rate and rounded once per rate. A lesson of a group with no rate yet is not paid (warned). */
+export function groupHoursLine(lessons: readonly GroupPaidLesson[]): { line: SlipLine | null; unrated: number } {
+  const rated = lessons.filter((l) => l.rateMinor !== null);
+  const unrated = lessons.length - rated.length;
+  if (rated.length === 0) return { line: null, unrated };
+  const byRate = new Map<number, number>();
+  for (const l of rated) byRate.set(l.rateMinor!, (byRate.get(l.rateMinor!) ?? 0) + l.minutes);
+  let amount = 0;
+  for (const [rate, minutes] of byRate) amount += roundDiv(rate * minutes, 60);
+  const minutes = rated.reduce((n, l) => n + l.minutes, 0);
+  return {
+    unrated,
+    line: {
+      key: 'group_hours', sign: 1, amountMinor: amount,
+      // `hourlyMinor` is the rate when every group lesson has the same one; null when the groups pay differently (`rates` says how many).
+      detail: {
+        hourlyMinor: byRate.size === 1 ? [...byRate.keys()][0]! : null, rates: byRate.size, minutes, lessons: rated.length,
+        trialLessons: rated.filter((l) => l.trial).length, groups: new Set(rated.map((l) => l.groupId)).size,
+      },
+    },
+  };
+}
+
 export function buildSlip(i: SlipInput): Slip {
   const lines: SlipLine[] = [];
   const blockers = new Set<Blocker>(i.extraBlockers ?? []);
@@ -339,6 +388,13 @@ export function buildSlip(i: SlipInput): Slip {
     });
   }
   if (i.lessonsWithoutReport > 0) warnings.push({ code: 'lessons_without_report', count: i.lessonsWithoutReport });
+
+  // PD-93: group hours on their OWN line, each lesson once at its group's rate. No bonus of any kind is added on top of it.
+  if (i.base?.type === 'hourly' && (i.groupLessons?.length ?? 0) > 0) {
+    const g = groupHoursLine(i.groupLessons!);
+    if (g.line) lines.push(g.line);
+    if (g.unrated > 0) warnings.push({ code: 'rate_not_set', count: g.unrated });
+  }
 
   const hourly = i.base?.type === 'hourly';
   const nameRequested = hourly ? i.lessons.filter((l) => l.nameRequested) : [];

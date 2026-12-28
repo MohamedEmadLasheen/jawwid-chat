@@ -271,6 +271,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /teacher-files/:teacherId/leave-allowance': 'teacher administration by staff; not content families see',
   'POST /teacher-files/:teacherId/personal': 'teacher administration by staff; not content families see',
   'POST /teacher-files/:teacherId/rewards': 'teacher administration by staff; not content families see',
+  'PUT /lesson-groups/:id/teacher-rate': 'teacher administration by staff; not content families see',
   'POST /teacher-files/finance/deduction-defaults': 'teacher administration by staff; not content families see',
   'POST /teacher-leave-requests/:id/approve': 'teacher administration by staff; not content families see',
   'POST /teacher-leave-requests/:id/cancel': 'teacher administration by staff; not content families see',

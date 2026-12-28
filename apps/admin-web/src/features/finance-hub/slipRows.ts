@@ -52,6 +52,12 @@ export function describeLine(l: SlipLine, currency: string, tx: Tx, money: Money
           trials: n(d.trialLessons) > 0 ? tx(S.hoursTrials, { n: n(d.trialLessons) }) : '',
         }),
       )
+    case 'group_hours': {
+      // PD-93: its own line with its own rate; several groups at different rates show no single rate.
+      const trials = n(d.trialLessons) > 0 ? tx(S.hoursTrials, { n: n(d.trialLessons) }) : ''
+      const common = { hours: hoursText(n(d.minutes)), lessons: n(d.lessons), trials }
+      return out(tx(S.groupHours), d.hourlyMinor === null || d.hourlyMinor === undefined ? tx(S.groupHoursMixed, common) : tx(S.groupHoursCalc, { ...common, rate: money(n(d.hourlyMinor), currency) }))
+    }
     case 'kpi':
       return out(
         tx(S.kpi),
