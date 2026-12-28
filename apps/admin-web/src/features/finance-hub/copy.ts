@@ -111,6 +111,10 @@ export const S = {
   hours: { en: 'Lessons with a written report', ar: 'الحصص التي لها تقرير مكتوب' },
   hoursCalc: { en: '{rate} per hour × {hours} hours ({lessons} lessons{trials})', ar: '{rate} للساعة × {hours} ساعة ({lessons} حصة{trials})' },
   hoursTrials: { en: ', {n} subscribed trials', ar: '، منها {n} تجريبية اشترك طلابها' },
+  // PD-93: group lessons, paid once per lesson at the group's own rate (no student count, no +10 bonus)
+  groupHours: { en: 'Group hours', ar: 'ساعات الجروب' },
+  groupHoursCalc: { en: '{rate} per hour × {hours} hours ({lessons} group lessons{trials}), paid once per lesson', ar: '{rate} للساعة × {hours} ساعة ({lessons} حصة جروب{trials})، تُدفع مرة واحدة لكل حصة' },
+  groupHoursMixed: { en: 'Each group at its own rate × {hours} hours ({lessons} group lessons{trials}), paid once per lesson', ar: 'كل جروب بسعره × {hours} ساعة ({lessons} حصة جروب{trials})، تُدفع مرة واحدة لكل حصة' },
   kpi: { en: 'KPI bonus', ar: 'مكافأة KPI' },
   kpiFull: { en: 'Full-time', ar: 'دوام كامل' },
   kpiPart: { en: 'Part-time', ar: 'دوام جزئي' },

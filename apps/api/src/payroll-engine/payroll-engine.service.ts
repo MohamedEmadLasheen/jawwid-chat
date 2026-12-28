@@ -10,9 +10,9 @@ import { closed, forbidden, invalid, parseCurrency, parseMinor, parseMonth, pars
 import { mapLedgerError } from '../finance/finance.service';
 import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.service';
 import {
-  type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
+  type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type GroupPaidLesson, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
   type SlipStatus, type SubmissionStatus,
-  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, inferPayDept, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, inputsOpen, isOwner,
+  AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, inferPayDept, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, groupRateInSlip, inputsOpen, isOwner,
   parseItemCurrency, parseItemKind, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig,
 } from './payroll-rules';
 
@@ -48,6 +48,9 @@ export interface AwardEvent { subscriptionId: string; kind: AwardKind; staffId: 
 export interface TeacherMonthStats {
   lessonsWithReport: number;
   minutesWithReport: number;
+  /** PD-93: group lessons with a report (one per lesson) and their minutes, apart from the private ones above. */
+  groupLessonsWithReport?: number;
+  groupMinutesWithReport?: number;
   trialsSubscribed: number;
   trialsNotSubscribed: number;
   absences: number;
@@ -652,12 +655,16 @@ export class PayrollEngineService {
    * for the payroll tab only: nothing of the Teacher File's finance or stats routes is widened.
    */
   async teacherStats(first: string, teacherIds: string[]): Promise<Map<string, TeacherMonthStats>> {
-    const lessons = await this.prisma.$queryRaw<{ teacher_id: string; lessons: number; minutes: number; subscribed: number; not_subscribed: number }[]>`
+    const lessons = await this.prisma.$queryRaw<{ teacher_id: string; lessons: number; minutes: number; group_lessons: number; group_minutes: number; subscribed: number; not_subscribed: number }[]>`
       select l.teacher_id::text,
-             count(*) filter (where l.kind <> 'trial' and chat.lesson_counts(l)
+             count(*) filter (where l.kind <> 'trial' and l.group_id is null and chat.lesson_counts(l)
                                 and exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null))::int as lessons,
-             coalesce(sum(round(extract(epoch from (l.ends_at - l.starts_at)) / 60)) filter (where l.kind <> 'trial' and chat.lesson_counts(l)
+             coalesce(sum(round(extract(epoch from (l.ends_at - l.starts_at)) / 60)) filter (where l.kind <> 'trial' and l.group_id is null and chat.lesson_counts(l)
                                 and exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)), 0)::int as minutes,
+             count(*) filter (where l.group_id is not null and chat.lesson_counts(l)
+                                and exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null))::int as group_lessons,
+             coalesce(sum(round(extract(epoch from (l.ends_at - l.starts_at)) / 60)) filter (where l.group_id is not null and chat.lesson_counts(l)
+                                and exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)), 0)::int as group_minutes,
              count(*) filter (where l.kind = 'trial' and o.result = 'subscribed')::int as subscribed,
              count(*) filter (where l.kind = 'trial' and o.result = 'not_subscribed')::int as not_subscribed
         from chat.lesson l left join chat.trial_outcome o on o.lesson_id = l.id
@@ -672,7 +679,7 @@ export class PayrollEngineService {
       const l = lessons.find((x) => x.teacher_id === id);
       const n = (kind: string) => violations.find((v) => v.teacher_id === id && v.kind === kind)?.n ?? 0;
       out.set(id, {
-        lessonsWithReport: l?.lessons ?? 0, minutesWithReport: l?.minutes ?? 0, trialsSubscribed: l?.subscribed ?? 0, trialsNotSubscribed: l?.not_subscribed ?? 0,
+        lessonsWithReport: l?.lessons ?? 0, minutesWithReport: l?.minutes ?? 0, groupLessonsWithReport: l?.group_lessons ?? 0, groupMinutesWithReport: l?.group_minutes ?? 0, trialsSubscribed: l?.subscribed ?? 0, trialsNotSubscribed: l?.not_subscribed ?? 0,
         absences: n('teacher_no_show') + n('absence'), lateness: n('late'), apologies: n('teacher_apology'), disciplineDeductions: 0, disciplineDeductionMinor: 0,
         disciplineUnpriced: unpriced.find((u) => u.teacher_id === id)?.n ?? 0,
       });
@@ -727,16 +734,26 @@ export class PayrollEngineService {
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);
-    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean }[]>`
+    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; group_id: string | null; group_rate: string | null; group_currency: string | null }[]>`
       select l.teacher_id::text, round(extract(epoch from (l.ends_at - l.starts_at)) / 60)::int as minutes, l.kind,
              exists (select 1 from chat.payroll_name_request n where n.learner_id = l.learner_id and n.teacher_id = l.teacher_id) as name_requested,
              -- A trial has no written report by design (the Sales outcome closes it); a subscribed one is paid like any lesson.
-             (l.kind = 'trial' or exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)) as has_report
+             (l.kind = 'trial' or exists (select 1 from chat.lesson_report r where r.lesson_id = l.id and r.deleted_at is null)) as has_report,
+             -- PD-93: a group lesson, or a trial for a whole group, is paid on its own line at the group's rate in force on the lesson's day.
+             coalesce(l.group_id, tp.lesson_group_id)::text as group_id, gp.hourly_rate::text as group_rate, gp.currency as group_currency
         from chat.lesson l
+        left join chat.trial_prospect tp on tp.id = l.prospect_id
+        left join lateral (select p.hourly_rate, p.currency from chat.lesson_group_pay p
+                            where p.group_id = coalesce(l.group_id, tp.lesson_group_id)
+                              and p.effective_from <= (l.starts_at at time zone ${ACADEMY_ZONE})::date
+                            order by p.effective_from desc, p.created_at desc limit 1) gp on true
        where l.teacher_id = any(${hourlyIds}::uuid[]) and chat.academy_month(l.starts_at) = ${first}::date
          and (chat.lesson_counts(l)
               or (l.kind = 'trial' and l.outcome = 'held'
                   and exists (select 1 from chat.trial_outcome t where t.lesson_id = l.id and t.result = 'subscribed')))`;
+    // The group rates are in the group's own currency: read each one's conversion once.
+    const groupConv = new Map<string, Conversion>();
+    for (const c of new Set(lessonRows.flatMap((r) => (r.group_id && r.group_currency ? [r.group_currency] : [])))) groupConv.set(c, await this.conversionFor(w.orgId, c, first));
 
     const conv = new Map<string, Conversion>();
     for (const p of payees) {
@@ -758,7 +775,16 @@ export class PayrollEngineService {
         if (egp === null) { extraBlockers.push('no_rate'); base = { type: 'fixed', monthlyMinor: 0 }; }
         else base = { type: 'fixed', monthlyMinor: egp, ...(file.currency === 'EGP' ? {} : { original: { minor: file.baseMinor, currency: file.currency } }) };
       }
-      const mine = lessonRows.filter((r) => r.teacher_id === p.id);
+      const all = lessonRows.filter((r) => r.teacher_id === p.id);
+      // PD-93: group lessons never reach `lessons` (no name-request, no +10 KPI, no tier): they go in `groupLessons` at the group's rate.
+      const mine = all.filter((r) => r.group_id === null);
+      const groupMine = all.filter((r) => r.group_id !== null);
+      const groupLessons: GroupPaidLesson[] = [];
+      for (const r of groupMine.filter((x) => x.has_report)) {
+        const rateMinor = groupRateInSlip(r.group_rate, r.group_currency, currency, conv.get(currency), r.group_currency ? groupConv.get(r.group_currency) : undefined);
+        if (rateMinor === undefined) { extraBlockers.push('no_rate'); continue; }
+        groupLessons.push({ minutes: r.minutes, rateMinor, trial: r.kind === 'trial', groupId: r.group_id! });
+      }
       const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({ minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial' }));
       const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => p.kind === 'staff' ? [] : lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
         .map((l) => ({ id: l.id, amountMinor: toNum(l.amount_minor), reason: l.reason, source: 'manual' as const }));
@@ -780,7 +806,7 @@ export class PayrollEngineService {
       const awards: AwardCounts = {};
       for (const e of events) awards[e.kind] = (awards[e.kind] ?? 0) + 1;
       const slip = buildSlip({
-        month, currency, timeKind: p.timeKind, base, lessons: paid, lessonsWithoutReport: mine.filter((r) => !r.has_report).length,
+        month, currency, timeKind: p.timeKind, base, lessons: paid, groupLessons, lessonsWithoutReport: all.filter((r) => !r.has_report).length,
         kpiHit: kpi.find((k) => k.payee_id === p.rowId)?.kpi_hit ?? false, rates, conversion: p.kind === 'staff' ? staffConv! : conv.get(currency)!,
         items: itemInputs, ...(perUsd ? { perUsd } : {}), extraBlockers,
         bonuses: [...fromFile('bonus'), ...manualOf('bonus')],
