@@ -3,7 +3,7 @@ import { ACADEMY_ZONE, clock12In } from '@/core/time/academyTime'
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
 import type { CalendarDay, CalendarLesson, CalendarTeacher } from './api'
-import { CATEGORY_LABEL, KIND_LABEL, S, dayLabel, hoursOf, joinList, notTaught, percentOf, statusOf, useScheduleText } from './copy'
+import { CATEGORY_LABEL, KIND_LABEL, S, dayLabel, groupLabel, hoursOf, joinList, notTaught, percentOf, statusOf, studentsCount, useScheduleText } from './copy'
 import { dayOfLesson } from './issues'
 import { swatchClass } from './palette'
 import { minuteOfDay } from './viewState'
@@ -45,8 +45,21 @@ export function hourRange(days: CalendarDay[], lessons: CalendarLesson[]): { lo:
 
 type Tx = ReturnType<typeof useScheduleText>
 
-export function lessonName(l: CalendarLesson, tx: Tx): string {
+/** PD-93: a group (or course) lesson: ONE block for all its students, drawn in its own shape and colour. */
+export function isGroupLesson(l: CalendarLesson): boolean {
+  return l.kind === 'group' || (!l.anonymous && !!l.group)
+}
+
+/** A group lesson's name and student count; null for any other lesson. */
+export function groupOf(l: CalendarLesson): { name: string; count: number } | null {
+  if (l.anonymous || !isGroupLesson(l)) return null
+  return l.group ? { name: l.group.name, count: l.group.studentCount } : null
+}
+
+export function lessonName(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en' = tx({ en: 'en', ar: 'ar' }) as 'ar' | 'en'): string {
   if (l.anonymous) return tx(S.booked)
+  const g = groupOf(l)
+  if (g) return groupLabel(g.name, g.count, locale)
   return l.learner?.name ?? l.prospect?.name ?? tx(S.booked)
 }
 
@@ -82,10 +95,12 @@ export function backLabel(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en'): strin
  */
 export function LessonMarks({ l, size = 12 }: { l: CalendarLesson; size?: number }) {
   const returning = !l.anonymous && !!l.returning
-  const any = l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && l.suspendedFor === 'payment') || returning
+  const group = isGroupLesson(l)
+  const any = group || l.status === 'paused' || l.kind === 'makeup' || (!l.anonymous && l.suspendedFor === 'payment') || returning
   if (!any) return null
   return (
     <span className="sc-lesson__marks" aria-hidden="true">
+      {group && <Icon name="users" size={size} />}
       {l.status === 'paused' && <Icon name="pause" size={size} />}
       {l.kind === 'makeup' && <Icon name="history" size={size} />}
       {!l.anonymous && l.suspendedFor === 'payment' && <Icon name="lock" size={size} />}
@@ -102,7 +117,8 @@ export function lessonLabel(
   miss = false,
   flags: { clash?: boolean; uncovered?: boolean } = {},
 ): string {
-  const parts = [lessonName(l, tx), lessonTime(l, locale), tx(statusOf(l))]
+  const parts = [lessonName(l, tx, locale), lessonTime(l, locale), tx(statusOf(l))]
+  if (isGroupLesson(l)) parts.push(tx(S.groupLesson))
   if (l.kind === 'makeup') parts.push(tx(KIND_LABEL.makeup))
   if (!l.anonymous && l.suspendedFor === 'payment') parts.push(tx(S.paymentHold))
   const back = backLabel(l, tx, locale)
@@ -110,6 +126,7 @@ export function lessonLabel(
   if (!l.anonymous && l.returning) parts.push(tx(S.returning))
   if (l.outsideShift) parts.push(tx(S.outsideMark))
   if (flags.clash) parts.push(tx(S.clash))
+  if (flags.clash && !l.anonymous && l.studentClash) parts.push(tx(S.studentClash))
   if (flags.uncovered) parts.push(tx(S.needsSubstitute))
   if (miss) parts.push(tx(S.otherBooking))
   return joinList(parts, locale)
@@ -119,7 +136,9 @@ export function lessonLabel(
 export function lessonClasses(l: CalendarLesson, o: { miss: boolean; past: boolean; clash: boolean; uncovered: boolean }): string {
   return [
     'sc-lesson',
-    o.miss ? 'sc-c-none sc-lesson--other' : swatchClass(l.colorKey),
+    // A group lesson wears its own colour (sc-lesson--group), never a supervisor's.
+    o.miss ? 'sc-c-none sc-lesson--other' : isGroupLesson(l) ? 'sc-c-group' : swatchClass(l.colorKey),
+    isGroupLesson(l) ? 'sc-lesson--group' : '',
     `sc-lesson--${l.status}`,
     l.kind === 'makeup' ? 'sc-lesson--makeup' : '',
     notTaught(l) ? 'sc-lesson--not-taught' : '',
@@ -193,4 +212,10 @@ export function lessonsByTeacherDay(lessons: CalendarLesson[]): Map<string, Cale
     else out.set(k, [l])
   }
   return out
+}
+
+/** The count alone ("6 طلاب"), for a narrow block that has no room for the group's name. */
+export function groupCountLabel(l: CalendarLesson, locale: 'ar' | 'en'): string | null {
+  const g = groupOf(l)
+  return g ? studentsCount(g.count, locale) : null
 }

@@ -208,6 +208,7 @@ export function LegendHelp({
           <ul className="sc-help__list">
             <li><Sample cls="sc-c-sky" />{tx(S.legendSupervisorFill)}</li>
             <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
+            <li><span className="sc-sample sc-c-group sc-sample--group sc-sample--icon" aria-hidden="true"><Icon name="users" size={12} /></span>{tx(S.legendGroup)}</li>
             <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(S.legendTrial)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(S.legendMakeup)}</li>
             <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(S.legendPaused)}</li>

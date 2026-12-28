@@ -1253,3 +1253,41 @@ button.sc-heat--off { cursor: pointer; }
     .sc-db, .sc-pwg, .sc-scroll { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
   }
 }
+
+/* =====================================================================================================
+   PD-93: a group (or course) lesson. ONE block for all its students, in a look of its own:
+     colour  deep aubergine fill with a gold edge; none of the eight supervisor colours, not red (free), not orange
+             (a clash), not the pause grey or the return blue, not the no-colour fill;
+     shape   a leaf: two opposite corners round, the other two almost square, and a DOUBLE edge all round;
+     mark    a small people icon (Timeline.tsx LessonMarks) and the words "name، N طلاب".
+   A paused, moved or called-off group keeps those states' own muted look (only the shape stays).
+   ===================================================================================================== */
+.sc-c-group { --sc-fill: #3f1a4d; --sc-border: #b07d0a; --sc-text: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sc-c-group { --sc-fill: #54246a; --sc-border: #f2cf6b; }
+}
+:root[data-theme='dark'] .sc-c-group { --sc-fill: #54246a; --sc-border: #f2cf6b; }
+.sc-lesson.sc-lesson--group, .sc-chip.sc-chip--group {
+  border-radius: 3px 14px 3px 14px;
+  border: 3px double var(--sc-border);
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(255, 255, 255, 0.07) 7px 9px);
+}
+.sc-lesson.sc-lesson--group { padding-inline: 6px 8px; }
+.sc-lesson--group .sc-lesson__marks { color: var(--sc-border); }
+:root[data-theme='dark'] .sc-lesson--group .sc-lesson__marks { color: #f2cf6b; }
+.sc-lesson--group.sc-lesson--paused, .sc-lesson--group.sc-lesson--moved, .sc-lesson--group.sc-lesson--not-taught, .sc-lesson--group.sc-lesson--other,
+.sc-chip--group.sc-chip--paused, .sc-chip--group.sc-chip--moved { background-image: none; }
+.sc-lesson--group.sc-lesson--moved, .sc-lesson--group.sc-lesson--not-taught, .sc-chip--group.sc-chip--moved { border-style: solid; border-width: 1px; }
+.sc-lesson--group.sc-lesson--clash { box-shadow: 0 0 0 3px var(--sc-alert); }
+.sc-chip--group { gap: 4px; }
+.sc-sample--group { border-radius: 2px 7px 2px 7px; border: 2.5px double var(--sc-border); background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255, 255, 255, 0.09) 4px 5px); color: #f2cf6b; }
+/* The group's students, in the lesson's details. */
+.sc-group { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); }
+.sc-group__title { margin: 0; font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.sc-group__list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-md, 8px); }
+.sc-group__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 8px 12px; font-size: var(--fs-sm); }
+.sc-group__item + .sc-group__item { border-block-start: 1px solid var(--line); }
+.sc-group__name { min-inline-size: 0; overflow-wrap: anywhere; }
+.sc-group__badges { display: inline-flex; flex: none; gap: 6px; }
+.sc-group__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sc-group__sub { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); background: var(--surface-2); }

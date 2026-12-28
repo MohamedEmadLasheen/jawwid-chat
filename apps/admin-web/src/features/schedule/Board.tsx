@@ -3,7 +3,7 @@ import { useI18n } from '@/core/i18n/I18nProvider'
 import type { CalendarLesson, CalendarSummary, CalendarWindow } from './api'
 import { S, WEEKDAYS, dayLabel, hoursOf, joinList, lessonsCount, percentOf, useScheduleText, type Pair } from './copy'
 import { ISSUE_ORDER, dayOfLesson, minutesBetween, minutesOf, type Findings, type IssueKind } from './issues'
-import { LessonMarks, TeacherHead, backLabel, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
+import { LessonMarks, TeacherHead, isGroupLesson, backLabel, clockShort, lessonLabel, lessonName, lessonsByTeacherDay } from './Timeline'
 import { swatchClass } from './palette'
 import { daysOf, isoWeekday } from './viewState'
 
@@ -134,14 +134,14 @@ export function WeekBoard({
                       <li key={l.id}>
                         <button
                           type="button"
-                          className={`sc-chip ${swatchClass(l.colorKey)} sc-chip--${l.status}${l.matches ? '' : ' sc-chip--other'}${l.kind === 'makeup' ? ' sc-chip--makeup' : ''}`}
+                          className={`sc-chip ${isGroupLesson(l) ? 'sc-c-group sc-chip--group' : swatchClass(l.colorKey)} sc-chip--${l.status}${l.matches ? '' : ' sc-chip--other'}${l.kind === 'makeup' ? ' sc-chip--makeup' : ''}`}
                           aria-label={lessonLabel(l, tx, locale, !l.matches)}
                           title={lessonLabel(l, tx, locale, !l.matches)}
                           onClick={() => onLesson(l)}
                         >
                           <span className="sc-chip__time">{clockShort(l.startsAt)}</span>
                           <LessonMarks l={l} size={11} />
-                          <bdi className="sc-chip__name">{lessonName(l, tx)}</bdi>
+                          <bdi className="sc-chip__name">{lessonName(l, tx, locale)}</bdi>
                           {backLabel(l, tx, locale) && <span className="sc-chip__back">{backLabel(l, tx, locale)}</span>}
                         </button>
                       </li>
