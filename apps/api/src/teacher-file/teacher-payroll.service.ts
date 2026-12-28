@@ -624,7 +624,8 @@ export interface GroupMonth { lessons: number; minutes: number; unrated: number;
 function groupSummary(group: GroupMonth | undefined, hourlyCurrency: string | null) {
   const g = group ?? { lessons: 0, minutes: 0, unrated: 0, byCurrency: {} };
   const same = hourlyCurrency === null ? 0 : (g.byCurrency[hourlyCurrency] ?? 0);
-  const fields = {
+  // A month with no group lessons keeps the summary's shape exactly as it was (no group keys at all).
+  const fields = g.lessons === 0 && g.unrated === 0 ? {} : {
     groupLessons: g.lessons, groupMinutes: g.minutes, groupAmount: hourlyCurrency === null ? null : fromCents(same),
     groupOtherCurrencies: Object.keys(g.byCurrency).filter((c) => c !== hourlyCurrency), groupLessonsWithoutRate: g.unrated,
   };
