@@ -93,6 +93,9 @@ export const G = {
   removeLeft: { en: '{n} paid lessons are still left for this student. Removing him or her does not refund or move them: use "Move" first if they should be kept.', ar: 'لسه للطالب {n} حصة مدفوعة. الإخراج مش بيرجّعها ولا بينقلها: لو عايز تحتفظ بيها استخدم «نقل» الأول.' },
   removeHint: { en: 'He or she leaves the group chat and the schedule. Lessons already taught stay counted.', ar: 'يخرج الطالب من محادثة الجروب والجدول. الحصص التي مرّت تبقى محسوبة.' },
   paymentRequest: { en: 'Request payment', ar: 'طلب دفع' },
+  payTitle: { en: 'Request payment from {name}', ar: 'طلب دفع من {name}' },
+  payLessons: { en: 'Number of lessons', ar: 'عدد الحصص' },
+  payAmount: { en: 'Amount', ar: 'المبلغ' },
   paymentSent: { en: 'Payment request sent to the family.', ar: 'تم إرسال طلب الدفع للأسرة.' },
   move: { en: 'Move', ar: 'نقل' },
 

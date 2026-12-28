@@ -127,6 +127,21 @@ describe('the group page', () => {
     expect(all.filters.supervisors).toHaveLength(1)
   })
 
+  it('"طلب دفع" asks for a number of lessons first (a renewal at 0 left starts at a full month) and sends it', async () => {
+    on('GET', /\/join-preview/, () => json({ lessonsLeft: 0, lessonsInFull: 4, pricePerLessonMinor: 12500, amountDueMinor: 0 }))
+    on('POST', /\/payment-requests$/, () => json({ request: { id: 'r-1' } }, 201))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'طلب دفع' }))[0]!)
+    const dlg = await screen.findByRole('dialog')
+    const count = await within(dlg).findByRole('spinbutton', { name: 'عدد الحصص' })
+    await waitFor(() => expect(count).toHaveValue(4))
+    expect(calls('POST', /\/payment-requests$/)).toHaveLength(0)
+    await user.click(within(dlg).getByRole('button', { name: 'طلب دفع' }))
+    await waitFor(() => expect(calls('POST', /\/payment-requests$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('POST', /\/payment-requests$/)[0]![1] as RequestInit).body))).toEqual({ learnerId: 'k-1', lessons: 4 })
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))

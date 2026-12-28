@@ -94,6 +94,8 @@ export interface AddMember {
 /** What a student who joins late pays: only the lessons left. */
 export interface JoinPreview {
   lessonsLeft: number
+  /** Lessons in one whole cycle (a month), the natural size of a renewal. */
+  lessonsInFull?: number
   pricePerLessonMinor: number
   amountDueMinor: number
   currency?: string
