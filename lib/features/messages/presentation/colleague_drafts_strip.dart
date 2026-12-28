@@ -59,7 +59,8 @@ class _ColleagueDraftsStripState extends ConsumerState<ColleagueDraftsStrip> {
         await ref.read(serverDraftsProvider.notifier).sendColleague(draft);
         if (!mounted) return;
         // The message is the server's; bring it onto the screen at once (the realtime event does it too).
-        unawaited(ref.read(messagesControllerProvider(widget.conversationId).notifier).refreshLatest());
+        final thread = messagesControllerProvider(widget.conversationId);
+        if (ref.exists(thread)) unawaited(ref.read(thread.notifier).refreshLatest());
       });
 
   Future<void> _delete(ServerDraft draft) async {
@@ -258,6 +259,7 @@ class _EditDraftSheetState extends State<_EditDraftSheet> {
                   const SizedBox(width: Spacing.spacing2),
                   FilledButton(
                     key: const ValueKey('draft-edit-save'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                     // A draft needs words or a photo / recording.
                     onPressed: _text.text.trim().isEmpty && !hasMedia ? null : () => Navigator.of(context).pop(_text.text),
                     child: Text(l10n.draftEditSave),

@@ -275,7 +275,9 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
 
   Future<void> _sync(String conversationId) {
     if (!_ready || !_repo.isAvailable) return Future.value();
-    return _running[conversationId] ??= _run(conversationId).whenComplete(() => _running.remove(conversationId));
+    return _running[conversationId] ??= _run(conversationId).whenComplete(() {
+      _running.remove(conversationId);
+    });
   }
 
   Future<void> _run(String conversationId) async {
