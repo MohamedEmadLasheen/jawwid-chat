@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-795 routes.
+807 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -315,6 +315,18 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/approve` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.approve` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/reject` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.reject` |
 | POST | `/api/v1/lesson-content/review/:scope/:itemId/withdraw` | lesson_content.check | lesson_content.review_teacher | lesson_content.review_scholar | `lesson-content/lesson-content.controller.ts#LessonContentController.withdraw` |
+| GET | `/api/v1/lesson-groups` | schedule.view | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.list` |
+| POST | `/api/v1/lesson-groups` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.create` |
+| GET | `/api/v1/lesson-groups/:id` | schedule.view | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.get` |
+| PATCH | `/api/v1/lesson-groups/:id` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.update` |
+| GET | `/api/v1/lesson-groups/:id/join-preview` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.joinPreview` |
+| POST | `/api/v1/lesson-groups/:id/members` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.addMember` |
+| DELETE | `/api/v1/lesson-groups/:id/members/:learnerId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.removeMember` |
+| PATCH | `/api/v1/lesson-groups/:id/members/:learnerId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setRenewal` |
+| POST | `/api/v1/lesson-groups/:id/payment-requests` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.requestPayment` |
+| PUT | `/api/v1/lesson-groups/:id/slots` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setSlots` |
+| POST | `/api/v1/lesson-groups/moves` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.confirmMove` |
+| POST | `/api/v1/lesson-groups/moves/preview` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.previewMove` |
 | GET | `/api/v1/lesson-panel/learners` | lessons.view | `lessons/lesson.controller.ts#LessonController.lessonPanelLearners` |
 | GET | `/api/v1/lesson-reasons` | chat.use | `lessons/lesson.controller.ts#LessonController.lessonReasons` |
 | POST | `/api/v1/lesson-rulings/:id/decide` | lessons.manage | `lessons/lesson.controller.ts#LessonController.decide` |
