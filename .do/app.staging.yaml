@@ -392,6 +392,14 @@ services:
         scope: RUN_TIME
         type: GENERAL
         value: ${RECOVERY_MAIL_FROM}
+      - key: APPLY_PUBLIC_URL
+        scope: RUN_TIME
+        type: GENERAL
+        value: ${APPLY_PUBLIC_URL}
+      - key: APPLY_ORGANIZATION_ID
+        scope: RUN_TIME
+        type: GENERAL
+        value: ${APPLY_ORGANIZATION_ID}
       - key: WHATSAPP_PHONE_NUMBER_ID
         scope: RUN_TIME
         type: GENERAL
@@ -801,6 +809,14 @@ workers:
         scope: RUN_TIME
         type: GENERAL
         value: ${RECOVERY_MAIL_FROM}
+      - key: APPLY_PUBLIC_URL
+        scope: RUN_TIME
+        type: GENERAL
+        value: ${APPLY_PUBLIC_URL}
+      - key: APPLY_ORGANIZATION_ID
+        scope: RUN_TIME
+        type: GENERAL
+        value: ${APPLY_ORGANIZATION_ID}
       - key: WHATSAPP_PHONE_NUMBER_ID
         scope: RUN_TIME
         type: GENERAL

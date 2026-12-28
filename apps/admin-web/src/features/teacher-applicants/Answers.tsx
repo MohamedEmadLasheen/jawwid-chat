@@ -51,16 +51,16 @@ export function FileItem({ applicationId, file }: { applicationId: string; file:
 
   const name = file.name ?? file.kind
   return (
-    <li className="ap-file">
+    <li className="tap-file">
       {isImage(file) && url && !broken && (
-        <button type="button" className="ap-thumb" onClick={() => void openNewTab()} aria-label={`${tx(T.openFile)}: ${name}`}>
+        <button type="button" className="tap-thumb" onClick={() => void openNewTab()} aria-label={`${tx(T.openFile)}: ${name}`}>
           <img src={url} alt={name} loading="lazy" onError={() => setBroken(true)} />
         </button>
       )}
-      {isVideo(file) && url && !broken && <video className="ap-video-player" controls preload="metadata" src={url} onError={() => setBroken(true)} />}
-      <div className="ap-file__row">
+      {isVideo(file) && url && !broken && <video className="tap-video-player" controls preload="metadata" src={url} onError={() => setBroken(true)} />}
+      <div className="tap-file__row">
         <Icon name={isImage(file) ? 'image' : isVideo(file) ? 'play' : 'file'} size={16} />
-        <bdi className="ap-file__name">{name}</bdi>
+        <bdi className="tap-file__name">{name}</bdi>
         <span className="rw-sub">{sizeText(file.byteSize, number)}</span>
         {isVideo(file) && !url && (
           <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void fetchUrl()}>
@@ -92,11 +92,11 @@ export function LinkItem({ href }: { href: string }) {
     ok = false
   }
   return (
-    <li className="ap-file">
-      <div className="ap-file__row">
+    <li className="tap-file">
+      <div className="tap-file__row">
         <Icon name="link" size={16} />
         {ok ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" dir="ltr" className="ap-link">
+          <a href={href} target="_blank" rel="noopener noreferrer" dir="ltr" className="tap-link">
             {href}
           </a>
         ) : (
@@ -113,9 +113,9 @@ export function Attachments({ applicationId, answer }: { applicationId: string; 
   const tx = useCopy()
   const files = answer.files ?? []
   const links = answer.links ?? []
-  if (!files.length && !links.length) return <span className="ap-muted">{tx(T.nothingHere)}</span>
+  if (!files.length && !links.length) return <span className="tap-muted">{tx(T.nothingHere)}</span>
   return (
-    <ul className="ap-files">
+    <ul className="tap-files">
       {files.map((f) => (
         <FileItem key={f.fileId} applicationId={applicationId} file={f} />
       ))}
@@ -142,25 +142,25 @@ export function AnswersSection({ detail }: { detail: ApplicantDetail }) {
   const { number } = useI18n()
   const steps = [...new Set(detail.answers.map((a) => a.step))].sort((a, b) => a - b)
   return (
-    <div className="ap-answers">
+    <div className="tap-answers">
       {steps.map((step) => (
-        <section key={step} className="sheet ap-step" aria-label={tx(STEP_LABEL[step] ?? { en: `Step ${step}`, ar: `الخطوة ${step}` })}>
-          <h3 className="ap-step__title">{tx(STEP_LABEL[step] ?? { en: `Step ${step}`, ar: `الخطوة ${step}` })}</h3>
-          <dl className="ap-qa">
+        <section key={step} className="sheet tap-step" aria-label={tx(STEP_LABEL[step] ?? { en: `Step ${step}`, ar: `الخطوة ${step}` })}>
+          <h3 className="tap-step__title">{tx(STEP_LABEL[step] ?? { en: `Step ${step}`, ar: `الخطوة ${step}` })}</h3>
+          <dl className="tap-qa">
             {detail.answers
               .filter((a) => a.step === step)
               .map((a) => (
-                <div key={a.key} className="ap-qa__row">
+                <div key={a.key} className="tap-qa__row">
                   <dt title={`${tx(T.askedAs)} ${a.label}`}>{a.label}</dt>
                   <dd>
                     {a.kind === 'files' || a.kind === 'video' ? (
                       <Attachments applicationId={detail.id} answer={a} />
                     ) : plain(a, tx, number) ? (
-                      <span dir="auto" className="ap-answer-text">
+                      <span dir="auto" className="tap-answer-text">
                         {plain(a, tx, number)}
                       </span>
                     ) : (
-                      <span className="ap-muted">{tx(T.noAnswer)}</span>
+                      <span className="tap-muted">{tx(T.noAnswer)}</span>
                     )}
                   </dd>
                 </div>
@@ -177,14 +177,14 @@ export function KindSection({ detail, kinds, title }: { detail: ApplicantDetail;
   const tx = useCopy()
   const list = detail.answers.filter((a) => kinds.includes(a.kind))
   return (
-    <section className="sheet ap-step" aria-label={title}>
-      <h3 className="ap-step__title">{title}</h3>
+    <section className="sheet tap-step" aria-label={title}>
+      <h3 className="tap-step__title">{title}</h3>
       {list.length === 0 ? (
-        <p className="ap-muted">{tx(T.nothingHere)}</p>
+        <p className="tap-muted">{tx(T.nothingHere)}</p>
       ) : (
-        <dl className="ap-qa">
+        <dl className="tap-qa">
           {list.map((a) => (
-            <div key={a.key} className="ap-qa__row">
+            <div key={a.key} className="tap-qa__row">
               <dt>{a.label}</dt>
               <dd>
                 <Attachments applicationId={detail.id} answer={a} />

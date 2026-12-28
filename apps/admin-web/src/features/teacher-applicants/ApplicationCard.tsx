@@ -12,9 +12,9 @@ export function ApplicationCard({ teacherId }: { teacherId: string }) {
   if (!found.data) return null
   const base = pathname.startsWith('/admin') ? '/admin/teachers/applicants' : '/teachers/applicants'
   return (
-    <section className="sheet ap-filecard" aria-label={tx(T.fileCardTitle)}>
-      <div className="ap-filecard__text">
-        <h3 className="ap-filecard__title">{tx(T.fileCardTitle)}</h3>
+    <section className="sheet tap-filecard" aria-label={tx(T.fileCardTitle)}>
+      <div className="tap-filecard__text">
+        <h3 className="tap-filecard__title">{tx(T.fileCardTitle)}</h3>
         <span className="rw-sub">{tx(T.fileCardBody)}</span>
       </div>
       <Link className="btn btn--sm" to={`${base}/${encodeURIComponent(found.data.id)}`}>

@@ -55,7 +55,7 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
 
   const counts = list.data?.counts ?? {}
   return (
-    <div className="page ap-page">
+    <div className="page tap-page">
       <div className="page__inner">
         <PageHeader
           title={tx(T.title)}
@@ -73,9 +73,9 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
         ) : (
           <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
             <section className="sheet" aria-label={tx(T.title)}>
-              <div className="sheet-bar ap-bar">
+              <div className="sheet-bar tap-bar">
                 <SearchField value={query} onChange={setQuery} label={tx(T.search)} clearLabel={tx(T.close)} />
-                <div className="ap-subject">
+                <div className="tap-subject">
                   <SearchableSelect
                     aria-label={tx(T.subjectFilter)}
                     value={subject}
@@ -84,7 +84,7 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
                   />
                 </div>
               </div>
-              <div className="ap-chips">
+              <div className="tap-chips">
                 <FilterChips<string>
                   label={tx(T.stageFilter)}
                   value={stage}
@@ -99,7 +99,7 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
               {(list.data?.items.length ?? 0) === 0 ? (
                 <EmptyState title={tx(T.empty)} hint={tx(T.emptyHint)} icon="people" />
               ) : (
-                <ul className="ap-list">
+                <ul className="tap-list">
                   {list.data!.items.map((r) => (
                     <ApplicantItem key={r.id} row={r} to={`${basePath}/${encodeURIComponent(r.id)}`} date={date} number={number} />
                   ))}
@@ -118,14 +118,14 @@ function ApplicantItem({ row, to, date, number }: { row: ApplicantRow; to: strin
   const subjectPair = (SUBJECT_LABEL as Record<string, { en: string; ar: string }>)[row.subject]
   const showDays = row.daysInProbation !== null
   return (
-    <li className="ap-item">
-      <div className="ap-item__who">
-        <Link className="rw-name ap-item__name" to={to}>
+    <li className="tap-item">
+      <div className="tap-item__who">
+        <Link className="rw-name tap-item__name" to={to}>
           <bdi>{row.name}</bdi>
         </Link>
         <span className="rw-sub">{tx(T.applied, { when: date(row.createdAt) })}</span>
       </div>
-      <dl className="ap-facts">
+      <dl className="tap-facts">
         <div>
           <dt>{tx(T.subject)}</dt>
           <dd>{subjectPair ? tx(subjectPair) : row.subject}</dd>
@@ -137,28 +137,28 @@ function ApplicantItem({ row, to, date, number }: { row: ApplicantRow; to: strin
         <div>
           <dt className="sr-only">{tx(T.video)}</dt>
           <dd>
-            <span className={row.hasVideo ? 'ap-video ap-video--yes' : 'ap-video'} title={row.hasVideo ? tx(T.hasVideo) : tx(T.noVideo)}>
+            <span className={row.hasVideo ? 'tap-video tap-video--yes' : 'tap-video'} title={row.hasVideo ? tx(T.hasVideo) : tx(T.noVideo)}>
               <Icon name={row.hasVideo ? 'check' : 'close'} size={14} />
               {row.hasVideo ? tx(T.hasVideo) : tx(T.noVideo)}
             </span>
           </dd>
         </div>
       </dl>
-      <div className="ap-item__state">
+      <div className="tap-item__state">
         <Badge tone={STAGE_TONE[row.stage]} dot>
           {tx(STAGE_LABEL[row.stage])}
         </Badge>
         {row.interviewAt && row.interviewTimeZone && (row.stage === 'first_interview' || row.stage === 'second_interview') && (
-          <span className="ap-when" dir="auto">
+          <span className="tap-when" dir="auto">
             {tx(T.interview)}: <bdi>{formatInterviewShort(row.interviewAt, row.interviewTimeZone)}</bdi>
           </span>
         )}
         {showDays && (row.inProbation || row.stage === 'contract' || row.stage === 'rejected') && (
-          <span className="ap-when">{tx(T.daysProbation, { n: number(row.daysInProbation ?? 0) })}</span>
+          <span className="tap-when">{tx(T.daysProbation, { n: number(row.daysInProbation ?? 0) })}</span>
         )}
-        {row.hasAccount && <span className="ap-when">{tx(T.hasAccount)}</span>}
+        {row.hasAccount && <span className="tap-when">{tx(T.hasAccount)}</span>}
       </div>
-      <Link className="btn btn--sm ap-item__open" to={to}>
+      <Link className="btn btn--sm tap-item__open" to={to}>
         {tx(T.open)}
       </Link>
     </li>

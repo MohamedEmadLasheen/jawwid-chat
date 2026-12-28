@@ -24,7 +24,7 @@ export function ApplicantPage({ basePath }: { basePath: string }) {
   const { id = '' } = useParams()
   const q = useApplicant(id)
   return (
-    <div className="page ap-page">
+    <div className="page tap-page">
       <div className="page__inner">
         <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
           {q.data && <ApplicantBody detail={q.data} basePath={basePath} />}
@@ -89,7 +89,7 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
       />
 
       {detail.stage === 'rejected' && detail.disablePending && (
-        <div className="ap-banner ap-banner--warn" role="alert">
+        <div className="tap-banner tap-banner--warn" role="alert">
           <span>{tx(T.disableBanner)}</span>
           {detail.can.manage && (
             <button type="button" className="btn btn--danger" disabled={disable.isPending} onClick={() => disable.mutate()}>
@@ -102,13 +102,13 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
         </div>
       )}
       {done && (
-        <div className="ap-banner ap-banner--ok" role="status">
+        <div className="tap-banner tap-banner--ok" role="status">
           {done}
         </div>
       )}
 
-      <div className="split split--wide-aside ap-layout">
-        <div className="ap-main">
+      <div className="split split--wide-aside tap-layout">
+        <div className="tap-main">
           {section === 'answers' && <AnswersSection detail={detail} />}
           {section === 'video' && <KindSection detail={detail} kinds={['video']} title={tx(T.tabVideo)} />}
           {section === 'ijazas' && <KindSection detail={detail} kinds={['files']} title={tx(T.tabIjazas)} />}
@@ -116,13 +116,13 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
           {section === 'notes' && <Notes detail={detail} />}
           {section === 'messages' && <MessagesPanel detail={detail} />}
         </div>
-        <aside className="ap-side">
-          <section className="sheet ap-card" aria-label={tx(T.actions)}>
-            <h3 className="ap-step__title">{tx(T.actions)}</h3>
+        <aside className="tap-side">
+          <section className="sheet tap-card" aria-label={tx(T.actions)}>
+            <h3 className="tap-step__title">{tx(T.actions)}</h3>
             {detail.moves.length === 0 || !detail.can.move ? (
-              <p className="ap-muted">{tx(T.noActions)}</p>
+              <p className="tap-muted">{tx(T.noActions)}</p>
             ) : (
-              <div className="ap-moves">
+              <div className="tap-moves">
                 {detail.moves.map((m) => (
                   <button
                     key={m.to}
@@ -134,23 +134,23 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
                     }}
                   >
                     {m.label}
-                    {m.managerOnly && !m.isRejection && <span className="ap-moves__tag">{tx(T.managerOnly)}</span>}
+                    {m.managerOnly && !m.isRejection && <span className="tap-moves__tag">{tx(T.managerOnly)}</span>}
                   </button>
                 ))}
               </div>
             )}
           </section>
 
-          <section className="sheet ap-card" aria-label={tx(T.contact)}>
-            <h3 className="ap-step__title">{tx(T.contact)}</h3>
-            <dl className="ap-facts-list">
+          <section className="sheet tap-card" aria-label={tx(T.contact)}>
+            <h3 className="tap-step__title">{tx(T.contact)}</h3>
+            <dl className="tap-facts-list">
               <div>
                 <dt>{tx(T.whatsapp)}</dt>
                 <dd dir="ltr">{detail.whatsapp}</dd>
               </div>
               <div>
                 <dt>{tx(T.email)}</dt>
-                <dd dir="ltr" className="ap-break">{detail.email}</dd>
+                <dd dir="ltr" className="tap-break">{detail.email}</dd>
               </div>
               {detail.country && (
                 <div>
@@ -170,7 +170,7 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
                     {detail.interview.meetingLink && (
                       <>
                         <br />
-                        <a href={detail.interview.meetingLink} target="_blank" rel="noopener noreferrer" dir="ltr" className="ap-link">
+                        <a href={detail.interview.meetingLink} target="_blank" rel="noopener noreferrer" dir="ltr" className="tap-link">
                           {tx(T.meetingLink)}
                         </a>
                       </>
@@ -188,14 +188,14 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
           </section>
 
           {detail.rejection && (
-            <section className="sheet ap-card" aria-label={tx(T.rejectTitle)}>
-              <h3 className="ap-step__title">{tx(T.rejectTitle)}</h3>
+            <section className="sheet tap-card" aria-label={tx(T.rejectTitle)}>
+              <h3 className="tap-step__title">{tx(T.rejectTitle)}</h3>
               {detail.rejection.fromStage && (detail.rejection.fromStage in STAGE_LABEL) && (
                 <p className="rw-sub">{tx(T.rejectedInfo, { stage: tx(STAGE_LABEL[detail.rejection.fromStage as keyof typeof STAGE_LABEL]) })}</p>
               )}
-              <p className="ap-reason-label">{tx(T.visibleReasonShown)}</p>
+              <p className="tap-reason-label">{tx(T.visibleReasonShown)}</p>
               <p dir="auto">{detail.rejection.visibleReason || '—'}</p>
-              <p className="ap-reason-label ap-reason-label--internal">
+              <p className="tap-reason-label tap-reason-label--internal">
                 <span aria-hidden="true">🔒</span> {tx(T.internalReasonShown)}
               </p>
               <p dir="auto">{detail.rejection.internalReason || '—'}</p>
@@ -222,12 +222,12 @@ function History({ detail }: { detail: ApplicantDetail }) {
   const tx = useCopy()
   const { dateTime } = useI18n()
   return (
-    <section className="sheet ap-card">
-      <h3 className="ap-step__title">{tx(T.tabHistory)}</h3>
+    <section className="sheet tap-card">
+      <h3 className="tap-step__title">{tx(T.tabHistory)}</h3>
       {detail.history.length === 0 ? (
-        <p className="ap-muted">{tx(T.noHistory)}</p>
+        <p className="tap-muted">{tx(T.noHistory)}</p>
       ) : (
-        <ol className="ap-timeline">
+        <ol className="tap-timeline">
           {detail.history.map((e) => (
             <li key={e.id}>
               <span>
@@ -255,10 +255,10 @@ function Notes({ detail }: { detail: ApplicantDetail }) {
   const add = useAddNote(detail.id)
   const [body, setBody] = useState('')
   return (
-    <section className="sheet ap-card">
-      <h3 className="ap-step__title">{tx(T.tabNotes)}</h3>
+    <section className="sheet tap-card">
+      <h3 className="tap-step__title">{tx(T.tabNotes)}</h3>
       {detail.can.note && (
-        <div className="ap-noteform">
+        <div className="tap-noteform">
           <label className="field">
             <span className="field__label">{tx(T.noteLabel)}</span>
             <textarea className="textarea" rows={3} dir="auto" maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} />
@@ -274,9 +274,9 @@ function Notes({ detail }: { detail: ApplicantDetail }) {
         </div>
       )}
       {detail.notes.length === 0 ? (
-        <p className="ap-muted">{tx(T.noNotes)}</p>
+        <p className="tap-muted">{tx(T.noNotes)}</p>
       ) : (
-        <ul className="ap-notes">
+        <ul className="tap-notes">
           {detail.notes.map((n) => (
             <li key={n.id}>
               <p dir="auto">{n.body}</p>

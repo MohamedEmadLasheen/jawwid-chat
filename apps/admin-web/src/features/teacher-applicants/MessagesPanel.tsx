@@ -33,14 +33,14 @@ export function MessagesPanel({ detail }: { detail: ApplicantDetail }) {
   }
 
   return (
-    <div className="ap-messages">
-      <section className="sheet ap-card">
-        <h3 className="ap-step__title">{tx(T.currentMessage)}</h3>
-        <p className="ap-message" dir="auto">
+    <div className="tap-messages">
+      <section className="sheet tap-card">
+        <h3 className="tap-step__title">{tx(T.currentMessage)}</h3>
+        <p className="tap-message" dir="auto">
           {current || '—'}
         </p>
         {detail.message && (
-          <p className="rw-sub ap-message__meta">
+          <p className="rw-sub tap-message__meta">
             {detail.message.edited && <Badge tone="info">{tx(T.editedTag)}</Badge>}{' '}
             {detail.message.emailed ? tx(T.mailSentAt) : detail.message.emailFailed ? tx(T.mailFailed) : tx(T.mailNotSent)} · {dateTime(detail.message.at)}
             {detail.message.by ? ` · ${detail.message.by}` : ''}
@@ -48,13 +48,13 @@ export function MessagesPanel({ detail }: { detail: ApplicantDetail }) {
         )}
       </section>
 
-      <section className="sheet ap-card">
-        <h3 className="ap-step__title">{tx(T.fullText)}</h3>
-        <pre className="ap-preview" dir="auto">
+      <section className="sheet tap-card">
+        <h3 className="tap-step__title">{tx(T.fullText)}</h3>
+        <pre className="tap-preview" dir="auto">
           {detail.outgoingText}
         </pre>
         <p className="field__hint">{detail.trackingUrl ? `${tx(T.trackingLink)}: ${detail.trackingUrl}` : tx(T.noTrackingLink)}</p>
-        <div className="ap-buttons">
+        <div className="tap-buttons">
           <button type="button" className="btn" onClick={() => void copy()}>
             <Icon name="copy" size={16} />
             {copied ? tx(T.copied) : tx(T.copy)}
@@ -105,14 +105,14 @@ export function MessagesPanel({ detail }: { detail: ApplicantDetail }) {
       </section>
 
       {editing && (
-        <section className="sheet ap-card">
-          <h3 className="ap-step__title">{tx(T.editForApplicant)}</h3>
+        <section className="sheet tap-card">
+          <h3 className="tap-step__title">{tx(T.editForApplicant)}</h3>
           <p className="field__hint">{tx(T.editForApplicantHint)}</p>
           <label className="field">
             <span className="field__label">{tx(T.messageToSend)}</span>
             <textarea className="textarea" rows={5} dir="auto" value={draft} maxLength={4000} onChange={(e) => setDraft(e.target.value)} />
           </label>
-          <label className="ap-check">
+          <label className="tap-check">
             <input type="checkbox" checked={email} disabled={!detail.mailAvailable} onChange={(e) => setEmail(e.target.checked)} />
             {tx(T.sendByEmail)}
           </label>
@@ -121,7 +121,7 @@ export function MessagesPanel({ detail }: { detail: ApplicantDetail }) {
               {err(edit.error)}
             </div>
           )}
-          <div className="ap-buttons">
+          <div className="tap-buttons">
             <button
               type="button"
               className="btn btn--primary"
@@ -135,9 +135,9 @@ export function MessagesPanel({ detail }: { detail: ApplicantDetail }) {
       )}
 
       {detail.sentMessages.length > 0 && (
-        <section className="sheet ap-card">
-          <h3 className="ap-step__title">{tx(T.sentMessages)}</h3>
-          <ul className="ap-timeline">
+        <section className="sheet tap-card">
+          <h3 className="tap-step__title">{tx(T.sentMessages)}</h3>
+          <ul className="tap-timeline">
             {detail.sentMessages.map((m) => (
               <li key={m.id}>
                 <span>

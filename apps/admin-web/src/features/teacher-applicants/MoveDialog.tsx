@@ -126,22 +126,22 @@ export function MoveDialog({
         </>
       }
     >
-      <div className="ap-dialog">
-        {move.createsAccount && <p className="ap-note ap-note--info">{tx(T.willCreate)}</p>}
-        {!move.createsAccount && (move.to === 'training' || move.to === 'probation') && detail.hasAccount && <p className="ap-note">{tx(T.accountExists)}</p>}
-        {move.to === 'contract' && <p className="ap-note ap-note--info">{tx(T.contractNote)}</p>}
+      <div className="tap-dialog">
+        {move.createsAccount && <p className="tap-note tap-note--info">{tx(T.willCreate)}</p>}
+        {!move.createsAccount && (move.to === 'training' || move.to === 'probation') && detail.hasAccount && <p className="tap-note">{tx(T.accountExists)}</p>}
+        {move.to === 'contract' && <p className="tap-note tap-note--info">{tx(T.contractNote)}</p>}
 
         {move.needsInterview && (
-          <fieldset className="ap-fieldset">
+          <fieldset className="tap-fieldset">
             <label className="field">
               <span className="field__label">{tx(T.interviewDate)}</span>
               <input className="input" type="datetime-local" dir="ltr" value={localTime} onChange={(e) => setLocalTime(e.target.value)} />
             </label>
             <div className="field">
-              <span className="field__label" id="ap-zone-label">
+              <span className="field__label" id="tap-zone-label">
                 {tx(T.timeZone)}
               </span>
-              <SearchableSelect aria-labelledby="ap-zone-label" value={zone} onValueChange={setZone} options={zoneOptions} clearable={false} />
+              <SearchableSelect aria-labelledby="tap-zone-label" value={zone} onValueChange={setZone} options={zoneOptions} clearable={false} />
             </div>
             <label className="field">
               <span className="field__label">{tx(T.meetingLinkOpt)}</span>
@@ -151,30 +151,30 @@ export function MoveDialog({
         )}
 
         {move.isRejection && (
-          <fieldset className="ap-fieldset">
+          <fieldset className="tap-fieldset">
             <div className="field">
-              <label className="field__label" htmlFor="ap-visible-reason">
+              <label className="field__label" htmlFor="tap-visible-reason">
                 {tx(T.visibleReason)}
               </label>
-              <textarea id="ap-visible-reason" className="textarea" rows={2} dir="auto" maxLength={500} value={visibleReason} onChange={(e) => setVisibleReason(e.target.value)} />
+              <textarea id="tap-visible-reason" className="textarea" rows={2} dir="auto" maxLength={500} value={visibleReason} onChange={(e) => setVisibleReason(e.target.value)} />
               <span className="field__hint">{tx(T.visibleReasonHint)}</span>
             </div>
-            <div className="field ap-field--internal">
-              <label className="field__label" htmlFor="ap-internal-reason">
-                <span className="ap-lock" aria-hidden="true">🔒</span> {tx(T.internalReason)}
+            <div className="field tap-field--internal">
+              <label className="field__label" htmlFor="tap-internal-reason">
+                <span className="tap-lock" aria-hidden="true">🔒</span> {tx(T.internalReason)}
               </label>
-              <textarea id="ap-internal-reason" className="textarea" rows={2} dir="auto" maxLength={1000} value={internalReason} onChange={(e) => setInternalReason(e.target.value)} />
+              <textarea id="tap-internal-reason" className="textarea" rows={2} dir="auto" maxLength={1000} value={internalReason} onChange={(e) => setInternalReason(e.target.value)} />
               <span className="field__hint">{tx(T.internalReasonHint)}</span>
             </div>
             {askDisable && (
               <div className="field" role="radiogroup" aria-label={tx(T.disableChoice)}>
                 <span className="field__label">{tx(T.disableTitle)}. {tx(T.disableChoice)}</span>
-                <label className="ap-radio">
-                  <input type="radio" name="ap-disable" checked={disable === 'yes'} onChange={() => setDisable('yes')} />
+                <label className="tap-radio">
+                  <input type="radio" name="tap-disable" checked={disable === 'yes'} onChange={() => setDisable('yes')} />
                   {tx(T.disableYes)}
                 </label>
-                <label className="ap-radio">
-                  <input type="radio" name="ap-disable" checked={disable === 'no'} onChange={() => setDisable('no')} />
+                <label className="tap-radio">
+                  <input type="radio" name="tap-disable" checked={disable === 'no'} onChange={() => setDisable('no')} />
                   <span>
                     {tx(T.disableNo)}
                     <span className="field__hint"> {tx(T.disableNoHint)}</span>
@@ -186,26 +186,26 @@ export function MoveDialog({
         )}
 
         <div className="field">
-          <label className="field__label" htmlFor="ap-move-message">
+          <label className="field__label" htmlFor="tap-move-message">
             {tx(T.messageToSend)}
           </label>
-          <textarea id="ap-move-message" className="textarea" rows={5} dir="auto" value={message} onChange={(e) => setEdited(e.target.value)} />
+          <textarea id="tap-move-message" className="textarea" rows={5} dir="auto" value={message} onChange={(e) => setEdited(e.target.value)} />
           {edited !== null && edited !== generated ? (
             <span className="field__hint">
               {tx(T.messageEdited)}{' '}
-              <button type="button" className="ap-linkbtn" onClick={() => setEdited(null)}>
+              <button type="button" className="tap-linkbtn" onClick={() => setEdited(null)}>
                 {tx(T.resetMessage)}
               </button>
             </span>
           ) : null}
           {full !== message && (
-            <pre className="ap-preview" dir="auto" aria-label={tx(T.fullText)}>
+            <pre className="tap-preview" dir="auto" aria-label={tx(T.fullText)}>
               {full}
             </pre>
           )}
         </div>
 
-        <label className="ap-check">
+        <label className="tap-check">
           <input type="checkbox" checked={sendEmail} disabled={!detail.mailAvailable} onChange={(e) => setSendEmail(e.target.checked)} />
           {tx(T.sendByEmail)}
         </label>

@@ -17,9 +17,9 @@ export function ApplicantSettings() {
   const tx = useCopy()
   const [tab, setTab] = useState<Tab>('questions')
   return (
-    <section className="sheet ap-settings" aria-label={tx(T.settingsTitle)}>
-      <div className="ap-settings__head">
-        <h2 className="ap-step__title">{tx(T.settingsTitle)}</h2>
+    <section className="sheet tap-settings" aria-label={tx(T.settingsTitle)}>
+      <div className="tap-settings__head">
+        <h2 className="tap-step__title">{tx(T.settingsTitle)}</h2>
         <p className="field__hint">{tx(T.settingsSubtitle)}</p>
         <FilterChips<Tab>
           variant="tabs"
@@ -65,8 +65,8 @@ function QuestionsEditor() {
 
   return (
     <QueryBoundary isLoading={form.isLoading} error={form.error} onRetry={() => void form.refetch()}>
-      <div className="ap-settings__body">
-        <div className="ap-buttons">
+      <div className="tap-settings__body">
+        <div className="tap-buttons">
           <button type="button" className="btn btn--primary" onClick={() => setEditing('new')}>
             <Icon name="plus" size={16} />
             {tx(T.addQuestion)}
@@ -80,15 +80,15 @@ function QuestionsEditor() {
         {steps.map((s) => {
           const list = all.filter((q) => q.step === s)
           return (
-            <div key={s} className="ap-qstep">
-              <h3 className="ap-qstep__title">{tx(STEP_LABEL[s]!)}</h3>
-              <ul className="ap-qlist">
+            <div key={s} className="tap-qstep">
+              <h3 className="tap-qstep__title">{tx(STEP_LABEL[s]!)}</h3>
+              <ul className="tap-qlist">
                 {list.map((q, i) => (
-                  <li key={q.id} className="ap-q" data-testid={`question-${q.key}`}>
-                    <div className="ap-q__main">
-                      <span className="ap-q__label" dir="auto">
+                  <li key={q.id} className="tap-q" data-testid={`question-${q.key}`}>
+                    <div className="tap-q__main">
+                      <span className="tap-q__label" dir="auto">
                         {q.locked && (
-                          <span className="ap-lockicon" title={tx(T.locked)}>
+                          <span className="tap-lockicon" title={tx(T.locked)}>
                             <Icon name="lock" size={14} />
                             <span className="sr-only">{tx(T.locked)}</span>
                           </span>
@@ -99,7 +99,7 @@ function QuestionsEditor() {
                         {tx(KIND_LABEL[q.kind])} · {q.required ? tx(T.required) : tx(T.optional)}
                       </span>
                     </div>
-                    <div className="ap-q__actions">
+                    <div className="tap-q__actions">
                       <button type="button" className="btn btn--sm" aria-label={`${tx(T.moveUp)}: ${q.labelAr}`} disabled={i === 0 || m.reorder.isPending} onClick={() => shift(q, -1)}>
                         <Icon name="arrowUp" size={14} />
                       </button>
@@ -190,7 +190,7 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
         </>
       }
     >
-      <div className="ap-dialog">
+      <div className="tap-dialog">
         <label className="field">
           <span className="field__label">{tx(T.questionText)}</span>
           <input className="input" dir="auto" maxLength={300} value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -200,25 +200,25 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
           <input className="input" dir="auto" maxLength={300} value={help} onChange={(e) => setHelp(e.target.value)} />
         </label>
         <div className="field">
-          <span className="field__label" id="ap-q-kind">{tx(T.questionKind)}</span>
-          <SearchableSelect aria-labelledby="ap-q-kind" value={kind} disabled={locked} clearable={false} onValueChange={(v) => setKind(v as QuestionKind)} options={KINDS.map((k) => ({ value: k, label: tx(KIND_LABEL[k]) }))} />
+          <span className="field__label" id="tap-q-kind">{tx(T.questionKind)}</span>
+          <SearchableSelect aria-labelledby="tap-q-kind" value={kind} disabled={locked} clearable={false} onValueChange={(v) => setKind(v as QuestionKind)} options={KINDS.map((k) => ({ value: k, label: tx(KIND_LABEL[k]) }))} />
           {locked && <span className="field__hint">{tx(T.lockedKind)}</span>}
         </div>
         <div className="field">
-          <span className="field__label" id="ap-q-step">{tx(T.questionStep)}</span>
-          <SearchableSelect aria-labelledby="ap-q-step" value={String(step)} clearable={false} onValueChange={(v) => setStep(Number(v))} options={[1, 2, 3, 4].map((s) => ({ value: String(s), label: tx(STEP_LABEL[s]!) }))} />
+          <span className="field__label" id="tap-q-step">{tx(T.questionStep)}</span>
+          <SearchableSelect aria-labelledby="tap-q-step" value={String(step)} clearable={false} onValueChange={(v) => setStep(Number(v))} options={[1, 2, 3, 4].map((s) => ({ value: String(s), label: tx(STEP_LABEL[s]!) }))} />
         </div>
-        <label className="ap-check">
+        <label className="tap-check">
           <input type="checkbox" checked={required} disabled={locked} onChange={(e) => setRequired(e.target.checked)} />
           {tx(T.requiredCheck)}
         </label>
         {locked && <span className="field__hint">{tx(T.lockedRequired)}</span>}
         {hasOptions && (
-          <fieldset className="ap-fieldset">
+          <fieldset className="tap-fieldset">
             <legend className="field__label">{tx(T.options)}</legend>
             {fixedOptions ? (
               <>
-                <ul className="ap-optlist">
+                <ul className="tap-optlist">
                   {options.map((o) => (
                     <li key={o.value}>{o.label}</li>
                   ))}
@@ -228,7 +228,7 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
             ) : (
               <>
                 {options.map((o, i) => (
-                  <div key={o.value} className="ap-optrow">
+                  <div key={o.value} className="tap-optrow">
                     <input className="input" dir="auto" aria-label={tx(T.optionN, { n: i + 1 })} value={o.label} onChange={(e) => setOptions((cur) => cur.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
                     <button type="button" className="btn btn--sm" aria-label={tx(T.removeOption)} onClick={() => setOptions((cur) => cur.filter((_, j) => j !== i))}>
                       <Icon name="close" size={14} />
@@ -261,12 +261,12 @@ function TextsEditor() {
   const trial = list.filter((t) => t.key.startsWith('trial.'))
   return (
     <QueryBoundary isLoading={texts.isLoading} error={texts.error} onRetry={() => void texts.refetch()}>
-      <div className="ap-settings__body">
-        <h3 className="ap-qstep__title">{tx(T.textGroupStages)}</h3>
+      <div className="tap-settings__body">
+        <h3 className="tap-qstep__title">{tx(T.textGroupStages)}</h3>
         {stages.map((t) => (
           <TextRow key={t.key} item={t} />
         ))}
-        <h3 className="ap-qstep__title">{tx(T.textGroupTrial)}</h3>
+        <h3 className="tap-qstep__title">{tx(T.textGroupTrial)}</h3>
         {trial.map((t) => (
           <TextRow key={t.key} item={t} />
         ))}
@@ -281,9 +281,9 @@ function TextRow({ item }: { item: SavedText }) {
   const save = useSaveText()
   const [body, setBody] = useState(item.body)
   const [saved, setSaved] = useState(false)
-  const id = `ap-text-${item.key}`
+  const id = `tap-text-${item.key}`
   return (
-    <div className="ap-text" data-testid={`text-${item.key}`}>
+    <div className="tap-text" data-testid={`text-${item.key}`}>
       <label className="field__label" htmlFor={id}>
         {item.label}
       </label>
@@ -298,7 +298,7 @@ function TextRow({ item }: { item: SavedText }) {
           {errorText(save.error, locale, tx(T.loadFailed))}
         </div>
       )}
-      <div className="ap-buttons">
+      <div className="tap-buttons">
         <button type="button" className="btn btn--sm btn--primary" disabled={!body.trim() || body === item.body || save.isPending} onClick={() => save.mutate({ key: item.key, body: body.trim() }, { onSuccess: () => setSaved(true) })}>
           {tx(T.saveText)}
         </button>
