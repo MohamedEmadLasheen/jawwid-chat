@@ -6,6 +6,7 @@ import { OrgStructureModule } from '../org/org-structure.module';
 import { BillingModule } from '../billing/billing.module';
 import { LessonController } from './lesson.controller';
 import { LessonService } from './lesson.service';
+import { LessonGroupChatService } from './group-chat/lesson-group-chat.service';
 import { LifecycleController } from './lifecycle.controller';
 import { LifecycleService } from './lifecycle.service';
 import { SchedulingController } from './scheduling.controller';
@@ -56,7 +57,7 @@ import { ReportDigestService } from './report-digest.service';
   controllers: [StatsController, SchedulingController, ReactivationChoiceController, LessonController, JourneyController, LifecycleController, TrialController, TrialTicketsController, ReportCorrectionController, FamilyIntakeController],
   providers: [
     StudentSearchSource,
-    LessonService, SchedulingService, ReactivationChoiceService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
+    LessonService, LessonGroupChatService, SchedulingService, ReactivationChoiceService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
     ReportDigestService,
@@ -77,6 +78,6 @@ import { ReportDigestService } from './report-digest.service';
   ],
   // PD-35: TrialGroupService re-seats a trial group when a teacher's supervisor changes.
   // PD-44: the Dashboard's Enrolment section counts through TrialService and NewStudentEnrolmentService.
-  exports: [StudentSearchSource, LessonService, LessonEvents, ReportDigestService, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
+  exports: [StudentSearchSource, LessonService, LessonGroupChatService, LessonEvents, ReportDigestService, SchedulingService, ReportMaterials, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService, NewStudentEnrolmentService],
 })
 export class LessonModule {}

@@ -930,6 +930,8 @@ export class AuthorizationService {
       actorMemberRole: string | null;
       /** Staff groups: the actor is a live member who is a group admin. */
       actorIsGroupAdmin?: boolean;
+      /** PD-93: Operations or Sales staff (who manage lesson groups), resolved by the caller. A group chat only. */
+      lessonGroupManager?: boolean;
     },
   ): Decision {
     const gate = this.canManageMembership(actor);
@@ -956,6 +958,9 @@ export class AuthorizationService {
         "a department room's members are its department; change the department instead",
       );
     }
+    // PD-93: a lesson group's chat follows its group (LessonGroupChatService.sync); Operations and Sales, who manage
+    // lesson groups, may also change who is in it, beside the group's supervisor, backup, manager and the super admin.
+    if (conv.type === ConversationType.CLASS_GROUP && conv.lessonGroupManager === true) return allow();
     switch (conv.actorBasis) {
       case StaffAccessBasis.RESPONSIBLE:
       case StaffAccessBasis.BACKUP:
@@ -1033,6 +1038,10 @@ export class AuthorizationService {
           if (!CONVERSATION_STAFF_ROLES.has(candidate.staffRole)) return ineligible('this staff role does not take part in conversations');
           return allow();
       }
+    }
+    // PD-93: a lesson group's chat holds its teacher and the parents of its students; the group decides, not a hand.
+    if (conv.type === ConversationType.CLASS_GROUP && candidate.kind !== 'staff') {
+      return ineligible("a group chat's teacher and parents follow its lesson group; change the group instead");
     }
     switch (candidate.kind) {
       case 'contact':

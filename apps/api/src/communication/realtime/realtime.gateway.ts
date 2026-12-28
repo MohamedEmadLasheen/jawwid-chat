@@ -938,6 +938,8 @@ export class RealtimeGateway
       await this.typing.stop(conversationId, actorId);
       return { ok: false };
     }
+    // PD-93: a parent's typing in a lesson group's chat is never shown to the other families.
+    if (await this.conversations.typingHidden(actor, conversationId)) return { ok: true };
     // RT-009: authorized per recipient at delivery -- every socket that may read it.
     await this.deliverToConversation(
       conversationId,
@@ -972,6 +974,7 @@ export class RealtimeGateway
     const actor = await resolve();
     if (!actor) return { ok: false };
     if (!(await this.authorize(actor, conversationId)).ok) return { ok: false };
+    if (await this.conversations.typingHidden(actor, conversationId)) return { ok: true };
     await this.deliverToConversation(
       conversationId,
       CommEvent.TYPING_STOPPED,
