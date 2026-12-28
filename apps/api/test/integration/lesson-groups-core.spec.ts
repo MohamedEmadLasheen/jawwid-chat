@@ -292,6 +292,19 @@ describe('PD-94 lesson groups core API', () => {
     expect((await http(m.superAdmin.subject, 'PATCH', `/lesson-groups/${groupA}`, { teacherId: m.teachers[0]!.id })).status).toBe(200);
   });
 
+  it('a day staff cancelled is not brought back when the weekly time changes', async () => {
+    const { SchedulingService } = await import('../../src/lessons/scheduling.service');
+    const open = await g.prisma.lesson.findFirst({ where: { groupId: groupA, outcome: null, startsAt: { gt: new Date() } }, orderBy: { startsAt: 'asc' } });
+    expect(open).toBeTruthy();
+    expect((await http(m.superAdmin.subject, 'POST', `/lessons/${open!.id}/cancel`, { reason: 'holiday' })).status).toBe(201);
+    expect((await http(m.superAdmin.subject, 'PUT', `/lesson-groups/${groupA}/slots`, { slots: [{ weekday: 1, startMinute: 660, durationMinutes: 60 }] })).status).toBe(200);
+    await app.get(SchedulingService).materialize();
+    const day = open!.startsAt.toISOString().slice(0, 10);
+    const revived = await g.prisma.lesson.findMany({ where: { groupId: groupA, outcome: null } });
+    expect(revived.some((l) => l.startsAt.toISOString().slice(0, 10) === day)).toBe(false);
+    expect((await http(m.superAdmin.subject, 'PUT', `/lesson-groups/${groupA}/slots`, { slots: MON_10 })).status).toBe(200);
+  });
+
   it('a payment request goes through the existing payments flow and names the member, never the private package', async () => {
     const f = m.families[0]!;
     const r = await http(m.salesManager.subject, 'POST', `/lesson-groups/${groupA}/payment-requests`, { learnerId: kid(0).id, lessons: 4 });

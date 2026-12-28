@@ -277,3 +277,48 @@ end;
 $$;
 
 revoke all on function chat.guard_lesson() from public;
+
+create or replace function chat.materialize_group_lessons(p_from timestamptz, p_until timestamptz)
+returns integer
+language plpgsql
+as $$
+declare
+  v_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('chat.materialize_group_lessons'));
+  with occurrences as (
+    select s.id as slot_id, s.organization_id, s.duration_minutes, s.timezone, g.id as group_id, g.teacher_id, g.kind as group_kind,
+           g.starts_on, g.ends_on, g.lessons_total,
+           d::date as day, ((d::date + make_interval(mins => s.start_minute)) at time zone s.timezone) as at
+      from chat.lesson_group_slot s
+      join chat.lesson_group g on g.id = s.group_id and g.closed_at is null
+      cross join lateral generate_series(
+        greatest(s.valid_from, coalesce(g.starts_on, s.valid_from), (p_from at time zone s.timezone)::date),
+        least(coalesce(s.valid_to - 1, 'infinity'::date), coalesce(g.ends_on, 'infinity'::date), (p_until at time zone s.timezone)::date),
+        interval '1 day') d
+     where extract(isodow from d) = s.weekday
+  ), eligible as (
+    select o.*, row_number() over (partition by o.group_id order by o.at) as rn
+      from occurrences o
+      join chat.teacher t on t.id = o.teacher_id and t.is_active and t.left_at is null
+     where o.at >= p_from and o.at < p_until
+       and not exists (select 1 from chat.teacher_day_off off where off.teacher_id = o.teacher_id and off.day = o.day)
+       and not exists (
+         select 1 from chat.lesson x
+          where x.teacher_id = o.teacher_id
+            and (x.outcome is null or x.outcome in ('held', 'student_no_show', 'teacher_no_show'))
+            and tstzrange(x.starts_at, x.ends_at) && tstzrange(o.at, o.at + make_interval(mins => o.duration_minutes)))
+  )
+  insert into chat.lesson (organization_id, learner_id, teacher_id, kind, starts_at, ends_at, created_by_kind, created_by, group_id, group_slot_id)
+  select e.organization_id, null, e.teacher_id, 'regular', e.at, e.at + make_interval(mins => e.duration_minutes), 'system', null, e.group_id, e.slot_id
+    from eligible e
+   -- A course has exactly its number of lessons: the ones already booked (not moved or voided) count first.
+   where e.group_kind = 'monthly'
+      or (select count(*) from chat.lesson x where x.group_id = e.group_id
+             and (x.outcome is null or x.outcome not in ('rescheduled', 'suspended', 'voided', 'teacher_apology', 'admin_cancelled')))
+         + e.rn <= e.lessons_total
+  on conflict do nothing;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
