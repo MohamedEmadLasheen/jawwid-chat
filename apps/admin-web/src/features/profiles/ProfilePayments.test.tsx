@@ -551,12 +551,26 @@ describe('PD-27 on the Parent Profile', () => {
     expect(bodyOf(calls('POST', /\/families\/f-1\/payments$/)[0])).toEqual({
       method: 'bank_transfer',
       amountMinor: 120000,
+      currency: 'AED',
       paidOn: '2026-10-22',
       requestId: 'r-1',
       learnerId: 'k-1',
       reference: 'RB-77',
       paymentId: expect.stringMatching(UUID),
     })
+  })
+
+  it('Record a payment sends the currency the form shows, whether or not the family has one saved', async () => {
+    serve(billing({ currency: null }))
+    on('POST', /\/families\/f-1\/payments$/, () => json(billing({ currency: null })))
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/parents/p-1#money' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Record a payment' }))
+    const dialog = screen.getByRole('dialog', { name: 'Record a payment' })
+    await chooseOption(userEvent, within(dialog).getByLabelText('Currency'), 'EGP')
+    await userEvent.type(within(dialog).getByLabelText('Amount'), '150')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record' }))
+    await waitFor(() => expect(calls('POST', /\/families\/f-1\/payments$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/families\/f-1\/payments$/)[0])).toMatchObject({ currency: 'EGP', amountMinor: 15000 })
   })
 
   it('any recorder (not only a verifier) may record a bank transfer towards an instalment', async () => {
@@ -575,6 +589,7 @@ describe('PD-27 on the Parent Profile', () => {
     expect(bodyOf(calls('POST', /\/families\/f-1\/payments$/)[0])).toEqual({
       method: 'bank_transfer',
       amountMinor: 25000,
+      currency: 'AED',
       paidOn: '2026-10-22',
       instalmentId: 'i-1',
       paymentId: expect.stringMatching(UUID),

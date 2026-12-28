@@ -91,6 +91,7 @@ export const P = {
   stAbsences: { en: 'Absences', ar: 'غياب' },
   stLateness: { en: 'Lateness', ar: 'تأخير' },
   stApologies: { en: 'Apologies', ar: 'اعتذارات' },
+  stUnpriced: { en: '{n} decided deductions have no amount yet, so they are not in this pay. Set the deduction amount in the teacher’s pay terms.', ar: '{n} خصم تقرر ولم يُحدَّد له مبلغ، فلا يدخل في هذا المرتب. حدّد مبلغ الخصم في شروط أجر المعلم.' },
   stDeductions: { en: 'Discipline deductions', ar: 'خصومات الانضباط' },
 }
 
