@@ -12,6 +12,8 @@ import { Field } from '@/shared/components/Field'
 import { Footer } from './TeacherFileDialogs'
 import { SUBJECT_COPY, SUBJECT_LABEL, isSubject } from './subjects'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { T as ST, SCOPE_LABEL, TEACHER_SCOPES } from '@/features/finance-hub/studentTierCopy'
+import { ArabMarkListButton, ArabMarkListDialog } from '@/features/arab-mark/ArabMark'
 
 /**
  * PD-18 on the Teacher File: employment for every reader; salary terms, the
@@ -100,6 +102,9 @@ function Employment({
   const money = useMoney()
   const cal = useCalendarDate()
   const terms = finance?.currentTerms ?? null
+  const [marks, setMarks] = useState(false)
+  const scope = file.employment?.studentScope
+  const byStudents = finance?.rateByStudents?.applies === true
   const account = finance?.payoutAccount ?? null
   const missing = <span className="tf-muted">{tx({ en: 'Not recorded', ar: 'غير مسجّل' })}</span>
   return (
@@ -111,6 +116,7 @@ function Employment({
           {file.access.canEditPersonal && file.teacher.isActive && (
             <button type="button" className="btn btn--sm" onClick={onEdit}>{tx({ en: 'Edit', ar: 'تعديل' })}</button>
           )}
+          {file.teacher.isActive && <ArabMarkListButton teacherId={file.teacher.id} onOpen={() => setMarks(true)} />}
           {finance && file.teacher.isActive && (
             <button type="button" className="btn btn--sm" onClick={() => onOpen({ kind: 'terms' })}>{tx(P.setTerms)}</button>
           )}
@@ -122,6 +128,8 @@ function Employment({
         <dd dir="auto">{file.employment?.teachingMarket ?? missing}</dd>
         <dt>{tx(SUBJECT_COPY.field)}</dt>
         <dd data-testid="tf-subject">{isSubject(file.employment?.subject) ? tx(SUBJECT_LABEL[file.employment.subject]) : <span className="tf-muted">{tx(SUBJECT_COPY.none)}</span>}</dd>
+        <dt>{tx(ST.scopeField)}</dt>
+        <dd data-testid="tf-scope">{scope && (TEACHER_SCOPES as readonly string[]).includes(scope) ? tx(SCOPE_LABEL[scope as keyof typeof SCOPE_LABEL]) : <span className="tf-muted">{tx(ST.scopeNone)}</span>}</dd>
         {finance && (
           <>
             <dt>{tx(P.salaryType)}</dt>
@@ -130,7 +138,12 @@ function Employment({
             <dd>{terms ? <bdi dir="ltr">{terms.currency}</bdi> : missing}</dd>
             <dt>{tx(terms?.salaryType === 'hourly' ? P.hourlyRate : P.monthlySalary)}</dt>
             <dd>
-              {terms ? (
+              {terms && byStudents ? (
+                <>
+                  <span data-testid="tf-rate-by-students">{tx(ST.byStudents)}</span>
+                  <span className="tf-kv__sub">{tx(P.effectiveFrom, { month: cal.month(terms.effectiveMonth) })}</span>
+                </>
+              ) : terms ? (
                 <>
                   <bdi>{money(terms.monthlyAmount ?? terms.hourlyRate, terms.currency)}</bdi>
                   {terms.salaryType === 'hourly' && <span className="tf-kv__sub">{tx(P.hourlyMonthly)}</span>}
@@ -163,6 +176,7 @@ function Employment({
       </dl>
       {finance && !finance.keyConfigured && <p className="tf-note" role="status">{tx(P.noKey)}</p>}
       {finance && <p className="tf-byline">{tx(P.financeOnly)}</p>}
+      {marks && <ArabMarkListDialog teacherId={file.teacher.id} onClose={() => setMarks(false)} />}
     </Section>
   )
 }

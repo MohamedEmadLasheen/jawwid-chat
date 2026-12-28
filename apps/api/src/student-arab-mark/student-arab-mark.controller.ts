@@ -14,6 +14,12 @@ export class StudentArabMarkController {
   constructor(private readonly marks: StudentArabMarkService) {}
 
   @Requires('chat.use')
+  @Get('access')
+  access(@ActorId() actorId: string) {
+    return this.marks.access(actorId);
+  }
+
+  @Requires('chat.use')
   @Get('teachers/:teacherId')
   forTeacher(@ActorId() actorId: string, @Param('teacherId') teacherId: string) {
     return this.marks.forTeacher(actorId, teacherId);

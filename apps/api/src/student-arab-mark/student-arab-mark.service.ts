@@ -38,6 +38,16 @@ export class StudentArabMarkService {
     return { orgId, staffId: actor.actorId };
   }
 
+  /** Whether the signed-in staff member may set the mark (the screens show the controls only then). Never an error. */
+  async access(actorId: string) {
+    try {
+      await this.marker(actorId);
+      return { canSet: true };
+    } catch {
+      return { canSet: false };
+    }
+  }
+
   /** One teacher's current students with their mark: the quick tick list. No pay. */
   async forTeacher(actorId: string, teacherId: string) {
     const m = await this.marker(actorId);
