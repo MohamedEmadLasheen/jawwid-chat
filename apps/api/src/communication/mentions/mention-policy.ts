@@ -166,7 +166,7 @@ export function mentionSpanSurvivesEdit(
 }
 
 /** The conversation types whose mention push says "a family group". */
-const FAMILY_GROUPS: ReadonlySet<string> = new Set([ConversationType.STUDENT_GROUP, ConversationType.FAMILY_GROUP]);
+const FAMILY_GROUPS: ReadonlySet<string> = new Set([ConversationType.STUDENT_GROUP, ConversationType.FAMILY_GROUP, ConversationType.CLASS_GROUP]);
 
 /** Which push rule (and so which wording) a mention in this conversation type gets. */
 export function mentionRuleFor(conversationType: string): 'mention' | 'mention_group' {

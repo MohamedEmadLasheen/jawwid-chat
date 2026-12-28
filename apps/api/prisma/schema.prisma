@@ -245,6 +245,8 @@ model Conversation {
   trialTeacherId String? @map("trial_teacher_id") @db.Uuid
   /// PD-35 B6: the department a department_room belongs to (20261027100000 owns the DDL).
   departmentId   String? @map("department_id") @db.Uuid
+  /// PD-93: the lesson group a class_group chat belongs to (20261228200002 owns the DDL).
+  lessonGroupId  String? @map("lesson_group_id") @db.Uuid
 
   state String @default("open")
 
