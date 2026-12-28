@@ -86,6 +86,12 @@ export class DraftSession {
   private disposed = false
   /** Set by a refusal retrying cannot fix: the device keeps the text, the server is not asked again until it changes. */
   private blocked = false
+  /**
+   * Attachments the device copy held when the chat was opened, until the server's copy arrives. The box has not learned
+   * them yet (it only knows its own pickers and what the server sent), so without this a reload would save the draft
+   * WITHOUT its photo or recording, or delete a draft that holds nothing else.
+   */
+  private carry: DraftSnapshot['attachments'] | null = null
 
   constructor(private readonly o: DraftSessionOptions) {}
 
@@ -106,6 +112,7 @@ export class DraftSession {
     this.baseRev = local.baseRev
     this.draftId = local.draftId
     this.dirty = local.dirty
+    this.carry = local.snapshot.attachments.length > 0 ? local.snapshot.attachments : null
     if (this.dirty) this.schedule(0)
     if (isEmptySnapshot(local.snapshot)) return null
     return {
@@ -119,7 +126,12 @@ export class DraftSession {
 
   /** The box changed. */
   update(next: DraftSnapshot): void {
-    if (this.disposed || sameSnap(next, this.snap)) return
+    if (this.disposed) return
+    if (this.carry) {
+      const have = new Set(next.attachments.map((a) => ('id' in a ? a.id : undefined)).filter(Boolean))
+      next = { ...next, attachments: [...this.carry.filter((a) => !('id' in a) || !have.has(a.id)), ...next.attachments] }
+    }
+    if (sameSnap(next, this.snap)) return
     if (this.snap === null && isEmptySnapshot(next)) {
       // The box was opened empty: that is where we start from, not a change to save (it would hide the server copy).
       this.snap = next
@@ -145,6 +157,7 @@ export class DraftSession {
   /** The server's answer to "drafts in this chat" (a read, a realtime signal, focus, reconnect). */
   receive(list: readonly MessageDraft[]): void {
     if (this.disposed) return
+    this.carry = null
     const mine = list.find((d) => d.mine)
     if (!mine) {
       // Gone elsewhere (sent or deleted on another device) -- only if nothing here is waiting to be saved.

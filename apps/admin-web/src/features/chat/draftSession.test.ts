@@ -156,6 +156,46 @@ describe('never losing newer text', () => {
   })
 })
 
+describe('reopening a chat whose draft holds a photo or recording', () => {
+  it('does not delete or strip the draft before the server copy has been read (reload with a photo-only draft)', async () => {
+    // The device copy of a photo-only draft, saved earlier: no text, one kept attachment.
+    const first = make()
+    first.s.update(snap('', { attachments: [{ id: 'a1' }] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
+    expect(first.api.saveOwn).toHaveBeenCalledTimes(1)
+
+    // The tab is reloaded: the box starts with no pickers (it has not learned the photo yet) and reports itself.
+    const again = make()
+    again.s.load()
+    again.s.update(snap('', { attachments: [] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS * 3)
+    expect(again.api.remove).not.toHaveBeenCalled()
+    expect(again.api.saveOwn).not.toHaveBeenCalled()
+
+    // A text + photo draft is saved WITH its photo, not without it.
+    const withText = make()
+    withText.s.update(snap('caption', { attachments: [{ id: 'a1' }] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
+    const reopened = make()
+    reopened.s.load()
+    reopened.s.update(snap('caption!', { attachments: [] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
+    expect(reopened.api.saveOwn).toHaveBeenLastCalledWith(CHAT, expect.objectContaining({ text: 'caption!', attachments: [{ id: 'a1' }] }))
+  })
+
+  it('once the server copy was read, removing the photo really removes it', async () => {
+    const first = make()
+    first.s.update(snap('', { attachments: [{ id: 'a1' }] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
+    const again = make()
+    again.s.load()
+    again.s.receive([draft({ rev: 1, text: '', attachments: [{ id: 'a1' } as never] })])
+    again.s.update(snap('', { attachments: [] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS)
+    expect(again.api.remove).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('the server copy', () => {
   it('opens into the box when nothing was typed, and ignores a copy it already has', () => {
     const { s, adopted } = make()
