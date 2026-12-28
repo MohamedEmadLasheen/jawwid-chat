@@ -546,10 +546,11 @@ export class LeaveService {
   /** Open lessons of the teacher whose start falls on a day of the leave, in the academy's time zone. */
   private async collidingLessons(teacherId: string, firstDay: string, lastDay: string, tz: string) {
     return this.prisma.$queryRaw<Array<{ id: string; kind: string; starts_at: Date; learner_id: string | null; learner_name: string }>>`
-      SELECT l.id::text AS id, l.kind, l.starts_at, l.learner_id::text AS learner_id, coalesce(ln.name, p.display_name) AS learner_name
+      SELECT l.id::text AS id, l.kind, l.starts_at, l.learner_id::text AS learner_id, coalesce(ln.name, p.display_name, g.name) AS learner_name
         FROM chat.lesson l
         LEFT JOIN chat.learner ln ON ln.id = l.learner_id
         LEFT JOIN chat.trial_prospect p ON p.id = l.prospect_id -- PD-11 T4: a trial is the teacher's time too
+        LEFT JOIN chat.lesson_group g ON g.id = l.group_id -- PD-93: a group lesson is the teacher's time too; leave POSTPONES it (LessonService.cancel)
        WHERE l.teacher_id = ${teacherId}::uuid
          AND l.outcome IS NULL
          AND (l.starts_at AT TIME ZONE ${tz})::date BETWEEN ${firstDay}::date AND ${lastDay}::date

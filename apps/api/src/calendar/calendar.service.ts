@@ -19,6 +19,7 @@ import {
   type CalendarFilters,
 } from './calendar-filters';
 import { PALETTE_KEYS } from './palette';
+import { groupTitle } from '../lessons/group-title';
 import { teacherIsErased } from './erased-teacher';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
@@ -951,11 +952,7 @@ export class CalendarService {
   }
 }
 
-/** "فقه، 6 طلاب": the group's name and how many students it has (Arabic number words for 1 and 2). */
-export function groupTitle(name: string, count: number): string {
-  const students = count === 1 ? 'طالب واحد' : count === 2 ? 'طالبان' : count >= 11 ? `${count} طالبًا` : `${count} طلاب`;
-  return `${name}، ${students}`;
-}
+export { groupTitle };
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
