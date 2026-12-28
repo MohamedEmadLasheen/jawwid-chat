@@ -19,6 +19,7 @@ import {
   type CalendarFilters,
 } from './calendar-filters';
 import { PALETTE_KEYS } from './palette';
+import { groupTitle } from '../lessons/group-title';
 import { teacherIsErased } from './erased-teacher';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 
@@ -198,7 +199,8 @@ export class CalendarService {
          WHERE m.st NOT IN ('moved', 'paused')
            AND (NOT ${supervisor}::boolean
                 OR m.teacher_id = ANY (${named}::uuid[])
-                OR m.learner_id = ANY (${own}::uuid[]))`;
+                OR m.learner_id = ANY (${own}::uuid[])
+                OR m.group_supervisor_id = ${scope.staffId}::uuid)`;
       tiles.push(
         dashboardTile('lessons.today_upcoming', r?.upcoming ?? 0),
         dashboardTile('lessons.today_unreported', r?.unreported ?? 0, r?.unreported_oldest ?? null),
@@ -334,6 +336,7 @@ export class CalendarService {
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
       pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
+      group_id: string | null; group_name: string | null; group_supervisor_id: string | null; student_count: number | null; student_clash: boolean | null;
     };
     // Owner, 2026-12-15: the pause note, 'returning' and the supervisor colors show to every viewer of the calendar.
     const mayEdit = await this.lessons.timesEditor(actor);
@@ -355,7 +358,11 @@ export class CalendarService {
                   (tstzrange(m.starts_at, m.ends_at) <@ t.hours) AS within_hours,
                   sp.id::text AS pause_id, (sp.status = 'active') AS pause_active,
                   to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
-                  (rt.yes IS TRUE) AS returning
+                  (rt.yes IS TRUE) AS returning,
+                  -- PD-93: a group lesson's students are counted once, and a student with another live lesson at the same time is flagged.
+                  m.group_id::text AS group_id, m.group_name, m.group_supervisor_id::text AS group_supervisor_id,
+                  CASE WHEN m.group_id IS NOT NULL THEN (SELECT count(*) FROM chat.lesson_group_members_at(m.group_id, m.starts_at))::int END AS student_count,
+                  CASE WHEN m.group_id IS NOT NULL THEN (m.outcome IS NULL AND EXISTS (SELECT 1 FROM chat.lesson_group_clashes(m.group_id, m.starts_at, m.ends_at))) END AS student_clash
              FROM m
              JOIN shown t ON t.teacher_id = m.teacher_id
              LEFT JOIN chat.learner ln ON ln.id = m.learner_id
@@ -395,8 +402,11 @@ export class CalendarService {
       })),
       lessons: lessons.map((l) => {
         const named =
-          scope.kind !== 'supervisor' || scope.namedTeachers.has(l.teacher_id) || (l.learner_id !== null && scope.ownLearners.has(l.learner_id));
+          scope.kind !== 'supervisor' || scope.namedTeachers.has(l.teacher_id) || (l.learner_id !== null && scope.ownLearners.has(l.learner_id))
+          // PD-93: the group's one supervisor sees the group as theirs.
+          || (l.group_id !== null && l.group_supervisor_id === scope.staffId);
         const shift = categoryOf.get(l.teacher_id) === 'full_shift' || categoryOf.get(l.teacher_id) === 'part_shift';
+        if (l.group_id !== null) return this.groupBlock(l, named, mayEdit, shift);
         return {
           id: l.id,
           teacherId: l.teacher_id,
@@ -672,6 +682,7 @@ export class CalendarService {
     type LessonRow = {
       id: string; learner_id: string | null; learner_name: string | null; prospect_name: string | null; kind: string; st: string;
       outcome: string | null; starts_at: string; ends_at: string; moved_from: string | null; within_hours: boolean;
+      group_id: string | null; group_name: string | null; student_count: number | null; student_clash: boolean | null;
     };
     type Taught = { lessons: number; booked_m: number; held_m: number; students: number; trial_students: number };
     const [{ teachers, days, lessons, taught }] = await this.prisma.$queryRaw<Array<{
@@ -688,7 +699,10 @@ export class CalendarService {
         (SELECT coalesce(jsonb_agg(to_jsonb(y) ORDER BY y.starts_at), '[]'::jsonb) FROM (
            SELECT m.id::text AS id, m.learner_id::text AS learner_id, ln.name AS learner_name, tp.display_name AS prospect_name,
                   m.kind, m.st, m.outcome, m.starts_at, m.ends_at, m.moved_from::text AS moved_from,
-                  coalesce(tstzrange(m.starts_at, m.ends_at) <@ t.hours, false) AS within_hours
+                  coalesce(tstzrange(m.starts_at, m.ends_at) <@ t.hours, false) AS within_hours,
+                  m.group_id::text AS group_id, m.group_name,
+                  CASE WHEN m.group_id IS NOT NULL THEN (SELECT count(*) FROM chat.lesson_group_members_at(m.group_id, m.starts_at))::int END AS student_count,
+                  CASE WHEN m.group_id IS NOT NULL THEN (m.outcome IS NULL AND EXISTS (SELECT 1 FROM chat.lesson_group_clashes(m.group_id, m.starts_at, m.ends_at))) END AS student_clash
              FROM m
              LEFT JOIN cap_t t ON t.teacher_id = m.teacher_id
              LEFT JOIN chat.learner ln ON ln.id = m.learner_id
@@ -717,10 +731,17 @@ export class CalendarService {
         id: l.id,
         startsAt: new Date(l.starts_at).toISOString(),
         endsAt: new Date(l.ends_at).toISOString(),
+        // PD-93: kind stays 'regular' here (builds that predate groups read it); `group` tells a group lesson, and `learner`
+        // carries the compatibility title ("فقه، 6 طلاب") so an old build still draws a name.
         kind: l.kind,
         status: l.st,
         outcome: l.outcome,
-        learner: l.learner_id ? { id: l.learner_id, name: l.learner_name } : null,
+        ...(l.group_id !== null
+          ? { group: { id: l.group_id, name: l.group_name, studentCount: Number(l.student_count ?? 0) }, studentClash: l.student_clash === true }
+          : {}),
+        learner: l.group_id !== null
+          ? { id: l.group_id, name: groupTitle(l.group_name ?? '', Number(l.student_count ?? 0)) }
+          : l.learner_id ? { id: l.learner_id, name: l.learner_name } : null,
         prospect: l.prospect_name ? { name: l.prospect_name } : null,
         movedFrom: l.moved_from,
         outsideShift: shift && !l.within_hours,
@@ -802,12 +823,17 @@ export class CalendarService {
       m AS (
         SELECT l.id, l.teacher_id, l.learner_id, l.prospect_id, l.kind, l.outcome, l.outcome_by_kind,
                l.starts_at, l.ends_at, l.moved_from, chat.calendar_status(l.kind, l.outcome) AS st, ls.supervisor_id,
+               -- PD-93: a group lesson is ONE row with no single learner; its supervisor is the group's one (never a colour).
+               l.group_id, lg.name AS group_name, lg.supervisor_id AS group_supervisor_id,
                (chat.calendar_status(l.kind, l.outcome) = ANY (${statuses}::text[])
                 AND (${f.supervisorIds}::uuid[] IS NULL AND NOT ${f.withoutSupervisor}::boolean
                      OR ls.supervisor_id = ANY (coalesce(${f.supervisorIds}::uuid[], '{}'))
+                     OR (l.group_id IS NOT NULL AND lg.supervisor_id = ANY (coalesce(${f.supervisorIds}::uuid[], '{}')))
                      OR (${f.withoutSupervisor}::boolean AND l.learner_id IS NOT NULL AND ls.supervisor_id IS NULL))
-                AND (${f.learnerIds}::uuid[] IS NULL OR l.learner_id = ANY (${f.learnerIds}::uuid[]))
-                AND (${f.kinds}::text[] IS NULL OR l.kind = ANY (${f.kinds}::text[]))
+                AND (${f.learnerIds}::uuid[] IS NULL OR l.learner_id = ANY (${f.learnerIds}::uuid[])
+                     OR (l.group_id IS NOT NULL AND EXISTS (
+                           SELECT 1 FROM chat.lesson_group_members_at(l.group_id, l.starts_at) gm WHERE gm.learner_id = ANY (${f.learnerIds}::uuid[]))))
+                AND (${f.kinds}::text[] IS NULL OR (l.group_id IS NULL AND l.kind = ANY (${f.kinds}::text[])) OR (l.group_id IS NOT NULL AND 'group' = ANY (${f.kinds}::text[])))
                 AND (${f.timeFrom}::int IS NULL
                      OR extract(hour FROM l.starts_at AT TIME ZONE ${zone}) * 60 + extract(minute FROM l.starts_at AT TIME ZONE ${zone}) >= ${f.timeFrom}::int)
                 AND (${f.timeTo}::int IS NULL
@@ -815,6 +841,7 @@ export class CalendarService {
                ) AS matches
           FROM win, chat.calendar_lessons(${org}::uuid, ${f.teacherIds}::uuid[], win.lo, win.hi) l
           LEFT JOIN chat.learner_supervision ls ON ls.learner_id = l.learner_id
+          LEFT JOIN chat.lesson_group lg ON lg.id = l.group_id
          WHERE (${f.weekdays}::int[] IS NULL OR extract(isodow FROM l.starts_at AT TIME ZONE ${zone})::int = ANY (${f.weekdays}::int[]))
            AND (chat.calendar_status(l.kind, l.outcome) <> 'moved' OR 'moved' = ANY (${statuses}::text[]))
            -- One rule for every list and figure: a lesson belongs to the window it
@@ -848,6 +875,53 @@ export class CalendarService {
       )`;
   }
 
+  /**
+   * PD-93: a group lesson as ONE block. No supervisor colour (`colorKey` null, `group: true`) so it can never be mistaken for a
+   * supervisor's child, free (red) or a clash (orange). `studentClash` is the server's flag: a student of the group has another
+   * live lesson at the same time. Another supervisor's view keeps the shape and the count, never the group's name or students.
+   */
+  private groupBlock(
+    l: {
+      id: string; teacher_id: string; kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
+      moved_from: string | null; matches: boolean; within_hours: boolean; returning: boolean;
+      group_id: string | null; group_name: string | null; student_count: number | null; student_clash: boolean | null;
+    },
+    named: boolean,
+    mayEdit: (l: { kind?: string; teacherId: string | null; learnerId: string | null }) => boolean,
+    shift: boolean,
+  ) {
+    const count = Number(l.student_count ?? 0);
+    return {
+      id: l.id,
+      teacherId: l.teacher_id,
+      startsAt: new Date(l.starts_at).toISOString(),
+      endsAt: new Date(l.ends_at).toISOString(),
+      kind: 'group',
+      status: l.st,
+      colorKey: null,
+      group: true,
+      groupId: named ? l.group_id : null,
+      groupName: named ? l.group_name : null,
+      studentCount: count,
+      title: named ? groupTitle(l.group_name ?? '', count) : null,
+      studentClash: l.student_clash === true,
+      matches: l.matches,
+      outsideShift: shift && !l.within_hours,
+      canEdit: mayEdit({ kind: l.kind, teacherId: l.teacher_id, learnerId: null }),
+      ...(named
+        ? {
+            learner: null,
+            prospect: null,
+            outcome: l.outcome,
+            suspendedFor: l.payment_hold ? 'payment' : null,
+            movedFrom: l.moved_from,
+            returning: false,
+            pause: null,
+          }
+        : { anonymous: true }),
+    };
+  }
+
   private teacherSelect(): Prisma.Sql {
     return Prisma.sql`
       SELECT t.teacher_id::text AS teacher_id, te.name, te.is_active, t.category,
@@ -877,6 +951,8 @@ export class CalendarService {
     };
   }
 }
+
+export { groupTitle };
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
