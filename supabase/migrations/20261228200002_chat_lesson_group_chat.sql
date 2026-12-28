@@ -22,11 +22,13 @@ alter table chat.conversation add column lesson_group_id uuid references chat.le
 comment on column chat.conversation.lesson_group_id is
   'PD-93: the lesson group a class_group chat belongs to. Set for that type only, never changed.';
 
+-- A chat that belongs to a lesson group is a class_group with no family, learner, department or teacher of its own.
+-- A class_group without a lesson group stays allowed (the type predates groups; nothing else changes for it).
 alter table chat.conversation add constraint conversation_class_group_shape
-  check ((type = 'class_group') = (lesson_group_id is not null)
-         and (type <> 'class_group'
-              or (family_id is null and learner_id is null and direct_key is null and department_id is null
-                  and supervised_teacher_id is null and trial_teacher_id is null)));
+  check (lesson_group_id is null
+         or (type = 'class_group'
+             and family_id is null and learner_id is null and direct_key is null and department_id is null
+             and supervised_teacher_id is null and trial_teacher_id is null));
 
 create unique index conversation_one_class_group_per_lesson_group
   on chat.conversation (lesson_group_id)
