@@ -96,6 +96,11 @@ describe('the group page', () => {
     expect(calls('DELETE', /\/members\//)).toHaveLength(0)
   })
 
+  it('a student with no lessons left (or below zero) is marked "محتاج تجديد"; one with lessons is not', async () => {
+    show({ ...GROUP, members: [member(1, { lessonsLeft: -1 }), member(2, { lessonsLeft: 4 })] })
+    expect(await screen.findAllByText('محتاج تجديد')).toHaveLength(1)
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))

@@ -89,6 +89,7 @@ export const G = {
   full: { en: 'The group is full. Raise the maximum first.', ar: 'الجروب ممتلئ. ارفع الحد الأقصى أولًا.' },
   removeStudent: { en: 'Remove', ar: 'إزالة' },
   removeTitle: { en: 'Remove {name} from the group?', ar: 'إزالة {name} من الجروب؟' },
+  needsRenewal: { en: 'Needs renewal', ar: 'محتاج تجديد' },
   removeLeft: { en: '{n} paid lessons are still left for this student. Removing him or her does not refund or move them: use "Move" first if they should be kept.', ar: 'لسه للطالب {n} حصة مدفوعة. الإخراج مش بيرجّعها ولا بينقلها: لو عايز تحتفظ بيها استخدم «نقل» الأول.' },
   removeHint: { en: 'He or she leaves the group chat and the schedule. Lessons already taught stay counted.', ar: 'يخرج الطالب من محادثة الجروب والجدول. الحصص التي مرّت تبقى محسوبة.' },
   paymentRequest: { en: 'Request payment', ar: 'طلب دفع' },

@@ -132,7 +132,10 @@ export function GroupBody({ group }: { group: GroupDetail }) {
                       {mark && <span className="lg-mark"><Badge tone={mark === 'grant' ? 'ok' : 'info'}>{tx(PRICE_KIND_TEXT[mark])}</Badge></span>}
                     </td>
                     {group.kind === 'monthly' && <td>{m.renewalOn ? dayLabel(m.renewalOn, locale, { day: 'numeric', month: 'short' }) : '—'}</td>}
-                    <td className="num">{number(m.lessonsLeft)}</td>
+                    <td className="num">
+                      {number(m.lessonsLeft)}
+                      {m.lessonsLeft <= 0 && <span className="lg-mark"><Badge tone="warn">{tx(G.needsRenewal)}</Badge></span>}
+                    </td>
                     <td>
                       <div className="sc-group__actions">
                         <button type="button" className="btn btn--sm" disabled={pay.isPending} onClick={() => pay.mutate({ learnerId: m.learnerId }, { onSuccess: () => setNotice(tx(G.paymentSent)) })}>{tx(G.paymentRequest)}</button>
