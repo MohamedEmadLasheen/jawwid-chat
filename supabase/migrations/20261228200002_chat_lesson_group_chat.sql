@@ -70,7 +70,8 @@ begin
     return new;
   end if;
   select id, type, organization_id, lesson_group_id into v_conv from chat.conversation where id = new.conversation_id;
-  if v_conv.type is distinct from 'class_group' then
+  -- Only a chat that belongs to a lesson group is guarded here; a class_group without one keeps its older rules (BR-1).
+  if v_conv.type is distinct from 'class_group' or v_conv.lesson_group_id is null then
     return new;
   end if;
   select id, teacher_id into v_group from chat.lesson_group where id = v_conv.lesson_group_id;
