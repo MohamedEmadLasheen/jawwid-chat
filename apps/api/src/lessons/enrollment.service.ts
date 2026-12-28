@@ -282,7 +282,7 @@ export class EnrollmentService implements OnModuleInit {
     });
     return {
       canManage: await this.mayManageCourses(actor),
-      courses: rows.map((c) => ({ id: c.id, name: c.name, isActive: c.isActive })),
+      courses: rows.map((c) => ({ id: c.id, name: c.name, isActive: c.isActive, category: c.category })),
     };
   }
 
@@ -290,17 +290,18 @@ export class EnrollmentService implements OnModuleInit {
     const actor = await this.conversations.requireActor(actorId);
     await this.requireCourseManager(actor);
     const name = textField(body, 'name', 80, true) as string;
+    const category = 'category' in body ? parseCourseCategory(body.category) : null;
     const course = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        const created = await tx.course.create({ data: { organizationId: actor.organizationId as string, name, createdBy: actor.actorId } });
+        const created = await tx.course.create({ data: { organizationId: actor.organizationId as string, name, category, createdBy: actor.actorId } });
         await this.audit.audit(tx, {
           actorId: actor.actorId, action: 'course.created', entity: 'course', entityId: created.id,
-          after: { name }, reason: 'course added',
+          after: { name, category }, reason: 'course added',
         });
         return created;
       }),
     );
-    return { id: course.id, name: course.name, isActive: course.isActive };
+    return { id: course.id, name: course.name, isActive: course.isActive, category: course.category };
   }
 
   /** Rename or retire / restore a course. A retired course stays on the children who have it. */
@@ -313,18 +314,20 @@ export class EnrollmentService implements OnModuleInit {
     const name = 'name' in body ? (textField(body, 'name', 80, true) as string) : course.name;
     if ('isActive' in body && typeof body.isActive !== 'boolean') throw invalid('isActive: true or false');
     const isActive = typeof body.isActive === 'boolean' ? body.isActive : course.isActive;
+    // PD-92: the course type (Quran / Arabic foundation / other Arabic / other); it decides which lessons the student-count tier can pay.
+    const category = 'category' in body ? parseCourseCategory(body.category) : course.category;
     const updated = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        const row = await tx.course.update({ where: { id: course.id }, data: { name, isActive } });
+        const row = await tx.course.update({ where: { id: course.id }, data: { name, isActive, category } });
         await this.audit.audit(tx, {
           actorId: actor.actorId, action: 'course.updated', entity: 'course', entityId: course.id,
-          before: { name: course.name, isActive: course.isActive }, after: { name, isActive },
-          reason: isActive === course.isActive ? 'course renamed' : isActive ? 'course restored' : 'course retired',
+          before: { name: course.name, isActive: course.isActive, category: course.category }, after: { name, isActive, category },
+          reason: isActive !== course.isActive ? (isActive ? 'course restored' : 'course retired') : category !== course.category ? 'course type changed' : 'course renamed',
         });
         return row;
       }),
     );
-    return { id: updated.id, name: updated.name, isActive: updated.isActive };
+    return { id: updated.id, name: updated.name, isActive: updated.isActive, category: updated.category };
   }
 
   // ------------------------------------------------------------------
@@ -352,6 +355,14 @@ export class EnrollmentService implements OnModuleInit {
       throw new CommError(CommErrorCode.LESSON_DENIED, 'courses are managed by the Operations manager or the super admin');
     }
   }
+}
+
+/** PD-92: the type of a course; null clears it (read as "other"). */
+export const COURSE_CATEGORIES = ['quran', 'arabic_foundation', 'arabic_other', 'other'] as const;
+export function parseCourseCategory(v: unknown): string | null {
+  if (v === null || v === '') return null;
+  if (typeof v === 'string' && (COURSE_CATEGORIES as readonly string[]).includes(v)) return v;
+  throw invalid('category: quran, arabic_foundation, arabic_other or other');
 }
 
 /** Whole years between a date of birth and `at` (UTC calendar dates). */

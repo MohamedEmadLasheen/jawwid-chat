@@ -1,0 +1,75 @@
+/** PD-92: the hourly rate by the number of students, inside the teachers' payroll. Arabic first; every string in both languages. */
+export const T = {
+  title: { en: 'By number of students', ar: 'حسب عدد الطلاب' },
+  hint: {
+    en: 'Hourly teachers only. Quran and Arabic-foundation lessons of Arab students are paid at the price of the tier the teacher’s student count reaches; other hours keep their own rate. Starts with {month} pay.',
+    ar: 'للمعلمين بالساعة فقط. حصص القرآن والتأسيس العربي للطلاب العرب تُحسب بسعر الشريحة التي يصل إليها عدد طلاب المعلم، وباقي الساعات بسعرها. يبدأ من مرتب {month}.',
+  },
+  days: { en: 'A student counts after {n} days in the month', ar: 'الطالب يُحسب بعد {n} يوم في الشهر' },
+  tierLine: { en: '{from} to {to} students: {price} an hour', ar: 'من {from} إلى {to} طالب: {price} للساعة' },
+  tierLast: { en: '{from} students or more: {price} an hour', ar: '{from} طالب أو أكثر: {price} للساعة' },
+  edit: { en: 'Edit', ar: 'تعديل' },
+  editTitle: { en: 'Edit the student tiers', ar: 'تعديل شرائح عدد الطلاب' },
+  fDays: { en: 'Days a student must be active in the month', ar: 'عدد الأيام ليُحسب الطالب' },
+  fFrom: { en: 'From (students)', ar: 'من (عدد الطلاب)' },
+  fPrice: { en: 'Price an hour (EGP)', ar: 'سعر الساعة (جنيه)' },
+  addTier: { en: 'Add a tier', ar: 'إضافة شريحة' },
+  removeTier: { en: 'Remove the tier', ar: 'حذف الشريحة' },
+  firstTier: { en: 'The first tier always starts at 0.', ar: 'الشريحة الأولى تبدأ دائمًا من 0.' },
+  bad: { en: 'Check the numbers: days 1 to 31, limits increasing from 0, prices above zero.', ar: 'راجع الأرقام: الأيام من 1 إلى 31، والحدود تتزايد من 0، والأسعار أكبر من صفر.' },
+  save: { en: 'Save', ar: 'حفظ' },
+  // the payslip
+  hoursLabel: { en: 'Hours by number of students', ar: 'ساعات حسب عدد الطلاب' },
+  reason: { en: '{students} students, {price} an hour', ar: '{students} طالب، الساعة بـ {price}' },
+  reasonHours: { en: '{reason} · {hours} h · {lessons} lessons', ar: '{reason} · {hours} ساعة · {lessons} حصة' },
+  count: { en: 'Student count', ar: 'عدد الطلاب' },
+  countOpen: { en: 'Student count', ar: 'عدد الطلاب' },
+  countTitle: { en: 'Student count of the month', ar: 'عدد طلاب الشهر' },
+  countNone: { en: 'The student tiers do not apply to this teacher this month.', ar: 'شرائح عدد الطلاب لا تنطبق على هذا المعلم في هذا الشهر.' },
+  countFrozen: { en: 'This payslip is approved: its count is fixed and does not change.', ar: 'القسيمة معتمدة: العدد ثابت ولا يتغير.' },
+  countHead: { en: '{n} students counted: {price} an hour', ar: '{n} طالب محسوب: الساعة بـ {price}' },
+  counted: { en: 'Counted', ar: 'محسوب' },
+  notCounted: { en: 'Not counted', ar: 'غير محسوب' },
+  daysOf: { en: '{n} days', ar: '{n} يوم' },
+  none: { en: 'Nobody.', ar: 'لا أحد.' },
+  added: { en: 'Added by a manager: {reason}', ar: 'أضافه المدير: {reason}' },
+  removed: { en: 'Removed by a manager: {reason}', ar: 'أزاله المدير: {reason}' },
+  few_days: { en: 'Fewer than {n} days', ar: 'أقل من {n} يوم' },
+  not_arab: { en: 'Not an Arab student', ar: 'ليس طالبًا عربيًا' },
+  not_marked: { en: 'Not marked Arab yet', ar: 'لم يُحدد أنه عربي بعد' },
+  other_course: { en: 'Not a Quran or Arabic-foundation course', ar: 'ليس كورس قرآن أو تأسيس عربي' },
+  addToCount: { en: 'Add to the count', ar: 'إضافة للعدد' },
+  removeFromCount: { en: 'Remove from the count', ar: 'إزالة من العدد' },
+  backToAuto: { en: 'Back to automatic', ar: 'رجوع للتلقائي' },
+  reasonLabel: { en: 'Why? (required)', ar: 'السبب (مطلوب)' },
+  addConfirm: { en: 'Add', ar: 'إضافة' },
+  removeConfirm: { en: 'Remove', ar: 'إزالة' },
+  // the teacher file
+  byStudents: { en: 'By number of students', ar: 'حسب عدد الطلاب' },
+  scopeField: { en: 'Students taught', ar: 'الطلاب الذين يدرّس لهم' },
+  scopeNone: { en: 'Not set', ar: 'غير محدد' },
+  scope_arab: { en: 'Arabs', ar: 'عرب' },
+  scope_non_arab: { en: 'Non-Arabs', ar: 'غير عرب' },
+  scope_both: { en: 'Both', ar: 'الاثنان' },
+  scopeHint: { en: 'Decides whether the student-count rate applies: Arabs = all his students count; Both = only students marked Arab; Non-Arabs = no tier.', ar: 'يحدد هل ينطبق سعر عدد الطلاب: عرب = كل طلابه يُحسبون، الاثنان = من حُدد أنه عربي فقط، غير عرب = بلا شرائح.' },
+  // the Arab mark
+  marksTitle: { en: 'Arab students', ar: 'الطلاب العرب' },
+  marksHint: { en: 'Tick the students who are Arabs. Only used for teachers who teach both Arabs and non-Arabs.', ar: 'علّم الطلاب العرب. يُستخدم فقط مع المعلمين الذين يدرّسون العرب وغير العرب.' },
+  marksEmpty: { en: 'This teacher has no students.', ar: 'هذا المعلم ليس له طلاب.' },
+  markArab: { en: 'Arab', ar: 'عربي' },
+  markNotArab: { en: 'Not Arab', ar: 'غير عربي' },
+  markUnset: { en: 'Not marked', ar: 'غير محدد' },
+  courseType: { en: 'Course type', ar: 'نوع الكورس' },
+  cat_quran: { en: 'Quran', ar: 'قرآن' },
+  cat_arabic_foundation: { en: 'Arabic foundation', ar: 'تأسيس عربي' },
+  cat_arabic_other: { en: 'Other Arabic', ar: 'عربي آخر' },
+  cat_other: { en: 'Other', ar: 'أخرى' },
+  catNone: { en: 'Not set', ar: 'غير محدد' },
+} as const
+
+export const COURSE_CATEGORIES = ['quran', 'arabic_foundation', 'arabic_other', 'other'] as const
+export type CourseCategory = (typeof COURSE_CATEGORIES)[number]
+export const CATEGORY_LABEL = { quran: T.cat_quran, arabic_foundation: T.cat_arabic_foundation, arabic_other: T.cat_arabic_other, other: T.cat_other } as const
+export const TEACHER_SCOPES = ['arab', 'non_arab', 'both'] as const
+export type TeacherScope = (typeof TEACHER_SCOPES)[number]
+export const SCOPE_LABEL = { arab: T.scope_arab, non_arab: T.scope_non_arab, both: T.scope_both } as const

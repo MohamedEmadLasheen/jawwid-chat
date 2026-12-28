@@ -112,7 +112,7 @@ export function parseRatesPatch(body: Record<string, unknown>, current: PayRates
 
 // ---------------------------------------------------------------- the slip
 
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKind;
+export type LineKey = 'base' | 'hours' | 'tier_hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKind;
 
 // ---------------------------------------------------------------- PD-87: department items and ad-hoc lines
 
@@ -234,6 +234,8 @@ export interface PaidLesson {
   /** The student asked for this teacher by name. */
   nameRequested: boolean;
   trial: boolean;
+  /** PD-92: the lesson is paid at the student-count tier rate (a Quran or Arabic-foundation lesson of a student the teacher's scope accepts). */
+  tier?: boolean;
 }
 export interface InputLine {
   id: string; amountMinor: number; reason: string; source: 'manual' | 'file' | 'discipline';
@@ -288,6 +290,8 @@ export interface SlipInput {
   perUsd?: PerUsd;
   /** PD-87: a blocker the caller found (a base in a currency with no known rate). */
   extraBlockers?: Blocker[];
+  /** PD-92: the tier of an hourly teacher this month: the hourly price (EGP piastres) for their tier lessons and the number of students counted. */
+  tier?: { rateMinor: number; students: number };
 }
 
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net';
@@ -331,12 +335,27 @@ export function buildSlip(i: SlipInput): Slip {
       detail: i.base.original ? { monthlyMinor: i.base.monthlyMinor, originalMinor: i.base.original.minor, originalCurrency: i.base.original.currency } : { monthlyMinor: i.base.monthlyMinor },
     });
   } else {
-    const minutes = i.lessons.reduce((n, l) => n + l.minutes, 0);
-    const trialLessons = i.lessons.filter((l) => l.trial).length;
-    lines.push({
-      key: 'hours', sign: 1, amountMinor: roundDiv(i.base.hourlyMinor * minutes, 60),
-      detail: { hourlyMinor: i.base.hourlyMinor, minutes, lessons: i.lessons.length, trialLessons },
-    });
+    // PD-92: the tier lessons are paid at the tier price (converted to the slip currency), every other lesson at the teacher's own rate.
+    const tierLessons = i.tier ? i.lessons.filter((l) => l.tier === true) : [];
+    const tierMinutes = tierLessons.reduce((n, l) => n + l.minutes, 0);
+    const tierPerHour = i.tier && tierMinutes > 0 ? egpToSlip(i.tier.rateMinor, i.currency, i.conversion) : null;
+    if (i.tier && tierMinutes > 0 && tierPerHour === null) blockers.add('no_rate');
+    const tierOn = tierPerHour !== null;
+    const own = tierOn ? i.lessons.filter((l) => l.tier !== true) : i.lessons;
+    const minutes = own.reduce((n, l) => n + l.minutes, 0);
+    const trialLessons = own.filter((l) => l.trial).length;
+    if (!tierOn || own.length > 0) {
+      lines.push({
+        key: 'hours', sign: 1, amountMinor: roundDiv(i.base.hourlyMinor * minutes, 60),
+        detail: { hourlyMinor: i.base.hourlyMinor, minutes, lessons: own.length, trialLessons },
+      });
+    }
+    if (tierOn) {
+      lines.push({
+        key: 'tier_hours', sign: 1, amountMinor: roundDiv(tierPerHour * tierMinutes, 60),
+        detail: { hourlyMinor: tierPerHour, minutes: tierMinutes, lessons: tierLessons.length, students: i.tier!.students, fixedMinor: i.base.hourlyMinor },
+      });
+    }
   }
   if (i.lessonsWithoutReport > 0) warnings.push({ code: 'lessons_without_report', count: i.lessonsWithoutReport });
 

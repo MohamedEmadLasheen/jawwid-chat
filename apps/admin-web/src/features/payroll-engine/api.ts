@@ -60,7 +60,7 @@ export interface AdvanceInput {
 export type PayeeKind = 'teacher' | 'staff' | 'former'
 export type TimeKind = 'full' | 'part'
 export type AwardKey = 'sales_commission' | 'renewal_3m' | 'renewal_6m' | 'cross_sell'
-export type LineKey = 'base' | 'hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey
+export type LineKey = 'base' | 'hours' | 'tier_hours' | 'kpi' | 'name_request' | 'bonus' | 'deduction' | 'advance' | 'item' | AwardKey
 export type Blocker = 'no_base' | 'no_rate' | 'time_kind_missing' | 'negative_net'
 
 export interface SlipLine {
@@ -206,6 +206,29 @@ export interface SlipResult {
   locked: boolean
   slip: SlipView
 }
+/** PD-92: the student-count tiers of the hourly teachers. Prices are EGP piastres an hour. */
+export interface StudentTierSettings {
+  minDays: number
+  startMonth: string
+  tiers: Array<{ from: number; rateMinor: number }>
+  canEdit: boolean
+}
+export type NotCountedWhy = 'few_days' | 'not_arab' | 'not_marked' | 'other_course' | 'removed'
+export interface StudentCountList {
+  teacherId: string
+  month: string
+  scope: 'arab' | 'non_arab' | 'both' | null
+  minDays: number
+  /** The tiers pay this teacher this month (hourly, Arabs or both, from the first tier month). */
+  applies: boolean
+  /** The slip is approved or paid: the list is no longer shown, the slip keeps its numbers. */
+  frozen: boolean
+  canEdit: boolean
+  rateMinor: number | null
+  count: number | null
+  counted: Array<{ learnerId: string; name: string; days: number; added: boolean; reason: string | null }>
+  notCounted: Array<{ learnerId: string; name: string; days: number; why: NotCountedWhy; reason: string | null }>
+}
 export interface NameRequestList {
   teacherId: string
   canInput: boolean
@@ -273,6 +296,8 @@ export const payrollEngineKeys = {
   dept: (dept: PayDept, month: string) => ['payroll-engine', 'dept', dept, month] as const,
   slip: (kind: string, id: string, month: string) => ['payroll-engine', 'slip', kind, id, month] as const,
   nameRequests: (teacherId: string, month: string) => ['payroll-engine', 'name-requests', teacherId, month] as const,
+  studentTiers: ['payroll-engine', 'student-tiers'] as const,
+  studentCount: (teacherId: string, month: string) => ['payroll-engine', 'student-count', teacherId, month] as const,
   rates: ['payroll-engine', 'rates'] as const,
   crossSell: (staffId: string, month: string) => ['payroll-engine', 'cross-sell', staffId, month] as const,
   items: (departmentId: string) => ['payroll-engine', 'items', departmentId] as const,
@@ -316,6 +341,10 @@ export const payrollEngineApi = {
   setPayee: (body: { kind: PayeeKind; id: string; dept?: PayDept; timeKind: TimeKind | null; currency?: string; base?: string; month?: string }) => api.put<{ ok: true }>('/payroll-engine/payees', body),
   nameRequests: (teacherId: string, month: string) => api.get<NameRequestList>('/payroll-engine/name-requests', { teacherId, month }),
   setNameRequest: (body: { teacherId: string; learnerId: string; requested: boolean }) => api.put<unknown>('/payroll-engine/name-requests', body),
+  studentTiers: () => api.get<StudentTierSettings>('/payroll-engine/student-tiers'),
+  setStudentTiers: (body: { minDays?: number; tiers?: Array<{ from: number; rateMinor: number }> }) => api.put<StudentTierSettings>('/payroll-engine/student-tiers', body),
+  studentCount: (teacherId: string, month: string) => api.get<StudentCountList>('/payroll-engine/student-count', { teacherId, month }),
+  adjustStudentCount: (body: { teacherId: string; learnerId: string; month: string; action: 'add' | 'remove' | 'clear'; reason?: string }) => api.put<StudentCountList>('/payroll-engine/student-count', body),
   openSend: (kind: PayeeKind, id: string, month: string) => api.post<{ conversationId: string; text: string }>(`${slipPath(kind, id)}/send/open`, { month }),
   send: (kind: PayeeKind, id: string, body: { month: string; attachment: UploadedPng; clientMessageId: string }) =>
     api.post<{ conversationId: string; messageId: string }>(`${slipPath(kind, id)}/send`, body),

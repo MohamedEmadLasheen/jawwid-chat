@@ -1722,6 +1722,8 @@ model Course {
   organizationId String   @map("organization_id") @db.Uuid
   name           String
   isActive       Boolean  @default(true) @map("is_active")
+  /// PD-92: quran | arabic_foundation | arabic_other | other; null = not set (read as other).
+  category       String?
   createdBy      String   @map("created_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -2022,6 +2024,8 @@ model TeacherFile {
   teachingMarket String?   @map("teaching_market")
   /// PD-85: the one subject taught (quran, arabic, math, english, science, other); null = unset.
   subject        String?
+  /// PD-92: which students the teacher teaches (arab, non_arab, both); null = not set (no student tier).
+  studentScope   String?   @map("student_scope")
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   updatedBy      String?   @map("updated_by") @db.Uuid
 

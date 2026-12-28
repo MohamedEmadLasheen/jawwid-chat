@@ -47,6 +47,13 @@ export function useNameRequests(teacherId: string, month: string, enabled = true
   return useQuery({ queryKey: payrollEngineKeys.nameRequests(teacherId, month), queryFn: () => payrollEngineApi.nameRequests(teacherId, month), enabled })
 }
 
+export function useStudentTiers(enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.studentTiers, queryFn: payrollEngineApi.studentTiers, enabled })
+}
+export function useStudentCount(teacherId: string, month: string, enabled = true) {
+  return useQuery({ queryKey: payrollEngineKeys.studentCount(teacherId, month), queryFn: () => payrollEngineApi.studentCount(teacherId, month), enabled })
+}
+
 /** Every step changes the same payslip, the department list and (once approved) the month result. */
 function useStep<V>(fn: (v: V) => Promise<unknown>) {
   const client = useQueryClient()
@@ -67,6 +74,9 @@ export const useMarkPaid = () => useStep((v: Who) => payrollEngineApi.markPaid(v
 export const useUnapproveSlip = () => useStep((v: Who & { reason: string }) => payrollEngineApi.unapprove(v.kind, v.id, v.month, v.reason))
 export const useSetPayee = () => useStep((v: Parameters<typeof payrollEngineApi.setPayee>[0]) => payrollEngineApi.setPayee(v))
 export const useSetNameRequest = () => useStep((v: Parameters<typeof payrollEngineApi.setNameRequest>[0]) => payrollEngineApi.setNameRequest(v))
+
+export const useSetStudentTiers = () => useStep((v: Parameters<typeof payrollEngineApi.setStudentTiers>[0]) => payrollEngineApi.setStudentTiers(v))
+export const useAdjustStudentCount = () => useStep((v: Parameters<typeof payrollEngineApi.adjustStudentCount>[0]) => payrollEngineApi.adjustStudentCount(v))
 
 // ---- phase 7: the owner-set bonus rates and the cross-sale marker
 export function useAwardRates(enabled = true) {
