@@ -19,7 +19,7 @@ import { LessonGroupChatService } from '../../src/lessons/group-chat/lesson-grou
 import { OTHER_FAMILY_LABEL } from '@communication/conversations/conversation.service';
 import { ShieldService } from '../../src/contact-shield/shield.service';
 import { MessageService } from '@communication/messages/message.service';
-import { buildGraph, seed, seedSuperAdmin, truncate, withAssignmentGate, Scenario } from './harness';
+import { buildGraph, seed, seedManagerOf, seedSuperAdmin, truncate, withAssignmentGate, Scenario } from './harness';
 
 jest.setTimeout(120_000);
 
@@ -194,7 +194,7 @@ describe('3. BR-1 and the supervisor from the group', () => {
     expect(await access(s.otherAdminId, conversationId!)).toBe('responsible');
     expect(await access(s.ownerId, conversationId!)).toBeNull();
     const visible = async (id: string) =>
-      (await g.prisma.$queryRaw<Array<{ id: string }>>`select id::text from chat.staff_visible_conversation_ids(${id}::uuid, now())`).map((r) => r.id);
+      (await g.prisma.$queryRaw<Array<{ id: string }>>`select v::text as id from chat.staff_visible_conversation_ids(${id}::uuid, now()) as v`).map((r) => r.id);
     expect(await visible(s.otherAdminId)).toContain(conversationId);
     expect(await visible(s.ownerId)).not.toContain(conversationId);
   });
@@ -232,9 +232,7 @@ describe('4. staff access', () => {
 
   it('Operations and Sales may change the chat members; a plain supervisor outside the group may not; parents and teachers never', async () => {
     const { conversationId } = await chat.sync(groupId);
-    const ops = randomUUID();
-    await sql(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'sales_s', 'admin', true)`, ops);
-    await sql(`insert into chat.department (id, kind, display_name, manager_id) values (gen_random_uuid(), 'sales', 'sales', $1::uuid)`, ops);
+    const ops = await seedManagerOf(g.prisma, 'sales');
     expect(await g.conversations.managesLessonGroups(await g.conversations.requireActor(ops))).toBe(true);
     expect(await g.conversations.managesLessonGroups(await g.conversations.requireActor(s.ownerId))).toBe(true); // operations supervisor
     // A parent can never add a teacher or a parent by hand: the group decides.

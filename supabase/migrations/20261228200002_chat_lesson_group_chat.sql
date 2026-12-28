@@ -160,6 +160,38 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 3b. A parent's message in a lesson group's chat (body of 20260905094000, plus the class_group rule)
+-- ---------------------------------------------------------------------------
+-- A contact author belongs to the conversation's family; in a class_group, which has none, to a family the chat admits:
+-- the author must be a live member of it.
+create or replace function chat.assert_message_author_exists()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.author_type = 'staff'
+     and not exists (select 1 from chat.staff s where s.id = new.author_id) then
+    raise exception 'message author % is not a staff member', new.author_id
+      using errcode = 'foreign_key_violation';
+  elsif new.author_type = 'contact'
+     and not exists (
+       select 1
+         from chat.contact c
+         join chat.conversation cv on cv.id = new.conversation_id
+        where c.id = new.author_id
+          and ((cv.family_id is not null and c.family_id = cv.family_id)
+               or (cv.type = 'class_group'
+                   and exists (select 1 from chat.conversation_member m
+                                where m.conversation_id = cv.id and m.actor_id = c.id and m.actor_kind = 'contact')))) then
+    raise exception
+      'message author % is not a contact on this conversation''s family', new.author_id
+      using errcode = 'foreign_key_violation';
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- 4. The responsible supervisor, and what a handover substitute holds
 -- ---------------------------------------------------------------------------
 -- Body of 20261015120000, plus the lesson group's STORED supervisor for a class_group.

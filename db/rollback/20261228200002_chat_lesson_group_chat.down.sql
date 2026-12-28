@@ -9,6 +9,7 @@ drop index if exists chat.conversation_one_class_group_per_lesson_group;
 alter table chat.conversation drop constraint if exists conversation_class_group_shape;
 alter table chat.conversation drop column if exists lesson_group_id;
 -- Re-apply the previous bodies:
+--   chat.assert_message_author_exists           20260905094000_chat_od01_conversation_reconciliation.sql
 --   chat.assert_conversation_family_scope       20260905094000_chat_od01_conversation_reconciliation.sql
 --   chat.conversation_responsible_supervisor    20261015120000_chat_pd008_org_structure.sql
 --   chat.handover_primary                       20261226140000_chat_cover_sees_everything.sql
