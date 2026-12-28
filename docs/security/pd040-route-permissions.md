@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-827 routes.
+833 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -452,6 +452,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/me/time-zone/device` | self-service | `communication/api/time-zone.controller.ts#TimeZoneController.report` |
 | GET | `/api/v1/media/attachments/:attachmentId` | public | `communication/api/media.controller.ts#MediaController.attachment` |
 | GET | `/api/v1/media/avatars/:id` | public | `communication/api/media.controller.ts#MediaController.avatar` |
+| GET | `/api/v1/media/drafts/:id` | public | `communication/api/media.controller.ts#MediaController.draft` |
 | GET | `/api/v1/media/invoices/:invoiceId` | public | `billing/billing-media.controller.ts#BillingMediaController.invoice` |
 | GET | `/api/v1/media/payment-receipts/:receiptId` | public | `billing/billing-media.controller.ts#BillingMediaController.receipt` |
 | GET | `/api/v1/media/report-evidence/:id` | public | `moderation/moderation-media.controller.ts#ModerationMediaController.evidence` |
@@ -461,6 +462,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/media/teacher-certificates/:certificateId` | public | `communication/api/teacher-media.controller.ts#TeacherMediaController.certificate` |
 | GET | `/api/v1/media/wallpapers/:id` | public | `communication/api/media.controller.ts#MediaController.wallpaper` |
 | POST | `/api/v1/mentions/:id/dismiss` | chat.use | `communication/api/mention.controller.ts#MentionController.dismiss` |
+| GET | `/api/v1/message-drafts` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.list` |
+| PUT | `/api/v1/message-drafts/conversation/:conversationId` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.saveOwn` |
+| DELETE | `/api/v1/message-drafts/item/:id` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.remove` |
+| PUT | `/api/v1/message-drafts/item/:id` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.saveItem` |
+| POST | `/api/v1/message-drafts/item/:id/send` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.send` |
 | GET | `/api/v1/moderation/reports` | moderation.view | `moderation/moderation.controller.ts#ModerationController.list` |
 | GET | `/api/v1/moderation/reports/:id` | moderation.view | `moderation/moderation.controller.ts#ModerationController.detail` |
 | POST | `/api/v1/moderation/reports/:id/attachments/:index/url` | moderation.view | `moderation/moderation.controller.ts#ModerationController.attachmentUrl` |

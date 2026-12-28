@@ -24,6 +24,7 @@ export class MessageDraftController {
 
   /** Save my own draft in a chat. `{ text?, attachments?, replyToMessageId?, visibility?, mentions?, baseRev? }`. */
   @Requires('chat.use')
+  @RequiresLegal()
   @Put('conversation/:conversationId')
   saveOwn(@ActorId() actorId: string, @Param('conversationId') conversationId: string, @Body() body: Record<string, unknown>) {
     return this.drafts.saveOwn(actorId, conversationId, body ?? {});
@@ -31,6 +32,7 @@ export class MessageDraftController {
 
   /** Change a draft I may see (a colleague's shared staff draft). Same body as above. */
   @Requires('chat.use')
+  @RequiresLegal()
   @Put('item/:id')
   saveItem(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.drafts.saveItem(actorId, id, body ?? {});
@@ -38,6 +40,7 @@ export class MessageDraftController {
 
   /** Remove it for everyone. `?rev=` is the revision the person saw. */
   @Requires('chat.use')
+  @RequiresLegal()
   @Delete('item/:id')
   remove(@ActorId() actorId: string, @Param('id') id: string, @Query('rev') rev?: string) {
     return this.drafts.remove(actorId, id, rev);
