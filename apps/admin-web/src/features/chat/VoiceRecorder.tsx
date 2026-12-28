@@ -48,6 +48,7 @@ export function VoiceRecorder({
   onAutoStarted,
   onSent,
   onRecordingChange,
+  onReview,
   device = browserDevice(),
   now = () => performance.now(),
 }: {
@@ -61,6 +62,8 @@ export function VoiceRecorder({
   onSent?: () => void
   /** True while the microphone is recording (drives "recording audio…" for the others). */
   onRecordingChange?: (recording: boolean) => void
+  /** PD-94: a finished recording waits for Send (its bytes), or none does any more: the draft keeps it. */
+  onReview?: (recording: { blob: Blob; durationMs: number } | null) => void
   device?: RecordingDevice | null
   now?: () => number
 }) {
@@ -73,6 +76,11 @@ export function VoiceRecorder({
     recordingChange.current?.(stage === 'recording')
   }, [stage])
   const [draft, setDraft] = useState<{ blob: Blob; url: string; durationMs: number } | null>(null)
+  const reviewChange = useRef(onReview)
+  reviewChange.current = onReview
+  useEffect(() => {
+    reviewChange.current?.(draft ? { blob: draft.blob, durationMs: draft.durationMs } : null)
+  }, [draft])
 
   const stream = useRef<MediaStream | null>(null)
   const recorder = useRef<MediaRecorder | null>(null)

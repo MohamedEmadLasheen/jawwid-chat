@@ -4,6 +4,7 @@ import type { Socket } from 'socket.io-client'
 import { useRealtime } from '@/core/realtime/RealtimeProvider'
 import { chatApi, chatKeys } from './chatApi'
 import { journeyKeys } from '@/features/journey/api'
+import { draftKeys } from './draftsApi'
 
 /** Events that change a message the thread may be showing. */
 const MESSAGE_EVENTS = [
@@ -167,6 +168,11 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
       }
     }
 
+    // PD-94: a draft was saved, sent or deleted (here or on another device). No text travels: the drafts are re-read
+    // through the authorized route -- the chat's own and the list's previews. A reconnect re-reads too (events may
+    // have been missed while it was down).
+    const onDraft = () => void queryClient.invalidateQueries({ queryKey: draftKeys.all })
+    socket.on('draft.changed', onDraft)
     for (const event of MESSAGE_EVENTS) socket.on(event, onMessage)
     for (const event of LIST_EVENTS) socket.on(event, onList)
     socket.on('message.created', onCreated)
@@ -178,6 +184,7 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
       for (const event of LIST_EVENTS) socket.off(event, onList)
       socket.off('message.created', onCreated)
       socket.off('lesson.changed', onLesson)
+      socket.off('draft.changed', onDraft)
     }
   }, [socket, queryClient])
 
@@ -187,6 +194,8 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
     const held = subscribed.current
     const resubscribe = () => {
       for (const id of held) void subscribeConversation(socket, id)
+      // PD-94: a draft signal may have been missed while the connection was down.
+      void queryClient.invalidateQueries({ queryKey: draftKeys.all })
     }
     socket.on('connect', resubscribe)
     return () => {
@@ -194,7 +203,7 @@ export function useChatRealtime(conversationIds: readonly string[]): void {
       for (const id of held) socket.emit('conversation.unsubscribe', { conversationId: id })
       held.clear()
     }
-  }, [socket])
+  }, [socket, queryClient])
 
   // Follow the list: subscribe what is new, unsubscribe what left.
   useEffect(() => {

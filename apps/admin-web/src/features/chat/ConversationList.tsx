@@ -20,6 +20,8 @@ import { chatCopyFor } from './copy'
 import { useTypingByConversation, type Typer } from './useTyping'
 import { liveCopyFor, typingLine } from './liveCopy'
 import { LabelChip, LabelsDialog } from './LabelsDialog'
+import { draftPreview, listDraftOf, type MessageDraft } from './draftsApi'
+import { draftWords } from './DraftStrip'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
 import { useConversationPreferences } from './useChatActions'
 import { waitTone, waitedFor, type QueueSection } from './queue'
@@ -42,7 +44,10 @@ export function ConversationList({
   onOpenPerson,
   actions,
   initialView = 'all',
+  draftsByChat,
 }: {
+  /** PD-94: the drafts the server shows this viewer, by chat: the row says "Draft:" and its first words. */
+  draftsByChat?: ReadonlyMap<string, readonly MessageDraft[]>
   conversations: ChatConversation[]
   selectedId: string | null
   onSelect: (id: string) => void
@@ -318,6 +323,7 @@ export function ConversationList({
                     locale={locale}
                     onLabel={() => setLabelling(c.id)}
                     typers={typingIn.get(c.id)}
+                    drafts={draftsByChat?.get(c.id)}
                   />
                 ))}
               </ul>
@@ -442,8 +448,11 @@ function ConversationRow({
   locale,
   onLabel,
   typers,
+  drafts,
 }: {
   c: ChatConversation
+  /** PD-94: the drafts in this chat that this viewer may see. */
+  drafts?: readonly MessageDraft[]
   selected: boolean
   onSelect: () => void
   selfId: string | undefined
@@ -466,6 +475,7 @@ function ConversationRow({
   const archived = !!c.viewerState?.archived
   const favorite = !!c.viewerState?.favorite
   const said = previewParts(c.lastMessage, selfId, copy, isGroup(c) ? c.members : undefined)
+  const draftHere = drafts ? listDraftOf(drafts) : null
   const heldRow = (c.shieldHeld ?? 0) > 0
   const preview = c.lastMessage?.held ? copy.heldPreview : said.text || (copy.kind[c.type] ?? c.type)
   const mention = c.viewerState?.mention ?? null
@@ -521,6 +531,13 @@ function ConversationRow({
               {/* Why it is here, in words: who said what last. "You" or the writer leads in the pane's direction; what was said follows in its own. */}
               {activityLine ? (
                 <bdi className="cw-line cw-row__activity" aria-live="polite">{activityLine}</bdi>
+              ) : draftHere ? (
+                <>
+                  <span className="cw-row__who cw-row__draft" data-testid="row-draft">
+                    <bdi>{draftHere.mine ? copy.listDraft : copy.listDraftFrom(draftHere.draft.ownerName ?? copy.draftSomeone)}</bdi>
+                  </span>
+                  <bdi className="cw-line">{draftPreview(draftHere.draft, draftWords(copy))}</bdi>
+                </>
               ) : (
                 <>
                   {said.who && !c.lastMessage?.held && (
