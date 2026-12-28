@@ -324,6 +324,22 @@ describe('PD-94 lesson groups core API', () => {
     expect((await http(m.salesManager.subject, 'POST', `/lesson-groups/${groupA}/payment-requests`, { learnerId: kid(5).id })).status).toBe(404);
   });
 
+  it('PAYING a group payment request credits the member\'s group ledger and NEVER opens a private package (a payment used to open "next month" of private sessions too)', async () => {
+    const f = m.families[0]!;
+    const open = await g.prisma.paymentRequest.findFirst({ where: { familyId: f.id, lessonGroupMemberId: { not: null }, paidAt: null, cancelledAt: null } });
+    const req = open ?? (await g.prisma.paymentRequest.findUniqueOrThrow({ where: { id: (await http(m.salesManager.subject, 'POST', `/lesson-groups/${groupA}/payment-requests`, { learnerId: kid(0).id, lessons: 4 })).json.request.id } }));
+    const before = await g.prisma.lessonGroupCredit.count({ where: { memberId: req.lessonGroupMemberId!, voidedAt: null } });
+    const paid = await http(m.salesManager.subject, 'POST', `/families/${f.id}/payments`, {
+      method: 'bank_transfer', amountMinor: Number(req.amountMinor), paidOn: today(), requestId: req.id, learnerId: kid(0).id, reference: 'QA-GL',
+    });
+    expect(paid.status).toBe(201);
+    const credits = await g.prisma.lessonGroupCredit.findMany({ where: { memberId: req.lessonGroupMemberId!, voidedAt: null } });
+    expect(credits.length).toBe(before + 1);
+    expect(credits.some((c) => c.source === 'payment_request' && c.lessonsIncluded === 4)).toBe(true);
+    // The private package is untouched: no subscription of any source for this child.
+    expect(await g.prisma.learnerSubscription.count({ where: { learnerId: kid(0).id } })).toBe(0);
+  });
+
   it('moving by value: preview shows the whole calculation, confirm is explicit, nothing automatic', async () => {
     const member = await g.prisma.lessonGroupMember.findFirst({ where: { groupId: groupB, learnerId: kid(3).id, leftOn: null } });
     await g.prisma.$executeRawUnsafe(`insert into chat.lesson_group_credit (organization_id, member_id, lessons_included, price_minor, starts_on, source)
