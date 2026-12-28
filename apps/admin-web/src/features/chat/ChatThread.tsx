@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/core/i18n/I18nProvider'
@@ -17,6 +17,8 @@ import { EDIT_WINDOW_MS, bySeq, chatApi, chatKeys, type ChatAttachment, type Cha
 import { MentionBanner } from './MentionBanner'
 import { MentionText } from './MentionText'
 import { chatCopyFor, systemText, type ChatCopy } from './copy'
+import { DraftStrip } from './DraftStrip'
+import { useConversationDrafts } from './useDraftSync'
 import { ChatComposer, type ComposerSend, type EditTarget, type ReplyTarget } from './ChatComposer'
 import { PackageClosedBanner, PackageExtrasBanner } from '@/features/subscriptions/PackageClosedBanner'
 import { PaymentLockBanner } from '@/features/subscriptions/PaymentLockBanner'
@@ -235,6 +237,9 @@ export function ChatThread({
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [pending, setPending] = useState<PendingSend[]>([])
   const [reply, setReply] = useState<ReplyTarget | null>(null)
+  // PD-95: colleagues' drafts in this chat (the server lists only what this viewer may see).
+  const chatDrafts = useConversationDrafts(conversationId)
+  const colleagueDrafts = useMemo(() => (chatDrafts.data ?? []).filter((d) => !d.mine), [chatDrafts.data])
   const [editing, setEditing] = useState<EditTarget | null>(null)
   const [actionError, setActionError] = useState<unknown>(null)
   // Select mode: a set of message ids, and the bulk actions over them.
@@ -293,6 +298,26 @@ export function ChatThread({
     return [...byId.values()].sort(bySeq)
   }, [older, latest.data])
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
+  // PD-95: a saved draft names the message it answers; it goes back into the box as the reply.
+  const byIdRef = useRef(byId)
+  byIdRef.current = byId
+  const selfIdRef = useRef(staff?.id)
+  selfIdRef.current = staff?.id
+  const restoreReply = useCallback(
+    (id: string | null) => {
+      if (!id) {
+        setReply(null)
+        return
+      }
+      const m = byIdRef.current.get(id)
+      setReply({
+        messageId: id,
+        author: m ? (m.authorId === selfIdRef.current ? copy.you : authorName(m, copy)) : '',
+        preview: m ? bodyPreview(m, copy) : copy.replyRestored,
+      })
+    },
+    [copy],
+  )
 
   // A card far up the thread changed (its make-up was booked, moved or
   // cancelled): the event names its seq and only that message is re-read --
@@ -1074,7 +1099,10 @@ export function ChatThread({
             {copy.readOnlyLine}
           </div>
         )}
+        {!summons && !(conv && isObserved(conv, staff?.id)) && !(conv && conv.viewerMayWrite === false) && <DraftStrip conversationId={conversationId} drafts={colleagueDrafts} />}
         {!summons && !(conv && isObserved(conv, staff?.id)) && !(conv && conv.viewerMayWrite === false) && <ChatComposer
+          onRestoreReply={restoreReply}
+          onDraftSent={refreshThread}
           extraItems={[
             ...(trialGroup ? [{ key: 'trial', label: trialCopy(TR.cardLabel), icon: 'calendar' as const, onSelect: () => setTrialCard(true) }] : []),
             ...lessonCards.items,

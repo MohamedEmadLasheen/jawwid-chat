@@ -265,7 +265,7 @@ class _Feed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = AppClock.now();
     // PD-37: an unsent draft shows as "Draft: ..." on its chat's row.
-    final drafts = ref.watch(draftsProvider).value ?? const {};
+    final drafts = ref.watch(draftPreviewsProvider);
     // The same box searches message text across every chat (owner decision
     // 2026-10-20) once there is a term worth sending.
     final term = query.trim();
@@ -348,7 +348,7 @@ class _Feed extends ConsumerWidget {
                   builder: (context, ref, _) => ConversationTile(
                     conversation: conversation,
                     now: now,
-                    draft: drafts[conversation.id]?.text,
+                    draftPreview: drafts[conversation.id],
                     activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
                     onTap: () => onOpen(conversation.id),
                     onLongPress: () => _showActions(context, ref, conversation),
