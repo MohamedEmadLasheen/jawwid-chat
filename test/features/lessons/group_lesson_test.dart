@@ -320,7 +320,7 @@ class _Group implements GroupLessonRepository {
     return GroupLessonView(lessonId: lessonId, groupName: 'فقه', studentCount: 3, students: const [
       GroupLessonStudent(learnerId: 's1', name: 'سارة'),
       GroupLessonStudent(learnerId: 's2', name: 'يوسف'),
-      GroupLessonStudent(learnerId: 's3', name: 'مريم'),
+      GroupLessonStudent(learnerId: 's3', name: 'سلمى'),
     ]);
   }
 
