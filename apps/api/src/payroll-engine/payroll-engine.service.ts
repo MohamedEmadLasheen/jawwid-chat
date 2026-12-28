@@ -56,6 +56,8 @@ export interface TeacherMonthStats {
   /** The deductions of the lateness / discipline page that are lines of this slip. */
   disciplineDeductions: number;
   disciplineDeductionMinor: number;
+  /** Decided deductions of the month that have no amount yet: they are not in the pay, and the slip says so. */
+  disciplineUnpriced: number;
 }
 
 /** PD-86: one department of a payroll department and where its month stands. */
@@ -664,6 +666,7 @@ export class PayrollEngineService {
     const violations = await this.prisma.$queryRaw<{ teacher_id: string; kind: string; n: number }[]>`
       select teacher_id::text, kind, count(*)::int as n from chat.teacher_violation
        where teacher_id = any(${teacherIds}::uuid[]) and month = ${first}::date group by teacher_id, kind`;
+    const unpriced = teacherIds.length === 0 ? [] : await this.pay.unpriced(teacherIds, first);
     const out = new Map<string, TeacherMonthStats>();
     for (const id of teacherIds) {
       const l = lessons.find((x) => x.teacher_id === id);
@@ -671,6 +674,7 @@ export class PayrollEngineService {
       out.set(id, {
         lessonsWithReport: l?.lessons ?? 0, minutesWithReport: l?.minutes ?? 0, trialsSubscribed: l?.subscribed ?? 0, trialsNotSubscribed: l?.not_subscribed ?? 0,
         absences: n('teacher_no_show') + n('absence'), lateness: n('late'), apologies: n('teacher_apology'), disciplineDeductions: 0, disciplineDeductionMinor: 0,
+        disciplineUnpriced: unpriced.find((u) => u.teacher_id === id)?.n ?? 0,
       });
     }
     return out;

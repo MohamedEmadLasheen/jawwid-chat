@@ -14,6 +14,7 @@ const hours = (minutes: number) => {
 export function TeacherStats({ stats, currency }: { stats: TeacherMonthStats; currency: string }) {
   const tx = useCopy()
   const money = useMoneyText()
+  const unpriced = stats.disciplineUnpriced ?? 0
   const rows: Array<[string, string]> = [
     [tx(P.stLessons), String(stats.lessonsWithReport)],
     [tx(P.stHours), hours(stats.minutesWithReport)],
@@ -25,6 +26,7 @@ export function TeacherStats({ stats, currency }: { stats: TeacherMonthStats; cu
     [tx(P.stDeductions), stats.disciplineDeductions === 0 ? '0' : `${stats.disciplineDeductions} · ${money(stats.disciplineDeductionMinor, currency)}`],
   ]
   return (
+    <>
     <dl className="fh-stats" aria-label={tx(P.statsLabel)} data-testid="fh-stats">
       {rows.map(([k, v]) => (
         <div key={k} className="fh-stats__row">
@@ -33,5 +35,7 @@ export function TeacherStats({ stats, currency }: { stats: TeacherMonthStats; cu
         </div>
       ))}
     </dl>
+    {unpriced > 0 && <p className="fh-alert" role="alert" data-testid="fh-unpriced">{tx(P.stUnpriced, { n: unpriced })}</p>}
+    </>
   )
 }

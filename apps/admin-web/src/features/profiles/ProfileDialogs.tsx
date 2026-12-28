@@ -901,7 +901,7 @@ export function RecordFamilyPaymentDialog({
     if (!paidOn) next.paidOn = tx(PAY.required)
     setErrors(next)
     if (Object.keys(next).length > 0 || amountMinor === null) return
-    const body: NewFamilyPayment = { method, amountMinor, paidOn, paymentId }
+    const body: NewFamilyPayment = { method, amountMinor, currency, paidOn, paymentId }
     if (towards.startsWith('r:')) body.requestId = towards.slice(2)
     if (towards.startsWith('i:')) body.instalmentId = towards.slice(2)
     if (learnerId) body.learnerId = learnerId

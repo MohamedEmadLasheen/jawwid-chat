@@ -93,6 +93,8 @@ export const T = {
 
   complaints: { en: 'Complaints', ar: 'الشكاوى' },
   noComplaints: { en: 'No complaints recorded.', ar: 'لا توجد شكاوى مسجّلة.' },
+  discipline: { en: 'Lateness, absences and deductions', ar: 'التأخير والغياب والخصومات' },
+  noDiscipline: { en: 'No lateness, absence or deduction recorded.', ar: 'لا يوجد تأخير أو غياب أو خصم مسجّل.' },
   addComplaint: { en: 'Record a complaint', ar: 'تسجيل شكوى' },
   resolve: { en: 'Resolve', ar: 'معالجة' },
   resolveTitle: { en: 'Resolve the complaint', ar: 'معالجة الشكوى' },

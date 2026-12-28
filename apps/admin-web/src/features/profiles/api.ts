@@ -178,6 +178,8 @@ export interface NewPaymentRequest {
 export interface NewFamilyPayment {
   method: 'bank_transfer'
   amountMinor: number
+  /** The currency the form shows. Sent every time: a family with none saved is refused without it. */
+  currency: string
   paidOn: string
   requestId?: string
   instalmentId?: string

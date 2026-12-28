@@ -183,6 +183,10 @@ describe('1. what is a violation', () => {
     const { violation } = await discipline.recordLateness(tsupId, held, { minutes: 15, note: 'joined at 18:15' });
     expect(violation).toMatchObject({ kind: 'late', lateMinutes: 15, step: 1, suggestedDecision: 'warning' });
     expect(await code(discipline.recordLateness(tsupId, held, { minutes: 20 }))).toBe(CommErrorCode.DISCIPLINE_STATE);
+    // The Admin Web shows this refusal in the reader's language by its stable reason, not by the English sentence.
+    const duplicate = await discipline.recordLateness(tsupId, held, { minutes: 20 }).catch((e: unknown) => e);
+    expect(duplicate).toBeInstanceOf(CommError);
+    expect((duplicate as CommError).detail).toEqual({ reason: 'already_recorded' });
 
     const open = await lesson(4 * HOUR);
     expect(await code(discipline.recordLateness(tsupId, open, { minutes: 15 }))).toBe(CommErrorCode.DISCIPLINE_STATE);
