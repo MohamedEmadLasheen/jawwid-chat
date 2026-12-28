@@ -84,6 +84,7 @@ export function useDraftSync(args: {
         argsRef.current.onAdopt(a)
       },
       onSaved: (d) => reconcile(d),
+      onHeld: (atts) => setHeld(atts),
     })
     session.current = s
     const first = s.load()
@@ -188,12 +189,20 @@ export function useDraftSync(args: {
       if (u?.id) atts.push({ id: u.id })
       else if (u?.up) atts.push(u.up)
     }
+    // The same attachment never twice (a kept one listed beside its own upload).
+    const seen = new Set<string>()
+    const unique = atts.filter((a) => {
+      if (!('id' in a)) return true
+      if (seen.has(a.id)) return false
+      seen.add(a.id)
+      return true
+    })
     session.current?.update({
       text: args.body,
       replyToMessageId: args.replyToMessageId,
       visibility: args.visibility,
       mentions: args.mentions,
-      attachments: atts,
+      attachments: unique,
     })
   }, [active, args.body, args.replyToMessageId, args.visibility, args.mentions, args.files, held, voice, tick])
 

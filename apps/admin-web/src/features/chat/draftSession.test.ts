@@ -183,6 +183,20 @@ describe('reopening a chat whose draft holds a photo or recording', () => {
     expect(reopened.api.saveOwn).toHaveBeenLastCalledWith(CHAT, expect.objectContaining({ text: 'caption!', attachments: [{ id: 'a1' }] }))
   })
 
+  it('a server copy that arrives BEFORE the box reports (device copy still waiting to save) still keeps the photo', async () => {
+    const held: unknown[] = []
+    const first = make()
+    first.s.update(snap('typed offline', { attachments: [{ id: 'a1' }] })) // device copy, not saved yet
+    const opened = new DraftSession({ accountId: ACCOUNT, conversationId: CHAT, api: first.api, onAdopt: () => undefined, onHeld: (a) => held.push(a) })
+    opened.load()
+    opened.receive([draft({ rev: 1, text: 'typed offline', attachments: [{ id: 'a1' } as never] })])
+    expect(held).toHaveLength(1)
+    opened.update(snap('typed offline!', { attachments: [] }))
+    await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS * 2)
+    expect(first.api.remove).not.toHaveBeenCalled()
+    expect(first.api.saveOwn).toHaveBeenLastCalledWith(CHAT, expect.objectContaining({ attachments: [{ id: 'a1' }] }))
+  })
+
   it('once the server copy was read, removing the photo really removes it', async () => {
     const first = make()
     first.s.update(snap('', { attachments: [{ id: 'a1' }] }))

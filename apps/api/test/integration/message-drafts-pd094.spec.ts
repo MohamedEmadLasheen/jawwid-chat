@@ -277,6 +277,19 @@ describe('media', () => {
     expect(await g.storage.readHead(att.objectKey, 1)).toBeNull();
   });
 
+  it('the same attachment named twice in one save is stored once, and the draft can still be sent', async () => {
+    const a = await upload(s.ownerId);
+    const first = await write(s.ownerId, '', groupId, { attachments: [a] });
+    const id = first.attachments[0].id;
+    // A client that lists a kept attachment twice, or a fresh upload together with its kept id.
+    const again = await drafts.saveOwn(s.ownerId, groupId, { text: '', baseRev: first.rev, attachments: [{ id }, { id }, a] });
+    expect(again.draft.attachments).toHaveLength(1);
+    const sent = await drafts.send(s.managerId, again.draft.id, again.draft.rev);
+    expect(sent.ok).toBe(true);
+    const msg = await g.prisma.message.findFirstOrThrow({ where: { conversationId: groupId, type: 'image' }, include: { attachments: true } });
+    expect(msg.attachments.map((x) => x.objectKey)).toEqual([a.objectKey]);
+  });
+
   it('dropping a photo from a draft queues it too; sending keeps the media for the message', async () => {
     const a = await upload(s.ownerId);
     const b = await upload(s.ownerId);

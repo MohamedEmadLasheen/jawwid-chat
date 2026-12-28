@@ -452,21 +452,34 @@ export class MessageDraftService {
     const byId = new Map(stored.map((a) => [a.id, a]));
     const out: StoredAttachment[] = [];
     const fresh: StoredAttachment[] = [];
+    // The same attachment named twice (a client listing a kept one and its own upload) is one attachment: a draft that
+    // held the same stored object twice could not be sent (one object key per message attachment).
+    const seenIds = new Set<string>();
+    const seenKeys = new Set<string>();
     for (const w of wanted) {
       if (w.keepId) {
         const kept = byId.get(w.keepId);
         if (!kept) throw invalid('attachments', 'an attachment to keep is not in this draft');
+        if (seenIds.has(kept.id) || seenKeys.has(kept.objectKey)) continue;
+        seenIds.add(kept.id);
+        seenKeys.add(kept.objectKey);
         out.push(kept);
         continue;
       }
       const a = w.input!;
       this.attachments.validate(a.kind, a.mimeType, a.byteSize, a.durationMs);
+      if (seenKeys.has(a.objectKey)) continue;
       const known = stored.find((s) => s.objectKey === a.objectKey);
       if (known) {
+        if (seenIds.has(known.id)) continue;
+        seenIds.add(known.id);
+        seenKeys.add(known.objectKey);
         out.push(known);
         continue;
       }
       const made: StoredAttachment = { ...a, id: randomUUID() };
+      seenIds.add(made.id);
+      seenKeys.add(made.objectKey);
       fresh.push(made);
       out.push(made);
     }

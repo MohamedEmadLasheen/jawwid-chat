@@ -48,6 +48,11 @@ export interface DraftSessionOptions {
   onAdopt: (a: Adopted | null) => void
   /** The server's copy after every successful save (the caller reconciles attachments). */
   onSaved?: (d: MessageDraft) => void
+  /**
+   * The attachments the server holds for MY draft, told even while text typed here waits to be saved (then the box
+   * itself is not replaced): the box needs them to show, keep and send the draft's photo or recording.
+   */
+  onHeld?: (attachments: MessageDraft['attachments']) => void
   debounceMs?: number
   retryMs?: number
 }
@@ -129,7 +134,10 @@ export class DraftSession {
     if (this.disposed) return
     if (this.carry) {
       const have = new Set(next.attachments.map((a) => ('id' in a ? a.id : undefined)).filter(Boolean))
-      next = { ...next, attachments: [...this.carry.filter((a) => !('id' in a) || !have.has(a.id)), ...next.attachments] }
+      const missing = this.carry.filter((a) => !('id' in a) || !have.has(a.id))
+      // Once the box reports all of them it is the owner of the list again (and can remove one).
+      if (missing.length === 0) this.carry = null
+      else next = { ...next, attachments: [...missing, ...next.attachments] }
     }
     if (sameSnap(next, this.snap)) return
     if (this.snap === null && isEmptySnapshot(next)) {
@@ -157,7 +165,6 @@ export class DraftSession {
   /** The server's answer to "drafts in this chat" (a read, a realtime signal, focus, reconnect). */
   receive(list: readonly MessageDraft[]): void {
     if (this.disposed) return
-    this.carry = null
     const mine = list.find((d) => d.mine)
     if (!mine) {
       // Gone elsewhere (sent or deleted on another device) -- only if nothing here is waiting to be saved.
@@ -173,8 +180,16 @@ export class DraftSession {
     if (this.dirty || this.inflight) {
       // Typing in progress is never overwritten. The revision stays the OLD one, so the server merges both texts.
       this.draftId = mine.id
+      // Opened with a device copy that still waits to be saved: the box does not know this draft's photo or recording
+      // yet. Tell it once, and keep them in every save until it does. (Not while a save of this box is in flight: then
+      // the box knows what it uploaded itself.)
+      if (this.carry && !this.inflight) {
+        this.carry = mine.attachments.length > 0 ? mine.attachments.map((a) => ({ id: a.id })) : null
+        this.o.onHeld?.(mine.attachments)
+      }
       return
     }
+    this.carry = null
     if (mine.id === this.draftId && mine.rev <= this.baseRev) return
     this.draftId = mine.id
     this.baseRev = mine.rev
