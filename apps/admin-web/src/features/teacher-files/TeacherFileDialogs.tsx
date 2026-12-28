@@ -9,6 +9,7 @@ import { useAddEntryFor, useSupervisionDirectory, useUpdatePersonal } from './ho
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { AboutPicker } from '@/features/teacher-records/AboutPicker'
 import { aboutFields } from '@/features/teacher-records/api'
+import { T as ST, SCOPE_LABEL, TEACHER_SCOPES } from '@/features/finance-hub/studentTierCopy'
 import { SUBJECT_COPY, SUBJECT_LABEL, TEACHER_SUBJECTS } from './subjects'
 
 export function Footer({ onCancel, onSave, pending }: { onCancel: () => void; onSave: () => void; pending: boolean }) {
@@ -46,8 +47,10 @@ export function EditPersonalDialog({ file, onClose }: { file: TeacherFile; onClo
     joinedOn: file.personal.joinedOn ?? '',
     teachingMarket: file.employment?.teachingMarket ?? '',
     subject: file.employment?.subject ?? '',
+    studentScope: file.employment?.studentScope ?? '',
   }
   const subjectId = useId()
+  const scopeId = useId()
   const [form, setForm] = useState(initial)
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
@@ -87,6 +90,16 @@ export function EditPersonalDialog({ file, onClose }: { file: TeacherFile; onClo
             <option key={s} value={s}>{tx(SUBJECT_LABEL[s])}</option>
           ))}
         </SearchableSelect>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={scopeId}>{tx(ST.scopeField)}</label>
+        <SearchableSelect id={scopeId} className="input" value={form.studentScope} onValueChange={set('studentScope')} clearable={false}>
+          <option value="">{tx(ST.scopeNone)}</option>
+          {TEACHER_SCOPES.map((s) => (
+            <option key={s} value={s}>{tx(SCOPE_LABEL[s])}</option>
+          ))}
+        </SearchableSelect>
+        <p className="field__hint">{tx(ST.scopeHint)}</p>
       </div>
       <Field
         label={tx(T.reason)}

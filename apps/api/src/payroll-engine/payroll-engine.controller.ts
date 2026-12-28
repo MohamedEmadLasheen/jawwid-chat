@@ -9,6 +9,7 @@ import { PayrollAdvancesService } from './payroll-advances.service';
 import { PayrollSlipSendService } from './payroll-slip-send.service';
 import { PayrollItemsService } from './payroll-items.service';
 import { PayrollSummaryService } from './payroll-summary.service';
+import { StudentTierService } from './student-tier.service';
 
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object' ? (b as Record<string, unknown>) : {});
 
@@ -26,6 +27,7 @@ export class PayrollEngineController {
     private readonly awards: PayrollAwardsService,
     private readonly items: PayrollItemsService,
     private readonly summaries: PayrollSummaryService,
+    private readonly studentTiers: StudentTierService,
   ) {}
 
   @Requires('chat.use')
@@ -45,6 +47,33 @@ export class PayrollEngineController {
   @Put('settings')
   setSettings(@ActorId() actorId: string, @Body() body: unknown) {
     return this.engine.setSettings(actorId, obj(body));
+  }
+
+  // PD-93: the student-count tiers of the hourly teachers (read: the payroll gate; change: the super admin and the Teachers manager)
+  @Requires('chat.use')
+  @Get('student-tiers')
+  studentTierSettings(@ActorId() actorId: string) {
+    return this.studentTiers.settings(actorId);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Put('student-tiers')
+  setStudentTierSettings(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.studentTiers.setSettings(actorId, obj(body));
+  }
+
+  @Requires('chat.use')
+  @Get('student-count')
+  studentCount(@ActorId() actorId: string, @Query('teacherId') teacherId: string, @Query('month') month?: string) {
+    return this.studentTiers.count(actorId, teacherId, month);
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Put('student-count')
+  adjustStudentCount(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.studentTiers.adjust(actorId, obj(body));
   }
 
   @Requires('chat.use')

@@ -138,3 +138,24 @@
   .fh-sum__grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .fh-sum__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* PD-93: the student-count tiers (mobile first: one column, 44px targets) */
+.fh-tiers { border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); padding: var(--space-3) var(--space-4); background: var(--surface, #fff); }
+.fh-tiers__title { cursor: pointer; font-weight: 600; min-block-size: 44px; display: flex; align-items: center; }
+.fh-tiers__list { margin: 0 0 var(--space-3); padding-inline-start: var(--space-5); line-height: 1.9; }
+.fh-tier-rows { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.fh-tier-row { display: flex; flex-direction: column; gap: var(--space-2); padding-block-end: var(--space-3); border-block-end: 1px solid var(--line-2, #e5e5e5); }
+.fh-student { display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--line-2, #eee); }
+.fh-student .btn { align-self: flex-start; min-block-size: 44px; }
+@media (min-width: 640px) {
+  .fh-tier-row { flex-direction: row; align-items: flex-end; }
+  .fh-student { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+}
+
+/* PD-93: the Arab mark (works on a phone: wide touch targets, wrapping) */
+.am-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.am-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 44px; }
+.am-tick { display: flex; align-items: center; gap: 0.6rem; flex: 1; min-height: 44px; cursor: pointer; }
+.am-tick input { width: 22px; height: 22px; }
+.am-choice { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.am-choice .btn { min-height: 44px; flex: 1 1 auto; }

@@ -127,7 +127,7 @@ export interface TeacherFile {
     daysOff: DayOff[]
   }
   /** PD-18. Optional: older servers omit them. */
-  employment?: { teachingMarket: string | null; subject?: string | null; studentCount: number }
+  employment?: { teachingMarket: string | null; subject?: string | null; studentScope?: string | null; studentCount: number }
   /** What was recorded, for every reader. Amounts are only in `/finance`. */
   history?: {
     bonuses: Array<{ id: string; reason: string; createdAt: string; author: Person }>
@@ -152,6 +152,8 @@ export interface PersonalPatch {
   teachingMarket?: string | null
   /** PD-85: quran | arabic | math | english | science | other; null clears. */
   subject?: string | null
+  /** PD-93: arab | non_arab | both; null clears. */
+  studentScope?: string | null
   reason: string
 }
 
@@ -443,6 +445,8 @@ export interface TeacherFinance {
   keyConfigured: boolean
   terms: Array<PayTerms & { createdBy: Person; createdAt: string }>
   currentTerms: PayTerms | null
+  /** PD-93: an hourly teacher of Arabs is paid by the number of students from `startMonth`. */
+  rateByStudents?: { scope: string | null; startMonth: string; applies: boolean }
   payoutAccount: { method: PayoutMethod; last4: string; updatedAt: string; updatedBy: Person } | null
   adjustments: PayAdjustment[]
   unpriced: { bonusEntryIds: string[]; violationIds: string[] }

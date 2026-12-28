@@ -13,6 +13,7 @@ import { useOp, useScheduleOptions, useTeacherCandidates } from './opsHooks'
 import { weeklyLabel } from './WeeklyChangeDialog'
 import { readinessNote } from '@/features/teacher-files/readiness'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { ArabMarkField } from '@/features/arab-mark/ArabMark'
 import './teachers.css'
 
 export type ChangeTeacherTarget =
@@ -229,6 +230,7 @@ export function ChangeTeacherDialog({
         </QueryBoundary>
       )}
 
+      {target.kind === 'learner' && <ArabMarkField learnerId={target.id} />}
       <div className="field">
         <label className="field__label" htmlFor={`${base}-reason`}>{tx(O.reason)}</label>
         <SearchableSelect id={`${base}-reason`} className="select" value={reason} onValueChange={(v) => setReason(v as TransferReason)}>
