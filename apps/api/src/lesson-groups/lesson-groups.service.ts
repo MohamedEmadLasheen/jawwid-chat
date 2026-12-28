@@ -9,6 +9,7 @@ import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { CommEvent } from '../communication/contracts/events';
 import { OutboxService } from '../communication/outbox/outbox.service';
 import { PaymentsService } from '../billing/payments.service';
+import { LessonGroupChatService } from '../lessons/group-chat/lesson-group-chat.service';
 import {
   GROUP_KINDS,
   MIN_GROUP_SIZE,
@@ -104,11 +105,24 @@ export class LessonGroupsService {
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly payments: PaymentsService,
+    private readonly groupChat: LessonGroupChatService,
   ) {}
 
   // ------------------------------------------------------------------
   // Who
   // ------------------------------------------------------------------
+
+  /**
+   * The group's chat follows the group (members, teacher, supervisor, closing). Run after the change committed. A chat that
+   * cannot be reconciled now is reconciled by the next change; it never undoes the group change itself.
+   */
+  private async syncChat(groupId: string, actor?: Actor | null): Promise<void> {
+    try {
+      await this.groupChat.sync(groupId, { by: actor ?? null });
+    } catch (e) {
+      this.log.warn(`group chat sync failed for ${groupId}: ${(e as Error).message}`);
+    }
+  }
 
   private async who(actorId: string): Promise<Who> {
     const actor = await this.identity.resolveActor(actorId);
@@ -204,6 +218,7 @@ export class LessonGroupsService {
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.created', entity: 'lesson_group', entityId: gid, after: { kind, name, subject, teacherId, supervisorId, priceMinor: price, maxStudents: max }, reason: 'lesson group created' });
       return gid;
     });
+    await this.syncChat(id, w.actor);
     return this.detailFor(w, await this.loadGroup(w.orgId, id));
   }
 
@@ -320,6 +335,7 @@ export class LessonGroupsService {
       if (closed === false) await tx.$executeRaw`UPDATE chat.lesson_group SET closed_at = NULL, updated_at = now() WHERE id = ${g.id}::uuid`;
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.updated', entity: 'lesson_group', entityId: g.id, after: JSON.parse(JSON.stringify(body)), reason: 'lesson group changed' });
     });
+    await this.syncChat(g.id, w.actor);
     // A price change never rewrites what a student already bought; it applies to new payments only.
     return this.detailFor(w, await this.loadGroup(w.orgId, g.id));
   }
@@ -486,6 +502,7 @@ export class LessonGroupsService {
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.member_added', entity: 'lesson_group', entityId: g.id, after: { learnerId, priceKind: price.priceKind, priceMinor: price.priceMinor, joinOn, lessonsLeft: pv.lessonsLeft }, reason: 'student added to a lesson group' });
       return { memberId, learnerName: learner.name, price, pv, groupId: g.id };
     });
+    await this.syncChat(id, w.actor);
     return {
       memberId: result.memberId, learnerId, priceKind: result.price.priceKind, priceMinor: result.price.priceMinor, joinOn,
       lessonsLeft: result.pv.lessonsLeft, pricePerLessonMinor: result.pv.pricePerLessonMinor, amountDueMinor: result.pv.amountDueMinor,
@@ -530,6 +547,7 @@ export class LessonGroupsService {
       if (n === 0) throw notFound(MSG.notMember);
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.member_removed', entity: 'lesson_group', entityId: g.id, after: { learnerId: lid }, reason: 'student left a lesson group' });
     });
+    await this.syncChat(g.id, w.actor);
     await this.alertIfSmall(w.actor.actorId, g.id);
     return this.get(actorId, g.id);
   }
@@ -767,6 +785,8 @@ export class LessonGroupsService {
         ? await this.payments.createRequest(actorId, familyId, { purpose: 'renewal', label: `حصص إضافية — ${target.group?.name ?? ''}`.slice(0, 120), amountMinor: calc.extraToPayMinor, currency: done.m.currency, learnerId: done.m.learnerId }, { memberId: done.memberId, lessons: calc.extraLessons })
         : await this.payments.createRequest(actorId, familyId, { purpose: 'renewal', label: 'حصص خاصة إضافية', amountMinor: calc.extraToPayMinor, currency: done.m.currency, learnerId: done.m.learnerId, lessonsIncluded: calc.extraLessons });
     }
+    if (done.m.from.type === 'group') await this.syncChat(String(done.m.from.groupId), w.actor);
+    if (done.m.to.type === 'group') await this.syncChat(String(done.m.to.groupId), w.actor);
     if (done.m.from.type === 'group') await this.alertIfSmall(w.actor.actorId, String(done.m.from.groupId));
     return { ...calc, lines: describeMove(calc, done.m.currency), memberId: done.memberId, paymentRequest: payment };
   }

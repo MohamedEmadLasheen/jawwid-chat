@@ -7,6 +7,8 @@ import { BillingModule } from '../billing/billing.module';
 import { LessonController } from './lesson.controller';
 import { LessonService } from './lesson.service';
 import { LessonGroupChatService } from './group-chat/lesson-group-chat.service';
+import { ClassGroupLessonChat } from './group-chat/group-lesson-chat.adapter';
+import { GROUP_LESSON_CHAT } from './group-lesson-chat';
 import { LifecycleController } from './lifecycle.controller';
 import { LifecycleService } from './lifecycle.service';
 import { SchedulingController } from './scheduling.controller';
@@ -57,7 +59,7 @@ import { ReportDigestService } from './report-digest.service';
   controllers: [StatsController, SchedulingController, ReactivationChoiceController, LessonController, JourneyController, LifecycleController, TrialController, TrialTicketsController, ReportCorrectionController, FamilyIntakeController],
   providers: [
     StudentSearchSource,
-    LessonService, LessonGroupChatService, SchedulingService, ReactivationChoiceService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
+    LessonService, LessonGroupChatService, ClassGroupLessonChat, { provide: GROUP_LESSON_CHAT, useExisting: ClassGroupLessonChat }, SchedulingService, ReactivationChoiceService, LifecycleService, SupervisionService, StatsService, TrialService, TrialGroupService,
     // PD-46: every lesson change announced once (lesson.changed / schedule.refreshed).
     LessonEvents,
     ReportDigestService,

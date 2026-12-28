@@ -195,4 +195,18 @@ export class LessonGroupChatService {
     const opts: CardOptions = { idempotencyKey: card.idempotencyKey ?? `group-report:${lesson.id}` };
     return this.lessons.postCardInto(tx, conv, lesson.id, card.recorder, CardKind.LESSON_REPORT, card.payload, card.lang, opts);
   }
+
+  /** Any other card of a group lesson (postponed, cancelled, substitute...), into the group's chat; never carries a student's private data. */
+  async postCard(
+    tx: Tx,
+    lesson: { id: string; groupId: string | null },
+    kind: string,
+    card: { recorder: Actor | null; payload: Record<string, unknown>; lang: CardLanguage; idempotencyKey?: string },
+  ): Promise<string | null> {
+    if (!lesson.groupId) return null;
+    const conv = (await this.chatOf(lesson.groupId, tx)) ?? (await this.syncIn(tx, lesson.groupId).then((r) => (r.conversationId ? tx.conversation.findUnique({ where: { id: r.conversationId } }) : null)));
+    if (!conv) return null;
+    const opts: CardOptions = { ...(card.idempotencyKey ? { idempotencyKey: card.idempotencyKey } : {}) };
+    return this.lessons.postCardInto(tx, conv, lesson.id, card.recorder, kind as never, card.payload, card.lang, opts);
+  }
 }
