@@ -251,6 +251,15 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
     await _sync(conversationId);
   }
 
+  /// The app is going to the background (or the tab was hidden): save every draft that is still waiting.
+  Future<void> flushAll() async {
+    if (!_ready || !_repo.isAvailable) return;
+    await Future.wait([
+      for (final e in state.value!.entries)
+        if (e.value.dirty) flush(e.key),
+    ]);
+  }
+
   /// The app came back, the connection came back, or the account just loaded: save what is still unsent, and read
   /// what the server holds.
   Future<void> resume() async {

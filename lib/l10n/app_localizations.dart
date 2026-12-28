@@ -11064,6 +11064,120 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'This build does not know where the management site is. Update the app, or use the web.'**
   String get manageUnavailableBody;
+
+  /// PD-94: before a colleague's shared draft in the Chats list.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from {name}:'**
+  String chatDraftFromLabel(String name);
+
+  /// PD-94: a draft that holds a photo, in the Chats list.
+  ///
+  /// In en, this message translates to:
+  /// **'📷 Photo'**
+  String get draftPhotoMark;
+
+  /// PD-94: a draft that holds a recording.
+  ///
+  /// In en, this message translates to:
+  /// **'🎤 Voice recording'**
+  String get draftRecordingMark;
+
+  /// PD-94: strip above the message box.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from {name}'**
+  String draftStripTitle(String name);
+
+  /// PD-94: send a colleague's draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get draftSend;
+
+  /// PD-94: edit a colleague's draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get draftEdit;
+
+  /// PD-94: delete a colleague's draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get draftDelete;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this draft?'**
+  String get draftDeleteConfirmTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'It will be removed for everyone.'**
+  String get draftDeleteConfirmBody;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Edit draft'**
+  String get draftEditTitle;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get draftEditSave;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'The draft changed. Review it and try again.'**
+  String get draftStale;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else is sending this draft right now.'**
+  String get draftBusy;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'This draft is gone.'**
+  String get draftGone;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Try again.'**
+  String get draftFailed;
+
+  /// PD-94: in the photo preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as draft'**
+  String get draftSaveForLater;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Photo in the draft'**
+  String get draftPhotoLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Recording in the draft'**
+  String get draftRecordingLabel;
+
+  /// PD-94
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the draft'**
+  String get draftRemoveMedia;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

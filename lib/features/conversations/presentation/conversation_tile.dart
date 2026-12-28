@@ -10,6 +10,7 @@ import '../../../shared/utils/relative_time.dart';
 import '../../../shared/utils/text_direction.dart';
 import '../../lessons/presentation/lesson_card_view.dart' show cardPreviewTitle;
 import '../../messages/application/chat_activity.dart';
+import '../../messages/application/drafts_controller.dart' show DraftPreview;
 import '../../messages/presentation/chat_status_line.dart';
 
 /// One row of the chat list.
@@ -31,6 +32,7 @@ class ConversationTile extends StatelessWidget {
     this.onLongPress,
     this.onMenu,
     this.draft,
+    this.draftPreview,
     this.activity,
   });
 
@@ -43,6 +45,9 @@ class ConversationTile extends StatelessWidget {
   /// PD-37: this person's unsent text here. Shown instead of the last message,
   /// after "Draft:", as WhatsApp does.
   final String? draft;
+
+  /// PD-94: the same, with whose it is (a colleague's shared draft) and a photo / recording mark. Wins over [draft].
+  final DraftPreview? draftPreview;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -167,7 +172,7 @@ class ConversationTile extends StatelessWidget {
                         _Preview(
                           conversation: conversation,
                           unread: unread,
-                          draft: draft,
+                          draft: draftPreview ?? (draft == null ? null : DraftPreview(text: draft!)),
                         ),
                       ],
                     ),
@@ -301,7 +306,7 @@ class _Preview extends StatelessWidget {
 
   final Conversation conversation;
   final bool unread;
-  final String? draft;
+  final DraftPreview? draft;
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +359,7 @@ class _PreviewText extends StatelessWidget {
 
   final Conversation conversation;
   final bool unread;
-  final String? draft;
+  final DraftPreview? draft;
 
   @override
   Widget build(BuildContext context) {
@@ -366,19 +371,31 @@ class _PreviewText extends StatelessWidget {
       fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
     );
 
-    final draft = this.draft == null ? null : draftPreview(this.draft!);
-    if (draft != null) {
+    final l10n = L10n.of(context);
+    final draft = this.draft;
+    final words = draft == null ? null : draftWords(draft.text);
+    // PD-94: the first words -- or, with none, a mark for the photo or the recording it holds.
+    final shown = words ??
+        (draft == null
+            ? null
+            : draft.hasPhoto
+                ? l10n.draftPhotoMark
+                : draft.hasRecording
+                    ? l10n.draftRecordingMark
+                    : null);
+    if (draft != null && shown != null) {
+      final owner = draft.ownerName;
       return Row(
         children: [
           Text(
-            '${L10n.of(context).chatDraftLabel} ',
+            '${owner == null || owner.isEmpty ? l10n.chatDraftLabel : l10n.chatDraftFromLabel(owner)} ',
             style: style?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
             ),
           ),
           Flexible(
-            child: ContentText(draft, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            child: ContentText(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
           ),
         ],
       );
@@ -396,7 +413,7 @@ class _PreviewText extends StatelessWidget {
 
 /// A draft on one line: its line breaks and runs of spaces become one space.
 /// Null when there is nothing to show.
-String? draftPreview(String draft) {
+String? draftWords(String draft) {
   final line = draft.trim().replaceAll(RegExp(r'\s+'), ' ');
   return line.isEmpty ? null : line;
 }

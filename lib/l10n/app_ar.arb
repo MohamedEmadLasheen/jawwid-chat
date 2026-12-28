@@ -2468,5 +2468,26 @@
   "manageUnavailableBody": "النسخة دي مش عارفة عنوان موقع الإدارة. حدّث التطبيق أو استخدم الويب.",
   "@manageUnavailableBody": {
     "description": "1.0.5 management tabs."
-  }
+  },
+  "chatDraftFromLabel": "مسودة من {name}:",
+  "@chatDraftFromLabel": {"placeholders": {"name": {"type": "String"}}},
+  "draftPhotoMark": "📷 صورة",
+  "draftRecordingMark": "🎤 تسجيل صوتي",
+  "draftStripTitle": "مسودة من {name}",
+  "@draftStripTitle": {"placeholders": {"name": {"type": "String"}}},
+  "draftSend": "إرسال",
+  "draftEdit": "تعديل",
+  "draftDelete": "حذف",
+  "draftDeleteConfirmTitle": "حذف هذه المسودة؟",
+  "draftDeleteConfirmBody": "ستُحذف المسودة من عند الجميع.",
+  "draftEditTitle": "تعديل المسودة",
+  "draftEditSave": "حفظ",
+  "draftStale": "تغيّرت المسودة. راجعها ثم حاول مرة أخرى.",
+  "draftBusy": "شخص آخر يرسل هذه المسودة الآن.",
+  "draftGone": "هذه المسودة لم تعد موجودة.",
+  "draftFailed": "تعذّر تنفيذ ذلك. حاول مرة أخرى.",
+  "draftSaveForLater": "حفظ كمسودة",
+  "draftPhotoLabel": "صورة في المسودة",
+  "draftRecordingLabel": "تسجيل صوتي في المسودة",
+  "draftRemoveMedia": "إزالة من المسودة"
 }
