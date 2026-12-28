@@ -50,7 +50,13 @@ beforeEach(async () => {
 /** The realtime poke is sent a moment after the write, off the request: wait for it. */
 const settled = async (min = 1) => {
   for (let i = 0; i < 100 && published.length < min; i += 1) await new Promise((r) => setTimeout(r, 50));
-  await new Promise((r) => setTimeout(r, 100));
+  // Pokes of one write can land at different moments: wait until nothing new arrives for a while,
+  // so a late poke of an earlier write never leaks into the next assertion.
+  let seen = -1;
+  while (seen !== published.length) {
+    seen = published.length;
+    await new Promise((r) => setTimeout(r, 300));
+  }
 };
 const code = (c: CommErrorCode) => expect.objectContaining({ code: c });
 const idsFor = async (who: string, conversationId = groupId) => (await drafts.list(who, conversationId)).items.map((i) => i.id);
