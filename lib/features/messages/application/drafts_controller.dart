@@ -550,18 +550,22 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
   /// once. Throws what the server refused with; the draft stays then.
   Future<String?> sendNow(String conversationId) async {
     if (!_ready) throw StateError('drafts are not ready');
-    await flush(conversationId);
-    final d = state.value?[conversationId];
-    if (d == null || d.isBlank || d.draftId == null || d.dirty) {
-      throw const AppError(AppErrorKind.network, code: AppError.connectFailed);
-    }
+    // First, before anything is awaited: the box is emptied for the send, and that is not a deletion.
     _sending.add(conversationId);
     try {
+      await flush(conversationId);
+      final d = state.value?[conversationId];
+      if (d == null || d.isBlank || d.draftId == null || d.dirty) {
+        throw const AppError(AppErrorKind.network, code: AppError.connectFailed);
+      }
       final id = await _repo.send(d.draftId!, rev: d.serverRev);
       _version[conversationId] = (_version[conversationId] ?? 0) + 1;
       _drop(conversationId);
       return id;
     } on Object catch (error) {
+      // The draft stays; its words go back in the box.
+      final kept = state.value?[conversationId];
+      if (kept != null && ref.mounted) ref.read(draftAdoptionProvider.notifier).announce(conversationId, kept);
       if (error.isDraftStale || error.isDraftGone) unawaited(refresh(conversationId));
       rethrow;
     } finally {

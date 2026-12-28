@@ -71,9 +71,16 @@ class ChatRealtimeCoordinator {
 
   /// PD-94: drafts are saved when the app goes to the background and re-read when it comes back.
   late final _lifecycle = _DraftsLifecycle(_ref);
+  bool _observing = false;
 
   void start() {
-    WidgetsBinding.instance.addObserver(_lifecycle);
+    // A plain unit test has no widgets binding: it has no app lifecycle either.
+    try {
+      WidgetsBinding.instance.addObserver(_lifecycle);
+      _observing = true;
+    } on Object {
+      _observing = false;
+    }
     _signals = _client.chatSignals.listen(_onSignal);
     _safety = Timer.periodic(safetyResyncInterval, (_) => _catchUpEverything());
     _ref.listen<AsyncValue<List<ConversationSection>>>(
@@ -242,7 +249,7 @@ class ChatRealtimeCoordinator {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    WidgetsBinding.instance.removeObserver(_lifecycle);
+    if (_observing) WidgetsBinding.instance.removeObserver(_lifecycle);
     _listRefresh?.cancel();
     _safety?.cancel();
     unawaited(_signals?.cancel());

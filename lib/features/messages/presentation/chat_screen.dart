@@ -54,6 +54,7 @@ import '../application/marks_providers.dart';
 import '../application/messages_controller.dart';
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
+import '../data/message_draft_repository.dart';
 import '../data/message_search_repository.dart';
 import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
@@ -62,6 +63,7 @@ import 'chat_activity_bubble.dart';
 import 'chat_status_line.dart';
 import 'chat_theme_sheet.dart';
 import 'chat_video_screen.dart';
+import 'colleague_drafts_strip.dart';
 import 'forward_sheet.dart';
 import 'media_viewer.dart';
 import 'message_actions.dart';
@@ -171,6 +173,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   ReplyPreview? _replyingTo;
 
+  /// PD-94: the reply last written into / read from the draft, so a change is reported once and a restored one is not echoed.
+  String? _replyInDraft;
+  late final DraftsController _drafts;
+
   /// Edit mode: the own message whose text is in the composer.
   EditTarget? _editing;
 
@@ -250,6 +256,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
+    // PD-94: read the server's copy of this chat's drafts (another device may have written since).
+    _drafts = ref.read(draftsProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_drafts.refresh(widget.conversationId));
+    });
     final typingOut = ref.read(typingRepositoryProvider);
     if (typingOut.isAvailable && !widget.isReadOnly) {
       _typingSender = TypingSender(
@@ -331,12 +342,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in front: rebuild, so the newest message on screen is reported read.
-    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      unawaited(_drafts.refresh(widget.conversationId));
+    }
+    // PD-94: going to the background saves the unsent words to the server.
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      unawaited(_drafts.flush(widget.conversationId));
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // PD-94: leaving the chat saves the unsent words to the server now, not a second later.
+    unawaited(_drafts.flush(widget.conversationId));
     _typingSender?.dispose();
     _highlightTimer?.cancel();
     _searchDebounce?.cancel();
@@ -447,8 +467,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // nothing is said.
     if (picked == null || !mounted) return;
 
-    final draft = await showAttachmentPreview(context, attachment: picked, canSendLater: _canSendLater);
+    final draft = await showAttachmentPreview(
+      context,
+      attachment: picked,
+      canSendLater: _canSendLater,
+      canSaveAsDraft: ref.read(messageDraftRepositoryProvider).isAvailable,
+    );
     if (draft == null || !mounted) return;
+
+    if (draft.saveAsDraft) {
+      _keepPhotoAsDraft(draft);
+      return;
+    }
 
     if (draft.sendLater) {
       await _scheduleAttachment(draft);
@@ -464,6 +494,70 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     setState(() => _replyingTo = null);
     if (_isAwayFromBottom) _jumpToNewest();
+  }
+
+  /// PD-94: the photo stays as this chat's draft (saved to the server in the background); its caption joins the words.
+  void _keepPhotoAsDraft(AttachmentDraft draft) {
+    final a = draft.attachment;
+    _drafts.setMedia(
+      widget.conversationId,
+      DraftMedia(
+        kind: a.kind,
+        mimeType: a.mimeType,
+        byteSize: a.byteSize,
+        fileName: a.fileName,
+        localPath: a.filePath,
+      ),
+    );
+    final caption = draft.caption.trim();
+    if (caption.isNotEmpty) {
+      final words = ref.read(draftsProvider).value?[widget.conversationId]?.text.trim() ?? '';
+      _drafts.replaceText(widget.conversationId, words.isEmpty ? caption : '$words\n$caption');
+    }
+  }
+
+  /// PD-94: Send with a photo or recording in the draft: the server sends the draft once, as me; the box was emptied for it.
+  Future<void> _sendDraftWithMedia(String body, MessagesController controller) async {
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _drafts.sendNow(widget.conversationId);
+    } on Object catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(
+          content: Text(error.isDraftStale ? l10n.draftStale : error.isDraftGone ? l10n.draftGone : l10n.draftFailed),
+        ));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _replyingTo = null);
+    unawaited(controller.refreshLatest());
+    if (_isAwayFromBottom) _jumpToNewest();
+  }
+
+  /// PD-94: the reply is part of the draft: a changed reply is reported to it once, after the frame; a draft that
+  /// arrives with a reply puts it back above the box once the original is in the log.
+  void _syncReplyWithDraft(MessagesState state) {
+    final replyId = _replyingTo?.messageId;
+    if (replyId != _replyInDraft) {
+      final reported = replyId;
+      _replyInDraft = reported;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _drafts.setReply(widget.conversationId, reported);
+      });
+    }
+  }
+
+  void _restoreReply(Draft? draft, MessagesState state) {
+    final wanted = draft?.replyToMessageId;
+    if (wanted == null || _replyingTo != null || _replyInDraft == wanted) return;
+    final original = state.log.byServerId(wanted);
+    if (original == null || original.isDeleted) return;
+    _replyInDraft = wanted;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _replyingTo = _previewOf(original));
+    });
   }
 
   /// PD-90: the sticker panel. A tap sends the sticker at once (the same outbox, idempotency key and
@@ -1424,6 +1518,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
     final paymentLock = _paymentLock;
 
+    // PD-94: the finished recording is part of this chat's draft (kept on the device, then the server), and goes with it
+    // when it is deleted or sent.
+    ref.listen(voiceComposerProvider(widget.conversationId), (previous, next) {
+      final was = previous?.draft;
+      final now = next.draft;
+      if (now != null && now != was) {
+        _drafts.setMedia(
+          widget.conversationId,
+          DraftMedia(
+            kind: MessageKind.voice,
+            mimeType: now.mimeType,
+            byteSize: now.byteSize,
+            durationMs: now.duration.inMilliseconds,
+            localPath: now.filePath,
+          ),
+        );
+      } else if (was != null && now == null) {
+        final held = ref.read(draftsProvider).value?[widget.conversationId]?.media;
+        if (held != null && held.isVoice) _drafts.setMedia(widget.conversationId, null);
+      }
+    });
+    // PD-94: the server's words arrived for this chat (the reply too): the reply above the box follows them.
+    ref.listen(draftAdoptionProvider.select((m) => m[widget.conversationId]), (previous, next) {
+      if (next == null || next.seq == previous?.seq) return;
+      final wanted = next.draft.replyToMessageId;
+      if (wanted == null) {
+        if (_replyingTo != null && _replyInDraft != null) {
+          _replyInDraft = null;
+          setState(() => _replyingTo = null);
+        }
+        return;
+      }
+      _replyInDraft = null;
+      _restoreReply(next.draft, state);
+    });
+    _restoreReply(_savedDraft(), state);
+    _syncReplyWithDraft(state);
+
     // Count arrivals while the user is reading history, so the pill can say there is
     // something new without ever moving the viewport under them.
     // Counted by sequence, not by length: loading OLDER history lengthens the log too.
@@ -1601,6 +1733,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           ?widget.addedStaffBar,
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
+          // PD-94: a colleague's shared draft in this chat (staff only; the server sends none to anyone else).
+          ColleagueDraftsStrip(conversationId: widget.conversationId),
           if (_selecting && _iosSelect)
             _selectionBottomBar(state)
           else if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
@@ -1646,6 +1780,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             initialDraft: _savedDraft(),
             onDraftChanged: _typingSender?.typed,
             onDraft: (draft) => ref.read(draftsProvider.notifier).set(widget.conversationId, draft),
+            // PD-94: what the server holds goes in the box when nothing was typed since; the photo or recording the
+            // draft holds shows above it, and is sent (by the server, once) with Send.
+            draftAdoption: ref.watch(draftAdoptionProvider.select((m) => m[widget.conversationId])),
+            draftMedia: ref.watch(draftsProvider.select((d) => d.value?[widget.conversationId]?.media)),
+            onRemoveDraftMedia: () => _drafts.setMedia(widget.conversationId, null),
+            onSendDraftMedia: (body) => unawaited(_sendDraftWithMedia(body, controller)),
             // LD-12: a text the content filter refused comes back to the field.
             contentRefusal: state.contentRefusal,
             onContentRefusalShown: controller.contentRefusalShown,

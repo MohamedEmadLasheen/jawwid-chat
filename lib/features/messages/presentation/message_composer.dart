@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../../../core/media/local_image.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
@@ -13,6 +14,7 @@ import '../../lessons/presentation/lesson_ticket_sheet.dart';
 import '../../stickers/presentation/sticker_icon.dart';
 import '../../supervision/presentation/supervision_ticket_sheet.dart';
 import '../../whiteboards/data/board_emoji_font.dart';
+import '../application/drafts_controller.dart' show DraftAdoption;
 import '../application/messages_controller.dart' show ContentRefusal;
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
@@ -23,6 +25,7 @@ import 'emoji/emoji_picker.dart';
 import 'emoji/emoji_source.dart';
 import 'emoji/emoji_store.dart';
 import 'voice_hold_button.dart';
+import 'voice_message_player.dart';
 import 'voice_recorder_bar.dart';
 
 /// The message composer.
@@ -65,6 +68,10 @@ class MessageComposer extends StatefulWidget {
     this.onDraftChanged,
     this.initialDraft,
     this.onDraft,
+    this.draftAdoption,
+    this.draftMedia,
+    this.onRemoveDraftMedia,
+    this.onSendDraftMedia,
     this.contentRefusal,
     this.onContentRefusalShown,
     this.editing,
@@ -105,6 +112,18 @@ class MessageComposer extends StatefulWidget {
   /// PD-37: the unsent message -- its text and its picked mentions -- every
   /// time the text changes (a blank one after sending), to keep as the draft.
   final void Function(Draft draft)? onDraft;
+
+  /// PD-94: the server's text for this chat arrived (another device wrote it, or a save was merged) while nothing
+  /// was typed since the last save. Put in the field when [DraftAdoption.seq] changes -- never typed over.
+  final DraftAdoption? draftAdoption;
+
+  /// PD-94: the photo or finished recording this chat's draft holds (shown above the field), and how to take it out.
+  final DraftMedia? draftMedia;
+  final VoidCallback? onRemoveDraftMedia;
+
+  /// PD-94: Send while the draft holds a photo or recording: the draft is sent as it is (the server sends its
+  /// media). The field is emptied for it; the screen puts the words back if the send fails.
+  final void Function(String body)? onSendDraftMedia;
 
   /// PD-37: every change of the draft (an empty one after sending), so the
   /// screen can say "typing…". Null says nothing.
@@ -174,7 +193,7 @@ class _MessageComposerState extends State<MessageComposer> {
   MentionCandidates? _options;
   int _request = 0;
 
-  bool get _canSend => _controller.text.trim().isNotEmpty;
+  bool get _canSend => _controller.text.trim().isNotEmpty || (widget.draftMedia != null && widget.editing == null);
 
   /// The person has typed here: a draft arriving later no longer applies.
   bool _edited = false;
@@ -224,6 +243,10 @@ class _MessageComposerState extends State<MessageComposer> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialDraft != oldWidget.initialDraft && !_edited && _controller.text.isEmpty) {
       _restore(widget.initialDraft);
+    }
+    final adoption = widget.draftAdoption;
+    if (adoption != null && adoption.seq != oldWidget.draftAdoption?.seq && widget.editing == null) {
+      _adopt(adoption.draft);
     }
     if (widget.contentRefusal != oldWidget.contentRefusal) _applyRefusal(widget.contentRefusal);
     final editing = widget.editing;
@@ -279,6 +302,21 @@ class _MessageComposerState extends State<MessageComposer> {
     _restoring = false;
   }
 
+  /// The server's text, put in the field. Not typing: it says nothing to [MessageComposer.onDraftChanged] or
+  /// [MessageComposer.onDraft] (the draft already is this).
+  void _adopt(Draft draft) {
+    final text = draft.text;
+    if (_controller.text == text) return;
+    _picked
+      ..clear()
+      ..addAll(draft.mentions);
+    _reported = text;
+    _edited = false;
+    _restoring = true;
+    _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _restoring = false;
+  }
+
   @override
   void dispose() {
     _holdHintTimer?.cancel();
@@ -303,6 +341,7 @@ class _MessageComposerState extends State<MessageComposer> {
         widget.onDraft?.call(Draft(
           _reported,
           mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
+          replyToMessageId: widget.replyingTo?.messageId,
         ));
       }
     }
@@ -357,6 +396,14 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _send() {
     final body = _controller.text.trim();
+    // PD-94: a draft with a photo or recording is sent as it is, words or none.
+    final media = widget.draftMedia;
+    if (media != null && widget.editing == null && widget.onSendDraftMedia != null) {
+      widget.onSendDraftMedia!(body);
+      _picked.clear();
+      _controller.clear();
+      return;
+    }
     // Guard again at the call site: a whitespace-only message must never leave the device,
     // even if the button somehow became enabled.
     if (body.isEmpty) return;
@@ -432,6 +479,12 @@ class _MessageComposerState extends State<MessageComposer> {
             ),
           if (widget.editing != null)
             _EditBanner(onCancel: widget.onCancelEdit),
+          if (widget.draftMedia != null && widget.editing == null && !(voice != null && voice.isActive))
+            _DraftMediaBar(
+              media: widget.draftMedia!,
+              conversationId: widget.conversationId,
+              onRemove: widget.onRemoveDraftMedia,
+            ),
           if (widget.replyingTo != null)
             _ReplyBanner(
               reply: widget.replyingTo!,
@@ -577,6 +630,77 @@ class _MessageComposerState extends State<MessageComposer> {
             ),
           ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// PD-94: the photo or recording the draft holds, above the field: seen, heard, or taken out.
+class _DraftMediaBar extends StatelessWidget {
+  const _DraftMediaBar({required this.media, required this.conversationId, this.onRemove});
+
+  final DraftMedia media;
+  final String conversationId;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    final source = media.source;
+    final Widget body;
+    if (media.isVoice) {
+      body = source == null
+          ? Text(l10n.draftRecordingLabel, style: theme.textTheme.labelMedium)
+          : VoiceMessagePlayer(
+              conversationId: conversationId,
+              attachment: Attachment(
+                id: 'draft-voice',
+                kind: MessageKind.voice,
+                url: source,
+                mimeType: media.mimeType,
+                byteSize: media.byteSize,
+                durationMs: media.durationMs,
+              ),
+              foreground: tokens.colorTextPrimary,
+            );
+    } else {
+      body = Row(
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.all(Radii.radiusMd),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: source == null
+                  ? const Icon(Icons.image_outlined)
+                  : Image(
+                      image: media.localPath != null ? localImageProvider(media.localPath!) : NetworkImage(source),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, _, _) => const Icon(Icons.image_not_supported_outlined),
+                    ),
+            ),
+          ),
+          const SizedBox(width: Spacing.spacing3),
+          Expanded(child: Text(l10n.draftPhotoLabel, style: theme.textTheme.labelMedium)),
+        ],
+      );
+    }
+    return Container(
+      key: const ValueKey('composer-draft-media'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsetsDirectional.only(start: Spacing.spacing4, end: Spacing.spacing1, top: Spacing.spacing2, bottom: Spacing.spacing2),
+      child: Row(
+        children: [
+          Expanded(child: body),
+          IconButton(
+            key: const ValueKey('composer-draft-media-remove'),
+            onPressed: onRemove,
+            icon: const Icon(Icons.close),
+            tooltip: l10n.draftRemoveMedia,
+          ),
         ],
       ),
     );
