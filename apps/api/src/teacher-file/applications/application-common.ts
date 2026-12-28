@@ -41,16 +41,22 @@ export function trackingUrl(token: string): string | null {
   return base ? `${base}/apply/status/${token}` : null;
 }
 
-/** Chat is one organization today; the public page belongs to it. */
+/**
+ * Chat is one organization today; the public page belongs to it (chat.default_organization_id()). `APPLY_ORGANIZATION_ID`
+ * names another one (a tenant, or a test).
+ */
 export async function publicOrganizationId(prisma: PrismaService): Promise<string> {
-  const rows = await prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.organization ORDER BY created_at ASC LIMIT 1`;
+  const named = (process.env.APPLY_ORGANIZATION_ID ?? '').trim();
+  const rows = named
+    ? await prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.organization WHERE id = ${named}::uuid`
+    : await prisma.$queryRaw<Array<{ id: string }>>`SELECT o.id::text AS id FROM chat.organization o WHERE o.id = chat.default_organization_id()`;
   if (!rows[0]) throw new CommError(CommErrorCode.TEACHER_APPLICATION_NOT_FOUND, 'no organization', 404);
   return rows[0].id;
 }
 
 export async function ensureDefaults(prisma: PrismaService, org: string): Promise<void> {
   const [row] = await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.teacher_application_question WHERE organization_id = ${org}::uuid`;
-  if ((row?.n ?? 0) === 0) await prisma.$queryRaw`SELECT chat.seed_teacher_application_defaults(${org}::uuid)`;
+  if ((row?.n ?? 0) === 0) await prisma.$executeRaw`SELECT chat.seed_teacher_application_defaults(${org}::uuid)`;
 }
 
 interface QRaw {
