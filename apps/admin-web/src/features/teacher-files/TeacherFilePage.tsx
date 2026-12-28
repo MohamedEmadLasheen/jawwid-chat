@@ -36,6 +36,7 @@ import { DeletionRequestBanner } from './DeletionRequest'
 import { ChangeSignInButton } from './ChangeSignIn'
 import { By } from './Byline'
 import { LessonReports } from './LessonReports'
+import { DisciplineRecords } from './DisciplineRecords'
 import { useFollowupAccess } from '@/features/teacher-followup/api'
 import { F } from '@/features/teacher-followup/copy'
 import { FollowupTab } from '@/features/teacher-followup/FollowupTab'
@@ -324,6 +325,8 @@ function FileSections({
       {tab === 'records' && (
         <>
           <Complaints file={file} onAdd={onAdd} />
+          {/* Lateness, absences and the decisions on them (the file's own record of the Attendance page). */}
+          {file.access.canWriteSupervision && <DisciplineRecords teacherId={file.teacher.id} />}
           {/* PD-11's timeline: every record about the teacher in one line, plus notes and the bonus ticket. */}
           <SupervisionTimeline teacherId={file.teacher.id} canWrite={file.access.canWriteSupervision} />
           {/* RQA-F1: the reports behind the on-time figure, for the month chosen on Overview. */}

@@ -884,7 +884,7 @@ export class DisciplineService {
       const message = e instanceof Error ? e.message : String(e);
       const code = (e as { code?: string }).code;
       if (code === 'P2002' || /teacher_violation_once_per_lesson|Unique constraint failed/.test(message)) {
-        throw stateError('this lesson already has that violation recorded');
+        throw stateError('this lesson already has that violation recorded', { reason: 'already_recorded' });
       }
       if (/23514|check_violation|42501|insufficient_privilege/.test(message)) {
         throw stateError(/message: "([^"]+)"/.exec(message)?.[1] ?? 'discipline does not allow this');
@@ -898,8 +898,8 @@ function invalid(reason: string) {
   return new CommError(CommErrorCode.VALIDATION, reason, 400);
 }
 
-function stateError(reason: string) {
-  return new CommError(CommErrorCode.DISCIPLINE_STATE, reason, 409);
+function stateError(reason: string, detail?: Record<string, unknown>) {
+  return new CommError(CommErrorCode.DISCIPLINE_STATE, reason, 409, detail);
 }
 
 function textField(body: Record<string, unknown>, field: string, required: boolean): string | null {
