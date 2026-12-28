@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chooseOption } from '@/test/select'
 import { navAreas, visibleAreas } from '@/core/permissions/capabilities'
 import type { GroupDetail, GroupMember } from './api'
 import { groupsApi } from './api'
-import { GroupBody } from './GroupPage'
+import { GroupBody, GroupPage } from './GroupPage'
 import { hasSingleStudentAlert, priceMark } from './model'
 
 /** PD-94: the group page's rules, through the real components with `fetch` answered at the network boundary. Synthetic people only. */
@@ -140,6 +141,14 @@ describe('the group page', () => {
     await user.click(within(dlg).getByRole('button', { name: 'طلب دفع' }))
     await waitFor(() => expect(calls('POST', /\/payment-requests$/)).toHaveLength(1))
     expect(JSON.parse(String((calls('POST', /\/payment-requests$/)[0]![1] as RequestInit).body))).toEqual({ learnerId: 'k-1', lessons: 4 })
+  })
+
+  it('a viewer refused the group but allowed to read its teacher rate (the Teachers manager) gets the rate panel alone', async () => {
+    on('GET', /\/lesson-groups\/grp-1$/, () => json({ error: { code: 'COMM.FORBIDDEN', message: 'no' } }, 403))
+    on('GET', /\/teacher-rate$/, () => json({ hourlyRate: 60, currency: 'EGP', effectiveFrom: '2026-11-01' }))
+    renderWithProviders(<Routes><Route path="/lesson-groups/:id" element={<GroupPage />} /></Routes>, { staff, locale: 'ar', route: '/lesson-groups/grp-1' })
+    expect(await screen.findByTestId('lg-rate-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'إضافة طالب' })).toBeNull()
   })
 
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {

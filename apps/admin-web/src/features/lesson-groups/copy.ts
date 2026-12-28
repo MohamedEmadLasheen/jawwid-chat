@@ -126,6 +126,7 @@ export const G = {
   moveNeedPreview: { en: 'Read the calculation first, then confirm.', ar: 'اقرأ الحساب أولًا ثم أكّد.' },
 
   // Teacher rate (a separate panel: only when the server allows it)
+  noAccess: { en: 'You do not have access to this group.', ar: 'ليس لديك صلاحية على هذا الجروب.' },
   rateTitle: { en: 'Teacher\'s hourly rate for this group', ar: 'أجر المعلم بالساعة لهذا الجروب' },
   rateHint: { en: 'Paid once per lesson, whatever the number of students, when the report is submitted. No +10 bonus.', ar: 'يُدفع مرة واحدة عن كل حصة مهما كان عدد الطلاب، عند تسليم التقرير. بدون زيادة الـ 10.' },
   rateAmount: { en: 'Hourly rate', ar: 'الأجر بالساعة' },

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -12,7 +13,7 @@ import type { GroupDetail, GroupMember } from './api'
 import { AddStudentDialog } from './AddStudentDialog'
 import { G, KIND_TEXT, PRICE_KIND_TEXT, TRIAL_TEXT } from './copy'
 import { GroupForm } from './GroupForm'
-import { useGroup, useGroups, useJoinPreview, usePaymentRequest, useRemoveMember } from './hooks'
+import { useGroup, useGroups, useJoinPreview, usePaymentRequest, useRemoveMember, useTeacherRate } from './hooks'
 import { hasSingleStudentAlert, minuteLabel, priceMark, sortSlots } from './model'
 import { MoveDialog } from './MoveDialog'
 import { LESSON_GROUPS_PATH } from './paths'
@@ -30,9 +31,13 @@ export function GroupPage() {
   return (
     <div className="page">
       <div className="page__inner">
-        <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
-          {q.data && <GroupBody group={q.data} />}
-        </QueryBoundary>
+        {q.error instanceof ApiError && q.error.status === 403 ? (
+          <RateOnly id={id} />
+        ) : (
+          <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
+            {q.data && <GroupBody group={q.data} />}
+          </QueryBoundary>
+        )}
       </div>
     </div>
   )
@@ -213,5 +218,20 @@ function PayDialog({ group, member, onClose, onSent }: { group: GroupDetail; mem
       {p && <p>{tx(G.payAmount)}: {formatMoney(lessons * per, group.currency, locale)} ({number(lessons)} × {formatMoney(per, group.currency, locale)})</p>}
       {pay.error != null && <p className="field__error" role="alert">{describeScheduleError(pay.error, locale)}</p>}
     </Dialog>
+  )
+}
+
+/**
+ * The Teachers department manager may set the group's pay but not run the group, so the server refuses the group itself
+ * (403). Such a viewer gets the rate panel alone; anyone else who is refused the group gets the refusal.
+ */
+function RateOnly({ id }: { id: string }) {
+  const tx = useScheduleText()
+  const rate = useTeacherRate(id)
+  return (
+    <>
+      <PageHeader back={{ to: LESSON_GROUPS_PATH, label: tx(G.backToList) }} title={tx(G.rateTitle)} />
+      {rate.isLoading ? null : rate.isError ? <p className="field__error" role="alert">{tx(G.noAccess)}</p> : <TeacherRatePanel groupId={id} />}
+    </>
   )
 }
