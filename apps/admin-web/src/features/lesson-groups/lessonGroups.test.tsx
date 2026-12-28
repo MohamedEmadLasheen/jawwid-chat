@@ -6,6 +6,7 @@ import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chooseOption } from '@/test/select'
 import { navAreas, visibleAreas } from '@/core/permissions/capabilities'
 import type { GroupDetail, GroupMember } from './api'
+import { groupsApi } from './api'
 import { GroupBody } from './GroupPage'
 import { hasSingleStudentAlert, priceMark } from './model'
 
@@ -114,6 +115,16 @@ describe('the group page', () => {
     await waitFor(() => expect(calls('PUT', /\/slots$/)).toHaveLength(1))
     expect(JSON.parse(String((calls('PUT', /\/slots$/)[0]![1] as RequestInit).body))).toEqual({ slots: [{ weekday: 6, startMinute: 1020, durationMinutes: 90 }] })
     expect(JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))).not.toHaveProperty('teacherId')
+  })
+
+  it('the student and supervisor pickers never ask for more than 100 per page (the server answers 400 above that) and read every page', async () => {
+    const page = (ids: number[]) => json({ students: ids.map((n) => ({ id: `k-${n}`, name: `طالب ${n}`, family: { displayName: 'أسرة' } })), filters: { supervisors: [{ id: 's-1', name: 'مشرف' }] }, total: 4 })
+    on('GET', /\/learners\?.*page=2/, () => page([101, 102]))
+    on('GET', /\/learners\?.*page=1/, () => page([1, 2]))
+    const all = await groupsApi.learners()
+    expect(all.students.map((s) => s.id)).toEqual(['k-1', 'k-2', 'k-101', 'k-102'])
+    for (const [u] of fetchMock.mock.calls) expect(Number(new URL(String(u), 'http://x').searchParams.get('limit'))).toBeLessThanOrEqual(100)
+    expect(all.filters.supervisors).toHaveLength(1)
   })
 
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
