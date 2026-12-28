@@ -9,12 +9,13 @@ import type { CalendarLesson, CalendarStats, Supervisor } from './api'
 import { useCalendarStats } from './hooks'
 import { VIEWS, apiQuery, type View, type ViewState } from './viewState'
 import { CATEGORY_LABEL, KIND_LABEL, VIEW_LABEL, OUTCOME_LABEL, S, STATUS_LABEL, dayLabel, hoursOf, joinList, percentOf, useScheduleText } from './copy'
-import { lessonTime } from './Timeline'
+import { isGroupLesson, lessonTime } from './Timeline'
 import { MoveOneLessonDialog } from '@/features/teachers/LessonDialogs'
 import { PauseStudentDialog, ReturnNowDialog } from './PauseActions'
 import { CancelTrialDialog, MoveTrialDialog } from './TrialActions'
 import { WeeklyChangeDialog } from '@/features/teachers/WeeklyChangeDialog'
 import { PALETTE, isPaletteKey, swatchClass } from './palette'
+import { GroupLessonPanel } from '@/features/lesson-groups/GroupLessonPanel'
 
 /**
  * PD-38: the view's figures, the by-teacher table, the legend (a "?" in the
@@ -208,6 +209,7 @@ export function LegendHelp({
           <ul className="sc-help__list">
             <li><Sample cls="sc-c-sky" />{tx(S.legendSupervisorFill)}</li>
             <li><Sample cls="sc-sample--plain" />{tx(S.noColorLesson)}</li>
+            <li><span className="sc-sample sc-c-group sc-sample--group sc-sample--icon" aria-hidden="true"><Icon name="users" size={12} /></span>{tx(S.legendGroup)}</li>
             <li><Sample cls="sc-c-sky sc-sample--trial" />{tx(S.legendTrial)}</li>
             <li><span className="sc-sample sc-c-sky sc-sample--icon" aria-hidden="true"><Icon name="history" size={13} /></span>{tx(S.legendMakeup)}</li>
             <li><span className="sc-sample sc-sample--paused sc-sample--icon" aria-hidden="true"><Icon name="pause" size={13} /></span>{tx(S.legendPaused)}</li>
@@ -266,6 +268,21 @@ export function LessonDetails({
   zone?: string
   onClose: () => void
 }) {
+  // PD-93: a group lesson has its own details (the students, postpone, substitute) and none of a student's actions.
+  if (isGroupLesson(lesson)) return <GroupLessonPanel lesson={lesson} teacherName={teacherName} clash={clash} uncovered={uncovered} onClose={onClose} />
+  return <PrivateLessonDetails lesson={lesson} supervisors={supervisors} teacherName={teacherName} clash={clash} uncovered={uncovered} deskAccess={deskAccess} zone={zone} onClose={onClose} />
+}
+
+function PrivateLessonDetails({
+  lesson,
+  supervisors,
+  teacherName,
+  clash,
+  uncovered,
+  deskAccess,
+  zone = ACADEMY_ZONE,
+  onClose,
+}: Parameters<typeof LessonDetails>[0]) {
   const tx = useScheduleText()
   const { locale } = useI18n()
   const supervisor = supervisors.find((s) => s.colorKey !== null && s.colorKey === lesson.colorKey)

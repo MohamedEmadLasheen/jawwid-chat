@@ -148,6 +148,15 @@ export function findIssues(data: Pick<CalendarWindow, 'days' | 'lessons'>): Find
       issues.push({ kind: 'conflict', key: `conflict|${k}|${group[0]!.id}`, teacherId, day, lessons: group })
       mark(k, 'conflict')
     }
+    // PD-93: a group is ONE lesson of the teacher (it can only clash with the teacher's other lessons, above); the
+    // server also says when a STUDENT of the group is busy at the same time, which draws the same orange ring.
+    for (const l of lessons) {
+      if (!l.anonymous && l.studentClash && isLive(l) && !clashing.has(l.id)) {
+        clashing.add(l.id)
+        issues.push({ kind: 'conflict', key: `conflict|student|${l.id}`, teacherId, day, lessons: [l] })
+        mark(k, 'conflict')
+      }
+    }
     const leave = intervals.get(k)?.leave ?? []
     if (leave.length > 0) {
       const inLeave = lessons.filter((l) => isLive(l) && inAny(l, leave)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))

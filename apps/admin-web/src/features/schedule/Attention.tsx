@@ -142,7 +142,9 @@ export function AttentionPanel({
             )
             if (issue.kind === 'conflict') {
               text =
-                issue.lessons.length === 2 && second && (first.anonymous || second.anonymous)
+                issue.lessons.length === 1
+                  ? line(S.attnStudentClash, { teacher, time: time(first), group: name(lessonName(first, tx)) })
+                  : issue.lessons.length === 2 && second && (first.anonymous || second.anonymous)
                   ? line(S.attnConflictAt, { teacher, time: time(first) })
                   : issue.lessons.length === 2 && second
                   ? line(S.attnConflict, { teacher, time: time(first), a: name(lessonName(first, tx)), b: name(lessonName(second, tx)) })

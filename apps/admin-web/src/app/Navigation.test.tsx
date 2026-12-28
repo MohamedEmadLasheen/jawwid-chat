@@ -91,10 +91,10 @@ describe('The navigation registry', () => {
     // (Users and Team are no entries now: tabs and a view of Accounts.)
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
     // Today holds the Dashboard and Tasks, Attendance & complaints holds Reports, and Statistics is a tab of Teachers: none has a rail entry.
-    // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries.
-    expect(keys).toHaveLength(19)
+    // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries, plus PD-93's groups and courses.
+    expect(keys).toHaveLength(20)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
+      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
@@ -137,6 +137,8 @@ describe('The navigation registry', () => {
           ...(!billingReader && visibleAreas(role).includes('payments') ? ['payments'] : []),
           // PD-59: the Sales pipeline waits for `sales` (GET /lessons/access), not asked here.
           ...(visibleAreas(role).includes('sales-pipeline') ? ['sales-pipeline'] : []),
+          // PD-93: groups and courses wait for Sales or Operations as well.
+          ...(visibleAreas(role).includes('lesson-groups') ? ['lesson-groups'] : []),
           ...(!lessonManager && visibleAreas(role).includes('trials') ? ['trials'] : []),
           // New students waits for Sales or Operations (GET /lessons/access), neither asked here.
           ...(visibleAreas(role).includes('new-students') ? ['new-students'] : []),
@@ -173,7 +175,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/certificates', '/materials', '/payroll', '/settings'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/lesson-groups', '/certificates', '/materials', '/payroll', '/settings'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -753,7 +755,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(19)
+    expect(within(nav).getAllByRole('link')).toHaveLength(20)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

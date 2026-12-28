@@ -198,7 +198,7 @@ export function DayBoard({ data, day, findings, highlight, highlightTeacher, now
                     onLesson(l)
                   }}
                 >
-                  <strong dir="auto">{lessonName(l, tx)}</strong>
+                  <strong dir="auto">{lessonName(l, tx, locale)}</strong>
                   <span dir="auto">{teacherNames.get(l.teacherId) ?? ''}</span>
                   <span className="sc-db__list-time">{clock12In(l.startsAt, zone, locale)} – {clock12In(l.endsAt, zone, locale)}</span>
                 </button>
@@ -317,7 +317,7 @@ function TeacherRow({
               onClick={() => onLesson(l)}
             >
               <LessonMarks l={l} size={11} />
-              {!l.anonymous && <span className="sc-lesson__name"><bdi>{lessonName(l, tx)}</bdi></span>}
+              {!l.anonymous && <span className="sc-lesson__name"><bdi>{lessonName(l, tx, locale)}</bdi></span>}
             </button>
           )
         })}
