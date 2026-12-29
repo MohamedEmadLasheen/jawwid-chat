@@ -11,11 +11,11 @@ Code: `apps/api/src/new-students/new-students-stats.ts` (the rule, pure), `new-s
 
 A student is counted **once**, on the day they **joined**. Never on the day someone typed them into Chat.
 
-1. **Typed join day** (`chat.person_occasion.joined_on`, the "join day" on the student): it wins. It is how an old
+1. **Typed join day** (`chat.person_occasion.joined_on`, the "join day" on the student): it wins (only a day staff set, `joined_source = admin`; a backfilled day is the entry day and is ignored). It is how an old
    student moved into the system keeps the real month. Set with `POST /learners/:id/enrollment { joinedOn }`
    (the child's supervisor, the managers, the super admin: the existing `manage_enrollment` gate).
 2. Otherwise the day (academy zone) of the student's **first subscription of any kind**, but only when that first
-   subscription is a **paid** one (`payment_request` or `instalment_plan`; voided ones are ignored). A student whose first credit is
+   subscription is a **paid** one (`payment_request`, `instalment_plan` or `payment`; voided ones are ignored). A student whose first credit is
    `carried_over`, `backfill` or `staff` is an old student: a later renewal is not a joining.
 3. Otherwise **unknown**: counted in no month, shown apart as "تاريخ الانضمام غير معروف", with a button to set the day.
 
