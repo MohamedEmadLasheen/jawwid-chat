@@ -53,7 +53,7 @@ export const T = {
   scope_both: { en: 'Both', ar: 'الاثنان' },
   scopeHint: { en: 'Decides whether the student-count rate applies: Arabs = all his students count; Both = only students marked Arab; Non-Arabs = no tier.', ar: 'يحدد هل ينطبق سعر عدد الطلاب: عرب = كل طلابه يُحسبون، الاثنان = من حُدد أنه عربي فقط، غير عرب = بلا شرائح.' },
   // the Arab mark
-  marksTitle: { en: 'Arab students', ar: 'الطلاب العرب' },
+  marksTitle: { en: 'Arab and non-Arab students', ar: 'الطلاب العرب والأعاجم' },
   marksHint: { en: 'Choose Arab or non-Arab for each student, or select several and choose once. The hourly tier reads this choice (only for teachers who teach both).', ar: 'اختر عربي أو أعجمي لكل طالب، أو حدّد عدة طلاب واختر مرة واحدة. شريحة السعر تقرأ هذا الاختيار (مع المعلمين الذين يدرّسون الاثنين فقط).' },
   marksEmpty: { en: 'This teacher has no students.', ar: 'هذا المعلم ليس له طلاب.' },
   markArab: { en: 'Arab', ar: 'عربي' },
