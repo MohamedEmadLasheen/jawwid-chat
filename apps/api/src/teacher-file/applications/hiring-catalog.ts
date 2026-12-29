@@ -2,7 +2,7 @@ import type { QuestionKind } from './application-answers';
 import type { HiringLevel } from './application-stages';
 
 /**
- * PD-95: what the staff-hiring circle starts with: the departments, the jobs (which are open), the form, the practical
+ * PD-96: what the staff-hiring circle starts with: the departments, the jobs (which are open), the form, the practical
  * tasks and the saved messages. Seeded once per organization by `ensureHiringDefaults` (insert-if-missing, so what
  * management edited afterwards is never overwritten). The owner's words are used as given; nothing here is invented.
  */

@@ -1,4 +1,4 @@
--- Rollback of 20261228210000_chat_staff_hiring.sql (PD-95). Drops every staff-hiring record (applications of the
+-- Rollback of 20261228220000_chat_staff_hiring.sql (PD-96). Drops every staff-hiring record (applications of the
 -- 'hiring' circle, their files rows, events, messages, tasks and answers) and the hiring questions and texts; export first
 -- if any real ones exist. The teacher circle keeps its rows; a teacher application sitting in لقاء الإدارة goes back to training.
 delete from chat.teacher_application where circle = 'hiring';
@@ -95,7 +95,7 @@ on conflict (organization_id, key) do nothing;
 end $fn$;
 revoke all on function chat.seed_teacher_application_defaults(uuid) from public;
 
--- the purge list as 20261228200000 (PD-94) left it
+-- the purge list as 20261228210000 (PD-95 message drafts) left it
 create or replace function chat._purge_polymorphic_ignored()
 returns table (child text, col text)
 language sql immutable set search_path = pg_catalog, pg_temp
@@ -132,6 +132,7 @@ as $$
     -- PD-79: a batch groups the rows of one length change; it names no account or person.
     -- PD-94: who recorded or noted an attendance line, and which payment request paid a group credit, are history of that
     -- group lesson, not personal data of an account: a purge never follows them.
+    ('message_draft', 'updated_by'),
     ('lesson_attendance', 'recorded_by'), ('lesson_attendance', 'noted_by'), ('lesson_group_credit', 'request_id'),
     ('lesson_length_change', 'batch_id'), ('lesson_length_rule', 'batch_id'), ('org_setting', 'updated_by')
   ) v (child, col)

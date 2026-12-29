@@ -1,5 +1,5 @@
 -- =============================================================================
--- Staff hiring "وظائف جَوِّد" (PD-95)
+-- Staff hiring "وظائف جَوِّد" (PD-96)
 -- =============================================================================
 -- Built ON the teacher application circle (PD-92): the same applications, questions, saved texts, files, events and
 -- messages tables, the same tracking page. Nothing is copied into a second system. What is added:
@@ -12,7 +12,7 @@
 --     another answer equals a value); the kind `audio` (a recorded or uploaded voice); the file kind `audio`.
 -- The teacher circle keeps its rows, its form (audience 'teacher') and its behaviour.
 -- Access stays the API's owner connection only (RLS on, no policy, no grant). Forward migration; rollback:
--- db/rollback/20261228210000_chat_staff_hiring.down.sql (drops every hiring record: export first if any real ones exist).
+-- db/rollback/20261228220000_chat_staff_hiring.down.sql (drops every hiring record: export first if any real ones exist).
 
 -- ---- departments and jobs ---------------------------------------------------------------------------------------------
 create table if not exists chat.hiring_department (
@@ -197,7 +197,7 @@ end $fn$;
 revoke all on function chat.seed_teacher_application_defaults(uuid) from public;
 
 -- PD-73 (account purge) must know every uuid column without a foreign key. This is the list as of 20261228200000 (PD-94)
--- plus the columns of PD-95 that name a staff member (who changed, who sent, who holds the meeting): history of the
+-- plus the columns of PD-96 that name a staff member (who changed, who sent, who holds the meeting): history of the
 -- application, not personal data of an account, so a purge never follows them.
 create or replace function chat._purge_polymorphic_ignored()
 returns table (child text, col text)
@@ -232,11 +232,13 @@ as $$
     -- are history of the application, not personal data of an account: a purge of that account never follows them.
     ('teacher_application', 'planned_teacher_id'), ('teacher_application_event', 'actor_id'),
     ('teacher_application_message', 'created_by'), ('teacher_application_text', 'updated_by'),
-    -- PD-95: the same for the department manager's opinion, the note and the holder of the management meeting, who
+    -- PD-96: the same for the department manager's opinion, the note and the holder of the management meeting, who
     -- changed a job or a task, and who sent a task.
     ('teacher_application', 'dept_opinion_by'), ('teacher_application', 'meeting_assignee_id'),
     ('teacher_application', 'meeting_note_by'), ('hiring_job', 'updated_by'), ('hiring_task', 'updated_by'),
     ('hiring_application_task', 'sent_by'),
+    -- PD-95 (message drafts): who last edited a draft.
+    ('message_draft', 'updated_by'),
     -- PD-79: a batch groups the rows of one length change; it names no account or person.
     -- PD-94: who recorded or noted an attendance line, and which payment request paid a group credit, are history of that
     -- group lesson, not personal data of an account: a purge never follows them.
