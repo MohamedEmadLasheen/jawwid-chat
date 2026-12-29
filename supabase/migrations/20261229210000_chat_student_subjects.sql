@@ -36,10 +36,6 @@ create index learner_subject_learner_idx on chat.learner_subject (learner_id) wh
 create index learner_subject_conversation_idx on chat.learner_subject (conversation_id) where conversation_id is not null;
 alter table chat.learner_subject enable row level security;
 revoke all on chat.learner_subject from public, anon, authenticated, chat_app;
-grant select, insert, update on chat.learner_subject to chat_app;
-create policy learner_subject_org on chat.learner_subject to chat_app
-  using (organization_id = chat.current_organization_id() or chat.caller_is_server_side())
-  with check (organization_id = chat.current_organization_id() or chat.caller_is_server_side());
 
 create or replace function chat.guard_learner_subject()
 returns trigger
@@ -210,10 +206,6 @@ create index subject_package_subject_idx on chat.subject_package (subject_id, st
 create unique index subject_package_request_once on chat.subject_package (request_id) where request_id is not null and voided_at is null;
 alter table chat.subject_package enable row level security;
 revoke all on chat.subject_package from public, anon, authenticated, chat_app;
-grant select, insert, update on chat.subject_package to chat_app;
-create policy subject_package_org on chat.subject_package to chat_app
-  using (organization_id = chat.current_organization_id() or chat.caller_is_server_side())
-  with check (organization_id = chat.current_organization_id() or chat.caller_is_server_side());
 
 create table chat.subject_lock (
   subject_id       uuid primary key references chat.learner_subject (id) on delete cascade,
