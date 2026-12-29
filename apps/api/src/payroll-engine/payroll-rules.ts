@@ -181,6 +181,14 @@ export const AWARD_DEPT: Readonly<Record<AwardKind, PayDept>> = { sales_commissi
 export const AWARD_RATE: Readonly<Record<AwardKind, keyof PayRates>> = {
   sales_commission: 'salesCommissionUsdMinor', renewal_3m: 'renewal3mUsdMinor', renewal_6m: 'renewal6mUsdMinor', cross_sell: 'crossSellUsdMinor',
 };
+/**
+ * Owner, 2026-12-29: commission comes only from the manager's counts on the department items (PD-87). The automatic awards from
+ * subscriptions (new subscriber, 3/6-month renewal, cross-sale) add nothing to a slip unless PAYROLL_AUTOMATIC_AWARDS=on (a switch
+ * back, never set in production). Approved slips and chat.payroll_award rows are not touched either way.
+ */
+export function automaticAwardsOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.PAYROLL_AUTOMATIC_AWARDS === 'on';
+}
 export type AwardCounts = Partial<Record<AwardKind, number>>;
 
 /** One paid subscription as the rules see it. `priorPaid`: the child already had an earlier paid (or carried-over) subscription. */
