@@ -11,6 +11,8 @@
  * Synthetic people only. Storage is an in-memory double; the mailer records instead of sending.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type Redis from 'ioredis';
@@ -578,5 +580,54 @@ describe('8. the English version of the public pages (2026-12-29)', () => {
     expect(en2.stageLabel).toBe('Waiting for review');
     expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json.stageLabel).toBe('في انتظار المراجعة');
     expect((await http(null, 'GET', '/apply/form?job=designer&lang=fr')).json.steps[0].title).toBe('بياناتك');
+  });
+});
+
+describe('9. a Safari recording (audio/mp4, 2026-12-29)', () => {
+  const SAFARI = readFileSync(join(__dirname, '../fixtures/safari-recording.mp4'));
+  async function mp4Upload(token: string, key: string, job?: string) {
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, ...(job ? { job } : {}), questionKey: key, mimeType: 'audio/mp4', byteSize: SAFARI.length, fileName: 'recording.mp4' });
+    expect(up.status).toBe(200);
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: SAFARI, mime: 'audio/mp4' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token, ...(job ? { job } : {}) })).status).toBe(200);
+    return up.json.uploadId as string;
+  }
+  it('a staff applicant’s voice (general recording) in audio/mp4 is accepted, and the owner gets a playable url with the same type', async () => {
+    const token = oldToken();
+    const id = await mp4Upload(token, 'voice', 'follow-supervisor');
+    const r = await http(null, 'POST', '/apply', { formToken: token, website: '', job: 'follow-supervisor', answers: staffAnswers({ voice: { uploadIds: [id], links: [] } }) });
+    expect(r.status).toBe(200);
+    const aid = await idOf(r.json.trackingToken);
+    const detail = (await http(owner(), 'GET', hire(`/${aid}`))).json;
+    const file = (detail.files as any[]).find((f) => f.questionKey === 'voice');
+    expect(file).toMatchObject({ kind: 'audio', mimeType: 'audio/mp4' });
+    const url = await http(owner(), 'GET', hire(`/${aid}/files/${file.id}/url`));
+    expect(url.status).toBe(200);
+    expect(url.json.mimeType).toBe('audio/mp4');
+  });
+  it('the Surat Hud recitation in audio/mp4 is accepted for a Quran teacher and staff can play it', async () => {
+    const token = oldToken();
+    const id = await mp4Upload(token, 'quran_voice');
+    const r = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran', quran_voice: { uploadIds: [id], links: [] } }) });
+    expect(r.status).toBe(200);
+    const aid = await idOf(r.json.trackingToken);
+    const detail = (await http(manager(), 'GET', `/teacher-applications/${aid}`)).json;
+    const file = (detail.files as any[]).find((f) => f.questionKey === 'quran_voice');
+    expect(file.mimeType).toBe('audio/mp4');
+    const url = await http(manager(), 'GET', `/teacher-applications/${aid}/files/${file.id}/url`);
+    expect(url.status).toBe(200);
+    expect(url.json.mimeType).toBe('audio/mp4');
+  });
+  it('a file that says audio/mp4 but is not one is refused', async () => {
+    const token = oldToken();
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, questionKey: 'quran_voice', mimeType: 'audio/mp4', byteSize: 40, fileName: 'x.mp4' });
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: Buffer.alloc(40, 7), mime: 'audio/mp4' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token })).status).toBe(400);
+  });
+  it('a refused upload says why in English when the applicant chose English', async () => {
+    const token = oldToken();
+    const r = await http(null, 'POST', '/apply/uploads?lang=en', { formToken: token, questionKey: 'quran_voice', mimeType: 'application/zip', byteSize: 10, fileName: 'x.zip' });
+    expect(r.status).toBe(400);
+    expect(r.json.error.message).toMatch(/not supported/);
   });
 });

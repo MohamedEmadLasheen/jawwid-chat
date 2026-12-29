@@ -201,7 +201,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
       const id = localId()
       files.current.set(id, file)
       queue.push({ file, id })
-      accepted.push({ id, name: file.name, size: file.size, status: 'uploading', progress: 0 })
+      accepted.push({ id, name: file.name, size: file.size, status: 'uploading', progress: 0, ...(q.kind === 'audio' && typeof URL.createObjectURL === 'function' ? { previewUrl: URL.createObjectURL(file) } : {}) })
     }
     setAnswers((a) => {
       const f = asFile(a[q.key])
@@ -225,6 +225,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
 
   const removeItem = (q: Question, item: UploadItem) => {
     files.current.delete(item.id)
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
     setAnswers((a) => {
       const f = asFile(a[q.key])
       return { ...a, [q.key]: { ...f, items: f.items.filter((i) => i.id !== item.id) } }

@@ -46,6 +46,9 @@ export function FileQuestion({ q, value, limits, describedBy, invalid, onFiles, 
                 <span className="ap-file__name" dir="auto">{item.name}</span>
                 <span className="ap-file__size">{formatSize(item.size)}</span>
               </div>
+              {item.previewUrl && item.status !== 'error' && (
+                <audio className="ap-file__audio" controls preload="metadata" src={item.previewUrl} aria-label={COPY.audio.listen} />
+              )}
               {item.status === 'uploading' && (
                 <div className="ap-file__row">
                   <div

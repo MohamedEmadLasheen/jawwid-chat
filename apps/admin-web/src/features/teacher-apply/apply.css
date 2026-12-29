@@ -278,3 +278,4 @@
 /* Dark: the brand tone is light there, so text on it is dark (white on mint is unreadable). */
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .ap-page { --ap-on-brand: #06262d; } }
 :root[data-theme='dark'] .ap-page { --ap-on-brand: #06262d; }
+.ap-file__audio { inline-size: 100%; margin-block: 8px 4px; min-block-size: 44px; }
