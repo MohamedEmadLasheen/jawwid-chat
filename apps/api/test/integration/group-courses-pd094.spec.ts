@@ -160,7 +160,7 @@ describe('a substitute teacher on one lesson', () => {
   it('is refused for a teacher who is not active, and for a lesson that was already closed', async () => {
     const f1 = await lessonOf(fiqhSlot, t1, '2026-11-07T08:00:00Z');
     await report(t1, f1);
-    await expect(substitute(f1, t2)).rejects.toThrow(/substitute/);
+    await expect(substitute(f1, t2)).rejects.toThrow(/closed lesson cannot be moved/);
   });
 });
 
@@ -218,8 +218,8 @@ describe('the subjects through the service', () => {
     const created = await groups.create(ownerId, {
       kind: 'monthly', name: 'كورس', subject: 'فقه', teacherId: t1, supervisorId: s.otherAdminId, priceMinor: 50000,
       supervisors: [{ staffId: s.otherAdminId, responsibility: 'الدفع' }, { staffId: extraSupId, responsibility: 'المتابعة' }],
-      slots: [{ weekday: 6, startMinute: 600, durationMinutes: 60 }],
-      subjects: [{ subject: 'عقيدة', teacherId: t2, slots: [{ weekday: 2, startMinute: 600, durationMinutes: 45 }] }],
+      slots: [{ weekday: 5, startMinute: 780, durationMinutes: 60 }],
+      subjects: [{ subject: 'عقيدة', teacherId: t2, slots: [{ weekday: 4, startMinute: 780, durationMinutes: 45 }] }],
     });
     expect(created.subjects).toHaveLength(2);
     expect(created.supervisors).toHaveLength(2);
