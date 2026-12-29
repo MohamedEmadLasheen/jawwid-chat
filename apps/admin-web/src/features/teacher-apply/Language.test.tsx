@@ -71,3 +71,16 @@ describe('the language switch', () => {
     document.documentElement.removeAttribute('data-theme')
   })
 })
+
+describe('Gulf-students experience minimum', () => {
+  it('refuses 0 with a kind message in Arabic and English, accepts 1', async () => {
+    const { validateStep } = await import('./form')
+    const q = [{ ...base, id: 'g', key: 'gulf_experience_years', kind: 'number' as const, step: 1, label: 'x', help: null }]
+    resetApplyLang()
+    expect(validateStep(q, { gulf_experience_years: '0' }, 1).gulf_experience_years).toBe('نشترط خبرة سنة واحدة على الأقل مع الطلاب الخليجيين')
+    expect(validateStep(q, { gulf_experience_years: '1' }, 1).gulf_experience_years).toBeUndefined()
+    setApplyLang('en')
+    expect(validateStep(q, { gulf_experience_years: '0' }, 1).gulf_experience_years).toBe('We need at least one year of experience with Gulf students')
+    resetApplyLang()
+  })
+})

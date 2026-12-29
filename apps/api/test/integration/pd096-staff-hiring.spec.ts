@@ -506,7 +506,8 @@ describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
       delete a[k];
       expect([k, (await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', answers: a })).status]).toEqual([k, 400]);
     }
-    expect((await apply({ experience_years: 0, gulf_experience_years: 0 })).status).toBe(200);
+    expect((await apply({ experience_years: 0, gulf_experience_years: 1 })).status).toBe(200);
+    expect((await apply({ gulf_experience_years: 0 })).status).toBe(400);
   });
   it('a Quran teacher must record the recitation; another subject is not asked for it', async () => {
     const token = oldToken();

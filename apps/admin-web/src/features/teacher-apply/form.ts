@@ -89,6 +89,7 @@ export function validateStep(questions: Question[], answers: Answers, step: numb
     else if (q.kind === 'number') {
       const n = Number(westernDigits(String(a)).trim())
       if (!Number.isFinite(n) || n < 0 || n > 1000) errors[q.key] = COPY.invalidNumber
+      else if (q.key === 'gulf_experience_years' && n < 1) errors[q.key] = COPY.gulfMinimum
     }
   }
   return errors

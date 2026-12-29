@@ -30,6 +30,7 @@ const EN: Record<string, string> = {
   'اكتب الإجابة': 'Write the answer',
   'هذا الحقل مطلوب': 'This field is required',
   'اكتب رقمًا صحيحًا': 'Enter a valid number',
+  'نشترط خبرة سنة واحدة على الأقل مع الطلاب الخليجيين': 'We need at least one year of experience with Gulf students',
   'اختر نعم أو لا': 'Choose yes or no',
   'اختر من القائمة': 'Choose from the list',
   'الملف لم يكتمل رفعه': 'The file did not finish uploading',

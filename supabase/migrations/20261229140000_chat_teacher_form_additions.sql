@@ -20,7 +20,7 @@ select p_org, 'teacher', q.key, q.step, q.kind, q.label_ar, q.help_ar, q.options
   ('qualification', 2, 'text',        'المؤهل الدراسي',                    'مثال: بكالوريوس تربية، أزهر…',             '[]',                                                       false, false, 20),
   ('ijazas',        2, 'files',       'الإجازات والشهادات',                'صور أو ملفات PDF، ويمكنك إضافة روابط',      '[]',                                                       false, false, 30),
   ('experience_years', 2, 'number',   'سنوات الخبرة في التدريس',           null,                                       '[]',                                                       true,  false, 40),
-  ('gulf_experience_years', 2, 'number', 'سنوات الخبرة في تدريس الطلاب الخليجيين', 'اكتب صفرًا إن لم يكن لديك خبرة',             '[]',                                                       true,  false, 45),
+  ('gulf_experience_years', 2, 'number', 'سنوات الخبرة في تدريس الطلاب الخليجيين', 'سنة واحدة على الأقل',             '[]',                                                       true,  false, 45),
   ('taught_children', 2, 'yesno',     'هل سبق أن درّست الأطفال؟',          null,                                       '[]',                                                       false, false, 50),
   ('taught_online', 2, 'yesno',       'هل سبق أن درّست أونلاين؟',          null,                                       '[]',                                                       false, false, 60),
   ('dialect',       3, 'choice',      'بأي أسلوب تشرح للطلاب؟',            null,                                       '[{"value":"khaliji","label":"اللهجة الخليجية"},{"value":"fusha","label":"الفصحى"}]', false, false, 10),

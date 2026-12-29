@@ -22,7 +22,7 @@ export const TEACHER_Q_EN: Record<string, Q> = {
   qualification: { label: 'Education', help: 'e.g. a bachelor’s in education, Al-Azhar…' },
   ijazas: { label: 'Ijazas and certificates', help: 'Photos or PDF files; you can also add links' },
   experience_years: { label: 'Years of teaching experience' },
-  gulf_experience_years: { label: 'Years of experience teaching Gulf students', help: 'Write 0 if you have none' },
+  gulf_experience_years: { label: 'Years of experience teaching Gulf students', help: 'At least one year' },
   taught_children: { label: 'Have you taught children before?' },
   taught_online: { label: 'Have you taught online before?' },
   dialect: { label: 'Which style do you teach in?' },
