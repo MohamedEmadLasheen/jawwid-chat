@@ -28,6 +28,8 @@ export function readQuestion(body: Record<string, unknown>, existing: { locked: 
   if (!Number.isInteger(step) || step < 1 || step > 4) throw validation('step', 'الخطوة من 1 إلى 4');
   const label = text('label', body.label, 300, true)!;
   const help = text('help', body.help, 300);
+  const labelEn = text('labelEn', body.labelEn, 300);
+  const helpEn = text('helpEn', body.helpEn, 300);
   let required = body.required === true;
   let options: Array<{ value: string; label: string }> = [];
   if (kind === 'choice' || kind === 'multichoice') {
@@ -46,7 +48,7 @@ export function readQuestion(body: Record<string, unknown>, existing: { locked: 
     if (kind !== existing.kind) throw conflict('نوع هذا السؤال الأساسي لا يتغير');
     required = true;
   }
-  return { kind, step, label, help, required, options };
+  return { kind, step, label, help, labelEn, helpEn, required, options };
 }
 
 export async function form(prisma: PrismaService, org: string, audiences: readonly FormAudience[]) {
@@ -59,23 +61,23 @@ export async function createQuestion(prisma: PrismaService, org: string, audienc
   const [last] = await prisma.$queryRaw<Array<{ m: number | null }>>`
     SELECT max(sort_order)::int AS m FROM chat.teacher_application_question WHERE organization_id = ${org}::uuid AND audience = ${audience} AND step = ${parsed.step}`;
   await prisma.$executeRaw`
-    INSERT INTO chat.teacher_application_question (organization_id, audience, key, step, kind, label_ar, help_ar, options, required, sort_order)
-    VALUES (${org}::uuid, ${audience}, ${key}, ${parsed.step}, ${parsed.kind}, ${parsed.label}, ${parsed.help}, ${JSON.stringify(parsed.options)}::jsonb, ${parsed.required}, ${(last?.m ?? 0) + 10})`;
+    INSERT INTO chat.teacher_application_question (organization_id, audience, key, step, kind, label_ar, help_ar, label_en, help_en, options, required, sort_order)
+    VALUES (${org}::uuid, ${audience}, ${key}, ${parsed.step}, ${parsed.kind}, ${parsed.label}, ${parsed.help}, ${parsed.labelEn}, ${parsed.helpEn}, ${JSON.stringify(parsed.options)}::jsonb, ${parsed.required}, ${(last?.m ?? 0) + 10})`;
 }
 
 export async function updateQuestion(prisma: PrismaService, org: string, audiences: readonly FormAudience[], id: string, body: Record<string, unknown>) {
   if (!UUID.test(id)) throw notFound();
   const list = [...audiences];
-  const [q] = await prisma.$queryRaw<Array<{ key: string; locked: boolean; kind: string; step: number; label_ar: string; help_ar: string | null; options: unknown; required: boolean; audience: string }>>`
-    SELECT key, locked, kind, step::int AS step, label_ar, help_ar, options, required, audience FROM chat.teacher_application_question
+  const [q] = await prisma.$queryRaw<Array<{ key: string; locked: boolean; kind: string; step: number; label_ar: string; help_ar: string | null; label_en: string | null; help_en: string | null; options: unknown; required: boolean; audience: string }>>`
+    SELECT key, locked, kind, step::int AS step, label_ar, help_ar, label_en, help_en, options, required, audience FROM chat.teacher_application_question
      WHERE id = ${id}::uuid AND organization_id = ${org}::uuid AND audience = ANY(${list}::text[]) AND archived_at IS NULL`;
   if (!q) throw notFound();
   // The five subjects are the trial texts' keys: their values never change (the wording of the question may).
-  const merged: Record<string, unknown> = { kind: q.kind, step: q.step, label: q.label_ar, help: q.help_ar, options: q.options, required: q.required, ...body };
+  const merged: Record<string, unknown> = { kind: q.kind, step: q.step, label: q.label_ar, help: q.help_ar, labelEn: q.label_en, helpEn: q.help_en, options: q.options, required: q.required, ...body };
   if (q.key === 'subject' && q.audience === 'teacher') merged.options = q.options;
   const parsed = readQuestion(merged, q);
   await prisma.$executeRaw`
-    UPDATE chat.teacher_application_question SET step = ${parsed.step}, kind = ${parsed.kind}, label_ar = ${parsed.label}, help_ar = ${parsed.help},
+    UPDATE chat.teacher_application_question SET step = ${parsed.step}, kind = ${parsed.kind}, label_ar = ${parsed.label}, help_ar = ${parsed.help}, label_en = ${parsed.labelEn}, help_en = ${parsed.helpEn},
            options = ${JSON.stringify(parsed.options)}::jsonb, required = ${parsed.required} WHERE id = ${id}::uuid`;
 }
 

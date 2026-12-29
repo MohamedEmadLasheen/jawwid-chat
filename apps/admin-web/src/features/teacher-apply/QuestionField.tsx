@@ -26,7 +26,7 @@ export function QuestionField({ q, value, error, limits, onChange, onFiles, onRe
   const labelNode = (
     <span className="ap-label__text">
       {q.label}
-      {q.required ? <span className="ap-req" aria-hidden="true"> *</span> : <span className="ap-opt"> (اختياري)</span>}
+      {q.required ? <span className="ap-req" aria-hidden="true"> *</span> : <span className="ap-opt"> {COPY.optional}</span>}
     </span>
   )
   const grouped = q.kind === 'choice' || q.kind === 'multichoice' || q.kind === 'yesno'

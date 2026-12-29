@@ -60,7 +60,7 @@ export interface DepartmentRow { key: string; label: string; core: boolean; depa
 export interface TaskRow { id: string; title: string | null; body: string; sortOrder?: number }
 export type Audience = 'staff' | 'marketing' | 'manager'
 export interface FormQuestion {
-  id: string; key: string; step: number; kind: string; labelAr: string; helpAr: string | null; options: Array<{ value: string; label: string }>
+  id: string; key: string; step: number; kind: string; labelAr: string; helpAr: string | null; labelEn?: string | null; helpEn?: string | null; options: Array<{ value: string; label: string }>
   required: boolean; locked: boolean; sortOrder: number; condition?: unknown
 }
 export interface SavedText { key: string; label: string; hint?: string; body: string }

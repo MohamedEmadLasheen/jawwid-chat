@@ -540,3 +540,43 @@ describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
     expect(JSON.stringify(page)).not.toContain('شرق أوروبا');
   });
 });
+
+describe('8. the English version of the public pages (2026-12-29)', () => {
+  it('?lang=en gives English questions, choices, steps, job names and stage names; Arabic stays the default', async () => {
+    const ar = (await http(null, 'GET', '/apply/form')).json;
+    const en = (await http(null, 'GET', '/apply/form?lang=en')).json;
+    expect(ar.steps[0].title).toBe('بياناتك');
+    expect(en.steps.map((s: any) => s.title)).toEqual(['About you', 'Experience and qualifications', 'Your teaching style', 'When you can work']);
+    const by: Record<string, any> = Object.fromEntries((en.questions as any[]).map((q) => [q.key, q]));
+    expect(by.laptop.label).toBe('Do you have a laptop?');
+    expect(by.subject.options.map((o: any) => o.label)).toContain('The Holy Quran');
+    expect(by.subject.options.map((o: any) => o.value)).toEqual(((ar.questions as any[]).find((q) => q.key === 'subject').options as any[]).map((o) => o.value));
+    expect(by.quran_voice.help).toContain('وقال اركبوا فيها بسم الله مجريها ومرساها');
+    expect(by.availability.help).toContain('Cairo time');
+    const jobs = (await http(null, 'GET', '/apply/jobs?lang=en')).json.jobs as any[];
+    expect(jobs.find((j) => j.slug === 'designer').title).toBe('Graphic designer');
+    const staff = (await http(null, 'GET', '/apply/form?job=designer&lang=en')).json;
+    expect(staff.steps[0].title).toBe('About you');
+    expect(staff.job.title).toBe('Graphic designer');
+    expect((staff.questions as any[]).every((q) => /^[\x00-\x7F’“”–—…]+$/.test(q.label) || q.key === 'voice')).toBe(true);
+  });
+  it('a staff-typed English wins; empty English shows the Arabic, never blank; the tracking page speaks English too', async () => {
+    const q = (await g.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.teacher_application_question WHERE audience = 'teacher' AND key = 'country'`)[0]!;
+    const put = await http(owner(), 'PATCH', `/teacher-applications/form/questions/${q.id}`, { kind: 'text', step: 1, label: 'بلد الإقامة', labelEn: 'Where do you live?' });
+    expect([200, 204]).toContain(put.status);
+    const en = (await http(null, 'GET', '/apply/form?lang=en')).json.questions.find((x: any) => x.key === 'country');
+    expect(en.label).toBe('Where do you live?');
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET label_en = NULL, label_ar = 'سؤال مخصص بلا إنجليزي' WHERE id = ${q.id}::uuid`;
+    // no staff English and a seeded English exists for the key: the seeded English; a custom key with none falls back to Arabic
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET key = 'q_custom1' WHERE id = ${q.id}::uuid`;
+    const custom = (await http(null, 'GET', '/apply/form?lang=en')).json.questions.find((x: any) => x.key === 'q_custom1');
+    expect(custom.label).toBe('سؤال مخصص بلا إنجليزي');
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET key = 'country', label_ar = 'بلد الإقامة' WHERE id = ${q.id}::uuid`;
+    const r = await applyJob('follow-supervisor');
+    const en2 = (await http(null, 'GET', `/apply/status/${r.json.trackingToken}?lang=en`)).json;
+    expect(en2.jobTitle).toBe('Operations supervisor');
+    expect(en2.stageLabel).toBe('Waiting for review');
+    expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json.stageLabel).toBe('في انتظار المراجعة');
+    expect((await http(null, 'GET', '/apply/form?job=designer&lang=fr')).json.steps[0].title).toBe('بياناتك');
+  });
+});

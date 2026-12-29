@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import lockupOnDark from '@/assets/brand/jawwid-lockup-on-dark.png'
 import { COPY } from './copy'
+import { useApplyLang } from './lang'
+import { Toolbar } from './Toolbar'
 import {
-  ApplyError, completeUpload, deleteUpload, fetchForm, mintUpload, putFile, submitApplication,
+  ApplyError, serverText, completeUpload, deleteUpload, fetchForm, mintUpload, putFile, submitApplication,
   type FormDefinition, type Question,
 } from './api'
 import {
@@ -18,10 +20,12 @@ let seq = 0
 const localId = () => `u${Date.now().toString(36)}${(seq++).toString(36)}`
 
 export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?: string | null; text?: { kicker: string; title: string; intro: string; pills: string[] } }) {
+  const lang = useApplyLang()
   return (
     <header className={`ap-hero${compact ? ' ap-hero--compact' : ''}`}>
       <div className="ap-hero__inner">
-        <img className="ap-hero__logo" src={lockupOnDark} alt="جَوِّد" />
+        <Toolbar />
+        <img className="ap-hero__logo" src={lockupOnDark} alt={lang === 'en' ? 'Jawwid' : 'جَوِّد'} />
         {!compact && (
           <>
             <p className="ap-hero__kicker">{text ? text.kicker : jobTitle ? COPY.jobs.heroKicker(jobTitle) : COPY.hero.kicker}</p>
@@ -60,6 +64,19 @@ export function ApplyPage({ job }: { job?: string } = {}) {
   const pct = useRef(new Map<string, number>())
   const titleRef = useRef<HTMLHeadingElement>(null)
   const restored = useRef(false)
+  const lang = useApplyLang()
+  const firstLang = useRef(lang)
+
+  // Switching language swaps the wording only: the answers, the step, the uploads and the form token stay.
+  useEffect(() => {
+    if (firstLang.current === lang) return
+    firstLang.current = lang
+    setErrors({})
+    setBanner(null)
+    fetchForm(job)
+      .then((f) => setForm((prev) => (prev && !f.closed ? { ...prev, steps: f.steps, job: f.job, questions: f.questions, closedMessage: f.closedMessage } : prev)))
+      .catch(() => undefined)
+  }, [lang, job])
 
   // ---- load the questions; restore what this tab already holds ---------------------------------------------
   const load = useCallback(async () => {
@@ -162,7 +179,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
       files.current.delete(id)
       patchItem(q.key, id, { status: 'done', progress: 1, uploadId: grant.uploadId })
     } catch (e) {
-      const message = e instanceof ApplyError ? (e.network ? COPY.files.network : e.message || COPY.files.failed) : COPY.files.failed
+      const message = e instanceof ApplyError ? (e.network ? COPY.files.network : serverText(e, COPY.files.failed)) : COPY.files.failed
       patchItem(q.key, id, { status: 'error', error: message })
     }
   }
@@ -311,8 +328,8 @@ export function ApplyPage({ job }: { job?: string } = {}) {
     if (!(e instanceof ApplyError)) return setBanner(COPY.submitGeneric)
     if (e.network) return setBanner(COPY.submitNetwork)
     if (e.status === 409) {
-      setErrors((x) => ({ ...x, email: e.message || COPY.duplicate }))
-      return setBanner(e.message || COPY.duplicate)
+      setErrors((x) => ({ ...x, email: serverText(e, COPY.duplicate) }))
+      return setBanner(serverText(e, COPY.duplicate))
     }
     if (e.status === 429) return setBanner(COPY.rateLimited)
     if (e.status === 400) {
@@ -320,7 +337,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
       const fields = e.fields.filter((f) => known.has(f.field))
       if (fields.length) {
         const errs: Errors = {}
-        for (const f of fields) errs[f.field] = f.message
+        for (const f of fields) errs[f.field] = serverText(f, COPY.required)
         const first = questions.filter((q) => errs[q.key]).sort((a, b) => a.step - b.step)[0]
         setErrors(errs)
         if (first) {
@@ -329,7 +346,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
         }
         return setBanner(COPY.fixErrors)
       }
-      return setBanner(e.message || COPY.submitGeneric)
+      return setBanner(serverText(e, COPY.submitGeneric))
     }
     setBanner(COPY.submitGeneric)
   }
@@ -428,7 +445,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
           <div className="ap-progress">
             <div className="ap-progress__top">
               <span>{COPY.progress(step, total)}</span>
-              <span>{Math.round((step / total) * 100)}٪</span>
+              <span>{Math.round((step / total) * 100)}{lang === 'en' ? '%' : '٪'}</span>
             </div>
             <div className="ap-bar ap-bar--lg" role="progressbar" aria-label={COPY.progress(step, total)} aria-valuemin={1} aria-valuemax={total} aria-valuenow={step}>
               <span className="ap-bar__fill" style={{ inlineSize: `${(step / total) * 100}%` }} />

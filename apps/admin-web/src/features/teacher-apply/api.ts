@@ -2,6 +2,8 @@
  * PD-92: the public application API. No sign-in: no token store, no refresh, no cookies. The form token the server
  * issues stands in for a session (apps/api teacher-application-public.service.ts).
  */
+import { getApplyLang } from './lang'
+
 const BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
 
 export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video' | 'audio'
@@ -142,9 +144,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return payload as T
 }
 
-export const fetchForm = (job?: string) => call<FormDefinition>('GET', job ? `/apply/form?job=${encodeURIComponent(job)}` : '/apply/form')
+/** The language the server should write the questions, job names and stage names in (Arabic is the default). */
+const langQuery = () => (getApplyLang() === 'en' ? 'lang=en' : '')
 
-export const fetchJobs = () => call<{ jobs: JobSummary[] }>('GET', '/apply/jobs')
+/** A server-written message is Arabic; in English the page shows its own English line instead. */
+export const serverText = (e: { message: string }, fallback: string): string => (getApplyLang() === 'en' ? fallback : e.message || fallback)
+
+export const fetchForm = (job?: string) =>
+  call<FormDefinition>('GET', `/apply/form?${[job ? `job=${encodeURIComponent(job)}` : '', langQuery()].filter(Boolean).join('&')}`.replace(/\?$/, ''))
+
+export const fetchJobs = () => call<{ jobs: JobSummary[] }>('GET', `/apply/jobs${langQuery() ? `?${langQuery()}` : ''}`)
 
 export const mintUpload = (input: { formToken: string; job?: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
   call<UploadGrant>('POST', '/apply/uploads', input)
@@ -158,7 +167,7 @@ export const deleteUpload = (uploadId: string, formToken: string) =>
 export const submitApplication = (input: { formToken: string; job?: string; website: string; answers: Record<string, unknown> }) =>
   call<{ ok: boolean; trackingToken: string; trackingPath: string | null }>('POST', '/apply', input)
 
-export const fetchStatus = (token: string) => call<StatusView>('GET', `/apply/status/${encodeURIComponent(token)}`)
+export const fetchStatus = (token: string) => call<StatusView>('GET', `/apply/status/${encodeURIComponent(token)}${langQuery() ? `?${langQuery()}` : ''}`)
 
 /** PUTs the bytes straight to storage with XMLHttpRequest, because only XHR reports upload progress. */
 export function putFile(grant: UploadGrant, file: File, onProgress: (fraction: number) => void): Promise<void> {

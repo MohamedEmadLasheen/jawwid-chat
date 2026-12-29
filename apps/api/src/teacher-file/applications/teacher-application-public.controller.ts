@@ -22,15 +22,15 @@ export class TeacherApplicationPublicController {
   @Public()
   @Get('jobs')
   @Header('Cache-Control', 'no-store')
-  jobs() {
-    return this.service.jobs();
+  jobs(@Query('lang') lang?: string) {
+    return this.service.jobs(lang);
   }
 
   @Public()
   @Get('form')
   @Header('Cache-Control', 'no-store')
-  form(@Query('job') job?: string) {
-    return this.service.form(job);
+  form(@Query('job') job?: string, @Query('lang') lang?: string) {
+    return this.service.form(job, lang);
   }
 
   @Public()
@@ -68,8 +68,8 @@ export class TeacherApplicationPublicController {
   @Get('status/:token')
   @Header('Cache-Control', 'no-store')
   @Header('X-Robots-Tag', 'noindex, nofollow')
-  status(@Param('token') token: string) {
-    return this.service.status(token);
+  status(@Param('token') token: string, @Query('lang') lang?: string) {
+    return this.service.status(token, lang);
   }
 
   // PD-95: a hiring applicant answers their practical task on their own tracking page (the token is the credential).

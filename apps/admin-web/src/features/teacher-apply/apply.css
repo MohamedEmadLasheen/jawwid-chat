@@ -248,16 +248,29 @@
 @keyframes ap-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .ap-rec__dot { animation: none; } }
 .ap-jobs { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.ap-job { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--ap-line, #e3e8ef); border-radius: 14px; background: #fff; }
+.ap-job { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .ap-job__text { display: grid; gap: 2px; min-inline-size: 0; }
 .ap-job__text strong { font-size: 1.05rem; }
-.ap-job__text small { color: #5b6b7f; }
+.ap-job__text small { color: var(--text-muted); }
 .ap-job .ap-btn { flex: none; min-block-size: 44px; }
-.ap-task { display: grid; gap: 10px; padding-block: 12px; border-block-start: 1px solid var(--ap-line, #e3e8ef); }
+.ap-task { display: grid; gap: 10px; padding-block: 12px; border-block-start: 1px solid var(--border); }
 .ap-task:first-of-type { border-block-start: 0; }
 .ap-task__body { white-space: pre-wrap; line-height: 1.8; margin: 0; }
 .ap-task__due { margin: 0; font-weight: 600; }
-.ap-task__sent { padding: 10px 12px; border-radius: 10px; background: #f3f8f4; }
+.ap-task__sent { padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); }
 
 /* A voice question's instruction is the text the applicant reads aloud: large, clear, in its own box (Surat Hud, 2026-12-29). */
-.ap-help--read { font-size: 1.15rem; line-height: 2; font-weight: 600; color: var(--ap-ink, #1d3b45); background: #f4efe3; border-inline-start: 4px solid #e0a94a; border-radius: 10px; padding: 12px 14px; margin-block: 8px 12px; }
+.ap-help--read { font-size: 1.15rem; line-height: 2; font-weight: 600; color: var(--text); background: var(--warn-soft); border-inline-start: 4px solid var(--gold-400, #e0a94a); border-radius: 10px; padding: 12px 14px; margin-block: 8px 12px; }
+
+/* English: left to right; the page flips with <html dir>. Logical properties already follow it. */
+.ap-tools { display: flex; gap: 8px; justify-content: flex-end; margin-block-end: 12px; }
+.ap-tool {
+  min-block-size: 44px; padding-inline: 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  color: #fff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.ap-tool:focus-visible { outline: 3px solid #f3d18a; outline-offset: 2px; }
+.ap-tool[lang='en'] { font-family: system-ui, sans-serif; }
+.ap-hero--compact .ap-tools { margin-block-end: 8px; }
+:root[lang='en'] .ap-page { font-family: var(--font-en, system-ui, -apple-system, 'Segoe UI', sans-serif); }
+:root[lang='en'] .ap-help--read { direction: ltr; }
+:root[lang='en'] .ap-help--read, .ap-help--read bdi { unicode-bidi: plaintext; }

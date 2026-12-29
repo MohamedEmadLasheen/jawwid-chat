@@ -15,6 +15,8 @@ export interface QuestionRow {
   kind: QuestionKind;
   labelAr: string;
   helpAr: string | null;
+  labelEn?: string | null;
+  helpEn?: string | null;
   options: Array<{ value: string; label: string }>;
   required: boolean;
   locked: boolean;
