@@ -49,7 +49,7 @@ describe('a chat row\u2019s labels (like WhatsApp)', () => {
   })
 
   it('the +N chip reads left to right, so an Arabic row does not turn it into N+', () => {
-    render(<RowLabelChips labels={[1, 2, 3, 4].map((n) => ({ id: String(n), name: `L${n}`, color: '1' }))} more={(n) => `+${n}`} />)
+    renderWithProviders(<RowLabelChips labels={four} more={(n) => `+${n}`} />, { staff: ADMIN })
     expect(screen.getByTestId('row-labels-more')).toHaveAttribute('dir', 'ltr')
   })
 })
