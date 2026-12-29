@@ -1,0 +1,41 @@
+import type { Pair } from '../teachers/copy'
+
+/** Copy of the new-student statistics block on the New Students page (owner request, 2026-12-29). */
+export const ST = {
+  title: { en: 'New students', ar: 'الطلاب الجدد' },
+  rule: {
+    en: 'A student counts once, in the month they first joined. A renewal or an added subject is not a new student.',
+    ar: 'يُحسب الطالب مرة واحدة، في الشهر الذي انضمّ فيه أول مرة. التجديد أو إضافة مادة لا يجعله طالبًا جديدًا.',
+  },
+  thisMonth: { en: 'This month', ar: 'هذا الشهر' },
+  families: { en: 'Families', ar: 'الأسر' },
+  students: { en: 'Students', ar: 'الطلاب' },
+  supervisor: { en: 'Supervisor', ar: 'المشرفة' },
+  supervisorSearch: { en: 'Type a name to search', ar: 'اكتب الاسم للبحث' },
+  allSupervisors: { en: 'All supervisors', ar: 'كل المشرفين' },
+  range: { en: 'Period', ar: 'الفترة' },
+  from: { en: 'From', ar: 'من' },
+  to: { en: 'To', ar: 'إلى' },
+  presetThisMonth: { en: 'This month', ar: 'هذا الشهر' },
+  presetLastMonth: { en: 'Last month', ar: 'الشهر الماضي' },
+  presetThree: { en: 'Last 3 months', ar: 'آخر 3 شهور' },
+  presetYear: { en: 'This year', ar: 'هذه السنة' },
+  compare: { en: 'Compared with the previous period', ar: 'مقارنة بالفترة السابقة' },
+  period: { en: 'This period', ar: 'هذه الفترة' },
+  previous: { en: 'Previous period', ar: 'الفترة السابقة' },
+  difference: { en: 'Difference', ar: 'الفرق' },
+  people: { en: 'Students who joined in this period', ar: 'الطلاب الذين انضموا في هذه الفترة' },
+  peopleNone: { en: 'No student joined in this period.', ar: 'لم ينضم أي طالب في هذه الفترة.' },
+  family: { en: 'Family', ar: 'الأسرة' },
+  joined: { en: 'Joined', ar: 'الانضمام' },
+  monthly: { en: 'Month by month', ar: 'شهرًا بشهر' },
+  month: { en: 'Month', ar: 'الشهر' },
+  vsPrevMonth: { en: 'Against the month before', ar: 'مقارنة بالشهر السابق' },
+  chartLabel: { en: 'New families and students per month', ar: 'الأسر والطلاب الجدد في كل شهر' },
+  noJoinDate: {
+    en: 'students (from {families} families) were loaded before joining dates were kept. They are not counted in any month.',
+    ar: 'طالبًا (من {families} أسرة) دخلوا النظام قبل تسجيل تاريخ الانضمام. لا يُحسبون في أي شهر.',
+  },
+  retry: { en: 'Try again', ar: 'حاول مرة أخرى' },
+  loadError: { en: 'The statistics could not be loaded.', ar: 'تعذّر تحميل الإحصائيات.' },
+} satisfies Record<string, Pair>

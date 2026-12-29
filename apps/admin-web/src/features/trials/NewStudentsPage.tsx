@@ -45,6 +45,7 @@ import { useNewStudents, useTrialOp } from './hooks'
 import { SubscriptionForm, draftFrom, formErrors, toInput, type SubscriptionDraft } from './SubscriptionForm'
 import { NewStudentSetup, type SetupIntent } from './NewStudentSetup'
 import { EnteredFamilies } from '@/features/intake/EnteredFamilies'
+import { NewStudentStats } from './NewStudentStats'
 import '../teachers/teachers.css'
 import './trials.css'
 import './new-students.css'
@@ -267,6 +268,7 @@ export function NewStudentsPage() {
             }
           }
         >
+          <NewStudentStats />
           <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
             {students.length === 0 ? (
               // The one empty state of the page: what will be here, and where it comes from.
