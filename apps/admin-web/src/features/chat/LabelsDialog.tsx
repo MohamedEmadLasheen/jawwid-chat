@@ -34,7 +34,7 @@ export function RowLabelChips({ labels, more }: { labels: readonly Pick<ChatLabe
         <LabelChip key={l.id} label={l} />
       ))}
       {rest > 0 && (
-        <span className="cw-label cw-label--more" data-testid="row-labels-more" title={labels.slice(ROW_LABELS_SHOWN).map((l) => l.name).join('، ')}>
+        <span className="cw-label cw-label--more" dir="ltr" data-testid="row-labels-more" title={labels.slice(ROW_LABELS_SHOWN).map((l) => l.name).join('، ')}>
           {more(rest)}
         </span>
       )}

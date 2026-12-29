@@ -47,4 +47,9 @@ describe('a chat row\u2019s labels (like WhatsApp)', () => {
     // The old dots are gone: a label is no longer a bare colour mark.
     expect(document.querySelector('.cw-row__label')).toBeNull()
   })
+
+  it('the +N chip reads left to right, so an Arabic row does not turn it into N+', () => {
+    render(<RowLabelChips labels={[1, 2, 3, 4].map((n) => ({ id: String(n), name: `L${n}`, color: '1' }))} more={(n) => `+${n}`} />)
+    expect(screen.getByTestId('row-labels-more')).toHaveAttribute('dir', 'ltr')
+  })
 })
