@@ -110,6 +110,15 @@ describe('new-student statistics', () => {
     expect((await stats.stats(s.ownerId, MARCH)).unknown).toMatchObject({ families: 0, students: 0 });
   });
 
+  it('never counts a backfilled join day: it is the entry day, not the day they joined', async () => {
+    await sql(
+      `insert into chat.person_occasion (organization_id, learner_id, joined_on, joined_source)
+       values (chat.default_organization_id(), $1::uuid, '2026-03-05'::date, 'backfill')`, s.learnerId);
+    const r = await stats.stats(s.ownerId, MARCH);
+    expect(r.current).toEqual({ families: 0, students: 0 });
+    expect(r.unknown.list.map((u) => u.learnerId)).toContain(s.learnerId);
+  });
+
   it('ignores a voided first payment and compares with the previous period of the same length', async () => {
     await sub(s.learnerId, '2026-03-10T09:00:00Z', 'instalment_plan', true);
     await sub(s.secondLearnerId, '2026-02-10T09:00:00Z', 'instalment_plan');

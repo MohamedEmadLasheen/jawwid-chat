@@ -104,16 +104,18 @@ export function NewStudentStats() {
               <input className="input" type="date" dir="ltr" value={custom.to} min={custom.from || undefined} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
             </label>
             {badCustom && <p className="field__error" role="alert">{tx(STATS.badRange)}</p>}
+            {preset === 'custom' && !badCustom && (!custom.from || !custom.to) && <p className="nss__hint">{tx(STATS.needBoth)}</p>}
           </div>
         )}
       </div>
 
       {q.isLoading && !data ? (
         <LoadingState compact />
-      ) : q.error && !data ? (
+      ) : q.error ? (
+        // A failed new question never leaves the old answer on screen as if it were the new one.
         <ErrorState error={q.error} onRetry={() => void q.refetch()} compact />
       ) : data ? (
-        <div className="nss__body" aria-busy={q.isFetching}>
+        <div className={`nss__body${q.isPlaceholderData ? ' nss__body--stale' : ''}`} aria-busy={q.isFetching}>
           <ThisMonth data={data} tx={tx} number={number} />
           <Compare data={data} tx={tx} number={number} span={span} />
           <Monthly data={data} tx={tx} number={number} month={month} rtl={locale === 'ar'} />

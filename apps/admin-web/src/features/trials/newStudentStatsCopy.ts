@@ -19,6 +19,7 @@ export const STATS = {
   presetThisYear: { en: 'This year', ar: 'هذه السنة' },
   presetCustom: { en: 'Choose dates', ar: 'تواريخ أخرى' },
   badRange: { en: 'The first day is after the last day.', ar: 'تاريخ البداية بعد تاريخ النهاية.' },
+  needBoth: { en: 'Choose both dates to see that period.', ar: 'اختر التاريخين لعرض هذه الفترة.' },
   compareTitle: { en: 'Compared with the period before', ar: 'مقارنة بالفترة السابقة' },
   chosen: { en: 'Chosen period', ar: 'الفترة المختارة' },
   before: { en: 'Period before', ar: 'الفترة السابقة' },

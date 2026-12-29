@@ -131,7 +131,7 @@ export class NewStudentStatsService {
 
   /**
    * One row per learner of a family the viewer may see, with the day the learner joined and where it came from.
-   * `typed` wins; else the first subscription of ALL kinds, when it is a paid one; else unknown.
+   * `typed` (set by staff, never a backfilled day) wins; else the first subscription of ALL kinds, when it is a paid one; else unknown.
    */
   private async rows(staffId: string, org: string): Promise<JoinRow[]> {
     const rows = await this.prisma.$queryRaw<Row[]>`
@@ -141,13 +141,13 @@ export class NewStudentStatsService {
       SELECT l.id::text AS learner_id, l.name, l.family_id::text AS family_id, f.display_name AS family_name,
              sup.supervisor_id::text AS supervisor_id, sp.name AS supervisor_name,
              CASE
-               WHEN po.joined_on IS NOT NULL THEN to_char(po.joined_on, 'YYYY-MM-DD')
-               WHEN first_sub.source IN ('payment_request', 'instalment_plan')
+               WHEN po.joined_on IS NOT NULL AND po.joined_source = 'admin' THEN to_char(po.joined_on, 'YYYY-MM-DD')
+               WHEN first_sub.source IN ('payment_request', 'instalment_plan', 'payment')
                  THEN to_char((first_sub.created_at AT TIME ZONE (SELECT name FROM tz))::date, 'YYYY-MM-DD')
              END AS joined_on,
              CASE
-               WHEN po.joined_on IS NOT NULL THEN 'typed'
-               WHEN first_sub.source IN ('payment_request', 'instalment_plan') THEN 'first_payment'
+               WHEN po.joined_on IS NOT NULL AND po.joined_source = 'admin' THEN 'typed'
+               WHEN first_sub.source IN ('payment_request', 'instalment_plan', 'payment') THEN 'first_payment'
                ELSE 'unknown'
              END AS source
         FROM chat.learner l
