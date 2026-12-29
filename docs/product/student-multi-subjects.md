@@ -34,14 +34,13 @@ Rule 3: payroll counts distinct learner per teacher; the teacher lookup reads su
 ## Defaults chosen (owner delegated)
 - Renewal and price are per package; renewing one never touches another.
 - Operations and Sales add a subject/package with today's permissions.
-- First package of a second subject is not a new-subscriber Sales commission (it is a later package of the same learner).
-  Open point for the owner if he wants different.
+- No commission at all for an added subject's packages (owner, 2026-12-29: "no commission for now"). The primary subject is unchanged.
 - Old apps: `/me/billing` keeps one row per child with the summed legacy fields; per-subject packages come in a new optional
   `packages[]` array. Renewal without a subject keeps its old meaning.
 - Stop/reactivate account stays whole-student (not asked per subject).
 
 ## Migration slots (unconfirmed by the lead)
-20261229210000 (tables and columns), 20261229210100 (functions). Both additive; rollback files in `db/rollback/`.
+20261229210000 (one migration: tables, columns, functions). Additive; rollback in `db/rollback/`.
 
 ## Built so far
 Migration `20261229210000_chat_student_subjects.sql` (written, NOT yet run against a database). Owner, 2026-12-29: no commission for an added
