@@ -521,6 +521,7 @@ class RowLabelChips extends StatelessWidget {
           _Chip(
             key: const ValueKey('row-label-more'),
             text: '+$more',
+            ltr: true,
             tone: Theme.of(context).colorScheme.onSurfaceVariant,
             dark: dark,
           ),
@@ -530,9 +531,12 @@ class RowLabelChips extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.text, required this.tone, required this.dark});
+  const _Chip({super.key, required this.text, required this.tone, required this.dark, this.ltr = false});
 
   final String text;
+
+  /// A "+N" is a number, not Arabic: in a right-to-left line its plus sign would land after the digits ("N+").
+  final bool ltr;
   final Color tone;
   final bool dark;
 
@@ -549,6 +553,7 @@ class _Chip extends StatelessWidget {
       ),
       child: Text(
         text,
+        textDirection: ltr ? TextDirection.ltr : null,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w500, height: 1.5),

@@ -70,6 +70,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('row-label-chip')), findsNWidgets(3));
       expect(find.text('+1'), findsOneWidget);
+      // Left to right even in an Arabic row, so it reads "+1" and not "1+".
+      expect(tester.widget<Text>(find.text('+1')).textDirection, TextDirection.ltr);
       expect(find.text('Later'), findsNothing);
     });
 
