@@ -11,6 +11,9 @@ import { canSetArabMark } from '../payroll-engine/student-tier-rules';
 
 interface Marker { orgId: string; staffId: string }
 
+/** One teacher's whole list at once ("select all"): a teacher with hundreds of students must not hit a wall. */
+const MAX_BULK = 5000;
+
 /**
  * PD-93: the Arab mark of a student ("this student is an Arab") that the teacher's hourly tier reads. Its own door on purpose: it is open to
  * the operations and teachers departments, which may not open the teachers' payroll, so nothing here returns a pay figure, a rate, a count or a
@@ -107,7 +110,7 @@ export class StudentArabMarkService {
     const teacherId = parseUuid(body.teacherId, 'teacherId');
     const isArab = body.isArab;
     if (isArab !== true && isArab !== false && isArab !== null) throw invalid('isArab must be true, false or null');
-    if (!Array.isArray(body.learnerIds) || body.learnerIds.length < 1 || body.learnerIds.length > 500) throw invalid('learnerIds: 1 to 500 students');
+    if (!Array.isArray(body.learnerIds) || body.learnerIds.length < 1 || body.learnerIds.length > MAX_BULK) throw invalid(`learnerIds: 1 to ${MAX_BULK} students`);
     const ids = [...new Set(body.learnerIds.map((x) => parseUuid(x, 'learnerIds')))];
     const own = await this.prisma.$queryRaw<{ id: string }[]>`
       select id::text from chat.learner where teacher_id = ${teacherId}::uuid and organization_id = ${m.orgId}::uuid and purged_at is null and id = any(${ids}::uuid[])`;

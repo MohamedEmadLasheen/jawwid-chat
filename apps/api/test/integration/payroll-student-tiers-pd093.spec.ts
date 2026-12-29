@@ -389,6 +389,13 @@ describe('E. the teacher\'s students at a glance, and the bulk choice (one Arab 
     expect(await codeOf(marks.forTeacher(salesStaff, s.teacherId))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
   });
 
+  it('bulk handles a teacher with hundreds of students at once ("select all" of 520), and still refuses an absurd list', async () => {
+    const ids = await many(s.teacherId, 520, 'big');
+    expect(await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: ids, isArab: true })).toMatchObject({ requested: 520, changed: 520 });
+    expect((await marks.forTeacher(opsStaff, s.teacherId)).summary).toMatchObject({ total: 520, arab: 520, unset: 0 });
+    expect(await codeOf(marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: Array.from({ length: 5001 }, () => randomUUID()), isArab: true }))).toBe(CommErrorCode.FINANCE_INVALID);
+  });
+
   it('the tier reads the same one mark: marking in bulk gives the same count and rate as marking one by one; an approved slip stays frozen', async () => {
     await scope(s.teacherId, 'both');
     const ids = await many(s.teacherId, 3, 'both');
