@@ -335,6 +335,92 @@ describe('PD-97 a chat that holds two subjects closes only when both are closed 
   });
 });
 
+describe('PD-97 QA fixes', () => {
+  const optionsOf = async (learnerId: string, q: string) =>
+    ((await http(m.superAdmin.subject, 'GET', `/learners/${learnerId}/schedule-options${q}`)).json) as any;
+
+  it('a primary subject without an enrolment course lists with course null (the API contract)', async () => {
+    const s = await student();
+    await g.prisma.learnerEnrollment.updateMany({ where: { learnerId: s.child.id }, data: { courseId: null } });
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: m.teachers.find((t) => t.id !== s.teacher.id)!.id })).status).toBe(201);
+    const rows = await subjectsOf(s.child.id);
+    expect(rows.find((x) => x.isPrimary).course).toBeNull();
+    expect(rows.find((x) => !x.isPrimary).course).toMatchObject({ id: courseA });
+  });
+
+  it('schedule-options `current` holds only the chosen subject\'s own times; a clash with the other subject says so; the profile tags each time', async () => {
+    const s = await student();
+    const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id });
+    const sub = (added.json as any[]).find((x) => !x.isPrimary);
+    const from = addDays(today(), 7);
+    const set = (body: Record<string, unknown>) => http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/schedule`, { effectiveFrom: from, ...body });
+    const mine = (await optionsOf(s.child.id, '')).options as Array<{ weekday: number; start: string }>;
+    const theirs = (await optionsOf(s.child.id, `?subjectId=${sub.id}`)).options as Array<{ weekday: number; start: string }>;
+    expect(mine.length).toBeGreaterThan(0);
+    expect(theirs.length).toBeGreaterThan(0);
+    const primarySlot = { weekday: mine[0]!.weekday, start: mine[0]!.start, durationMinutes: 30 };
+    const pick = theirs.find((o) => o.weekday !== primarySlot.weekday) ?? theirs[theirs.length - 1]!;
+    expect((await set({ slots: [primarySlot] })).status).toBe(201);
+    expect((await set({ subjectId: sub.id, slots: [{ weekday: pick.weekday, start: pick.start, durationMinutes: 30 }] })).status).toBe(201);
+    const forPrimary = await optionsOf(s.child.id, '');
+    const forSubject = await optionsOf(s.child.id, `?subjectId=${sub.id}`);
+    expect(forPrimary.current.map((c: any) => `${c.weekday}@${c.start}`)).toEqual([`${primarySlot.weekday}@${primarySlot.start}`]);
+    expect(forSubject.current.map((c: any) => `${c.weekday}@${c.start}`)).toEqual([`${pick.weekday}@${pick.start}`]);
+    // Saving the subject's own current set back is accepted (the dialog sends back what it was given).
+    const again = await set({ subjectId: sub.id, slots: forSubject.current.map((c: any) => ({ weekday: c.weekday, start: c.start, durationMinutes: c.durationMinutes })) });
+    expect(again.status).toBe(201);
+    // A time that overlaps the student's other subject (even with another teacher) is refused with its own words.
+    const clash = await set({ subjectId: sub.id, slots: [{ weekday: primarySlot.weekday, start: primarySlot.start, durationMinutes: 30 }] });
+    expect(clash.status).toBe(409);
+    expect((clash.json as any).error.message).toMatch(/another subject of the same student/);
+    expect((clash.json as any).error.message).not.toMatch(/not a free time for this teacher/);
+    // The student page tags every weekly time with its subject.
+    const profile = await http(m.superAdmin.subject, 'GET', `/learners/${s.child.id}/profile`);
+    expect(profile.json.schedule).toHaveLength(2);
+    for (const slot of profile.json.schedule) expect(slot.subject).toBeDefined();
+    expect(profile.json.schedule.map((x: any) => x.subject.id).sort()).toEqual([null, sub.id].sort());
+  });
+
+  it('a shared chat whose two subjects are both closed names each subject in packageClosure and in the notice', async () => {
+    const s = await student();
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
+    const sub = (added.json as any[]).find((x) => !x.isPrimary);
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.learner_enrollment (learner_id, organization_id, course_id, updated_by) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
+       on conflict (learner_id) do update set course_id = excluded.course_id`,
+      s.child.id, orgId, courseA, m.superAdmin.id,
+    );
+    expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 1, startsOn: addDays(today(), -6) })).status).toBe(201);
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subscriptions`, {
+      lessonsIncluded: 1, planMonths: 1, startsOn: addDays(today(), -6), reason: 'QA',
+    })).status).toBe(201);
+    await report(s.teacher.subject, await lessonOf(s.child.id, s.teacher.id, null));
+    await report(s.teacher.subject, await lessonOf(s.child.id, s.teacher.id, sub.id));
+    const staff = await closure(m.superAdmin.subject, s.groupId);
+    expect(staff.children).toHaveLength(2);
+    expect(staff.children.map((c: any) => c.subject?.name).sort()).toEqual(['QA Arabic', 'QA Quran']);
+    const parent = await closure(s.parent.subject, s.groupId);
+    expect(parent.notice.en).toContain('QA Quran');
+    expect(parent.notice.en).toContain('QA Arabic');
+    expect(parent.notice.ar).toContain('QA Arabic');
+    const teacher = await closure(s.teacher.subject, s.groupId);
+    expect(teacher.notice.en).toContain('(QA Arabic)');
+  });
+
+  it('a student with one subject keeps the old closure payload and notice (no subject names)', async () => {
+    const s = await student();
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subscriptions`, {
+      lessonsIncluded: 1, planMonths: 1, startsOn: addDays(today(), -6), reason: 'QA',
+    })).status).toBe(201);
+    await report(s.teacher.subject, await lessonOf(s.child.id, s.teacher.id, null));
+    const parent = await closure(s.parent.subject, s.groupId);
+    expect(parent.notice.en).toMatch(/^Your package has ended\./);
+    const staff = await closure(m.superAdmin.subject, s.groupId);
+    for (const c of staff.children) expect(c).not.toHaveProperty('subject');
+  });
+});
+
 describe('PD-97 teacher pay counts a student once for the teacher of an added subject', () => {
   it('chat.teacher_student_days: the added subject\'s teacher has the student, with distinct days', async () => {
     const s = await student();

@@ -13,6 +13,7 @@ import { SchedulingService } from './scheduling.service';
 import { signAvatar } from '../communication/profile/avatar-urls';
 import { AvatarService } from '../communication/profile/avatar.service';
 import { nextWeeklyStart } from '../platform/time-zone';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
 import { familyZonesOf } from '../platform/time-zone.service';
 import { estimatedZoneOf } from '../geo/zones';
 import { academyToday, currentOf, standingInOrder } from '../billing/subscription-reads';
@@ -154,6 +155,8 @@ export class EnrollmentService implements OnModuleInit {
       this.prisma.learnerRequestedTime.findMany({ where: { learnerId: learner.id }, orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] }),
     ]);
     const e = enrollment;
+    // PD-97: the subject of each weekly time, only for a student who has added subjects (nothing changes for anyone else).
+    const tags = await loadSubjectTags(this.prisma, [learner.id]);
     // PD-74: the day the child joined Jawwid, entered by a person (never derived); staff only.
     const occasion = staffView ? await this.prisma.personOccasion.findUnique({ where: { learnerId: learner.id }, select: { joinedOn: true } }) : null;
     const familyTimeZone = staffView && family ? ((await familyZonesOf(this.prisma, [family.id])).get(family.id) ?? null) : null;
@@ -168,7 +171,7 @@ export class EnrollmentService implements OnModuleInit {
         : {}),
       course: e?.course ? { id: e.course.id, name: e.course.name } : null,
       teacher: teacher ? { id: teacher.id, name: teacher.name } : null,
-      schedule: slots.map((s) => slotDto(s, now)),
+      schedule: slots.map((s) => ({ ...slotDto(s, now), ...subjectPart(tags, learner.id, s.subjectId) })),
       requestedTimes: requested.map((r) => ({ weekday: r.weekday, start: hhmm(r.startMinute), durationMinutes: r.durationMinutes, reason: r.reason })),
       ...(staffView && family
         ? {

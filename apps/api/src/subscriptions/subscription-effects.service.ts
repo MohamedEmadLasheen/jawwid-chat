@@ -244,7 +244,14 @@ export class SubscriptionEffects {
       ? await tx.learnerSubject.findUnique({ where: { id: ev.subjectId }, select: { id: true, conversationId: true, teacherId: true, courseId: true } })
       : null;
     const addedCourse = added ? await tx.course.findUnique({ where: { id: added.courseId }, select: { name: true } }) : null;
-    const shownName = added ? `${learner.name} · ${addedCourse?.name ?? ''}`.trim() : learner.name;
+    // The primary subject of a student who has added subjects is named too (in a shared chat two notices of one child need telling apart);
+    // a student without added subjects is named as before.
+    let primaryCourseName: string | null = null;
+    if (!added && (await tx.learnerSubject.count({ where: { learnerId: learner.id, endedAt: null } })) > 0) {
+      const enr = await tx.learnerEnrollment.findUnique({ where: { learnerId: learner.id }, select: { course: { select: { name: true } } } });
+      primaryCourseName = enr?.course?.name ?? null;
+    }
+    const shownName = added ? `${learner.name} · ${addedCourse?.name ?? ''}`.trim() : primaryCourseName ? `${learner.name} · ${primaryCourseName}` : learner.name;
     const subject = { learnerId: learner.id, learnerName: shownName, lessonsIncluded: ev.lessonsIncluded };
     if (ev.kind === 'two_left') return [() => this.remindRenewal(ev, learner, lang)];
     if (ev.kind === 'closed' || ev.kind === 'reopened') {

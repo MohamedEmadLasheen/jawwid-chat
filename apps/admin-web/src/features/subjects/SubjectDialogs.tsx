@@ -7,7 +7,7 @@ import { journeyApi, journeyKeys } from '@/features/journey/api'
 import { useLearnerOptions, useTeacherOptions } from '@/features/lesson-groups/hooks'
 import { useQuery } from '@tanstack/react-query'
 import type { StudentSubject } from './api'
-import { B, useCopy } from './copy'
+import { B, courseName, useCopy } from './copy'
 import { useAddSubject, useAddSubjectPackage, useGrantSubjectExtra, useUpdateSubject } from './hooks'
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: (id: string) => ReactNode }) {
@@ -135,7 +135,7 @@ export function AddSubjectPackageDialog({ learnerId, subject, onClose }: { learn
     )
   }
   return (
-    <Dialog title={tx(B.packageTitle, { name: subject.course.name })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={add.isPending} label={tx(B.save)} />}>
+    <Dialog title={tx(B.packageTitle, { name: courseName(subject, tx(B.noCourse)) })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={add.isPending} label={tx(B.save)} />}>
       <ServerError error={add.error} />
       <Field label={tx(B.lessons)} error={invalid ? tx(B.invalidLessons) : null}>
         {(id) => <input id={id} className="input" type="number" min={1} max={1000} inputMode="numeric" value={lessons} onChange={(e) => setLessons(e.target.value)} />}
@@ -174,7 +174,7 @@ export function GrantSubjectExtraDialog({ learnerId, subject, onClose }: { learn
     grant.mutate({ id: subject.id, lessons: n, reason: reason.trim() }, { onSuccess: onClose })
   }
   return (
-    <Dialog title={tx(B.extraTitle, { name: subject.course.name })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={grant.isPending} label={tx(B.grantExtra)} />}>
+    <Dialog title={tx(B.extraTitle, { name: courseName(subject, tx(B.noCourse)) })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={grant.isPending} label={tx(B.grantExtra)} />}>
       <ServerError error={grant.error} />
       <Field label={tx(B.lessons)} error={errors.lessons}>
         {(id) => <input id={id} className="input" type="number" min={1} max={100} step={1} value={lessons} onChange={(e) => setLessons(e.target.value)} />}
@@ -204,7 +204,7 @@ export function ChangeSubjectDialog({ learnerId, subject, onClose }: { learnerId
     )
   }
   return (
-    <Dialog title={tx(B.changeTitle, { name: subject.course.name })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={update.isPending} label={tx(B.save)} />}>
+    <Dialog title={tx(B.changeTitle, { name: courseName(subject, tx(B.noCourse)) })} onClose={onClose} footer={<Footer onCancel={onClose} onSave={submit} pending={update.isPending} label={tx(B.save)} />}>
       <ServerError error={update.error} />
       <Field label={tx(B.teacher)}>
         {(id) => <SearchableSelect id={id} className="select" value={teacherId} onValueChange={setTeacherId} options={teacherOptions} clearable={false} />}

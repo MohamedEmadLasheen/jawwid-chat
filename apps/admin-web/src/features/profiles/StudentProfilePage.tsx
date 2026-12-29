@@ -17,6 +17,7 @@ import { RecordHead, fill, useWalk, type Callout, type Highlight } from './Recor
 import { RecordPanel, RecordTabs, useRecordTab, type RecordTab } from './RecordTabs'
 import { dayMonthIn, familyTime, weekdayIn, zoneLabel } from '@/core/time/academyTime'
 import { SubscriptionPanel } from '@/features/subscriptions/SubscriptionPanel'
+import { SubjectTag } from '@/features/subjects/SubjectTag'
 import { SubjectsSection } from '@/features/subjects/SubjectsSection'
 import { useSubscription } from '@/features/subscriptions/hooks'
 import { REASON_LABEL, S, STATE_LABEL } from '@/features/subscriptions/copy'
@@ -455,6 +456,7 @@ function ScheduleSheet({ s }: { s: StudentProfile }) {
                   <span className="rec-slot-row__time">
                     <bdi dir="ltr">{x.start}</bdi>
                   </span>
+                  <SubjectTag subject={x.subject} />
                   <span className="rec-slot-row__length">{tx(P.minutes, { n: x.durationMinutes })}</span>
                   <span className="rec-slot-row__more">
                     {zones.length > 1 && <span>{zoneLabel(x.timezone, locale)}</span>}

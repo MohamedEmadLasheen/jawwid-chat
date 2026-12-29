@@ -13,7 +13,8 @@ export type SubjectPackageState = 'open' | 'closed' | 'none'
 export interface StudentSubject {
   id: string
   isPrimary: boolean
-  course: { id: string; name: string }
+  /** null for the primary subject of a student with no enrolment course. */
+  course: { id: string; name: string } | null
   teacher: { id: string; name: string }
   supervisor: { id: string; name: string } | null
   conversationId: string | null

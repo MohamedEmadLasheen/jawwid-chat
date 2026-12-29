@@ -50,6 +50,7 @@ export const B = {
   keep: { en: 'Keep as is', ar: 'بدون تغيير' },
   clearSupervisor: { en: 'Back to the student’s supervisor', ar: 'العودة إلى مشرف الطالب' },
   subjectPicker: { en: 'Subject', ar: 'المادة' },
+  noCourse: { en: 'Main subject', ar: 'المادة الأساسية' },
   subjectPrimary: { en: '{course} (main)', ar: '{course} (أساسية)' },
   loadFailed: { en: 'Could not load the subjects.', ar: 'تعذّر تحميل المواد.' },
   failed: { en: 'Something went wrong. Try again.', ar: 'حدث خطأ. حاول مرة أخرى.' },
@@ -58,4 +59,9 @@ export const B = {
 /** "Ahmad — Tajweed": a name with its subject, only when the payload carries one. */
 export function withSubject(name: string, subject: { name: string } | null | undefined): string {
   return subject?.name ? `${name} — ${subject.name}` : name
+}
+
+/** A subject's course name; a neutral label when the student has no enrolment course (the API sends `course: null`). */
+export function courseName(subject: { course: { name: string } | null }, noCourse: string): string {
+  return subject.course?.name ?? noCourse
 }

@@ -51,7 +51,7 @@ old-app flow stays byte-identical; the cost is a second small ledger, kept to th
 ## API contract (all new; nothing existing changes shape except optional fields)
 Subject id `null` = the primary subject. Permissions: Operations, Sales, super admin as for adding a package today; extra lessons as
 `chat.can_grant_subject_extra_lessons`.
-- `GET  /learners/:id/subjects` -> `[{id, isPrimary, course:{id,name}, teacher:{id,name}, supervisor:{id,name}|null, conversationId, package:{included,used,left,state:'open'|'closed'|'none'}, extrasLeft}]`
+- `GET  /learners/:id/subjects` -> `[{id, isPrimary, course:{id,name}|null (null for the primary subject of a student with no enrolment course; clients show a neutral label), teacher:{id,name}, supervisor:{id,name}|null, conversationId, package:{included,used,left,state:'open'|'closed'|'none'}, extrasLeft}]`
 - `POST /learners/:id/subjects {courseId, teacherId, supervisorId?, sameChat:boolean}` (`sameChat` only when teacher = the student's teacher: case B, links the student's chat; otherwise case A creates the subject's own student group chat with `conversation.subject_id`)
 - `PATCH /learner-subjects/:id {teacherId?, supervisorId?: uuid|null}` (teacher change re-points the subject's open lessons and slots only)
 - `POST /learner-subjects/:id/packages {lessons, planMonths?, startsOn?, note?}`
@@ -59,3 +59,10 @@ Subject id `null` = the primary subject. Permissions: Operations, Sales, super a
 - Existing schedule-slot and lesson-create endpoints take optional `subjectId`.
 - Lesson, schedule, report, remaining-counter and student-page payloads add optional `subject: {id|null, name} | null`, present only for a student who has added subjects (so an old student's payloads are unchanged).
 - `/me/billing`: the legacy one-row-per-child fields stay (primary subject only); new optional `packages: [{subjectId|null, subjectName, lessonsIncluded, lessonsUsed, lessonsLeft, state}]` per child.
+
+## QA fixes (2026-12-30)
+- `GET /learners/:id/schedule-options?subjectId=` returns `current` for that subject only (no subjectId = the primary subject's times only).
+- Re-saving a subject's own times is accepted (the free-time check now ignores the subject's own times).
+- A clash with the student's other subject says `... clashes with another subject of the same student ...` (Admin shows Arabic/English copy), not "not a free time for this teacher".
+- `GET /learners/:id/profile` `schedule[]` carries `subject` per weekly time for a student with added subjects.
+- `packageClosure.children[]` carries `subject: {id|null, name}` for a student with added subjects, and the parent/teacher notices and the chat closing card name the subject(s). Unchanged for a student without added subjects.

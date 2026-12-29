@@ -535,6 +535,21 @@ describe('the Student Profile', () => {
     await waitFor(() => expect(calls('POST', /\/suspensions\/sp-1\/end$/)).toHaveLength(1))
   })
 
+  it('the Schedule tab names the subject of each weekly time when the server sends it', async () => {
+    on('GET', /\/learners\/k-1\/profile$/, () =>
+      json(student({ schedule: [
+        { weekday: 1, start: '16:30', durationMinutes: 30, timezone: 'Africa/Cairo', subject: { id: null, name: 'Quran' } },
+        { weekday: 4, start: '17:00', durationMinutes: 30, timezone: 'Africa/Cairo', subject: { id: 's-2', name: 'Arabic' } },
+      ] })),
+    )
+    renderWithProviders(<AppRoutes />, { staff: superAdmin, route: '/students/k-1' })
+    await screen.findByRole('heading', { level: 1, name: 'Child One' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Schedule' }))
+    const [first, second] = within(screen.getByRole('region', { name: 'Class schedule' })).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Quran')
+    expect(second).toHaveTextContent('Arabic')
+  })
+
   it('the masthead carries the lessons and the next lesson only when the server sends them; the tabs follow', async () => {
     on('GET', /\/learners\/k-1\/profile$/, () =>
       json(student({ schedule: [{ weekday: 1, start: '16:30', durationMinutes: 30, timezone: 'Africa/Cairo', nextStartsAt: '2027-01-18T14:30:00.000Z' }] })),

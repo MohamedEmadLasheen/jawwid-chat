@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
-import { B, useCopy } from './copy'
+import { B, courseName, useCopy } from './copy'
 import { hasAddedSubjects, useSubjects } from './hooks'
 
 /**
@@ -14,7 +14,7 @@ export function SubjectPicker({ learnerId, value, onChange }: { learnerId: strin
   if (!hasAddedSubjects(q.data)) return null
   const options = (q.data ?? []).map((s) => ({
     value: s.isPrimary ? '' : s.id,
-    label: s.isPrimary ? tx(B.subjectPrimary, { course: s.course.name }) : s.course.name,
+    label: s.isPrimary && s.course ? tx(B.subjectPrimary, { course: s.course.name }) : courseName(s, tx(B.noCourse)),
   }))
   return (
     <div className="field" data-testid="subject-picker">

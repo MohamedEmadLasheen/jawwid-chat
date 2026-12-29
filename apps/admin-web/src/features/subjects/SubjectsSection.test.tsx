@@ -70,6 +70,16 @@ describe('SubjectsSection', () => {
     expect(within(cards[1]!).getAllByRole('button')).toHaveLength(3)
   })
 
+  it('a primary subject without an enrolment course (course null) renders with a neutral label, no empty action row', async () => {
+    on('GET', /\/learners\/k-1\/subjects$/, () => json([{ ...primary, course: null }, added]))
+    renderWithProviders(<SubjectsSection learnerId="k-1" studentTeacherId="t-1" />)
+    const card = await screen.findByTestId('subject-p-1')
+    expect(card).toHaveTextContent('Main subject')
+    // Nothing to do on the primary subject: no action row at all (not an empty one).
+    expect(card.querySelector('.subj-actions')).toBeNull()
+    expect(screen.getByTestId('subject-s-2').querySelector('.subj-actions')).not.toBeNull()
+  })
+
   it('shows nothing when the server refuses the reader', async () => {
     on('GET', /\/learners\/k-1\/subjects$/, () => json({ error: { code: 'x', message: 'no' } }, 403))
     renderWithProviders(<SubjectsSection learnerId="k-1" studentTeacherId="t-1" />)
@@ -125,6 +135,13 @@ describe('subject picker and tag', () => {
     expect(screen.queryByTestId('subject-picker')).not.toBeInTheDocument()
     expect(subjectBody('')).toEqual({})
     expect(subjectBody('s-2')).toEqual({ subjectId: 's-2' })
+  })
+
+  it('the picker copes with a primary subject that has no course', async () => {
+    on('GET', /\/learners\/k-1\/subjects$/, () => json([{ ...primary, course: null }, added]))
+    renderWithProviders(<SubjectPicker learnerId="k-1" value="" onChange={() => {}} />)
+    // It used to throw on `course.name` of null and take the whole dialog down.
+    expect(await screen.findByTestId('subject-picker')).toBeInTheDocument()
   })
 
   it('shows the picker once subjects were added and reports the choice', async () => {

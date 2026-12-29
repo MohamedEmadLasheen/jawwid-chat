@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Badge, type Tone } from '@/shared/components/Badge'
 import { useSubscription } from '@/features/subscriptions/hooks'
 import type { StudentSubject, SubjectPackageState } from './api'
-import { B, useCopy, type Pair } from './copy'
+import { B, courseName, useCopy, type Pair } from './copy'
 import { useSubjects } from './hooks'
 import { AddSubjectDialog, AddSubjectPackageDialog, ChangeSubjectDialog, GrantSubjectExtraDialog } from './SubjectDialogs'
 import './subjects.css'
@@ -47,7 +47,7 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
           return (
             <li key={s.id} className="subj-card" data-testid={`subject-${s.id}`}>
               <div className="subj-card__head">
-                <strong dir="auto">{s.course.name}</strong>
+                <strong dir="auto">{courseName(s, tx(B.noCourse))}</strong>
                 {s.isPrimary && <Badge tone="gold">{tx(B.primary)}</Badge>}
                 <Badge tone={st.tone} dot>{tx(st.label)}</Badge>
               </div>
@@ -66,6 +66,7 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
                 </dd>
               </dl>
               {s.extrasLeft > 0 && <p className="field__hint">{tx(B.extrasLeft, { n: s.extrasLeft })}</p>}
+              {!s.isPrimary && (canManage || canExtra) && (
               <div className="subj-actions">
                 {canManage && !s.isPrimary && (
                   <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'package', subject: s })}>{tx(B.addPackage)}</button>
@@ -77,6 +78,7 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
                   <button type="button" className="btn btn--ghost btn--sm" onClick={() => setActing({ kind: 'change', subject: s })}>{tx(B.change)}</button>
                 )}
               </div>
+              )}
             </li>
           )
         })}

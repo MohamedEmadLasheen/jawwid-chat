@@ -421,7 +421,7 @@ export class SchedulingService {
     }
     const locked = await this.lockOf(learner.id);
     const duration = await this.currentDuration(learner.id);
-    const current = await this.currentSlots(learner.id);
+    const current = await this.currentSlots(learner.id, subject?.id ?? null);
     const familyTimeZone = await this.familyZoneOfLearner(learner.id);
     if (!forTeacher) return { timezone: null, familyTimeZone, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
     const step = Number(await this.config.get('lesson.slot_step_minutes'));
@@ -1492,9 +1492,9 @@ export class SchedulingService {
     }
     for (const s of slots) {
       if (await this.clashesWithOtherSubject(learnerId, subjectId, s, db)) {
-        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: it clashes with another subject of the same student`);
+        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} clashes with another subject of the same student (a different subject's weekly time overlaps it)`);
       }
-      if (!(await this.isFree(teacherId, learnerId, s, db))) {
+      if (!(await this.isFree(teacherId, learnerId, s, db, subjectId))) {
         const why = await this.whyNotFree(teacherId, learnerId, s, db);
         throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: ${why}`);
       }
@@ -1625,9 +1625,10 @@ export class SchedulingService {
   }
 
   /** The learner's current weekly times, each with its next real start. */
-  async currentSlots(learnerId: string) {
+  async currentSlots(learnerId: string, subjectId?: string | null) {
+    // PD-97: undefined = every subject's times (legacy callers); null = the primary subject's only; an id = that subject's only.
     const slots = await this.prisma.learnerScheduleSlot.findMany({
-      where: { learnerId, validTo: null },
+      where: { learnerId, validTo: null, ...(subjectId === undefined ? {} : { subjectId }) },
       orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
     });
     const next = await this.slotNextStarts(slots.map((x) => x.id));

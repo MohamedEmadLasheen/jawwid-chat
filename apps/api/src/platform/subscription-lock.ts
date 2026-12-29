@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
+import { loadSubjectTags } from '../student-subjects/subject-tags';
 
 /**
  * PD-30: is a child's group locked for payment?
@@ -71,7 +72,7 @@ export interface ClosedChild {
   learnerName: string;
   lessonsIncluded: number | null;
   /** PD-97: set when it is an ADDED subject that is closed (the notice names it); absent for the student's primary subject. */
-  subject?: { id: string; name: string };
+  subject?: { id: string | null; name: string };
   /** The package's first day, and its last day when it has a plan length (YYYY-MM-DD). */
   startsOn: string;
   endsOn: string | null;
@@ -216,7 +217,13 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
        WHERE chat.learner_package_closed(l.id)
          AND NOT EXISTS (SELECT 1 FROM conv WHERE conv.subject_id IS NOT NULL)
        ORDER BY l.name, l.id`;
-    const primary: ClosedChild[] = rows.map((r) => ({ learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on }));
+    // PD-97: a student who has added subjects has her primary subject named too (so two entries of one child are told apart);
+    // a student without added subjects keeps the old shape exactly.
+    const tags = await loadSubjectTags(this.prisma, rows.map((r) => r.learner_id));
+    const primary: ClosedChild[] = rows.map((r) => {
+      const t = tags.primary.get(r.learner_id);
+      return { learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on, ...(t?.name ? { subject: { id: null, name: t.name } } : {}) };
+    });
     // PD-97: the closed ADDED subjects whose chat this is (their own chat, or the shared chat of case B), named by subject.
     const added = await this.prisma.$queryRaw<
       Array<{ learner_id: string; name: string; subject_id: string; subject_name: string; included: number | null; starts_on: string; ends_on: string | null }>
