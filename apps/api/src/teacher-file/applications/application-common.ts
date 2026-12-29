@@ -4,7 +4,7 @@ import { PrismaService } from '../../platform/prisma.service';
 import type { QuestionCondition, QuestionKind, QuestionRow } from './application-answers';
 import type { Texts } from './application-messages';
 import type { Audience } from './hiring-catalog';
-import { HIRING_DEPARTMENTS, HIRING_JOBS, HIRING_QUESTIONS, HIRING_TASK_SEEDS, HIRING_TEXT_SEEDS, SEED_MARKER_KEY, taskBody } from './hiring-catalog';
+import { HIRING_RENAMES_V3, HIRING_DEPARTMENTS, HIRING_JOBS, HIRING_QUESTIONS, HIRING_TASK_SEEDS, HIRING_TEXT_SEEDS, SEED_MARKER_KEY, taskBody } from './hiring-catalog';
 
 /** PD-92 shared helpers: the organization, the form rows, the saved texts, the tracking token. */
 
@@ -145,6 +145,16 @@ export async function ensureHiringDefaults(prisma: PrismaService, org: string): 
     for (const [key, body] of Object.entries(HIRING_TEXT_SEEDS)) {
       if (body === null) continue;
       await tx.$executeRaw`INSERT INTO chat.teacher_application_text (organization_id, key, body_ar) VALUES (${org}::uuid, ${key}, ${body}) ON CONFLICT (organization_id, key) DO NOTHING`;
+    }
+    // v3 renames: only a row that still has its old seed name.
+    for (const r of HIRING_RENAMES_V3.jobs) {
+      await tx.$executeRaw`UPDATE chat.hiring_job SET title_ar = ${r.to} WHERE organization_id = ${org}::uuid AND slug = ${r.slug} AND title_ar = ${r.from}`;
+    }
+    for (const r of HIRING_RENAMES_V3.departments) {
+      await tx.$executeRaw`UPDATE chat.hiring_department SET label_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND label_ar = ${r.from}`;
+    }
+    for (const r of HIRING_RENAMES_V3.texts) {
+      await tx.$executeRaw`UPDATE chat.teacher_application_text SET body_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND body_ar = ${r.from}`;
     }
     await tx.$executeRaw`INSERT INTO chat.teacher_application_text (organization_id, key, body_ar) VALUES (${org}::uuid, ${SEED_MARKER_KEY}, 'seeded') ON CONFLICT (organization_id, key) DO NOTHING`;
   });

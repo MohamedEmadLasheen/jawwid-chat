@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSession } from '@/core/auth/SessionProvider'
 import { canOpenArea, holdsAny, isDepartment, isSuperAdmin, type NavArea } from '@/core/permissions/capabilities'
 import { LoadingState } from '@/shared/components/States'
@@ -214,9 +214,11 @@ export function AppRoutes() {
         {/* PD-92: المعلمون الجدد -- the applications of new teachers; the server decides who may open them. */}
         <Route path="/teachers/applicants" element={<Area area="teachers"><ApplicantsPage basePath="/teachers/applicants" /></Area>} />
         <Route path="/teachers/applicants/:id" element={<Area area="teachers"><ApplicantPage basePath="/teachers/applicants" /></Area>} />
-        {/* PD-96: وظائف جَوِّد -- staff hiring; the server decides who may open it (GET /hiring-applications/access). */}
-        <Route path="/teachers/hiring" element={<Area area="teachers"><HiringPage basePath="/teachers/hiring" /></Area>} />
-        <Route path="/teachers/hiring/:id" element={<Area area="teachers"><HiringApplicantPage basePath="/teachers/hiring" /></Area>} />
+        {/* PD-96: الموظفين الجدد -- staff hiring has its own page under People (it left the Teachers area 2026-12-29); the server decides who may open it. The old addresses redirect. */}
+        <Route path="/hiring" element={<Area area="hiring"><HiringPage basePath="/hiring" /></Area>} />
+        <Route path="/hiring/:id" element={<Area area="hiring"><HiringApplicantPage basePath="/hiring" /></Area>} />
+        <Route path="/teachers/hiring" element={<HiringMoved />} />
+        <Route path="/teachers/hiring/:id" element={<HiringMoved />} />
         {/* PD-12: the department's queues, tabs of the same area. */}
         {/* PD-41: certificates have their own page; the PD-12 tab lands there. */}
         <Route path="/certificates" element={<Area area="certificates"><CertificatesPage /></Area>} />
@@ -370,8 +372,8 @@ export function AppRoutes() {
         <Route path="/admin/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
         <Route path="/admin/teachers/applicants" element={<SuperAdminOnly><ApplicantsPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
         <Route path="/admin/teachers/applicants/:id" element={<SuperAdminOnly><ApplicantPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
-        <Route path="/admin/teachers/hiring" element={<SuperAdminOnly><HiringPage basePath="/admin/teachers/hiring" /></SuperAdminOnly>} />
-        <Route path="/admin/teachers/hiring/:id" element={<SuperAdminOnly><HiringApplicantPage basePath="/admin/teachers/hiring" /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/hiring" element={<HiringMoved />} />
+        <Route path="/admin/teachers/hiring/:id" element={<HiringMoved />} />
         <Route
           path="/admin/teachers/:teacherId"
           element={<SuperAdminOnly><TeacherFilePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}
@@ -404,6 +406,13 @@ export function AppRoutes() {
  * calendar now: the same teacher / student / times keys carry over, and the old address is replaced, not kept
  * in the history. (A single-page app can only redirect in the browser; no server rule exists for it.)
  */
+/** PD-96: the old addresses of staff hiring (under Teachers) land on its own page, the applicant and the filters kept. */
+function HiringMoved() {
+  const { id } = useParams()
+  const { search } = useLocation()
+  return <Navigate to={`/hiring${id ? `/${id}` : ''}${search}`} replace />
+}
+
 function OldDeskRedirect() {
   const { search } = useLocation()
   const next = new URLSearchParams(search)

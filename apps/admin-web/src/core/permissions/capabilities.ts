@@ -44,6 +44,7 @@ export type NavArea =
   | 'schedule'
   | 'cases'
   | 'certificates'
+  | 'hiring'
   | 'moderation'
   | 'teacher-attendance'
   | 'teacher-grants'
@@ -103,7 +104,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -116,7 +117,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -134,7 +135,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // only the Teachers department reviews (ADMIN-006), so the entry waits for
     // the server's word (SERVER_CONFIRMED_AREAS).
     // PD-52: Attendance & Complaints -- on the server's word (GET /teacher-records/access).
-    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result']
+    return ['chat', 'calls', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'hiring', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result']
   }
   if (role === 'specialist') {
     // PD-40/PD-41: the Designer -- the Certificates page, and (PD-47) the
@@ -202,6 +203,8 @@ export interface DepartmentAccess {
    * pay, for Operations and Sales.
    */
   teacherFiles?: boolean
+  /** PD-96: GET /hiring-applications/access -- canView: the super admin, a department's manager, or the meeting's holder. */
+  hiring?: boolean
   /** PD-41: GET /certificates/access -- the account holds a certificates key. */
   certificates?: boolean
   /** PD-52: GET /teacher-records/access -- attendance.view, the Attendance & Complaints page. */
@@ -231,6 +234,8 @@ export interface DepartmentAccess {
  * department (the teachers' trials) and Operations (new students).
  */
 const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => boolean>> = {
+  // PD-96: new staff (الموظفين الجدد), on the server's answer (the same one the old Teachers tab used).
+  hiring: (a) => a.hiring === true,
   // The Teachers department's area. Operations, offered its Supervision page here
   // until PD-52, has the two teacher-records pages instead.
   teachers: (a) => a.lessonManager === true || a.teacherFiles === true,

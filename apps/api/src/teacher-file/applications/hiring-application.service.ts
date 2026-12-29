@@ -31,6 +31,11 @@ interface HAppRow {
   job_id: string; job_slug: string; job_title: string; level: HiringLevel; department_key: string; department_label: string;
 }
 
+/** The tasks go out on entering the practical-task stage; moving received -> first_interview (no task stage) sends them there. */
+function sendsTasksOn(from: Stage, to: Stage): boolean {
+  return to === 'practical_task' || (to === 'first_interview' && from === 'received');
+}
+
 const SELECT_APP = `
   SELECT a.id::text AS id, a.name, a.email, a.whatsapp, a.country, a.has_video, a.answers, a.stage, a.stage_entered_at, a.interview_at, a.interview_time_zone,
          a.meeting_link, a.probation_started_at, a.contract_at, a.rejected_from_stage, a.rejected_at, a.visible_reason, a.internal_reason, a.created_at, a.token,
@@ -195,14 +200,15 @@ export class HiringApplicationService {
     const track = trackingUrl(a.token);
     const out = outgoingText({
       message: baseText, stage: a.stage, subject: null, texts, meetingLink: a.meeting_link, trackingUrl: track,
-      tasks: a.stage === 'first_interview' ? tasks : undefined, taskDue: a.task_due_at ? formatInterview(a.task_due_at, a.interview_time_zone ?? 'UTC') : null,
+      tasks: (await this.carriesTasks(a.id, a.stage)) ? tasks : undefined, taskDue: a.task_due_at ? formatInterview(a.task_due_at, a.interview_time_zone ?? 'UTC') : null,
     });
     const owner = g.isOwner;
     const moves = (act ? hiringMovesFrom(a.stage, a.level, owner) : []).map((to) => ({
       to,
-      label: HIRING_STAGE_LABEL_AR[to],
+      // The second interview is not a default step: asking for it is an addition (2026-12-29).
+      label: to === 'second_interview' ? 'إضافة انترفيو ثانٍ' : HIRING_STAGE_LABEL_AR[to],
       needsInterview: INTERVIEW_STAGES.includes(to),
-      sendsTasks: to === 'first_interview',
+      sendsTasks: sendsTasksOn(a.stage, to),
       isRejection: to === 'rejected',
       ownerOnly: hiringMoveRule(a.stage, to, a.level) === 'owner',
       /** Skipping the owner's meeting is the owner's move out of it. */
@@ -255,7 +261,7 @@ export class HiringApplicationService {
         canAssign: owner && a.stage === 'management_meeting',
         canNote: a.stage === 'management_meeting' && (owner || a.meeting_assignee_id === g.actor.actorId),
       },
-      can: { move: moves.length > 0, manage: owner, note: act, editMessage: act, evaluate: act, addTask: act && ['first_interview', 'second_interview', 'training'].includes(a.stage) },
+      can: { move: moves.length > 0, manage: owner, note: act, editMessage: act, evaluate: act, addTask: act && ['practical_task', 'first_interview', 'second_interview', 'training'].includes(a.stage) },
       mailAvailable: this.mail.available,
     };
   }
@@ -264,6 +270,14 @@ export class HiringApplicationService {
     const rows = await this.prisma.$queryRaw<Array<{ id: string; title_ar: string | null; body_ar: string }>>`
       SELECT id::text AS id, title_ar, body_ar FROM chat.hiring_task WHERE job_id = ${jobId}::uuid AND archived_at IS NULL ORDER BY sort_order, updated_at, id`;
     return rows.map((r) => ({ id: r.id, title: r.title_ar, body: r.body_ar }));
+  }
+
+  /** The message of the practical-task stage carries the tasks; the first interview's does only when there was no task stage before it. */
+  private async carriesTasks(applicationId: string, stage: Stage): Promise<boolean> {
+    if (stage === 'practical_task') return true;
+    if (stage !== 'first_interview') return false;
+    const [e] = await this.prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.teacher_application_event WHERE application_id = ${applicationId}::uuid AND kind = 'stage' AND to_stage = 'practical_task'`;
+    return (e?.n ?? 0) === 0;
   }
 
   private async sentTasks(applicationId: string) {
@@ -334,10 +348,10 @@ export class HiringApplicationService {
     const internalReason = to === 'rejected' ? text('internalReason', body.internalReason, 1000) : null;
     const override = text('messageOverride', body.messageOverride, 4000);
 
-    // The practical tasks go out with the first interview: each one's saved text, or this applicant's own edit of it.
+    // The practical tasks go out when the applicant enters the practical-task stage (or, skipping it, with the first interview): each one's saved text, or this applicant's own edit of it.
     let taskDueAt: Date | null = a.task_due_at;
     let toSend: Array<{ taskId: string | null; body: string; edited: boolean }> = [];
-    if (to === 'first_interview') {
+    if (sendsTasksOn(a.stage, to)) {
       toSend = await this.readTasksToSend(a, body);
       if (toSend.length) {
         const due = typeof body.taskDueAt === 'string' ? new Date(body.taskDueAt) : null;
@@ -399,7 +413,7 @@ export class HiringApplicationService {
   async addApplicantTask(actorId: string, id: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
     const a = await this.load(g, id);
-    if (!['first_interview', 'second_interview', 'training'].includes(a.stage)) throw conflict('لا تُضاف مهمة في هذه المرحلة');
+    if (!['practical_task', 'first_interview', 'second_interview', 'training'].includes(a.stage)) throw conflict('لا تُضاف مهمة في هذه المرحلة');
     const saved = await this.jobTasks(a.job_id);
     const savedTask = typeof body.taskId === 'string' ? saved.find((t) => t.id === body.taskId) : undefined;
     if (typeof body.taskId === 'string' && !savedTask) throw validation('taskId', 'مهمة غير صحيحة');
@@ -478,7 +492,7 @@ export class HiringApplicationService {
   }
 
   private async deliver(a: HAppRow, stage: Stage, messageId: string, message: string, texts: Texts, meetingLink: string | null): Promise<boolean> {
-    const tasks = stage === 'first_interview' ? await this.sentTasks(a.id) : [];
+    const tasks = (await this.carriesTasks(a.id, stage)) ? await this.sentTasks(a.id) : [];
     const [due] = tasks.length ? [tasks[tasks.length - 1]!.dueAt] : [null];
     const out = outgoingText({
       message, stage, subject: null, texts, meetingLink, trackingUrl: trackingUrl(a.token),
