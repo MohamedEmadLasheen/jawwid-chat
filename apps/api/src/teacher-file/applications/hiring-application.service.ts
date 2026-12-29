@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
 import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../../communication/attachments/object-storage';
@@ -77,7 +78,7 @@ export class HiringApplicationService {
 
   private async load(g: HiringAccess, id: string, mode: 'see' | 'act' = 'act'): Promise<HAppRow> {
     if (!UUID.test(id)) throw notFound();
-    const [a] = await this.prisma.$queryRawUnsafe<HAppRow[]>(`${SELECT_APP} WHERE a.id = $1::uuid AND a.organization_id = $2::uuid AND a.circle = 'hiring'`, id, g.org);
+    const [a] = await this.prisma.$queryRaw<HAppRow[]>(Prisma.sql`${Prisma.raw(SELECT_APP)} WHERE a.id = ${id}::uuid AND a.organization_id = ${g.org}::uuid AND a.circle = ${"hiring"}`);
     if (!a) throw notFound();
     if (mode === 'see' ? !this.canSee(g, a) : !this.canAct(g, a)) throw denied('هذا الطلب ليس من قسمك');
     return a;
